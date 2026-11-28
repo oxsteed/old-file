@@ -795,7 +795,7 @@ export default function AffiliateDashboardPage() {
                 type="checkbox"
                 checked={termsAccepted}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
-                className="mt-0.5 accent-orange-500"
+                className="mt-0.5 accent-orange-500" data-track="ui.911eb77e84.7"
               />
               {t('affiliateDashboard.enrollment.termsAccept')}
             </label>
