@@ -25657,6 +25657,41 @@
       "commissionRatePlaceholder": "pa egzanp: 5.0",
       "creating": "K ap kreye…",
       "submit": "Kreye pwogram"
+    },
+    "enrollment": {
+      "termsTitle": "Kondisyon pwogram nan",
+      "termsSummary": "Lè ou enskri, ou dakò ak kondisyon pwogram patnè a: komisyon yo kalkile sou kòmand ki fini, peman yo fèt pa transfè Stripe lè enfòmasyon idantite, taks, ak peman ou yo konplè, epi OxSteed ka sispann yon pwogram pou fwod oswa vyolasyon règ yo.",
+      "termsVersion": "Vèsyon kondisyon yo {version}",
+      "termsAccept": "Mwen dakò ak kondisyon pwogram patnè a",
+      "termsRequired": "Aksepte kondisyon pwogram nan pou enskri",
+      "eligibilityTitle": "Elisibilite ou",
+      "eligible": "Ou elijib pou enskri.",
+      "notEligible": "Ou ka enskri kounye a menm. Konplete pwen ki anba yo anvan peman yo ka voye.",
+      "eligibilityNote": "Elisibilite a verifye ankò anvan chak peman."
+    },
+    "readiness": {
+      "title": "Preparasyon patnè a",
+      "ready": "Pare pou touche",
+      "provisioning": "An preparasyon",
+      "steps": {
+        "terms": "Aksepte kondisyon pwogram nan",
+        "affiliate_id": "Mete ID afilye ekstèn ou",
+        "identity": "Verifye idantite ou",
+        "tax": "Konplete enfòmasyon taks ou (W-9)",
+        "payout": "Mete peman Stripe yo an plas"
+      },
+      "stepDone": "Fèt",
+      "stepPending": "An atant",
+      "stepNotApplicable": "Pa nesesè",
+      "acceptTerms": "Aksepte kondisyon yo",
+      "termsAccepted": "Kondisyon yo aksepte",
+      "affiliateIdPlaceholder": "ID afilye ekstèn ou",
+      "saveAffiliateId": "Anrejistre ID afilye a",
+      "affiliateIdSaved": "ID afilye a anrejistre",
+      "verifyIdentity": "Verifye idantite",
+      "completeTax": "Konplete enfòmasyon taks yo",
+      "setupPayout": "Mete peman yo an plas",
+      "receipt": "Kondisyon {version} aksepte {date}"
     }
   },
   "businessServices": {

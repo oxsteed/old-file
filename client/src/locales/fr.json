@@ -25657,6 +25657,41 @@
       "commissionRatePlaceholder": "p.ex. 5.0",
       "creating": "Création…",
       "submit": "Créer le programme"
+    },
+    "enrollment": {
+      "termsTitle": "Conditions du programme",
+      "termsSummary": "En vous inscrivant, vous acceptez les conditions du programme partenaire : les commissions sont calculées sur les commandes terminées, les paiements sont effectués par virement Stripe une fois vos informations d'identité, fiscales et de paiement complètes, et OxSteed peut suspendre un programme en cas de fraude ou de violation des règles.",
+      "termsVersion": "Version des conditions {version}",
+      "termsAccept": "J'accepte les conditions du programme partenaire",
+      "termsRequired": "Acceptez les conditions du programme pour vous inscrire",
+      "eligibilityTitle": "Votre éligibilité",
+      "eligible": "Vous êtes éligible pour vous inscrire.",
+      "notEligible": "Vous pouvez quand même vous inscrire maintenant. Complétez les points ci-dessous avant que les paiements puissent être envoyés.",
+      "eligibilityNote": "L'éligibilité est vérifiée à nouveau avant chaque paiement."
+    },
+    "readiness": {
+      "title": "Préparation du partenaire",
+      "ready": "Prêt à gagner",
+      "provisioning": "En préparation",
+      "steps": {
+        "terms": "Accepter les conditions du programme",
+        "affiliate_id": "Ajouter votre identifiant d'affiliation externe",
+        "identity": "Vérifier votre identité",
+        "tax": "Compléter vos informations fiscales (W-9)",
+        "payout": "Configurer les paiements Stripe"
+      },
+      "stepDone": "Fait",
+      "stepPending": "En attente",
+      "stepNotApplicable": "Non nécessaire",
+      "acceptTerms": "Accepter les conditions",
+      "termsAccepted": "Conditions acceptées",
+      "affiliateIdPlaceholder": "Votre identifiant d'affiliation externe",
+      "saveAffiliateId": "Enregistrer l'identifiant",
+      "affiliateIdSaved": "Identifiant d'affiliation enregistré",
+      "verifyIdentity": "Vérifier l'identité",
+      "completeTax": "Compléter les informations fiscales",
+      "setupPayout": "Configurer les paiements",
+      "receipt": "Conditions {version} acceptées le {date}"
     }
   },
   "businessServices": {

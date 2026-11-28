@@ -25657,6 +25657,41 @@
       "commissionRatePlaceholder": "e.g. 5.0",
       "creating": "Creating…",
       "submit": "Create program"
+    },
+    "enrollment": {
+      "termsTitle": "Program terms",
+      "termsSummary": "By enrolling you agree to the partner program terms: commissions are calculated on completed orders, payouts are made by Stripe transfer once your identity, tax, and payout details are complete, and OxSteed may suspend a program for fraud or policy violations.",
+      "termsVersion": "Terms version {version}",
+      "termsAccept": "I accept the partner program terms",
+      "termsRequired": "Accept the program terms to enroll",
+      "eligibilityTitle": "Your eligibility",
+      "eligible": "You are eligible to enroll.",
+      "notEligible": "You can still enroll now. Complete the items below before payouts can be sent.",
+      "eligibilityNote": "Eligibility is checked again before every payout."
+    },
+    "readiness": {
+      "title": "Partner readiness",
+      "ready": "Ready to earn",
+      "provisioning": "Getting ready",
+      "steps": {
+        "terms": "Accept the program terms",
+        "affiliate_id": "Add your external affiliate ID",
+        "identity": "Verify your identity",
+        "tax": "Complete your tax (W-9) details",
+        "payout": "Set up Stripe payouts"
+      },
+      "stepDone": "Done",
+      "stepPending": "Pending",
+      "stepNotApplicable": "Not needed",
+      "acceptTerms": "Accept terms",
+      "termsAccepted": "Terms accepted",
+      "affiliateIdPlaceholder": "Your external affiliate ID",
+      "saveAffiliateId": "Save affiliate ID",
+      "affiliateIdSaved": "Affiliate ID saved",
+      "verifyIdentity": "Verify identity",
+      "completeTax": "Complete tax details",
+      "setupPayout": "Set up payouts",
+      "receipt": "Terms {version} accepted {date}"
     }
   },
   "businessServices": {
