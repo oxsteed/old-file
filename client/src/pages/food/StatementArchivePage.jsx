@@ -66,6 +66,10 @@ export const ARCHIVE_STRINGS = Object.freeze({
   superseded: 'Superseded',
   readinessReady: 'Ready',
   readinessPending: 'Preparing',
+  // Item 750 (D-810): the frozen snapshot's approval state, read-only here.
+  snapshotApprovalPending: 'Approval pending',
+  snapshotApprovalApproved: 'Approved snapshot',
+  snapshotApprovalRejected: 'Rejected snapshot',
   downloadAvailable: 'Available',
   downloadPending: 'Preparing',
   downloadUnavailable: 'Unavailable',
@@ -396,6 +400,16 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
     return <span className="sa-pill">{text('readinessPending')}</span>;
   }
 
+  // Item 750 (D-810): approval state only; the archive never offers the
+  // action (decisions live on the admin statement-operations page).
+  function approvalBadge(item) {
+    const approval = item.snapshotApproval;
+    if (!approval) return null;
+    if (approval.status === 'approved') return <span className="sa-pill sa-pill-ready">{text('snapshotApprovalApproved')}</span>;
+    if (approval.status === 'rejected') return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalRejected')}</span>;
+    return <span className="sa-pill">{text('snapshotApprovalPending')}</span>;
+  }
+
   function downloadBadge(item) {
     if (item.downloadStatus === 'available') return <span className="sa-pill sa-pill-ready">{text('downloadAvailable')}</span>;
     if (item.downloadStatus === 'pending') return <span className="sa-pill">{text('downloadPending')}</span>;
@@ -534,7 +548,7 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
                 {archive.items.map(item => <li key={item.id} className="sa-item">
                   <div className="sa-item-main">
                     <div>
-                      <div className="sa-item-badges">{statusBadge(item)}{readinessBadge(item)}{downloadBadge(item)}</div>
+                      <div className="sa-item-badges">{statusBadge(item)}{readinessBadge(item)}{approvalBadge(item)}{downloadBadge(item)}</div>
                       <h2>{text('period', { from: date(item.period.from), to: date(item.period.to) })}</h2>
                       <p>{text('issued', { date: date(item.issuedAt) })} · {text('revision', { revision: item.revision })}</p>
                       <p className="sa-item-meta">{item.currency}{item.languages.length ? ` · ${item.languages.join(', ').toUpperCase()}` : ''}</p>
