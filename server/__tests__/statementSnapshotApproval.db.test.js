@@ -161,11 +161,14 @@ ddescribe('statement snapshot approval on the disposable database', () => {
       `stmt:v1:oxsteed:4246:USD:2026-11-01:2026-11-30:${CUSTOMER_A}`, 4246, '2026-11-01', '2026-11-30');
     // Reset any decision a previous run of this suite recorded, so reruns
     // are idempotent. The approval columns are plain data (no immutability
-    // trigger), unlike issued documents.
+    // trigger), unlike issued documents. created_at is refreshed too: the
+    // admin list orders newest first and pages at 50, and a full-suite run
+    // leaves hundreds of pending snapshots behind, so fixtures created in
+    // an earlier run would otherwise fall off page 1.
     await pool.query(
       `UPDATE statement_snapshots
           SET approval_status = 'pending', decided_by = NULL, decided_at = NULL,
-              decision_reason = NULL
+              decision_reason = NULL, created_at = NOW()
         WHERE id = ANY($1)`,
       [[snapA.id, snapB.id, snapC.id, snapD.id]]);
 
@@ -188,7 +191,7 @@ ddescribe('statement snapshot approval on the disposable database', () => {
 
   test('(a) existing rows read as pending in the admin list', async () => {
     const res = await request(buildApp())
-      .get('/api/admin/statements/ops/snapshots')
+      .get('/api/admin/statements/ops/snapshots?limit=200')
       .set('Authorization', bearer(ADMIN_VIEWER))
       .expect(200);
     const found = (res.body.items || []).filter((item) => [SNAPSHOT_A, SNAPSHOT_B, SNAPSHOT_C].includes(item.id));
@@ -283,18 +286,18 @@ ddescribe('statement snapshot approval on the disposable database', () => {
 
   test('(f) list filters by status', async () => {
     const approved = await request(buildApp())
-      .get('/api/admin/statements/ops/snapshots?status=approved')
+      .get('/api/admin/statements/ops/snapshots?status=approved&limit=200')
       .set('Authorization', bearer(ADMIN_VIEWER))
       .expect(200);
     expect(approved.body.items.map((item) => item.id)).toContain(SNAPSHOT_A);
     expect(approved.body.items.map((item) => item.id)).not.toContain(SNAPSHOT_C);
     const rejected = await request(buildApp())
-      .get('/api/admin/statements/ops/snapshots?status=rejected')
+      .get('/api/admin/statements/ops/snapshots?status=rejected&limit=200')
       .set('Authorization', bearer(ADMIN_VIEWER))
       .expect(200);
     expect(rejected.body.items.map((item) => item.id)).toContain(SNAPSHOT_B);
     const pending = await request(buildApp())
-      .get('/api/admin/statements/ops/snapshots?status=pending')
+      .get('/api/admin/statements/ops/snapshots?status=pending&limit=200')
       .set('Authorization', bearer(ADMIN_VIEWER))
       .expect(200);
     expect(pending.body.items.map((item) => item.id)).toContain(SNAPSHOT_C);
