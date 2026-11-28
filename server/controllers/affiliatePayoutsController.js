@@ -9,6 +9,12 @@ const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { assertSanctionsClear } = require('../services/sanctionsScreeningService');
 const { assertCreditRailEnabled } = require('../services/oxsteedCreditService');
 const { affiliatePayableCents } = require('../utils/affiliatePayableCents');
+const {
+  PARTNER_PROGRAM_TERMS_VERSION,
+  getCallerFacts,
+  attachReadiness,
+  evaluateEligibility,
+} = require('../services/affiliateProgramReadiness');
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
 
@@ -26,9 +32,12 @@ async function getAffiliateProgram(req, res) {
 
     if (!program.rows.length) return sendError(res, 404, 'Program not found');
 
+    // Slice 6a (D-814): provisioning status and terms receipt ride the
+    // program payload, derived from live facts.
+    const facts = await getCallerFacts(pool, userId);
     res.json({
       success: true,
-      data: program.rows[0]
+      data: attachReadiness(program.rows[0], facts)
     });
   } catch (error) {
     logger.error('Error fetching affiliate program', { error });
@@ -46,9 +55,11 @@ async function getAffiliatePrograms(req, res) {
       [userId]
     );
 
+    // Slice 6a (D-814): one facts read serves the whole list.
+    const facts = await getCallerFacts(pool, userId);
     res.json({
       success: true,
-      data: programs.rows
+      data: programs.rows.map((row) => attachReadiness(row, facts))
     });
   } catch (error) {
     logger.error('Error fetching affiliate programs', { error });
@@ -61,11 +72,20 @@ async function createAffiliateProgram(req, res) {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
 
-    const { program_type, affiliate_id, commission_rate } = req.body;
+    const { program_type, affiliate_id, commission_rate, termsAccepted, termsVersion } = req.body;
 
     if (!program_type) return sendValidationError(res, { program_type: 'Required' });
     if (!commission_rate || commission_rate < 0 || commission_rate > 100) {
       return sendValidationError(res, { commission_rate: 'Must be between 0 and 100' });
+    }
+
+    // Slice 6a (D-812/D-815): enrollment requires accepting the current
+    // program terms; the receipt is stamped in the same insert.
+    if (termsAccepted !== true) {
+      return sendValidationError(res, { terms_accepted: 'Program terms must be accepted' });
+    }
+    if (termsVersion !== PARTNER_PROGRAM_TERMS_VERSION) {
+      return sendValidationError(res, { terms_version: 'Program terms version is out of date' });
     }
 
     // Check if program already exists
@@ -80,10 +100,10 @@ async function createAffiliateProgram(req, res) {
 
     const program = await pool.query(
       `INSERT INTO affiliate_programs
-       (helper_id, program_type, affiliate_id, commission_rate, status)
-       VALUES ($1, $2, $3, $4, $5)
+       (helper_id, program_type, affiliate_id, commission_rate, status, terms_accepted_at, terms_version)
+       VALUES ($1, $2, $3, $4, $5, NOW(), $6)
        RETURNING *`,
-      [userId, program_type, affiliate_id || null, commission_rate, 'active']
+      [userId, program_type, affiliate_id || null, commission_rate, 'active', PARTNER_PROGRAM_TERMS_VERSION]
     );
 
     logger.info('Affiliate program created', { programId: program.rows[0].id, program_type });
@@ -95,13 +115,124 @@ async function createAffiliateProgram(req, res) {
       await signupIntent.consumeIntent(userId, 'join_partner');
     } catch (_consumeErr) { /* consumption never fails the create */ }
 
+    const facts = await getCallerFacts(pool, userId);
     res.json({
       success: true,
-      data: program.rows[0]
+      data: attachReadiness(program.rows[0], facts)
     });
   } catch (error) {
     logger.error('Error creating affiliate program', { error });
     sendError(res, 500, 'Failed to create program');
+  }
+}
+
+// Slice 6a (D-813): pre-enrollment eligibility evaluation. Read-only:
+// the caller steps are the same predicates the payout path enforces, and
+// the affiliate-ID / terms requirements are reported, not evaluated, since
+// both are supplied at enrollment.
+async function getEligibility(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+
+    const programType =
+      typeof req.query?.program_type === 'string' ? req.query.program_type : null;
+    const facts = await getCallerFacts(pool, userId);
+    res.json({
+      success: true,
+      data: {
+        program_type: programType,
+        ...evaluateEligibility({ programType, facts }),
+      },
+    });
+  } catch (error) {
+    logger.error('Error evaluating affiliate eligibility', { error });
+    sendError(res, 500, 'Failed to evaluate program eligibility');
+  }
+}
+
+// Slice 6a (D-815): accept (or re-accept a newer version of) the program
+// terms for an existing program. Same-version re-accept is a no-op 200
+// that keeps the original receipt timestamp.
+async function acceptTerms(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+
+    const { programId } = req.params;
+    const { accepted, version } = req.body || {};
+    if (accepted !== true) {
+      return sendValidationError(res, { accepted: 'Program terms must be accepted' });
+    }
+    if (version !== PARTNER_PROGRAM_TERMS_VERSION) {
+      return sendValidationError(res, { version: 'Program terms version is out of date' });
+    }
+
+    const program = await pool.query(
+      'SELECT * FROM affiliate_programs WHERE id = $1 AND helper_id = $2',
+      [programId, userId]
+    );
+    if (!program.rows.length) return sendError(res, 404, 'Program not found');
+
+    const updated = await pool.query(
+      `UPDATE affiliate_programs
+          SET terms_accepted_at = CASE
+                WHEN terms_version = $1 AND terms_accepted_at IS NOT NULL THEN terms_accepted_at
+                ELSE NOW()
+              END,
+              terms_version = $1,
+              updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2 AND helper_id = $3
+        RETURNING *`,
+      [PARTNER_PROGRAM_TERMS_VERSION, programId, userId]
+    );
+
+    const facts = await getCallerFacts(pool, userId);
+    res.json({
+      success: true,
+      data: attachReadiness(updated.rows[0], facts)
+    });
+  } catch (error) {
+    logger.error('Error accepting affiliate program terms', { error });
+    sendError(res, 500, 'Failed to accept program terms');
+  }
+}
+
+// Slice 6a (D-816): set the external affiliate ID on an existing program
+// so the checklist step is actionable after enrollment, not only at it.
+async function setAffiliateId(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+
+    const { programId } = req.params;
+    const { affiliateId } = req.body || {};
+    if (typeof affiliateId !== 'string' || !affiliateId.trim() || affiliateId.trim().length > 255) {
+      return sendValidationError(res, { affiliateId: 'A valid affiliate ID is required' });
+    }
+
+    const program = await pool.query(
+      'SELECT * FROM affiliate_programs WHERE id = $1 AND helper_id = $2',
+      [programId, userId]
+    );
+    if (!program.rows.length) return sendError(res, 404, 'Program not found');
+
+    const updated = await pool.query(
+      `UPDATE affiliate_programs
+          SET affiliate_id = $1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2 AND helper_id = $3
+        RETURNING *`,
+      [affiliateId.trim(), programId, userId]
+    );
+
+    const facts = await getCallerFacts(pool, userId);
+    res.json({
+      success: true,
+      data: attachReadiness(updated.rows[0], facts)
+    });
+  } catch (error) {
+    logger.error('Error setting affiliate program ID', { error });
+    sendError(res, 500, 'Failed to set affiliate ID');
   }
 }
 
@@ -808,6 +939,9 @@ module.exports = {
   getAffiliateProgram,
   getAffiliatePrograms,
   createAffiliateProgram,
+  getEligibility,
+  acceptTerms,
+  setAffiliateId,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,
