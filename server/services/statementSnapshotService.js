@@ -342,6 +342,18 @@ async function loadStatementDocument(key) {
   });
 }
 
+function shapeApproval(manifest) {
+  // Item 750 (D-809): the approval state rides every snapshot read. Existing
+  // rows (pre-migration) read as pending; the approver is decidedBy when the
+  // status is approved.
+  return {
+    status: manifest.approval_status || 'pending',
+    decidedBy: manifest.decided_by ? String(manifest.decided_by) : null,
+    decidedAt: manifest.decided_at ? new Date(manifest.decided_at).toISOString() : null,
+    decisionReason: manifest.decision_reason || null,
+  };
+}
+
 function shapeSnapshot(manifest, chunks) {
   return {
     id: manifest.id,
@@ -361,6 +373,7 @@ function shapeSnapshot(manifest, chunks) {
     sourceHash: manifest.source_hash,
     chunkCount: manifest.chunk_count,
     createdAt: new Date(manifest.created_at).toISOString(),
+    approval: shapeApproval(manifest),
     chunks: (chunks || []).map((chunk) => ({
       chunkIndex: chunk.chunk_index,
       cursorFrom: chunk.cursor_from,
@@ -475,6 +488,43 @@ async function getSnapshot(issuanceKey) {
   } finally {
     client.release();
   }
+}
+
+// Item 750 (D-810): one batched approval lookup for a page of archive items,
+// keyed by the deterministic issuance key. Keys with no snapshot row (not
+// frozen yet) are absent from the map; the caller renders those as pending.
+async function snapshotApprovalsByIssuanceKey(issuanceKeys) {
+  const keys = [...new Set((issuanceKeys || []).map((key) => String(key)).filter(Boolean))];
+  const byKey = new Map();
+  if (keys.length === 0) return byKey;
+  let rows;
+  try {
+    ({ rows } = await pool.query(
+      `SELECT issuance_key, approval_status, decided_by, decided_at, decision_reason
+         FROM statement_snapshots WHERE issuance_key = ANY($1::text[])`,
+      [keys]));
+  } catch (error) {
+    // D-811: a pre-migration database (rolling deploy, or a stale dedicated
+    // test DB that was migrated before this batch) has no approval columns
+    // yet. The archive read degrades to the D-809 semantic — every snapshot
+    // reads as pending — instead of 500ing the whole list. Only the missing
+    // column is swallowed (42703); any other failure still throws.
+    if (error && error.code === '42703') return byKey;
+    throw error;
+  }
+  for (const row of rows) byKey.set(row.issuance_key, shapeApproval(row));
+  return byKey;
+}
+
+// Deterministic issuance key for a credit archive document (oxsteed /
+// restaurant): the same key freezeSnapshot parses. The account id is the
+// BIGINT wallet account; the customer id is the statement recipient.
+function issuanceKeyForCreditDocument(document) {
+  const from = document.period_from instanceof Date
+    ? document.period_from.toISOString().slice(0, 10) : String(document.period_from).slice(0, 10);
+  const to = document.period_to instanceof Date
+    ? document.period_to.toISOString().slice(0, 10) : String(document.period_to).slice(0, 10);
+  return `stmt:v1:${document.product}:${Number(document.account_id)}:${String(document.currency_code).toUpperCase()}:${from}:${to}:${String(document.customer_id).toLowerCase()}`;
 }
 
 // Re-sums chunk descriptors against the manifest and asserts structural
@@ -629,6 +679,9 @@ module.exports = {
   freezeSnapshot,
   verifySnapshot,
   getSnapshot,
+  shapeApproval,
+  snapshotApprovalsByIssuanceKey,
+  issuanceKeyForCreditDocument,
   evidenceForDocument,
   parseIssuanceKey,
   SETTLEMENT_PRODUCTS,

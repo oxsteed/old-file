@@ -13,7 +13,7 @@ import './StatementOperations.css';
 const BASE = '/admin/statements';
 const PAGE_LIMIT = 25;
 
-const TABS = ['runs', 'failures', 'amendments', 'audit', 'alerts'];
+const TABS = ['runs', 'failures', 'amendments', 'snapshots', 'audit', 'alerts'];
 
 function shortId(id) {
   return typeof id === 'string' && id.length > 8 ? id.slice(0, 8) : id;
@@ -116,6 +116,9 @@ export default function StatementOperations() {
       )}
       {tab === 'amendments' && (
         <AmendmentsTab key={`amendments-${refreshTick}`} t={t} canDecide={canDecide} onLoaded={setLastLoadedAt} />
+      )}
+      {tab === 'snapshots' && (
+        <SnapshotsTab key={`snapshots-${refreshTick}`} t={t} canDecide={canDecide} onLoaded={setLastLoadedAt} />
       )}
       {tab === 'audit' && (
         <AuditTab key={`audit-${refreshTick}`} t={t} onLoaded={setLastLoadedAt} />
@@ -642,6 +645,124 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
           title={t(confirm.verb === 'approve' ? 'statementOps.confirmApproveTitle' : 'statementOps.confirmRejectTitle')}
           message={t(confirm.verb === 'approve' ? 'statementOps.confirmApproveBody' : 'statementOps.confirmRejectBody')}
           requireReason
+          reasonPlaceholder={t('statementOps.reasonPlaceholder')}
+          confirmLabel={t(confirm.verb === 'approve' ? 'statementOps.approve' : 'statementOps.reject')}
+          danger={confirm.verb === 'reject'}
+          onClose={() => setConfirm(null)}
+          onConfirm={(reason) => decide(confirm.id, confirm.verb, reason)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SnapshotsTab({ t, canDecide, onLoaded }) {
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('pending');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await adminApi.get(`${BASE}/ops/snapshots`, {
+        params: { page, limit: PAGE_LIMIT, status },
+      });
+      setItems(data.items || []);
+      setTotal(data.total || 0);
+      onLoaded(new Date());
+    } catch (err) {
+      setError(err.response?.data?.error || t('statementOps.errorLoad'));
+    } finally {
+      setLoading(false);
+    }
+  }, [page, status, t, onLoaded]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const decide = async (id, verb, reason) => {
+    await adminApi.post(`${BASE}/ops/snapshots/${encodeURIComponent(id)}/${verb}`, { reason });
+    setConfirm(null);
+    load();
+  };
+
+  return (
+    <div>
+      <p className="mb-4 text-xs text-gray-500">{t('statementOps.snapshotsNote')}</p>
+      <div className="mb-4 flex gap-2">
+        {['pending', 'approved', 'rejected', ''].map((s) => (
+          <button key={s || 'all'} type="button"
+            onClick={() => { setPage(1); setStatus(s); }}
+            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-orange-300' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+            {s === '' ? t('statementOps.all') : t(`statementOps.snapshotStatus_${s}`)}
+          </button>
+        ))}
+      </div>
+
+      <ErrorNote message={error} />
+      {loading ? (
+        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+      ) : items.length === 0 ? (
+        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.snapshotsEmpty')}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="min-w-full text-sm">
+            <thead>
+              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+                <th className="px-4 py-3 font-medium">{t('statementOps.colSnapshot')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colIssuanceKey')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colProduct')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colPeriod')}</th>
+                <th className="px-4 py-3 font-medium text-right">{t('statementOps.colRows')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colDecidedBy')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colDecidedAt')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colStatus')}</th>
+                <th className="px-4 py-3 font-medium text-right">{t('statementOps.colActions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((s) => (
+                <tr key={s.id} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
+                  <td className="px-4 py-3 font-mono text-orange-300" title={s.id}>{shortId(s.id)}</td>
+                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={s.issuanceKey}>{s.issuanceKey}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{s.product}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.period?.from} – {s.period?.to}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300 text-right">{s.rowCount}</td>
+                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–'}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.approval?.decidedAt ? adminDate(s.approval.decidedAt) : '–'}</td>
+                  <td className="px-4 py-3"><StatePill value={s.approval?.status || 'pending'} t={t} /></td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    {canDecide && s.approval?.status === 'pending' && (
+                      <>
+                        <button type="button" onClick={() => setConfirm({ id: s.id, verb: 'approve' })}
+                          className="mr-2 inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-green-300 hover:bg-green-600/20">
+                          <CheckCircle2 size={12} />{t('statementOps.approve')}
+                        </button>
+                        <button type="button" onClick={() => setConfirm({ id: s.id, verb: 'reject' })}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs text-red-300 hover:bg-red-600/20">
+                          <Ban size={12} />{t('statementOps.reject')}
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager page={page} total={total} limit={PAGE_LIMIT} onPage={setPage} t={t} />
+
+      {confirm && (
+        <ConfirmDialog
+          open
+          title={t(confirm.verb === 'approve' ? 'statementOps.confirmSnapshotApproveTitle' : 'statementOps.confirmSnapshotRejectTitle')}
+          message={t(confirm.verb === 'approve' ? 'statementOps.confirmSnapshotApproveBody' : 'statementOps.confirmSnapshotRejectBody')}
+          requireReason={confirm.verb === 'reject'}
           reasonPlaceholder={t('statementOps.reasonPlaceholder')}
           confirmLabel={t(confirm.verb === 'approve' ? 'statementOps.approve' : 'statementOps.reject')}
           danger={confirm.verb === 'reject'}

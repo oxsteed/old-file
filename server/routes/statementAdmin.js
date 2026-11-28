@@ -46,6 +46,7 @@ const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const statementJobService = require('../services/statementJobService');
 const statementAmendmentService = require('../services/statementAmendmentService');
+const statementSnapshotService = require('../services/statementSnapshotService');
 const { logAdminAction } = require('../services/auditService');
 const { logSecurityEvent, extractRequestDetails } = require('../services/auditLoggerService');
 const storage = require('../utils/storage');
@@ -865,6 +866,121 @@ router.post('/ops/amendments/:id/retry-publish', requireAdmin, requirePermission
   });
 
 // ───────────────────────────────────────────────────────────────────────────
+// ───────────────────────────────────────────────────────────────────────────
+// Snapshot approvals (Item 750, D-808/D-809): the approval workflow on
+// statement_snapshots. A snapshot is money-neutral frozen evidence, so
+// approval is a review attestation, never a gate: pending snapshots stay
+// usable for issuance, renditions, exports, and verification. One admin
+// holding manage_financials decides (the amendment tier); the two-admin
+// money-approval rule does not apply (no money moves, no maker). A second
+// decision on a decided snapshot is 409; rejection needs a reason.
+// ───────────────────────────────────────────────────────────────────────────
+function shapeSnapshotRow(row) {
+  return {
+    id: row.id,
+    issuanceKey: row.issuance_key,
+    product: row.product,
+    accountId: row.account_uuid ? String(row.account_uuid) : Number(row.account_id),
+    currencyCode: row.currency_code,
+    period: {
+      from: row.period_from instanceof Date ? row.period_from.toISOString().slice(0, 10) : String(row.period_from),
+      to: row.period_to instanceof Date ? row.period_to.toISOString().slice(0, 10) : String(row.period_to),
+    },
+    cutoffAt: new Date(row.cutoff_at).toISOString(),
+    rowCount: Number(row.row_count),
+    closingMinor: row.closing_minor,
+    createdAt: new Date(row.created_at).toISOString(),
+    approval: statementSnapshotService.shapeApproval(row),
+  };
+}
+
+router.get('/ops/snapshots', requireAdmin, requirePermission('view_financials'), async (req, res, next) => {
+  try {
+    const { limit, offset } = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+    const status = req.query.status ? String(req.query.status) : 'pending';
+    if (!['pending', 'approved', 'rejected'].includes(status)) {
+      fail('statement_admin_invalid_filter', 'Unknown snapshot approval status', 400);
+    }
+    const { rows } = await pool.query(
+      `SELECT * FROM statement_snapshots
+        WHERE approval_status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [status, limit, offset]);
+    const { rows: [count] } = await pool.query(
+      'SELECT COUNT(*)::int AS total FROM statement_snapshots WHERE approval_status = $1', [status]);
+    res.json({
+      items: rows.map(shapeSnapshotRow),
+      total: count.total,
+      meta: asOfMeta({
+        coordination: 'Approval records that a human reviewed the frozen numbers. It never gates issuance, renditions, exports, or verification; a rejected snapshot is a flag for the amendment flow, not an edit of frozen evidence.',
+      }),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+async function decideSnapshot(req, res, next, decision) {
+  try {
+    const snapshotId = checkUuid(req.params.id, 'snapshot id');
+    const decisionReason = req.body && typeof req.body.reason === 'string' ? req.body.reason.slice(0, 2000) : null;
+    if (decision === 'rejected' && !decisionReason) {
+      fail('statement_admin_reason_required', 'A reason is required to reject a snapshot', 400);
+    }
+    const client = await pool.connect();
+    let snapshot;
+    try {
+      await client.query('BEGIN');
+      const { rows: [current] } = await client.query(
+        'SELECT * FROM statement_snapshots WHERE id = $1 FOR UPDATE', [snapshotId]);
+      if (!current) fail('statement_snapshot_not_found', 'Statement snapshot not found', 404);
+      if (current.approval_status !== 'pending') {
+        fail('statement_snapshot_not_pending', `Snapshot is already ${current.approval_status}`, 409);
+      }
+      const { rows: [updated] } = await client.query(
+        `UPDATE statement_snapshots
+           SET approval_status = $2, decided_by = $3, decided_at = transaction_timestamp(),
+               decision_reason = $4
+         WHERE id = $1 RETURNING *`,
+        [snapshotId, decision, req.user.id, decisionReason]);
+      snapshot = updated;
+      await logAdminAction({
+        adminId: req.user.id,
+        action: `statement.snapshot.${decision}`,
+        targetType: 'statement_snapshot',
+        targetId: snapshotId,
+        targetKey: snapshot.issuance_key,
+        description: decisionReason,
+        after: { outcome: 'success', reason: decisionReason, correlationId: snapshot.issuance_key },
+        req,
+        client,
+        throwOnError: true,
+      });
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    const { ipAddress, userAgent } = extractRequestDetails(req);
+    await logSecurityEvent(`statement.snapshot.${decision}`, {
+      userId: req.user.id,
+      resourceType: 'statement_snapshot',
+      resourceId: snapshotId,
+      details: { outcome: 'success', correlationId: snapshot.issuance_key },
+      ipAddress, userAgent, status: 'success',
+    });
+    res.json({ snapshot: shapeSnapshotRow(snapshot) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+router.post('/ops/snapshots/:id/approve', requireAdmin, requirePermission('manage_financials'),
+  (req, res, next) => decideSnapshot(req, res, next, 'approved'));
+router.post('/ops/snapshots/:id/reject', requireAdmin, requirePermission('manage_financials'),
+  (req, res, next) => decideSnapshot(req, res, next, 'rejected'));
+
 // GET /audit — bounded, paginated statement audit events from the existing
 // admin_audit_log chain (hash-chained, update-immutable, delete-guarded).
 // Never includes document bodies or signed links: the log only ever holds

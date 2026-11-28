@@ -36,6 +36,7 @@ const { getDownloadStream, createSignedUrl } = require('../services/statementArt
 const { assertScopeStanding } = require('./settlementStatementArchive');
 const { hashDocument } = require('../services/creditStatementService');
 const { assessDatasetFreshness, findMissingMonths } = require('../services/statementFreshness');
+const { snapshotApprovalsByIssuanceKey, issuanceKeyForCreditDocument } = require('../services/statementSnapshotService');
 const { memberFinanceReadStanding } = require('../services/access/financeStanding');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -818,12 +819,25 @@ function createStatementArchiveRouter({ storage } = {}) {
       // Paginate originals only; each original owns its complete version chain.
       // Counts, items, page size and navigation now describe one collection.
       const amendmentData = await attachAmendmentVersions(documents.map((document) => document.id));
+      // Item 750 (D-810): the frozen snapshot's approval state, resolved by
+      // the deterministic issuance key in one batched lookup. A document with
+      // no frozen snapshot yet reads as pending.
+      const approvalByKey = documents.length
+        ? await snapshotApprovalsByIssuanceKey(documents.map(issuanceKeyForCreditDocument))
+        : new Map();
+      const pendingApproval = Object.freeze({
+        status: 'pending', decidedBy: null, decidedAt: null, decisionReason: null,
+      });
       const items = [];
       for (const document of documents) {
         const item = await nestedArchiveItem(document, artifactsByDocument.get(document.id) || [], amendmentData);
         // Items the requester reaches only through a live override are
         // read-only; the client hides link minting, entries and reports.
-        items.push({ ...item, readOnly: String(document.customer_id) !== String(req.user.id) });
+        items.push({
+          ...item,
+          snapshotApproval: approvalByKey.get(issuanceKeyForCreditDocument(document)) || pendingApproval,
+          readOnly: String(document.customer_id) !== String(req.user.id),
+        });
       }
       res.json({
         items,
@@ -863,7 +877,15 @@ function createStatementArchiveRouter({ storage } = {}) {
       const artifacts = await listDocumentArtifacts(documentId);
       const amendmentData = await attachAmendmentVersions([documentId]);
       const item = await nestedArchiveItem(entry.document, artifacts, amendmentData);
-      res.json({ document: { ...shapeArchiveDetail(entry.document, artifacts), ...item, readOnly: entry.readOnly === true } });
+      // Item 750 (D-810): the same approval state on the single-document
+      // read, for credit originals only (same scope line as the list).
+      let snapshotApproval;
+      if (entry.document.product === 'oxsteed' || entry.document.product === 'restaurant') {
+        const byKey = await snapshotApprovalsByIssuanceKey([issuanceKeyForCreditDocument(entry.document)]);
+        snapshotApproval = byKey.get(issuanceKeyForCreditDocument(entry.document))
+          || { status: 'pending', decidedBy: null, decidedAt: null, decisionReason: null };
+      }
+      res.json({ document: { ...shapeArchiveDetail(entry.document, artifacts), ...item, ...(snapshotApproval ? { snapshotApproval } : {}), readOnly: entry.readOnly === true } });
     } catch (error) { next(error); }
   });
 
