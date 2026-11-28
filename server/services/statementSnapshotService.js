@@ -497,10 +497,21 @@ async function snapshotApprovalsByIssuanceKey(issuanceKeys) {
   const keys = [...new Set((issuanceKeys || []).map((key) => String(key)).filter(Boolean))];
   const byKey = new Map();
   if (keys.length === 0) return byKey;
-  const { rows } = await pool.query(
-    `SELECT issuance_key, approval_status, decided_by, decided_at, decision_reason
-       FROM statement_snapshots WHERE issuance_key = ANY($1::text[])`,
-    [keys]);
+  let rows;
+  try {
+    ({ rows } = await pool.query(
+      `SELECT issuance_key, approval_status, decided_by, decided_at, decision_reason
+         FROM statement_snapshots WHERE issuance_key = ANY($1::text[])`,
+      [keys]));
+  } catch (error) {
+    // D-811: a pre-migration database (rolling deploy, or a stale dedicated
+    // test DB that was migrated before this batch) has no approval columns
+    // yet. The archive read degrades to the D-809 semantic — every snapshot
+    // reads as pending — instead of 500ing the whole list. Only the missing
+    // column is swallowed (42703); any other failure still throws.
+    if (error && error.code === '42703') return byKey;
+    throw error;
+  }
   for (const row of rows) byKey.set(row.issuance_key, shapeApproval(row));
   return byKey;
 }
