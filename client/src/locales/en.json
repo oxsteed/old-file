@@ -19418,7 +19418,12 @@
       "shippedOn": "Shipped on {date}",
       "trackingNumber": "Tracking number",
       "noTracking": "No tracking number provided yet.",
-      "notShipped": "Not shipped yet."
+      "notShipped": "Not shipped yet.",
+      "fulfillmentTitle": "Fulfillment",
+      "fulfilledLine": "Fulfilled {fulfilled} of {quantity}",
+      "fulfillmentNone": "Nothing fulfilled yet.",
+      "fulfillmentPartial": "Partially fulfilled ({fulfilled} of {total}).",
+      "fulfillmentFull": "Fully fulfilled."
     }
   },
   "dashboards": {
@@ -25808,6 +25813,14 @@
       "shippedOn": "Shipped {date}",
       "trackingLine": "Tracking: {number}",
       "noTracking": "No tracking number provided.",
+      "fulfilledLine": "Fulfilled {fulfilled} of {quantity}",
+      "fulfillLabel": "Fulfill",
+      "fulfillQuantityPlaceholder": "Qty (max {max})",
+      "fulfillFailed": "Could not save the fulfillment. Please try again.",
+      "fulfillConflict": "The fulfillment could not be saved. Check the quantities and try again.",
+      "fulfillmentNone": "Nothing fulfilled yet.",
+      "fulfillmentPartial": "Partially fulfilled ({fulfilled} of {total}).",
+      "fulfillmentFull": "Fully fulfilled.",
       "escalate": "Escalate to support",
       "escalationReasonLabel": "Why is this order stuck?",
       "escalationDescriptionLabel": "What is wrong?",
@@ -25832,7 +25845,8 @@
         "decision": "Decision",
         "product": "Product",
         "unitPrice": "Unit price",
-        "lineTotal": "Line total"
+        "lineTotal": "Line total",
+        "fulfilled": "Fulfilled"
       },
       "decision": {
         "awaiting": "Awaiting decision",

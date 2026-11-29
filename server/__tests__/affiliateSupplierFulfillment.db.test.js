@@ -38,9 +38,11 @@ const {
   listSupplierOrders,
   getSupplierOrderDetail,
   shipSupplierOrder,
+  fulfillSupplierOrderLines,
   acceptSupplierOrder,
   declineSupplierOrder,
 } = require('../controllers/affiliatePayoutsController');
+const { getMarketplaceOrder } = require('../controllers/cartCheckoutController');
 
 test('affiliate supplier fulfillment DB suite requires explicit synthetic disposable database opt-in', () => {
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
@@ -62,6 +64,16 @@ dbDescribe('supplier shipment against the real database', () => {
   let processingOrderId;
   let otherProgramOrderId;
   let processingShippedAt;
+  // Slice 6f checkpoint 2 (778, D-840): partial fulfillment fixtures.
+  // The fulfill order has two depot lines (qty 3 and qty 2); the
+  // undecided order has one line and no decision; the other-program
+  // line is read off the other program's order above.
+  let fulfillOrderId;
+  let fulfillLineAId;
+  let fulfillLineBId;
+  let fulfillUndecidedOrderId;
+  let fulfillUndecidedLineId;
+  let fulfillOtherLineId;
 
   function makeRes() {
     const res = {
@@ -235,6 +247,36 @@ dbDescribe('supplier shipment against the real database', () => {
     await decide(otherProgramOrderId, otherProgram.id, otherOwner.id, 'accepted', null);
   });
 
+  // Second beforeAll (runs before every test in this describe, after
+  // the first): the fulfillment fixtures are their own orders so the
+  // ship tests above and the fulfill tests below never share state.
+  beforeAll(async () => {
+    const now = new Date();
+    const cart = await makeCart(owner.id);
+    const o = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 5000,
+      createdAt: now, completedAt: now,
+    });
+    fulfillOrderId = o.id;
+    fulfillLineAId = (await addItem(fulfillOrderId, depotProductId, 3, 1000)).id;
+    fulfillLineBId = (await addItem(fulfillOrderId, depotProductId, 2, 1000)).id;
+    await decide(fulfillOrderId, program.id, owner.id, 'accepted', null);
+
+    const cartU = await makeCart(owner.id);
+    const ou = await makeOrder({
+      customerId: customer.id, cartId: cartU.id, status: 'paid', totalCents: 2000,
+      createdAt: now, completedAt: now,
+    });
+    fulfillUndecidedOrderId = ou.id;
+    fulfillUndecidedLineId = (await addItem(fulfillUndecidedOrderId, depotProductId, 2, 1000)).id;
+
+    const { rows: [otherLine] } = await pool.query(
+      `SELECT id FROM marketplace_order_items WHERE order_id = $1 ORDER BY id ASC LIMIT 1`,
+      [otherProgramOrderId]
+    );
+    fulfillOtherLineId = otherLine.id;
+  });
+
   afterAll(async () => {
     await pool.end();
   });
@@ -385,5 +427,141 @@ dbDescribe('supplier shipment against the real database', () => {
     expect(row).toBeTruthy();
     expect(row.tracking_number).toBe('TRACK-123');
     expect(row.shipped_at).not.toBeNull();
+  });
+
+  // ── Slice 6f checkpoint 2 (778, D-840): partial fulfillment ──
+  test('fulfill records a partial line, leaves the rest open, and never touches the order status', async () => {
+    const res = await call(fulfillSupplierOrderLines, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(fulfillOrderId) },
+      body: { lines: [{ itemId: fulfillLineAId, quantity: 1 }] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.lines).toHaveLength(1);
+    expect(res.body.data.lines[0].fulfilled_quantity).toBe(1);
+    expect(res.body.data.lines[0].remaining_quantity).toBe(2);
+    expect(res.body.data.lines[0].status).toBe('partial');
+    expect(res.body.data.fulfillment).toEqual({ status: 'partial', fulfilled_quantity: 1, total_quantity: 5 });
+    expect(res.body.data.orderStatus).toBe('paid');
+    const { rows: [order] } = await pool.query(
+      'SELECT status FROM marketplace_orders WHERE id = $1',
+      [fulfillOrderId]
+    );
+    expect(order.status).toBe('paid');
+    const { rows: [line] } = await pool.query(
+      'SELECT fulfilled_quantity, status FROM marketplace_order_items WHERE id = $1',
+      [fulfillLineAId]
+    );
+    expect(Number(line.fulfilled_quantity)).toBe(1);
+    expect(line.status).toBe('partial');
+    // The fulfillment is audited per line in the established log.
+    const { rows: [log] } = await pool.query(
+      `SELECT action_type, action_details, performed_by FROM order_action_log
+        WHERE order_id = $1 AND action_type = 'line_fulfilled' ORDER BY created_at DESC LIMIT 1`,
+      [fulfillOrderId]
+    );
+    expect(log).toBeTruthy();
+    expect(log.performed_by).toBe(owner.id);
+    expect(log.action_details.quantity).toBe(1);
+    expect(log.action_details.fulfilledQuantity).toBe(1);
+    expect(log.action_details.fulfilledBy).toBe('supplier');
+  });
+
+  test('fulfill completes the remaining quantities and the summary turns full', async () => {
+    const res = await call(fulfillSupplierOrderLines, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(fulfillOrderId) },
+      body: { lines: [{ itemId: fulfillLineAId, quantity: 2 }, { itemId: fulfillLineBId, quantity: 2 }] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.fulfillment).toEqual({ status: 'full', fulfilled_quantity: 5, total_quantity: 5 });
+    expect(res.body.data.orderStatus).toBe('paid');
+    const { rows } = await pool.query(
+      'SELECT fulfilled_quantity, status FROM marketplace_order_items WHERE order_id = $1 ORDER BY id ASC',
+      [fulfillOrderId]
+    );
+    expect(rows.map((r) => Number(r.fulfilled_quantity))).toEqual([3, 2]);
+    expect(rows.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled']);
+    // The supplier detail carries per-line fulfilled state and the
+    // derived summary; the inbox row does too.
+    const detail = await call(getSupplierOrderDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(fulfillOrderId) },
+      query: {},
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.body.data.lines).toHaveLength(2);
+    expect(detail.body.data.lines[0].fulfilled_quantity).toBe(3);
+    expect(detail.body.data.lines[0].remaining_quantity).toBe(0);
+    expect(detail.body.data.lines[0].status).toBe('fulfilled');
+    expect(detail.body.data.order.fulfillment).toEqual({ status: 'full', fulfilled_quantity: 5, total_quantity: 5 });
+  });
+
+  test('fulfill refuses to over-fulfill a line with 409 and changes nothing', async () => {
+    const res = await call(fulfillSupplierOrderLines, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(fulfillOrderId) },
+      body: { lines: [{ itemId: fulfillLineAId, quantity: 1 }] },
+    });
+    expect(res.statusCode).toBe(409);
+    const { rows: [line] } = await pool.query(
+      'SELECT fulfilled_quantity, status FROM marketplace_order_items WHERE id = $1',
+      [fulfillLineAId]
+    );
+    expect(Number(line.fulfilled_quantity)).toBe(3);
+    expect(line.status).toBe('fulfilled');
+  });
+
+  test('fulfill is 409 for an undecided order and 404 for another program line', async () => {
+    const undecided = await call(fulfillSupplierOrderLines, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(fulfillUndecidedOrderId) },
+      body: { lines: [{ itemId: fulfillUndecidedLineId, quantity: 1 }] },
+    });
+    expect(undecided.statusCode).toBe(409);
+    const other = await call(fulfillSupplierOrderLines, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(fulfillOrderId) },
+      body: { lines: [{ itemId: fulfillOtherLineId, quantity: 1 }] },
+    });
+    expect(other.statusCode).toBe(404);
+    const { rows } = await pool.query(
+      'SELECT fulfilled_quantity FROM marketplace_order_items WHERE id IN ($1, $2)',
+      [fulfillUndecidedLineId, fulfillOtherLineId]
+    );
+    expect(rows.map((r) => Number(r.fulfilled_quantity))).toEqual([0, 0]);
+  });
+
+  test('fulfill validates quantities and duplicate lines with 400', async () => {
+    const cases = [
+      { lines: [] },
+      { lines: [{ itemId: fulfillLineBId, quantity: 0 }] },
+      { lines: [{ itemId: fulfillLineBId, quantity: -1 }] },
+      { lines: [{ itemId: fulfillLineBId, quantity: 1.5 }] },
+      { lines: [{ itemId: fulfillLineBId, quantity: '1' }] },
+      { lines: [{ itemId: fulfillLineBId, quantity: 1 }, { itemId: fulfillLineBId, quantity: 1 }] },
+      { lines: [{ itemId: 'nope', quantity: 1 }] },
+    ];
+    for (const body of cases) {
+      const res = await call(fulfillSupplierOrderLines, {
+        user: { id: owner.id },
+        params: { programId: String(program.id), orderId: String(fulfillOrderId) },
+        body,
+      });
+      expect(res.statusCode).toBe(400);
+    }
+  });
+
+  test('buyer order view carries per-line fulfilled state and the derived summary', async () => {
+    const res = await call(getMarketplaceOrder, {
+      user: { id: customer.id },
+      params: { orderId: String(fulfillOrderId) },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.items).toHaveLength(2);
+    expect(res.body.data.items[0].fulfilled_quantity).toBe(3);
+    expect(res.body.data.items[0].status).toBe('fulfilled');
+    expect(res.body.data.fulfillment).toEqual({ status: 'full', fulfilled_quantity: 5, total_quantity: 5 });
   });
 });

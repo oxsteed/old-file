@@ -19418,7 +19418,12 @@
       "shippedOn": "Expédiée le {date}",
       "trackingNumber": "Numéro de suivi",
       "noTracking": "Aucun numéro de suivi fourni pour le moment.",
-      "notShipped": "Pas encore expédiée."
+      "notShipped": "Pas encore expédiée.",
+      "fulfillmentTitle": "Préparation",
+      "fulfilledLine": "Préparé {fulfilled} sur {quantity}",
+      "fulfillmentNone": "Rien n’a encore été préparé.",
+      "fulfillmentPartial": "Partiellement préparé ({fulfilled} sur {total}).",
+      "fulfillmentFull": "Entièrement préparé."
     }
   },
   "dashboards": {
@@ -25808,6 +25813,14 @@
       "shippedOn": "Expédiée {date}",
       "trackingLine": "Suivi : {number}",
       "noTracking": "Aucun numéro de suivi fourni.",
+      "fulfilledLine": "Préparé {fulfilled} sur {quantity}",
+      "fulfillLabel": "Préparer",
+      "fulfillQuantityPlaceholder": "Qté (max {max})",
+      "fulfillFailed": "Impossible d’enregistrer la préparation. Veuillez réessayer.",
+      "fulfillConflict": "La préparation n’a pas pu être enregistrée. Vérifiez les quantités et réessayez.",
+      "fulfillmentNone": "Rien n’a encore été préparé.",
+      "fulfillmentPartial": "Partiellement préparé ({fulfilled} sur {total}).",
+      "fulfillmentFull": "Entièrement préparé.",
       "escalate": "Transmettre au support",
       "escalationReasonLabel": "Pourquoi cette commande est-elle bloquée ?",
       "escalationDescriptionLabel": "Que se passe-t-il ?",
@@ -25832,7 +25845,8 @@
         "decision": "Décision",
         "product": "Produit",
         "unitPrice": "Prix unitaire",
-        "lineTotal": "Total de ligne"
+        "lineTotal": "Total de ligne",
+        "fulfilled": "Préparé"
       },
       "decision": {
         "awaiting": "En attente de décision",

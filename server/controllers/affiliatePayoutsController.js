@@ -39,6 +39,7 @@ const {
   getSupplierOrderDetail: getSupplierOrderDetailFromDb,
   decideSupplierOrder: decideSupplierOrderInDb,
   shipSupplierOrder: shipSupplierOrderInDb,
+  fulfillSupplierOrderLines: fulfillSupplierOrderLinesInDb,
   raiseSupplierOrderEscalation: raiseSupplierOrderEscalationInDb,
   listSupplierOrderEscalations: listSupplierOrderEscalationsFromDb,
   listAdminSupplierOrderEscalations: listAdminSupplierOrderEscalationsFromDb,
@@ -1309,6 +1310,37 @@ async function shipSupplierOrder(req, res) {
   }
 }
 
+// Partial fulfillment (778, D-840): the supplier fulfills some lines
+// or some quantities of an accepted order. No buyer notice: the
+// fulfilled state is visible on the supplier detail and the buyer
+// order page, and the ship notice is the buyer ping. The order status
+// never moves here; the response carries the updated lines, the
+// derived fulfillment summary, and the unchanged order status.
+async function fulfillSupplierOrderLines(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const { lines } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const result = await fulfillSupplierOrderLinesInDb({
+      pool,
+      program,
+      orderId,
+      userId,
+      lines,
+    });
+    res.json({ success: true, data: result });
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error fulfilling supplier order lines', { error });
+    sendError(res, 500, 'Failed to fulfill order lines');
+  }
+}
+
 // Supplier contact escalation (775, D-837): the supplier escalates a
 // stuck order to ops. The escalation row is the record; eligible admins
 // (the marketplace-return-requested eligibility: super_admin, or an
@@ -2400,6 +2432,7 @@ module.exports = {
   acceptSupplierOrder,
   declineSupplierOrder,
   shipSupplierOrder,
+  fulfillSupplierOrderLines,
   createSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,

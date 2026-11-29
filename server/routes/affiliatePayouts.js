@@ -204,6 +204,7 @@ router.get('/:programId/supplier-orders/:orderId', requireAuth, requireHelperCap
 router.post('/:programId/supplier-orders/:orderId/accept', requireAuth, requireHelperCapability, affiliatePayoutsController.acceptSupplierOrder);
 router.post('/:programId/supplier-orders/:orderId/decline', requireAuth, requireHelperCapability, affiliatePayoutsController.declineSupplierOrder);
 router.post('/:programId/supplier-orders/:orderId/ship', requireAuth, requireHelperCapability, affiliatePayoutsController.shipSupplierOrder);
+router.post('/:programId/supplier-orders/:orderId/fulfill', requireAuth, requireHelperCapability, affiliatePayoutsController.fulfillSupplierOrderLines);
 router.post('/:programId/supplier-orders/:orderId/escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierOrderEscalation);
 router.get('/:programId/supplier-order-escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrderEscalations);
 

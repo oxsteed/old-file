@@ -247,6 +247,12 @@ export default function AffiliateDashboardPage() {
   const [shippingOrder, setShippingOrder] = useState(false);
   const [shipError, setShipError] = useState('');
 
+  // Slice 6f (D-840): fulfill lines of the expanded order. Draft keyed
+  // by line id, mirroring the ship form.
+  const [fulfillDraft, setFulfillDraft] = useState({});
+  const [fulfilling, setFulfilling] = useState(false);
+  const [fulfillError, setFulfillError] = useState('');
+
   // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
   // keyed by order id, mirroring the decline form.
   const [escalateOpenId, setEscalateOpenId] = useState(null);
@@ -515,6 +521,31 @@ export default function AffiliateDashboardPage() {
       setShippingOrder(false);
     }
   }, [shipDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
+
+  // Slice 6f (D-840): fulfill the drafted quantities for the expanded
+  // order. Only lines with a positive drafted quantity are sent; the
+  // detail and the list are reloaded after the fulfill so the stored
+  // fulfilled counts and the derived summary update.
+  const fulfillSupplierOrderLines = useCallback(async (programId, orderId) => {
+    const lines = (supplierOrderDetail?.lines || [])
+      .map((line) => ({ itemId: Number(line.id), quantity: parseInt(fulfillDraft[line.id], 10) }))
+      .filter((entry) => Number.isInteger(entry.quantity) && entry.quantity > 0);
+    if (!lines.length) return;
+    setFulfilling(true);
+    setFulfillError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-orders/${orderId}/fulfill`, { lines });
+      setFulfillDraft({});
+      await loadSupplierOrderDetail(programId, orderId);
+      await loadSupplierOrders(programId, supplierOrdersStatus);
+    } catch (e) {
+      setFulfillError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierOrders.fulfillConflict')
+        : t('affiliateDashboard.supplierOrders.fulfillFailed'));
+    } finally {
+      setFulfilling(false);
+    }
+  }, [fulfillDraft, supplierOrderDetail, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
   // Slice 6e (D-837): raise an escalation for the expanded order. The
   // detail and the list are reloaded after the raise so the open
@@ -1840,6 +1871,7 @@ export default function AffiliateDashboardPage() {
                                             <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
                                               <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.product')}</th>
                                               <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.quantity')}</th>
+                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.fulfilled')}</th>
                                               <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.unitPrice')}</th>
                                               <th className="text-left py-2">{t('affiliateDashboard.supplierOrders.table.lineTotal')}</th>
                                             </tr>
@@ -1849,6 +1881,7 @@ export default function AffiliateDashboardPage() {
                                               <tr key={line.id}>
                                                 <td className="py-2 pr-4 text-gray-300">{line.product_name}</td>
                                                 <td className="py-2 pr-4 text-gray-300">{line.quantity}</td>
+                                                <td className="py-2 pr-4 text-gray-300">{t('affiliateDashboard.supplierOrders.fulfilledLine', { fulfilled: line.fulfilled_quantity ?? 0, quantity: line.quantity })}</td>
                                                 <td className="py-2 pr-4 text-gray-300">{fmt$(line.unit_price_cents)}</td>
                                                 <td className="py-2 font-semibold text-white">{fmt$(line.total_price_cents)}</td>
                                               </tr>
@@ -1856,6 +1889,40 @@ export default function AffiliateDashboardPage() {
                                           </tbody>
                                         </table>
                                       </div>
+                                      {/* ── Fulfillment (Slice 6f, D-840) ── */}
+                                      {supplierOrderDetail.decision?.decision === 'accepted' && (
+                                        <div className="space-y-2">
+                                          {fulfillError && (
+                                            <p className="text-xs text-red-400">{fulfillError}</p>
+                                          )}
+                                          <p className="text-xs text-gray-300">
+                                            {supplierOrderDetail.order.fulfillment?.status === 'full'
+                                              ? t('affiliateDashboard.supplierOrders.fulfillmentFull')
+                                              : supplierOrderDetail.order.fulfillment?.status === 'partial'
+                                                ? t('affiliateDashboard.supplierOrders.fulfillmentPartial', { fulfilled: supplierOrderDetail.order.fulfillment.fulfilled_quantity, total: supplierOrderDetail.order.fulfillment.total_quantity })
+                                                : t('affiliateDashboard.supplierOrders.fulfillmentNone')}
+                                          </p>
+                                          {supplierOrderDetail.lines.filter((line) => (line.remaining_quantity ?? 0) > 0).map((line) => (
+                                            <div key={line.id} className="flex items-center gap-2">
+                                              <span className="text-xs text-gray-300 flex-1">{line.product_name}</span>
+                                              <input
+                                                type="number"
+                                                min={1}
+                                                max={line.remaining_quantity}
+                                                value={fulfillDraft[line.id] ?? ''}
+                                                onChange={(e) => setFulfillDraft((d) => ({ ...d, [line.id]: e.target.value }))}
+                                                placeholder={t('affiliateDashboard.supplierOrders.fulfillQuantityPlaceholder', { max: line.remaining_quantity })}
+                                                className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              />
+                                            </div>
+                                          ))}
+                                          {supplierOrderDetail.lines.some((line) => (line.remaining_quantity ?? 0) > 0) && (
+                                            <button onClick={() => fulfillSupplierOrderLines(selectedProgram.id, supplierOrderDetail.order.id)} disabled={fulfilling} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.35">
+                                              {t('affiliateDashboard.supplierOrders.fulfillLabel')}
+                                            </button>
+                                          )}
+                                        </div>
+                                      )}
                                       <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
                                         <span>{t('affiliateDashboard.supplierOrders.table.total')}</span>
                                         <span className="text-right font-semibold text-white">{fmt$(supplierOrderDetail.order.program_total_cents)}</span>

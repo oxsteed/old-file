@@ -19429,7 +19429,12 @@
       "shippedOn": "تم الشحن في {date}",
       "trackingNumber": "رقم التتبع",
       "noTracking": "لم يتم تقديم رقم تتبع بعد.",
-      "notShipped": "لم يتم الشحن بعد."
+      "notShipped": "لم يتم الشحن بعد.",
+      "fulfillmentTitle": "التجهيز",
+      "fulfilledLine": "تم تجهيز {fulfilled} من {quantity}",
+      "fulfillmentNone": "لم يتم تجهيز أي شيء بعد.",
+      "fulfillmentPartial": "تم تجهيزه جزئيًا ({fulfilled} من {total}).",
+      "fulfillmentFull": "تم تجهيزه بالكامل."
     }
   },
   "dashboards": {
@@ -25819,6 +25824,14 @@
       "shippedOn": "تم الشحن {date}",
       "trackingLine": "التتبع: {number}",
       "noTracking": "لم يتم تقديم رقم تتبع.",
+      "fulfilledLine": "تم تجهيز {fulfilled} من {quantity}",
+      "fulfillLabel": "تجهيز",
+      "fulfillQuantityPlaceholder": "الكمية (حد أقصى {max})",
+      "fulfillFailed": "تعذّر حفظ التجهيز. يرجى المحاولة مرة أخرى.",
+      "fulfillConflict": "تعذّر حفظ التجهيز. تحقق من الكميات وحاول مرة أخرى.",
+      "fulfillmentNone": "لم يتم تجهيز أي شيء بعد.",
+      "fulfillmentPartial": "تم تجهيزه جزئيًا ({fulfilled} من {total}).",
+      "fulfillmentFull": "تم تجهيزه بالكامل.",
       "escalate": "التصعيد إلى الدعم",
       "escalationReasonLabel": "لماذا توقف هذا الطلب؟",
       "escalationDescriptionLabel": "ما المشكلة؟",
@@ -25843,7 +25856,8 @@
         "decision": "القرار",
         "product": "المنتج",
         "unitPrice": "سعر الوحدة",
-        "lineTotal": "إجمالي السطر"
+        "lineTotal": "إجمالي السطر",
+        "fulfilled": "تم تجهيزه"
       },
       "decision": {
         "awaiting": "بانتظار القرار",

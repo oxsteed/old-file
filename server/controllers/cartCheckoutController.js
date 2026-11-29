@@ -602,8 +602,12 @@ async function getMarketplaceOrder(req, res) {
     );
     if (!order.rows.length) return sendError(res, 404, 'Order not found');
 
+    // Slice 6f (D-840): per-line fulfilled state, stored on the item
+    // row; the remaining quantity and the none/partial/full summary are
+    // derived here, never stored, so they cannot drift from the lines.
     const items = await pool.query(
-      `SELECT oi.id, oi.product_id, oi.quantity, oi.unit_price_cents,
+      `SELECT oi.id, oi.product_id, oi.quantity, oi.fulfilled_quantity,
+              oi.status, oi.unit_price_cents,
               oi.total_price_cents, mp.name AS product_name
          FROM marketplace_order_items oi
          JOIN marketplace_products mp ON mp.id = oi.product_id
@@ -611,6 +615,15 @@ async function getMarketplaceOrder(req, res) {
         ORDER BY oi.id`,
       [orderId]
     );
+    const fulfilledQuantity = items.rows.reduce((sum, row) => sum + Number(row.fulfilled_quantity || 0), 0);
+    const totalQuantity = items.rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+    const fulfillment = {
+      status: totalQuantity <= 0 || fulfilledQuantity <= 0
+        ? 'none'
+        : fulfilledQuantity >= totalQuantity ? 'full' : 'partial',
+      fulfilled_quantity: fulfilledQuantity,
+      total_quantity: totalQuantity,
+    };
 
     const payment = await pool.query(
       `SELECT payment_intent_id, amount_cents, currency, status, completed_at
@@ -626,6 +639,7 @@ async function getMarketplaceOrder(req, res) {
       data: {
         order: order.rows[0],
         items: items.rows,
+        fulfillment,
         payment: payment.rows[0] || null,
       },
     });

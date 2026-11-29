@@ -19418,7 +19418,12 @@
       "shippedOn": "Enviado el {date}",
       "trackingNumber": "Número de seguimiento",
       "noTracking": "Aún no se proporcionó número de seguimiento.",
-      "notShipped": "Aún no enviado."
+      "notShipped": "Aún no enviado.",
+      "fulfillmentTitle": "Preparación",
+      "fulfilledLine": "Preparado {fulfilled} de {quantity}",
+      "fulfillmentNone": "Aún no se ha preparado nada.",
+      "fulfillmentPartial": "Parcialmente preparado ({fulfilled} de {total}).",
+      "fulfillmentFull": "Totalmente preparado."
     }
   },
   "dashboards": {
@@ -25808,6 +25813,14 @@
       "shippedOn": "Enviado {date}",
       "trackingLine": "Seguimiento: {number}",
       "noTracking": "No se proporcionó número de seguimiento.",
+      "fulfilledLine": "Preparado {fulfilled} de {quantity}",
+      "fulfillLabel": "Preparar",
+      "fulfillQuantityPlaceholder": "Cant. (máx. {max})",
+      "fulfillFailed": "No se pudo guardar la preparación. Inténtalo de nuevo.",
+      "fulfillConflict": "No se pudo guardar la preparación. Revisa las cantidades e inténtalo de nuevo.",
+      "fulfillmentNone": "Aún no se ha preparado nada.",
+      "fulfillmentPartial": "Parcialmente preparado ({fulfilled} de {total}).",
+      "fulfillmentFull": "Totalmente preparado.",
       "escalate": "Escalar a soporte",
       "escalationReasonLabel": "¿Por qué está atascado este pedido?",
       "escalationDescriptionLabel": "¿Qué pasa?",
@@ -25832,7 +25845,8 @@
         "decision": "Decisión",
         "product": "Producto",
         "unitPrice": "Precio unitario",
-        "lineTotal": "Total de línea"
+        "lineTotal": "Total de línea",
+        "fulfilled": "Preparado"
       },
       "decision": {
         "awaiting": "Esperando decisión",

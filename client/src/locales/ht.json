@@ -19418,7 +19418,12 @@
       "shippedOn": "Voye {date}",
       "trackingNumber": "Nimewo swivi",
       "noTracking": "Pa gen nimewo swivi pou kounye a.",
-      "notShipped": "Poko voye."
+      "notShipped": "Poko voye.",
+      "fulfillmentTitle": "Preparasyon",
+      "fulfilledLine": "Prepare {fulfilled} sou {quantity}",
+      "fulfillmentNone": "Anyen poko prepare.",
+      "fulfillmentPartial": "Prepare an pati ({fulfilled} sou {total}).",
+      "fulfillmentFull": "Prepare nèt."
     }
   },
   "dashboards": {
@@ -25808,6 +25813,14 @@
       "shippedOn": "Voye {date}",
       "trackingLine": "Swivi: {number}",
       "noTracking": "Pa gen nimewo swivi.",
+      "fulfilledLine": "Prepare {fulfilled} sou {quantity}",
+      "fulfillLabel": "Prepare",
+      "fulfillQuantityPlaceholder": "Kantite (maks {max})",
+      "fulfillFailed": "Pa t kapab anrejistre preparasyon an. Tanpri eseye ankò.",
+      "fulfillConflict": "Preparasyon an pa t kapab anrejistre. Tcheke kantite yo epi eseye ankò.",
+      "fulfillmentNone": "Anyen poko prepare.",
+      "fulfillmentPartial": "Prepare an pati ({fulfilled} sou {total}).",
+      "fulfillmentFull": "Prepare nèt.",
       "escalate": "Voye bay sipò",
       "escalationReasonLabel": "Poukisa kòmand sa a bloke?",
       "escalationDescriptionLabel": "Kisa ki pa mache?",
@@ -25832,7 +25845,8 @@
         "decision": "Desizyon",
         "product": "Pwodwi",
         "unitPrice": "Pri inite",
-        "lineTotal": "Total liy"
+        "lineTotal": "Total liy",
+        "fulfilled": "Prepare"
       },
       "decision": {
         "awaiting": "Ap tann desizyon",

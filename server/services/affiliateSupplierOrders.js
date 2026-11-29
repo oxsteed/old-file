@@ -60,6 +60,20 @@ function itemAttributableSql() {
   )`;
 }
 
+// Partial fulfillment (778, D-840): the summary is derived on read
+// from the stored lines, never stored, so it cannot drift. 'none'
+// when nothing is fulfilled, 'full' when every attributable unit is
+// fulfilled, 'partial' otherwise.
+function fulfillmentSummary(fulfilled, total) {
+  const f = Number(fulfilled || 0);
+  const t = Number(total || 0);
+  return {
+    status: t <= 0 || f <= 0 ? 'none' : f >= t ? 'full' : 'partial',
+    fulfilled_quantity: f,
+    total_quantity: t,
+  };
+}
+
 function serializeSupplierOrder(row) {
   return {
     id: String(row.id),
@@ -75,6 +89,7 @@ function serializeSupplierOrder(row) {
     payment_method: row.payment_method || null,
     item_count: Number(row.item_count || 0),
     total_quantity: Number(row.total_quantity || 0),
+    fulfillment: fulfillmentSummary(row.fulfilled_quantity, row.total_quantity),
     created_at: row.created_at,
     updated_at: row.updated_at,
     completed_at: row.completed_at || null,
@@ -113,6 +128,7 @@ async function listSupplierOrders(pool, program, { status, limit = 50, offset = 
        u.first_name AS customer_first_name,
        COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
        COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.fulfilled_quantity) FILTER (WHERE ${attributable}), 0)::int AS fulfilled_quantity,
        COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
        d.decision AS decision,
@@ -163,6 +179,7 @@ async function getSupplierOrderDetail(pool, program, orderId) {
        u.email AS customer_email,
        COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
        COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.fulfilled_quantity) FILTER (WHERE ${attributable}), 0)::int AS fulfilled_quantity,
        COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
        d.decision AS decision,
@@ -192,7 +209,7 @@ async function getSupplierOrderDetail(pool, program, orderId) {
   order.notes = rows[0].notes || null;
   const { rows: lines } = await pool.query(
     `SELECT oi.id, oi.product_id, mp.name AS product_name, oi.quantity,
-            oi.unit_price_cents, oi.total_price_cents
+            oi.fulfilled_quantity, oi.status, oi.unit_price_cents, oi.total_price_cents
        FROM marketplace_order_items oi
        JOIN marketplace_orders mo ON mo.id = oi.order_id
        JOIN marketplace_products mp ON oi.product_id = mp.id
@@ -225,6 +242,9 @@ async function getSupplierOrderDetail(pool, program, orderId) {
       product_id: line.product_id,
       product_name: line.product_name,
       quantity: Number(line.quantity || 0),
+      fulfilled_quantity: Number(line.fulfilled_quantity || 0),
+      remaining_quantity: Math.max(0, Number(line.quantity || 0) - Number(line.fulfilled_quantity || 0)),
+      status: line.status || 'pending',
       unit_price_cents: Number(line.unit_price_cents || 0),
       total_price_cents: Number(line.total_price_cents || 0),
     })),
@@ -442,6 +462,131 @@ async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumbe
   }
 }
 
+// Partial fulfillment (778, D-840): the supplier fulfills some lines
+// or some quantities of an accepted order while the rest stays open.
+// fulfilled_quantity is the stored record and the line status follows
+// it ('partial' while 0 < fulfilled < quantity, 'fulfilled' when
+// equal); the order row is never touched, so a partial fulfillment can
+// never silently mark the whole order fulfilled. Every line is locked
+// FOR UPDATE inside one transaction, so two concurrent fulfills cannot
+// double-count a line: the second sees the first's fulfilled count
+// before it applies its own, and the migration's range CHECK is the
+// second line of defense (23514 -> 409). No buyer notice: visibility
+// is the requirement, and the ship notice is the buyer ping.
+async function fulfillSupplierOrderLines({ pool, program, orderId, userId, lines }) {
+  if (!Array.isArray(lines) || lines.length === 0 || lines.length > 100) {
+    const err = new Error('Provide between 1 and 100 lines to fulfill');
+    err.statusCode = 400;
+    throw err;
+  }
+  const wanted = new Map();
+  for (const entry of lines) {
+    const itemId = Number(entry && entry.itemId);
+    const quantity = entry && entry.quantity;
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      const err = new Error('Each line needs a valid itemId');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      const err = new Error('Each line needs a positive whole quantity to fulfill');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (wanted.has(itemId)) {
+      const err = new Error('List each line once per fulfillment');
+      err.statusCode = 400;
+      throw err;
+    }
+    wanted.set(itemId, quantity);
+  }
+  // Attribution + accepted decision first, the same gates as ship: an
+  // order that is not the program's, or is cancelled/refunded, is a
+  // 404; an undecided or declined order is a 409.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before fulfilling it');
+    err.statusCode = 409;
+    throw err;
+  }
+  const attributable = itemAttributableSql();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [order] } = await client.query(
+      `SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE`,
+      [orderId]
+    );
+    if (!order) {
+      const err = new Error('Order not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const updatedLines = [];
+    for (const [itemId, quantity] of wanted) {
+      const { rows: [line] } = await client.query(
+        `SELECT oi.* FROM marketplace_order_items oi
+           JOIN marketplace_orders mo ON mo.id = oi.order_id
+           JOIN marketplace_products mp ON oi.product_id = mp.id
+           LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+          WHERE oi.id = $4 AND oi.order_id = $5 AND ${attributable}
+          FOR UPDATE OF oi`,
+        [program.id, program.program_type, program.helper_id, itemId, orderId]
+      );
+      if (!line) {
+        const err = new Error('Order line not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      const fulfilled = Number(line.fulfilled_quantity || 0) + quantity;
+      if (fulfilled > Number(line.quantity)) {
+        const err = new Error(`Cannot fulfill ${fulfilled} of ${line.quantity} ordered for this line`);
+        err.statusCode = 409;
+        throw err;
+      }
+      const status = fulfilled >= Number(line.quantity) ? 'fulfilled' : 'partial';
+      const { rows: [updated] } = await client.query(
+        `UPDATE marketplace_order_items
+            SET fulfilled_quantity = $1, status = $2
+          WHERE id = $3
+          RETURNING *`,
+        [fulfilled, status, itemId]
+      );
+      await client.query(
+        `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
+         VALUES ($1, 'line_fulfilled', $2, $3)`,
+        [orderId, JSON.stringify({ itemId, quantity, fulfilledQuantity: fulfilled, status, fulfilledBy: 'supplier' }), userId]
+      );
+      updatedLines.push({
+        id: String(updated.id),
+        product_id: updated.product_id,
+        quantity: Number(updated.quantity || 0),
+        fulfilled_quantity: Number(updated.fulfilled_quantity || 0),
+        remaining_quantity: Math.max(0, Number(updated.quantity || 0) - Number(updated.fulfilled_quantity || 0)),
+        status: updated.status,
+      });
+    }
+    await client.query('COMMIT');
+    const after = await getSupplierOrderDetail(pool, program, orderId);
+    return {
+      lines: updatedLines,
+      fulfillment: after ? after.order.fulfillment : fulfillmentSummary(0, 0),
+      orderStatus: order.status,
+    };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    if (err && err.code === '23514') err.statusCode = 409;
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Supplier contact escalation (775, D-837): the escalation row is the
 // record (the delivery-delay pattern's open-issue leg: one open
 // escalation per order+program, the D-825 one-open rule). Resolving
@@ -569,6 +714,7 @@ module.exports = {
   getSupplierOrderDetail,
   decideSupplierOrder,
   shipSupplierOrder,
+  fulfillSupplierOrderLines,
   raiseSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,

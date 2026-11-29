@@ -19,6 +19,7 @@ export default function MarketplaceOrderPage() {
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
   const [items, setItems] = useState([]);
+  const [fulfillment, setFulfillment] = useState(null);
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -75,6 +76,7 @@ export default function MarketplaceOrderPage() {
         if (cancelled) return;
         setOrder(r.data?.data?.order || null);
         setItems(Array.isArray(r.data?.data?.items) ? r.data.data.items : []);
+        setFulfillment(r.data?.data?.fulfillment || null);
         setPayment(r.data?.data?.payment || null);
         loadReturns();
       })
@@ -125,6 +127,7 @@ export default function MarketplaceOrderPage() {
                         <div className="text-sm truncate">{it.product_name}</div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
                           {t('lifePages.order.quantity', { count: it.quantity })} · {fmtCents(it.unit_price_cents)} {t('lifePages.order.each')}
+                          {' · '}{t('lifePages.order.fulfilledLine', { fulfilled: it.fulfilled_quantity ?? 0, quantity: it.quantity })}
                         </div>
                       </div>
                       <div className="text-sm font-semibold whitespace-nowrap">{fmtCents(it.total_price_cents)}</div>
@@ -144,6 +147,23 @@ export default function MarketplaceOrderPage() {
                 </div>
               </div>
             </section>
+
+            {/* Slice 6f (D-840): fulfillment state, derived from the
+                stored per-line fulfilled quantities. The summary says
+                none, partial, or full; the per-line counts above say
+                how much of each line is fulfilled. */}
+            {fulfillment && (
+              <section className="rounded-xl border border-border p-5">
+                <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.fulfillmentTitle')}</h2>
+                <p className="text-sm">
+                  {fulfillment.status === 'full'
+                    ? t('lifePages.order.fulfillmentFull')
+                    : fulfillment.status === 'partial'
+                      ? t('lifePages.order.fulfillmentPartial', { fulfilled: fulfillment.fulfilled_quantity, total: fulfillment.total_quantity })
+                      : t('lifePages.order.fulfillmentNone')}
+                </p>
+              </section>
+            )}
 
             {/* Slice 6f (D-838/D-839): shipment state, stored on the
                 order row. A null tracking number means none was
