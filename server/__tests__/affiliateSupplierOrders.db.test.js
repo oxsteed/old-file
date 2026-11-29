@@ -1,8 +1,9 @@
 'use strict';
 
-// Group 15 Slice 6e checkpoints 1-2 (D-833, D-834, D-835): supplier
-// order inbox (771) + order acceptance (772) + item and quantity
-// summary (773) — real-database execution tests.
+// Group 15 Slice 6e checkpoints 1-3 (D-833..D-837): supplier order
+// inbox (771) + order acceptance (772) + item and quantity summary
+// (773) + fulfillment deadline (774) + supplier contact escalation
+// (775) — real-database execution tests.
 //
 // Verify-first: marketplace_orders has no supplier column and no
 // accept/decline leg. An order reaches a partner's inbox only through
@@ -37,6 +38,10 @@ const {
   getSupplierOrderDetail,
   acceptSupplierOrder,
   declineSupplierOrder,
+  createSupplierOrderEscalation,
+  listSupplierOrderEscalations,
+  listAdminSupplierOrderEscalations,
+  resolveSupplierOrderEscalation,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier orders DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -49,6 +54,7 @@ dbDescribe('supplier order inbox against the real database', () => {
   let stranger;
   let otherOwner;
   let customer;
+  let admin;
   let program;
   let otherProgram;
   let depotProductId;
@@ -143,6 +149,7 @@ dbDescribe('supplier order inbox against the real database', () => {
     stranger = await makeUser('helper');
     otherOwner = await makeUser('helper');
     customer = await makeUser('customer');
+    admin = await makeUser('super_admin');
     program = await makeProgram(owner.id, 'home_depot');
     otherProgram = await makeProgram(otherOwner.id, 'custom');
     depotProductId = (await makeProduct({
@@ -466,6 +473,164 @@ dbDescribe('supplier order inbox against the real database', () => {
       user: { id: owner.id },
       params: { programId: String(program.id), orderId: String(cancelledOrderId) },
       body: { reason: 'Too late' },
+    });
+    expect(cancelledRes.statusCode).toBe(404);
+  });
+
+  // Checkpoint 3 (774, D-836): no deadline exists anywhere for
+  // marketplace orders, so the field is explicitly null with its
+  // source stated as none — never an invented date. The inbox
+  // surfaces age and the awaiting-acceptance attention state instead.
+  test('fulfillment deadline is explicitly null and awaiting-acceptance tracks the decision', async () => {
+    const res = await call(listSupplierOrders, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(res.statusCode).toBe(200);
+    for (const row of res.body.data) {
+      expect(row.deadline).toBeNull();
+      expect(row.deadline_source).toBe('none');
+      expect(typeof row.age_days).toBe('number');
+    }
+    // depotOrderId was accepted in checkpoint 2; durableOrderId is
+    // still undecided.
+    const accepted = res.body.data.find((r) => String(r.id) === String(depotOrderId));
+    expect(accepted.awaiting_acceptance).toBe(false);
+    const awaiting = res.body.data.find((r) => String(r.id) === String(durableOrderId));
+    expect(awaiting.awaiting_acceptance).toBe(true);
+    expect(awaiting.decision).toBeNull();
+  });
+
+  // Checkpoint 3 (775, D-837): escalation is recorded with the order,
+  // one open per order+program, ops notified, admin resolves with an
+  // audit row, resolving closes the episode.
+  test('escalation records with the order, notifies ops, and refuses a second open one', async () => {
+    const badReason = await call(createSupplierOrderEscalation, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      body: { reason: 'lost', description: 'Where is it?' },
+    });
+    expect(badReason.statusCode).toBe(400);
+    const noDescription = await call(createSupplierOrderEscalation, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      body: { reason: 'unaccepted', description: '   ' },
+    });
+    expect(noDescription.statusCode).toBe(400);
+    const res = await call(createSupplierOrderEscalation, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      body: { reason: 'unaccepted', description: 'No decision after three days, buyer is asking.' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.reason).toBe('unaccepted');
+    expect(res.body.data.description).toBe('No decision after three days, buyer is asking.');
+    expect(res.body.data.status).toBe('open');
+    expect(res.body.data.raised_by).toBe(owner.id);
+    const escalationId = res.body.data.id;
+    // The detail carries the escalation and the open flag.
+    const detail = await call(getSupplierOrderDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      query: {},
+    });
+    expect(detail.body.data.order.has_open_escalation).toBe(true);
+    expect(detail.body.data.escalations).toHaveLength(1);
+    expect(detail.body.data.escalations[0].id).toBe(escalationId);
+    // Ops (the super_admin fixture) got the escalation notice.
+    const { rows: notes } = await pool.query(
+      `SELECT title, action_url FROM notifications
+        WHERE user_id = $1 AND type = 'supplier_order_escalated'
+        ORDER BY created_at DESC LIMIT 1`,
+      [admin.id]
+    );
+    expect(notes).toHaveLength(1);
+    expect(notes[0].title).toContain(String(durableOrderId));
+    expect(notes[0].action_url).toBe('/admin/orders');
+    // A second open escalation for the same order is a 409.
+    const again = await call(createSupplierOrderEscalation, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      body: { reason: 'other', description: 'Still stuck.' },
+    });
+    expect(again.statusCode).toBe(409);
+    // The owner list shows it; the resolved filter is empty.
+    const list = await call(listSupplierOrderEscalations, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: { orderId: String(durableOrderId) },
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.body.data).toHaveLength(1);
+    const resolvedList = await call(listSupplierOrderEscalations, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: { status: 'resolved' },
+    });
+    expect(resolvedList.body.data).toHaveLength(0);
+  });
+
+  test('escalation resolve writes the audit row, refuses a second resolve, and reopens the episode', async () => {
+    const adminList = await call(listAdminSupplierOrderEscalations, {
+      user: { id: admin.id },
+      params: {},
+      query: {},
+    });
+    expect(adminList.statusCode).toBe(200);
+    expect(adminList.body.data).toHaveLength(1);
+    const escalationId = adminList.body.data[0].id;
+    const res = await call(resolveSupplierOrderEscalation, {
+      user: { id: admin.id },
+      params: { escalationId: String(escalationId) },
+      body: { decision_note: 'Contacted the supplier, order is shipping.' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.status).toBe('resolved');
+    expect(res.body.data.decided_by).toBe(admin.id);
+    expect(res.body.data.decision_note).toBe('Contacted the supplier, order is shipping.');
+    const { rows: [audit] } = await pool.query(
+      `SELECT action, target_bigint FROM admin_audit_log
+        WHERE action = 'affiliate_supplier_order_escalation_resolved'
+          AND target_bigint = $1`,
+      [escalationId]
+    );
+    expect(audit).toBeTruthy();
+    const again = await call(resolveSupplierOrderEscalation, {
+      user: { id: admin.id },
+      params: { escalationId: String(escalationId) },
+      body: { decision_note: 'Twice' },
+    });
+    expect(again.statusCode).toBe(409);
+    // Resolving closed the episode: a still-stuck order can escalate
+    // again after a human looked at it.
+    const reopened = await call(createSupplierOrderEscalation, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      body: { reason: 'fulfillment_stuck', description: 'Still no shipment after the first escalation.' },
+    });
+    expect(reopened.statusCode).toBe(200);
+    expect(reopened.body.data.status).toBe('open');
+  });
+
+  test('escalation is stranger-404 and 404 for an unattributable or cancelled order', async () => {
+    const strangerRes = await call(createSupplierOrderEscalation, {
+      user: { id: stranger.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      body: { reason: 'other', description: 'Nope.' },
+    });
+    expect(strangerRes.statusCode).toBe(404);
+    const otherRes = await call(createSupplierOrderEscalation, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(otherProgramOrderId) },
+      body: { reason: 'other', description: 'Nope.' },
+    });
+    expect(otherRes.statusCode).toBe(404);
+    const cancelledRes = await call(createSupplierOrderEscalation, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(cancelledOrderId) },
+      body: { reason: 'other', description: 'Nope.' },
     });
     expect(cancelledRes.statusCode).toBe(404);
   });

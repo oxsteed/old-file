@@ -4,6 +4,7 @@ const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
 const { AppError } = require('../middleware/errorHandler');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { logAdminAction } = require('../services/auditService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { assertSanctionsClear } = require('../services/sanctionsScreeningService');
@@ -33,9 +34,14 @@ const { ADJUSTMENT_KINDS, listEarningsAdjustments } = require('../services/affil
 const { csvRow } = require('../utils/csv');
 const {
   SUPPLIER_ORDER_STATUSES,
+  ESCALATION_REASONS,
   listSupplierOrders: listSupplierOrdersFromDb,
   getSupplierOrderDetail: getSupplierOrderDetailFromDb,
   decideSupplierOrder: decideSupplierOrderInDb,
+  raiseSupplierOrderEscalation: raiseSupplierOrderEscalationInDb,
+  listSupplierOrderEscalations: listSupplierOrderEscalationsFromDb,
+  listAdminSupplierOrderEscalations: listAdminSupplierOrderEscalationsFromDb,
+  serializeEscalation,
 } = require('../services/affiliateSupplierOrders');
 
 async function getAffiliateProgram(req, res) {
@@ -1242,6 +1248,159 @@ function decideSupplierOrderHandler(decision) {
 const acceptSupplierOrder = decideSupplierOrderHandler('accepted');
 const declineSupplierOrder = decideSupplierOrderHandler('declined');
 
+// Supplier contact escalation (775, D-837): the supplier escalates a
+// stuck order to ops. The escalation row is the record; eligible admins
+// (the marketplace-return-requested eligibility: super_admin, or an
+// admin holding the manage_operations grant) are notified after the row
+// commits, through the shared sendNotification path. A notify failure
+// is logged and never fails the escalation. Resolving is the admin leg
+// (D-831 grant split): the read-only queue keeps view_financials,
+// resolving needs manage_financials and writes the admin-audit row
+// in-transaction, 409 on a second resolve. No admin client page exists
+// for the queue yet (same as the 6c correction-request and 6d statement
+// dispute queues, which are endpoints-only); the endpoints are the
+// admin surface.
+async function createSupplierOrderEscalation(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const { reason, description } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const escalation = await raiseSupplierOrderEscalationInDb({
+      pool, program, orderId, userId, reason, description,
+    });
+    res.json({ success: true, data: escalation });
+    try {
+      const { rows: adminRows } = await pool.query(
+        `SELECT id, role FROM users
+          WHERE role IN ('admin', 'super_admin')
+            AND is_active = true
+            AND deleted_at IS NULL`
+      );
+      const eligibleAdmins = (await Promise.all(
+        adminRows.map(async (admin) => (
+          admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_operations')
+            ? admin
+            : null
+        ))
+      )).filter(Boolean);
+      await Promise.allSettled(eligibleAdmins.map((admin) => sendNotification({
+        userId: admin.id,
+        type: 'supplier_order_escalated',
+        data: { order_id: orderId, escalation_id: escalation.id, reason, params: { orderId } },
+        action_url: '/admin/orders',
+        idempotencyKey: `supplier-order-escalated:${escalation.id}:admin:${admin.id}`,
+      })));
+    } catch (err) {
+      logger.warn('Failed to notify admins of supplier order escalation', { orderId, error: err.message });
+    }
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error raising supplier order escalation', { error });
+    sendError(res, 500, 'Failed to raise supplier order escalation');
+  }
+}
+
+async function listSupplierOrderEscalations(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, orderId, limit = 50, offset = 0 } = req.query;
+    if (status && !['open', 'resolved'].includes(status)) {
+      return sendValidationError(res, { status: 'Status must be open or resolved' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const rows = await listSupplierOrderEscalationsFromDb(pool, program, {
+      status: status || null,
+      orderId: orderId || null,
+      limit: Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200),
+      offset: Math.max(parseInt(offset, 10) || 0, 0),
+    });
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    logger.error('Error listing supplier order escalations', { error });
+    sendError(res, 500, 'Failed to list supplier order escalations');
+  }
+}
+
+async function listAdminSupplierOrderEscalations(req, res) {
+  try {
+    const { status } = req.query || {};
+    if (status && !['open', 'resolved'].includes(status)) {
+      return sendValidationError(res, { status: 'Status must be open or resolved' });
+    }
+    const rows = await listAdminSupplierOrderEscalationsFromDb(pool, {
+      status: status || null,
+    });
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    logger.error('Error listing admin supplier order escalations', { error });
+    sendError(res, 500, 'Failed to list supplier order escalations');
+  }
+}
+
+async function resolveSupplierOrderEscalation(req, res) {
+  const adminId = req.user?.id;
+  if (!adminId) return sendError(res, 401, 'Unauthorized');
+  const { escalationId } = req.params;
+  const { decision_note: note } = req.body || {};
+  if (note != null && (typeof note !== 'string' || note.trim().length > 500)) {
+    return sendValidationError(res, { note: 'A decision note is at most 500 characters' });
+  }
+  try {
+    const resolved = await withTransaction(pool, async (client) => {
+      const { rows: [escalation] } = await client.query(
+        `SELECT * FROM affiliate_supplier_order_escalations WHERE id = $1 FOR UPDATE`,
+        [escalationId]
+      );
+      if (!escalation) {
+        const err = new Error('Escalation not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (escalation.status !== 'open') {
+        const err = new Error('Escalation already resolved');
+        err.statusCode = 409;
+        throw err;
+      }
+      // Resolving closes the episode; the order row never moves.
+      const { rows: [updated] } = await client.query(
+        `UPDATE affiliate_supplier_order_escalations
+            SET status = 'resolved', decided_by = $1, decided_at = NOW(),
+                decision_note = $2, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $3
+          RETURNING *`,
+        [adminId, note ? note.trim() : null, escalation.id]
+      );
+      await logAdminAction({
+        client,
+        adminId,
+        action: 'affiliate_supplier_order_escalation_resolved',
+        targetType: 'affiliate_supplier_order_escalation',
+        targetBigint: escalation.id,
+        description: `Supplier order escalation ${escalation.id} resolved (order ${escalation.order_id})`,
+        before: { status: 'open' },
+        after: { status: 'resolved', note: note ? note.trim() : null },
+        req,
+        throwOnError: true,
+      });
+      return updated;
+    }, 'affiliate_supplier_order_escalation_resolve');
+    res.json({ success: true, data: serializeEscalation(resolved) });
+  } catch (error) {
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error resolving supplier order escalation', { error });
+    sendError(res, 500, 'Failed to resolve supplier order escalation');
+  }
+}
+
 async function createStatementDispute(req, res) {
   try {
     const userId = req.user?.id;
@@ -2179,6 +2338,10 @@ module.exports = {
   getSupplierOrderDetail,
   acceptSupplierOrder,
   declineSupplierOrder,
+  createSupplierOrderEscalation,
+  listSupplierOrderEscalations,
+  listAdminSupplierOrderEscalations,
+  resolveSupplierOrderEscalation,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

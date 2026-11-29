@@ -25790,6 +25790,22 @@
       "declineReasonRequired": "A reason is required to decline.",
       "decidedOn": "Decided {date}",
       "decisionReasonLabel": "Reason",
+      "noDeadline": "No fulfillment deadline applies to this order.",
+      "awaitingAcceptance": "Awaiting acceptance.",
+      "escalate": "Escalate to support",
+      "escalationReasonLabel": "Why is this order stuck?",
+      "escalationDescriptionLabel": "What is wrong?",
+      "escalationDescriptionPlaceholder": "Describe the problem with this order.",
+      "escalateFailed": "Could not raise the escalation. Please try again.",
+      "escalationAlreadyOpen": "An escalation is already open for this order.",
+      "escalationOpen": "Escalation open",
+      "escalationResolved": "Escalation resolved",
+      "escalationReasonLabels": {
+        "unaccepted": "Not accepted yet",
+        "fulfillment_stuck": "Fulfillment stuck",
+        "buyer_reported": "Buyer reported a problem",
+        "other": "Other"
+      },
       "table": {
         "order": "Order",
         "date": "Date",

@@ -25790,6 +25790,22 @@
       "declineReasonRequired": "Un motif est requis pour refuser.",
       "decidedOn": "Décidé le {date}",
       "decisionReasonLabel": "Motif",
+      "noDeadline": "Aucun délai de traitement ne s’applique à cette commande.",
+      "awaitingAcceptance": "En attente d’acceptation.",
+      "escalate": "Transmettre au support",
+      "escalationReasonLabel": "Pourquoi cette commande est-elle bloquée ?",
+      "escalationDescriptionLabel": "Que se passe-t-il ?",
+      "escalationDescriptionPlaceholder": "Décrivez le problème de cette commande.",
+      "escalateFailed": "Impossible de transmettre l’escalade. Veuillez réessayer.",
+      "escalationAlreadyOpen": "Une escalade est déjà ouverte pour cette commande.",
+      "escalationOpen": "Escalade ouverte",
+      "escalationResolved": "Escalade résolue",
+      "escalationReasonLabels": {
+        "unaccepted": "Pas encore acceptée",
+        "fulfillment_stuck": "Traitement bloqué",
+        "buyer_reported": "L’acheteur a signalé un problème",
+        "other": "Autre"
+      },
       "table": {
         "order": "Commande",
         "date": "Date",

@@ -25790,6 +25790,22 @@
       "declineReasonRequired": "Yo bezwen yon rezon pou refize.",
       "decidedOn": "Deside {date}",
       "decisionReasonLabel": "Rezon",
+      "noDeadline": "Pa gen dat limit pou egzekite kòmand sa a.",
+      "awaitingAcceptance": "Ap tann akseptasyon.",
+      "escalate": "Voye bay sipò",
+      "escalationReasonLabel": "Poukisa kòmand sa a bloke?",
+      "escalationDescriptionLabel": "Kisa ki pa mache?",
+      "escalationDescriptionPlaceholder": "Dekri pwoblèm kòmand sa a.",
+      "escalateFailed": "Yo pa t kapab voye plent lan. Tanpri eseye ankò.",
+      "escalationAlreadyOpen": "Gen yon plent ki deja louvri pou kòmand sa a.",
+      "escalationOpen": "Plent louvri",
+      "escalationResolved": "Plent rezoud",
+      "escalationReasonLabels": {
+        "unaccepted": "Li poko aksepte",
+        "fulfillment_stuck": "Egzekisyon bloke",
+        "buyer_reported": "Achtè a rapòte yon pwoblèm",
+        "other": "Lòt"
+      },
       "table": {
         "order": "Kòmand",
         "date": "Dat",

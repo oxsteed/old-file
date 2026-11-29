@@ -25790,6 +25790,22 @@
       "declineReasonRequired": "Se requiere un motivo para rechazar.",
       "decidedOn": "Decidido el {date}",
       "decisionReasonLabel": "Motivo",
+      "noDeadline": "No se aplica ningún plazo de cumplimiento a este pedido.",
+      "awaitingAcceptance": "Esperando aceptación.",
+      "escalate": "Escalar a soporte",
+      "escalationReasonLabel": "¿Por qué está atascado este pedido?",
+      "escalationDescriptionLabel": "¿Qué pasa?",
+      "escalationDescriptionPlaceholder": "Describe el problema con este pedido.",
+      "escalateFailed": "No se pudo crear la escalación. Inténtalo de nuevo.",
+      "escalationAlreadyOpen": "Ya hay una escalación abierta para este pedido.",
+      "escalationOpen": "Escalación abierta",
+      "escalationResolved": "Escalación resuelta",
+      "escalationReasonLabels": {
+        "unaccepted": "Aún no aceptado",
+        "fulfillment_stuck": "Cumplimiento atascado",
+        "buyer_reported": "El comprador reportó un problema",
+        "other": "Otro"
+      },
       "table": {
         "order": "Pedido",
         "date": "Fecha",

@@ -76,6 +76,24 @@ const T = {
       ar: 'رفض المورّد طلبك. افتح طلبك لعرض السبب وما سيحدث بعد ذلك.',
     },
   },
+  // Slice 6e (D-837): the operations admins hear when a supplier
+  // escalates a stuck order.
+  supplier_order_escalated: {
+    title: {
+      en: 'Supplier escalated order #{orderId}',
+      fr: 'Le fournisseur a transmis la commande nº {orderId}',
+      es: 'El proveedor escaló el pedido n.º {orderId}',
+      ht: 'Founisè a voye kòmand #{orderId} bay sipò',
+      ar: 'صعّد المورّد الطلب رقم {orderId}',
+    },
+    body: {
+      en: 'A supplier escalated an order that is stuck. Open the admin orders queue to review it.',
+      fr: 'Un fournisseur a transmis une commande bloquée. Ouvrez la file des commandes admin pour l’examiner.',
+      es: 'Un proveedor escaló un pedido atascado. Abre la cola de pedidos de administración para revisarlo.',
+      ht: 'Yon founisè voye yon kòmand ki bloke bay sipò. Louvri fil kòmand admin yo pou w revize l.',
+      ar: 'صعّد مورّد طلباً متعثراً. افتح قائمة طلبات المسؤول لمراجعته.',
+    },
+  },
   media_follow: {
     title: {
       en: 'New Media follower',

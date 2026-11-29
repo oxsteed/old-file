@@ -73,6 +73,26 @@ router.post(
   strictLimiter,
   affiliatePayoutsController.decideStatementDispute
 );
+// Group 15 Slice 6e (D-837): admin queue for supplier order
+// escalations. Same grant split as the statement disputes (D-831):
+// the read-only list keeps the view grant, resolving needs the manage
+// grant. Registered here, before /:programId, so
+// "supplier-order-escalations" is never captured as a program id.
+router.get(
+  '/supplier-order-escalations',
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('view_financials'),
+  affiliatePayoutsController.listAdminSupplierOrderEscalations
+);
+router.post(
+  '/supplier-order-escalations/:escalationId/resolve',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.resolveSupplierOrderEscalation
+);
 router.post('/calculate', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.calculateAndCreatePayout);
 // Review P3-787: processing moves real money, so it is an admin action with
 // the financials grant, rate-limited and audited.
@@ -183,6 +203,8 @@ router.get('/:programId/supplier-orders', requireAuth, requireHelperCapability, 
 router.get('/:programId/supplier-orders/:orderId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierOrderDetail);
 router.post('/:programId/supplier-orders/:orderId/accept', requireAuth, requireHelperCapability, affiliatePayoutsController.acceptSupplierOrder);
 router.post('/:programId/supplier-orders/:orderId/decline', requireAuth, requireHelperCapability, affiliatePayoutsController.declineSupplierOrder);
+router.post('/:programId/supplier-orders/:orderId/escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierOrderEscalation);
+router.get('/:programId/supplier-order-escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrderEscalations);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

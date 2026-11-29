@@ -381,6 +381,9 @@ const NOTIFICATION_TYPES = [
   // G1-B6 (D-673): a customer files a product return request; the
   // helper who sold the order and the operations admins are notified.
   { type: 'marketplace_return_requested', group: 'support' },
+  // Slice 6e (D-837): a supplier escalates a stuck order; the
+  // operations admins are notified.
+  { type: 'supplier_order_escalated', group: 'support' },
   { type: 'statement_ready', group: 'credit' },
   { type: 'customer360_attention', group: 'support' },
   { type: 'dispute_opened', group: 'support' },

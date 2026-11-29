@@ -240,6 +240,13 @@ export default function AffiliateDashboardPage() {
   const [decidingOrder, setDecidingOrder] = useState(false);
   const [decideError, setDecideError] = useState('');
 
+  // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
+  // keyed by order id, mirroring the decline form.
+  const [escalateOpenId, setEscalateOpenId] = useState(null);
+  const [escalateDraft, setEscalateDraft] = useState({});
+  const [escalating, setEscalating] = useState(false);
+  const [escalateError, setEscalateError] = useState('');
+
   // Slice 6d (D-830): earnings adjustment history for the selected program.
   // Read-only union over stored records (refund voids, payout failures,
   // attribution reversals, decided correction requests); no new writes.
@@ -475,6 +482,36 @@ export default function AffiliateDashboardPage() {
       setDecidingOrder(false);
     }
   }, [loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
+
+  // Slice 6e (D-837): raise an escalation for the expanded order. The
+  // detail and the list are reloaded after the raise so the open
+  // escalation renders from the server. A 409 means one is already
+  // open; the form stays open with that message.
+  const raiseSupplierOrderEscalation = useCallback(async (programId, orderId) => {
+    const draft = escalateDraft[orderId] || {};
+    if (!(draft.description || '').trim()) {
+      setEscalateError(t('affiliateDashboard.supplierOrders.escalateFailed'));
+      return;
+    }
+    setEscalating(true);
+    setEscalateError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-orders/${orderId}/escalations`, {
+        reason: draft.reason || 'other',
+        description: draft.description,
+      });
+      setEscalateOpenId(null);
+      setEscalateDraft((d) => ({ ...d, [orderId]: {} }));
+      await loadSupplierOrderDetail(programId, orderId);
+      await loadSupplierOrders(programId, supplierOrdersStatus);
+    } catch (e) {
+      setEscalateError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierOrders.escalationAlreadyOpen')
+        : t('affiliateDashboard.supplierOrders.escalateFailed'));
+    } finally {
+      setEscalating(false);
+    }
+  }, [escalateDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
   useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus]);
 
@@ -1839,6 +1876,59 @@ export default function AffiliateDashboardPage() {
                                           )}
                                         </div>
                                       )}
+                                      {/* ── Fulfillment (Slice 6e, D-836) ── */}
+                                      <p className="text-[11px] text-gray-500">
+                                        {t('affiliateDashboard.supplierOrders.noDeadline')}
+                                        {supplierOrderDetail.order.awaiting_acceptance ? ` ${t('affiliateDashboard.supplierOrders.awaitingAcceptance')}` : ''}
+                                      </p>
+                                      {/* ── Escalation (Slice 6e, D-837) ── */}
+                                      {(() => {
+                                        const openEscalation = (supplierOrderDetail.escalations || []).find((e) => e.status === 'open');
+                                        if (openEscalation) {
+                                          return (
+                                            <div className="text-xs text-gray-300 space-y-1">
+                                              <p><span className="font-semibold text-yellow-400">{t('affiliateDashboard.supplierOrders.escalationOpen')}</span>: {t(`affiliateDashboard.supplierOrders.escalationReasonLabels.${openEscalation.reason}`)}</p>
+                                              <p className="text-gray-500">{openEscalation.description}</p>
+                                            </div>
+                                          );
+                                        }
+                                        return (
+                                          <div className="space-y-2">
+                                            {escalateError && (
+                                              <p className="text-xs text-red-400">{escalateError}</p>
+                                            )}
+                                            {escalateOpenId === String(supplierOrderDetail.order.id) ? (
+                                              <div className="space-y-2">
+                                                <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.escalationReasonLabel')}</label>
+                                                <select
+                                                  value={(escalateDraft[supplierOrderDetail.order.id] || {}).reason || 'unaccepted'}
+                                                  onChange={(e) => setEscalateDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: { ...(d[supplierOrderDetail.order.id] || {}), reason: e.target.value } }))}
+                                                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                                  data-track="ui.911eb77e84.30"
+                                                >
+                                                  {['unaccepted', 'fulfillment_stuck', 'buyer_reported', 'other'].map((r) => (
+                                                    <option key={r} value={r}>{t(`affiliateDashboard.supplierOrders.escalationReasonLabels.${r}`)}</option>
+                                                  ))}
+                                                </select>
+                                                <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.escalationDescriptionLabel')}</label>
+                                                <input
+                                                  value={(escalateDraft[supplierOrderDetail.order.id] || {}).description || ''}
+                                                  onChange={(e) => setEscalateDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: { ...(d[supplierOrderDetail.order.id] || {}), description: e.target.value } }))}
+                                                  placeholder={t('affiliateDashboard.supplierOrders.escalationDescriptionPlaceholder')}
+                                                  maxLength={2000}
+                                                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                                />
+                                                <div className="flex gap-3">
+                                                  <button onClick={() => raiseSupplierOrderEscalation(selectedProgram.id, supplierOrderDetail.order.id)} disabled={escalating || !((escalateDraft[supplierOrderDetail.order.id] || {}).description || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.31">{t('common.save')}</button>
+                                                  <button onClick={() => setEscalateOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.32">{t('common.cancel')}</button>
+                                                </div>
+                                              </div>
+                                            ) : (
+                                              <button onClick={() => { setEscalateError(''); setEscalateOpenId(String(supplierOrderDetail.order.id)); }} disabled={escalating} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.33">{t('affiliateDashboard.supplierOrders.escalate')}</button>
+                                            )}
+                                          </div>
+                                        );
+                                      })()}
                                     </div>
                                   )}
                                 </td>

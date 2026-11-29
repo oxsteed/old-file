@@ -25801,6 +25801,22 @@
       "declineReasonRequired": "يجب ذكر سبب للرفض.",
       "decidedOn": "تم اتخاذ القرار في {date}",
       "decisionReasonLabel": "السبب",
+      "noDeadline": "لا ينطبق أي موعد نهائي للتنفيذ على هذا الطلب.",
+      "awaitingAcceptance": "بانتظار القبول.",
+      "escalate": "التصعيد إلى الدعم",
+      "escalationReasonLabel": "لماذا توقف هذا الطلب؟",
+      "escalationDescriptionLabel": "ما المشكلة؟",
+      "escalationDescriptionPlaceholder": "صف المشكلة في هذا الطلب.",
+      "escalateFailed": "تعذّر رفع التصعيد. يُرجى المحاولة مرة أخرى.",
+      "escalationAlreadyOpen": "يوجد تصعيد مفتوح بالفعل لهذا الطلب.",
+      "escalationOpen": "التصعيد مفتوح",
+      "escalationResolved": "تم حل التصعيد",
+      "escalationReasonLabels": {
+        "unaccepted": "لم يتم القبول بعد",
+        "fulfillment_stuck": "التنفيذ متوقف",
+        "buyer_reported": "أبلغ المشتري عن مشكلة",
+        "other": "أخرى"
+      },
       "table": {
         "order": "الطلب",
         "date": "التاريخ",
