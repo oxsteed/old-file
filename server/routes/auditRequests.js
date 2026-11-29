@@ -210,6 +210,11 @@ function shareView(row) {
     id: row.id,
     auditRequestId: row.audit_request_id,
     auditorUserId: row.auditor_user_id,
+    // G14-A1 (D-848): the list names the auditor — a bare UUID tells
+    // the owner nothing about whose grant this is. Null when the
+    // auditor's user row is gone (the id is still the authority).
+    auditorName: row.auditor_name || null,
+    auditorEmail: row.auditor_email || null,
     createdBy: row.created_by,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
@@ -218,6 +223,14 @@ function shareView(row) {
     active,
   };
 }
+
+// The auditor's display name/email for a share row, joined from users.
+// The join is LEFT: a deleted auditor still lists under their id.
+const SHARE_AUDITOR_JOIN = `
+  SELECT s.*, u.email AS auditor_email,
+         COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS auditor_name
+    FROM audit_request_shares s
+    LEFT JOIN users u ON u.id = s.auditor_user_id`; 
 
 function messageView(row) {
   return {
@@ -698,7 +711,44 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
       // insert), so the auditor is told after the commit, never inside
       // it. A notice failure cannot roll the grant back.
       await notifyAuditShareGranted({ userId: auditorUserId, auditRequestId: request.id, shareId: row.id, title: request.title });
-      res.status(201).json({ share: shareView(row) });
+      const { rows: [joined] } = await pool.query(
+        `${SHARE_AUDITOR_JOIN} WHERE s.id = $1`,
+        [row.id],
+      );
+      res.status(201).json({ share: shareView(joined || row) });
+    } catch (error) { next(error); }
+  });
+
+  // GET /:id/auditor-candidates — G14-A1 (D-848): the auditor picker
+  // behind the share-grant form. Owner/admin only, scoped to this
+  // request: a caller who cannot manage the request cannot enumerate
+  // users at all. A query shorter than 3 characters returns nothing
+  // (never a list); at most 8 active users, the requester excluded
+  // (they cannot be their own auditor), exact-email match first.
+  // Returns id + display name + email only — never roles, status, or
+  // anything else about the user.
+  router.get('/:id/auditor-candidates', async (req, res, next) => {
+    try {
+      const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
+      const q = String(req.query.q || '').trim();
+      if (q.length < 3) return res.json({ candidates: [] });
+      const like = `%${q.replace(/[%_\\]/g, (char) => `\\${char}`)}%`;
+      const { rows } = await pool.query(
+        `SELECT id, first_name, last_name, email FROM users
+          WHERE is_active = TRUE AND deleted_at IS NULL AND id <> $2
+            AND (email ILIKE $1 OR first_name ILIKE $1 OR last_name ILIKE $1
+                 OR (first_name || ' ' || last_name) ILIKE $1)
+          ORDER BY CASE WHEN lower(email) = lower($3) THEN 0 ELSE 1 END, email ASC
+          LIMIT 8`,
+        [like, request.requested_by, q],
+      );
+      res.json({
+        candidates: rows.map((row) => ({
+          id: row.id,
+          name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email,
+          email: row.email,
+        })),
+      });
     } catch (error) { next(error); }
   });
 
@@ -708,7 +758,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       const { rows } = await pool.query(
-        `SELECT * FROM audit_request_shares WHERE audit_request_id = $1 ORDER BY created_at DESC, id DESC`,
+        `${SHARE_AUDITOR_JOIN} WHERE s.audit_request_id = $1 ORDER BY s.created_at DESC, s.id DESC`,
         [request.id],
       );
       res.json({ shares: rows.map(shareView) });

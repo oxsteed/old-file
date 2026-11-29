@@ -369,6 +369,48 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: crypto.randomUUID() }).expect(404);
   });
 
+  // G14-A1 (D-848): the auditor picker resolves by name/email; the
+  // requester is never a candidate; strangers cannot search at all.
+  test('G14-A1: auditor candidates resolve by email and name, exclude the requester, and refuse strangers', async () => {
+    const created = await createRequest();
+    const byEmail = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=${encodeURIComponent(auditor.id.slice(0, 8))}`).expect(200);
+    expect(byEmail.body.candidates.map((c) => c.id)).toEqual([auditor.id]);
+    expect(byEmail.body.candidates[0].name).toBe('Test Fixture');
+    expect(byEmail.body.candidates[0].email).toMatch(/@example\.invalid$/);
+    expect(byEmail.body.candidates[0]).not.toHaveProperty('role');
+    // A fresh user with a name unique to this run: earlier runs seeded
+    // users with the same 'Test Fixture' names into this disposable DB
+    // and the suite never deletes them, so a shared-name search would
+    // also match them (and the LIMIT 8 could cut this run's auditor).
+    const uniqueLast = `Unique${runId}`;
+    const uniqueId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+       VALUES ($1, $2, 'x', 'Zed', $3, 'customer', TRUE, TRUE)`,
+      [uniqueId, `t5d-unique-${runId}@example.invalid`, uniqueLast],
+    );
+    const byName = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=${encodeURIComponent(uniqueLast)}`).expect(200);
+    expect(byName.body.candidates.map((c) => c.id)).toEqual([uniqueId]);
+    expect(byName.body.candidates[0].name).toBe(`Zed ${uniqueLast}`);
+    // The requester is never a candidate, even by exact email prefix.
+    const byOwnerEmail = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=${encodeURIComponent(owner.id.slice(0, 8))}`).expect(200);
+    expect(byOwnerEmail.body.candidates).toEqual([]);
+    // Short queries return nothing, never a list.
+    const short = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=Te`).expect(200);
+    expect(short.body.candidates).toEqual([]);
+    const none = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=zzz-no-such-user`).expect(200);
+    expect(none.body.candidates).toEqual([]);
+    // A stranger cannot search: 404, same as the request detail.
+    await getAs(stranger, `/api/audit-requests/${created.id}/auditor-candidates?q=Fixture`).expect(404);
+    // The shares list names the auditor once granted.
+    const granted = await postAs(owner, `/api/audit-requests/${created.id}/shares`, { auditorUserId: auditor.id }).expect(201);
+    expect(granted.body.share.auditorName).toBe('Test Fixture');
+    expect(granted.body.share.auditorEmail).toMatch(/@example\.invalid$/);
+    const shares = await getAs(owner, `/api/audit-requests/${created.id}/shares`).expect(200);
+    expect(shares.body.shares[0].auditorName).toBe('Test Fixture');
+    expect(shares.body.shares[0].auditorEmail).toMatch(/@example\.invalid$/);
+  });
+
   // 718: time-limited evidence share.
   test('718: a grant mints a time-limited link; revocation kills it', async () => {
     const created = await createRequest();
