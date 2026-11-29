@@ -406,12 +406,15 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
 
   // Item 750 (D-810): approval state only; the archive never offers the
   // action (decisions live on the admin statement-operations page).
+  // G14-B5 (D-851): a decided pill names its decider — a truncated UUID
+  // is not a person.
   function approvalBadge(item) {
     const approval = item.snapshotApproval;
     if (!approval) return null;
-    if (approval.status === 'approved' && approval.superseded) return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalSuperseded')}</span>;
-    if (approval.status === 'approved') return <span className="sa-pill sa-pill-ready">{text('snapshotApprovalApproved')}</span>;
-    if (approval.status === 'rejected') return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalRejected')}</span>;
+    const decider = approval.decidedByName ? ` · ${approval.decidedByName}` : '';
+    if (approval.status === 'approved' && approval.superseded) return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalSuperseded')}{decider}</span>;
+    if (approval.status === 'approved') return <span className="sa-pill sa-pill-ready">{text('snapshotApprovalApproved')}{decider}</span>;
+    if (approval.status === 'rejected') return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalRejected')}{decider}</span>;
     return <span className="sa-pill">{text('snapshotApprovalPending')}</span>;
   }
 

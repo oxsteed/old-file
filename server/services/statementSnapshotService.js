@@ -342,7 +342,7 @@ async function loadStatementDocument(key) {
   });
 }
 
-function shapeApproval(manifest, amendment) {
+function shapeApproval(manifest, amendment, namesById) {
   // Item 750 (D-809): the approval state rides every snapshot read. Existing
   // rows (pre-migration) read as pending; the approver is decidedBy when the
   // status is approved.
@@ -351,14 +351,39 @@ function shapeApproval(manifest, amendment) {
   // current ones. `amendment` is { hasLiveProposal, superseded } from
   // amendmentStateForIssuanceKeys; absent means unknown (pre-migration read
   // path), which renders as neither.
+  // G14-B5 (D-851): the decider's display name rides with the bare UUID.
+  // `namesById` is the batched displayNamesForUserIds map; absent means
+  // the name was not resolved (a caller that never asked), and a decider
+  // whose user row is gone reads as null — the client falls back to the
+  // truncated id, never to a name it cannot verify.
+  const decidedBy = manifest.decided_by ? String(manifest.decided_by) : null;
   return {
     status: manifest.approval_status || 'pending',
-    decidedBy: manifest.decided_by ? String(manifest.decided_by) : null,
+    decidedBy,
+    decidedByName: decidedBy && namesById ? (namesById.get(decidedBy) || null) : null,
     decidedAt: manifest.decided_at ? new Date(manifest.decided_at).toISOString() : null,
     decisionReason: manifest.decision_reason || null,
     superseded: amendment ? amendment.superseded === true : false,
     amendmentPending: amendment ? amendment.hasLiveProposal === true : false,
   };
+}
+
+// G14-B5 (D-851): one batched display-name lookup for a set of decider
+// ids. "First Last", else the email, else null when the user row is gone.
+// A name is display data only: decidedBy stays the authority.
+async function displayNamesForUserIds(clientOrPool, ids) {
+  const unique = [...new Set((ids || []).filter((id) => id !== null && id !== undefined).map((id) => String(id)))];
+  const byId = new Map();
+  if (unique.length === 0) return byId;
+  const { rows } = await clientOrPool.query(
+    `SELECT id, first_name, last_name, email FROM users WHERE id = ANY($1::uuid[])`,
+    [unique],
+  );
+  for (const row of rows) {
+    const name = [row.first_name, row.last_name].map((v) => String(v || '').trim()).filter(Boolean).join(' ');
+    byId.set(String(row.id), name || String(row.email || '') || null);
+  }
+  return byId;
 }
 
 // G14-B1 (D-843): amendment state per issuance key. A snapshot freezes the
@@ -406,7 +431,7 @@ async function amendmentStateForIssuanceKeys(clientOrPool, issuanceKeys) {
   return byKey;
 }
 
-function shapeSnapshot(manifest, chunks, amendment) {
+function shapeSnapshot(manifest, chunks, amendment, namesById) {
   return {
     id: manifest.id,
     issuanceKey: manifest.issuance_key,
@@ -425,7 +450,7 @@ function shapeSnapshot(manifest, chunks, amendment) {
     sourceHash: manifest.source_hash,
     chunkCount: manifest.chunk_count,
     createdAt: new Date(manifest.created_at).toISOString(),
-    approval: shapeApproval(manifest, amendment),
+    approval: shapeApproval(manifest, amendment, namesById),
     chunks: (chunks || []).map((chunk) => ({
       chunkIndex: chunk.chunk_index,
       cursorFrom: chunk.cursor_from,
@@ -446,7 +471,9 @@ async function fetchSnapshot(client, id) {
   // G14-B1 (D-843): a single-snapshot read carries the same amendment state
   // as the batched archive read, so the approval never renders without it.
   const amendmentByKey = await amendmentStateForIssuanceKeys(client, [manifest.issuance_key]);
-  return shapeSnapshot(manifest, chunks, amendmentByKey.get(manifest.issuance_key));
+  // G14-B5 (D-851): the decider's name rides the single read too.
+  const namesById = await displayNamesForUserIds(client, [manifest.decided_by]);
+  return shapeSnapshot(manifest, chunks, amendmentByKey.get(manifest.issuance_key), namesById);
 }
 
 async function freezeSnapshot({ issuanceKey, product, accountId, currency, periodFrom, periodTo, customerId, chunkSize = DEFAULT_CHUNK_SIZE }) {
@@ -520,8 +547,11 @@ async function freezeSnapshot({ issuanceKey, product, accountId, currency, perio
           String(chunk.creditsMinor), String(chunk.debitsMinor), chunk.chunkHash]);
     }
     await client.query('COMMIT');
+    // G14-B5 (D-851): a fresh freeze is pending with no decider, but the
+    // shape carries the name slot all the same.
+    const namesById = await displayNamesForUserIds(client, [manifest.decided_by]);
     return shapeSnapshot(manifest, await client.query(
-      'SELECT * FROM statement_snapshot_chunks WHERE snapshot_id = $1 ORDER BY chunk_index', [manifest.id]).then((result) => result.rows));
+      'SELECT * FROM statement_snapshot_chunks WHERE snapshot_id = $1 ORDER BY chunk_index', [manifest.id]).then((result) => result.rows), undefined, namesById);
   } catch (error) {
     await client.query('ROLLBACK');
     // A unique violation here means a concurrent freeze completed first.
@@ -539,7 +569,8 @@ async function getSnapshot(issuanceKey) {
     if (!manifest) return null;
     const { rows: chunks } = await client.query(
       'SELECT * FROM statement_snapshot_chunks WHERE snapshot_id = $1 ORDER BY chunk_index', [manifest.id]);
-    return shapeSnapshot(manifest, chunks);
+    const namesById = await displayNamesForUserIds(client, [manifest.decided_by]);
+    return shapeSnapshot(manifest, chunks, undefined, namesById);
   } finally {
     client.release();
   }
@@ -571,7 +602,9 @@ async function snapshotApprovalsByIssuanceKey(issuanceKeys) {
   // the archive pill never renders an approval without knowing whether the
   // frozen numbers were superseded.
   const amendmentByKey = await amendmentStateForIssuanceKeys(pool, keys);
-  for (const row of rows) byKey.set(row.issuance_key, shapeApproval(row, amendmentByKey.get(row.issuance_key)));
+  // G14-B5 (D-851): one batched name lookup for every decider on the page.
+  const namesById = await displayNamesForUserIds(pool, rows.map((row) => row.decided_by));
+  for (const row of rows) byKey.set(row.issuance_key, shapeApproval(row, amendmentByKey.get(row.issuance_key), namesById));
   return byKey;
 }
 
@@ -739,6 +772,7 @@ module.exports = {
   verifySnapshot,
   getSnapshot,
   shapeApproval,
+  displayNamesForUserIds,
   amendmentStateForIssuanceKeys,
   snapshotApprovalsByIssuanceKey,
   issuanceKeyForCreditDocument,

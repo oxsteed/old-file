@@ -875,7 +875,7 @@ router.post('/ops/amendments/:id/retry-publish', requireAdmin, requirePermission
 // money-approval rule does not apply (no money moves, no maker). A second
 // decision on a decided snapshot is 409; rejection needs a reason.
 // ───────────────────────────────────────────────────────────────────────────
-function shapeSnapshotRow(row, amendment) {
+function shapeSnapshotRow(row, amendment, namesById) {
   return {
     id: row.id,
     issuanceKey: row.issuance_key,
@@ -890,7 +890,7 @@ function shapeSnapshotRow(row, amendment) {
     rowCount: Number(row.row_count),
     closingMinor: row.closing_minor,
     createdAt: new Date(row.created_at).toISOString(),
-    approval: statementSnapshotService.shapeApproval(row, amendment),
+    approval: statementSnapshotService.shapeApproval(row, amendment, namesById),
     // G14-B1 (D-843): the admin deciding sees the same amendment context the
     // decide endpoint enforces, so a stale snapshot is never a surprise 409.
     amendment: {
@@ -917,8 +917,11 @@ router.get('/ops/snapshots', requireAdmin, requirePermission('view_financials'),
     // row carries the context the decide endpoint enforces.
     const amendmentByKey = await statementSnapshotService.amendmentStateForIssuanceKeys(
       pool, rows.map((row) => row.issuance_key));
+    // G14-B5 (D-851): one batched name lookup for every decider on the page.
+    const namesById = await statementSnapshotService.displayNamesForUserIds(
+      pool, rows.map((row) => row.decided_by));
     res.json({
-      items: rows.map((row) => shapeSnapshotRow(row, amendmentByKey.get(row.issuance_key))),
+      items: rows.map((row) => shapeSnapshotRow(row, amendmentByKey.get(row.issuance_key), namesById)),
       total: count.total,
       meta: asOfMeta({
         coordination: 'Approval records that a human reviewed the frozen numbers. It never gates issuance, renditions, exports, or verification; a rejected snapshot is a flag for the amendment flow, not an edit of frozen evidence.',
@@ -1000,7 +1003,9 @@ async function decideSnapshot(req, res, next, decision) {
       details: { outcome: 'success', correlationId: snapshot.issuance_key },
       ipAddress, userAgent, status: 'success',
     });
-    res.json({ snapshot: shapeSnapshotRow(snapshot, amendmentState) });
+    // G14-B5 (D-851): the decide response names its decider too.
+    const namesById = await statementSnapshotService.displayNamesForUserIds(pool, [snapshot.decided_by]);
+    res.json({ snapshot: shapeSnapshotRow(snapshot, amendmentState, namesById) });
   } catch (error) {
     next(error);
   }

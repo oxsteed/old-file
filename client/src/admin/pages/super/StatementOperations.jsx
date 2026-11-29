@@ -739,7 +739,7 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{s.product}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.period?.from} – {s.period?.to}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 text-right">{s.rowCount}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–'}</td>
+                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedByName || (s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–')}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.approval?.decidedAt ? adminDate(s.approval.decidedAt) : '–'}</td>
                   <td className="px-4 py-3"><StatePill value={s.approval?.status || 'pending'} t={t} />
                     {s.amendment?.superseded && (<div className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('statementOps.snapshotAmendmentSuperseded')}</div>)}

@@ -187,6 +187,31 @@ ddescribe('statement snapshot approval on the disposable database', () => {
               decision_reason = NULL, created_at = NOW()
         WHERE id = ANY($1)`,
       [[snapA.id, snapB.id, snapC.id, snapD.id, snapE.id, snapF.id]]);
+    // The G14-B1 tests seed amendment proposals/versions with
+    // ON CONFLICT DO NOTHING, so a previous run's published version for
+    // D would still supersede it here and (g)'s approve would 409.
+    // Reset the amendment rows for the suite's issuance keys too. The
+    // versions table is immutable by trigger, so the cleanup disables
+    // that one trigger, deletes, and re-enables it — test-only DDL on
+    // the disposable DB; the trigger is never left disabled.
+    await pool.query(`ALTER TABLE statement_amendment_versions DISABLE TRIGGER statement_amendment_versions_immutable`);
+    try {
+      await pool.query(
+        `DELETE FROM statement_amendment_versions
+          WHERE proposal_id IN (
+            SELECT id FROM statement_amendment_proposals
+            WHERE issuance_key = ANY($1))`,
+        [[`stmt:v1:oxsteed:4246:USD:2026-11-01:2026-11-30:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4247:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4248:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`]]);
+      await pool.query(
+        `DELETE FROM statement_amendment_proposals WHERE issuance_key = ANY($1)`,
+        [[`stmt:v1:oxsteed:4246:USD:2026-11-01:2026-11-30:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4247:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4248:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`]]);
+    } finally {
+      await pool.query(`ALTER TABLE statement_amendment_versions ENABLE TRIGGER statement_amendment_versions_immutable`);
+    }
 
     // The issued original behind snapshot D, so the archive list/detail can
     // surface its approval state.
@@ -461,5 +486,35 @@ ddescribe('statement snapshot approval on the disposable database', () => {
     expect(row).toBeTruthy();
     expect(row.amendment.superseded).toBe(true);
     expect(row.approval.superseded).toBe(true);
+  });
+
+  test('(k) G14-B5: the decider reads as a name, not a bare UUID, in the decide response, the admin list, and the archive', async () => {
+    // Snapshot C is still pending: approve it as the second approver.
+    const decided = await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${SNAPSHOT_C}/approve`)
+      .set('Authorization', bearer(ADMIN_APPROVER_2))
+      .send({})
+      .expect(200);
+    expect(decided.body.snapshot.approval.status).toBe('approved');
+    expect(decided.body.snapshot.approval.decidedBy).toBe(ADMIN_APPROVER_2);
+    expect(decided.body.snapshot.approval.decidedByName).toBe('Stmt Fixture');
+    // The admin list names the decider of the snapshot approved in (b).
+    const adminList = await request(buildApp())
+      .get('/api/admin/statements/ops/snapshots?status=approved&limit=200')
+      .set('Authorization', bearer(ADMIN_VIEWER))
+      .expect(200);
+    const approvedA = (adminList.body.items || []).find((item) => item.id === SNAPSHOT_A);
+    expect(approvedA).toBeTruthy();
+    expect(approvedA.approval.decidedBy).toBe(ADMIN_APPROVER);
+    expect(approvedA.approval.decidedByName).toBe('Stmt Fixture');
+    // The archive item approved in (g) names its decider too.
+    const list = await request(buildApp())
+      .get('/api/statement-archive/archive?product=oxsteed&accountId=4246')
+      .set('Authorization', bearer(CUSTOMER_A, 'customer'))
+      .expect(200);
+    const item = (list.body.items || []).find((entry) => entry.id === DOCUMENT_D);
+    expect(item).toBeTruthy();
+    expect(item.snapshotApproval.decidedBy).toBe(ADMIN_APPROVER);
+    expect(item.snapshotApproval.decidedByName).toBe('Stmt Fixture');
   });
 });

@@ -18,9 +18,14 @@
  * second time (position scope, empty) for any non-admin caller without
  * an audience.
  *
- * All queries fail open — missing tables return empty lists so the
- * dashboard never hard-errors on a fresh or partial deployment (the
- * investorController.js pattern).
+ * G14-B4 (D-851): queries fail LOUD, never open. Missing tables are
+ * the only empty case, guarded explicitly by tableExists — a query
+ * that fails for any other reason (a missing column, a dead ledger)
+ * throws, and the handler answers 500, so the dashboard's per-section
+ * error state renders instead of an empty list a bookkeeper would read
+ * as "no entities in your audience". The old "fail open" header was
+ * the bug: it made "the ledger is unreadable" indistinguishable from
+ * "nothing to report".
  *
  * Routes (all under /api/investor/reporting):
  *   GET /entities                       — 726 entity summary
@@ -34,13 +39,18 @@ const logger = require('../utils/logger');
 
 const safeInt = (v) => parseInt(v ?? 0, 10) || 0;
 
+// G14-B4 (D-851): a failed query throws. Only a table that does not
+// exist at all is an empty list, and that is decided explicitly by
+// tableExists before the query runs — never by swallowing the error
+// here. A swallowed failure used to render as "no entities", "no
+// documents", indistinguishable from a genuinely empty audience.
 const safeQuery = async (sql, params = []) => {
   try {
     const { rows } = await pool.query(sql, params);
     return rows;
   } catch (e) {
-    logger.warn('[investor-reporting] query skipped', { msg: e.message });
-    return [];
+    logger.warn('[investor-reporting] query failed', { msg: e.message });
+    throw e;
   }
 };
 
@@ -48,7 +58,7 @@ const tableExists = async (name) => {
   const { rows } = await pool.query(
     `SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name=$1 LIMIT 1`,
     [name],
-  ).catch(() => ({ rows: [] }));
+  );
   return rows.length > 0;
 };
 
