@@ -142,6 +142,13 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   const referralRef = rawReferralRef && /^[A-Za-z0-9_-]{1,50}$/.test(rawReferralRef)
     ? rawReferralRef
     : null;
+  // Slice 6b (D-822): carry the referral-link code the same way. Only
+  // the exact 12-character code format the server mints is carried; any
+  // other value is dropped before it can reach the signup API.
+  const rawReferralLinkCode = params.get('aff');
+  const referralLinkCode = rawReferralLinkCode && /^[A-Za-z0-9]{12}$/.test(rawReferralLinkCode)
+    ? rawReferralLinkCode
+    : null;
   // G-3: team-invite email CTA (?invite=<id>). Only the invitation id is
   // carried; it grants nothing until the signed-in accept call matches it
   // to this account by member id or invite email.
@@ -303,6 +310,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           // path. Keep the wire field stable for older clients as well.
           signupIntent: form.signupIntent,
           ...(referralRef ? { ref: referralRef } : {}),
+          ...(referralLinkCode ? { aff: referralLinkCode } : {}),
         });
         if (!data?.token) throw new Error('Missing registration response');
         token = data.token; setRegistrationToken(token); mergeMetadata(data);
