@@ -43872,6 +43872,8 @@
     "confirmSnapshotApproveBody": "La aprobación registra tu decisión en el registro de auditoría. Los números congelados no cambian.",
     "confirmSnapshotRejectTitle": "¿Rechazar esta instantánea?",
     "confirmSnapshotRejectBody": "El rechazo registra tu decisión en el registro de auditoría. La instantánea sigue congelada; los números incorrectos se corrigen mediante el flujo de enmiendas.",
+    "snapshotAmendmentPending": "Enmienda pendiente",
+    "snapshotAmendmentSuperseded": "Reemplazada por una enmienda",
     "colRun": "Ejecucion",
     "colProduct": "Producto",
     "colPeriod": "Periodo",

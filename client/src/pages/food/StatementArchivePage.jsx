@@ -70,6 +70,10 @@ export const ARCHIVE_STRINGS = Object.freeze({
   snapshotApprovalPending: 'Approval pending',
   snapshotApprovalApproved: 'Approved snapshot',
   snapshotApprovalRejected: 'Rejected snapshot',
+  // G14-B1 (D-843): approved, but a published amendment supersedes the
+  // frozen numbers — the pill must never read as an attestation of the
+  // current numbers.
+  snapshotApprovalSuperseded: 'Approved before amendment',
   downloadAvailable: 'Available',
   downloadPending: 'Preparing',
   downloadUnavailable: 'Unavailable',
@@ -405,6 +409,7 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
   function approvalBadge(item) {
     const approval = item.snapshotApproval;
     if (!approval) return null;
+    if (approval.status === 'approved' && approval.superseded) return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalSuperseded')}</span>;
     if (approval.status === 'approved') return <span className="sa-pill sa-pill-ready">{text('snapshotApprovalApproved')}</span>;
     if (approval.status === 'rejected') return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalRejected')}</span>;
     return <span className="sa-pill">{text('snapshotApprovalPending')}</span>;

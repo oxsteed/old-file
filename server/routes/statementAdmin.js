@@ -875,7 +875,7 @@ router.post('/ops/amendments/:id/retry-publish', requireAdmin, requirePermission
 // money-approval rule does not apply (no money moves, no maker). A second
 // decision on a decided snapshot is 409; rejection needs a reason.
 // ───────────────────────────────────────────────────────────────────────────
-function shapeSnapshotRow(row) {
+function shapeSnapshotRow(row, amendment) {
   return {
     id: row.id,
     issuanceKey: row.issuance_key,
@@ -890,7 +890,13 @@ function shapeSnapshotRow(row) {
     rowCount: Number(row.row_count),
     closingMinor: row.closing_minor,
     createdAt: new Date(row.created_at).toISOString(),
-    approval: statementSnapshotService.shapeApproval(row),
+    approval: statementSnapshotService.shapeApproval(row, amendment),
+    // G14-B1 (D-843): the admin deciding sees the same amendment context the
+    // decide endpoint enforces, so a stale snapshot is never a surprise 409.
+    amendment: {
+      pending: amendment ? amendment.hasLiveProposal === true : false,
+      superseded: amendment ? amendment.superseded === true : false,
+    },
   };
 }
 
@@ -907,8 +913,12 @@ router.get('/ops/snapshots', requireAdmin, requirePermission('view_financials'),
       [status, limit, offset]);
     const { rows: [count] } = await pool.query(
       'SELECT COUNT(*)::int AS total FROM statement_snapshots WHERE approval_status = $1', [status]);
+    // G14-B1 (D-843): one batched amendment lookup for the page, so every
+    // row carries the context the decide endpoint enforces.
+    const amendmentByKey = await statementSnapshotService.amendmentStateForIssuanceKeys(
+      pool, rows.map((row) => row.issuance_key));
     res.json({
-      items: rows.map(shapeSnapshotRow),
+      items: rows.map((row) => shapeSnapshotRow(row, amendmentByKey.get(row.issuance_key))),
       total: count.total,
       meta: asOfMeta({
         coordination: 'Approval records that a human reviewed the frozen numbers. It never gates issuance, renditions, exports, or verification; a rejected snapshot is a flag for the amendment flow, not an edit of frozen evidence.',
@@ -928,6 +938,7 @@ async function decideSnapshot(req, res, next, decision) {
     }
     const client = await pool.connect();
     let snapshot;
+    let amendmentState = null;
     try {
       await client.query('BEGIN');
       const { rows: [current] } = await client.query(
@@ -935,6 +946,25 @@ async function decideSnapshot(req, res, next, decision) {
       if (!current) fail('statement_snapshot_not_found', 'Statement snapshot not found', 404);
       if (current.approval_status !== 'pending') {
         fail('statement_snapshot_not_pending', `Snapshot is already ${current.approval_status}`, 409);
+      }
+      // G14-B1 (D-843): an attestation must never land on numbers that are
+      // about to change or already superseded. A live proposal means the
+      // correction is in flight; a published version means the frozen
+      // numbers are no longer the statement's numbers. Both refuse with
+      // 409 before any write, so no audit row is recorded for the refusal.
+      // Rejection refuses too: a rejected superseded snapshot is a flag for
+      // an amendment flow that already ran.
+      const amendmentByKey = await statementSnapshotService.amendmentStateForIssuanceKeys(
+        client, [current.issuance_key]);
+      const amendment = amendmentByKey.get(current.issuance_key);
+      amendmentState = amendment || null;
+      if (amendment && amendment.hasLiveProposal) {
+        fail('statement_snapshot_amendment_pending',
+          'An amendment proposal for this statement is still in flight; wait for it to complete before deciding', 409);
+      }
+      if (amendment && amendment.superseded) {
+        fail('statement_snapshot_superseded',
+          'A published amendment version supersedes this snapshot; the frozen numbers are no longer the statement’s numbers', 409);
       }
       const { rows: [updated] } = await client.query(
         `UPDATE statement_snapshots
@@ -970,7 +1000,7 @@ async function decideSnapshot(req, res, next, decision) {
       details: { outcome: 'success', correlationId: snapshot.issuance_key },
       ipAddress, userAgent, status: 'success',
     });
-    res.json({ snapshot: shapeSnapshotRow(snapshot) });
+    res.json({ snapshot: shapeSnapshotRow(snapshot, amendmentState) });
   } catch (error) {
     next(error);
   }

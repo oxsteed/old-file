@@ -43986,6 +43986,8 @@
     "confirmSnapshotApproveBody": "يسجّل الاعتماد قرارك في سجل التدقيق. وتبقى الأرقام المجمّدة دون تغيير.",
     "confirmSnapshotRejectTitle": "رفض هذه اللقطة؟",
     "confirmSnapshotRejectBody": "يسجّل الرفض قرارك في سجل التدقيق. وتبقى اللقطة مجمّدة؛ وتُصحَّح الأرقام الخاطئة عبر مسار التعديلات.",
+    "snapshotAmendmentPending": "التعديل قيد الانتظار",
+    "snapshotAmendmentSuperseded": "تم تجاوزه بتعديل",
     "colRun": "الدورة",
     "colProduct": "المنتج",
     "colPeriod": "الفترة",

@@ -43872,6 +43872,8 @@
     "confirmSnapshotApproveBody": "Apwobasyon an anrejistre desizyon ou nan jounal odit la. Chif ki friz yo rete jan yo te ye a.",
     "confirmSnapshotRejectTitle": "Rejte snapshot sa a?",
     "confirmSnapshotRejectBody": "Rejè a anrejistre desizyon ou nan jounal odit la. Snapshot la rete friz; chif ki pa bon yo korije nan pwosesis amandman an.",
+    "snapshotAmendmentPending": "Amandman an atant",
+    "snapshotAmendmentSuperseded": "Ranplase pa yon amandman",
     "colRun": "Sik",
     "colProduct": "Pwodwi",
     "colPeriod": "Peryòd",

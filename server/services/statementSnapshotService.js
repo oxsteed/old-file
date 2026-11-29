@@ -342,19 +342,71 @@ async function loadStatementDocument(key) {
   });
 }
 
-function shapeApproval(manifest) {
+function shapeApproval(manifest, amendment) {
   // Item 750 (D-809): the approval state rides every snapshot read. Existing
   // rows (pre-migration) read as pending; the approver is decidedBy when the
   // status is approved.
+  // G14-B1 (D-843): the amendment state rides with it, so no reader can
+  // mistake an attestation of superseded numbers for an attestation of the
+  // current ones. `amendment` is { hasLiveProposal, superseded } from
+  // amendmentStateForIssuanceKeys; absent means unknown (pre-migration read
+  // path), which renders as neither.
   return {
     status: manifest.approval_status || 'pending',
     decidedBy: manifest.decided_by ? String(manifest.decided_by) : null,
     decidedAt: manifest.decided_at ? new Date(manifest.decided_at).toISOString() : null,
     decisionReason: manifest.decision_reason || null,
+    superseded: amendment ? amendment.superseded === true : false,
+    amendmentPending: amendment ? amendment.hasLiveProposal === true : false,
   };
 }
 
-function shapeSnapshot(manifest, chunks) {
+// G14-B1 (D-843): amendment state per issuance key. A snapshot freezes the
+// original document's numbers — getStatement never applies amendment
+// versions, so ANY published version for the issuance supersedes the frozen
+// numbers, whether it published before or after the freeze (the audit's
+// "newer than the freeze" is the pipeline-normal case of this rule:
+// issuance freezes first, amendments publish after). A live proposal
+// (proposed, or approved without a published version — retry-publish can
+// still publish it) means the numbers are about to change. Flip: the
+// audit's literal rule, version created after the snapshot freeze only.
+async function amendmentStateForIssuanceKeys(clientOrPool, issuanceKeys) {
+  const keys = [...new Set((issuanceKeys || []).map((key) => String(key)).filter(Boolean))];
+  const byKey = new Map();
+  if (keys.length === 0) return byKey;
+  let rows;
+  try {
+    ({ rows } = await clientOrPool.query(
+      `SELECT s.issuance_key AS issuance_key,
+              EXISTS (
+                SELECT 1 FROM statement_amendment_proposals p
+                WHERE p.issuance_key = s.issuance_key
+                  AND p.status IN ('proposed', 'approved')
+                  AND NOT EXISTS (SELECT 1 FROM statement_amendment_versions v WHERE v.proposal_id = p.id)
+              ) AS has_live_proposal,
+              EXISTS (
+                SELECT 1 FROM statement_amendment_proposals p
+                JOIN statement_amendment_versions v ON v.proposal_id = p.id
+                WHERE p.issuance_key = s.issuance_key
+              ) AS superseded
+         FROM statement_snapshots s WHERE s.issuance_key = ANY($1::text[])`,
+      [keys]));
+  } catch (error) {
+    // D-811 pattern: a pre-migration database has no amendment tables yet;
+    // degrade to "no amendment state" instead of failing the read.
+    if (error && (error.code === '42703' || error.code === '42P01')) return byKey;
+    throw error;
+  }
+  for (const row of rows) {
+    byKey.set(row.issuance_key, {
+      hasLiveProposal: row.has_live_proposal === true,
+      superseded: row.superseded === true,
+    });
+  }
+  return byKey;
+}
+
+function shapeSnapshot(manifest, chunks, amendment) {
   return {
     id: manifest.id,
     issuanceKey: manifest.issuance_key,
@@ -373,7 +425,7 @@ function shapeSnapshot(manifest, chunks) {
     sourceHash: manifest.source_hash,
     chunkCount: manifest.chunk_count,
     createdAt: new Date(manifest.created_at).toISOString(),
-    approval: shapeApproval(manifest),
+    approval: shapeApproval(manifest, amendment),
     chunks: (chunks || []).map((chunk) => ({
       chunkIndex: chunk.chunk_index,
       cursorFrom: chunk.cursor_from,
@@ -391,7 +443,10 @@ async function fetchSnapshot(client, id) {
   if (!manifest) return null;
   const { rows: chunks } = await client.query(
     'SELECT * FROM statement_snapshot_chunks WHERE snapshot_id = $1 ORDER BY chunk_index', [id]);
-  return shapeSnapshot(manifest, chunks);
+  // G14-B1 (D-843): a single-snapshot read carries the same amendment state
+  // as the batched archive read, so the approval never renders without it.
+  const amendmentByKey = await amendmentStateForIssuanceKeys(client, [manifest.issuance_key]);
+  return shapeSnapshot(manifest, chunks, amendmentByKey.get(manifest.issuance_key));
 }
 
 async function freezeSnapshot({ issuanceKey, product, accountId, currency, periodFrom, periodTo, customerId, chunkSize = DEFAULT_CHUNK_SIZE }) {
@@ -512,7 +567,11 @@ async function snapshotApprovalsByIssuanceKey(issuanceKeys) {
     if (error && error.code === '42703') return byKey;
     throw error;
   }
-  for (const row of rows) byKey.set(row.issuance_key, shapeApproval(row));
+  // G14-B1 (D-843): the same batched lookup carries the amendment state, so
+  // the archive pill never renders an approval without knowing whether the
+  // frozen numbers were superseded.
+  const amendmentByKey = await amendmentStateForIssuanceKeys(pool, keys);
+  for (const row of rows) byKey.set(row.issuance_key, shapeApproval(row, amendmentByKey.get(row.issuance_key)));
   return byKey;
 }
 
@@ -680,6 +739,7 @@ module.exports = {
   verifySnapshot,
   getSnapshot,
   shapeApproval,
+  amendmentStateForIssuanceKeys,
   snapshotApprovalsByIssuanceKey,
   issuanceKeyForCreditDocument,
   evidenceForDocument,

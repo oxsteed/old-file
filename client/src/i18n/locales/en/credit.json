@@ -881,6 +881,7 @@
     "snapshotApprovalPending": "Approval pending",
     "snapshotApprovalApproved": "Approved snapshot",
     "snapshotApprovalRejected": "Rejected snapshot",
+    "snapshotApprovalSuperseded": "Approved before amendment",
     "downloadAvailable": "Available",
     "downloadPending": "Preparing",
     "downloadUnavailable": "Unavailable",

@@ -43872,6 +43872,8 @@
     "confirmSnapshotApproveBody": "Approval records your decision in the audit log. The frozen numbers stay untouched.",
     "confirmSnapshotRejectTitle": "Reject this snapshot?",
     "confirmSnapshotRejectBody": "Rejection records your decision in the audit log. The snapshot stays frozen; wrong numbers are fixed through the amendment flow.",
+    "snapshotAmendmentPending": "Amendment pending",
+    "snapshotAmendmentSuperseded": "Superseded by amendment",
     "colRun": "Run",
     "colProduct": "Product",
     "colPeriod": "Period",

@@ -43872,6 +43872,8 @@
     "confirmSnapshotApproveBody": "L'approbation enregistre votre décision dans le journal d'audit. Les chiffres figés restent inchangés.",
     "confirmSnapshotRejectTitle": "Rejeter cet instantané ?",
     "confirmSnapshotRejectBody": "Le rejet enregistre votre décision dans le journal d'audit. L'instantané reste figé ; les chiffres erronés sont corrigés via le flux d'amendements.",
+    "snapshotAmendmentPending": "Modification en attente",
+    "snapshotAmendmentSuperseded": "Remplacée par une modification",
     "colRun": "Cycle",
     "colProduct": "Produit",
     "colPeriod": "Periode",

@@ -881,6 +881,7 @@
     "snapshotApprovalPending": "الاعتماد قيد الانتظار",
     "snapshotApprovalApproved": "لقطة معتمَدة",
     "snapshotApprovalRejected": "لقطة مرفوضة",
+    "snapshotApprovalSuperseded": "تمت الموافقة قبل التعديل",
     "downloadAvailable": "متاح",
     "downloadPending": "قيد التجهيز",
     "downloadUnavailable": "غير متاح",
