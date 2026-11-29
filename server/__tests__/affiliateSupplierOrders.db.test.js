@@ -1,8 +1,8 @@
 'use strict';
 
-// Group 15 Slice 6e checkpoint 1 (D-833, D-835): supplier order inbox
-// (771) + item and quantity summary (773) — real-database execution
-// tests.
+// Group 15 Slice 6e checkpoints 1-2 (D-833, D-834, D-835): supplier
+// order inbox (771) + order acceptance (772) + item and quantity
+// summary (773) — real-database execution tests.
 //
 // Verify-first: marketplace_orders has no supplier column and no
 // accept/decline leg. An order reaches a partner's inbox only through
@@ -35,6 +35,8 @@ const pool = require('../db');
 const {
   listSupplierOrders,
   getSupplierOrderDetail,
+  acceptSupplierOrder,
+  declineSupplierOrder,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier orders DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -340,6 +342,130 @@ dbDescribe('supplier order inbox against the real database', () => {
       user: { id: owner.id },
       params: { programId: String(program.id), orderId: String(cancelledOrderId) },
       query: {},
+    });
+    expect(cancelledRes.statusCode).toBe(404);
+  });
+
+  // Checkpoint 2 (772, D-834): accept/decline with the decision row as
+  // the audit record, idempotent same-decision 200, 409 on conflict,
+  // buyer notified, order row never mutated.
+  test('accept records the decision, notifies the buyer, repeats idempotently, and refuses the opposite decision', async () => {
+    const { rows: [before] } = await pool.query(
+      'SELECT status, total_cents, updated_at FROM marketplace_orders WHERE id = $1',
+      [depotOrderId]
+    );
+    const res = await call(acceptSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(depotOrderId) },
+      body: {},
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.decision).toBe('accepted');
+    expect(res.body.alreadyDecided).toBe(false);
+    expect(res.body.data.decided_by).toBe(owner.id);
+    const { rows: [row] } = await pool.query(
+      `SELECT decision, decided_by, reason FROM affiliate_supplier_order_decisions
+        WHERE order_id = $1 AND affiliate_program_id = $2`,
+      [depotOrderId, program.id]
+    );
+    expect(row.decision).toBe('accepted');
+    expect(row.decided_by).toBe(owner.id);
+    expect(row.reason).toBeNull();
+    // The order row itself is untouched by the decision.
+    const { rows: [after] } = await pool.query(
+      'SELECT status, total_cents FROM marketplace_orders WHERE id = $1',
+      [depotOrderId]
+    );
+    expect(after.status).toBe(before.status);
+    expect(after.total_cents).toBe(before.total_cents);
+    // The buyer got the accepted notice with the order deep link.
+    const { rows: notes } = await pool.query(
+      `SELECT title, action_url FROM notifications
+        WHERE user_id = $1 AND type = 'supplier_order_accepted'
+        ORDER BY created_at DESC LIMIT 1`,
+      [customer.id]
+    );
+    expect(notes).toHaveLength(1);
+    expect(notes[0].title).toContain(String(depotOrderId));
+    expect(notes[0].action_url).toBe(`/marketplace/orders/${depotOrderId}`);
+
+    const again = await call(acceptSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(depotOrderId) },
+      body: {},
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.body.alreadyDecided).toBe(true);
+    expect(again.body.data.decision).toBe('accepted');
+
+    const conflict = await call(declineSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(depotOrderId) },
+      body: { reason: 'Changed my mind' },
+    });
+    expect(conflict.statusCode).toBe(409);
+    const { rows: [still] } = await pool.query(
+      'SELECT decision FROM affiliate_supplier_order_decisions WHERE order_id = $1',
+      [depotOrderId]
+    );
+    expect(still.decision).toBe('accepted');
+  });
+
+  test('decline requires a reason, stores it, notifies the buyer, and refuses a later accept', async () => {
+    const noReason = await call(declineSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(mixedOrderId) },
+      body: {},
+    });
+    expect(noReason.statusCode).toBe(400);
+    const tooLong = await call(declineSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(mixedOrderId) },
+      body: { reason: 'x'.repeat(501) },
+    });
+    expect(tooLong.statusCode).toBe(400);
+    const res = await call(declineSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(mixedOrderId) },
+      body: { reason: 'Out of stock this week' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.decision).toBe('declined');
+    expect(res.body.data.reason).toBe('Out of stock this week');
+    const { rows: notes } = await pool.query(
+      `SELECT title FROM notifications
+        WHERE user_id = $1 AND type = 'supplier_order_declined'
+        ORDER BY created_at DESC LIMIT 1`,
+      [customer.id]
+    );
+    expect(notes).toHaveLength(1);
+    expect(notes[0].title).toContain(String(mixedOrderId));
+    const conflict = await call(acceptSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(mixedOrderId) },
+      body: {},
+    });
+    expect(conflict.statusCode).toBe(409);
+  });
+
+  test('decide is stranger-404 and 404 for an unattributable or cancelled order', async () => {
+    const strangerRes = await call(acceptSupplierOrder, {
+      user: { id: stranger.id },
+      params: { programId: String(program.id), orderId: String(durableOrderId) },
+      body: {},
+    });
+    expect(strangerRes.statusCode).toBe(404);
+    const otherRes = await call(acceptSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(otherProgramOrderId) },
+      body: {},
+    });
+    expect(otherRes.statusCode).toBe(404);
+    const cancelledRes = await call(declineSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(cancelledOrderId) },
+      body: { reason: 'Too late' },
     });
     expect(cancelledRes.statusCode).toBe(404);
   });

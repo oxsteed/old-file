@@ -232,6 +232,14 @@ export default function AffiliateDashboardPage() {
   const [supplierOrderDetail, setSupplierOrderDetail] = useState(null);
   const [supplierOrderDetailLoading, setSupplierOrderDetailLoading] = useState(false);
 
+  // Slice 6e (D-834): accept/decline for the expanded supplier order.
+  // Declining requires a stored reason; the form mirrors the 6c
+  // reversal form (draft keyed by order id).
+  const [declineOpenId, setDeclineOpenId] = useState(null);
+  const [declineDraft, setDeclineDraft] = useState({});
+  const [decidingOrder, setDecidingOrder] = useState(false);
+  const [decideError, setDecideError] = useState('');
+
   // Slice 6d (D-830): earnings adjustment history for the selected program.
   // Read-only union over stored records (refund voids, payout failures,
   // attribution reversals, decided correction requests); no new writes.
@@ -422,13 +430,7 @@ export default function AffiliateDashboardPage() {
     }
   }, []);
 
-  const toggleSupplierOrderDetail = useCallback(async (programId, orderId) => {
-    if (expandedSupplierOrderId === String(orderId)) {
-      setExpandedSupplierOrderId(null);
-      setSupplierOrderDetail(null);
-      return;
-    }
-    setExpandedSupplierOrderId(String(orderId));
+  const loadSupplierOrderDetail = useCallback(async (programId, orderId) => {
     setSupplierOrderDetailLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-orders/${orderId}`);
@@ -438,7 +440,41 @@ export default function AffiliateDashboardPage() {
     } finally {
       setSupplierOrderDetailLoading(false);
     }
-  }, [expandedSupplierOrderId]);
+  }, []);
+
+  const toggleSupplierOrderDetail = useCallback(async (programId, orderId) => {
+    if (expandedSupplierOrderId === String(orderId)) {
+      setExpandedSupplierOrderId(null);
+      setSupplierOrderDetail(null);
+      return;
+    }
+    setExpandedSupplierOrderId(String(orderId));
+    await loadSupplierOrderDetail(programId, orderId);
+  }, [expandedSupplierOrderId, loadSupplierOrderDetail]);
+
+  // Slice 6e (D-834): accept or decline the expanded order. The list
+  // and the detail are reloaded after the decision so the decision
+  // badge and the stored reason render from the server, never from a
+  // local guess. A failed decision keeps the form open with the error.
+  const decideSupplierOrder = useCallback(async (programId, orderId, decision, reason) => {
+    if (decision === 'decline' && !(reason || '').trim()) {
+      setDecideError(t('affiliateDashboard.supplierOrders.declineReasonRequired'));
+      return;
+    }
+    setDecidingOrder(true);
+    setDecideError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-orders/${orderId}/${decision}`, reason !== undefined ? { reason } : {});
+      setDeclineOpenId(null);
+      setDeclineDraft((d) => ({ ...d, [orderId]: '' }));
+      await loadSupplierOrderDetail(programId, orderId);
+      await loadSupplierOrders(programId, supplierOrdersStatus);
+    } catch {
+      setDecideError(t('affiliateDashboard.supplierOrders.decideFailed'));
+    } finally {
+      setDecidingOrder(false);
+    }
+  }, [loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
   useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus]);
 
@@ -1767,6 +1803,41 @@ export default function AffiliateDashboardPage() {
                                         <p className="text-[11px] text-gray-500">
                                           {t('affiliateDashboard.supplierOrders.commissionNote', { count: supplierOrderDetail.commissions.length, cents: fmt$(supplierOrderDetail.commissions.reduce((sum, c) => sum + (c.commission_cents || 0), 0)) })}
                                         </p>
+                                      )}
+                                      {/* ── Accept / decline (Slice 6e, D-834) ── */}
+                                      {supplierOrderDetail.decision ? (
+                                        <div className="text-xs text-gray-300 space-y-1">
+                                          <p>{t('affiliateDashboard.supplierOrders.decidedOn', { date: supplierOrderDetail.decision.decided_at?.slice(0, 10) || '' })}: <span className="font-semibold text-white">{t(`affiliateDashboard.supplierOrders.decision.${supplierOrderDetail.decision.decision}`)}</span></p>
+                                          {supplierOrderDetail.decision.reason && (
+                                            <p><span className="text-gray-500">{t('affiliateDashboard.supplierOrders.decisionReasonLabel')}: </span>{supplierOrderDetail.decision.reason}</p>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <div className="space-y-2">
+                                          {decideError && (
+                                            <p className="text-xs text-red-400">{decideError}</p>
+                                          )}
+                                          <div className="flex gap-3">
+                                            <button onClick={() => decideSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id, 'accept')} disabled={decidingOrder} className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 disabled:text-gray-600" data-track="ui.911eb77e84.26">{t('affiliateDashboard.supplierOrders.accept')}</button>
+                                            <button onClick={() => { setDecideError(''); setDeclineOpenId(String(supplierOrderDetail.order.id)); }} disabled={decidingOrder} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.27">{t('affiliateDashboard.supplierOrders.decline')}</button>
+                                          </div>
+                                          {declineOpenId === String(supplierOrderDetail.order.id) && (
+                                            <div className="space-y-2">
+                                              <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.declineReasonLabel')}</label>
+                                              <input
+                                                value={declineDraft[supplierOrderDetail.order.id] || ''}
+                                                onChange={(e) => setDeclineDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: e.target.value }))}
+                                                placeholder={t('affiliateDashboard.supplierOrders.declineReasonPlaceholder')}
+                                                maxLength={500}
+                                                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              />
+                                              <div className="flex gap-3">
+                                                <button onClick={() => decideSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id, 'decline', declineDraft[supplierOrderDetail.order.id] || '')} disabled={decidingOrder || !(declineDraft[supplierOrderDetail.order.id] || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.28">{t('common.save')}</button>
+                                                <button onClick={() => setDeclineOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.29">{t('common.cancel')}</button>
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
                                       )}
                                     </div>
                                   )}

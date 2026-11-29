@@ -490,6 +490,9 @@ exports.sendNotification = async ({
       // Affiliate payouts (notifications audit item 54): the affiliate
       // learns a payout was processed or voided by a refund.
       'affiliate_payout_processed', 'affiliate_payout_voided',
+      // Slice 6e (D-834): the buyer learns a supplier accepted or
+      // declined their marketplace order.
+      'supplier_order_accepted', 'supplier_order_declined',
       'bid_accepted', 'payment_released', 'payment_receipt', 'food_order_ready', 'subscription_renewed',
       'subscription_cancelled', 'subscription_past_due',
       'dispute_update', 'dispute_opened', 'dispute_opened_against', 'dispute_under_review', 'dispute_resolved',

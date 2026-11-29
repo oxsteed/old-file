@@ -181,6 +181,8 @@ router.get('/:programId/earnings-export.csv', requireAuth, requireHelperCapabili
 // ── Supplier orders (Group 15 Slice 6e, D-833/D-835) ────────────────────
 router.get('/:programId/supplier-orders', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrders);
 router.get('/:programId/supplier-orders/:orderId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierOrderDetail);
+router.post('/:programId/supplier-orders/:orderId/accept', requireAuth, requireHelperCapability, affiliatePayoutsController.acceptSupplierOrder);
+router.post('/:programId/supplier-orders/:orderId/decline', requireAuth, requireHelperCapability, affiliatePayoutsController.declineSupplierOrder);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

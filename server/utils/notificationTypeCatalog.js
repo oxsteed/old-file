@@ -228,6 +228,10 @@ const NOTIFICATION_TYPES = [
   { type: 'subscription_past_due', group: 'payments' },
   { type: 'subscription_renewed', group: 'payments' },
   { type: 'cart_recovery', group: 'orders' },
+  // Slice 6e (D-834): the buyer hears when the supplier accepts or
+  // declines their marketplace order.
+  { type: 'supplier_order_accepted', group: 'orders' },
+  { type: 'supplier_order_declined', group: 'orders' },
   { type: 'delivery:delivery_approaching', group: 'orders' },
   { type: 'driver_document_renewal', group: 'orders' },
   // Group 9 partials Wave 2 Batch L (451, G9-A8): the driver hears when

@@ -35,6 +35,7 @@ const {
   SUPPLIER_ORDER_STATUSES,
   listSupplierOrders: listSupplierOrdersFromDb,
   getSupplierOrderDetail: getSupplierOrderDetailFromDb,
+  decideSupplierOrder: decideSupplierOrderInDb,
 } = require('../services/affiliateSupplierOrders');
 
 async function getAffiliateProgram(req, res) {
@@ -1175,6 +1176,72 @@ async function getSupplierOrderDetail(req, res) {
   }
 }
 
+// Order acceptance (772, D-834): separate accept and decline endpoints,
+// mirroring archive/restore. The decision row is the audit record; the
+// order row is never mutated. Same decision twice is an idempotent 200;
+// the other decision is a 409. The buyer is notified after the decision
+// commits, through the shared sendNotification path; a notify failure is
+// logged (and incidented) and never fails the decision.
+function decideSupplierOrderHandler(decision) {
+  return async function decideSupplierOrder(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return sendError(res, 401, 'Unauthorized');
+      const { programId, orderId } = req.params;
+      const { reason } = req.body || {};
+      const program = await loadOwnedProgram(programId, userId);
+      if (!program) return sendError(res, 404, 'Program not found');
+      const { decision: decided, alreadyDecided, buyerId } = await decideSupplierOrderInDb({
+        pool,
+        program,
+        orderId,
+        userId,
+        decision,
+        reason,
+      });
+      res.json({ success: true, data: decided, alreadyDecided });
+      if (!alreadyDecided && buyerId) {
+        // N3: the type is a literal ternary at the call site (not a
+        // variable), so the catalog-sync test classifies both branches.
+        try {
+          const result = await sendNotification({
+            userId: buyerId,
+            type: decision === 'accepted' ? 'supplier_order_accepted' : 'supplier_order_declined',
+            data: { order_id: orderId, reason: decided.reason || undefined, params: { orderId } },
+            action_url: `/marketplace/orders/${orderId}`,
+            idempotencyKey: `supplier-order:${decision}:${programId}:${orderId}`,
+          });
+          if (result && result.success !== true) {
+            logger.warn('Failed to notify buyer of supplier order decision', { orderId, decision, error: result.error || 'send_failed' });
+            try {
+              await require('../services/incidentStore').recordIncident({
+                type: 'supplier_order_decision_notice_failed',
+                severity: 'medium',
+                message: `Supplier order ${decision} notice failed for order ${orderId}`,
+                dedupeKey: `supplier-order-decision-notify:${decision}:${orderId}`,
+                details: { orderId, decision, error: result.error || 'send_failed' },
+              });
+            } catch (incidentError) {
+              logger.warn('Supplier order decision notice incident failed', { orderId, error: incidentError.message });
+            }
+          }
+        } catch (err) {
+          logger.warn('Failed to notify buyer of supplier order decision', { orderId, decision, error: err.message });
+        }
+      }
+    } catch (error) {
+      if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+      if (error?.statusCode === 404) return sendError(res, 404, error.message);
+      if (error?.statusCode === 409) return sendError(res, 409, error.message);
+      logger.error('Error deciding supplier order', { error });
+      sendError(res, 500, 'Failed to decide supplier order');
+    }
+  };
+}
+
+const acceptSupplierOrder = decideSupplierOrderHandler('accepted');
+const declineSupplierOrder = decideSupplierOrderHandler('declined');
+
 async function createStatementDispute(req, res) {
   try {
     const userId = req.user?.id;
@@ -2110,6 +2177,8 @@ module.exports = {
   exportApprovedEarnings,
   listSupplierOrders,
   getSupplierOrderDetail,
+  acceptSupplierOrder,
+  declineSupplierOrder,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

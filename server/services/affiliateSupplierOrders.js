@@ -1,8 +1,9 @@
 'use strict';
 
-// Group 15 Slice 6e (D-833, D-835): supplier order inbox (771) and item
-// and quantity summary (773), derived on read over the real stored
-// records. No new order table, no order-row mutation.
+// Group 15 Slice 6e (D-833, D-834, D-835): supplier order inbox (771),
+// order acceptance (772), and item and quantity summary (773), derived
+// on read over the real stored records. No new order table, no
+// order-row mutation.
 //
 // Verify-first: marketplace_orders has no supplier column and no
 // accept/decline leg anywhere. An order links to a partner only two
@@ -232,9 +233,87 @@ async function getSupplierOrderDetail(pool, program, orderId) {
   };
 }
 
+// Order acceptance (772, D-834): the decision row is itself the audit
+// record (decided_by/decided_at stored, reason stored). The order row is
+// never mutated: acceptance is a state change and a notice only, never a
+// payout or a charge. Deciding twice with the same decision is an
+// idempotent 200 with the current decision; deciding the other way is a
+// 409, never a silent overwrite. The caller notifies the buyer after
+// the transaction commits; a notice failure never fails the decision.
+function serializeDecision(row) {
+  return {
+    id: String(row.id),
+    decision: row.decision,
+    decided_by: row.decided_by,
+    decided_at: row.decided_at,
+    reason: row.reason || null,
+  };
+}
+
+async function decideSupplierOrder({ pool, program, orderId, userId, decision, reason }) {
+  if (!['accepted', 'declined'].includes(decision)) {
+    const err = new Error('Decision must be accepted or declined');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+  if (cleanReason.length > 500) {
+    const err = new Error('A decision reason is at most 500 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (decision === 'declined' && !cleanReason) {
+    const err = new Error('A reason is required to decline an order');
+    err.statusCode = 400;
+    throw err;
+  }
+  // Attribution + fulfillable status first: an order that is not the
+  // program's, or is cancelled/refunded, is a 404, never a decision.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [existing] } = await client.query(
+      `SELECT * FROM affiliate_supplier_order_decisions
+        WHERE order_id = $1 AND affiliate_program_id = $2
+        FOR UPDATE`,
+      [orderId, program.id]
+    );
+    if (existing) {
+      if (existing.decision === decision) {
+        await client.query('COMMIT');
+        return { decision: serializeDecision(existing), alreadyDecided: true, buyerId: detail.order.customer_id };
+      }
+      const err = new Error(`Order already ${existing.decision}`);
+      err.statusCode = 409;
+      throw err;
+    }
+    const { rows: [inserted] } = await client.query(
+      `INSERT INTO affiliate_supplier_order_decisions
+         (affiliate_program_id, order_id, decision, decided_by, reason)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [program.id, orderId, decision, userId, cleanReason || null]
+    );
+    await client.query('COMMIT');
+    return { decision: serializeDecision(inserted), alreadyDecided: false, buyerId: detail.order.customer_id };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   SUPPLIER_ORDER_STATUSES,
   listSupplierOrders,
   getSupplierOrderDetail,
+  decideSupplierOrder,
   serializeSupplierOrder,
 };
