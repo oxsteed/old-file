@@ -23,6 +23,9 @@ const {
   serializeReferralLink,
   resolveReferralLink,
   countLinkAttributions,
+  listReferralAttributions: listReferralAttributionsFromDb,
+  serializeReferralAttribution,
+  referralPerformance,
 } = require('../services/affiliateReferralLinks');
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
@@ -510,6 +513,423 @@ async function previewReferralLinkPublic(req, res) {
   } catch (error) {
     logger.error('Error previewing public affiliate referral link', { error });
     sendError(res, 500, 'Failed to preview referral link');
+  }
+}
+
+// ── Referral outcomes (Group 15 Slice 6c, D-823..D-824) ───────────────
+// Owner attribution list (762) and per-link outcomes (761). Pending
+// rows carry their age and never read as paid or payable; a confirmed
+// row carries the referred helper's first commission (the conversion
+// event), and "earned" is commissions earned BY the referred helper,
+// never money owed to the owner.
+const REFERRAL_ATTRIBUTION_STATUSES = ['pending', 'confirmed', 'reversed'];
+
+async function listReferralAttributions(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, linkId } = req.query || {};
+    if (status && !REFERRAL_ATTRIBUTION_STATUSES.includes(status)) {
+      return sendValidationError(res, { status: 'Status must be pending, confirmed, or reversed' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    if (linkId) {
+      const { rows: [link] } = await pool.query(
+        `SELECT id FROM affiliate_referral_links
+          WHERE id = $1 AND affiliate_program_id = $2`,
+        [linkId, programId]
+      );
+      if (!link) return sendError(res, 404, 'Referral link not found');
+    }
+    res.json({
+      success: true,
+      data: await listReferralAttributionsFromDb(pool, {
+        programId,
+        linkId: linkId || null,
+        status: status || null,
+      }),
+    });
+  } catch (error) {
+    logger.error('Error listing affiliate referral attributions', { error });
+    sendError(res, 500, 'Failed to list referral attributions');
+  }
+}
+
+async function getReferralLinkOutcomes(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, linkId } = req.params;
+    const { program, link } = await loadOwnedLink(linkId, programId, userId);
+    if (!program || !link) return sendError(res, 404, 'Referral link not found');
+    const referralCode = await ownerReferralCode(userId);
+    const attributions = await listReferralAttributionsFromDb(pool, { programId, linkId });
+    const counts = await countLinkAttributions(pool, link.id);
+    const performance = await referralPerformance(pool, programId);
+    const linkPerformance = performance.links.find((row) => String(row.linkId) === String(link.id))
+      || { signups: 0, pending: 0, confirmed: 0, reversed: 0, earnedCents: 0 };
+    res.json({
+      success: true,
+      data: {
+        link: serializeReferralLink(link, { referralCode }),
+        attributions,
+        counts,
+        earnedCents: linkPerformance.earnedCents,
+      },
+    });
+  } catch (error) {
+    logger.error('Error fetching affiliate referral link outcomes', { error });
+    sendError(res, 500, 'Failed to fetch referral outcomes');
+  }
+}
+
+// ── Referral correction + reversal (Group 15 Slice 6c, D-825..D-826) ──
+// A correction request never silently rewrites history: the original
+// attribution row stays until an admin decides, and the request row
+// records the previous link, the action, the reason, and the decision.
+// A reversal is a status with a stored reason, idempotent, and audited
+// on the attribution row itself plus (for admin decisions) the admin
+// audit log. Reversed attributions never count toward outcomes or
+// commissions: the summary only sums confirmed rows.
+const CORRECTION_ACTIONS = ['reverse', 'reassign'];
+const CORRECTION_STATUSES = ['pending', 'approved', 'declined'];
+
+function isValidCorrectionReason(value) {
+  return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 500;
+}
+
+function isValidDecisionNote(value) {
+  return value == null || (typeof value === 'string' && value.trim().length <= 500);
+}
+
+function serializeCorrectionRequest(row) {
+  return {
+    id: row.id,
+    attributionId: row.attribution_id,
+    affiliateProgramId: row.affiliate_program_id,
+    requestedBy: row.requested_by,
+    requestedAction: row.requested_action,
+    targetLinkId: row.target_link_id || null,
+    previousLinkId: row.previous_link_id,
+    reason: row.reason,
+    status: row.status,
+    decidedBy: row.decided_by || null,
+    decidedAt: row.decided_at || null,
+    decisionNote: row.decision_note || null,
+    referredUserId: row.referred_user_id || null,
+    referredFirstName: row.referred_first_name || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function loadOwnedAttribution(attributionId, programId, userId) {
+  const program = await loadOwnedProgram(programId, userId);
+  if (!program) return { program: null, attribution: null };
+  const { rows } = await pool.query(
+    `SELECT * FROM affiliate_referral_attributions
+      WHERE id = $1 AND affiliate_program_id = $2`,
+    [attributionId, programId]
+  );
+  return { program, attribution: rows[0] || null };
+}
+
+async function reverseReferralAttribution(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, attributionId } = req.params;
+    const { reason } = req.body || {};
+    if (!isValidCorrectionReason(reason)) {
+      return sendValidationError(res, { reason: 'A reversal reason of 1-500 characters is required' });
+    }
+    const { program, attribution } = await loadOwnedAttribution(attributionId, programId, userId);
+    if (!program || !attribution) return sendError(res, 404, 'Referral attribution not found');
+    // Idempotent: reversing an already-reversed row returns its current
+    // state instead of erroring, so a retried request is safe.
+    if (attribution.status === 'reversed') {
+      const { rows: [named] } = await pool.query(
+        `SELECT a.*, u.first_name AS referred_first_name,
+                fc.commission_cents AS first_commission_cents
+           FROM affiliate_referral_attributions a
+           JOIN users u ON u.id = a.referred_user_id
+           LEFT JOIN affiliate_commissions fc ON fc.id = a.first_commission_id
+          WHERE a.id = $1`,
+        [attribution.id]
+      );
+      return res.json({ success: true, data: serializeReferralAttribution(named) });
+    }
+    const { rows: [updated] } = await pool.query(
+      `UPDATE affiliate_referral_attributions
+          SET status = 'reversed', reversed_at = NOW(),
+              reversal_reason = $1, reversed_by = $2
+        WHERE id = $3
+        RETURNING *`,
+      [reason.trim(), userId, attribution.id]
+    );
+    const { rows: [named] } = await pool.query(
+      `SELECT a.*, u.first_name AS referred_first_name,
+              fc.commission_cents AS first_commission_cents
+         FROM affiliate_referral_attributions a
+         JOIN users u ON u.id = a.referred_user_id
+         LEFT JOIN affiliate_commissions fc ON fc.id = a.first_commission_id
+        WHERE a.id = $1`,
+      [updated.id]
+    );
+    res.json({ success: true, data: serializeReferralAttribution(named) });
+  } catch (error) {
+    logger.error('Error reversing affiliate referral attribution', { error });
+    sendError(res, 500, 'Failed to reverse referral attribution');
+  }
+}
+
+async function createCorrectionRequest(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, attributionId } = req.params;
+    const { requestedAction, targetLinkId, reason } = req.body || {};
+    if (!CORRECTION_ACTIONS.includes(requestedAction)) {
+      return sendValidationError(res, { requestedAction: 'Requested action must be reverse or reassign' });
+    }
+    if (!isValidCorrectionReason(reason)) {
+      return sendValidationError(res, { reason: 'A correction reason of 1-500 characters is required' });
+    }
+    const { program, attribution } = await loadOwnedAttribution(attributionId, programId, userId);
+    if (!program || !attribution) return sendError(res, 404, 'Referral attribution not found');
+    let targetLink = null;
+    if (requestedAction === 'reassign') {
+      if (!targetLinkId) {
+        return sendValidationError(res, { targetLinkId: 'A target link is required to reassign an attribution' });
+      }
+      const { rows } = await pool.query(
+        `SELECT * FROM affiliate_referral_links
+          WHERE id = $1 AND affiliate_program_id = $2`,
+        [targetLinkId, programId]
+      );
+      targetLink = rows[0] || null;
+      if (!targetLink) return sendError(res, 404, 'Target referral link not found');
+      if (String(targetLink.id) === String(attribution.referral_link_id)) {
+        return sendValidationError(res, { targetLinkId: 'The target link is already the attribution’s link' });
+      }
+    } else if (targetLinkId) {
+      return sendValidationError(res, { targetLinkId: 'A reverse request takes no target link' });
+    }
+    // One open request per attribution: a second request while one is
+    // pending would queue two decisions over the same row.
+    const { rows: [open] } = await pool.query(
+      `SELECT id FROM affiliate_referral_correction_requests
+        WHERE attribution_id = $1 AND status = 'pending'`,
+      [attribution.id]
+    );
+    if (open) return sendError(res, 409, 'A correction request is already open for this attribution');
+    const { rows: [inserted] } = await pool.query(
+      `INSERT INTO affiliate_referral_correction_requests
+           (attribution_id, affiliate_program_id, requested_by, requested_action,
+            target_link_id, previous_link_id, reason, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+         RETURNING *`,
+      [
+        attribution.id, programId, userId, requestedAction,
+        targetLink ? targetLink.id : null,
+        attribution.referral_link_id, reason.trim(),
+      ]
+    );
+    res.status(201).json({ success: true, data: serializeCorrectionRequest(inserted) });
+  } catch (error) {
+    logger.error('Error creating affiliate referral correction request', { error });
+    sendError(res, 500, 'Failed to create correction request');
+  }
+}
+
+async function listCorrectionRequests(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status } = req.query || {};
+    if (status && !CORRECTION_STATUSES.includes(status)) {
+      return sendValidationError(res, { status: 'Status must be pending, approved, or declined' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const params = [programId];
+    let query = `
+      SELECT r.*, a.referred_user_id, u.first_name AS referred_first_name
+        FROM affiliate_referral_correction_requests r
+        JOIN affiliate_referral_attributions a ON a.id = r.attribution_id
+        JOIN users u ON u.id = a.referred_user_id
+       WHERE r.affiliate_program_id = $1`;
+    if (status) {
+      params.push(status);
+      query += ` AND r.status = $${params.length}`;
+    }
+    query += ' ORDER BY r.created_at DESC';
+    const { rows } = await pool.query(query, params);
+    res.json({ success: true, data: rows.map((row) => serializeCorrectionRequest(row)) });
+  } catch (error) {
+    logger.error('Error listing affiliate referral correction requests', { error });
+    sendError(res, 500, 'Failed to list correction requests');
+  }
+}
+
+async function listAdminCorrectionRequests(req, res) {
+  try {
+    const { status } = req.query || {};
+    if (status && !CORRECTION_STATUSES.includes(status)) {
+      return sendValidationError(res, { status: 'Status must be pending, approved, or declined' });
+    }
+    const params = [];
+    let query = `
+      SELECT r.*, a.referred_user_id, u.first_name AS referred_first_name
+        FROM affiliate_referral_correction_requests r
+        JOIN affiliate_referral_attributions a ON a.id = r.attribution_id
+        JOIN users u ON u.id = a.referred_user_id
+       WHERE 1 = 1`;
+    if (status) {
+      params.push(status);
+      query += ` AND r.status = $${params.length}`;
+    }
+    query += ' ORDER BY r.created_at DESC LIMIT 200';
+    const { rows } = await pool.query(query, params);
+    res.json({ success: true, data: rows.map((row) => serializeCorrectionRequest(row)) });
+  } catch (error) {
+    logger.error('Error listing admin affiliate referral correction requests', { error });
+    sendError(res, 500, 'Failed to list correction requests');
+  }
+}
+
+async function decideCorrectionRequest(req, res) {
+  const adminId = req.user?.id;
+  if (!adminId) return sendError(res, 401, 'Unauthorized');
+  const { requestId } = req.params;
+  const { decision, note } = req.body || {};
+  if (!['approved', 'declined'].includes(decision)) {
+    return sendValidationError(res, { decision: 'Decision must be approved or declined' });
+  }
+  if (!isValidDecisionNote(note)) {
+    return sendValidationError(res, { note: 'A decision note is at most 500 characters' });
+  }
+  try {
+    const decided = await withTransaction(pool, async (client) => {
+      const { rows: [request] } = await client.query(
+        `SELECT * FROM affiliate_referral_correction_requests WHERE id = $1 FOR UPDATE`,
+        [requestId]
+      );
+      if (!request) {
+        const err = new Error('Correction request not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (request.status !== 'pending') {
+        const err = new Error('Correction request already decided');
+        err.statusCode = 409;
+        throw err;
+      }
+      const { rows: [attribution] } = await client.query(
+        `SELECT * FROM affiliate_referral_attributions WHERE id = $1 FOR UPDATE`,
+        [request.attribution_id]
+      );
+      if (!attribution) {
+        const err = new Error('Referral attribution not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (decision === 'approved') {
+        if (request.requested_action === 'reverse') {
+          // Already reversed is a no-op on the row: the request is still
+          // approved, and the row keeps its original reversal record.
+          if (attribution.status !== 'reversed') {
+            await client.query(
+              `UPDATE affiliate_referral_attributions
+                  SET status = 'reversed', reversed_at = NOW(),
+                      reversal_reason = $1, reversed_by = $2
+                WHERE id = $3`,
+              [
+                `Correction #${request.id}: ${request.reason}`.slice(0, 500),
+                adminId,
+                attribution.id,
+              ]
+            );
+          }
+        } else {
+          // Reassign: the referred user must not already have an
+          // attribution on the target link, or the unique pair would
+          // break. A conflict leaves the request pending for the admin
+          // to decline or the owner to withdraw by opening a new one.
+          const { rows: [clash] } = await client.query(
+            `SELECT id FROM affiliate_referral_attributions
+              WHERE referred_user_id = $1 AND referral_link_id = $2 AND id <> $3`,
+            [attribution.referred_user_id, request.target_link_id, attribution.id]
+          );
+          if (clash) {
+            const err = new Error('The referred user already has an attribution on the target link');
+            err.statusCode = 409;
+            throw err;
+          }
+          await client.query(
+            `UPDATE affiliate_referral_attributions
+                SET referral_link_id = $1
+              WHERE id = $2`,
+            [request.target_link_id, attribution.id]
+          );
+        }
+      }
+      const { rows: [updatedRequest] } = await client.query(
+        `UPDATE affiliate_referral_correction_requests
+            SET status = $1, decided_by = $2, decided_at = NOW(),
+                decision_note = $3, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $4
+          RETURNING *`,
+        [decision, adminId, note ? note.trim() : null, request.id]
+      );
+      await logAdminAction({
+        client,
+        adminId,
+        action: 'affiliate_referral_correction_decided',
+        targetType: 'affiliate_referral_correction_request',
+        targetBigint: request.id,
+        description: `Referral correction request ${request.id} ${decision} (${request.requested_action})`,
+        before: { status: 'pending', requestedAction: request.requested_action },
+        after: { status: decision, note: note ? note.trim() : null },
+        req,
+        throwOnError: true,
+      });
+      return updatedRequest;
+    }, 'affiliate_referral_correction_decide');
+    const { rows: [named] } = await pool.query(
+      `SELECT r.*, a.referred_user_id, u.first_name AS referred_first_name
+         FROM affiliate_referral_correction_requests r
+         JOIN affiliate_referral_attributions a ON a.id = r.attribution_id
+         JOIN users u ON u.id = a.referred_user_id
+        WHERE r.id = $1`,
+      [decided.id]
+    );
+    res.json({ success: true, data: serializeCorrectionRequest(named) });
+  } catch (error) {
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error deciding affiliate referral correction request', { error });
+    sendError(res, 500, 'Failed to decide correction request');
+  }
+}
+
+// Campaign performance (765): per-link aggregates derived on read.
+// Earned is commissions earned BY referred helpers, never money owed
+// to the owner; the UI labels it that way.
+async function getReferralPerformance(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    res.json({ success: true, data: await referralPerformance(pool, programId) });
+  } catch (error) {
+    logger.error('Error fetching affiliate referral performance', { error });
+    sendError(res, 500, 'Failed to fetch referral performance');
   }
 }
 
@@ -1226,6 +1646,14 @@ module.exports = {
   restoreReferralLink,
   previewReferralLink,
   previewReferralLinkPublic,
+  listReferralAttributions,
+  getReferralLinkOutcomes,
+  reverseReferralAttribution,
+  createCorrectionRequest,
+  listCorrectionRequests,
+  listAdminCorrectionRequests,
+  decideCorrectionRequest,
+  getReferralPerformance,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

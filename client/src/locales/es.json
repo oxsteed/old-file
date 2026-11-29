@@ -25567,7 +25567,10 @@
       "restoreLink": "No se pudo restaurar el enlace de referencia.",
       "renameLink": "No se pudo renombrar el enlace de referencia.",
       "previewLink": "No se pudo cargar la vista previa del enlace.",
-      "linkLabelTaken": "Ya existe un enlace con esta etiqueta para este programa."
+      "linkLabelTaken": "Ya existe un enlace con esta etiqueta para este programa.",
+      "reverseAttribution": "No se pudo revertir la atribución.",
+      "requestCorrection": "No se pudo enviar la solicitud de corrección.",
+      "correctionOpen": "Ya hay una solicitud de corrección abierta para esta atribución."
     },
     "toasts": {
       "programCreated": "Programa de afiliados creado",
@@ -25576,7 +25579,9 @@
       "linkCreated": "Enlace de referencia creado",
       "linkArchived": "Enlace de referencia archivado",
       "linkRestored": "Enlace de referencia restaurado",
-      "linkRenamed": "Enlace de referencia renombrado"
+      "linkRenamed": "Enlace de referencia renombrado",
+      "attributionReversed": "Atribución revertida",
+      "correctionRequested": "Corrección solicitada"
     },
     "form": {
       "commissionRateRequired": "La tarifa de comisión es obligatoria"
@@ -25657,7 +25662,37 @@
       "previewAttributesNo": "Este enlace no atribuye referencias en este momento.",
       "previewAttributions": "{pending} pendientes · {total} atribuciones en total",
       "previewReferrer": "Referido por {name}",
-      "previewRate": "Tasa de comisión {rate}%"
+      "previewRate": "Tasa de comisión {rate}%",
+      "performanceTitle": "Rendimiento de la campaña",
+      "performanceHelper": "Por campaña",
+      "earnedNote": "Lo ganado muestra la comisión que ganaron las personas que recomendaste, no el dinero que se te debe.",
+      "performanceEmpty": "Aún no hay campañas. Crea un enlace de referencia para empezar a seguir.",
+      "outcomesButton": "Resultados",
+      "noOutcomes": "Aún no hay registros con este enlace.",
+      "pendingAge": "{days} días pendiente",
+      "firstCommission": "Primera comisión {amount}",
+      "reverseButton": "Revertir",
+      "reverseReasonPlaceholder": "¿Por qué se revierte esta atribución?",
+      "correctionButton": "Solicitar corrección",
+      "correctionReverse": "Revertir esta atribución",
+      "correctionReassign": "Mover a otro enlace",
+      "correctionTargetPlaceholder": "Elige un enlace",
+      "correctionReasonPlaceholder": "¿Qué hay que corregir?",
+      "correctionSubmit": "Enviar solicitud",
+      "table": {
+        "campaign": "Campaña",
+        "signups": "Registros",
+        "pending": "Pendientes",
+        "confirmed": "Confirmados",
+        "reversed": "Revertidos",
+        "earned": "Ganado por referidos",
+        "total": "Total"
+      },
+      "status": {
+        "pending": "Pendiente",
+        "confirmed": "Confirmado",
+        "reversed": "Revertido"
+      }
     },
     "payout": {
       "title": "Historial de pagos",
