@@ -26,6 +26,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
+const { getProgramItemStates } = require('./affiliateSupplierCatalog');
 
 const KIT_NAME_MAX = 120;
 const KIT_DESCRIPTION_MAX = 2000;
@@ -70,7 +71,22 @@ async function loadKitItemRow(itemId, kitId) {
 // carries the live product row (or the reason it cannot resolve) plus
 // the kit item's stored quantity and any active substitution, also
 // resolved live. Nothing is priced from stored data.
+//
+// Slice 7a (D-874..D-876): each line also carries the program's own
+// stored facts for the product — pause, recorded stock, lead time —
+// from affiliate_program_catalog_items. A paused line, or a line
+// whose recorded stock is zero, is effectively unavailable (unless an
+// effectively available recorded substitute stands in), so the kit
+// inventory view and the kit estimate reflect the supplier's stock
+// and pause state on read. A paused kit gates every line at once.
 async function resolveKitItems(kitId) {
+  const kitRows = await pool.query(
+    'SELECT affiliate_program_id, is_paused FROM affiliate_supplier_kits WHERE id = $1',
+    [kitId]
+  );
+  const kitPaused = Boolean(kitRows.rows[0]?.is_paused);
+  const programId = kitRows.rows[0]?.affiliate_program_id;
+  const states = programId != null ? await getProgramItemStates(programId) : new Map();
   const { rows } = await pool.query(
     `SELECT i.id AS item_id, i.product_id, i.quantity, i.sort_order, i.notes,
             p.id AS live_id, p.name AS product_name, p.price_cents,
@@ -99,6 +115,14 @@ async function resolveKitItems(kitId) {
       : !row.is_active || !row.is_available || row.price_cents == null
         ? 'unavailable'
         : null;
+    const state = states.get(row.product_id) || {
+      stockQuantity: null, leadTimeDays: null, paused: false,
+    };
+    const subState = row.substitute_product_id
+      ? states.get(row.substitute_product_id) || {
+          stockQuantity: null, leadTimeDays: null, paused: false,
+        }
+      : null;
     const substitution = row.sub_id
       ? {
           id: row.sub_id,
@@ -116,6 +140,18 @@ async function resolveKitItems(kitId) {
             row.substitute_product_id && row.sub_is_active && row.sub_is_available
               && row.sub_price_cents != null
           ),
+          // Slice 7a: the substitute is itself a program item, so it
+          // carries its own pause/stock facts. Its effective
+          // availability is the live fact gated by those facts.
+          paused: Boolean(subState && subState.paused),
+          stockQuantity: subState ? subState.stockQuantity : null,
+          leadTimeDays: subState ? subState.leadTimeDays : null,
+          effectiveAvailable: Boolean(
+            row.substitute_product_id && row.sub_is_active && row.sub_is_available
+              && row.sub_price_cents != null
+              && !(subState && subState.paused)
+              && !(subState && subState.stockQuantity != null && subState.stockQuantity <= 0)
+          ),
         }
       : null;
     const unitPriceCents = row.price_cents == null ? null : Number(row.price_cents);
@@ -124,8 +160,16 @@ async function resolveKitItems(kitId) {
     // unavailable original, at the substitute's live price and the
     // item's stored quantity. The original fields stay intact so the
     // UI can show both the gap and the swap.
-    const effectiveAvailable = available || Boolean(substitution && substitution.available);
-    const effectiveUnitPriceCents = substitution && substitution.available
+    // Slice 7a (D-874..D-876): the original stands only when it is
+    // live AND not paused AND (no recorded stock, or a positive one);
+    // a paused kit gates every line at once.
+    const originalEffective = available
+      && !state.paused
+      && !(state.stockQuantity != null && state.stockQuantity <= 0);
+    const effectiveAvailable = kitPaused
+      ? false
+      : Boolean(originalEffective || (substitution && substitution.effectiveAvailable));
+    const effectiveUnitPriceCents = substitution && substitution.effectiveAvailable
       ? substitution.unitPriceCents
       : unitPriceCents;
     return {
@@ -142,6 +186,9 @@ async function resolveKitItems(kitId) {
       lineTotalCents: available ? Number(row.quantity) * Number(row.price_cents) : null,
       available,
       reason,
+      paused: Boolean(state.paused),
+      stockQuantity: state.stockQuantity,
+      leadTimeDays: state.leadTimeDays,
       substitution,
       effectiveAvailable,
       effectiveUnitPriceCents,
@@ -179,6 +226,11 @@ function serializeKit(row, lines, fallbackProgram) {
     description: row.description || null,
     skillId: row.skill_id == null ? null : Number(row.skill_id),
     status: row.status,
+    // Slice 7a (D-876): kit-level pause rides the kit read so the
+    // owner sees it next to the status, never confused with archive.
+    paused: Boolean(row.is_paused),
+    pauseReason: row.pause_reason || null,
+    pausedAt: row.paused_at || null,
     fallbackLabel: row.fallback_label || null,
     fallbackProgram: fallbackProgram
       ? {
@@ -432,6 +484,46 @@ async function setKitStatus(kitId, programId, status) {
   return serializeKit(rows[0], lines, fallback);
 }
 
+// Slice 7a (D-876): pause or resume a whole kit. Pause is a flag
+// on the kit row (the status enum is untouched — pausing never looks
+// like withdrawing, and resuming never needs a name check). A paused
+// kit gates every line at read time (resolveKitItems), so its
+// estimate is zero and the public preview reads as paused, while the
+// lines themselves are untouched: resuming restores exactly what was
+// there. Same idempotent shape as archive/restore.
+async function setKitPaused(kitId, programId, { paused, reason, actorId }) {
+  const row = await loadKitRow(kitId, programId);
+  if (!row) return null;
+  const wantPaused = paused === true;
+  let trimmedReason = null;
+  if (wantPaused) {
+    trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+    if (trimmedReason.length < 1 || trimmedReason.length > 500) {
+      throw new AppError('A pause reason of 1-500 characters is required', 400, 'validation_failed');
+    }
+  }
+  if (Boolean(row.is_paused) === wantPaused) {
+    const lines = await resolveKitItems(kitId);
+    const fallback = row.fallback_program_id
+      ? await loadFallbackProgram(row.fallback_program_id, programId)
+      : null;
+    return serializeKit(row, lines, fallback);
+  }
+  const { rows } = await pool.query(
+    `UPDATE affiliate_supplier_kits
+        SET is_paused = $1, pause_reason = $2, paused_at = $3, paused_by = $4,
+            updated_at = CURRENT_TIMESTAMP
+      WHERE id = $5 RETURNING *`,
+    [wantPaused, trimmedReason, wantPaused ? new Date() : null, wantPaused ? actorId : null, kitId]
+  );
+  const lines = await resolveKitItems(kitId);
+  const fallback = rows[0].fallback_program_id
+    ? await loadFallbackProgram(rows[0].fallback_program_id, programId)
+    : null;
+  logger.info('Supplier kit pause changed', { kitId, programId, paused: wantPaused });
+  return serializeKit(rows[0], lines, fallback);
+}
+
 async function addKitItem(kitId, programId, { productId, quantity, notes, sortOrder }) {
   const row = await loadKitRow(kitId, programId);
   if (!row) return null;
@@ -568,7 +660,12 @@ async function getKitPreview(kitId) {
     name: row.name,
     description: row.description || null,
     skillName,
-    availability: availability.status,
+    // Slice 7a (D-876): a paused kit reads as unavailable with its
+    // pause reason, and its estimate is zero — the buyer sees the
+    // pause, never a silently empty kit.
+    paused: Boolean(row.is_paused),
+    pauseReason: row.pause_reason || null,
+    availability: row.is_paused ? 'paused' : availability.status,
     estimatedTotalCents: availability.estimatedTotalCents,
     fallbackLabel: row.fallback_label || null,
     fallbackProgramType: fallback ? fallback.program_type : null,
@@ -582,6 +679,11 @@ async function getKitPreview(kitId) {
       effectiveLineTotalCents: line.effectiveLineTotalCents,
       available: line.available,
       effectiveAvailable: line.effectiveAvailable,
+      // Slice 7a (D-875, D-876): the buyer sees a paused line as
+      // paused (never silently dropped) and the lead time when the
+      // supplier set one; an unset lead time is simply absent.
+      paused: line.paused,
+      leadTimeDays: line.leadTimeDays,
       reason: line.reason,
       substitution: line.substitution
         ? {
@@ -602,19 +704,34 @@ async function getKitInventory(kitId, programId) {
   const lines = await resolveKitItems(kitId);
   const availability = kitAvailability(lines);
   const inventoryLines = lines.map((line) => {
+    // Slice 7a (D-874, D-876): two new states join the 784 set. A
+    // paused line whose recorded substitute stands in still reads as
+    // substituted — the buyer gets the swap — while a paused line
+    // with nothing standing in reads as paused, and a live line
+    // whose recorded stock is zero reads as out of stock.
+    const subStandsIn = Boolean(line.substitution && line.substitution.effectiveAvailable);
+    const originalOk = line.available && !line.paused
+      && !(line.stockQuantity != null && line.stockQuantity <= 0);
     const stockState = !line.name
       ? 'missing'
-      : line.available
+      : originalOk
         ? 'available'
-        : line.substitution && line.substitution.available
+        : subStandsIn
           ? 'substituted'
-          : 'unavailable';
+          : line.paused
+            ? 'paused'
+            : line.available && line.stockQuantity != null && line.stockQuantity <= 0
+              ? 'out_of_stock'
+              : 'unavailable';
     return {
       itemId: line.id,
       productId: line.productId,
       name: line.name,
       quantity: line.quantity,
       stockState,
+      paused: line.paused,
+      stockQuantity: line.stockQuantity,
+      leadTimeDays: line.leadTimeDays,
       reason: line.reason,
       unitPriceCents: line.unitPriceCents,
       effectiveUnitPriceCents: line.effectiveUnitPriceCents,
@@ -636,6 +753,8 @@ async function getKitInventory(kitId, programId) {
     substitutedLines: inventoryLines.filter((l) => l.stockState === 'substituted').length,
     unavailableLines: inventoryLines.filter((l) => l.stockState === 'unavailable').length,
     missingLines: inventoryLines.filter((l) => l.stockState === 'missing').length,
+    pausedLines: inventoryLines.filter((l) => l.stockState === 'paused').length,
+    outOfStockLines: inventoryLines.filter((l) => l.stockState === 'out_of_stock').length,
     estimatedTotalCents: availability.estimatedTotalCents,
   };
   return {
@@ -749,6 +868,7 @@ module.exports = {
   getKitDetail,
   updateKit,
   setKitStatus,
+  setKitPaused,
   addKitItem,
   updateKitItem,
   removeKitItem,

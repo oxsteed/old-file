@@ -244,6 +244,17 @@ router.post('/:programId/kits/:kitId/items/:itemId/substitutions', strictLimiter
 router.post('/:programId/kits/:kitId/items/:itemId/substitutions/:substitutionId/supersede', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.supersedeSupplierKitSubstitution);
 router.get('/:programId/kits/:kitId/inventory', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitInventory);
 
+// ── Supplier catalog (Group 15 Slice 7a, D-872) ────────────────────────
+router.get('/:programId/catalog/quality', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogQuality);
+router.get('/:programId/catalog/items', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierCatalogItems);
+router.get('/:programId/catalog/items/:productId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogItemProfile);
+router.post('/:programId/catalog/items/:productId/stock', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemStock);
+router.post('/:programId/catalog/items/:productId/lead-time', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemLeadTime);
+router.post('/:programId/catalog/items/:productId/pause', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.pauseSupplierCatalogItem);
+router.post('/:programId/catalog/items/:productId/resume', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.resumeSupplierCatalogItem);
+router.post('/:programId/kits/:kitId/pause', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.pauseSupplierKit);
+router.post('/:programId/kits/:kitId/resume', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.resumeSupplierKit);
+
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);
 

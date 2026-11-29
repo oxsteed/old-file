@@ -26084,7 +26084,9 @@
           "available": "متوفر",
           "substituted": "مستبدل",
           "unavailable": "غير متوفر",
-          "missing": "مفقود"
+          "missing": "مفقود",
+          "paused": "متوقف مؤقتًا",
+          "out_of_stock": "نفد من المخزون"
         }
       },
       "fallback": {
@@ -26111,6 +26113,92 @@
         "unitPrice": "سعر الوحدة",
         "lineTotal": "إجمالي السطر",
         "status": "الحالة"
+      }
+    },
+    "catalog": {
+      "title": "الكتالوج",
+      "helper": "عناصر برنامجك والمخزون ومهل التسليم والإيقافات.",
+      "empty": "لا توجد عناصر في الكتالوج بعد. أضف منتجات إلى مجموعة لرؤيتها هنا.",
+      "total": "{total} عناصر",
+      "close": "إغلاق",
+      "paused": "متوقف مؤقتًا",
+      "leadTimeDays_one": "مهلة التسليم: {{count}} يوم",
+      "leadTimeDays_other": "مهلة التسليم: {{count}} أيام",
+      "marketplaceStock": "المخزون في السوق: {count}",
+      "pauseReasonPlaceholder": "لماذا هو متوقف مؤقتًا؟ (مطلوب)",
+      "stockInvalid": "أدخل عددًا صحيحًا من 0 إلى 999999، أو اتركه فارغًا لمسحه.",
+      "leadTimeInvalid": "أدخل عددًا صحيحًا من الأيام من 0 إلى 90، أو اتركه فارغًا لمسحه.",
+      "saveFailed": "تعذّر حفظ هذا التغيير. حاول مرة أخرى.",
+      "pauseReasonRequired": "الإيقاف المؤقت يحتاج إلى سبب.",
+      "table": {
+        "item": "العنصر",
+        "price": "السعر",
+        "stock": "المخزون",
+        "leadTime": "مهلة التسليم",
+        "status": "الحالة"
+      },
+      "stock": {
+        "title": "المخزون",
+        "placeholder": "الكمية المتوفرة، مثال 12",
+        "save": "حفظ المخزون",
+        "clear": "مسح المخزون",
+        "helper": "كميتك المتوفرة الخاصة بهذا البرنامج. اتركها فارغة لمسحها."
+      },
+      "leadTime": {
+        "title": "مهلة التسليم",
+        "placeholder": "أيام، مثال 3",
+        "save": "حفظ مهلة التسليم",
+        "clear": "مسح مهلة التسليم",
+        "helper": "عدد الأيام قبل شحن هذا العنصر. اتركه فارغًا عند عدم تحديده."
+      },
+      "pause": {
+        "title": "إيقاف مؤقت",
+        "pause": "إيقاف العنصر مؤقتًا",
+        "resume": "استئناف العنصر",
+        "paused": "هذا العنصر متوقف مؤقتًا.",
+        "pausedWithReason": "متوقف مؤقتًا: {reason}"
+      },
+      "kitPause": {
+        "title": "إيقاف المجموعة مؤقتًا",
+        "pause": "إيقاف المجموعة مؤقتًا",
+        "resume": "استئناف المجموعة",
+        "paused": "هذه المجموعة متوقفة مؤقتًا.",
+        "pausedWithReason": "متوقفة مؤقتًا: {reason}"
+      },
+      "kitsUsing": {
+        "title": "المجموعات التي تستخدم هذا العنصر"
+      },
+      "history": {
+        "title": "السجل",
+        "eventTypes": {
+          "stock_updated": "تم تحديث المخزون",
+          "lead_time_set": "تم تحديد مهلة التسليم",
+          "lead_time_cleared": "تم مسح مهلة التسليم",
+          "paused": "متوقف مؤقتًا",
+          "resumed": "تم الاستئناف"
+        }
+      },
+      "quality": {
+        "title": "جودة الكتالوج",
+        "clean": "كل شيء يبدو جاهزًا. لا توجد فحوصات تحتاج إلى انتباه.",
+        "summary": "{attention} تحتاج إلى انتباه · {info} ملاحظات · {total} إجمالًا",
+        "viewItem": "عرض العنصر",
+        "viewKit": "عرض المجموعة",
+        "severities": {
+          "attention": "انتباه",
+          "info": "ملاحظة"
+        },
+        "types": {
+          "missing_lead_time": "{product} بلا مهلة تسليم",
+          "item_unavailable": "{product} غير متوفر",
+          "product_missing": "{product} مفقود من السوق",
+          "item_paused": "{product} متوقف مؤقتًا",
+          "item_out_of_stock": "{product} نفد من المخزون",
+          "marketplace_out_of_stock": "{product} نفد من المخزون في السوق",
+          "substitution_unavailable": "بديل {product} غير متوفر",
+          "kit_no_available_lines": "{kit} بلا سطور متوفرة",
+          "kit_paused": "{kit} متوقفة مؤقتًا"
+        }
       }
     },
     "export": {
@@ -44060,6 +44148,12 @@
     "unknownProduct": "منتج غير معروف",
     "available": "متوفر",
     "unavailable": "غير متوفر",
+    "availabilityPaused": "متوقفة مؤقتًا",
+    "pausedBanner": "هذه المجموعة متوقفة مؤقتًا الآن.",
+    "pausedWithReason": "هذه المجموعة متوقفة مؤقتًا: {reason}",
+    "paused": "متوقفة مؤقتًا",
+    "leadTimeDays_one": "مهلة التسليم: {{count}} يوم",
+    "leadTimeDays_other": "مهلة التسليم: {{count}} أيام",
     "substitutedWith": "تم الاستبدال بـ {name}: {reason}",
     "fallbackWithProgram": "{label} — راجع برنامج {programType}",
     "table": {

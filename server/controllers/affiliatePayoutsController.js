@@ -53,6 +53,7 @@ const {
   getKitDetail: getKitDetailFromDb,
   updateKit: updateKitInDb,
   setKitStatus: setKitStatusInDb,
+  setKitPaused: setKitPausedInDb,
   addKitItem: addKitItemInDb,
   updateKitItem: updateKitItemInDb,
   removeKitItem: removeKitItemInDb,
@@ -61,6 +62,14 @@ const {
   getKitInventory: getKitInventoryFromDb,
   getKitPreview: getKitPreviewFromDb,
 } = require('../services/affiliateSupplierKits');
+const {
+  getItemProfile: getCatalogItemProfileFromDb,
+  listCatalogItems: listCatalogItemsFromDb,
+  setStock: setCatalogItemStockInDb,
+  setLeadTime: setCatalogItemLeadTimeInDb,
+  setItemPaused: setCatalogItemPausedInDb,
+  getCatalogQuality: getCatalogQualityFromDb,
+} = require('../services/affiliateSupplierCatalog');
 const {
   RETURN_STATUSES,
   listSupplierReturns: listSupplierReturnsFromDb,
@@ -1412,6 +1421,153 @@ async function previewSupplierKitPublic(req, res) {
     kitServiceError(res, error, 'Error previewing supplier kit', 'Failed to preview kit');
   }
 }
+
+// ── Supplier catalog (Group 15 Slice 7a, D-872) ───────────────────────
+// 791: per-item profile and catalog list. Owner-scoped like the kit
+// reads: a stranger's program is a 404, never a leak. The profile
+// exists for any marketplace product (live facts + the program's
+// stored facts, null when unset); only an unknown product id is 404.
+async function listSupplierCatalogItems(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const list = await listCatalogItemsFromDb(programId, {
+      limit: req.query?.limit,
+      offset: req.query?.offset,
+    });
+    res.json({ success: true, data: list });
+  } catch (error) {
+    kitServiceError(res, error, 'Error listing supplier catalog items', 'Failed to list catalog items');
+  }
+}
+
+async function getSupplierCatalogItemProfile(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const profile = await getCatalogItemProfileFromDb(programId, productId);
+    if (!profile) return sendError(res, 404, 'Product not found');
+    res.json({ success: true, data: profile });
+  } catch (error) {
+    kitServiceError(res, error, 'Error fetching supplier catalog item', 'Failed to fetch catalog item');
+  }
+}
+
+// 792 (D-874): record a stock change for one program item. The count
+// is the supplier's own on-hand number; the shared marketplace row is
+// never written. A re-submit of the same value is an idempotent 200.
+async function setSupplierCatalogItemStock(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { profile, alreadySet } = await setCatalogItemStockInDb(programId, productId, {
+      stockQuantity: req.body?.stockQuantity,
+      actorId: userId,
+    });
+    res.json({ success: true, data: profile, alreadySet });
+  } catch (error) {
+    kitServiceError(res, error, 'Error updating supplier catalog stock', 'Failed to update stock');
+  }
+}
+
+// 793 (D-875): set or clear a lead time for one program item, in
+// whole days. An unset lead time renders as unset, never as a
+// default. Same idempotent shape as the stock endpoint.
+async function setSupplierCatalogItemLeadTime(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { profile, alreadySet } = await setCatalogItemLeadTimeInDb(programId, productId, {
+      leadTimeDays: req.body?.leadTimeDays,
+      actorId: userId,
+    });
+    res.json({ success: true, data: profile, alreadySet });
+  } catch (error) {
+    kitServiceError(res, error, 'Error updating supplier catalog lead time', 'Failed to update lead time');
+  }
+}
+
+// 794 (D-876): pause or resume one program item. Pause needs a
+// reason; resume does not. Both are idempotent re-submits.
+async function setSupplierCatalogItemPaused(req, res, paused) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { profile, alreadySet } = await setCatalogItemPausedInDb(programId, productId, {
+      paused,
+      reason: req.body?.reason,
+      actorId: userId,
+    });
+    res.json({ success: true, data: profile, alreadySet });
+  } catch (error) {
+    kitServiceError(res, error, 'Error changing supplier catalog pause', 'Failed to change pause state');
+  }
+}
+
+// 795 (D-877): read-only catalog quality checklist, derived live.
+// No admin leg: the checklist is the owner's own catalog hygiene.
+async function getSupplierCatalogQuality(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const quality = await getCatalogQualityFromDb(programId);
+    res.json({ success: true, data: quality });
+  } catch (error) {
+    kitServiceError(res, error, 'Error fetching supplier catalog quality', 'Failed to fetch catalog quality');
+  }
+}
+
+async function pauseSupplierCatalogItem(req, res) {
+  return setSupplierCatalogItemPaused(req, res, true);
+}
+
+async function resumeSupplierCatalogItem(req, res) {
+  return setSupplierCatalogItemPaused(req, res, false);
+}
+
+// 794 (D-876): pause or resume a whole kit. The kit stays visible to
+// the owner; the pause gates every line at read time.
+function setSupplierKitPausedHandler(paused) {
+  return async function setSupplierKitPaused(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return sendError(res, 401, 'Unauthorized');
+      const { programId, kitId } = req.params;
+      const program = await loadOwnedProgram(programId, userId);
+      if (!program) return sendError(res, 404, 'Program not found');
+      const kit = await setKitPausedInDb(kitId, programId, {
+        paused,
+        reason: req.body?.reason,
+        actorId: userId,
+      });
+      if (!kit) return sendError(res, 404, 'Kit not found');
+      res.json({ success: true, data: kit });
+    } catch (error) {
+      kitServiceError(res, error, 'Error changing supplier kit pause', 'Failed to change kit pause state');
+    }
+  };
+}
+
+const pauseSupplierKit = setSupplierKitPausedHandler(true);
+const resumeSupplierKit = setSupplierKitPausedHandler(false);
 
 // Order acceptance (772, D-834): separate accept and decline endpoints,
 // mirroring archive/restore. The decision row is the audit record; the
@@ -2981,6 +3137,15 @@ module.exports = {
   supersedeSupplierKitSubstitution,
   getSupplierKitInventory,
   previewSupplierKitPublic,
+  listSupplierCatalogItems,
+  getSupplierCatalogItemProfile,
+  setSupplierCatalogItemStock,
+  setSupplierCatalogItemLeadTime,
+  getSupplierCatalogQuality,
+  pauseSupplierCatalogItem,
+  resumeSupplierCatalogItem,
+  pauseSupplierKit,
+  resumeSupplierKit,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

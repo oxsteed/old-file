@@ -26073,7 +26073,9 @@
           "available": "Available",
           "substituted": "Substituted",
           "unavailable": "Unavailable",
-          "missing": "Missing"
+          "missing": "Missing",
+          "paused": "Paused",
+          "out_of_stock": "Out of stock"
         }
       },
       "fallback": {
@@ -26100,6 +26102,92 @@
         "unitPrice": "Unit price",
         "lineTotal": "Line total",
         "status": "Status"
+      }
+    },
+    "catalog": {
+      "title": "Catalog",
+      "helper": "Your program items, stock, lead times, and pauses.",
+      "empty": "No catalog items yet. Add products to a kit to see them here.",
+      "total": "{total} items",
+      "close": "Close",
+      "paused": "Paused",
+      "leadTimeDays_one": "Lead time: {{count}} day",
+      "leadTimeDays_other": "Lead time: {{count}} days",
+      "marketplaceStock": "Marketplace stock: {count}",
+      "pauseReasonPlaceholder": "Why is it paused? (required)",
+      "stockInvalid": "Enter a whole number from 0 to 999999, or leave it blank to clear.",
+      "leadTimeInvalid": "Enter a whole number of days from 0 to 90, or leave it blank to clear.",
+      "saveFailed": "Could not save this change. Please try again.",
+      "pauseReasonRequired": "A pause needs a reason.",
+      "table": {
+        "item": "Item",
+        "price": "Price",
+        "stock": "Stock",
+        "leadTime": "Lead time",
+        "status": "Status"
+      },
+      "stock": {
+        "title": "Stock",
+        "placeholder": "On-hand count, e.g. 12",
+        "save": "Save stock",
+        "clear": "Clear stock",
+        "helper": "Your own on-hand count for this program. Leave blank to clear it."
+      },
+      "leadTime": {
+        "title": "Lead time",
+        "placeholder": "Days, e.g. 3",
+        "save": "Save lead time",
+        "clear": "Clear lead time",
+        "helper": "How many days before this item ships. Leave blank when unset."
+      },
+      "pause": {
+        "title": "Pause",
+        "pause": "Pause item",
+        "resume": "Resume item",
+        "paused": "This item is paused.",
+        "pausedWithReason": "Paused: {reason}"
+      },
+      "kitPause": {
+        "title": "Pause kit",
+        "pause": "Pause kit",
+        "resume": "Resume kit",
+        "paused": "This kit is paused.",
+        "pausedWithReason": "Paused: {reason}"
+      },
+      "kitsUsing": {
+        "title": "Kits using this item"
+      },
+      "history": {
+        "title": "History",
+        "eventTypes": {
+          "stock_updated": "Stock updated",
+          "lead_time_set": "Lead time set",
+          "lead_time_cleared": "Lead time cleared",
+          "paused": "Paused",
+          "resumed": "Resumed"
+        }
+      },
+      "quality": {
+        "title": "Catalog quality",
+        "clean": "Everything looks ready. No checks need attention.",
+        "summary": "{attention} need attention · {info} notes · {total} total",
+        "viewItem": "View item",
+        "viewKit": "View kit",
+        "severities": {
+          "attention": "Attention",
+          "info": "Note"
+        },
+        "types": {
+          "missing_lead_time": "{product} has no lead time",
+          "item_unavailable": "{product} is unavailable",
+          "product_missing": "{product} is missing from the marketplace",
+          "item_paused": "{product} is paused",
+          "item_out_of_stock": "{product} is out of stock",
+          "marketplace_out_of_stock": "{product} is out of stock in the marketplace",
+          "substitution_unavailable": "The substitute for {product} is unavailable",
+          "kit_no_available_lines": "{kit} has no available lines",
+          "kit_paused": "{kit} is paused"
+        }
       }
     },
     "export": {
@@ -43946,6 +44034,12 @@
     "unknownProduct": "Unknown product",
     "available": "Available",
     "unavailable": "Unavailable",
+    "availabilityPaused": "Paused",
+    "pausedBanner": "This kit is paused right now.",
+    "pausedWithReason": "This kit is paused: {reason}",
+    "paused": "Paused",
+    "leadTimeDays_one": "Lead time: {{count}} day",
+    "leadTimeDays_other": "Lead time: {{count}} days",
     "substitutedWith": "Substituted with {name}: {reason}",
     "fallbackWithProgram": "{label} — see the {programType} program",
     "table": {

@@ -659,12 +659,16 @@ dbDescribe('supplier kit builder against the real database', () => {
     expect(inv.kitName).toBe('Inventory mixed kit');
     expect(inv.kitStatus).toBe('active');
     expect(inv.availability).toBe('partial');
+    // Slice 7a (D-874): the inventory summary gains pausedLines and
+    // outOfStockLines, both zero here.
     expect(inv.summary).toEqual({
       totalLines: 3,
       availableLines: 1,
       substitutedLines: 1,
       unavailableLines: 1,
       missingLines: 0,
+      pausedLines: 0,
+      outOfStockLines: 0,
       estimatedTotalCents: 1450,
     });
     const byState = Object.fromEntries(inv.lines.map((l) => [l.stockState + ':' + l.name, l]));
@@ -697,6 +701,8 @@ dbDescribe('supplier kit builder against the real database', () => {
       substitutedLines: 0,
       unavailableLines: 0,
       missingLines: 0,
+      pausedLines: 0,
+      outOfStockLines: 0,
       estimatedTotalCents: 0,
     });
     expect(res.body.data.availability).toBe('none');
