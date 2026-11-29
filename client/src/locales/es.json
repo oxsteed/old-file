@@ -25657,6 +25657,41 @@
       "commissionRatePlaceholder": "p. ej. 5.0",
       "creating": "Creando…",
       "submit": "Crear programa"
+    },
+    "enrollment": {
+      "termsTitle": "Términos del programa",
+      "termsSummary": "Al inscribirte aceptas los términos del programa de socios: las comisiones se calculan sobre pedidos completados, los pagos se realizan por transferencia de Stripe una vez que tus datos de identidad, impuestos y pago estén completos, y OxSteed puede suspender un programa por fraude o violación de las políticas.",
+      "termsVersion": "Versión de los términos {version}",
+      "termsAccept": "Acepto los términos del programa de socios",
+      "termsRequired": "Acepta los términos del programa para inscribirte",
+      "eligibilityTitle": "Tu elegibilidad",
+      "eligible": "Eres elegible para inscribirte.",
+      "notEligible": "Aún puedes inscribirte ahora. Completa los puntos siguientes antes de que se puedan enviar pagos.",
+      "eligibilityNote": "La elegibilidad se vuelve a verificar antes de cada pago."
+    },
+    "readiness": {
+      "title": "Preparación como socio",
+      "ready": "Listo para ganar",
+      "provisioning": "Preparándose",
+      "steps": {
+        "terms": "Aceptar los términos del programa",
+        "affiliate_id": "Añade tu ID de afiliado externo",
+        "identity": "Verifica tu identidad",
+        "tax": "Completa tus datos fiscales (W-9)",
+        "payout": "Configura los pagos de Stripe"
+      },
+      "stepDone": "Hecho",
+      "stepPending": "Pendiente",
+      "stepNotApplicable": "No necesario",
+      "acceptTerms": "Aceptar términos",
+      "termsAccepted": "Términos aceptados",
+      "affiliateIdPlaceholder": "Tu ID de afiliado externo",
+      "saveAffiliateId": "Guardar ID de afiliado",
+      "affiliateIdSaved": "ID de afiliado guardado",
+      "verifyIdentity": "Verificar identidad",
+      "completeTax": "Completar datos fiscales",
+      "setupPayout": "Configurar pagos",
+      "receipt": "Términos {version} aceptados el {date}"
     }
   },
   "businessServices": {

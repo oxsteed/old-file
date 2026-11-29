@@ -26,6 +26,11 @@ import { useAuth } from '../context/AuthContext';
 import useAccessProjection, { ACCESS_PROJECTION_STATES } from '../hooks/useAccessProjection';
 import { listMyProvisioningRequests, createPartnerApplicationRequest } from '../api/signupProvisioning';
 
+// Slice 6a (D-812..D-816): the partner program terms version the server
+// enforces (PARTNER_PROGRAM_TERMS_VERSION in affiliateProgramReadiness.js).
+// Keep the two in sync; enrollment sends this version with the acceptance.
+const PARTNER_PROGRAM_TERMS_VERSION = '2026-11-28';
+
 // ── Icons ─────────────────────────────────────────────────────────────────
 const Ico = ({ children, size = 18, cls = 'text-gray-400' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -181,6 +186,14 @@ export default function AffiliateDashboardPage() {
   const [requestingPayout, setReqPayout] = useState(false);
   const [partnerRequest, setPartnerRequest] = useState(null);
   const [partnerRequestBusy, setPartnerRequestBusy] = useState(false);
+  // Slice 6a (D-812..D-816): enrollment terms + eligibility, and the
+  // readiness checklist actions for the selected program.
+  const [eligibility, setEligibility] = useState(null);
+  const [eligibilityLoading, setEligibilityLoading] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [affiliateIdDraft, setAffiliateIdDraft] = useState('');
+  const [savingAffiliateId, setSavingAffiliateId] = useState(false);
+  const [acceptingTerms, setAcceptingTerms] = useState(false);
 
   // G-23: creating a program requires helper.offer_services (the server
   // 403s otherwise). While the projection is still loading the button
@@ -224,7 +237,15 @@ export default function AffiliateDashboardPage() {
       setStats(statsRes.data.data);
       setPrograms(progsRes.data.data || []);
       setPayouts(payoutsRes.data.data || []);
-      if (progsRes.data.data?.length) setSelected(progsRes.data.data[0]);
+      // Slice 6a (D-816): keep the selected program (and its fresh
+      // provisioning steps) across reloads instead of jumping to the
+      // first program after every inline checklist action.
+      if (progsRes.data.data?.length) {
+        setSelected((prev) => {
+          const kept = prev && progsRes.data.data.find((p) => String(p.id) === String(prev.id));
+          return kept || progsRes.data.data[0];
+        });
+      }
     } catch (err) {
       // A non-helper 403s on every affiliate read: that is the invite-only
       // state, not a load failure, so no error toast.
@@ -256,20 +277,71 @@ export default function AffiliateDashboardPage() {
     }).finally(() => setALoad(false));
   }, [selectedProgram, days]);
 
+  // Slice 6a (D-813): eligibility is evaluated when the enrollment modal
+  // opens and whenever its program type changes, so the partner sees what
+  // still blocks payouts before enrolling.
+  useEffect(() => {
+    if (!showCreateModal) return;
+    setEligibilityLoading(true);
+    api.get('/affiliate/eligibility', { params: { program_type: createForm.program_type } })
+      .then((r) => setEligibility(r.data.data || null))
+      .catch(() => setEligibility(null))
+      .finally(() => setEligibilityLoading(false));
+  }, [showCreateModal, createForm.program_type]);
+
   // ── Create program ─────────────────────────────────────────────────────
   const handleCreate = async () => {
     if (!createForm.commission_rate) return toast.error(t('affiliateDashboard.form.commissionRateRequired'));
+    if (!termsAccepted) return toast.error(t('affiliateDashboard.enrollment.termsRequired'));
     setCreating(true);
     try {
-      await api.post('/affiliate', createForm);
+      await api.post('/affiliate', {
+        ...createForm,
+        termsAccepted: true,
+        termsVersion: PARTNER_PROGRAM_TERMS_VERSION,
+      });
       toast.success(t('affiliateDashboard.toasts.programCreated'));
       setCreate(false);
       setCreateForm({ program_type: 'amazon_affiliate', commission_rate: '' });
+      setTermsAccepted(false);
+      setEligibility(null);
       loadOverview();
     } catch (err) {
       toast.error(err?.response?.data?.message || t('affiliateDashboard.errors.createProgram'));
     } finally {
       setCreating(false);
+    }
+  };
+
+  // Slice 6a (D-815/D-816): accept the current terms on an existing
+  // program (the legacy path for programs enrolled before the receipt).
+  const handleAcceptTerms = async (programId) => {
+    setAcceptingTerms(true);
+    try {
+      await api.post(`/affiliate/${programId}/terms`, { accepted: true, version: PARTNER_PROGRAM_TERMS_VERSION });
+      toast.success(t('affiliateDashboard.readiness.termsAccepted'));
+      loadOverview();
+    } catch {
+      toast.error(t('affiliateDashboard.errors.createProgram'));
+    } finally {
+      setAcceptingTerms(false);
+    }
+  };
+
+  // Slice 6a (D-816): set the external affiliate ID on an existing
+  // program so the checklist step is actionable after enrollment.
+  const handleSaveAffiliateId = async (programId) => {
+    if (!affiliateIdDraft.trim()) return;
+    setSavingAffiliateId(true);
+    try {
+      await api.post(`/affiliate/${programId}/affiliate-id`, { affiliateId: affiliateIdDraft.trim() });
+      toast.success(t('affiliateDashboard.readiness.affiliateIdSaved'));
+      setAffiliateIdDraft('');
+      loadOverview();
+    } catch {
+      toast.error(t('affiliateDashboard.errors.createProgram'));
+    } finally {
+      setSavingAffiliateId(false);
     }
   };
 
@@ -312,6 +384,15 @@ export default function AffiliateDashboardPage() {
     { label: t('affiliateDashboard.funnel.labels.checkout'),    count: currentFunnel.stage_checkout_count,     pct: currentFunnel.checkout_rate || 0,     color: '#34d399' },
     { label: t('affiliateDashboard.funnel.labels.purchase'),    count: currentFunnel.stage_purchase_count,     pct: currentFunnel.purchase_rate || 0,     color: '#6ee7b7' },
   ] : [];
+
+  // Slice 6a (D-816): static step labels so verify:i18n can see every key.
+  const readinessStepLabels = {
+    terms: t('affiliateDashboard.readiness.steps.terms'),
+    affiliate_id: t('affiliateDashboard.readiness.steps.affiliate_id'),
+    identity: t('affiliateDashboard.readiness.steps.identity'),
+    tax: t('affiliateDashboard.readiness.steps.tax'),
+    payout: t('affiliateDashboard.readiness.steps.payout'),
+  };
 
   if (loading) {
     return (
@@ -410,6 +491,67 @@ export default function AffiliateDashboardPage() {
                   ))}
                 </div>
               </div>
+
+              {/* ── Partner readiness checklist (Slice 6a, D-816) ─────────── */}
+              {selectedProgram?.provisioning && (
+                <Card className="mb-4">
+                  <CardHeader icon={IcoCheck} title={t('affiliateDashboard.readiness.title')}
+                    right={<Badge text={selectedProgram.provisioning.status === 'ready' ? t('affiliateDashboard.readiness.ready') : t('affiliateDashboard.readiness.provisioning')} color={selectedProgram.provisioning.status === 'ready' ? 'green' : 'yellow'} />}
+                  />
+                  {selectedProgram.termsReceipt && (
+                    <p className="text-xs text-gray-500 mb-3">
+                      {t('affiliateDashboard.readiness.receipt', {
+                        version: selectedProgram.termsReceipt.version,
+                        date: new Date(selectedProgram.termsReceipt.acceptedAt).toLocaleDateString(),
+                      })}
+                    </p>
+                  )}
+                  <div className="space-y-2.5">
+                    {selectedProgram.provisioning.steps.map((step) => (
+                      <div key={step.key} className="flex items-center gap-3 py-1.5 border-b border-gray-800 last:border-0">
+                        <span className={`shrink-0 ${step.state === 'done' ? 'text-emerald-400' : step.state === 'not_applicable' ? 'text-gray-600' : 'text-gray-500'}`}>
+                          {step.state === 'done' ? <IcoCheck size={16} /> : <span className="inline-block w-4 h-4 rounded-full border-2 border-current" aria-hidden="true" />}
+                        </span>
+                        <span className="flex-1 text-xs text-white font-medium">{readinessStepLabels[step.key] || step.key}</span>
+                        <span className="text-[11px] text-gray-500 shrink-0">
+                          {step.state === 'done'
+                            ? t('affiliateDashboard.readiness.stepDone')
+                            : step.state === 'not_applicable'
+                              ? t('affiliateDashboard.readiness.stepNotApplicable')
+                              : t('affiliateDashboard.readiness.stepPending')}
+                        </span>
+                        {step.state === 'pending' && step.action === 'terms' && (
+                          <Btn onClick={() => handleAcceptTerms(selectedProgram.id)} disabled={acceptingTerms} data-track="ui.911eb77e84.5">
+                            {t('affiliateDashboard.readiness.acceptTerms')}
+                          </Btn>
+                        )}
+                        {step.state === 'pending' && step.action === 'identity' && (
+                          <Link to="/verify-identity" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">{t('affiliateDashboard.readiness.verifyIdentity')}</Link>
+                        )}
+                        {step.state === 'pending' && step.action === 'tax' && (
+                          <Link to="/settings" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">{t('affiliateDashboard.readiness.completeTax')}</Link>
+                        )}
+                        {step.state === 'pending' && step.action === 'payout' && (
+                          <Link to="/helper/payouts" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">{t('affiliateDashboard.readiness.setupPayout')}</Link>
+                        )}
+                      </div>
+                    ))}
+                    {selectedProgram.provisioning.steps.some((s) => s.key === 'affiliate_id' && s.state === 'pending') && (
+                      <div className="flex items-center gap-3 pt-1">
+                        <input
+                          value={affiliateIdDraft}
+                          onChange={(e) => setAffiliateIdDraft(e.target.value)}
+                          placeholder={t('affiliateDashboard.readiness.affiliateIdPlaceholder')}
+                          className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                        />
+                        <Btn onClick={() => handleSaveAffiliateId(selectedProgram.id)} disabled={savingAffiliateId || !affiliateIdDraft.trim()} data-track="ui.911eb77e84.6">
+                          {t('affiliateDashboard.readiness.saveAffiliateId')}
+                        </Btn>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              )}
 
               {analyticsLoading && (
                 <div className="text-center py-8 text-gray-600 text-sm">{t('affiliateDashboard.loadingAnalytics')}</div>
@@ -643,6 +785,45 @@ export default function AffiliateDashboardPage() {
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
             />
           </div>
+          {/* ── Program terms + eligibility (Slice 6a, D-812/D-813/D-815) ── */}
+          <div>
+            <p className="text-xs font-semibold text-white mb-1">{t('affiliateDashboard.enrollment.termsTitle')}</p>
+            <p className="text-xs text-gray-400 mb-1.5">{t('affiliateDashboard.enrollment.termsSummary')}</p>
+            <p className="text-[11px] text-gray-500 mb-2">{t('affiliateDashboard.enrollment.termsVersion', { version: PARTNER_PROGRAM_TERMS_VERSION })}</p>
+            <label className="flex items-start gap-2 text-xs text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={termsAccepted}
+                onChange={(e) => setTermsAccepted(e.target.checked)}
+                className="mt-0.5 accent-orange-500" data-track="ui.911eb77e84.7"
+              />
+              {t('affiliateDashboard.enrollment.termsAccept')}
+            </label>
+          </div>
+          {eligibilityLoading ? (
+            <p className="text-xs text-gray-600">{t('affiliateDashboard.loading')}</p>
+          ) : eligibility && (
+            <div className="bg-gray-800/60 rounded-xl p-4">
+              <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-2">{t('affiliateDashboard.enrollment.eligibilityTitle')}</p>
+              <p className="text-xs text-gray-300 mb-2">
+                {eligibility.eligible ? t('affiliateDashboard.enrollment.eligible') : t('affiliateDashboard.enrollment.notEligible')}
+              </p>
+              <div className="space-y-1.5">
+                {eligibility.steps.map((s) => (
+                  <div key={s.key} className="flex items-center gap-2 text-xs">
+                    <span className={s.state === 'done' ? 'text-emerald-400' : 'text-gray-500'}>
+                      {s.state === 'done' ? <IcoCheck size={14} /> : <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-current" aria-hidden="true" />}
+                    </span>
+                    <span className="text-gray-300">{readinessStepLabels[s.key] || s.key}</span>
+                    <span className="text-gray-500 ml-auto">
+                      {s.state === 'done' ? t('affiliateDashboard.readiness.stepDone') : t('affiliateDashboard.readiness.stepPending')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-gray-500 mt-2">{t('affiliateDashboard.enrollment.eligibilityNote')}</p>
+            </div>
+          )}
           <div className="flex gap-3 pt-2">
             <Btn variant="secondary" onClick={() => setCreate(false)} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>
             <Btn onClick={handleCreate} disabled={creating} className="flex-1">{creating ? t('affiliateDashboard.create.creating') : t('affiliateDashboard.create.submit')}</Btn>

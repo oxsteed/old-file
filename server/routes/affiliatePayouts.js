@@ -100,10 +100,17 @@ router.post(
   affiliatePayoutsController.issueProcessStepupChallenge
 );
 
+// ── Enrollment (Group 15 Slice 6a, D-812..D-816) ────────────────────────
+// Eligibility is read-only and must sit before /:programId to avoid a
+// route clash.
+router.get('/eligibility', requireAuth, requireHelperCapability, affiliatePayoutsController.getEligibility);
+
 // ── Programs ──────────────────────────────────────────────────────────────
 router.post('/', requireAuth, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
 router.get('/', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliatePrograms);
 router.get('/:programId', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateProgram);
+router.post('/:programId/terms', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.acceptTerms);
+router.post('/:programId/affiliate-id', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setAffiliateId);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

@@ -25668,6 +25668,41 @@
       "commissionRatePlaceholder": "مثال: 5.0",
       "creating": "جارٍ الإنشاء…",
       "submit": "إنشاء البرنامج"
+    },
+    "enrollment": {
+      "termsTitle": "شروط البرنامج",
+      "termsSummary": "بالتسجيل أنت توافق على شروط برنامج الشركاء: تُحسب العمولات على الطلبات المكتملة، وتُدفع الأموال عبر تحويل Stripe بمجرد اكتمال بيانات الهوية والضرائب والدفع الخاصة بك، ويجوز لـ OxSteed تعليق أي برنامج بسبب الاحتيال أو مخالفة السياسات.",
+      "termsVersion": "إصدار الشروط {version}",
+      "termsAccept": "أوافق على شروط برنامج الشركاء",
+      "termsRequired": "اقبل شروط البرنامج للتسجيل",
+      "eligibilityTitle": "أهليتك",
+      "eligible": "أنت مؤهل للتسجيل.",
+      "notEligible": "ما زال بإمكانك التسجيل الآن. أكمل العناصر أدناه قبل إمكانية إرسال الدفعات.",
+      "eligibilityNote": "يُعاد التحقق من الأهلية قبل كل دفعة."
+    },
+    "readiness": {
+      "title": "جاهزية الشريك",
+      "ready": "جاهز للكسب",
+      "provisioning": "قيد التجهيز",
+      "steps": {
+        "terms": "قبول شروط البرنامج",
+        "affiliate_id": "أضف معرّف الشريك الخارجي",
+        "identity": "تحقق من هويتك",
+        "tax": "أكمل بياناتك الضريبية (W-9)",
+        "payout": "أعدّ مدفوعات Stripe"
+      },
+      "stepDone": "تم",
+      "stepPending": "قيد الانتظار",
+      "stepNotApplicable": "غير مطلوب",
+      "acceptTerms": "قبول الشروط",
+      "termsAccepted": "تم قبول الشروط",
+      "affiliateIdPlaceholder": "معرّف الشريك الخارجي",
+      "saveAffiliateId": "حفظ معرّف الشريك",
+      "affiliateIdSaved": "تم حفظ معرّف الشريك",
+      "verifyIdentity": "تحقق من الهوية",
+      "completeTax": "أكمل البيانات الضريبية",
+      "setupPayout": "أعدّ المدفوعات",
+      "receipt": "الشروط {version} قُبلت في {date}"
     }
   },
   "businessServices": {
