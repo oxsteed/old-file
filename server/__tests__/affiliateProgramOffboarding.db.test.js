@@ -42,6 +42,14 @@ const {
   getOffboardingChecklist,
   closeAffiliateProgram,
   rejectClosedProgramWrites,
+  listStatements,
+  getStatementDetail,
+  exportApprovedEarnings,
+  listReferralAttributions,
+  listSupplierOrders,
+  listSupplierReturns,
+  getSupplierCatalogQuality,
+  listReferralLinks,
 } = require('../controllers/affiliatePayoutsController');
 const { getKitPreview } = require('../services/affiliateSupplierKits');
 
@@ -59,6 +67,7 @@ dbDescribe('partner offboarding against the real database', () => {
   let programA;
   let programB;
   let programC;
+  let programD;
   let depotProductId;
   let customProductId;
   // Program A (home_depot): the full open-work set.
@@ -371,7 +380,28 @@ dbDescribe('partner offboarding against the real database', () => {
     );
   });
 
-  // ── 796: offboarding checklist ──────────────────────────────────
+  // The admin escalation list is global (no program filter), and the
+  // 6e suite's resolve test expects exactly the one escalation it
+  // raised itself — so this suite cleans up the escalation rows its
+  // closes created, plus its closures (which cascade the handoff
+  // rows). The programs, orders, and other fixture rows stay, tagged,
+  // like every other affiliate suite's fixtures.
+  afterAll(async () => {
+    const ids = [programA, programB, programC, programD]
+      .filter(Boolean)
+      .map((p) => p.id);
+    if (!ids.length) return;
+    await pool.query(
+      `DELETE FROM affiliate_supplier_order_escalations
+        WHERE affiliate_program_id = ANY($1::bigint[])`,
+      [ids]
+    );
+    await pool.query(
+      `DELETE FROM affiliate_program_closures
+        WHERE affiliate_program_id = ANY($1::bigint[])`,
+      [ids]
+    );
+  });
   test('796: checklist counts every kind of open work on program A', async () => {
     const res = await getChecklist(programA.id, owner.id);
     expect(res.statusCode).toBe(200);
@@ -605,5 +635,118 @@ dbDescribe('partner offboarding against the real database', () => {
     } catch {
       // Cleanup only; the guard assertions above are the test.
     }
+  });
+
+  // ── 799: the retained view stays readable after close ───────────
+  test('799: statements, export, attributions, orders, and returns stay readable after close', async () => {
+    const statements = await call(listStatements, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(statements.statusCode).toBe(200);
+    expect(statements.body.data.map((r) => Number(r.id))).toContain(Number(payoutAId));
+
+    const detail = await call(getStatementDetail, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id), payoutId: String(payoutAId) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(Number(detail.body.data.statement.id)).toBe(Number(payoutAId));
+
+    const exported = await call(exportApprovedEarnings, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(exported.statusCode).toBe(200);
+    expect(exported.body).toContain('commission_id');
+    // The confirmed 700-cent commission exports; the pending one does not.
+    expect(exported.body).toContain(',700,');
+    expect(exported.body).not.toContain(',500,');
+
+    const attrs = await call(listReferralAttributions, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(attrs.statusCode).toBe(200);
+    expect(attrs.body.data).toHaveLength(1);
+    expect(attrs.body.data[0].status).toBe('pending');
+
+    const orders = await call(listSupplierOrders, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(orders.statusCode).toBe(200);
+    expect(orders.body.data).toHaveLength(5);
+    expect(orders.body.pagination.total).toBe(5);
+
+    const returns = await call(listSupplierReturns, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(returns.statusCode).toBe(200);
+    expect(returns.body.data).toHaveLength(1);
+    expect(returns.body.pagination.total).toBe(1);
+
+    const quality = await call(getSupplierCatalogQuality, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(quality.statusCode).toBe(200);
+
+    // Retired links hide from the default list and show with the
+    // archived flag — the retirement is visible, not a silent delete.
+    const links = await call(listReferralLinks, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: {},
+      get: () => undefined,
+    });
+    expect(links.statusCode).toBe(200);
+    expect(links.body.data).toHaveLength(0);
+    const allLinks = await call(listReferralLinks, {
+      user: { id: owner.id },
+      params: { programId: String(programA.id) },
+      query: { includeArchived: '1' },
+      get: () => undefined,
+    });
+    expect(allLinks.statusCode).toBe(200);
+    expect(allLinks.body.data).toHaveLength(2);
+    expect(allLinks.body.data.every((l) => l.status === 'retired')).toBe(true);
+  });
+
+  // ── 800: closure notice ─────────────────────────────────────────
+  test('800: closing sends the closure notice to the partner', async () => {
+    programD = await makeProgram(owner.id, 'amazon');
+    const res = await closeProgram(programD.id, owner.id, {
+      reason: 'Closing the last program',
+    });
+    expect(res.statusCode).toBe(200);
+    const { rows } = await pool.query(
+      `SELECT id, user_id, type, title, body, data, action_url
+         FROM notifications
+        WHERE type = 'affiliate_program_closed'
+          AND data::jsonb ->> 'program_id' = $1
+        ORDER BY created_at DESC, id DESC LIMIT 1`,
+      [String(programD.id)]
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].user_id).toBe(owner.id);
+    expect(rows[0].title).toBe('Your affiliate program was closed');
+    expect(rows[0].body).toContain('statements stay available');
+    expect(rows[0].action_url).toBe('/affiliate');
   });
 });
