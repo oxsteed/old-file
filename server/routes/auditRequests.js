@@ -52,6 +52,12 @@ const { notifySupportStaff } = require('../services/supportNotificationService')
 const { sendEmail } = require('../utils/email');
 const { withTransaction } = require('../utils/transaction');
 const { notifyAuditReviewCompleted } = require('../services/auditReviewNotifications');
+// G14-A5 (D-845): the audit router reuses the archive's own standing
+// rules instead of inventing a second scope model — settlement standing
+// from the investigation router, restaurant-credit standing from the
+// archive router.
+const { assertSettlementStanding } = require('./statementInvestigation');
+const { assertRestaurantAccountStanding } = require('./statementArchive');
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -532,21 +538,51 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   });
 
   // ── 717: approved evidence selection ───────────────────────────────
-  // Evidence is the requester's own statement documents: the document must
-  // exist in credit_statement_documents with customer_id = requested_by.
-  // Unknown or someone else's documents are 404, same as the archive.
-  async function loadOwnedDocument(request, documentId) {
+  // G14-A5 (D-845): evidence is any statement the REQUESTER can read in
+  // the archive — not just a credit document they own. The standing
+  // checked is the requester's (requested_by), never the acting
+  // proposer's: an admin proposing on the requester's behalf attaches
+  // the requester's statements, and the requester must be able to read
+  // the document they are putting in front of an auditor. Credit: owner,
+  // or restaurant-product archive standing (wallet customer, business /
+  // restaurant owner, active finance member, live delegated
+  // statements.view override — the archive's own rule). Settlement:
+  // the investigation router's standing (helper self-only; restaurant /
+  // business owner or active manager with finance read). Non-restaurant
+  // credit stays owner-only: there is no archive scope for a non-owner
+  // to hold on those. Unknown ids and unverifiable standing are the
+  // same 404 as the archive, so scope existence cannot be probed.
+  async function loadProposableDocument(request, documentId) {
     if (!UUID_RE.test(String(documentId || ''))) {
       throw new AppError('Statement document not found', 404, 'statement_document_not_found');
     }
-    const { rows: [document] } = await pool.query(
-      `SELECT id, customer_id, product FROM credit_statement_documents WHERE id = $1`,
-      [String(documentId).toLowerCase()],
+    const id = String(documentId).toLowerCase();
+    const { rows: [credit] } = await pool.query(
+      `SELECT id, customer_id, product, account_id FROM credit_statement_documents WHERE id = $1`,
+      [id],
     );
-    if (!document || String(document.customer_id) !== String(request.requested_by)) {
+    if (credit) {
+      if (String(credit.customer_id) === String(request.requested_by)) return credit;
+      if (credit.product === 'restaurant') {
+        await assertRestaurantAccountStanding(request.requested_by, credit.account_id);
+        return credit;
+      }
       throw new AppError('Statement document not found', 404, 'statement_document_not_found');
     }
-    return document;
+    const { rows: [settlement] } = await pool.query(
+      `SELECT id, product, scope_restaurant_id, scope_business_id, scope_helper_user_id
+         FROM settlement_statement_documents WHERE id = $1`,
+      [id],
+    );
+    if (settlement) {
+      await assertSettlementStanding(pool, request.requested_by, settlement.product, {
+        restaurantId: settlement.scope_restaurant_id === null ? null : Number(settlement.scope_restaurant_id),
+        businessId: settlement.scope_business_id === null ? null : Number(settlement.scope_business_id),
+        helperId: settlement.scope_helper_user_id === null ? null : String(settlement.scope_helper_user_id),
+      });
+      return settlement;
+    }
+    throw new AppError('Statement document not found', 404, 'statement_document_not_found');
   }
 
   // POST /:id/evidence — propose a document (owner/admin). Re-proposing
@@ -554,7 +590,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   router.post('/:id/evidence', creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
-      await loadOwnedDocument(request, req.body?.documentId ?? req.body?.document_id);
+      await loadProposableDocument(request, req.body?.documentId ?? req.body?.document_id);
       const documentId = String(req.body.documentId || req.body.document_id).toLowerCase();
       const { rows } = await pool.query(
         `INSERT INTO audit_request_evidence (audit_request_id, document_id, proposed_by)

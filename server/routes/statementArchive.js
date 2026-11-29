@@ -1000,3 +1000,4 @@ function createStatementArchiveRouter({ storage } = {}) {
 
 module.exports = createStatementArchiveRouter;
 module.exports.createStatementArchiveRouter = createStatementArchiveRouter;
+module.exports.assertRestaurantAccountStanding = assertRestaurantAccountStanding;

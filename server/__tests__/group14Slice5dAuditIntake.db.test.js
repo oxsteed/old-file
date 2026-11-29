@@ -156,6 +156,53 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     return docId;
   }
 
+  // G14-A5 (D-845): settlement + restaurant-scope fixtures.
+  async function seedBusiness(userId) {
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO businesses (user_id, business_name) VALUES ($1, 'Test Business') RETURNING id`,
+      [userId],
+    );
+    return Number(row.id);
+  }
+
+  async function seedSettlementDocument(product, scope) {
+    const docId = crypto.randomUUID();
+    const hash = crypto.createHash('sha256').update('{}').digest('hex');
+    await pool.query(
+      `INSERT INTO settlement_statement_documents
+         (id, product, scope_restaurant_id, scope_business_id, scope_helper_user_id,
+          currency_code, period_from, period_to, generated_at, document, content_hash)
+       VALUES ($1, $2, $3, $4, $5, 'USD', '2026-09-01', '2026-09-30', NOW(), '{}'::jsonb, $6)`,
+      [docId, product, scope.restaurantId ?? null, scope.businessId ?? null, scope.helperId ?? null, hash],
+    );
+    return docId;
+  }
+
+  async function seedRestaurantCreditDocument({ businessOwnerId, walletCustomerId }) {
+    const businessId = await seedBusiness(businessOwnerId);
+    const { rows: [rest] } = await pool.query(
+      `INSERT INTO food_restaurants (business_id, owner_user_id, display_name)
+       VALUES ($1, $2, 'Test Restaurant') RETURNING id`,
+      [businessId, businessOwnerId],
+    );
+    const restaurantId = Number(rest.id);
+    const { rows: [acct] } = await pool.query(
+      `INSERT INTO food_customer_wallet_accounts (restaurant_id, customer_id)
+       VALUES ($1, $2) RETURNING id`,
+      [restaurantId, walletCustomerId],
+    );
+    const accountId = Number(acct.id);
+    const docId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO credit_statement_documents
+         (id, customer_id, product, account_id, currency_code, period_from, period_to,
+          generated_at, document, content_hash)
+       VALUES ($1, $2, 'restaurant', $3, 'USD', '2026-09-01', '2026-09-30', NOW(), '{}'::jsonb, $4)`,
+      [docId, walletCustomerId, accountId, 'a'.repeat(64)],
+    );
+    return docId;
+  }
+
   async function createRequest(user = owner, overrides = {}) {
     const res = await postAs(user, '/api/audit-requests', createInput(overrides)).expect(201);
     return res.body.request;
@@ -284,6 +331,34 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     expect(auditorView.body.evidence.map((item) => item.documentId)).toEqual([documentId]);
     const ownerView = await getAs(owner, `/api/audit-requests/${created.id}/evidence`).expect(200);
     expect(ownerView.body.evidence).toHaveLength(2);
+  });
+
+  // G14-A5 (D-845): evidence is any statement the requester can read in
+  // the archive — settlement documents, and restaurant credit under
+  // archive scope — not just a credit document they own.
+  test('G14-A5: settlement documents and restaurant credit under archive scope can be proposed; strangers cannot', async () => {
+    const businessId = await seedBusiness(owner.id);
+    const businessDoc = await seedSettlementDocument('business', { businessId });
+    const helperDoc = await seedSettlementDocument('helper_earnings', { helperId: owner.id });
+    // The wallet customer is the auditor, not the stranger: the stranger
+    // holds no standing on any of these three documents.
+    const restaurantDoc = await seedRestaurantCreditDocument({ businessOwnerId: owner.id, walletCustomerId: auditor.id });
+    const created = await createRequest();
+    // The requester owns the business, is the helper, and holds
+    // restaurant archive scope as business owner — all three propose,
+    // even the restaurant credit document, whose customer is someone else.
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: businessDoc }).expect(201);
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: helperDoc }).expect(201);
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: restaurantDoc }).expect(201);
+    // On a stranger's request the same documents are 404: no standing.
+    const foreign = await createRequest(stranger);
+    await postAs(stranger, `/api/audit-requests/${foreign.id}/evidence`, { documentId: businessDoc }).expect(404);
+    await postAs(stranger, `/api/audit-requests/${foreign.id}/evidence`, { documentId: helperDoc }).expect(404);
+    await postAs(stranger, `/api/audit-requests/${foreign.id}/evidence`, { documentId: restaurantDoc }).expect(404);
+    // Non-restaurant credit is still owner-only.
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: strangerDocumentId }).expect(404);
+    // An unknown id is 404, same as the archive.
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: crypto.randomUUID() }).expect(404);
   });
 
   // 718: time-limited evidence share.
