@@ -204,6 +204,8 @@ const NOTIFICATION_TYPES = [
   { type: 'work_agreement_signature_requested', group: 'work' },
   { type: 'affiliate_payout_processed', group: 'payments' },
   { type: 'affiliate_payout_voided', group: 'payments' },
+  // Slice 7b (800, D-882): the partner hears when their program closes.
+  { type: 'affiliate_program_closed', group: 'account' },
   { type: 'business_invoice_paid', group: 'payments' },
   { type: 'business_invoice_voided', group: 'payments' },
   { type: 'invoice', group: 'payments' },

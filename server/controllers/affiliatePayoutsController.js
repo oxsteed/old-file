@@ -390,9 +390,36 @@ async function closeAffiliateProgram(req, res) {
         handoffCount: closed.handoffCount,
       },
     });
-    // Slice 7b (800, D-882): the closure notice goes out after commit
-    // (wired in CP3 with the `affiliate_program_closed` type); a
-    // notify failure never fails the close, which already committed.
+    // Slice 7b (800, D-882): the partner hears the closure now, after
+    // commit, through the closure notice. A notify failure is logged
+    // (and incidented) and never fails the close, which already
+    // committed. The idempotency key names the program: one closure
+    // per program, so a re-send can never double-notify.
+    try {
+      const result = await sendNotification({
+        userId,
+        type: 'affiliate_program_closed',
+        data: { program_id: programId },
+        action_url: '/affiliate',
+        idempotencyKey: `affiliate-program-closed:${programId}`,
+      });
+      if (result && result.success !== true) {
+        logger.warn('Failed to notify partner of program closure', { programId, error: result.error || 'send_failed' });
+        try {
+          await require('../services/incidentStore').recordIncident({
+            type: 'affiliate_program_closure_notice_failed',
+            severity: 'medium',
+            message: `Affiliate program ${programId} closure notice failed`,
+            dedupeKey: `affiliate-program-closure-notify:${programId}`,
+            details: { programId, error: result.error || 'send_failed' },
+          });
+        } catch (incidentError) {
+          logger.warn('Affiliate program closure notice incident failed', { programId, error: incidentError.message });
+        }
+      }
+    } catch (err) {
+      logger.warn('Failed to notify partner of program closure', { programId, error: err.message });
+    }
   } catch (error) {
     if (error?.code === 'open_items_require_acknowledgement') {
       return res.status(400).json({
