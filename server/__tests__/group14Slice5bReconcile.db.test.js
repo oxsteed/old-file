@@ -487,6 +487,13 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
     await getAs(stranger, '/api/agent/credit-adjustments/pending').expect(403);
     await request(app).get('/api/agent/credit-adjustments/pending').expect(401);
 
+    // G14-A3 (D-852): close by decision — the admin-grant read satisfies
+    // 707. Even the affected customer themself has no queue read: the
+    // queue is platform-wide money movements with no org scope to check,
+    // so a non-admin never reaches it, by design, not by omission.
+    await getAs(customer, '/api/agent/credit-adjustments/pending').expect(403);
+    await getAs(customer, `/api/agent/credit-adjustments/${adjPendingId}`).expect(403);
+
     // A writer still reads as a writer: readOnly is false for super-admin.
     const writer = await getAs(superAdmin, '/api/agent/credit-adjustments/pending').expect(200);
     expect(writer.body.readOnly).toBe(false);
