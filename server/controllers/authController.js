@@ -1610,20 +1610,20 @@ async function startRegistration(req, res) {
       `INSERT INTO pending_registrations (
          token, email, password_hash, first_name, last_name, phone, zip_code,
          address_line1, city, state, country,
-         age_confirmed, role, referral_ref, referral_link_code, default_mode, signup_intent, signup_return_to
+         age_confirmed, role, referral_ref, default_mode, signup_intent, signup_return_to, referral_link_code
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        ON CONFLICT (email) DO UPDATE SET
          token = $1, password_hash = $3, first_name = $4, last_name = $5, phone = $6, zip_code = $7,
          address_line1 = $8, city = $9, state = $10, country = $11,
-         age_confirmed = $12, role = $13, referral_ref = $14, referral_link_code = $15, default_mode = $16,
-         signup_intent = $17, signup_return_to = $18, updated_at = NOW(),
+         age_confirmed = $12, role = $13, referral_ref = $14, default_mode = $15,
+         signup_intent = $16, signup_return_to = $17, referral_link_code = $18, updated_at = NOW(),
          expires_at = NOW() + interval '30 minutes', otp_code = NULL, otp_expires_at = NULL
        RETURNING id, expires_at`,
       [
         token, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
         normalized.addressLine1, normalized.city, normalizedState, normalized.country,
-        normalized.ageConfirmed, dbRole, normalized.ref, referralLinkCode, storedMode,
-        intentFields ? intentFields.intent : null, intentFields ? intentFields.returnTo : null,
+        normalized.ageConfirmed, dbRole, normalized.ref, storedMode,
+        intentFields ? intentFields.intent : null, intentFields ? intentFields.returnTo : null, referralLinkCode,
       ],
     );
     if (insertRows.length === 0) {
