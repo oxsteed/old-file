@@ -38,6 +38,9 @@ const crypto = require('crypto');
 
 const pool = require('../db');
 const { createReturnRequest } = require('../controllers/ordersController');
+const express = require('express');
+const request = require('supertest');
+const affiliatePayoutsRouter = require('../routes/affiliatePayouts');
 const {
   getOffboardingChecklist,
   closeAffiliateProgram,
@@ -726,6 +729,21 @@ dbDescribe('partner offboarding against the real database', () => {
     expect(allLinks.statusCode).toBe(200);
     expect(allLinks.body.data).toHaveLength(2);
     expect(allLinks.body.data.every((l) => l.status === 'retired')).toBe(true);
+  });
+
+  // ── 798: the router-level guard must not 401 the public preview ─
+  // The guard's router.use('/:programId') matches ANY first segment, so
+  // an anonymous GET /referral-links/preview used to hit requireAuth
+  // (401) before the preview route. The preview is registered above
+  // the guard now; this test pins the router behavior, not just the
+  // controller (the 6b tests call the controller directly).
+  test('router: anonymous public referral preview answers 404, never 401', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/affiliate', affiliatePayoutsRouter);
+    const res = await request(app).get('/affiliate/referral-links/preview?code=NOPE1234');
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatch(/not found/i);
   });
 
   // ── 800: closure notice ─────────────────────────────────────────
