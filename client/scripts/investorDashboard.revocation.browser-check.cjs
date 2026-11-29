@@ -20,7 +20,9 @@ test('revoked investor projection clears the dashboard before stale data renders
       i18n.init({ lng: 'en', resources: { en: { translation: legacy, common } }, interpolation: { escapeValue: false } }).then(() => {
         createRoot(document.getElementById('root')).render(<I18nextProvider i18n={i18n}><BrowserRouter><Routes>
           <Route path="/investor/dashboard" element={<InvestorDashboardPage />} />
-          <Route path="/dashboard" element={<p>customer-home</p>} />
+          {/* G14-B7 (D-849): the no-reporting-grant redirect goes to the
+              access-application page, not /dashboard. */}
+          <Route path="/settings/applications" element={<p>access-applications</p>} />
         </Routes></BrowserRouter></I18nextProvider>);
       });
     ` },
@@ -77,7 +79,7 @@ test('revoked investor projection clears the dashboard before stale data renders
     assert.ok(historyCalls.includes('/api/me/access-history'));
 
     await page.evaluate(() => window.dispatchEvent(new Event('oxsteed:access-changed')));
-    await page.getByText('customer-home', { exact: true }).waitFor();
+    await page.getByText('access-applications', { exact: true }).waitFor();
     assert.equal(await page.getByRole('heading', { name: /Investor/i }).count(), 0);
 
     for (const pending of pendingInvestor) {
@@ -90,7 +92,7 @@ test('revoked investor projection clears the dashboard before stale data renders
     }
     await page.waitForTimeout(100);
     assert.equal(await page.getByText('$999').count(), 0);
-    assert.equal(await page.getByText('customer-home', { exact: true }).count(), 1);
+    assert.equal(await page.getByText('access-applications', { exact: true }).count(), 1);
   } finally {
     await browser.close();
   }
