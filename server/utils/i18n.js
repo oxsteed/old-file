@@ -76,6 +76,42 @@ const T = {
       ar: 'رفض المورّد طلبك. افتح طلبك لعرض السبب وما سيحدث بعد ذلك.',
     },
   },
+  // Slice 6f (D-838): the buyer hears when the supplier ships their
+  // marketplace order, with the tracking number when one was provided.
+  supplier_order_shipped: {
+    title: {
+      en: 'Your order #{orderId} has shipped',
+      fr: 'Votre commande nº {orderId} a été expédiée',
+      es: 'Tu pedido n.º {orderId} fue enviado',
+      ht: 'Kòmand ou #{orderId} te voye',
+      ar: 'تم شحن طلبك رقم {orderId}',
+    },
+    body: {
+      en: 'The supplier shipped your order. Open your order to see the tracking number.',
+      fr: 'Le fournisseur a expédié votre commande. Ouvrez votre commande pour voir le numéro de suivi.',
+      es: 'El proveedor envió tu pedido. Abre tu pedido para ver el número de seguimiento.',
+      ht: 'Founisè a voye kòmand ou a. Louvri kòmand ou a pou w wè nimewo swivi a.',
+      ar: 'شحن المورّد طلبك. افتح طلبك لعرض رقم التتبع.',
+    },
+  },
+  // Slice 6f (D-841): the buyer hears when the supplier flags a delay
+  // on their marketplace order.
+  supplier_order_delayed: {
+    title: {
+      en: 'Your order #{orderId} is delayed',
+      fr: 'Votre commande nº {orderId} est retardée',
+      es: 'Tu pedido n.º {orderId} se retrasó',
+      ht: 'Kòmand ou #{orderId} an reta',
+      ar: 'تأخر طلبك رقم {orderId}',
+    },
+    body: {
+      en: 'The supplier flagged a delay on your order. Open your order to see why and what happens next.',
+      fr: 'Le fournisseur a signalé un retard sur votre commande. Ouvrez votre commande pour voir pourquoi et la suite.',
+      es: 'El proveedor marcó un retraso en tu pedido. Abre tu pedido para ver por qué y los próximos pasos.',
+      ht: 'Founisè a make yon reta sou kòmand ou a. Louvri kòmand ou a pou wè poukisa ak sa k ap pase apre.',
+      ar: 'أبلغ المورّد عن تأخير في طلبك. افتح طلبك لعرض السبب وما سيحدث بعد ذلك.',
+    },
+  },
   // Slice 6e (D-837): the operations admins hear when a supplier
   // escalates a stuck order.
   supplier_order_escalated: {

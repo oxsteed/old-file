@@ -587,23 +587,51 @@ async function getMarketplaceOrder(req, res) {
     const { orderId } = req.params;
     if (!orderId) return sendError(res, 400, 'Order ID required');
 
+    // Slice 6f (D-838/D-839): the buyer sees the stored shipment
+    // state (shipped_at, tracking_number) and the delivery stamp
+    // (delivered_at, D-842) on the same row. A null tracking number
+    // means none was provided, never an invented one.
     const order = await pool.query(
       `SELECT id, customer_id, cart_id, total_cents, subtotal_cents,
               tax_cents, shipping_cents, discount_cents, status,
-              shipping_address, created_at, completed_at
+              shipping_address, created_at, completed_at,
+              shipped_at, tracking_number, delivered_at
          FROM marketplace_orders
         WHERE id = $1 AND customer_id = $2`,
       [orderId, userId]
     );
     if (!order.rows.length) return sendError(res, 404, 'Order not found');
 
+    // Slice 6f (D-840): per-line fulfilled state, stored on the item
+    // row; the remaining quantity and the none/partial/full summary are
+    // derived here, never stored, so they cannot drift from the lines.
     const items = await pool.query(
-      `SELECT oi.id, oi.product_id, oi.quantity, oi.unit_price_cents,
+      `SELECT oi.id, oi.product_id, oi.quantity, oi.fulfilled_quantity,
+              oi.status, oi.unit_price_cents,
               oi.total_price_cents, mp.name AS product_name
          FROM marketplace_order_items oi
          JOIN marketplace_products mp ON mp.id = oi.product_id
         WHERE oi.order_id = $1
         ORDER BY oi.id`,
+      [orderId]
+    );
+    const fulfilledQuantity = items.rows.reduce((sum, row) => sum + Number(row.fulfilled_quantity || 0), 0);
+    const totalQuantity = items.rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+    const fulfillment = {
+      status: totalQuantity <= 0 || fulfilledQuantity <= 0
+        ? 'none'
+        : fulfilledQuantity >= totalQuantity ? 'full' : 'partial',
+      fulfilled_quantity: fulfilledQuantity,
+      total_quantity: totalQuantity,
+    };
+    // Slice 6f (D-841): open supplier-flagged delays on this order,
+    // reason + message + raised time only — no program internals. An
+    // empty list means no delay is flagged, never an invented one.
+    const delays = await pool.query(
+      `SELECT reason, message, created_at
+         FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND status = 'open'
+        ORDER BY created_at DESC`,
       [orderId]
     );
 
@@ -621,6 +649,8 @@ async function getMarketplaceOrder(req, res) {
       data: {
         order: order.rows[0],
         items: items.rows,
+        fulfillment,
+        delays: delays.rows,
         payment: payment.rows[0] || null,
       },
     });

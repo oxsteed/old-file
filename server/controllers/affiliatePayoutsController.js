@@ -38,6 +38,10 @@ const {
   listSupplierOrders: listSupplierOrdersFromDb,
   getSupplierOrderDetail: getSupplierOrderDetailFromDb,
   decideSupplierOrder: decideSupplierOrderInDb,
+  shipSupplierOrder: shipSupplierOrderInDb,
+  fulfillSupplierOrderLines: fulfillSupplierOrderLinesInDb,
+  raiseSupplierOrderDelay: raiseSupplierOrderDelayInDb,
+  resolveSupplierOrderDelay: resolveSupplierOrderDelayInDb,
   raiseSupplierOrderEscalation: raiseSupplierOrderEscalationInDb,
   listSupplierOrderEscalations: listSupplierOrderEscalationsFromDb,
   listAdminSupplierOrderEscalations: listAdminSupplierOrderEscalationsFromDb,
@@ -1248,6 +1252,173 @@ function decideSupplierOrderHandler(decision) {
 const acceptSupplierOrder = decideSupplierOrderHandler('accepted');
 const declineSupplierOrder = decideSupplierOrderHandler('declined');
 
+// Shipment status (776, D-838) + tracking update (777, D-839): the
+// supplier leg of the admin mark-shipped endpoint. The buyer is
+// notified after the shipment commits, through the shared
+// sendNotification path; a notify failure is logged (and incidented)
+// and never fails the shipment. The idempotency key carries the
+// tracking number, so a re-ship with a new number re-notifies the
+// buyer with the new number instead of being deduped away.
+async function shipSupplierOrder(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const { trackingNumber, carrier } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { shipment, alreadyShipped, buyerId } = await shipSupplierOrderInDb({
+      pool,
+      program,
+      orderId,
+      userId,
+      trackingNumber,
+      carrier,
+    });
+    res.json({ success: true, data: shipment, alreadyShipped });
+    if (buyerId) {
+      try {
+        const result = await sendNotification({
+          userId: buyerId,
+          type: 'supplier_order_shipped',
+          data: { order_id: orderId, trackingNumber: shipment.tracking_number || undefined, params: { orderId } },
+          action_url: `/marketplace/orders/${orderId}`,
+          idempotencyKey: `supplier-order:shipped:${programId}:${orderId}:${shipment.tracking_number || 'none'}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of supplier order shipment', { orderId, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_order_shipment_notice_failed',
+              severity: 'medium',
+              message: `Supplier order shipped notice failed for order ${orderId}`,
+              dedupeKey: `supplier-order-shipment-notify:${orderId}:${shipment.tracking_number || 'none'}`,
+              details: { orderId, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier order shipment notice incident failed', { orderId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of supplier order shipment', { orderId, error: err.message });
+      }
+    }
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error shipping supplier order', { error });
+    sendError(res, 500, 'Failed to mark order as shipped');
+  }
+}
+
+// Partial fulfillment (778, D-840): the supplier fulfills some lines
+// or some quantities of an accepted order. No buyer notice: the
+// fulfilled state is visible on the supplier detail and the buyer
+// order page, and the ship notice is the buyer ping. The order status
+// never moves here; the response carries the updated lines, the
+// derived fulfillment summary, and the unchanged order status.
+async function fulfillSupplierOrderLines(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const { lines } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const result = await fulfillSupplierOrderLinesInDb({
+      pool,
+      program,
+      orderId,
+      userId,
+      lines,
+    });
+    res.json({ success: true, data: result });
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error fulfilling supplier order lines', { error });
+    sendError(res, 500, 'Failed to fulfill order lines');
+  }
+}
+
+// Delay notice (779, D-841): the supplier flags a delay on an accepted
+// order. The delay row is the record (one open per order+program); the
+// buyer is notified after the row commits, through the shared
+// sendNotification path with a literal type (the N3 catalog-sync rule).
+// A notify failure is warned and incidented and never fails the raise.
+// Resolving notifies nobody (matches the 6c/6d decide pattern); the
+// supplier sees the resolved state in the detail.
+async function raiseSupplierOrderDelay(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const { reason, message } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { delay, buyerId } = await raiseSupplierOrderDelayInDb({
+      pool, program, orderId, userId, reason, message,
+    });
+    res.json({ success: true, data: delay });
+    if (buyerId) {
+      try {
+        const result = await sendNotification({
+          userId: buyerId,
+          type: 'supplier_order_delayed',
+          data: { order_id: orderId, delay_id: delay.id, reason, params: { orderId } },
+          action_url: `/marketplace/orders/${orderId}`,
+          idempotencyKey: `supplier-order:delayed:${programId}:${orderId}:${delay.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of supplier order delay', { orderId, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_order_delay_notice_failed',
+              severity: 'medium',
+              message: `Supplier order delay notice failed for order ${orderId}`,
+              dedupeKey: `supplier-order-delay-notify:${orderId}:${delay.id}`,
+              details: { orderId, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier order delay notice incident failed', { orderId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of supplier order delay', { orderId, error: err.message });
+      }
+    }
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error raising supplier order delay', { error });
+    sendError(res, 500, 'Failed to raise supplier order delay');
+  }
+}
+
+async function resolveSupplierOrderDelay(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId, delayId } = req.params;
+    const { note } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const result = await resolveSupplierOrderDelayInDb({
+      pool, program, orderId, delayId, userId, note,
+    });
+    res.json({ success: true, data: result.delay });
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error resolving supplier order delay', { error });
+    sendError(res, 500, 'Failed to resolve supplier order delay');
+  }
+}
+
 // Supplier contact escalation (775, D-837): the supplier escalates a
 // stuck order to ops. The escalation row is the record; eligible admins
 // (the marketplace-return-requested eligibility: super_admin, or an
@@ -2338,6 +2509,10 @@ module.exports = {
   getSupplierOrderDetail,
   acceptSupplierOrder,
   declineSupplierOrder,
+  shipSupplierOrder,
+  fulfillSupplierOrderLines,
+  raiseSupplierOrderDelay,
+  resolveSupplierOrderDelay,
   createSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,

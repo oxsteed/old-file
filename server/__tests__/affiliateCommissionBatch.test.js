@@ -74,12 +74,21 @@ describe('affiliate auto-confirm refund guard', () => {
     expect(sql).toMatch(/INTERVAL '30 days'/);
   });
 
-  test('creation still only picks paid, completed orders', async () => {
+  // Group 15 Slice 6f (D-838): creation used to require status 'paid'
+  // only, so any order shipped before the 01:00 UTC run lost its
+  // commission forever. A shipped or delivered order is still a paid
+  // order (completed_at is the payment time, stamped at checkout), so
+  // creation now covers paid, processing, and completed — and still
+  // excludes refunded, cancelled, and pending orders.
+  test('creation picks paid, shipped, and delivered orders — never refunded, cancelled, or pending', async () => {
     await runAffiliateCommissionBatch();
     const select = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM marketplace_order_items'));
     expect(select).toBeTruthy();
-    expect(String(select[0])).toMatch(/mo\.status = 'paid'/);
+    expect(String(select[0])).toMatch(/mo\.status IN \('paid', 'processing', 'completed'\)/);
     expect(String(select[0])).toMatch(/mo\.completed_at IS NOT NULL/);
+    expect(String(select[0])).not.toMatch(/'refunded'/);
+    expect(String(select[0])).not.toMatch(/'cancelled'/);
+    expect(String(select[0])).not.toMatch(/'pending'/);
   });
 });
 

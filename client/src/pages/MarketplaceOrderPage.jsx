@@ -19,6 +19,10 @@ export default function MarketplaceOrderPage() {
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
   const [items, setItems] = useState([]);
+  const [fulfillment, setFulfillment] = useState(null);
+  const [delays, setDelays] = useState([]);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState('');
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -65,6 +69,24 @@ export default function MarketplaceOrderPage() {
     }
   }
 
+  // Slice 6f (D-842): confirm delivery. State change + audit record
+  // only; it moves no money. The order is reloaded after confirming
+  // so the delivered stamp and the resolved delay show at once.
+  const confirmDelivery = async () => {
+    setConfirming(true);
+    setConfirmError('');
+    try {
+      await api.post(`/orders/${orderId}/confirm-delivery`, {});
+      setAttempt((a) => a + 1);
+    } catch (err) {
+      setConfirmError(err?.response?.status === 409
+        ? t('lifePages.order.confirmDeliveryConflict')
+        : t('lifePages.order.confirmDeliveryFailed'));
+    } finally {
+      setConfirming(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -75,6 +97,8 @@ export default function MarketplaceOrderPage() {
         if (cancelled) return;
         setOrder(r.data?.data?.order || null);
         setItems(Array.isArray(r.data?.data?.items) ? r.data.data.items : []);
+        setFulfillment(r.data?.data?.fulfillment || null);
+        setDelays(Array.isArray(r.data?.data?.delays) ? r.data.data.delays : []);
         setPayment(r.data?.data?.payment || null);
         loadReturns();
       })
@@ -125,6 +149,7 @@ export default function MarketplaceOrderPage() {
                         <div className="text-sm truncate">{it.product_name}</div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
                           {t('lifePages.order.quantity', { count: it.quantity })} · {fmtCents(it.unit_price_cents)} {t('lifePages.order.each')}
+                          {' · '}{t('lifePages.order.fulfilledLine', { fulfilled: it.fulfilled_quantity ?? 0, quantity: it.quantity })}
                         </div>
                       </div>
                       <div className="text-sm font-semibold whitespace-nowrap">{fmtCents(it.total_price_cents)}</div>
@@ -143,6 +168,62 @@ export default function MarketplaceOrderPage() {
                   <span>{t('lifePages.order.total')}</span><span>{fmtCents(order.total_cents)}</span>
                 </div>
               </div>
+            </section>
+
+            {/* Slice 6f (D-840): fulfillment state, derived from the
+                stored per-line fulfilled quantities. The summary says
+                none, partial, or full; the per-line counts above say
+                how much of each line is fulfilled. */}
+            {fulfillment && (
+              <section className="rounded-xl border border-border p-5">
+                <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.fulfillmentTitle')}</h2>
+                <p className="text-sm">
+                  {fulfillment.status === 'full'
+                    ? t('lifePages.order.fulfillmentFull')
+                    : fulfillment.status === 'partial'
+                      ? t('lifePages.order.fulfillmentPartial', { fulfilled: fulfillment.fulfilled_quantity, total: fulfillment.total_quantity })
+                      : t('lifePages.order.fulfillmentNone')}
+                </p>
+              </section>
+            )}
+
+            {/* Slice 6f (D-838/D-839): shipment state, stored on the
+                order row. A null tracking number means none was
+                provided, never an invented one. */}
+            <section className="rounded-xl border border-border p-5">
+              <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.shipmentTitle')}</h2>
+              {order.shipped_at ? (
+                <div className="text-sm space-y-1">
+                  <div className="flex justify-between"><span>{t('lifePages.order.shippedOn', { date: new Date(order.shipped_at).toLocaleString() })}</span></div>
+                  <div className="flex justify-between"><span>{t('lifePages.order.trackingNumber')}</span><span>{order.tracking_number || t('lifePages.order.noTracking')}</span></div>
+                </div>
+              ) : (
+                <p className="text-sm ox-text-muted">{t('lifePages.order.notShipped')}</p>
+              )}
+              {/* Slice 6f (D-841): an open supplier-flagged delay, with
+                  the reason and the supplier's message. */}
+              {delays.length > 0 && (
+                <div role="alert" className="mt-4 rounded-lg p-3 text-sm ox-alert-warning">
+                  <p className="font-semibold">{t('lifePages.order.delayTitle')}</p>
+                  <p>{t(`lifePages.order.delayReasonLabels.${delays[0].reason}`)}</p>
+                  <p className="ox-text-muted">{delays[0].message}</p>
+                </div>
+              )}
+              {/* Slice 6f (D-842): confirm delivery once the order has
+                  shipped. The delivered stamp shows once confirmed. */}
+              {order.status === 'processing' && (
+                <div className="mt-4 space-y-2">
+                  {confirmError && (
+                    <p className="text-sm text-red-400">{confirmError}</p>
+                  )}
+                  <button onClick={confirmDelivery} disabled={confirming} className="text-sm font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600">
+                    {t('lifePages.order.confirmDelivery')}
+                  </button>
+                </div>
+              )}
+              {order.status === 'completed' && order.delivered_at && (
+                <p className="text-sm mt-4 ox-text-muted">{t('lifePages.order.deliveredOn', { date: new Date(order.delivered_at).toLocaleString() })}</p>
+              )}
             </section>
 
             <section className="rounded-xl border border-border p-5">

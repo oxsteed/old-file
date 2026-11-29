@@ -60,6 +60,20 @@ function itemAttributableSql() {
   )`;
 }
 
+// Partial fulfillment (778, D-840): the summary is derived on read
+// from the stored lines, never stored, so it cannot drift. 'none'
+// when nothing is fulfilled, 'full' when every attributable unit is
+// fulfilled, 'partial' otherwise.
+function fulfillmentSummary(fulfilled, total) {
+  const f = Number(fulfilled || 0);
+  const t = Number(total || 0);
+  return {
+    status: t <= 0 || f <= 0 ? 'none' : f >= t ? 'full' : 'partial',
+    fulfilled_quantity: f,
+    total_quantity: t,
+  };
+}
+
 function serializeSupplierOrder(row) {
   return {
     id: String(row.id),
@@ -75,6 +89,7 @@ function serializeSupplierOrder(row) {
     payment_method: row.payment_method || null,
     item_count: Number(row.item_count || 0),
     total_quantity: Number(row.total_quantity || 0),
+    fulfillment: fulfillmentSummary(row.fulfilled_quantity, row.total_quantity),
     created_at: row.created_at,
     updated_at: row.updated_at,
     completed_at: row.completed_at || null,
@@ -83,6 +98,17 @@ function serializeSupplierOrder(row) {
       ? { decision: row.decision, decided_at: row.decided_at, reason: row.reason || null }
       : null,
     has_open_escalation: row.has_open_escalation === true,
+    // Delay notice (779, D-841): an open supplier-flagged delay on
+    // this order for this program, if any.
+    has_open_delay: row.has_open_delay === true,
+    // Shipment (776, D-838): the stored shipment state, never an
+    // invented carrier event. shipped_at/tracking_number are the
+    // migration-134 columns the admin mark-shipped leg already writes;
+    // delivered_at is stamped by the buyer confirmation leg (780,
+    // D-842) and is null until then.
+    shipped_at: row.shipped_at || null,
+    tracking_number: row.tracking_number || null,
+    delivered_at: row.delivered_at || null,
     // Fulfillment deadline (774, D-836): no deadline or SLA exists for
     // marketplace orders anywhere (food promised_at is restaurant-domain
     // only), so the deadline is explicitly null with its source stated
@@ -105,6 +131,7 @@ async function listSupplierOrders(pool, program, { status, limit = 50, offset = 
        u.first_name AS customer_first_name,
        COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
        COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.fulfilled_quantity) FILTER (WHERE ${attributable}), 0)::int AS fulfilled_quantity,
        COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
        d.decision AS decision,
@@ -115,7 +142,13 @@ async function listSupplierOrders(pool, program, { status, limit = 50, offset = 
           WHERE e.order_id = mo.id
             AND e.affiliate_program_id = $1
             AND e.status = 'open'
-       ) AS has_open_escalation
+       ) AS has_open_escalation,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_delays dly
+          WHERE dly.order_id = mo.id
+            AND dly.affiliate_program_id = $1
+            AND dly.status = 'open'
+       ) AS has_open_delay
        FROM marketplace_orders mo
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
@@ -155,6 +188,7 @@ async function getSupplierOrderDetail(pool, program, orderId) {
        u.email AS customer_email,
        COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
        COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.fulfilled_quantity) FILTER (WHERE ${attributable}), 0)::int AS fulfilled_quantity,
        COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
        d.decision AS decision,
@@ -165,7 +199,13 @@ async function getSupplierOrderDetail(pool, program, orderId) {
           WHERE e.order_id = mo.id
             AND e.affiliate_program_id = $1
             AND e.status = 'open'
-       ) AS has_open_escalation
+       ) AS has_open_escalation,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_delays dly
+          WHERE dly.order_id = mo.id
+            AND dly.affiliate_program_id = $1
+            AND dly.status = 'open'
+       ) AS has_open_delay
        FROM marketplace_orders mo
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
@@ -184,7 +224,7 @@ async function getSupplierOrderDetail(pool, program, orderId) {
   order.notes = rows[0].notes || null;
   const { rows: lines } = await pool.query(
     `SELECT oi.id, oi.product_id, mp.name AS product_name, oi.quantity,
-            oi.unit_price_cents, oi.total_price_cents
+            oi.fulfilled_quantity, oi.status, oi.unit_price_cents, oi.total_price_cents
        FROM marketplace_order_items oi
        JOIN marketplace_orders mo ON mo.id = oi.order_id
        JOIN marketplace_products mp ON oi.product_id = mp.id
@@ -210,6 +250,15 @@ async function getSupplierOrderDetail(pool, program, orderId) {
       LIMIT 20`,
     [program.id, orderId]
   );
+  const { rows: delays } = await pool.query(
+    `SELECT dly.*, u.first_name AS raised_by_first_name
+       FROM affiliate_supplier_order_delays dly
+       LEFT JOIN users u ON u.id = dly.raised_by
+      WHERE dly.order_id = $2 AND dly.affiliate_program_id = $1
+      ORDER BY dly.created_at DESC
+      LIMIT 20`,
+    [program.id, orderId]
+  );
   return {
     order,
     lines: lines.map((line) => ({
@@ -217,6 +266,9 @@ async function getSupplierOrderDetail(pool, program, orderId) {
       product_id: line.product_id,
       product_name: line.product_name,
       quantity: Number(line.quantity || 0),
+      fulfilled_quantity: Number(line.fulfilled_quantity || 0),
+      remaining_quantity: Math.max(0, Number(line.quantity || 0) - Number(line.fulfilled_quantity || 0)),
+      status: line.status || 'pending',
       unit_price_cents: Number(line.unit_price_cents || 0),
       total_price_cents: Number(line.total_price_cents || 0),
     })),
@@ -239,6 +291,7 @@ async function getSupplierOrderDetail(pool, program, orderId) {
       decided_at: e.decided_at || null,
       decision_note: e.decision_note || null,
     })),
+    delays: delays.map((d) => serializeDelay(d)),
   };
 }
 
@@ -311,6 +364,423 @@ async function decideSupplierOrder({ pool, program, orderId, userId, decision, r
     );
     await client.query('COMMIT');
     return { decision: serializeDecision(inserted), alreadyDecided: false, buyerId: detail.order.customer_id };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Shipment status (776, D-838) + tracking update (777, D-839): the
+// supplier leg of the admin mark-shipped endpoint
+// (adminOrdersController.markShipped, ADM-063). It writes the same
+// stored columns (migration 134: shipped_at, tracking_number), follows
+// the same transition rule (paid -> processing ships; processing ->
+// processing only updates the tracking number, shipped_at untouched),
+// and logs the same order_action_log 'shipped' action with the
+// supplier as performed_by. The order row is never mutated except
+// through this transition, and the migration-603 trigger remains the
+// second line of defense (a 23514 surfaces as a 409 in the caller).
+// Shipment requires an accepted decision: acceptance (772) precedes
+// fulfillment, and a declined or undecided order is a 409, never a
+// shipment. The caller notifies the buyer after the transaction
+// commits; a notice failure never fails the shipment.
+// Tracking is stored, never invented: a null tracking_number means no
+// tracking was provided, and the carrier lives only in the action-log
+// details (there is no carrier column on the order row — the admin leg
+// does the same).
+function serializeShipment(row) {
+  return {
+    id: String(row.id),
+    status: row.status,
+    shipped_at: row.shipped_at || null,
+    tracking_number: row.tracking_number || null,
+    delivered_at: row.delivered_at || null,
+  };
+}
+
+async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumber, carrier }) {
+  const cleanTracking = typeof trackingNumber === 'string' ? trackingNumber.trim() : '';
+  if (cleanTracking.length > 255) {
+    const err = new Error('A tracking number is at most 255 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanCarrier = typeof carrier === 'string' ? carrier.trim() : '';
+  if (cleanCarrier.length > 120) {
+    const err = new Error('A carrier name is at most 120 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  // Attribution + fulfillable status first: an order that is not the
+  // program's, or is cancelled/refunded, is a 404, never a shipment.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before marking it as shipped');
+    err.statusCode = 409;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [order] } = await client.query(
+      `SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE`,
+      [orderId]
+    );
+    if (!order) {
+      const err = new Error('Order not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    let updated;
+    if (order.status === 'paid') {
+      const { rows: [row] } = await client.query(
+        `UPDATE marketplace_orders
+            SET status = 'processing', shipped_at = CURRENT_TIMESTAMP,
+                tracking_number = $1, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $2
+          RETURNING *`,
+        [cleanTracking || null, orderId]
+      );
+      updated = row;
+    } else if (order.status === 'processing') {
+      // Tracking update (777, D-839): the shipment already happened, so
+      // shipped_at is untouched and only the tracking number moves.
+      const { rows: [row] } = await client.query(
+        `UPDATE marketplace_orders
+            SET tracking_number = $1, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $2
+          RETURNING *`,
+        [cleanTracking || null, orderId]
+      );
+      updated = row;
+    } else {
+      const err = new Error(`Order cannot be marked shipped from status '${order.status}'. Only paid orders can be shipped.`);
+      err.statusCode = 409;
+      throw err;
+    }
+    // Delay notice (779, D-841): shipping closes the episode — an open
+    // delay on this order for this program resolves in the same
+    // transaction, so the delay can never outlive the shipment.
+    await resolveOpenOrderDelays(client, { orderId, programId: program.id, resolution: 'resolved_by_shipment', userId });
+    await client.query(
+      `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
+       VALUES ($1, 'shipped', $2, $3)`,
+      [orderId, JSON.stringify({ trackingNumber: cleanTracking || null, carrier: cleanCarrier || null, shippedBy: 'supplier' }), userId]
+    );
+    await client.query('COMMIT');
+    return {
+      shipment: serializeShipment(updated),
+      alreadyShipped: order.status === 'processing',
+      buyerId: detail.order.customer_id,
+    };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    // Migration 603's trigger surfaces as 23514; the caller maps it to
+    // a 409, the same second line of defense as the admin leg.
+    if (err && err.code === '23514') err.statusCode = 409;
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Partial fulfillment (778, D-840): the supplier fulfills some lines
+// or some quantities of an accepted order while the rest stays open.
+// fulfilled_quantity is the stored record and the line status follows
+// it ('partial' while 0 < fulfilled < quantity, 'fulfilled' when
+// equal); the order row is never touched, so a partial fulfillment can
+// never silently mark the whole order fulfilled. Every line is locked
+// FOR UPDATE inside one transaction, so two concurrent fulfills cannot
+// double-count a line: the second sees the first's fulfilled count
+// before it applies its own, and the migration's range CHECK is the
+// second line of defense (23514 -> 409). No buyer notice: visibility
+// is the requirement, and the ship notice is the buyer ping.
+async function fulfillSupplierOrderLines({ pool, program, orderId, userId, lines }) {
+  if (!Array.isArray(lines) || lines.length === 0 || lines.length > 100) {
+    const err = new Error('Provide between 1 and 100 lines to fulfill');
+    err.statusCode = 400;
+    throw err;
+  }
+  const wanted = new Map();
+  for (const entry of lines) {
+    const itemId = Number(entry && entry.itemId);
+    const quantity = entry && entry.quantity;
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      const err = new Error('Each line needs a valid itemId');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      const err = new Error('Each line needs a positive whole quantity to fulfill');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (wanted.has(itemId)) {
+      const err = new Error('List each line once per fulfillment');
+      err.statusCode = 400;
+      throw err;
+    }
+    wanted.set(itemId, quantity);
+  }
+  // Attribution + accepted decision first, the same gates as ship: an
+  // order that is not the program's, or is cancelled/refunded, is a
+  // 404; an undecided or declined order is a 409.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before fulfilling it');
+    err.statusCode = 409;
+    throw err;
+  }
+  const attributable = itemAttributableSql();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [order] } = await client.query(
+      `SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE`,
+      [orderId]
+    );
+    if (!order) {
+      const err = new Error('Order not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const updatedLines = [];
+    for (const [itemId, quantity] of wanted) {
+      const { rows: [line] } = await client.query(
+        `SELECT oi.* FROM marketplace_order_items oi
+           JOIN marketplace_orders mo ON mo.id = oi.order_id
+           JOIN marketplace_products mp ON oi.product_id = mp.id
+           LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+          WHERE oi.id = $4 AND oi.order_id = $5 AND ${attributable}
+          FOR UPDATE OF oi`,
+        [program.id, program.program_type, program.helper_id, itemId, orderId]
+      );
+      if (!line) {
+        const err = new Error('Order line not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      const fulfilled = Number(line.fulfilled_quantity || 0) + quantity;
+      if (fulfilled > Number(line.quantity)) {
+        const err = new Error(`Cannot fulfill ${fulfilled} of ${line.quantity} ordered for this line`);
+        err.statusCode = 409;
+        throw err;
+      }
+      const status = fulfilled >= Number(line.quantity) ? 'fulfilled' : 'partial';
+      const { rows: [updated] } = await client.query(
+        `UPDATE marketplace_order_items
+            SET fulfilled_quantity = $1, status = $2
+          WHERE id = $3
+          RETURNING *`,
+        [fulfilled, status, itemId]
+      );
+      await client.query(
+        `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
+         VALUES ($1, 'line_fulfilled', $2, $3)`,
+        [orderId, JSON.stringify({ itemId, quantity, fulfilledQuantity: fulfilled, status, fulfilledBy: 'supplier' }), userId]
+      );
+      updatedLines.push({
+        id: String(updated.id),
+        product_id: updated.product_id,
+        quantity: Number(updated.quantity || 0),
+        fulfilled_quantity: Number(updated.fulfilled_quantity || 0),
+        remaining_quantity: Math.max(0, Number(updated.quantity || 0) - Number(updated.fulfilled_quantity || 0)),
+        status: updated.status,
+      });
+    }
+    await client.query('COMMIT');
+    const after = await getSupplierOrderDetail(pool, program, orderId);
+    return {
+      lines: updatedLines,
+      fulfillment: after ? after.order.fulfillment : fulfillmentSummary(0, 0),
+      orderStatus: order.status,
+    };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    if (err && err.code === '23514') err.statusCode = 409;
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Delay notice (779, D-841): a delay is a supplier-flagged state —
+// D-836 established there is no deadline or expected window for
+// marketplace orders anywhere, so nothing here computes an overdue.
+// The delay row is the record (the D-825 one-open rule: one open delay
+// per order+program); the buyer is notified after the row commits, and
+// resolving closes the episode, so a still-stuck order can be flagged
+// again after a human looked at it. Shipping and delivery confirmation
+// resolve open delays in-transaction (resolved_by_shipment /
+// resolved_by_delivery); the delay never touches the order row.
+const DELAY_REASONS = new Set(['awaiting_stock', 'carrier_delay', 'supplier_delay', 'other']);
+
+function serializeDelay(row) {
+  return {
+    id: String(row.id),
+    affiliate_program_id: String(row.affiliate_program_id),
+    order_id: String(row.order_id),
+    reason: row.reason,
+    message: row.message,
+    status: row.status,
+    raised_by: row.raised_by,
+    raised_by_first_name: row.raised_by_first_name || null,
+    created_at: row.created_at,
+    resolved_by: row.resolved_by || null,
+    resolved_at: row.resolved_at || null,
+    resolution: row.resolution || null,
+    resolution_note: row.resolution_note || null,
+  };
+}
+
+// Runs inside the caller's transaction on an already-connected client.
+// programId null resolves delays from every program on the order (the
+// delivery-confirmation leg); a program id scopes it to that program
+// (the ship leg). Returns the resolved rows.
+async function resolveOpenOrderDelays(client, { orderId, programId, resolution, userId }) {
+  const params = [orderId, resolution, userId || null];
+  let programClause = '';
+  if (programId != null) {
+    params.push(programId);
+    programClause = ` AND affiliate_program_id = $${params.length}`;
+  }
+  const { rows } = await client.query(
+    `UPDATE affiliate_supplier_order_delays
+        SET status = 'resolved', resolved_by = $3, resolved_at = CURRENT_TIMESTAMP,
+            resolution = $2, updated_at = CURRENT_TIMESTAMP
+      WHERE order_id = $1 AND status = 'open'${programClause}
+      RETURNING *`,
+    params
+  );
+  return rows;
+}
+
+async function raiseSupplierOrderDelay({ pool, program, orderId, userId, reason, message }) {
+  if (!DELAY_REASONS.has(reason)) {
+    const err = new Error('A delay reason is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanMessage = typeof message === 'string' ? message.trim() : '';
+  if (cleanMessage.length < 1 || cleanMessage.length > 1000) {
+    const err = new Error('A delay message of 1 to 1000 characters is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  // Attribution + accepted decision first, the same gates as ship and
+  // fulfill: an order that is not the program's, or is cancelled /
+  // refunded, is a 404; an undecided or declined order is a 409.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before flagging a delay');
+    err.statusCode = 409;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [order] } = await client.query(
+      `SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE`,
+      [orderId]
+    );
+    if (!order) {
+      const err = new Error('Order not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const { rows: [open] } = await client.query(
+      `SELECT id FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'
+        FOR UPDATE`,
+      [orderId, program.id]
+    );
+    if (open) {
+      const err = new Error('A delay is already open for this order');
+      err.statusCode = 409;
+      throw err;
+    }
+    const { rows: [delay] } = await client.query(
+      `INSERT INTO affiliate_supplier_order_delays
+         (affiliate_program_id, order_id, raised_by, reason, message)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [program.id, orderId, userId, reason, cleanMessage]
+    );
+    await client.query('COMMIT');
+    return { delay: serializeDelay(delay), buyerId: detail.order.customer_id };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function resolveSupplierOrderDelay({ pool, program, orderId, delayId, userId, note }) {
+  const cleanNote = typeof note === 'string' ? note.trim() : '';
+  if (cleanNote.length > 500) {
+    const err = new Error('A resolution note is at most 500 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before resolving its delay');
+    err.statusCode = 409;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [delay] } = await client.query(
+      `SELECT * FROM affiliate_supplier_order_delays
+        WHERE id = $1 AND order_id = $2 AND affiliate_program_id = $3
+        FOR UPDATE`,
+      [delayId, orderId, program.id]
+    );
+    if (!delay) {
+      const err = new Error('Delay not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (delay.status !== 'open') {
+      const err = new Error('This delay is already resolved');
+      err.statusCode = 409;
+      throw err;
+    }
+    const { rows: [resolved] } = await client.query(
+      `UPDATE affiliate_supplier_order_delays
+          SET status = 'resolved', resolved_by = $1, resolved_at = CURRENT_TIMESTAMP,
+              resolution = 'resolved_by_supplier', resolution_note = $2,
+              updated_at = CURRENT_TIMESTAMP
+        WHERE id = $3
+        RETURNING *`,
+      [userId, cleanNote || null, delayId]
+    );
+    await client.query('COMMIT');
+    return { delay: serializeDelay(resolved) };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
     throw err;
@@ -445,6 +915,13 @@ module.exports = {
   listSupplierOrders,
   getSupplierOrderDetail,
   decideSupplierOrder,
+  shipSupplierOrder,
+  fulfillSupplierOrderLines,
+  DELAY_REASONS,
+  raiseSupplierOrderDelay,
+  resolveSupplierOrderDelay,
+  resolveOpenOrderDelays,
+  serializeDelay,
   raiseSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,

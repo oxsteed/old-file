@@ -6,6 +6,7 @@ const { sendNotification } = require('../services/notificationService');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
+const { resolveOpenOrderDelays } = require('../services/affiliateSupplierOrders');
 
 async function getOrders(req, res) {
   try {
@@ -365,6 +366,97 @@ async function cancelReturnRequest(req, res, next) {
   }
 }
 
+// Group 15 Slice 6f (780, D-842): the buyer confirms delivery. The
+// confirmation is a state change and an audit record only: it moves no
+// money and changes no payout state. Commissions are created by the
+// nightly batch from paid/processing/completed orders (D-838) and
+// confirmed by time/refund guards, never by order status, and refunds
+// stay available on completed orders (the migration-603 graph allows
+// completed -> refunded). The only legal source transition is
+// processing -> completed (migration 603), so a paid order must ship
+// first; the graph is the second line of defense (23514 -> 409).
+// Confirming twice is an idempotent 200 with alreadyConfirmed. Any
+// open supplier delay on the order resolves in the same transaction
+// (resolved_by_delivery), so the delay episode closes with the
+// delivery. The supplier sees the completed status + delivered_at in
+// their inbox; no notice is sent on confirmation.
+async function confirmDelivery(req, res, next) {
+  try {
+    const { orderId } = req.params;
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError('Authentication required', 401, 'no_auth');
+    }
+
+    // Owner check in SQL: another buyer's order and a missing order
+    // both return the same 404, the same shape as getMarketplaceOrder.
+    const { rows: [order] } = await pool.query(
+      'SELECT * FROM marketplace_orders WHERE id = $1 AND customer_id = $2',
+      [orderId, userId]
+    );
+    if (!order) {
+      throw new AppError('Order not found', 404, 'order_not_found');
+    }
+    if (order.status === 'completed' && order.delivered_at) {
+      return res.json({ success: true, data: order, alreadyConfirmed: true });
+    }
+    if (order.status !== 'processing' && order.status !== 'completed') {
+      throw new AppError(
+        `Delivery can only be confirmed for a shipped order, not a ${order.status} order`,
+        409,
+        'invalid_order_state'
+      );
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [locked] } = await client.query(
+        'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE',
+        [orderId]
+      );
+      if (!locked || (locked.status !== 'processing' && locked.status !== 'completed')) {
+        throw new AppError(
+          `Delivery can only be confirmed for a shipped order, not a ${locked ? locked.status : 'missing'} order`,
+          409,
+          'invalid_order_state'
+        );
+      }
+      const alreadyConfirmed = locked.status === 'completed' && locked.delivered_at;
+      const { rows: [updated] } = await client.query(
+        `UPDATE marketplace_orders
+            SET status = 'completed', delivered_at = COALESCE(delivered_at, CURRENT_TIMESTAMP),
+                updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1
+          RETURNING *`,
+        [orderId]
+      );
+      if (!alreadyConfirmed) {
+        await client.query(
+          `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
+           VALUES ($1, 'delivery_confirmed', $2, $3)`,
+          [orderId, JSON.stringify({ confirmedBy: 'buyer' }), userId]
+        );
+      }
+      // Delivery closes any open delay episode on this order, across
+      // programs: the order is in the buyer's hands.
+      await resolveOpenOrderDelays(client, { orderId, programId: null, resolution: 'resolved_by_delivery', userId });
+      await client.query('COMMIT');
+      return res.json({ success: true, data: updated, alreadyConfirmed: Boolean(alreadyConfirmed) });
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch {}
+      if (err && err.code === '23514') {
+        throw new AppError('Delivery can only be confirmed for a shipped order', 409, 'invalid_order_state');
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getOrders,
   getOrder,
@@ -372,5 +464,6 @@ module.exports = {
   cancelOrder,
   createReturnRequest,
   getReturnRequests,
-  cancelReturnRequest
+  cancelReturnRequest,
+  confirmDelivery
 };

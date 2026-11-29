@@ -62,7 +62,16 @@ async function runAffiliateCommissionBatch() {
   try {
     logger.info('Starting affiliate commission batch job');
 
-    // Find all orders with items that have affiliate URLs and are marked as paid
+    // Find all orders with items that have affiliate URLs and are paid,
+    // shipped, or delivered. Group 15 Slice 6f (D-838): creation used to
+    // require status 'paid' only, so any order shipped before the 01:00
+    // UTC run — by the admin mark-shipped leg, and now by the supplier
+    // ship leg — lost its commission forever. A shipped or delivered
+    // order is still a paid order (completed_at is the payment time,
+    // stamped at checkout); refunded, cancelled, and pending orders
+    // stay excluded by the status list, and the confirm-time guard
+    // below still refuses commissions on orders refunded after
+    // creation.
     const commissionsToProcess = await pool.query(`
       SELECT
         oi.order_id,
@@ -95,7 +104,7 @@ async function runAffiliateCommissionBatch() {
         LIMIT 1
       ) ap ON true
       WHERE
-        mo.status = 'paid'
+        mo.status IN ('paid', 'processing', 'completed')
         AND mo.completed_at IS NOT NULL
         AND mp.affiliate_url IS NOT NULL
         AND sc.helper_id IS NOT NULL

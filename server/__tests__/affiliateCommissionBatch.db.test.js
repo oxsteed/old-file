@@ -21,6 +21,106 @@ test('affiliate auto-confirm DB suite requires explicit synthetic disposable dat
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
 });
 
+dbDescribe('affiliate commission creation covers shipped and delivered orders', () => {
+  // Group 15 Slice 6f (D-838): creation used to require status 'paid'
+  // only, so any order shipped before the 01:00 UTC run lost its
+  // commission forever. A shipped or delivered order is still a paid
+  // order (completed_at is the payment time, stamped at checkout), so
+  // creation now covers paid, processing, and completed — and still
+  // excludes refunded, cancelled, and pending orders. The batch run
+  // here follows the null-rate describe's pattern (own fixtures, own
+  // cleanup); it creates commissions only for this describe's orders
+  // in the assertions below, and the cleanup deletes only those rows.
+  let tag;
+  let customerId;
+  let helperId;
+  let programId;
+  let productId;
+  let cartId;
+  let processingOrderId;
+  let completedOrderId;
+  let refundedOrderId;
+  let pendingOrderId;
+
+  beforeAll(async () => {
+    tag = crypto.randomBytes(8).toString('hex');
+    customerId = crypto.randomUUID();
+    helperId = crypto.randomUUID();
+    for (const [id, label, role] of [[customerId, 'customer', 'customer'], [helperId, 'helper', 'helper']]) {
+      await pool.query(
+        `INSERT INTO users(id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+         VALUES ($1, $2, 'synthetic-fixture', 'Synthetic', $3, $4, true, true)`,
+        [id, `${label}-shipbatch-${tag}@example.test`, label, role]
+      );
+    }
+    const { rows: [prod] } = await pool.query(
+      `INSERT INTO marketplace_products(name, affiliate_url) VALUES ($1, $2) RETURNING id`,
+      [`Synthetic ship-batch product ${tag}`, `https://example.com/ship-${tag}`]
+    );
+    productId = prod.id;
+    const { rows: [cart] } = await pool.query(
+      `INSERT INTO shopping_carts(helper_id) VALUES ($1) RETURNING id`,
+      [helperId]
+    );
+    cartId = cart.id;
+    const { rows: [prog] } = await pool.query(
+      `INSERT INTO affiliate_programs(helper_id, program_type, commission_rate, status)
+       VALUES ($1, 'custom', 10, 'active') RETURNING id`,
+      [helperId]
+    );
+    programId = prog.id;
+
+    async function makeOrder(status, completedAt) {
+      const { rows: [o] } = await pool.query(
+        `INSERT INTO marketplace_orders(customer_id, cart_id, total_cents, subtotal_cents, status, completed_at)
+         VALUES ($1, $2, 10000, 10000, $3, $4) RETURNING id`,
+        [customerId, cartId, status, completedAt]
+      );
+      await pool.query(
+        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
+         VALUES ($1, $2, 1, 10000, 10000)`,
+        [o.id, productId]
+      );
+      return o.id;
+    }
+
+    processingOrderId = await makeOrder('processing', new Date());
+    completedOrderId = await makeOrder('completed', new Date());
+    refundedOrderId = await makeOrder('refunded', new Date());
+    pendingOrderId = await makeOrder('pending', null);
+  });
+
+  afterAll(async () => {
+    if (processingOrderId || completedOrderId || refundedOrderId || pendingOrderId) {
+      const ids = [processingOrderId, completedOrderId, refundedOrderId, pendingOrderId].filter(Boolean);
+      await pool.query(`DELETE FROM affiliate_commissions WHERE order_id = ANY($1::bigint[])`, [ids]);
+      await pool.query(`DELETE FROM marketplace_order_items WHERE order_id = ANY($1::bigint[])`, [ids]);
+      await pool.query(`DELETE FROM marketplace_orders WHERE id = ANY($1::bigint[])`, [ids]);
+    }
+    if (programId) await pool.query(`DELETE FROM affiliate_programs WHERE id = $1`, [programId]);
+    if (cartId) await pool.query(`DELETE FROM shopping_carts WHERE id = $1`, [cartId]);
+    if (productId) await pool.query(`DELETE FROM marketplace_products WHERE id = $1`, [productId]);
+  });
+
+  test('shipped and delivered orders earn commissions; refunded and pending orders do not', async () => {
+    await runAffiliateCommissionBatch();
+    const { rows } = await pool.query(
+      `SELECT order_id, commission_cents, status FROM affiliate_commissions
+        WHERE order_id = ANY($1::bigint[])`,
+      [[processingOrderId, completedOrderId, refundedOrderId, pendingOrderId]]
+    );
+    const byOrder = Object.fromEntries(rows.map((r) => [String(r.order_id), r]));
+    expect(byOrder[String(processingOrderId)]).toBeTruthy();
+    // pg returns NUMERIC as a string; coerce before comparing.
+    expect(Number(byOrder[String(processingOrderId)].commission_cents)).toBe(1000);
+    expect(byOrder[String(processingOrderId)].status).toBe('pending');
+    expect(byOrder[String(completedOrderId)]).toBeTruthy();
+    expect(Number(byOrder[String(completedOrderId)].commission_cents)).toBe(1000);
+    expect(byOrder[String(refundedOrderId)]).toBeUndefined();
+    expect(byOrder[String(pendingOrderId)]).toBeUndefined();
+  });
+});
+
 dbDescribe('affiliate auto-confirm never confirms refunded orders', () => {
   let tag;
   let customerId;
@@ -244,3 +344,4 @@ dbDescribe('affiliate auto-confirm never confirms refunded orders', () => {
     }
   });
 });
+
