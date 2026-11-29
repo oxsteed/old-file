@@ -1819,6 +1819,11 @@
     "resendWait": "حاول بعد {{seconds}} ثانية",
     "verifying": "جارٍ التحقق من الرمز…",
     "sending": "جارٍ إرسال رمز جديد…",
+    "referralLink": {
+      "termsTitle": "أحالك شريك",
+      "referredBy": "أحالك {name}.",
+      "termsLine": "الإحالات عبر هذا الرابط تكسب عمولة بنسبة {rate}٪ وفق شروط البرنامج الإصدار {version}."
+    },
     "inviteAccept": "قبول الدعوة",
     "inviteAccepted": "مرحبًا بك في الفريق. تم قبول دعوتك.",
     "inviteDecline": "رفض الدعوة",

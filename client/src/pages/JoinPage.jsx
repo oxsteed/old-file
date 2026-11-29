@@ -142,6 +142,13 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   const referralRef = rawReferralRef && /^[A-Za-z0-9_-]{1,50}$/.test(rawReferralRef)
     ? rawReferralRef
     : null;
+  // Slice 6b (D-822): carry the referral-link code the same way. Only
+  // the exact 12-character code format the server mints is carried; any
+  // other value is dropped before it can reach the signup API.
+  const rawReferralLinkCode = params.get('aff');
+  const referralLinkCode = rawReferralLinkCode && /^[A-Za-z0-9]{12}$/.test(rawReferralLinkCode)
+    ? rawReferralLinkCode
+    : null;
   // G-3: team-invite email CTA (?invite=<id>). Only the invitation id is
   // carried; it grants nothing until the signed-in accept call matches it
   // to this account by member id or invite email.
@@ -161,6 +168,19 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   const [otpError, setOtpError] = useState('');
   const [notice, setNotice] = useState('');
   const [expired, setExpired] = useState(false);
+  // Slice 6b (D-819/D-821): when the visitor arrived through a managed
+  // referral link, show who referred them and under which terms. A dead
+  // link (archived, unknown) resolves to nothing and the block stays
+  // hidden; signup itself never depends on this fetch.
+  const [referralPreview, setReferralPreview] = useState(null);
+  useEffect(() => {
+    if (!referralLinkCode) return;
+    let cancelled = false;
+    api.get('/affiliate/referral-links/preview', { params: { code: referralLinkCode } })
+      .then((r) => { if (!cancelled) setReferralPreview(r.data.data || null); })
+      .catch(() => { if (!cancelled) setReferralPreview(null); });
+    return () => { cancelled = true; };
+  }, [referralLinkCode]);
   // G-31: resume a signup started on another device. The typed draft is
   // already server-side (pending_registrations); the emailed OTP code is
   // the proof that unlocks it here. The password is never restored.
@@ -303,6 +323,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           // path. Keep the wire field stable for older clients as well.
           signupIntent: form.signupIntent,
           ...(referralRef ? { ref: referralRef } : {}),
+          ...(referralLinkCode ? { aff: referralLinkCode } : {}),
         });
         if (!data?.token) throw new Error('Missing registration response');
         token = data.token; setRegistrationToken(token); mergeMetadata(data);
@@ -445,6 +466,12 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           {!embedded && <h2 id="signup-title">{msg('title')}</h2>}
           <p>{msg('subtitle')}</p>
         </header>
+        {referralPreview && (
+          <section className="signup-referral-terms" aria-label={msg('referralLink.termsTitle')}>
+            <p>{msg('referralLink.referredBy', { name: referralPreview.referrerFirstName || '' })}</p>
+            <p>{msg('referralLink.termsLine', { rate: referralPreview.commissionRate ?? '—', version: referralPreview.termsVersion || '' })}</p>
+          </section>
+        )}
         {continuation && isCurrentAuthEpoch(continuation.epoch) && continuation.step?.type === 'application' && (
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
             <SignupApplication continuation={continuation} serviceArea={{

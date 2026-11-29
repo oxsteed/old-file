@@ -1819,6 +1819,11 @@
     "resendWait": "Eseye ankò nan {{seconds}} s",
     "verifying": "Ap verifye kòd ou…",
     "sending": "Ap voye yon nouvo kòd…",
+    "referralLink": {
+      "termsTitle": "Yon patnè te refere ou",
+      "referredBy": "{name} te refere ou.",
+      "termsLine": "Referans sou lyen sa a touche yon komisyon {rate}% dapre kondisyon pwogram nan vèsyon {version}."
+    },
     "inviteAccept": "Aksepte envitasyon",
     "inviteAccepted": "Byenvini nan ekip la. Envitasyon ou a aksepte.",
     "inviteDecline": "Refize envitasyon",

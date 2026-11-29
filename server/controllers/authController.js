@@ -38,6 +38,11 @@ const accessModeGate = require('../services/access/modeGate');
 const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Review P2-6-F12
 const { normalizeStoredPublicUrl } = require('../utils/storage');
 const { liftExpiredSuspension } = require('../utils/suspension');
+const {
+  isValidReferralLinkCode,
+  resolveReferralLink,
+  recordReferralAttribution,
+} = require('../services/affiliateReferralLinks'); // Group 15 Slice 6b (D-822)
 const SALT_ROUNDS = 12;
 const TERMS_IP_HASH_MAX_LEN = 45;
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -1437,7 +1442,7 @@ async function startRegistration(req, res) {
     const {
       email, password, firstName, lastName, phone, zip,
       addressLine1, address_line1, city, state, country,
-      ageConfirmed, ref,
+      ageConfirmed, ref, aff,
       defaultMode, default_mode,
     } = req.body;
     // Accept either camelCase or snake_case; null means "no preference recorded"
@@ -1490,6 +1495,7 @@ async function startRegistration(req, res) {
       country: countryCode,
       ageConfirmed,
       ref: ref ? String(ref).trim() : null,
+      aff: aff ? String(aff).trim() : null,
     };
 
     const errs = validate(normalized, {
@@ -1527,6 +1533,7 @@ async function startRegistration(req, res) {
     // P2-6-F08: validate the referral code now, not silently at OTP verify
     // time. A typo'd or unknown code is a 400 so the user can fix it before
     // creating the account.
+    let referrerIdForLink = null;
     if (normalized.ref) {
       const { rows: codeRows } = await pool.query(
         'SELECT id FROM users WHERE referral_code = $1', [normalized.ref]);
@@ -1537,6 +1544,18 @@ async function startRegistration(req, res) {
           fields: { ref: 'Unknown referral code' },
         });
       }
+      referrerIdForLink = codeRows[0].id;
+    }
+    // Slice 6b (D-822): a referral-link code rides with the `ref` code.
+    // It is validated the same way, but an unknown, archived, suspended,
+    // or mismatched code is ignored rather than a 400: the base `ref`
+    // referral still applies and a stale shared link must never block
+    // signup. Only a code that resolves to an active link on the
+    // referrer's program is stored on the pending row.
+    let referralLinkCode = null;
+    if (normalized.aff && referrerIdForLink && isValidReferralLinkCode(normalized.aff)) {
+      const link = await resolveReferralLink(pool, { code: normalized.aff, referrerId: referrerIdForLink });
+      if (link) referralLinkCode = link.code;
     }
     let formattedPhone;
     if (countryCode === 'US') {
@@ -1591,20 +1610,20 @@ async function startRegistration(req, res) {
       `INSERT INTO pending_registrations (
          token, email, password_hash, first_name, last_name, phone, zip_code,
          address_line1, city, state, country,
-         age_confirmed, role, referral_ref, default_mode, signup_intent, signup_return_to
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         age_confirmed, role, referral_ref, default_mode, signup_intent, signup_return_to, referral_link_code
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        ON CONFLICT (email) DO UPDATE SET
          token = $1, password_hash = $3, first_name = $4, last_name = $5, phone = $6, zip_code = $7,
          address_line1 = $8, city = $9, state = $10, country = $11,
          age_confirmed = $12, role = $13, referral_ref = $14, default_mode = $15,
-         signup_intent = $16, signup_return_to = $17, updated_at = NOW(),
+         signup_intent = $16, signup_return_to = $17, referral_link_code = $18, updated_at = NOW(),
          expires_at = NOW() + interval '30 minutes', otp_code = NULL, otp_expires_at = NULL
        RETURNING id, expires_at`,
       [
         token, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
         normalized.addressLine1, normalized.city, normalizedState, normalized.country,
         normalized.ageConfirmed, dbRole, normalized.ref, storedMode,
-        intentFields ? intentFields.intent : null, intentFields ? intentFields.returnTo : null,
+        intentFields ? intentFields.intent : null, intentFields ? intentFields.returnTo : null, referralLinkCode,
       ],
     );
     if (insertRows.length === 0) {
@@ -1855,6 +1874,18 @@ async function verifyRegistrationOTP(req, res) {
       await pool.query(
         `UPDATE users SET referrals_count = referrals_count + 1 WHERE id = $1`, [referrerId]
       ).catch(err => logger.error('Failed to increment referrals_count', { err }));
+    }
+
+    // Slice 6b (D-822): record the referral-link signup attribution.
+    // Best effort and never fatal to signup: the link is re-resolved
+    // (still active, still the referrer's program) and a missing or
+    // archived link simply records nothing. No money moves here.
+    if (referrerId && pending.referral_link_code) {
+      await recordReferralAttribution(pool, {
+        linkCode: pending.referral_link_code,
+        referrerId,
+        referredUserId: user.id,
+      });
     }
 
     // Grant 1-year free trial on all paid templates (fire-and-forget)

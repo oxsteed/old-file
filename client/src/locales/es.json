@@ -2151,7 +2151,12 @@
     "restart": "Reiniciar registro",
     "resendWait": "Inténtalo en {{seconds}} s",
     "verifying": "Verificando tu código…",
-    "sending": "Enviando otro código…"
+    "sending": "Enviando otro código…",
+    "referralLink": {
+      "termsTitle": "Referido por un socio",
+      "referredBy": "Te refirió {name}.",
+      "termsLine": "Las referencias de este enlace ganan una comisión del {rate}% según los términos del programa versión {version}."
+    }
   },
   "statementCenter": {
     "delegatedReadPermission": "Solo lectura de estados de cuenta emitidos",
@@ -25556,12 +25561,22 @@
       "loadAffiliateData": "No se pudo cargar la información de afiliados",
       "loadAnalytics": "No se pudo cargar las analíticas",
       "createProgram": "No se pudo crear el programa",
-      "calculatePayout": "No se pudo calcular el pago"
+      "calculatePayout": "No se pudo calcular el pago",
+      "createLink": "No se pudo crear el enlace de referencia.",
+      "archiveLink": "No se pudo archivar el enlace de referencia.",
+      "restoreLink": "No se pudo restaurar el enlace de referencia.",
+      "renameLink": "No se pudo renombrar el enlace de referencia.",
+      "previewLink": "No se pudo cargar la vista previa del enlace.",
+      "linkLabelTaken": "Ya existe un enlace con esta etiqueta para este programa."
     },
     "toasts": {
       "programCreated": "Programa de afiliados creado",
       "payoutCalculated": "Pago calculado. Revisa el historial de pagos.",
-      "linkCopied": "Enlace copiado"
+      "linkCopied": "Enlace copiado",
+      "linkCreated": "Enlace de referencia creado",
+      "linkArchived": "Enlace de referencia archivado",
+      "linkRestored": "Enlace de referencia restaurado",
+      "linkRenamed": "Enlace de referencia renombrado"
     },
     "form": {
       "commissionRateRequired": "La tarifa de comisión es obligatoria"
@@ -25623,7 +25638,26 @@
     "referral": {
       "title": "Tus enlaces de referencia",
       "helper": "Copia y comparte para ganar comisión",
-      "copyLink": "Copiar enlace"
+      "copyLink": "Copiar enlace",
+      "termsTitle": "Términos del programa",
+      "commissionRate": "Tasa de comisión {rate}%",
+      "termsAccepted": "Términos versión {version}, aceptados el {date}",
+      "termsNotAccepted": "Términos del programa aún no aceptados",
+      "payoutNote": "Los pagos se realizan por transferencia de Stripe una vez que tu identidad, impuestos y datos de pago estén completos.",
+      "labelPlaceholder": "Etiqueta de campaña, p. ej., Lanzamiento de verano",
+      "createButton": "Crear enlace",
+      "noLinks": "Aún no hay enlaces de referencia. Crea uno para seguir una campaña.",
+      "previewButton": "Vista previa",
+      "renameButton": "Renombrar",
+      "archiveButton": "Archivar",
+      "restoreButton": "Restaurar",
+      "archivedTitle": "Enlaces archivados ({count})",
+      "legacyLinkLabel": "Enlace del marketplace",
+      "previewAttributesYes": "Este enlace te atribuye las referencias.",
+      "previewAttributesNo": "Este enlace no atribuye referencias en este momento.",
+      "previewAttributions": "{pending} pendientes · {total} atribuciones en total",
+      "previewReferrer": "Referido por {name}",
+      "previewRate": "Tasa de comisión {rate}%"
     },
     "payout": {
       "title": "Historial de pagos",

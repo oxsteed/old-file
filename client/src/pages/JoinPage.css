@@ -47,6 +47,9 @@
 .signup-page .address-autocomplete__option{text-align:start}
 .signup-password-input{padding-inline-start:40px;padding-inline-end:48px}
 .signup-help{font-size:14px;line-height:1.6;color:var(--signup-muted);margin:10px 0 16px}
+.signup-referral-terms{border:1px solid var(--signup-border);border-radius:12px;padding:12px 14px;margin:0 0 16px}
+.signup-referral-terms p{font-size:14px;line-height:1.6;color:var(--signup-muted);margin:0}
+.signup-referral-terms p:first-child{color:var(--signup-text);font-weight:600}
 .signup-admission-help{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:var(--signup-soft)}
 .signup-intent-confirmation{border-top:1px solid var(--signup-border);padding-top:22px}
 .signup-intent-confirmation h3{font-size:22px;margin:0 0 10px}

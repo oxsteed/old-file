@@ -1819,6 +1819,11 @@
     "resendWait": "Try again in {{seconds}}s",
     "verifying": "Verifying your code…",
     "sending": "Sending a new code…",
+    "referralLink": {
+      "termsTitle": "Referred by a partner",
+      "referredBy": "You were referred by {name}.",
+      "termsLine": "Referrals under this link earn a {rate}% commission under program terms version {version}."
+    },
     "inviteAccept": "Accept invitation",
     "inviteAccepted": "Welcome to the team. Your invitation is accepted.",
     "inviteDecline": "Decline invitation",
