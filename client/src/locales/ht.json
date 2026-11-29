@@ -19422,6 +19422,7 @@
       "returnReceiptLines": "Atik yo te retounen",
       "returnReceiptEvents": "Istorik retou a",
       "returnTrackingState": "Swivi: {{state}}",
+      "returnTrackingNumber": "Swivi retou a: {{tracking}}",
       "returnEventLabels": {
         "requested": "Yo te mande retou",
         "approved": "Yo te apwouve retou",
@@ -25947,6 +25948,12 @@
       "declineNoteRequired": "Ou dwe mete yon nòt pou refize.",
       "decideFailed": "Nou pa t kapab anrejistre desizyon an. Tanpri eseye ankò.",
       "decideConflict": "Yo te deja deside retou sa a.",
+      "returnTrackingNumber": "Swivi retou a",
+      "receive": "Make kòm resevwa",
+      "receiveNoteLabel": "Nòt resepsyon (opsyonèl)",
+      "receiveNotePlaceholder": "Kisa ki rive, epi nan ki eta?",
+      "receiveFailed": "Nou pa t kapab make retou a kòm resevwa. Tanpri eseye ankò.",
+      "receiveConflict": "Yo pa ka resevwa retou sa a soti nan estati li ye kounye a.",
       "replacement": {
         "title": "Ranplasman",
         "unknown": "Atik ranplasman",

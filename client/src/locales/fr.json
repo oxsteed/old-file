@@ -19422,6 +19422,7 @@
       "returnReceiptLines": "Articles retournés",
       "returnReceiptEvents": "Historique du retour",
       "returnTrackingState": "Suivi : {{state}}",
+      "returnTrackingNumber": "Suivi du retour : {{tracking}}",
       "returnEventLabels": {
         "requested": "Retour demandé",
         "approved": "Retour approuvé",
@@ -25947,6 +25948,12 @@
       "declineNoteRequired": "Une note est requise pour refuser.",
       "decideFailed": "Impossible d'enregistrer la décision. Veuillez réessayer.",
       "decideConflict": "Ce retour a déjà été décidé.",
+      "returnTrackingNumber": "Suivi du retour",
+      "receive": "Marquer comme reçu",
+      "receiveNoteLabel": "Note de réception (facultatif)",
+      "receiveNotePlaceholder": "Qu'est-ce qui est arrivé, et dans quel état ?",
+      "receiveFailed": "Impossible de marquer le retour comme reçu. Veuillez réessayer.",
+      "receiveConflict": "Ce retour ne peut pas être reçu depuis son état actuel.",
       "replacement": {
         "title": "Remplacement",
         "unknown": "Article de remplacement",

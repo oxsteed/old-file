@@ -914,4 +914,90 @@ dbDescribe('supplier-handled returns against the real database', () => {
     );
     expect(ret.status).toBe('replacement_shipped');
   });
+
+  // ── CP4 (789): return tracking ─────────────────────────────────────
+  test('ship-back and receive guard their states; the tracking number and the timeline are stored, never invented', async () => {
+    // The fresh return on reviewOrder2Id (opened after its decline in
+    // the CP2 test) is still requested.
+    const { rows: [open] } = await pool.query(
+      `SELECT id FROM order_return_requests
+        WHERE order_id = $1 AND status = 'requested' ORDER BY created_at DESC LIMIT 1`,
+      [reviewOrder2Id]
+    );
+    const returnId = open.id;
+    const shipReq = (userId, trackingNumber) => callWithNext(shipBackReturn, {
+      user: { id: userId },
+      params: { orderId: String(reviewOrder2Id), returnId: String(returnId) },
+      body: { trackingNumber },
+      get: () => undefined,
+    });
+    // Ship-back while requested is 409, and a stranger cannot ship
+    // back someone else's return at all.
+    expect((await shipReq(customer.id, 'RET-EARLY')).statusCode).toBe(409);
+    expect((await shipReq(stranger.id, 'RET-EARLY')).statusCode).toBe(404);
+    // Receive while requested is 409.
+    const earlyRecv = await call(receiveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(returnId) },
+      body: {},
+    });
+    expect(earlyRecv.statusCode).toBe(409);
+    // Approve, then ship back with a tracking number.
+    const approved = await call(approveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(returnId) },
+      body: {},
+    });
+    expect(approved.statusCode).toBe(200);
+    const shipped = await shipReq(customer.id, 'RET-BACK-9');
+    expect(shipped.statusCode).toBe(200);
+    expect(shipped.body.data.status).toBe('return_shipped');
+    expect(shipped.body.data.return_tracking_number).toBe('RET-BACK-9');
+    expect(shipped.body.data.tracking_state).toBe('shipped_back');
+    // A second ship-back is 409 and the stored number is unchanged.
+    expect((await shipReq(customer.id, 'RET-OTHER')).statusCode).toBe(409);
+    const { rows: [stored] } = await pool.query(
+      'SELECT return_tracking_number FROM order_return_requests WHERE id = $1',
+      [returnId]
+    );
+    expect(stored.return_tracking_number).toBe('RET-BACK-9');
+    // Receive with a note; a second receive is 409.
+    const received = await call(receiveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(returnId) },
+      body: { note: 'Box arrived sealed.' },
+    });
+    expect(received.statusCode).toBe(200);
+    expect(received.body.data.status).toBe('received');
+    expect(received.body.data.tracking_state).toBe('received');
+    const reRecv = await call(receiveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(returnId) },
+      body: {},
+    });
+    expect(reRecv.statusCode).toBe(409);
+    // The buyer receipt shows the stored tracking number, the state,
+    // and the full trail with the receive note.
+    const receipt = await callWithNext(getReturnReceiptById, {
+      user: { id: customer.id },
+      params: { orderId: String(reviewOrder2Id), returnId: String(returnId) },
+    });
+    expect(receipt.statusCode).toBe(200);
+    expect(receipt.body.data.return_tracking_number).toBe('RET-BACK-9');
+    expect(receipt.body.data.tracking_state).toBe('received');
+    expect(receipt.body.data.events.map((e) => e.event)).toEqual([
+      'requested', 'approved', 'return_shipped', 'received',
+    ]);
+    expect(receipt.body.data.events[3].note).toBe('Box arrived sealed.');
+    // The supplier detail shows the same tracking number and the
+    // delivered stamp the eligibility review reads.
+    const detail = await call(getSupplierReturnDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(returnId) },
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.body.data.return.return_tracking_number).toBe('RET-BACK-9');
+    expect(detail.body.data.order.delivered_at).toBeTruthy();
+    expect(detail.body.data.order.status).toBe('completed');
+  });
 });

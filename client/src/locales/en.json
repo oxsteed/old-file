@@ -19422,6 +19422,7 @@
       "returnReceiptLines": "Returned items",
       "returnReceiptEvents": "Return timeline",
       "returnTrackingState": "Tracking: {{state}}",
+      "returnTrackingNumber": "Return tracking: {{tracking}}",
       "returnEventLabels": {
         "requested": "Return requested",
         "approved": "Return approved",
@@ -25947,6 +25948,12 @@
       "declineNoteRequired": "A note is required to decline.",
       "decideFailed": "Could not save the decision. Please try again.",
       "decideConflict": "This return was already decided.",
+      "returnTrackingNumber": "Return tracking",
+      "receive": "Mark received",
+      "receiveNoteLabel": "Receipt note (optional)",
+      "receiveNotePlaceholder": "What arrived, and in what condition?",
+      "receiveFailed": "Could not mark the return as received. Please try again.",
+      "receiveConflict": "This return cannot be received from its current state.",
       "replacement": {
         "title": "Replacement",
         "unknown": "Replacement item",

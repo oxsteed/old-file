@@ -19433,6 +19433,7 @@
       "returnReceiptLines": "العناصر المُعادة",
       "returnReceiptEvents": "سجل الإرجاع",
       "returnTrackingState": "التتبع: {{state}}",
+      "returnTrackingNumber": "تتبع الإرجاع: {{tracking}}",
       "returnEventLabels": {
         "requested": "تم طلب الإرجاع",
         "approved": "تمت الموافقة على الإرجاع",
@@ -25958,6 +25959,12 @@
       "declineNoteRequired": "يلزم إدخال ملاحظة للرفض.",
       "decideFailed": "تعذّر حفظ القرار. يرجى المحاولة مرة أخرى.",
       "decideConflict": "تم اتخاذ قرار بشأن هذا الإرجاع بالفعل.",
+      "returnTrackingNumber": "تتبع الإرجاع",
+      "receive": "تعليم كمستلم",
+      "receiveNoteLabel": "ملاحظة الاستلام (اختياري)",
+      "receiveNotePlaceholder": "ما الذي وصل، وبأي حالة؟",
+      "receiveFailed": "تعذّر تعليم الإرجاع كمستلم. يرجى المحاولة مرة أخرى.",
+      "receiveConflict": "لا يمكن استلام هذا الإرجاع من حالته الحالية.",
       "replacement": {
         "title": "البديل",
         "unknown": "عنصر بديل",

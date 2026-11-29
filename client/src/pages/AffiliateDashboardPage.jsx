@@ -294,6 +294,12 @@ export default function AffiliateDashboardPage() {
   const [replacementShipError, setReplacementShipError] = useState('');
   const [deliveringReplacement, setDeliveringReplacement] = useState(false);
 
+  // Slice 6h (D-869): the supplier confirms receipt of a shipped-back
+  // return. The note is optional and lands on the timeline event.
+  const [receiveDraft, setReceiveDraft] = useState({});
+  const [receivingReturn, setReceivingReturn] = useState(false);
+  const [receiveError, setReceiveError] = useState('');
+
   // Slice 6g (D-860): supplier-built skill kits for the selected
   // program. Kits are bundles of live marketplace products; prices
   // re-resolve on every read, so the list never shows a stored price.
@@ -737,6 +743,30 @@ export default function AffiliateDashboardPage() {
       setDeliveringReplacement(false);
     }
   }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  // Slice 6h (D-869): confirm receipt of a shipped-back return. The
+  // detail and the list are reloaded so the status badge and the
+  // timeline render from the server. A 409 means the return was not
+  // shipped back (or was already received).
+  const receiveSupplierReturn = useCallback(async (programId, returnId) => {
+    const draft = receiveDraft[returnId] || {};
+    setReceivingReturn(true);
+    setReceiveError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/receive`, {
+        note: (draft.note || '').trim() || undefined,
+      });
+      setReceiveDraft((d) => ({ ...d, [returnId]: {} }));
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReceiveError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.receiveConflict')
+        : t('affiliateDashboard.supplierReturns.receiveFailed'));
+    } finally {
+      setReceivingReturn(false);
+    }
+  }, [receiveDraft, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
 
   // Slice 6f (D-838/D-839): ship the expanded order, or update the
   // tracking number on a processing order. The detail and the list are
@@ -2719,6 +2749,9 @@ export default function AffiliateDashboardPage() {
                                         <p>{t('affiliateDashboard.supplierReturns.orderStatus')}: {supplierReturnDetail.order?.status || '—'}</p>
                                         <p>{t('affiliateDashboard.supplierReturns.shippedAt')}: {supplierReturnDetail.order?.shipped_at ? supplierReturnDetail.order.shipped_at.slice(0, 10) : '—'}</p>
                                         <p>{t('affiliateDashboard.supplierReturns.deliveredAt')}: {supplierReturnDetail.order?.delivered_at ? supplierReturnDetail.order.delivered_at.slice(0, 10) : '—'}</p>
+                                        {supplierReturnDetail.return.return_tracking_number && (
+                                          <p>{t('affiliateDashboard.supplierReturns.returnTrackingNumber')}: {supplierReturnDetail.return.return_tracking_number}</p>
+                                        )}
                                       </div>
                                       {(supplierReturnDetail.lines || []).length > 0 && (
                                         <div className="overflow-x-auto">
@@ -2754,6 +2787,27 @@ export default function AffiliateDashboardPage() {
                                           </p>
                                         ))}
                                       </div>
+                                      {/* ── Receive (Slice 6h, D-869) ── */}
+                                      {supplierReturnDetail.return.status === 'return_shipped' && (
+                                        <div className="space-y-2">
+                                          {receiveError && (
+                                            <p className="text-xs text-red-400">{receiveError}</p>
+                                          )}
+                                          <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.receiveNoteLabel')}</label>
+                                          <input
+                                            value={(receiveDraft[supplierReturnDetail.return.id] || {}).note || ''}
+                                            onChange={(e) => setReceiveDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { note: e.target.value } }))}
+                                            placeholder={t('affiliateDashboard.supplierReturns.receiveNotePlaceholder')}
+                                            maxLength={1000}
+                                            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                          />
+                                          <div className="flex gap-3">
+                                            <button onClick={() => receiveSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id)} disabled={receivingReturn} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.56">
+                                              {t('affiliateDashboard.supplierReturns.receive')}
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
                                       {/* ── Replacement (Slice 6h, D-868) ── */}
                                       {supplierReturnDetail.replacement ? (
                                         <div className="space-y-2">

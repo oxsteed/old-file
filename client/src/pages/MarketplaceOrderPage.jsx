@@ -351,6 +351,11 @@ export default function MarketplaceOrderPage() {
                                 <p className="text-sm text-muted">
                                   {t('lifePages.order.returnTrackingState', { state: t(`lifePages.order.returnTrackingStates.${receipt.tracking_state}`) })}
                                 </p>
+                                {receipt.return_tracking_number && (
+                                  <p className="text-sm text-muted">
+                                    {t('lifePages.order.returnTrackingNumber', { tracking: receipt.return_tracking_number })}
+                                  </p>
+                                )}
                                 {receipt.lines.length > 0 && (
                                   <div>
                                     <p className="font-semibold text-sm mb-1">{t('lifePages.order.returnReceiptLines')}</p>
