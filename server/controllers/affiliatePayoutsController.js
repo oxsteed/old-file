@@ -68,6 +68,7 @@ const {
   setStock: setCatalogItemStockInDb,
   setLeadTime: setCatalogItemLeadTimeInDb,
   setItemPaused: setCatalogItemPausedInDb,
+  getCatalogQuality: getCatalogQualityFromDb,
 } = require('../services/affiliateSupplierCatalog');
 const {
   RETURN_STATUSES,
@@ -1515,6 +1516,22 @@ async function setSupplierCatalogItemPaused(req, res, paused) {
     res.json({ success: true, data: profile, alreadySet });
   } catch (error) {
     kitServiceError(res, error, 'Error changing supplier catalog pause', 'Failed to change pause state');
+  }
+}
+
+// 795 (D-877): read-only catalog quality checklist, derived live.
+// No admin leg: the checklist is the owner's own catalog hygiene.
+async function getSupplierCatalogQuality(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const quality = await getCatalogQualityFromDb(programId);
+    res.json({ success: true, data: quality });
+  } catch (error) {
+    kitServiceError(res, error, 'Error fetching supplier catalog quality', 'Failed to fetch catalog quality');
   }
 }
 
@@ -3124,6 +3141,7 @@ module.exports = {
   getSupplierCatalogItemProfile,
   setSupplierCatalogItemStock,
   setSupplierCatalogItemLeadTime,
+  getSupplierCatalogQuality,
   pauseSupplierCatalogItem,
   resumeSupplierCatalogItem,
   pauseSupplierKit,

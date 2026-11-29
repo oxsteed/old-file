@@ -454,6 +454,169 @@ async function setItemPaused(programId, productId, { paused, reason, actorId }) 
   return { profile: await getItemProfile(programId, productId), alreadySet: false };
 }
 
+// 795 (D-877): the catalog quality checklist. Read-only and derived
+// live on read over the program's ACTIVE kits: nothing here is stored
+// and no threshold is invented — every check is a stored or
+// live-derived fact. Item-level checks dedupe by product (one check
+// per product, naming every kit it appears in); kit-level checks are
+// per kit. A paused kit reports only kit_paused (info): its lines are
+// deliberately out, so flagging them would be noise. A paused item is
+// info, not a failure — the pause is deliberate — while an
+// unavailable, missing, or out-of-stock item is attention. The
+// product_missing check is defensive: the kit-items FK makes a
+// dangling line unreachable, but a line must never read as in stock.
+async function getCatalogQuality(programId) {
+  const states = await getProgramItemStates(programId);
+  const { rows: lines } = await pool.query(
+    `SELECT k.id AS kit_id, k.name AS kit_name, k.is_paused AS kit_paused,
+            i.product_id,
+            p.id AS live_id, p.name AS product_name,
+            p.is_active, p.is_available, p.price_cents, p.quantity_available,
+            ci.stock_quantity, ci.lead_time_days, ci.is_paused AS item_paused,
+            s.id AS sub_id, s.substitute_product_id,
+            sp.is_active AS sub_is_active, sp.is_available AS sub_is_available,
+            sp.price_cents AS sub_price_cents
+       FROM affiliate_supplier_kits k
+       JOIN affiliate_supplier_kit_items i ON i.kit_id = k.id
+       LEFT JOIN marketplace_products p ON p.id = i.product_id
+       LEFT JOIN affiliate_program_catalog_items ci
+              ON ci.affiliate_program_id = k.affiliate_program_id AND ci.product_id = i.product_id
+       LEFT JOIN affiliate_supplier_kit_substitutions s
+              ON s.kit_item_id = i.id AND s.status = 'active'
+       LEFT JOIN marketplace_products sp ON sp.id = s.substitute_product_id
+      WHERE k.affiliate_program_id = $1 AND k.status = 'active'
+      ORDER BY k.created_at DESC, i.sort_order ASC, i.id ASC`,
+    [programId]
+  );
+  const { rows: kits } = await pool.query(
+    `SELECT id, name, is_paused FROM affiliate_supplier_kits
+      WHERE affiliate_program_id = $1 AND status = 'active'
+      ORDER BY created_at DESC`,
+    [programId]
+  );
+
+  const checksByKey = new Map();
+  function addCheck({ type, severity, kitId, kitName, productId, productName }) {
+    const key = `${type}:${productId || ''}:${kitId || ''}`;
+    if (checksByKey.has(key)) return checksByKey.get(key);
+    const check = {
+      type,
+      severity,
+      kitId: kitId == null ? null : Number(kitId),
+      kitName: kitName || null,
+      kitIds: kitId == null ? [] : [Number(kitId)],
+      kitNames: kitName ? [kitName] : [],
+      productId: productId || null,
+      productName: productName || null,
+    };
+    checksByKey.set(key, check);
+    return check;
+  }
+  function addItemCheck({ type, severity, kitId, kitName, productId, productName }) {
+    // Item checks dedupe by product across kits; the kit lists grow.
+    const key = `${type}:${productId}`;
+    const existing = checksByKey.get(key);
+    if (existing) {
+      if (kitId != null && !existing.kitIds.includes(Number(kitId))) {
+        existing.kitIds.push(Number(kitId));
+        existing.kitNames.push(kitName);
+      }
+      return existing;
+    }
+    const check = {
+      type,
+      severity,
+      kitId: kitId == null ? null : Number(kitId),
+      kitName: kitName || null,
+      kitIds: kitId == null ? [] : [Number(kitId)],
+      kitNames: kitName ? [kitName] : [],
+      productId: productId || null,
+      productName: productName || null,
+    };
+    checksByKey.set(key, check);
+    return check;
+  }
+
+  const effectiveByKit = new Map();
+  for (const kit of kits) effectiveByKit.set(Number(kit.id), 0);
+  for (const line of lines) {
+    const kitId = Number(line.kit_id);
+    if (line.kit_paused) {
+      addCheck({
+        type: 'kit_paused', severity: 'info',
+        kitId, kitName: line.kit_name, productId: null, productName: null,
+      });
+      continue;
+    }
+    const liveAvailable = Boolean(
+      line.live_id && line.is_active && line.is_available && line.price_cents != null
+    );
+    const itemPaused = Boolean(line.item_paused);
+    const stockZero = line.stock_quantity != null && Number(line.stock_quantity) <= 0;
+    const originalOk = liveAvailable && !itemPaused && !stockZero;
+    const subState = line.substitute_product_id
+      ? states.get(line.substitute_product_id) || null
+      : null;
+    const subLiveOk = Boolean(
+      line.substitute_product_id && line.sub_is_active && line.sub_is_available
+        && line.sub_price_cents != null
+    );
+    const subOk = subLiveOk
+      && !(subState && subState.paused)
+      && !(subState && subState.stockQuantity != null && subState.stockQuantity <= 0);
+    if (originalOk || subOk) {
+      effectiveByKit.set(kitId, (effectiveByKit.get(kitId) || 0) + 1);
+    }
+    const base = {
+      kitId, kitName: line.kit_name,
+      productId: line.product_id, productName: line.product_name,
+    };
+    if (!line.live_id) {
+      addItemCheck({ ...base, type: 'product_missing', severity: 'attention' });
+      continue;
+    }
+    if (!liveAvailable) {
+      addItemCheck({ ...base, type: 'item_unavailable', severity: 'attention' });
+    }
+    if (itemPaused) {
+      addItemCheck({ ...base, type: 'item_paused', severity: 'info' });
+    }
+    if (stockZero) {
+      addItemCheck({ ...base, type: 'item_out_of_stock', severity: 'attention' });
+    }
+    if (line.quantity_available != null && Number(line.quantity_available) <= 0) {
+      addItemCheck({ ...base, type: 'marketplace_out_of_stock', severity: 'attention' });
+    }
+    if (line.lead_time_days == null) {
+      addItemCheck({ ...base, type: 'missing_lead_time', severity: 'info' });
+    }
+    // A recorded substitute that cannot stand in — live-unavailable,
+    // paused, or recorded out of stock — is flagged even when the
+    // original is currently fine: the swap fails the moment it is
+    // needed.
+    if (line.sub_id && !subOk) {
+      addItemCheck({ ...base, type: 'substitution_unavailable', severity: 'attention' });
+    }
+  }
+  for (const kit of kits) {
+    if (kit.is_paused) continue;
+    if ((effectiveByKit.get(Number(kit.id)) || 0) === 0) {
+      addCheck({
+        type: 'kit_no_available_lines', severity: 'attention',
+        kitId: kit.id, kitName: kit.name, productId: null, productName: null,
+      });
+    }
+  }
+  const checks = [...checksByKey.values()];
+  const attention = checks.filter((c) => c.severity === 'attention').length;
+  return {
+    programId: Number(programId),
+    generatedAt: new Date().toISOString(),
+    summary: { total: checks.length, attention, info: checks.length - attention },
+    checks,
+  };
+}
+
 module.exports = {
   STOCK_MAX,
   LEAD_TIME_MAX_DAYS,
@@ -473,4 +636,5 @@ module.exports = {
   setStock,
   setLeadTime,
   setItemPaused,
+  getCatalogQuality,
 };

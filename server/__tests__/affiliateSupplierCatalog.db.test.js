@@ -56,6 +56,7 @@ const {
   resumeSupplierCatalogItem,
   pauseSupplierKit,
   resumeSupplierKit,
+  getSupplierCatalogQuality,
 } = require('../controllers/affiliatePayoutsController');
 const {
   createSupplierKit,
@@ -81,6 +82,8 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
   let unavailableProductId;
   let unpricedProductId;
   let zeroMarketplaceStockProductId;
+  const extraProgramIds = [];
+  const extraProductIds = [];
 
   function makeRes() {
     const res = {
@@ -208,6 +211,33 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
     });
   }
 
+  async function getQuality(progId) {
+    return call(getSupplierCatalogQuality, {
+      user: { id: owner.id },
+      params: { programId: String(progId) },
+    });
+  }
+
+  async function makeQualityKit(progId, name) {
+    const res = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(progId) },
+      body: { name },
+    });
+    expect(res.statusCode).toBe(201);
+    return res.body.data;
+  }
+
+  async function addQualityItem(progId, kitId, productId, quantity = 1) {
+    const res = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(progId), kitId: String(kitId) },
+      body: { productId, quantity },
+    });
+    expect(res.statusCode).toBe(201);
+    return res.body.data;
+  }
+
   async function getKitInventory(kitId) {
     return call(getSupplierKitInventory, {
       user: { id: owner.id },
@@ -236,21 +266,25 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
 
   afterAll(async () => {
     // Owned rows are cleaned; synthetic users stay (migration 514 RULE).
+    const allProgramIds = [program.id, otherProgram.id, ...extraProgramIds];
+    const progPlaceholders = allProgramIds.map((_, i) => `$${i + 1}`).join(', ');
     await pool.query(
-      `DELETE FROM affiliate_program_catalog_item_events WHERE affiliate_program_id IN ($1, $2)`,
-      [program.id, otherProgram.id]
+      `DELETE FROM affiliate_program_catalog_item_events WHERE affiliate_program_id IN (${progPlaceholders})`,
+      allProgramIds
     );
     await pool.query(
-      `DELETE FROM affiliate_program_catalog_items WHERE affiliate_program_id IN ($1, $2)`,
-      [program.id, otherProgram.id]
+      `DELETE FROM affiliate_program_catalog_items WHERE affiliate_program_id IN (${progPlaceholders})`,
+      allProgramIds
     );
     await pool.query(
       `DELETE FROM affiliate_supplier_kits WHERE created_by IN ($1, $2)`,
       [owner.id, stranger.id]
     );
+    const allProductIds = [availableProductId, secondAvailableProductId, unavailableProductId, unpricedProductId, zeroMarketplaceStockProductId, ...extraProductIds];
+    const prodPlaceholders = allProductIds.map((_, i) => `$${i + 1}`).join(', ');
     await pool.query(
-      `DELETE FROM marketplace_products WHERE id IN ($1, $2, $3, $4, $5)`,
-      [availableProductId, secondAvailableProductId, unavailableProductId, unpricedProductId, zeroMarketplaceStockProductId]
+      `DELETE FROM marketplace_products WHERE id IN (${prodPlaceholders})`,
+      allProductIds
     );
     await pool.end();
   });
@@ -648,5 +682,109 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
     expect(restored.body.data.paused).toBe(false);
     expect(restored.body.data.availability).toBe('full');
     expect(restored.body.data.estimatedTotalCents).toBe(1450);
+  });
+
+  // ── 795 (D-877): catalog quality checklist ────────────────────────
+  test('empty catalog has no checks', async () => {
+    const qualityProgram = await makeProgram(owner.id, 'amazon');
+    extraProgramIds.push(qualityProgram.id);
+    const res = await getQuality(qualityProgram.id);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.summary).toEqual({ total: 0, attention: 0, info: 0 });
+    expect(res.body.data.checks).toEqual([]);
+
+    const strangerRes = await call(getSupplierCatalogQuality, {
+      user: { id: stranger.id },
+      params: { programId: String(qualityProgram.id) },
+    });
+    expect(strangerRes.statusCode).toBe(404);
+  });
+
+  test('checklist derives every check type from stored and live facts', async () => {
+    const qualityProgram = await makeProgram(owner.id, 'etsy');
+    extraProgramIds.push(qualityProgram.id);
+    const qid = String(qualityProgram.id);
+
+    const kit1 = await makeQualityKit(qid, 'Quality kit one');
+    await addQualityItem(qid, kit1.id, availableProductId, 1);
+    await addQualityItem(qid, kit1.id, secondAvailableProductId, 1);
+    await addQualityItem(qid, kit1.id, unavailableProductId, 1);
+    await addQualityItem(qid, kit1.id, unpricedProductId, 1);
+    await addQualityItem(qid, kit1.id, zeroMarketplaceStockProductId, 1);
+    // The substitute starts available, then is paused in this program,
+    // so the recorded swap can no longer stand in.
+    const subProduct = await makeProduct({ name: 'Quality substitute', priceCents: 700 });
+    extraProductIds.push(subProduct.id);
+    const kit1Detail = await call(getSupplierKitDetail, {
+      user: { id: owner.id },
+      params: { programId: qid, kitId: String(kit1.id) },
+    });
+    const unavailLine = kit1Detail.body.data.items.find((l) => l.productId === unavailableProductId);
+    const sub = await call(recordSupplierKitSubstitution, {
+      user: { id: owner.id },
+      params: { programId: qid, kitId: String(kit1.id), itemId: String(unavailLine.id) },
+      body: { substituteProductId: subProduct.id, reason: 'Cover the gap' },
+    });
+    expect(sub.statusCode).toBe(201);
+
+    await setStock(secondAvailableProductId, 0, owner.id, qualityProgram.id);
+    await pauseItem(availableProductId, 'On hold for the week', owner.id, qualityProgram.id);
+    await pauseItem(subProduct.id, 'Substitute on hold', owner.id, qualityProgram.id);
+
+    // A second active kit with no effectively available line.
+    const kit2 = await makeQualityKit(qid, 'Quality kit two');
+    await addQualityItem(qid, kit2.id, unavailableProductId, 1);
+
+    const res = await getQuality(qualityProgram.id);
+    expect(res.statusCode).toBe(200);
+    const { summary, checks } = res.body.data;
+    const byType = (type) => checks.filter((c) => c.type === type);
+    expect(byType('missing_lead_time').map((c) => c.productId).sort()).toEqual(
+      [availableProductId, secondAvailableProductId, unavailableProductId, unpricedProductId, zeroMarketplaceStockProductId].sort()
+    );
+    expect(byType('item_unavailable').map((c) => c.productId).sort()).toEqual(
+      [unavailableProductId, unpricedProductId].sort()
+    );
+    // The unavailable product appears in two kits; the check dedupes
+    // by product and names both kits.
+    expect(byType('item_unavailable').find((c) => c.productId === unavailableProductId).kitIds).toHaveLength(2);
+    expect(byType('item_out_of_stock').map((c) => c.productId)).toEqual([secondAvailableProductId]);
+    expect(byType('marketplace_out_of_stock').map((c) => c.productId)).toEqual([zeroMarketplaceStockProductId]);
+    expect(byType('item_paused').map((c) => c.productId)).toEqual([availableProductId]);
+    expect(byType('substitution_unavailable').map((c) => c.productId)).toEqual([unavailableProductId]);
+    expect(byType('kit_no_available_lines').map((c) => c.kitId)).toEqual([Number(kit2.id)]);
+    expect(byType('kit_paused')).toEqual([]);
+    expect(byType('product_missing')).toEqual([]);
+    expect(summary.total).toBe(checks.length);
+    expect(summary.attention).toBe(checks.filter((c) => c.severity === 'attention').length);
+    expect(summary.info).toBe(checks.filter((c) => c.severity === 'info').length);
+    expect(summary.attention).toBeGreaterThan(0);
+    expect(summary.info).toBeGreaterThan(0);
+  });
+
+  test('a paused kit reports only kit_paused; its lines are not flagged', async () => {
+    const qualityProgram = await makeProgram(owner.id, 'shopify');
+    extraProgramIds.push(qualityProgram.id);
+    const qid = String(qualityProgram.id);
+    const freshProduct = await makeProduct({ name: 'Quality paused-kit product' });
+    extraProductIds.push(freshProduct.id);
+
+    const kit = await makeQualityKit(qid, 'Paused quality kit');
+    await addQualityItem(qid, kit.id, freshProduct.id, 1);
+    const paused = await call(pauseSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: qid, kitId: String(kit.id) },
+      body: { reason: 'Seasonal pause' },
+    });
+    expect(paused.statusCode).toBe(200);
+
+    const res = await getQuality(qualityProgram.id);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.checks).toHaveLength(1);
+    expect(res.body.data.checks[0]).toMatchObject({
+      type: 'kit_paused',
+      severity: 'info',
+      kitId: Number(kit.id),
+    });
   });
 });

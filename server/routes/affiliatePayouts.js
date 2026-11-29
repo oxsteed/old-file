@@ -245,6 +245,7 @@ router.post('/:programId/kits/:kitId/items/:itemId/substitutions/:substitutionId
 router.get('/:programId/kits/:kitId/inventory', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitInventory);
 
 // ── Supplier catalog (Group 15 Slice 7a, D-872) ────────────────────────
+router.get('/:programId/catalog/quality', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogQuality);
 router.get('/:programId/catalog/items', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierCatalogItems);
 router.get('/:programId/catalog/items/:productId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogItemProfile);
 router.post('/:programId/catalog/items/:productId/stock', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemStock);
