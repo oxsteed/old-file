@@ -912,6 +912,10 @@ async function listAdminSupplierOrderEscalations(pool, { status, limit = 50, off
 module.exports = {
   SUPPLIER_ORDER_STATUSES,
   ESCALATION_REASONS,
+  // Slice 6h (D-865): the attribution rule is the inbox's rule, so the
+  // returns service reuses it rather than restating it.
+  itemAttributableSql,
+  programTypeCaseSql,
   listSupplierOrders,
   getSupplierOrderDetail,
   decideSupplierOrder,

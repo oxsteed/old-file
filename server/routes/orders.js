@@ -16,5 +16,10 @@ router.post('/:orderId/confirm-delivery', strictLimiter, requireAuth, ordersCont
 router.post('/:orderId/return', strictLimiter, requireAuth, ordersController.createReturnRequest);
 router.get('/:orderId/return', requireAuth, ordersController.getReturnRequests);
 router.post('/:orderId/return/:returnId/cancel', strictLimiter, requireAuth, ordersController.cancelReturnRequest);
+// Group 15 Slice 6h (786, D-866): the return receipt — the stored
+// request plus its lines, events, and replacement. (789, D-869): the
+// buyer ships the approved return back.
+router.get('/:orderId/return/:returnId', requireAuth, ordersController.getReturnReceiptById);
+router.post('/:orderId/return/:returnId/ship-back', strictLimiter, requireAuth, ordersController.shipBackReturn);
 
 module.exports = router;
