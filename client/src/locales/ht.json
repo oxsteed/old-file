@@ -25922,6 +25922,18 @@
         "reasonPlaceholder": "Poukisa sa a se ranplasan an?",
         "unavailableLine": "{name} pa disponib. Anrejistre yon ranplasan:"
       },
+      "fallback": {
+        "title": "Altènatif afilye",
+        "labelPlaceholder": "Etikèt altènatif, pa egzanp Eseye lòt pwogram nou an",
+        "programNone": "Pa gen pwogram altènatif",
+        "save": "Anrejistre altènatif la",
+        "clear": "Efase altènatif la",
+        "saveFailed": "Pa t kapab anrejistre altènatif la. Eseye ankò.",
+        "labelRequired": "Yon pwogram altènatif bezwen yon etikèt.",
+        "fallsBackTo": "{label} — altènatif pou pwogram {programType} la",
+        "labelOnly": "{label}",
+        "noFallback": "Pa gen altènatif. Ajoute yon etikèt pou di achtè yo sa pou yo fè lè twous sa a pa disponib."
+      },
       "archive": "Achive twous la",
       "restore": "Retabli twous la",
       "table": {

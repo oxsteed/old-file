@@ -287,6 +287,14 @@ export default function AffiliateDashboardPage() {
   const [kitSubReason, setKitSubReason] = useState({});
   const [recordingSub, setRecordingSub] = useState(false);
   const [kitSubError, setKitSubError] = useState('');
+  // Slice 6g (D-862): affiliate fallback label + program drafts,
+  // keyed by kit id. An untouched input shows the stored value, so
+  // the supplier only edits what they mean to change.
+  const [newKitFallbackLabel, setNewKitFallbackLabel] = useState('');
+  const [newKitFallbackProgramId, setNewKitFallbackProgramId] = useState('');
+  const [kitFallbackDraft, setKitFallbackDraft] = useState({});
+  const [savingKitFallback, setSavingKitFallback] = useState(false);
+  const [kitFallbackError, setKitFallbackError] = useState('');
 
   // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
   // keyed by order id, mirroring the decline form.
@@ -606,9 +614,16 @@ export default function AffiliateDashboardPage() {
       await api.post(`/affiliate/${programId}/kits`, {
         name: newKitName.trim(),
         description: newKitDescription.trim() || undefined,
+        // Slice 6g (D-862): the fallback pair is optional; a label
+        // without a program is allowed, a program without a label is
+        // refused by the server.
+        fallbackLabel: newKitFallbackLabel.trim() || undefined,
+        fallbackProgramId: newKitFallbackProgramId || undefined,
       });
       setNewKitName('');
       setNewKitDescription('');
+      setNewKitFallbackLabel('');
+      setNewKitFallbackProgramId('');
       await loadSupplierKits(programId);
     } catch (e) {
       setKitError(e?.response?.status === 409
@@ -617,7 +632,7 @@ export default function AffiliateDashboardPage() {
     } finally {
       setCreatingKit(false);
     }
-  }, [newKitName, newKitDescription, loadSupplierKits, t]);
+  }, [newKitName, newKitDescription, newKitFallbackLabel, newKitFallbackProgramId, loadSupplierKits, t]);
 
   const searchKitProducts = useCallback(async (kitId, query) => {
     if (!(query || '').trim()) {
@@ -724,6 +739,52 @@ export default function AffiliateDashboardPage() {
       await loadSupplierKits(programId);
     } catch {
       setKitSubError(t('affiliateDashboard.kits.substitution.supersedeFailed'));
+    }
+  }, [loadSupplierKitDetail, loadSupplierKits, t]);
+
+  // Slice 6g (D-862): save or clear the fallback pair on the expanded
+  // kit. A draft value wins over the stored value; clearing sends
+  // both fields null so the pair clears together.
+  const saveKitFallback = useCallback(async (programId, kitId) => {
+    const draft = kitFallbackDraft[kitId] || {};
+    const label = (draft.label ?? kitDetail?.fallbackLabel ?? '').trim();
+    const program = draft.programId ?? (kitDetail?.fallbackProgram ? String(kitDetail.fallbackProgram.id) : '');
+    if (!label && program) {
+      setKitFallbackError(t('affiliateDashboard.kits.fallback.labelRequired'));
+      return;
+    }
+    setSavingKitFallback(true);
+    setKitFallbackError('');
+    try {
+      await api.patch(`/affiliate/${programId}/kits/${kitId}`, {
+        fallbackLabel: label || null,
+        fallbackProgramId: program ? Number(program) : null,
+      });
+      setKitFallbackDraft((d) => ({ ...d, [kitId]: {} }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitFallbackError(t('affiliateDashboard.kits.fallback.saveFailed'));
+    } finally {
+      setSavingKitFallback(false);
+    }
+  }, [kitFallbackDraft, kitDetail, loadSupplierKitDetail, loadSupplierKits, t]);
+
+  const clearKitFallback = useCallback(async (programId, kitId) => {
+    setSavingKitFallback(true);
+    setKitFallbackError('');
+    try {
+      await api.patch(`/affiliate/${programId}/kits/${kitId}`, {
+        fallbackLabel: null,
+        fallbackProgramId: null,
+      });
+      setKitFallbackDraft((d) => ({ ...d, [kitId]: {} }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitFallbackError(t('affiliateDashboard.kits.fallback.saveFailed'));
+    } finally {
+      setSavingKitFallback(false);
     }
   }, [loadSupplierKitDetail, loadSupplierKits, t]);
 
@@ -2400,6 +2461,25 @@ export default function AffiliateDashboardPage() {
                     {t('affiliateDashboard.kits.create')}
                   </button>
                 </div>
+                <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                  <input
+                    value={newKitFallbackLabel}
+                    onChange={(e) => setNewKitFallbackLabel(e.target.value)}
+                    placeholder={t('affiliateDashboard.kits.fallback.labelPlaceholder')}
+                    maxLength={80}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                  />
+                  <select
+                    value={newKitFallbackProgramId}
+                    onChange={(e) => setNewKitFallbackProgramId(e.target.value)}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                  >
+                    <option value="">{t('affiliateDashboard.kits.fallback.programNone')}</option>
+                    {programs.filter((p) => String(p.id) !== String(selectedProgram.id)).map((p) => (
+                      <option key={p.id} value={String(p.id)}>{p.program_type}</option>
+                    ))}
+                  </select>
+                </div>
                 {supplierKitsLoading ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
                 ) : supplierKits.length === 0 ? (
@@ -2449,6 +2529,47 @@ export default function AffiliateDashboardPage() {
                                       {kitDetail.description && (
                                         <p className="text-xs text-gray-300">{kitDetail.description}</p>
                                       )}
+                                      {/* ── Fallback label + program (Slice 6g, D-862) ── */}
+                                      <div className="space-y-2">
+                                        <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.fallback.title')}</p>
+                                        {kitFallbackError && (
+                                          <p className="text-xs text-red-400">{kitFallbackError}</p>
+                                        )}
+                                        <p className="text-xs text-gray-300">
+                                          {kitDetail.fallbackLabel
+                                            ? kitDetail.fallbackProgram
+                                              ? t('affiliateDashboard.kits.fallback.fallsBackTo', { label: kitDetail.fallbackLabel, programType: kitDetail.fallbackProgram.program_type })
+                                              : t('affiliateDashboard.kits.fallback.labelOnly', { label: kitDetail.fallbackLabel })
+                                            : t('affiliateDashboard.kits.fallback.noFallback')}
+                                        </p>
+                                        <div className="flex flex-col sm:flex-row gap-2">
+                                          <input
+                                            value={(kitFallbackDraft[kitDetail.id]?.label ?? kitDetail.fallbackLabel ?? '')}
+                                            onChange={(e) => setKitFallbackDraft((d) => ({ ...d, [kitDetail.id]: { ...(d[kitDetail.id] || {}), label: e.target.value } }))}
+                                            placeholder={t('affiliateDashboard.kits.fallback.labelPlaceholder')}
+                                            maxLength={80}
+                                            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                          />
+                                          <select
+                                            value={(kitFallbackDraft[kitDetail.id]?.programId ?? (kitDetail.fallbackProgram ? String(kitDetail.fallbackProgram.id) : ''))}
+                                            onChange={(e) => setKitFallbackDraft((d) => ({ ...d, [kitDetail.id]: { ...(d[kitDetail.id] || {}), programId: e.target.value } }))}
+                                            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                          >
+                                            <option value="">{t('affiliateDashboard.kits.fallback.programNone')}</option>
+                                            {programs.filter((p) => String(p.id) !== String(selectedProgram.id)).map((p) => (
+                                              <option key={p.id} value={String(p.id)}>{p.program_type}</option>
+                                            ))}
+                                          </select>
+                                          <button onClick={() => saveKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.45">
+                                            {t('affiliateDashboard.kits.fallback.save')}
+                                          </button>
+                                          {kitDetail.fallbackLabel && (
+                                            <button onClick={() => clearKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs text-gray-500 hover:text-gray-300 disabled:text-gray-600" data-track="ui.911eb77e84.46">
+                                              {t('affiliateDashboard.kits.fallback.clear')}
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
                                       {kitDetail.items.length === 0 ? (
                                         <p className="text-xs text-gray-500">{t('affiliateDashboard.kits.noItems')}</p>
                                       ) : (

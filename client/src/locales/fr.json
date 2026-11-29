@@ -25922,6 +25922,18 @@
         "reasonPlaceholder": "Pourquoi ce produit est-il le substitut ?",
         "unavailableLine": "{name} est indisponible. Enregistrez un substitut :"
       },
+      "fallback": {
+        "title": "Repli d’affiliation",
+        "labelPlaceholder": "Libellé de repli, p. ex. Essayez notre autre programme",
+        "programNone": "Aucun programme de repli",
+        "save": "Enregistrer le repli",
+        "clear": "Effacer le repli",
+        "saveFailed": "Impossible d’enregistrer le repli. Veuillez réessayer.",
+        "labelRequired": "Un programme de repli a besoin d’un libellé.",
+        "fallsBackTo": "{label} — repli vers le programme {programType}",
+        "labelOnly": "{label}",
+        "noFallback": "Aucun repli défini. Ajoutez un libellé pour indiquer aux acheteurs quoi faire quand ce kit est indisponible."
+      },
       "archive": "Archiver le kit",
       "restore": "Restaurer le kit",
       "table": {

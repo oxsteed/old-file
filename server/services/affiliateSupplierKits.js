@@ -194,11 +194,17 @@ function serializeKit(row, lines, fallbackProgram) {
   };
 }
 
-async function loadFallbackProgram(fallbackProgramId) {
+// 783 (D-862): the fallback program must belong to the same supplier
+// as the kit's program. A stranger's program reads as not found (a
+// 400 at write time, null at read time) so its existence is never
+// leaked and a supplier cannot advertise someone else's program as
+// their fallback.
+async function loadFallbackProgram(fallbackProgramId, programId) {
   if (fallbackProgramId == null) return null;
   const { rows } = await pool.query(
-    'SELECT id, program_type, status FROM affiliate_programs WHERE id = $1',
-    [fallbackProgramId]
+    `SELECT id, program_type, status FROM affiliate_programs
+      WHERE id = $1 AND helper_id = (SELECT helper_id FROM affiliate_programs WHERE id = $2)`,
+    [fallbackProgramId, programId]
   );
   return rows[0] || null;
 }
@@ -230,7 +236,7 @@ async function createKit({ programId, ownerId, name, description, skillId, fallb
       if (!Number.isInteger(fallbackNum) || fallbackNum <= 0) {
         throw new AppError('Fallback program not found', 400, 'fallback_program_not_found');
       }
-      fallback = await loadFallbackProgram(fallbackNum);
+      fallback = await loadFallbackProgram(fallbackNum, programId);
       if (!fallback) throw new AppError('Fallback program not found', 400, 'fallback_program_not_found');
       if (fallbackNum === Number(programId)) {
         throw new AppError('A kit cannot fall back to its own program', 400, 'validation_failed');
@@ -281,7 +287,7 @@ async function listKits(programId, { includeArchived = false } = {}) {
   for (const row of rows) {
     const lines = await resolveKitItems(row.id);
     const fallback = row.fallback_program_id
-      ? await loadFallbackProgram(row.fallback_program_id)
+      ? await loadFallbackProgram(row.fallback_program_id, programId)
       : null;
     out.push(serializeKit(row, lines, fallback));
   }
@@ -293,7 +299,7 @@ async function getKitDetail(kitId, programId) {
   if (!row) return null;
   const lines = await resolveKitItems(kitId);
   const fallback = row.fallback_program_id
-    ? await loadFallbackProgram(row.fallback_program_id)
+    ? await loadFallbackProgram(row.fallback_program_id, programId)
     : null;
   return serializeKit(row, lines, fallback);
 }
@@ -352,7 +358,7 @@ async function updateKit(kitId, programId, { name, description, skillId, fallbac
         if (!Number.isInteger(fallbackNum) || fallbackNum <= 0) {
           throw new AppError('Fallback program not found', 400, 'fallback_program_not_found');
         }
-        fallback = await loadFallbackProgram(fallbackNum);
+        fallback = await loadFallbackProgram(fallbackNum, programId);
         if (!fallback) throw new AppError('Fallback program not found', 400, 'fallback_program_not_found');
         if (fallbackNum === Number(programId)) {
           throw new AppError('A kit cannot fall back to its own program', 400, 'validation_failed');
@@ -368,7 +374,7 @@ async function updateKit(kitId, programId, { name, description, skillId, fallbac
   if (Object.keys(patch).length === 0) {
     const lines = await resolveKitItems(kitId);
     const fallback = row.fallback_program_id
-      ? await loadFallbackProgram(row.fallback_program_id)
+      ? await loadFallbackProgram(row.fallback_program_id, programId)
       : null;
     return serializeKit(row, lines, fallback);
   }
@@ -387,7 +393,7 @@ async function updateKit(kitId, programId, { name, description, skillId, fallbac
   );
   const lines = await resolveKitItems(kitId);
   const fallback = rows[0].fallback_program_id
-    ? await loadFallbackProgram(rows[0].fallback_program_id)
+    ? await loadFallbackProgram(rows[0].fallback_program_id, programId)
     : null;
   return serializeKit(rows[0], lines, fallback);
 }
@@ -398,7 +404,7 @@ async function setKitStatus(kitId, programId, status) {
   if (row.status === status) {
     const lines = await resolveKitItems(kitId);
     const fallback = row.fallback_program_id
-      ? await loadFallbackProgram(row.fallback_program_id)
+      ? await loadFallbackProgram(row.fallback_program_id, programId)
       : null;
     return serializeKit(row, lines, fallback);
   }
@@ -421,7 +427,7 @@ async function setKitStatus(kitId, programId, status) {
   );
   const lines = await resolveKitItems(kitId);
   const fallback = rows[0].fallback_program_id
-    ? await loadFallbackProgram(rows[0].fallback_program_id)
+    ? await loadFallbackProgram(rows[0].fallback_program_id, programId)
     : null;
   return serializeKit(rows[0], lines, fallback);
 }

@@ -25922,6 +25922,18 @@
         "reasonPlaceholder": "Why is this the substitute?",
         "unavailableLine": "{name} is unavailable. Record a substitute:"
       },
+      "fallback": {
+        "title": "Affiliate fallback",
+        "labelPlaceholder": "Fallback label, e.g. Try our other program instead",
+        "programNone": "No fallback program",
+        "save": "Save fallback",
+        "clear": "Clear fallback",
+        "saveFailed": "Could not save the fallback. Please try again.",
+        "labelRequired": "A fallback program needs a label.",
+        "fallsBackTo": "{label} — falls back to the {programType} program",
+        "labelOnly": "{label}",
+        "noFallback": "No fallback set. Add a label to tell buyers what to do when this kit is unavailable."
+      },
       "archive": "Archive kit",
       "restore": "Restore kit",
       "table": {

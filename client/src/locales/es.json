@@ -25922,6 +25922,18 @@
         "reasonPlaceholder": "¿Por qué este es el sustituto?",
         "unavailableLine": "{name} no está disponible. Registra un sustituto:"
       },
+      "fallback": {
+        "title": "Alternativa de afiliado",
+        "labelPlaceholder": "Etiqueta alternativa, p. ej. Prueba nuestro otro programa",
+        "programNone": "Sin programa alternativo",
+        "save": "Guardar alternativa",
+        "clear": "Quitar alternativa",
+        "saveFailed": "No se pudo guardar la alternativa. Inténtalo de nuevo.",
+        "labelRequired": "Un programa alternativo necesita una etiqueta.",
+        "fallsBackTo": "{label} — alternativa al programa {programType}",
+        "labelOnly": "{label}",
+        "noFallback": "Sin alternativa. Agrega una etiqueta para decirles a los compradores qué hacer cuando este kit no esté disponible."
+      },
       "archive": "Archivar kit",
       "restore": "Restaurar kit",
       "table": {

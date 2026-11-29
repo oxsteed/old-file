@@ -522,4 +522,107 @@ dbDescribe('supplier kit builder against the real database', () => {
     });
     expect(unknownSupersede.statusCode).toBe(404);
   });
+
+  test('783: fallback label + own other program is stored and serialized; label-only works', async () => {
+    const withProgram = await makeKit({
+      name: 'Fallback program kit',
+      fallbackLabel: 'Try our Home Depot program instead',
+      fallbackProgramId: otherProgram.id,
+    });
+    expect(withProgram.fallbackLabel).toBe('Try our Home Depot program instead');
+    expect(withProgram.fallbackProgram).toMatchObject({
+      id: Number(otherProgram.id),
+      programType: 'home_depot',
+      status: 'active',
+    });
+
+    const labelOnly = await makeKit({
+      name: 'Fallback label-only kit',
+      fallbackLabel: 'Ask us about alternatives',
+    });
+    expect(labelOnly.fallbackLabel).toBe('Ask us about alternatives');
+    expect(labelOnly.fallbackProgram).toBeNull();
+
+    // The list read carries the same fallback shape.
+    const list = await call(listSupplierKits, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    const listed = list.body.data.find((k) => k.id === withProgram.id);
+    expect(listed.fallbackLabel).toBe('Try our Home Depot program instead');
+    expect(listed.fallbackProgram.programType).toBe('home_depot');
+  });
+
+  test('783: fallback validation rejects own program, stranger program, unknown program, missing label, long label', async () => {
+    const strangersProgram = await makeProgram(stranger.id, 'amazon');
+
+    const ownProgram = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: 'Fallback own kit', fallbackLabel: 'Same program', fallbackProgramId: program.id },
+    });
+    expect(ownProgram.statusCode).toBe(400);
+
+    const strangerProgram = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: 'Fallback stranger kit', fallbackLabel: 'Someone else', fallbackProgramId: strangersProgram.id },
+    });
+    expect(strangerProgram.statusCode).toBe(400);
+
+    const unknownProgram = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: 'Fallback unknown kit', fallbackLabel: 'Nowhere', fallbackProgramId: 999999999 },
+    });
+    expect(unknownProgram.statusCode).toBe(400);
+
+    const noLabel = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: 'Fallback no-label kit', fallbackProgramId: otherProgram.id },
+    });
+    expect(noLabel.statusCode).toBe(400);
+
+    const longLabel = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: 'Fallback long-label kit', fallbackLabel: 'x'.repeat(81) },
+    });
+    expect(longLabel.statusCode).toBe(400);
+  });
+
+  test('783: fallback can be set, relabeled, and cleared through update', async () => {
+    const kit = await makeKit({ name: 'Fallback update kit' });
+    expect(kit.fallbackLabel).toBeNull();
+
+    const set = await call(updateSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { fallbackLabel: 'See our other program', fallbackProgramId: otherProgram.id },
+    });
+    expect(set.statusCode).toBe(200);
+    expect(set.body.data.fallbackLabel).toBe('See our other program');
+    expect(set.body.data.fallbackProgram.programType).toBe('home_depot');
+
+    // Relabeling keeps the stored program (merge semantics).
+    const relabeled = await call(updateSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { fallbackLabel: 'New wording' },
+    });
+    expect(relabeled.statusCode).toBe(200);
+    expect(relabeled.body.data.fallbackLabel).toBe('New wording');
+    expect(relabeled.body.data.fallbackProgram.programType).toBe('home_depot');
+
+    const cleared = await call(updateSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { fallbackLabel: null, fallbackProgramId: null },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.body.data.fallbackLabel).toBeNull();
+    expect(cleared.body.data.fallbackProgram).toBeNull();
+  });
 });
