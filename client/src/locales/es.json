@@ -25725,6 +25725,26 @@
         "allCommissionsVoided": "Todas las comisiones fueron anuladas por reembolsos"
       }
     },
+    "adjustments": {
+      "title": "Ajustes de ganancias",
+      "helper": "Cada cambio en tus cifras de ganancias, con su motivo.",
+      "empty": "Aún no hay ajustes para este programa.",
+      "filterAll": "Todos los tipos",
+      "systemActor": "Sistema",
+      "amountLabel": "Cambio",
+      "dateLabel": "Fecha",
+      "reasonLabel": "Motivo",
+      "kindLabels": {
+        "commission_voided": "Comisión anulada",
+        "payout_failed": "Pago fallido",
+        "attribution_reversed": "Atribución revertida",
+        "correction_decided": "Corrección decidida"
+      },
+      "reasonLabels": {
+        "order_refunded": "Pedido reembolsado",
+        "duplicate_voided": "Comisión duplicada eliminada"
+      }
+    },
     "payout": {
       "title": "Historial de pagos",
       "emptyState": "Aún no hay pagos. Gana comisiones y solicita tu primer pago.",

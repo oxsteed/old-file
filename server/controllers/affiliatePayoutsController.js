@@ -29,6 +29,7 @@ const {
 } = require('../services/affiliateReferralLinks');
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
+const { ADJUSTMENT_KINDS, listEarningsAdjustments } = require('../services/affiliateEarningsHistory');
 
 async function getAffiliateProgram(req, res) {
   try {
@@ -1062,6 +1063,29 @@ async function getStatementDetail(req, res) {
   }
 }
 
+// Group 15 Slice 6d (D-830): earnings adjustment history (767), derived
+// on read by services/affiliateEarningsHistory.js. No new writes: voids,
+// payout failures, attribution reversals, and correction decisions are
+// the stored events that changed the partner's earnings figures.
+async function listAdjustments(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { kind, limit, offset } = req.query;
+    if (kind && !ADJUSTMENT_KINDS.has(kind)) {
+      return sendValidationError(res, { kind: 'Unknown adjustment kind' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { entries, pagination } = await listEarningsAdjustments(pool, programId, { kind, limit, offset });
+    res.json({ success: true, data: entries, pagination });
+  } catch (error) {
+    logger.error('Error listing affiliate earnings adjustments', { error });
+    sendError(res, 500, 'Failed to list earnings adjustments');
+  }
+}
+
 async function getAffiliateCommissions(req, res) {
   try {
     const userId = req.user?.id;
@@ -1785,6 +1809,7 @@ module.exports = {
   getReferralPerformance,
   listStatements,
   getStatementDetail,
+  listAdjustments,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

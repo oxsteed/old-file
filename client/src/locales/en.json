@@ -25725,6 +25725,26 @@
         "allCommissionsVoided": "All commissions were voided by refunds"
       }
     },
+    "adjustments": {
+      "title": "Earnings adjustments",
+      "helper": "Every change to your earnings figures, with the reason.",
+      "empty": "No adjustments yet for this program.",
+      "filterAll": "All kinds",
+      "systemActor": "System",
+      "amountLabel": "Change",
+      "dateLabel": "Date",
+      "reasonLabel": "Reason",
+      "kindLabels": {
+        "commission_voided": "Commission voided",
+        "payout_failed": "Payout failed",
+        "attribution_reversed": "Attribution reversed",
+        "correction_decided": "Correction decided"
+      },
+      "reasonLabels": {
+        "order_refunded": "Order refunded",
+        "duplicate_voided": "Duplicate commission removed"
+      }
+    },
     "payout": {
       "title": "Payout history",
       "emptyState": "No payouts yet. Earn commissions and request your first payout.",

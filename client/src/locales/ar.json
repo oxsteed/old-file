@@ -25736,6 +25736,26 @@
         "allCommissionsVoided": "تم إلغاء جميع العمولات بسبب المبالغ المستردة"
       }
     },
+    "adjustments": {
+      "title": "تعديلات الأرباح",
+      "helper": "كل تغيير في أرقام أرباحك، مع السبب.",
+      "empty": "لا توجد تعديلات لهذا البرنامج بعد.",
+      "filterAll": "كل الأنواع",
+      "systemActor": "النظام",
+      "amountLabel": "التغيير",
+      "dateLabel": "التاريخ",
+      "reasonLabel": "السبب",
+      "kindLabels": {
+        "commission_voided": "تم إلغاء العمولة",
+        "payout_failed": "فشل الدفع",
+        "attribution_reversed": "تم التراجع عن الإسناد",
+        "correction_decided": "تم البت في التصحيح"
+      },
+      "reasonLabels": {
+        "order_refunded": "تم استرداد الطلب",
+        "duplicate_voided": "تمت إزالة العمولة المكررة"
+      }
+    },
     "payout": {
       "title": "سجل المدفوعات",
       "emptyState": "لا توجد مدفوعات بعد. اكسب عمولات واطلب أول دفعة لك.",

@@ -222,6 +222,24 @@ export default function AffiliateDashboardPage() {
   const [statementDetail, setStatementDetail] = useState(null);
   const [statementDetailLoading, setStatementDetailLoading] = useState(false);
 
+  // Slice 6d (D-830): earnings adjustment history for the selected program.
+  // Read-only union over stored records (refund voids, payout failures,
+  // attribution reversals, decided correction requests); no new writes.
+  const [adjustments, setAdjustments] = useState([]);
+  const [adjustmentsLoading, setAdjustmentsLoading] = useState(false);
+  const [adjustmentsKind, setAdjustmentsKind] = useState('');
+
+  // Slice 6d (D-830): a stored reason code reads as a sentence; a stored
+  // free-text reason is shown as stored, never invented.
+  const adjustmentReasonLabel = (entry) => {
+    if (entry.reason_text) return entry.reason_text;
+    if (!entry.reason_code) return '';
+    if (entry.reason_code === 'order_refunded') return t('affiliateDashboard.adjustments.reasonLabels.order_refunded');
+    if (entry.reason_code === 'duplicate_voided') return t('affiliateDashboard.adjustments.reasonLabels.duplicate_voided');
+    if (entry.reason_code === 'all_commissions_voided_by_refund') return t('affiliateDashboard.statements.failedReasons.allCommissionsVoided');
+    return entry.reason_code;
+  };
+
   // Slice 6d (D-829): a stored failure code reads as a sentence; an
   // unknown code is shown as stored, never invented.
   const failedReasonLabel = (reason) => {
@@ -379,6 +397,24 @@ export default function AffiliateDashboardPage() {
   }, [expandedStatementId]);
 
   useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus]);
+
+  // Slice 6d (D-830): adjustments ride the selection change like the
+  // statements. A failed load clears to empty rather than showing stale
+  // rows from another program.
+  const loadAdjustments = useCallback(async (programId, kind = '') => {
+    if (!programId) return;
+    setAdjustmentsLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/earnings-adjustments`, { params: kind ? { kind } : {} });
+      setAdjustments(r.data.data || []);
+    } catch {
+      setAdjustments([]);
+    } finally {
+      setAdjustmentsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (selectedProgram) { loadAdjustments(selectedProgram.id, adjustmentsKind); } }, [selectedProgram, loadAdjustments, adjustmentsKind]);
 
   // Slice 6a (D-813): eligibility is evaluated when the enrollment modal
   // opens and whenever its program type changes, so the partner sees what
@@ -1362,6 +1398,64 @@ export default function AffiliateDashboardPage() {
                               </tr>
                             )}
                           </Fragment>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* ── Earnings adjustment history (Slice 6d, D-830) ───────────── */}
+              <Card
+                header={
+                  <CardHeader icon={IcoDollar} title={t('affiliateDashboard.adjustments.title')}
+                    right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.adjustments.helper')}</span>}
+                  />
+                }
+              >
+                <div className="flex items-center gap-2 mb-3">
+                  <select
+                    value={adjustmentsKind}
+                    onChange={(e) => setAdjustmentsKind(e.target.value)}
+                    className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                    aria-label={t('affiliateDashboard.adjustments.filterAll')}
+                  >
+                    <option value="">{t('affiliateDashboard.adjustments.filterAll')}</option>
+                    {['commission_voided', 'payout_failed', 'attribution_reversed', 'correction_decided'].map((k) => (
+                      <option key={k} value={k}>{t(`affiliateDashboard.adjustments.kindLabels.${k}`)}</option>
+                    ))}
+                  </select>
+                </div>
+                {adjustmentsLoading ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : adjustments.length === 0 ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.adjustments.empty')}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.adjustments.dateLabel')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.adjustments.reasonLabel')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.adjustments.amountLabel')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {adjustments.map((a) => (
+                          <tr key={a.id}>
+                            <td className="py-2.5 pr-4 text-gray-300">
+                              {a.occurred_at ? new Date(a.occurred_at).toLocaleDateString() : '—'}
+                            </td>
+                            <td className="py-2.5 pr-4 text-gray-300">
+                              <span className="font-semibold text-white">{t(`affiliateDashboard.adjustments.kindLabels.${a.kind}`)}</span>
+                              {a.outcome && <span className="ml-2 capitalize text-gray-400">({a.outcome})</span>}
+                              <span className="block text-[11px] text-gray-400 mt-0.5">{adjustmentReasonLabel(a)}</span>
+                              <span className="block text-[11px] text-gray-500 mt-0.5">{a.actor_name || t('affiliateDashboard.adjustments.systemActor')}</span>
+                            </td>
+                            <td className={`py-2.5 pr-4 font-semibold ${a.amount_cents != null && a.amount_cents < 0 ? 'text-red-400' : 'text-white'}`}>
+                              {a.amount_cents == null ? '—' : fmt$(a.amount_cents)}
+                            </td>
+                          </tr>
                         ))}
                       </tbody>
                     </table>

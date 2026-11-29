@@ -151,6 +151,7 @@ router.get('/:programId/referral-correction-requests', requireAuth, requireHelpe
 // ── Statements (Group 15 Slice 6d, D-828/D-829) ─────────────────────────
 router.get('/:programId/statements', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatements);
 router.get('/:programId/statements/:payoutId', requireAuth, requireHelperCapability, affiliatePayoutsController.getStatementDetail);
+router.get('/:programId/earnings-adjustments', requireAuth, requireHelperCapability, affiliatePayoutsController.listAdjustments);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

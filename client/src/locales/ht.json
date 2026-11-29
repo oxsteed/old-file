@@ -25725,6 +25725,26 @@
         "allCommissionsVoided": "Tout komisyon yo te anile akòz ranbousman"
       }
     },
+    "adjustments": {
+      "title": "Ajisteman salè",
+      "helper": "Chak chanjman nan chif salè ou yo, ak rezon an.",
+      "empty": "Pa gen ajisteman pou pwogram sa a ankò.",
+      "filterAll": "Tout kalite yo",
+      "systemActor": "Sistèm",
+      "amountLabel": "Chanjman",
+      "dateLabel": "Dat",
+      "reasonLabel": "Rezon",
+      "kindLabels": {
+        "commission_voided": "Komisyon anile",
+        "payout_failed": "Peman echwe",
+        "attribution_reversed": "Atribisyon anile",
+        "correction_decided": "Koreksyon deside"
+      },
+      "reasonLabels": {
+        "order_refunded": "Kòmand ranbouse",
+        "duplicate_voided": "Komisyon doub yo retire"
+      }
+    },
     "payout": {
       "title": "Istwa peman",
       "emptyState": "Poko gen peman ankò. Jwenn komisyon epi mande premye peman ou.",
