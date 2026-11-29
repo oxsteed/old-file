@@ -25769,6 +25769,37 @@
         "declined": "Refize"
       }
     },
+    "supplierOrders": {
+      "title": "Kòmand founisè",
+      "helper": "Kòmand yo te pase pou pwodwi pwogram sa a, soti nan pi resan an rive nan pi ansyen an.",
+      "empty": "Pa gen kòmand pou pwogram sa a ankò.",
+      "filterAll": "Tout estati yo",
+      "detailTitle": "Detay kòmand lan",
+      "showDetail": "Wè detay",
+      "hideDetail": "Kache detay",
+      "escalated": "Yo voye l bay sipò",
+      "age": "Laj kòmand lan",
+      "ageDays": "{days} jou",
+      "shippingAddress": "Adrès livrezon",
+      "commissionNote": "{count} komisyon sou kòmand sa a, {cents} an total.",
+      "table": {
+        "order": "Kòmand",
+        "date": "Dat",
+        "items": "Atik",
+        "quantity": "Kantite",
+        "total": "Total",
+        "status": "Estati",
+        "decision": "Desizyon",
+        "product": "Pwodwi",
+        "unitPrice": "Pri inite",
+        "lineTotal": "Total liy"
+      },
+      "decision": {
+        "awaiting": "Ap tann desizyon",
+        "accepted": "Aksepte",
+        "declined": "Refize"
+      }
+    },
     "export": {
       "button": "Ekspòte salè apwouve yo (CSV)",
       "error": "Ekspòtasyon an echwe. Tanpri eseye ankò."

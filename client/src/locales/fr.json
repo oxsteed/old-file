@@ -25769,6 +25769,37 @@
         "declined": "Refusé"
       }
     },
+    "supplierOrders": {
+      "title": "Commandes fournisseur",
+      "helper": "Commandes passées pour les produits de ce programme, de la plus récente à la plus ancienne.",
+      "empty": "Aucune commande pour ce programme pour le moment.",
+      "filterAll": "Tous les statuts",
+      "detailTitle": "Détail de la commande",
+      "showDetail": "Voir le détail",
+      "hideDetail": "Masquer le détail",
+      "escalated": "Transmis au support",
+      "age": "Âge de la commande",
+      "ageDays": "{days} jours",
+      "shippingAddress": "Adresse de livraison",
+      "commissionNote": "{count} commission(s) sur cette commande, {cents} au total.",
+      "table": {
+        "order": "Commande",
+        "date": "Date",
+        "items": "Articles",
+        "quantity": "Qté",
+        "total": "Total",
+        "status": "Statut",
+        "decision": "Décision",
+        "product": "Produit",
+        "unitPrice": "Prix unitaire",
+        "lineTotal": "Total de ligne"
+      },
+      "decision": {
+        "awaiting": "En attente de décision",
+        "accepted": "Acceptée",
+        "declined": "Refusée"
+      }
+    },
     "export": {
       "button": "Exporter les gains approuvés (CSV)",
       "error": "L'exportation a échoué. Veuillez réessayer."

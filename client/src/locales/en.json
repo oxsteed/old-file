@@ -25769,6 +25769,37 @@
         "declined": "Declined"
       }
     },
+    "supplierOrders": {
+      "title": "Supplier orders",
+      "helper": "Orders placed for this program's products, newest first.",
+      "empty": "No orders for this program yet.",
+      "filterAll": "All statuses",
+      "detailTitle": "Order detail",
+      "showDetail": "View detail",
+      "hideDetail": "Hide detail",
+      "escalated": "Escalated to support",
+      "age": "Order age",
+      "ageDays": "{days} days",
+      "shippingAddress": "Shipping address",
+      "commissionNote": "{count} commission(s) on this order, {cents} in total.",
+      "table": {
+        "order": "Order",
+        "date": "Date",
+        "items": "Items",
+        "quantity": "Qty",
+        "total": "Total",
+        "status": "Status",
+        "decision": "Decision",
+        "product": "Product",
+        "unitPrice": "Unit price",
+        "lineTotal": "Line total"
+      },
+      "decision": {
+        "awaiting": "Awaiting decision",
+        "accepted": "Accepted",
+        "declined": "Declined"
+      }
+    },
     "export": {
       "button": "Export approved earnings (CSV)",
       "error": "Export failed. Please try again."

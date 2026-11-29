@@ -1,0 +1,240 @@
+'use strict';
+
+// Group 15 Slice 6e (D-833, D-835): supplier order inbox (771) and item
+// and quantity summary (773), derived on read over the real stored
+// records. No new order table, no order-row mutation.
+//
+// Verify-first: marketplace_orders has no supplier column and no
+// accept/decline leg anywhere. An order links to a partner only two
+// ways, and the inbox uses exactly those two:
+//   1. durably, through an affiliate_commissions row for
+//      (order, program) — the commission batch's own output; and
+//   2. live, through the batch's attribution rule itself (D-823):
+//      the item's product carries an affiliate_url, the order's cart
+//      belongs to the program owner, and the product's derived type
+//      (home_depot vs custom, same CASE as the batch) equals the
+//      program's type.
+// The live branch is what shows a paid order before the nightly batch
+// has run; the durable branch is what keeps it visible after the cart
+// is gone (cart_id is nullable, ON DELETE SET NULL).
+//
+// Inbox scope is fulfillable orders only: status paid, processing, or
+// completed. Pending orders are unpaid, cancelled/refunded orders have
+// nothing to fulfill (refunds surface in the 6d adjustment history).
+// Item counts and totals count only the program's own items: one order
+// can carry items for several programs, and a supplier must never see
+// another program's lines in their summary.
+const SUPPLIER_ORDER_STATUSES = new Set(['paid', 'processing', 'completed']);
+
+// The batch's program-type derivation (affiliateCommissionBatch.js):
+// home_depot when the product source or affiliate URL names Home
+// Depot, custom otherwise. Kept identical on purpose; if the batch
+// rule changes, this must change with it.
+function programTypeCaseSql(mpAlias) {
+  return `CASE
+    WHEN lower(COALESCE(${mpAlias}.source, '')) LIKE '%depot%'
+      OR lower(COALESCE(${mpAlias}.affiliate_url, '')) LIKE '%homedepot%'
+      OR lower(COALESCE(${mpAlias}.affiliate_url, '')) LIKE '%home%depot%'
+    THEN 'home_depot'
+    ELSE 'custom'
+  END`;
+}
+
+// $1 program id, $2 program type, $3 program helper id. oi/mp/sc/mo
+// aliases are the caller's; the predicate answers "this line belongs
+// to the program".
+function itemAttributableSql() {
+  return `(
+    EXISTS (
+      SELECT 1 FROM affiliate_commissions ac
+       WHERE ac.order_id = mo.id
+         AND ac.affiliate_program_id = $1
+         AND ac.product_id = oi.product_id
+    )
+    OR (
+      mp.affiliate_url IS NOT NULL
+      AND $2 = ${programTypeCaseSql('mp')}
+      AND sc.helper_id = $3
+    )
+  )`;
+}
+
+function serializeSupplierOrder(row) {
+  return {
+    id: String(row.id),
+    customer_id: row.customer_id,
+    customer_first_name: row.customer_first_name || null,
+    total_cents: Number(row.total_cents || 0),
+    subtotal_cents: Number(row.subtotal_cents || 0),
+    tax_cents: Number(row.tax_cents || 0),
+    shipping_cents: Number(row.shipping_cents || 0),
+    discount_cents: Number(row.discount_cents || 0),
+    program_total_cents: Number(row.program_total_cents || 0),
+    status: row.status,
+    payment_method: row.payment_method || null,
+    item_count: Number(row.item_count || 0),
+    total_quantity: Number(row.total_quantity || 0),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    completed_at: row.completed_at || null,
+    age_days: row.age_days == null ? null : Math.round(Number(row.age_days) * 10) / 10,
+    decision: row.decision
+      ? { decision: row.decision, decided_at: row.decided_at, reason: row.reason || null }
+      : null,
+    has_open_escalation: row.has_open_escalation === true,
+  };
+}
+
+async function listSupplierOrders(pool, program, { status, limit = 50, offset = 0 } = {}) {
+  const params = [program.id, program.program_type, program.helper_id];
+  const statusList = status ? [status] : [...SUPPLIER_ORDER_STATUSES];
+  const attributable = itemAttributableSql();
+  const { rows } = await pool.query(
+    `SELECT
+       mo.*,
+       u.first_name AS customer_first_name,
+       COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
+       COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
+       EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
+       d.decision AS decision,
+       d.decided_at AS decided_at,
+       d.reason AS reason,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_escalations e
+          WHERE e.order_id = mo.id
+            AND e.affiliate_program_id = $1
+            AND e.status = 'open'
+       ) AS has_open_escalation
+       FROM marketplace_orders mo
+       JOIN marketplace_order_items oi ON oi.order_id = mo.id
+       JOIN marketplace_products mp ON oi.product_id = mp.id
+       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+       LEFT JOIN users u ON u.id = mo.customer_id
+       LEFT JOIN affiliate_supplier_order_decisions d
+         ON d.order_id = mo.id AND d.affiliate_program_id = $1
+      WHERE mo.status = ANY($${params.length + 1}::text[])
+      GROUP BY mo.id, u.first_name, d.decision, d.decided_at, d.reason
+     HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0
+      ORDER BY mo.created_at DESC
+      LIMIT $${params.length + 2} OFFSET $${params.length + 3}`,
+    [...params, statusList, limit, offset]
+  );
+  const { rows: [countRow] } = await pool.query(
+    `SELECT COUNT(*)::int AS total FROM (
+       SELECT mo.id
+         FROM marketplace_orders mo
+         JOIN marketplace_order_items oi ON oi.order_id = mo.id
+         JOIN marketplace_products mp ON oi.product_id = mp.id
+         LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+        WHERE mo.status = ANY($4::text[])
+        GROUP BY mo.id
+       HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0
+     ) attributable_orders`,
+    [...params, statusList]
+  );
+  return { rows: rows.map(serializeSupplierOrder), total: countRow ? countRow.total : rows.length };
+}
+
+async function getSupplierOrderDetail(pool, program, orderId) {
+  const attributable = itemAttributableSql();
+  const { rows } = await pool.query(
+    `SELECT
+       mo.*,
+       u.first_name AS customer_first_name,
+       u.email AS customer_email,
+       COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
+       COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
+       EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
+       d.decision AS decision,
+       d.decided_at AS decided_at,
+       d.reason AS reason,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_escalations e
+          WHERE e.order_id = mo.id
+            AND e.affiliate_program_id = $1
+            AND e.status = 'open'
+       ) AS has_open_escalation
+       FROM marketplace_orders mo
+       JOIN marketplace_order_items oi ON oi.order_id = mo.id
+       JOIN marketplace_products mp ON oi.product_id = mp.id
+       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+       LEFT JOIN users u ON u.id = mo.customer_id
+       LEFT JOIN affiliate_supplier_order_decisions d
+         ON d.order_id = mo.id AND d.affiliate_program_id = $1
+      WHERE mo.id = $4 AND mo.status = ANY($5::text[])
+      GROUP BY mo.id, u.first_name, u.email, d.decision, d.decided_at, d.reason
+     HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0`,
+    [program.id, program.program_type, program.helper_id, orderId, [...SUPPLIER_ORDER_STATUSES]]
+  );
+  if (!rows.length) return null;
+  const order = serializeSupplierOrder(rows[0]);
+  order.shipping_address = rows[0].shipping_address || null;
+  order.notes = rows[0].notes || null;
+  const { rows: lines } = await pool.query(
+    `SELECT oi.id, oi.product_id, mp.name AS product_name, oi.quantity,
+            oi.unit_price_cents, oi.total_price_cents
+       FROM marketplace_order_items oi
+       JOIN marketplace_orders mo ON mo.id = oi.order_id
+       JOIN marketplace_products mp ON oi.product_id = mp.id
+       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+      WHERE oi.order_id = $4 AND ${attributable}
+      ORDER BY oi.id ASC`,
+    [program.id, program.program_type, program.helper_id, orderId]
+  );
+  const { rows: commissions } = await pool.query(
+    `SELECT ac.*, mp.name AS product_name
+       FROM affiliate_commissions ac
+       JOIN marketplace_products mp ON ac.product_id = mp.id
+      WHERE ac.order_id = $2 AND ac.affiliate_program_id = $1
+      ORDER BY ac.created_at ASC`,
+    [program.id, orderId]
+  );
+  const { rows: escalations } = await pool.query(
+    `SELECT e.*, u.first_name AS raised_by_first_name
+       FROM affiliate_supplier_order_escalations e
+       LEFT JOIN users u ON u.id = e.raised_by
+      WHERE e.order_id = $2 AND e.affiliate_program_id = $1
+      ORDER BY e.created_at DESC
+      LIMIT 20`,
+    [program.id, orderId]
+  );
+  return {
+    order,
+    lines: lines.map((line) => ({
+      id: String(line.id),
+      product_id: line.product_id,
+      product_name: line.product_name,
+      quantity: Number(line.quantity || 0),
+      unit_price_cents: Number(line.unit_price_cents || 0),
+      total_price_cents: Number(line.total_price_cents || 0),
+    })),
+    commissions: commissions.map((c) => ({
+      id: String(c.id),
+      product_id: c.product_id,
+      product_name: c.product_name,
+      commission_cents: Number(c.commission_cents || 0),
+      commission_rate: c.commission_rate,
+      status: c.status,
+    })),
+    decision: order.decision,
+    escalations: escalations.map((e) => ({
+      id: String(e.id),
+      reason: e.reason,
+      description: e.description,
+      status: e.status,
+      raised_by_first_name: e.raised_by_first_name || null,
+      created_at: e.created_at,
+      decided_at: e.decided_at || null,
+      decision_note: e.decision_note || null,
+    })),
+  };
+}
+
+module.exports = {
+  SUPPLIER_ORDER_STATUSES,
+  listSupplierOrders,
+  getSupplierOrderDetail,
+  serializeSupplierOrder,
+};

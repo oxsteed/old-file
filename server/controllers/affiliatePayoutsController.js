@@ -31,6 +31,11 @@ const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
 const { ADJUSTMENT_KINDS, listEarningsAdjustments } = require('../services/affiliateEarningsHistory');
 const { csvRow } = require('../utils/csv');
+const {
+  SUPPLIER_ORDER_STATUSES,
+  listSupplierOrders: listSupplierOrdersFromDb,
+  getSupplierOrderDetail: getSupplierOrderDetailFromDb,
+} = require('../services/affiliateSupplierOrders');
 
 async function getAffiliateProgram(req, res) {
   try {
@@ -1120,6 +1125,56 @@ async function loadOwnedPayout(payoutId, programId, userId) {
   return payout || null;
 }
 
+// Group 15 Slice 6e checkpoint 1 (771, 773; D-833, D-835): supplier
+// order inbox + order detail. The inbox is derived on read from the
+// commission-batch attribution rule (service), never from a stored
+// supplier column — marketplace_orders has none. A stranger gets the
+// same 404 as a missing order, never another program's rows.
+async function listSupplierOrders(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, limit = 50, offset = 0 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    const parsedOffset = Math.max(parseInt(offset, 10) || 0, 0);
+    if (status && !SUPPLIER_ORDER_STATUSES.has(status)) {
+      return sendValidationError(res, { status: 'Unknown status' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows, total } = await listSupplierOrdersFromDb(pool, program, {
+      status: status || null,
+      limit: parsedLimit,
+      offset: parsedOffset,
+    });
+    res.json({
+      success: true,
+      data: rows,
+      pagination: { limit: parsedLimit, offset: parsedOffset, total },
+    });
+  } catch (error) {
+    logger.error('Error listing supplier orders', { error });
+    sendError(res, 500, 'Failed to list supplier orders');
+  }
+}
+
+async function getSupplierOrderDetail(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const detail = await getSupplierOrderDetailFromDb(pool, program, orderId);
+    if (!detail) return sendError(res, 404, 'Order not found');
+    res.json({ success: true, data: detail });
+  } catch (error) {
+    logger.error('Error fetching supplier order', { error });
+    sendError(res, 500, 'Failed to fetch supplier order');
+  }
+}
+
 async function createStatementDispute(req, res) {
   try {
     const userId = req.user?.id;
@@ -2053,6 +2108,8 @@ module.exports = {
   listAdminStatementDisputes,
   decideStatementDispute,
   exportApprovedEarnings,
+  listSupplierOrders,
+  getSupplierOrderDetail,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

@@ -222,6 +222,16 @@ export default function AffiliateDashboardPage() {
   const [statementDetail, setStatementDetail] = useState(null);
   const [statementDetailLoading, setStatementDetailLoading] = useState(false);
 
+  // Slice 6e (D-833/D-835): supplier order inbox for the selected
+  // program. Orders attributable to the program via the commission
+  // rule, with the program's own lines only.
+  const [supplierOrders, setSupplierOrders] = useState([]);
+  const [supplierOrdersLoading, setSupplierOrdersLoading] = useState(false);
+  const [supplierOrdersStatus, setSupplierOrdersStatus] = useState('');
+  const [expandedSupplierOrderId, setExpandedSupplierOrderId] = useState(null);
+  const [supplierOrderDetail, setSupplierOrderDetail] = useState(null);
+  const [supplierOrderDetailLoading, setSupplierOrderDetailLoading] = useState(false);
+
   // Slice 6d (D-830): earnings adjustment history for the selected program.
   // Read-only union over stored records (refund voids, payout failures,
   // attribution reversals, decided correction requests); no new writes.
@@ -396,7 +406,41 @@ export default function AffiliateDashboardPage() {
     }
   }, [expandedStatementId]);
 
-  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus]);
+  // Slice 6e (D-833/D-835): supplier orders ride the same selection
+  // change as the statements. A failed load clears to empty rather
+  // than showing stale rows from another program.
+  const loadSupplierOrders = useCallback(async (programId, status = '') => {
+    if (!programId) return;
+    setSupplierOrdersLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/supplier-orders`, { params: status ? { status } : {} });
+      setSupplierOrders(r.data.data || []);
+    } catch {
+      setSupplierOrders([]);
+    } finally {
+      setSupplierOrdersLoading(false);
+    }
+  }, []);
+
+  const toggleSupplierOrderDetail = useCallback(async (programId, orderId) => {
+    if (expandedSupplierOrderId === String(orderId)) {
+      setExpandedSupplierOrderId(null);
+      setSupplierOrderDetail(null);
+      return;
+    }
+    setExpandedSupplierOrderId(String(orderId));
+    setSupplierOrderDetailLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/supplier-orders/${orderId}`);
+      setSupplierOrderDetail(r.data.data || null);
+    } catch {
+      setSupplierOrderDetail(null);
+    } finally {
+      setSupplierOrderDetailLoading(false);
+    }
+  }, [expandedSupplierOrderId]);
+
+  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus]);
 
   // Slice 6d (D-830): adjustments ride the selection change like the
   // statements. A failed load clears to empty rather than showing stale
@@ -1602,6 +1646,134 @@ export default function AffiliateDashboardPage() {
                               <Badge text={t(`affiliateDashboard.disputes.statusLabels.${d.status}`)} color={d.status === 'open' ? 'yellow' : d.status === 'resolved' ? 'green' : 'gray'} />
                             </td>
                           </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* ── Supplier orders (Slice 6e, D-833/D-835) ─────────────── */}
+              <Card>
+                <CardHeader icon={IcoPackage} title={t('affiliateDashboard.supplierOrders.title')}
+                  right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.supplierOrders.helper')}</span>}
+                />
+                <div className="flex items-center gap-2 mb-3">
+                  <select
+                    value={supplierOrdersStatus}
+                    onChange={(e) => setSupplierOrdersStatus(e.target.value)}
+                    className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                    aria-label={t('affiliateDashboard.supplierOrders.filterAll')}
+                    data-track="ui.911eb77e84.24"
+                  >
+                    <option value="">{t('affiliateDashboard.supplierOrders.filterAll')}</option>
+                    {['paid', 'processing', 'completed'].map((s) => (
+                      <option key={s} value={s} className="capitalize">{s}</option>
+                    ))}
+                  </select>
+                </div>
+                {supplierOrdersLoading ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : supplierOrders.length === 0 ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.supplierOrders.empty')}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.order')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.date')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.items')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.quantity')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.total')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.status')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.decision')}</th>
+                          <th className="text-left py-2" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {supplierOrders.map((o) => (
+                          <Fragment key={o.id}>
+                            <tr>
+                              <td className="py-2.5 pr-4 font-semibold text-white">#{o.id}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{o.created_at?.slice(0, 10)}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{o.item_count}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{o.total_quantity}</td>
+                              <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(o.program_total_cents)}</td>
+                              <td className="py-2.5 pr-4">
+                                <Badge text={o.status} color={o.status === 'completed' ? 'green' : o.status === 'processing' ? 'blue' : 'yellow'} />
+                                {o.has_open_escalation && (
+                                  <span className="block text-[11px] text-yellow-400 mt-1">{t('affiliateDashboard.supplierOrders.escalated')}</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 pr-4">
+                                {o.decision ? (
+                                  <Badge text={t(`affiliateDashboard.supplierOrders.decision.${o.decision.decision}`)} color={o.decision.decision === 'accepted' ? 'green' : 'red'} />
+                                ) : (
+                                  <span className="text-gray-500">{t('affiliateDashboard.supplierOrders.decision.awaiting')}</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 text-right">
+                                <button onClick={() => toggleSupplierOrderDetail(selectedProgram.id, o.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.25">
+                                  {expandedSupplierOrderId === String(o.id) ? t('affiliateDashboard.supplierOrders.hideDetail') : t('affiliateDashboard.supplierOrders.showDetail')}
+                                </button>
+                              </td>
+                            </tr>
+                            {expandedSupplierOrderId === String(o.id) && (
+                              <tr>
+                                <td colSpan={8} className="py-3">
+                                  {supplierOrderDetailLoading ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : !supplierOrderDetail ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
+                                  ) : (
+                                    <div className="bg-gray-800/60 rounded-xl p-4 space-y-3">
+                                      <p className="text-xs font-semibold text-white">{t('affiliateDashboard.supplierOrders.detailTitle')}</p>
+                                      <div className="overflow-x-auto">
+                                        <table className="w-full text-xs">
+                                          <thead>
+                                            <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.product')}</th>
+                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.quantity')}</th>
+                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.unitPrice')}</th>
+                                              <th className="text-left py-2">{t('affiliateDashboard.supplierOrders.table.lineTotal')}</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody className="divide-y divide-gray-800">
+                                            {supplierOrderDetail.lines.map((line) => (
+                                              <tr key={line.id}>
+                                                <td className="py-2 pr-4 text-gray-300">{line.product_name}</td>
+                                                <td className="py-2 pr-4 text-gray-300">{line.quantity}</td>
+                                                <td className="py-2 pr-4 text-gray-300">{fmt$(line.unit_price_cents)}</td>
+                                                <td className="py-2 font-semibold text-white">{fmt$(line.total_price_cents)}</td>
+                                              </tr>
+                                            ))}
+                                          </tbody>
+                                        </table>
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
+                                        <span>{t('affiliateDashboard.supplierOrders.table.total')}</span>
+                                        <span className="text-right font-semibold text-white">{fmt$(supplierOrderDetail.order.program_total_cents)}</span>
+                                        <span>{t('affiliateDashboard.supplierOrders.age')}</span>
+                                        <span className="text-right">{t('affiliateDashboard.supplierOrders.ageDays', { days: supplierOrderDetail.order.age_days ?? 0 })}</span>
+                                        {supplierOrderDetail.order.shipping_address && (
+                                          <>
+                                            <span>{t('affiliateDashboard.supplierOrders.shippingAddress')}</span>
+                                            <span className="text-right">{[supplierOrderDetail.order.shipping_address.street, supplierOrderDetail.order.shipping_address.city, supplierOrderDetail.order.shipping_address.state, supplierOrderDetail.order.shipping_address.zip].filter(Boolean).join(', ') || '—'}</span>
+                                          </>
+                                        )}
+                                      </div>
+                                      {supplierOrderDetail.commissions.length > 0 && (
+                                        <p className="text-[11px] text-gray-500">
+                                          {t('affiliateDashboard.supplierOrders.commissionNote', { count: supplierOrderDetail.commissions.length, cents: fmt$(supplierOrderDetail.commissions.reduce((sum, c) => sum + (c.commission_cents || 0), 0)) })}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
                         ))}
                       </tbody>
                     </table>

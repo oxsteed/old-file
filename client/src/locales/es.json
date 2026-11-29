@@ -25769,6 +25769,37 @@
         "declined": "Rechazada"
       }
     },
+    "supplierOrders": {
+      "title": "Pedidos de proveedor",
+      "helper": "Pedidos realizados de los productos de este programa, del más reciente al más antiguo.",
+      "empty": "Aún no hay pedidos para este programa.",
+      "filterAll": "Todos los estados",
+      "detailTitle": "Detalle del pedido",
+      "showDetail": "Ver detalle",
+      "hideDetail": "Ocultar detalle",
+      "escalated": "Escalado a soporte",
+      "age": "Antigüedad del pedido",
+      "ageDays": "{days} días",
+      "shippingAddress": "Dirección de envío",
+      "commissionNote": "{count} comisión(es) en este pedido, {cents} en total.",
+      "table": {
+        "order": "Pedido",
+        "date": "Fecha",
+        "items": "Artículos",
+        "quantity": "Cant.",
+        "total": "Total",
+        "status": "Estado",
+        "decision": "Decisión",
+        "product": "Producto",
+        "unitPrice": "Precio unitario",
+        "lineTotal": "Total de línea"
+      },
+      "decision": {
+        "awaiting": "Esperando decisión",
+        "accepted": "Aceptado",
+        "declined": "Rechazado"
+      }
+    },
     "export": {
       "button": "Exportar ganancias aprobadas (CSV)",
       "error": "La exportación falló. Inténtalo de nuevo."
