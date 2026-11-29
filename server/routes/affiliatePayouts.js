@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { requireAdmin, requirePermission, requireSuperAdminOrPermission } = require('../middleware/adminAuth');
-const { strictLimiter } = require('../middleware/rateLimiter');
+const { strictLimiter, authLimiter } = require('../middleware/rateLimiter');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireFeatureEnabled } = require('../middleware/featureFlags');
 const { requireHelperCapability } = require('../middleware/requireAccess');
@@ -111,6 +111,17 @@ router.get('/', requireAuth, requireHelperCapability, affiliatePayoutsController
 router.get('/:programId', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateProgram);
 router.post('/:programId/terms', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.acceptTerms);
 router.post('/:programId/affiliate-id', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setAffiliateId);
+
+// ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
+// The public preview sits before /:programId so "referral-links" can
+// never be captured as a program id.
+router.get('/referral-links/preview', authLimiter, affiliatePayoutsController.previewReferralLinkPublic);
+router.get('/:programId/referral-links', requireAuth, requireHelperCapability, affiliatePayoutsController.listReferralLinks);
+router.post('/:programId/referral-links', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createReferralLink);
+router.patch('/:programId/referral-links/:linkId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.renameReferralLink);
+router.post('/:programId/referral-links/:linkId/archive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.archiveReferralLink);
+router.post('/:programId/referral-links/:linkId/restore', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.restoreReferralLink);
+router.get('/:programId/referral-links/:linkId/preview', requireAuth, requireHelperCapability, affiliatePayoutsController.previewReferralLink);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

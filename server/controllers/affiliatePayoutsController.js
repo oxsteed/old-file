@@ -15,6 +15,15 @@ const {
   attachReadiness,
   evaluateEligibility,
 } = require('../services/affiliateProgramReadiness');
+const {
+  generateReferralLinkCode,
+  isValidReferralLinkCode,
+  isValidReferralLinkLabel,
+  buildReferralLinkUrl,
+  serializeReferralLink,
+  resolveReferralLink,
+  countLinkAttributions,
+} = require('../services/affiliateReferralLinks');
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
 
@@ -233,6 +242,274 @@ async function setAffiliateId(req, res) {
   } catch (error) {
     logger.error('Error setting affiliate program ID', { error });
     sendError(res, 500, 'Failed to set affiliate ID');
+  }
+}
+
+// ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
+// Managed per-program links: one row per link, labelled by campaign
+// (757), archived rather than deleted (759). The legacy derived
+// /marketplace?ref= URL on the dashboard stays untouched; managed links
+// are the ones that attribute, via /join?ref=<owner code>&aff=<code>.
+async function loadOwnedProgram(programId, userId) {
+  const { rows } = await pool.query(
+    'SELECT * FROM affiliate_programs WHERE id = $1 AND helper_id = $2',
+    [programId, userId]
+  );
+  return rows[0] || null;
+}
+
+async function loadOwnedLink(linkId, programId, userId) {
+  const program = await loadOwnedProgram(programId, userId);
+  if (!program) return { program: null, link: null };
+  const { rows } = await pool.query(
+    `SELECT * FROM affiliate_referral_links
+      WHERE id = $1 AND affiliate_program_id = $2`,
+    [linkId, programId]
+  );
+  return { program, link: rows[0] || null };
+}
+
+async function ownerReferralCode(userId) {
+  const { rows } = await pool.query(
+    'SELECT referral_code FROM users WHERE id = $1',
+    [userId]
+  );
+  return rows[0]?.referral_code || null;
+}
+
+async function listReferralLinks(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const includeArchived = req.query?.includeArchived === '1' || req.query?.includeArchived === 'true';
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows } = await pool.query(
+      `SELECT * FROM affiliate_referral_links
+        WHERE affiliate_program_id = $1
+          AND ($2 OR status = 'active')
+        ORDER BY created_at DESC`,
+      [programId, includeArchived]
+    );
+    const referralCode = await ownerReferralCode(userId);
+    res.json({
+      success: true,
+      data: rows.map((row) => serializeReferralLink(row, { referralCode })),
+    });
+  } catch (error) {
+    logger.error('Error listing affiliate referral links', { error });
+    sendError(res, 500, 'Failed to list referral links');
+  }
+}
+
+async function createReferralLink(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { label } = req.body || {};
+    if (!isValidReferralLinkLabel(label)) {
+      return sendValidationError(res, { label: 'A campaign label of 1-80 characters is required' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const trimmedLabel = label.trim();
+    const existing = await pool.query(
+      `SELECT id FROM affiliate_referral_links
+        WHERE affiliate_program_id = $1 AND label = $2`,
+      [programId, trimmedLabel]
+    );
+    if (existing.rows.length) {
+      return sendError(res, 409, 'A referral link with this label already exists for this program');
+    }
+    // Retry on the (vanishingly unlikely) code collision; the UNIQUE
+    // constraint is the backstop.
+    let inserted = null;
+    for (let attempt = 0; attempt < 5 && !inserted; attempt += 1) {
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO affiliate_referral_links
+               (affiliate_program_id, owner_id, code, label, status)
+             VALUES ($1, $2, $3, $4, 'active')
+             RETURNING *`,
+          [programId, userId, generateReferralLinkCode(), trimmedLabel]
+        );
+        inserted = rows[0];
+      } catch (err) {
+        if (err?.code !== '23505' || attempt === 4) throw err;
+      }
+    }
+    const referralCode = await ownerReferralCode(userId);
+    res.status(201).json({
+      success: true,
+      data: serializeReferralLink(inserted, { referralCode }),
+    });
+  } catch (error) {
+    logger.error('Error creating affiliate referral link', { error });
+    sendError(res, 500, 'Failed to create referral link');
+  }
+}
+
+async function renameReferralLink(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, linkId } = req.params;
+    const { label } = req.body || {};
+    if (!isValidReferralLinkLabel(label)) {
+      return sendValidationError(res, { label: 'A campaign label of 1-80 characters is required' });
+    }
+    const { program, link } = await loadOwnedLink(linkId, programId, userId);
+    if (!program || !link) return sendError(res, 404, 'Referral link not found');
+    const trimmedLabel = label.trim();
+    const clash = await pool.query(
+      `SELECT id FROM affiliate_referral_links
+        WHERE affiliate_program_id = $1 AND label = $2 AND id <> $3`,
+      [programId, trimmedLabel, linkId]
+    );
+    if (clash.rows.length) {
+      return sendError(res, 409, 'A referral link with this label already exists for this program');
+    }
+    const { rows } = await pool.query(
+      `UPDATE affiliate_referral_links
+          SET label = $1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2 RETURNING *`,
+      [trimmedLabel, linkId]
+    );
+    const referralCode = await ownerReferralCode(userId);
+    res.json({ success: true, data: serializeReferralLink(rows[0], { referralCode }) });
+  } catch (error) {
+    logger.error('Error renaming affiliate referral link', { error });
+    sendError(res, 500, 'Failed to rename referral link');
+  }
+}
+
+async function archiveReferralLink(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, linkId } = req.params;
+    const { program, link } = await loadOwnedLink(linkId, programId, userId);
+    if (!program || !link) return sendError(res, 404, 'Referral link not found');
+    if (link.status === 'archived') {
+      const referralCode = await ownerReferralCode(userId);
+      return res.json({ success: true, data: serializeReferralLink(link, { referralCode }) });
+    }
+    const { rows } = await pool.query(
+      `UPDATE affiliate_referral_links
+          SET status = 'archived', archived_at = NOW(), updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 RETURNING *`,
+      [linkId]
+    );
+    const referralCode = await ownerReferralCode(userId);
+    res.json({ success: true, data: serializeReferralLink(rows[0], { referralCode }) });
+  } catch (error) {
+    logger.error('Error archiving affiliate referral link', { error });
+    sendError(res, 500, 'Failed to archive referral link');
+  }
+}
+
+async function restoreReferralLink(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, linkId } = req.params;
+    const { program, link } = await loadOwnedLink(linkId, programId, userId);
+    if (!program || !link) return sendError(res, 404, 'Referral link not found');
+    if (link.status === 'active') {
+      const referralCode = await ownerReferralCode(userId);
+      return res.json({ success: true, data: serializeReferralLink(link, { referralCode }) });
+    }
+    const { rows } = await pool.query(
+      `UPDATE affiliate_referral_links
+          SET status = 'active', archived_at = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 RETURNING *`,
+      [linkId]
+    );
+    const referralCode = await ownerReferralCode(userId);
+    res.json({ success: true, data: serializeReferralLink(rows[0], { referralCode }) });
+  } catch (error) {
+    logger.error('Error restoring affiliate referral link', { error });
+    sendError(res, 500, 'Failed to restore referral link');
+  }
+}
+
+// Owner attribution preview (758): what this link attributes, right now.
+// Display-only: the counts come from stored attribution rows, and the
+// payable state is the live provisioning derivation (D-814), so the
+// preview can never promise a commission the payout path would refuse.
+async function previewReferralLink(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, linkId } = req.params;
+    const { program, link } = await loadOwnedLink(linkId, programId, userId);
+    if (!program || !link) return sendError(res, 404, 'Referral link not found');
+    const facts = await getCallerFacts(pool, userId);
+    const withReadiness = attachReadiness(program, facts);
+    const referralCode = await ownerReferralCode(userId);
+    const counts = await countLinkAttributions(pool, link.id);
+    const { rows: [referrer] } = await pool.query(
+      'SELECT first_name FROM users WHERE id = $1',
+      [userId]
+    );
+    res.json({
+      success: true,
+      data: {
+        link: serializeReferralLink(link, { referralCode }),
+        program: {
+          id: program.id,
+          programType: program.program_type,
+          commissionRate: program.commission_rate,
+          status: program.status,
+          termsReceipt: withReadiness.termsReceipt,
+          provisioningStatus: withReadiness.provisioning.status,
+        },
+        referrerFirstName: referrer?.first_name || null,
+        // A link attributes only while it is active, its program is
+        // active, and the program is provisioned; otherwise the preview
+        // says so instead of promising attribution.
+        attributes: link.status === 'active'
+          && program.status === 'active'
+          && withReadiness.provisioning.status === 'ready',
+        attributions: counts,
+      },
+    });
+  } catch (error) {
+    logger.error('Error previewing affiliate referral link', { error });
+    sendError(res, 500, 'Failed to preview referral link');
+  }
+}
+
+// Public attribution preview (758/760): what a visitor arriving through
+// a referral link sees on the join page. Minimal fields only — referrer
+// first name, program type, commission rate, terms version — and an
+// unknown or archived code answers the same 404 as a missing one, so
+// codes cannot be probed for ownership or existence.
+async function previewReferralLinkPublic(req, res) {
+  try {
+    const code = typeof req.query?.code === 'string' ? req.query.code : '';
+    if (!isValidReferralLinkCode(code)) return sendError(res, 404, 'Referral link not found');
+    const link = await resolveReferralLink(pool, { code });
+    if (!link) return sendError(res, 404, 'Referral link not found');
+    const { rows: [referrer] } = await pool.query(
+      'SELECT first_name, referral_code FROM users WHERE id = $1',
+      [link.helper_id]
+    );
+    res.json({
+      success: true,
+      data: {
+        referrerFirstName: referrer?.first_name || null,
+        programType: link.program_type,
+        commissionRate: link.commission_rate,
+        termsVersion: link.terms_version || null,
+        url: buildReferralLinkUrl({ referralCode: referrer?.referral_code || '', linkCode: link.code }),
+      },
+    });
+  } catch (error) {
+    logger.error('Error previewing public affiliate referral link', { error });
+    sendError(res, 500, 'Failed to preview referral link');
   }
 }
 
@@ -942,6 +1219,13 @@ module.exports = {
   getEligibility,
   acceptTerms,
   setAffiliateId,
+  listReferralLinks,
+  createReferralLink,
+  renameReferralLink,
+  archiveReferralLink,
+  restoreReferralLink,
+  previewReferralLink,
+  previewReferralLinkPublic,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,
