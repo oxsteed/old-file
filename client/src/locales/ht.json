@@ -19423,7 +19423,18 @@
       "fulfilledLine": "Prepare {fulfilled} sou {quantity}",
       "fulfillmentNone": "Anyen poko prepare.",
       "fulfillmentPartial": "Prepare an pati ({fulfilled} sou {total}).",
-      "fulfillmentFull": "Prepare nèt."
+      "fulfillmentFull": "Prepare nèt.",
+      "delayReasonLabels": {
+        "awaiting_stock": "Ap tann stok",
+        "carrier_delay": "Reta konpayi livrezon an",
+        "supplier_delay": "Reta founisè a",
+        "other": "Lòt"
+      },
+      "delayTitle": "Livrezon an reta",
+      "confirmDelivery": "Konfime livrezon",
+      "confirmDeliveryFailed": "Pa t kapab konfime livrezon an. Tanpri eseye ankò.",
+      "confirmDeliveryConflict": "Livrezon an ka konfime sèlman lè kòmand lan fin voye.",
+      "deliveredOn": "Livre {date}"
     }
   },
   "dashboards": {
@@ -25821,6 +25832,20 @@
       "fulfillmentNone": "Anyen poko prepare.",
       "fulfillmentPartial": "Prepare an pati ({fulfilled} sou {total}).",
       "fulfillmentFull": "Prepare nèt.",
+      "delayReasonLabels": {
+        "awaiting_stock": "Ap tann stok",
+        "carrier_delay": "Reta konpayi livrezon an",
+        "supplier_delay": "Reta founisè a",
+        "other": "Lòt"
+      },
+      "delayOpen": "An reta",
+      "delayResolve": "Make kòm rezoud",
+      "delayRaise": "Make yon reta",
+      "delayReasonLabel": "Poukisa li an reta?",
+      "delayMessageLabel": "Kisa k ap pase?",
+      "delayMessagePlaceholder": "Di achtè a kisa ki an reta ak kilè pou l atann li.",
+      "delayFailed": "Pa t kapab anrejistre reta a. Tanpri eseye ankò.",
+      "delayConflict": "Gen yon reta ki deja louvri pou kòmand sa a, oswa li te deja rezoud.",
       "escalate": "Voye bay sipò",
       "escalationReasonLabel": "Poukisa kòmand sa a bloke?",
       "escalationDescriptionLabel": "Kisa ki pa mache?",

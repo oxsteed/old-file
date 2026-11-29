@@ -253,6 +253,12 @@ export default function AffiliateDashboardPage() {
   const [fulfilling, setFulfilling] = useState(false);
   const [fulfillError, setFulfillError] = useState('');
 
+  // Slice 6f (D-841): flag a delay on the expanded order. Draft keyed
+  // by order id, mirroring the escalation form.
+  const [delayDraft, setDelayDraft] = useState({});
+  const [delaying, setDelaying] = useState(false);
+  const [delayError, setDelayError] = useState('');
+
   // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
   // keyed by order id, mirroring the decline form.
   const [escalateOpenId, setEscalateOpenId] = useState(null);
@@ -546,6 +552,46 @@ export default function AffiliateDashboardPage() {
       setFulfilling(false);
     }
   }, [fulfillDraft, supplierOrderDetail, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
+
+  // Slice 6f (D-841): flag a delay / resolve the open delay for the
+  // expanded order. The detail and the list are reloaded after each so
+  // the open-delay state updates.
+  const raiseSupplierOrderDelay = useCallback(async (programId, orderId) => {
+    const draft = delayDraft[orderId] || {};
+    setDelaying(true);
+    setDelayError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-orders/${orderId}/delays`, {
+        reason: draft.reason || 'other',
+        message: (draft.message || '').trim(),
+      });
+      setDelayDraft((d) => ({ ...d, [orderId]: {} }));
+      await loadSupplierOrderDetail(programId, orderId);
+      await loadSupplierOrders(programId, supplierOrdersStatus);
+    } catch (e) {
+      setDelayError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierOrders.delayConflict')
+        : t('affiliateDashboard.supplierOrders.delayFailed'));
+    } finally {
+      setDelaying(false);
+    }
+  }, [delayDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
+
+  const resolveSupplierOrderDelay = useCallback(async (programId, orderId, delayId) => {
+    setDelaying(true);
+    setDelayError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-orders/${orderId}/delays/${delayId}/resolve`, {});
+      await loadSupplierOrderDetail(programId, orderId);
+      await loadSupplierOrders(programId, supplierOrdersStatus);
+    } catch (e) {
+      setDelayError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierOrders.delayConflict')
+        : t('affiliateDashboard.supplierOrders.delayFailed'));
+    } finally {
+      setDelaying(false);
+    }
+  }, [loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
   // Slice 6e (D-837): raise an escalation for the expanded order. The
   // detail and the list are reloaded after the raise so the open
@@ -2015,6 +2061,54 @@ export default function AffiliateDashboardPage() {
                                             : t('affiliateDashboard.supplierOrders.noTracking')}
                                         </p>
                                       ) : null}
+                                      {/* ── Delay (Slice 6f, D-841) ── */}
+                                      {supplierOrderDetail.decision?.decision === 'accepted' && (() => {
+                                        const openDelay = (supplierOrderDetail.delays || []).find((d) => d.status === 'open');
+                                        if (openDelay) {
+                                          return (
+                                            <div className="text-xs text-gray-300 space-y-1">
+                                              <p><span className="font-semibold text-yellow-400">{t('affiliateDashboard.supplierOrders.delayOpen')}</span>: {t(`affiliateDashboard.supplierOrders.delayReasonLabels.${openDelay.reason}`)}</p>
+                                              <p className="text-gray-500">{openDelay.message}</p>
+                                              <button onClick={() => resolveSupplierOrderDelay(selectedProgram.id, supplierOrderDetail.order.id, openDelay.id)} disabled={delaying} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.37">
+                                                {t('affiliateDashboard.supplierOrders.delayResolve')}
+                                              </button>
+                                              {delayError && (
+                                                <p className="text-xs text-red-400">{delayError}</p>
+                                              )}
+                                            </div>
+                                          );
+                                        }
+                                        return (
+                                          <div className="space-y-2">
+                                            {delayError && (
+                                              <p className="text-xs text-red-400">{delayError}</p>
+                                            )}
+                                            <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.delayReasonLabel')}</label>
+                                            <select
+                                              value={(delayDraft[supplierOrderDetail.order.id] || {}).reason || 'other'}
+                                              onChange={(e) => setDelayDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: { ...(d[supplierOrderDetail.order.id] || {}), reason: e.target.value } }))}
+                                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                            >
+                                              {['awaiting_stock', 'carrier_delay', 'supplier_delay', 'other'].map((reason) => (
+                                                <option key={reason} value={reason}>{t(`affiliateDashboard.supplierOrders.delayReasonLabels.${reason}`)}</option>
+                                              ))}
+                                            </select>
+                                            <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.delayMessageLabel')}</label>
+                                            <input
+                                              value={(delayDraft[supplierOrderDetail.order.id] || {}).message || ''}
+                                              onChange={(e) => setDelayDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: { ...(d[supplierOrderDetail.order.id] || {}), message: e.target.value } }))}
+                                              placeholder={t('affiliateDashboard.supplierOrders.delayMessagePlaceholder')}
+                                              maxLength={1000}
+                                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                            />
+                                            <div className="flex gap-3">
+                                              <button onClick={() => raiseSupplierOrderDelay(selectedProgram.id, supplierOrderDetail.order.id)} disabled={delaying || !((delayDraft[supplierOrderDetail.order.id] || {}).message || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.36">
+                                                {t('affiliateDashboard.supplierOrders.delayRaise')}
+                                              </button>
+                                            </div>
+                                          </div>
+                                        );
+                                      })()}
                                       {/* ── Fulfillment (Slice 6e, D-836) ── */}
                                       <p className="text-[11px] text-gray-500">
                                         {t('affiliateDashboard.supplierOrders.noDeadline')}

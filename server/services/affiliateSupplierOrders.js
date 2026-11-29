@@ -98,6 +98,9 @@ function serializeSupplierOrder(row) {
       ? { decision: row.decision, decided_at: row.decided_at, reason: row.reason || null }
       : null,
     has_open_escalation: row.has_open_escalation === true,
+    // Delay notice (779, D-841): an open supplier-flagged delay on
+    // this order for this program, if any.
+    has_open_delay: row.has_open_delay === true,
     // Shipment (776, D-838): the stored shipment state, never an
     // invented carrier event. shipped_at/tracking_number are the
     // migration-134 columns the admin mark-shipped leg already writes;
@@ -139,7 +142,13 @@ async function listSupplierOrders(pool, program, { status, limit = 50, offset = 
           WHERE e.order_id = mo.id
             AND e.affiliate_program_id = $1
             AND e.status = 'open'
-       ) AS has_open_escalation
+       ) AS has_open_escalation,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_delays dly
+          WHERE dly.order_id = mo.id
+            AND dly.affiliate_program_id = $1
+            AND dly.status = 'open'
+       ) AS has_open_delay
        FROM marketplace_orders mo
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
@@ -190,7 +199,13 @@ async function getSupplierOrderDetail(pool, program, orderId) {
           WHERE e.order_id = mo.id
             AND e.affiliate_program_id = $1
             AND e.status = 'open'
-       ) AS has_open_escalation
+       ) AS has_open_escalation,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_delays dly
+          WHERE dly.order_id = mo.id
+            AND dly.affiliate_program_id = $1
+            AND dly.status = 'open'
+       ) AS has_open_delay
        FROM marketplace_orders mo
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
@@ -235,6 +250,15 @@ async function getSupplierOrderDetail(pool, program, orderId) {
       LIMIT 20`,
     [program.id, orderId]
   );
+  const { rows: delays } = await pool.query(
+    `SELECT dly.*, u.first_name AS raised_by_first_name
+       FROM affiliate_supplier_order_delays dly
+       LEFT JOIN users u ON u.id = dly.raised_by
+      WHERE dly.order_id = $2 AND dly.affiliate_program_id = $1
+      ORDER BY dly.created_at DESC
+      LIMIT 20`,
+    [program.id, orderId]
+  );
   return {
     order,
     lines: lines.map((line) => ({
@@ -267,6 +291,7 @@ async function getSupplierOrderDetail(pool, program, orderId) {
       decided_at: e.decided_at || null,
       decision_note: e.decision_note || null,
     })),
+    delays: delays.map((d) => serializeDelay(d)),
   };
 }
 
@@ -440,6 +465,10 @@ async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumbe
       err.statusCode = 409;
       throw err;
     }
+    // Delay notice (779, D-841): shipping closes the episode — an open
+    // delay on this order for this program resolves in the same
+    // transaction, so the delay can never outlive the shipment.
+    await resolveOpenOrderDelays(client, { orderId, programId: program.id, resolution: 'resolved_by_shipment', userId });
     await client.query(
       `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
        VALUES ($1, 'shipped', $2, $3)`,
@@ -587,6 +616,179 @@ async function fulfillSupplierOrderLines({ pool, program, orderId, userId, lines
   }
 }
 
+// Delay notice (779, D-841): a delay is a supplier-flagged state —
+// D-836 established there is no deadline or expected window for
+// marketplace orders anywhere, so nothing here computes an overdue.
+// The delay row is the record (the D-825 one-open rule: one open delay
+// per order+program); the buyer is notified after the row commits, and
+// resolving closes the episode, so a still-stuck order can be flagged
+// again after a human looked at it. Shipping and delivery confirmation
+// resolve open delays in-transaction (resolved_by_shipment /
+// resolved_by_delivery); the delay never touches the order row.
+const DELAY_REASONS = new Set(['awaiting_stock', 'carrier_delay', 'supplier_delay', 'other']);
+
+function serializeDelay(row) {
+  return {
+    id: String(row.id),
+    affiliate_program_id: String(row.affiliate_program_id),
+    order_id: String(row.order_id),
+    reason: row.reason,
+    message: row.message,
+    status: row.status,
+    raised_by: row.raised_by,
+    raised_by_first_name: row.raised_by_first_name || null,
+    created_at: row.created_at,
+    resolved_by: row.resolved_by || null,
+    resolved_at: row.resolved_at || null,
+    resolution: row.resolution || null,
+    resolution_note: row.resolution_note || null,
+  };
+}
+
+// Runs inside the caller's transaction on an already-connected client.
+// programId null resolves delays from every program on the order (the
+// delivery-confirmation leg); a program id scopes it to that program
+// (the ship leg). Returns the resolved rows.
+async function resolveOpenOrderDelays(client, { orderId, programId, resolution, userId }) {
+  const params = [orderId, resolution, userId || null];
+  let programClause = '';
+  if (programId != null) {
+    params.push(programId);
+    programClause = ` AND affiliate_program_id = $${params.length}`;
+  }
+  const { rows } = await client.query(
+    `UPDATE affiliate_supplier_order_delays
+        SET status = 'resolved', resolved_by = $3, resolved_at = CURRENT_TIMESTAMP,
+            resolution = $2, updated_at = CURRENT_TIMESTAMP
+      WHERE order_id = $1 AND status = 'open'${programClause}
+      RETURNING *`,
+    params
+  );
+  return rows;
+}
+
+async function raiseSupplierOrderDelay({ pool, program, orderId, userId, reason, message }) {
+  if (!DELAY_REASONS.has(reason)) {
+    const err = new Error('A delay reason is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanMessage = typeof message === 'string' ? message.trim() : '';
+  if (cleanMessage.length < 1 || cleanMessage.length > 1000) {
+    const err = new Error('A delay message of 1 to 1000 characters is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  // Attribution + accepted decision first, the same gates as ship and
+  // fulfill: an order that is not the program's, or is cancelled /
+  // refunded, is a 404; an undecided or declined order is a 409.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before flagging a delay');
+    err.statusCode = 409;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [order] } = await client.query(
+      `SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE`,
+      [orderId]
+    );
+    if (!order) {
+      const err = new Error('Order not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const { rows: [open] } = await client.query(
+      `SELECT id FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'
+        FOR UPDATE`,
+      [orderId, program.id]
+    );
+    if (open) {
+      const err = new Error('A delay is already open for this order');
+      err.statusCode = 409;
+      throw err;
+    }
+    const { rows: [delay] } = await client.query(
+      `INSERT INTO affiliate_supplier_order_delays
+         (affiliate_program_id, order_id, raised_by, reason, message)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [program.id, orderId, userId, reason, cleanMessage]
+    );
+    await client.query('COMMIT');
+    return { delay: serializeDelay(delay), buyerId: detail.order.customer_id };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function resolveSupplierOrderDelay({ pool, program, orderId, delayId, userId, note }) {
+  const cleanNote = typeof note === 'string' ? note.trim() : '';
+  if (cleanNote.length > 500) {
+    const err = new Error('A resolution note is at most 500 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before resolving its delay');
+    err.statusCode = 409;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [delay] } = await client.query(
+      `SELECT * FROM affiliate_supplier_order_delays
+        WHERE id = $1 AND order_id = $2 AND affiliate_program_id = $3
+        FOR UPDATE`,
+      [delayId, orderId, program.id]
+    );
+    if (!delay) {
+      const err = new Error('Delay not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (delay.status !== 'open') {
+      const err = new Error('This delay is already resolved');
+      err.statusCode = 409;
+      throw err;
+    }
+    const { rows: [resolved] } = await client.query(
+      `UPDATE affiliate_supplier_order_delays
+          SET status = 'resolved', resolved_by = $1, resolved_at = CURRENT_TIMESTAMP,
+              resolution = 'resolved_by_supplier', resolution_note = $2,
+              updated_at = CURRENT_TIMESTAMP
+        WHERE id = $3
+        RETURNING *`,
+      [userId, cleanNote || null, delayId]
+    );
+    await client.query('COMMIT');
+    return { delay: serializeDelay(resolved) };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Supplier contact escalation (775, D-837): the escalation row is the
 // record (the delivery-delay pattern's open-issue leg: one open
 // escalation per order+program, the D-825 one-open rule). Resolving
@@ -715,6 +917,11 @@ module.exports = {
   decideSupplierOrder,
   shipSupplierOrder,
   fulfillSupplierOrderLines,
+  DELAY_REASONS,
+  raiseSupplierOrderDelay,
+  resolveSupplierOrderDelay,
+  resolveOpenOrderDelays,
+  serializeDelay,
   raiseSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,

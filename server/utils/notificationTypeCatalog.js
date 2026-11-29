@@ -235,6 +235,9 @@ const NOTIFICATION_TYPES = [
   // Slice 6f (D-838): the buyer hears when the supplier ships their
   // marketplace order, with the tracking number when one was provided.
   { type: 'supplier_order_shipped', group: 'orders' },
+  // Slice 6f (D-841): the buyer hears when the supplier flags a delay
+  // on their marketplace order.
+  { type: 'supplier_order_delayed', group: 'orders' },
   { type: 'delivery:delivery_approaching', group: 'orders' },
   { type: 'driver_document_renewal', group: 'orders' },
   // Group 9 partials Wave 2 Batch L (451, G9-A8): the driver hears when

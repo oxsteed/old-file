@@ -39,10 +39,13 @@ const {
   getSupplierOrderDetail,
   shipSupplierOrder,
   fulfillSupplierOrderLines,
+  raiseSupplierOrderDelay,
+  resolveSupplierOrderDelay,
   acceptSupplierOrder,
   declineSupplierOrder,
 } = require('../controllers/affiliatePayoutsController');
 const { getMarketplaceOrder } = require('../controllers/cartCheckoutController');
+const { confirmDelivery } = require('../controllers/ordersController');
 
 test('affiliate supplier fulfillment DB suite requires explicit synthetic disposable database opt-in', () => {
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
@@ -74,6 +77,13 @@ dbDescribe('supplier shipment against the real database', () => {
   let fulfillUndecidedOrderId;
   let fulfillUndecidedLineId;
   let fulfillOtherLineId;
+  // Slice 6f checkpoint 3 (779/780, D-841/D-842): delay + delivery
+  // confirmation fixtures. The delay order is paid + accepted; the
+  // undecided order has no decision. shipOrderId (shipped in the CP1
+  // tests, status processing) is the confirm-delivery order.
+  let delayOrderId;
+  let delayUndecidedOrderId;
+  let delayUndecidedLineId;
 
   function makeRes() {
     const res = {
@@ -91,6 +101,20 @@ dbDescribe('supplier shipment against the real database', () => {
   function call(fn, req) {
     const res = makeRes();
     return fn(req, res).then(() => res);
+  }
+
+  // ordersController handlers take (req, res, next) and forward errors
+  // with next(err); capture the AppError on the response like the
+  // route's error middleware would.
+  function callWithNext(fn, req) {
+    const res = makeRes();
+    const next = (err) => {
+      if (err) {
+        res.statusCode = err.statusCode || 500;
+        res.body = { success: false, error: err.message, code: err.code || null };
+      }
+    };
+    return fn(req, res, next).then(() => res);
   }
 
   async function makeUser(role = 'helper') {
@@ -275,6 +299,28 @@ dbDescribe('supplier shipment against the real database', () => {
       [otherProgramOrderId]
     );
     fulfillOtherLineId = otherLine.id;
+  });
+
+  // Third beforeAll: the delay fixtures are their own orders so the
+  // ship/fulfill tests above and the delay tests below never share state.
+  beforeAll(async () => {
+    const now = new Date();
+    const cart = await makeCart(owner.id);
+    const o = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2000,
+      createdAt: now, completedAt: now,
+    });
+    delayOrderId = o.id;
+    await addItem(delayOrderId, depotProductId, 1, 1000);
+    await decide(delayOrderId, program.id, owner.id, 'accepted', null);
+
+    const cartU = await makeCart(owner.id);
+    const ou = await makeOrder({
+      customerId: customer.id, cartId: cartU.id, status: 'paid', totalCents: 2000,
+      createdAt: now, completedAt: now,
+    });
+    delayUndecidedOrderId = ou.id;
+    delayUndecidedLineId = (await addItem(delayUndecidedOrderId, depotProductId, 1, 1000)).id;
   });
 
   afterAll(async () => {
@@ -563,5 +609,244 @@ dbDescribe('supplier shipment against the real database', () => {
     expect(res.body.data.items[0].fulfilled_quantity).toBe(3);
     expect(res.body.data.items[0].status).toBe('fulfilled');
     expect(res.body.data.fulfillment).toEqual({ status: 'full', fulfilled_quantity: 5, total_quantity: 5 });
+  });
+
+  // ── Slice 6f checkpoint 3 (779, D-841): delay notice ──
+  test('delay raise notifies the buyer and a second open delay is a 409', async () => {
+    const res = await call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(delayOrderId) },
+      body: { reason: 'awaiting_stock', message: 'Waiting on the warehouse restock.' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.status).toBe('open');
+    expect(res.body.data.reason).toBe('awaiting_stock');
+    expect(res.body.data.message).toBe('Waiting on the warehouse restock.');
+    const { rows: [delay] } = await pool.query(
+      `SELECT status, reason FROM affiliate_supplier_order_delays WHERE order_id = $1 AND affiliate_program_id = $2`,
+      [delayOrderId, program.id]
+    );
+    expect(delay.status).toBe('open');
+    expect(delay.reason).toBe('awaiting_stock');
+    // The buyer got the delay notice with a non-empty title and the
+    // order deep link.
+    const { rows: notes } = await pool.query(
+      `SELECT title, action_url FROM notifications
+        WHERE user_id = $1 AND type = 'supplier_order_delayed'
+        ORDER BY created_at DESC LIMIT 1`,
+      [customer.id]
+    );
+    expect(notes).toHaveLength(1);
+    expect(notes[0].title).toContain(String(delayOrderId));
+    expect(notes[0].action_url).toBe(`/marketplace/orders/${delayOrderId}`);
+    // One open delay per order+program (the D-825 one-open rule).
+    const again = await call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(delayOrderId) },
+      body: { reason: 'other', message: 'Still stuck.' },
+    });
+    expect(again.statusCode).toBe(409);
+  });
+
+  test('delay resolve closes the episode and a still-stuck order can be flagged again', async () => {
+    const { rows: [open] } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [delayOrderId, program.id]
+    );
+    expect(open).toBeTruthy();
+    const res = await call(resolveSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(delayOrderId), delayId: String(open.id) },
+      body: { note: 'Restock arrived.' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.status).toBe('resolved');
+    expect(res.body.data.resolution).toBe('resolved_by_supplier');
+    expect(res.body.data.resolved_by).toBe(owner.id);
+    expect(res.body.data.resolution_note).toBe('Restock arrived.');
+    const twice = await call(resolveSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(delayOrderId), delayId: String(open.id) },
+      body: {},
+    });
+    expect(twice.statusCode).toBe(409);
+    // Resolving closes the episode, so a still-stuck order can be
+    // flagged again.
+    const again = await call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(delayOrderId) },
+      body: { reason: 'awaiting_stock', message: 'Restock was short one unit.' },
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.body.data.status).toBe('open');
+  });
+
+  test('delay raise is 409 for an undecided order and 400 for a bad reason or message', async () => {
+    const undecided = await call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(delayUndecidedOrderId) },
+      body: { reason: 'other', message: 'Stuck.' },
+    });
+    expect(undecided.statusCode).toBe(409);
+    for (const body of [
+      { reason: 'not_a_reason', message: 'Stuck.' },
+      { reason: 'other', message: '' },
+      { reason: 'other', message: '   ' },
+      { reason: 'other', message: 'x'.repeat(1001) },
+      { reason: 'other' },
+    ]) {
+      const res = await call(raiseSupplierOrderDelay, {
+        user: { id: owner.id },
+        params: { programId: String(program.id), orderId: String(delayOrderId) },
+        body,
+      });
+      expect(res.statusCode).toBe(400);
+    }
+    // The open delay from the previous test is untouched by the 400s.
+    const { rows } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [delayOrderId, program.id]
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  test('shipping resolves an open delay in-transaction', async () => {
+    const raised = await call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(processingOrderId) },
+      body: { reason: 'carrier_delay', message: 'Carrier missed the pickup.' },
+    });
+    expect(raised.statusCode).toBe(200);
+    const shipped = await call(shipSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(processingOrderId) },
+      body: { trackingNumber: 'TRACK-789', carrier: 'Acme Freight' },
+    });
+    expect(shipped.statusCode).toBe(200);
+    const { rows: [delay] } = await pool.query(
+      `SELECT status, resolution FROM affiliate_supplier_order_delays WHERE id = $1`,
+      [raised.body.data.id]
+    );
+    expect(delay.status).toBe('resolved');
+    expect(delay.resolution).toBe('resolved_by_shipment');
+  });
+
+  // ── Slice 6f checkpoint 3 (780, D-842): delivery confirmation ──
+  test('delivery confirmation completes a shipped order, stamps delivered_at, and resolves its delay', async () => {
+    const raised = await call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(shipOrderId) },
+      body: { reason: 'supplier_delay', message: 'Running a day behind.' },
+    });
+    expect(raised.statusCode).toBe(200);
+    const res = await callWithNext(confirmDelivery, {
+      user: { id: customer.id },
+      params: { orderId: String(shipOrderId) },
+      body: {},
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.status).toBe('completed');
+    expect(res.body.data.delivered_at).not.toBeNull();
+    expect(res.body.alreadyConfirmed).toBe(false);
+    const deliveredAt = res.body.data.delivered_at;
+    const { rows: [order] } = await pool.query(
+      'SELECT status, delivered_at, completed_at FROM marketplace_orders WHERE id = $1',
+      [shipOrderId]
+    );
+    expect(order.status).toBe('completed');
+    expect(order.delivered_at).not.toBeNull();
+    // delivered_at is stamped at confirmation time, not at checkout.
+    // The two stamps are not comparable by raw epoch: the column is a
+    // timezone-naive TIMESTAMP, JS-inserted dates round-trip as UTC
+    // wall clock, but CURRENT_TIMESTAMP stamps in the DB session zone
+    // (America/New_York here), so the delivered stamp reads 5h behind
+    // its true instant. Compare in SQL with the session zone made
+    // explicit instead: the delivered instant is after the payment
+    // instant and fresh now.
+    const { rows: [{ TimeZone: tz }] } = await pool.query('SHOW timezone');
+    const { rows: [stamps] } = await pool.query(
+      `SELECT delivered_at AT TIME ZONE $2 AS delivered_utc, completed_at
+         FROM marketplace_orders WHERE id = $1`,
+      [shipOrderId, tz]
+    );
+    expect(new Date(stamps.delivered_utc).getTime()).toBeGreaterThan(new Date(stamps.completed_at).getTime());
+    expect(Date.now() - new Date(stamps.delivered_utc).getTime()).toBeLessThan(60000);
+    const { rows: [log] } = await pool.query(
+      `SELECT action_type, performed_by FROM order_action_log
+        WHERE order_id = $1 AND action_type = 'delivery_confirmed' ORDER BY created_at DESC LIMIT 1`,
+      [shipOrderId]
+    );
+    expect(log).toBeTruthy();
+    expect(log.performed_by).toBe(customer.id);
+    const { rows: [delay] } = await pool.query(
+      `SELECT status, resolution FROM affiliate_supplier_order_delays WHERE id = $1`,
+      [raised.body.data.id]
+    );
+    expect(delay.status).toBe('resolved');
+    expect(delay.resolution).toBe('resolved_by_delivery');
+    // Confirming twice is an idempotent 200 with the same stamp.
+    const again = await callWithNext(confirmDelivery, {
+      user: { id: customer.id },
+      params: { orderId: String(shipOrderId) },
+      body: {},
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.body.alreadyConfirmed).toBe(true);
+    expect(new Date(again.body.data.delivered_at).getTime()).toBe(new Date(deliveredAt).getTime());
+  });
+
+  test('delivery confirmation is 409 before shipping and 404 for a stranger', async () => {
+    const paid = await callWithNext(confirmDelivery, {
+      user: { id: customer.id },
+      params: { orderId: String(fulfillOrderId) },
+      body: {},
+    });
+    expect(paid.statusCode).toBe(409);
+    const pending = await callWithNext(confirmDelivery, {
+      user: { id: customer.id },
+      params: { orderId: String(pendingOrderId) },
+      body: {},
+    });
+    expect(pending.statusCode).toBe(409);
+    const strangerRes = await callWithNext(confirmDelivery, {
+      user: { id: stranger.id },
+      params: { orderId: String(shipOrderId) },
+      body: {},
+    });
+    expect(strangerRes.statusCode).toBe(404);
+    // No delivery was recorded for the paid or pending order.
+    const { rows } = await pool.query(
+      `SELECT id FROM order_action_log
+        WHERE order_id IN ($1, $2) AND action_type = 'delivery_confirmed'`,
+      [fulfillOrderId, pendingOrderId]
+    );
+    expect(rows).toHaveLength(0);
+  });
+
+  test('supplier detail and buyer view carry the open delay', async () => {
+    const detail = await call(getSupplierOrderDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(delayOrderId) },
+      query: {},
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.body.data.order.has_open_delay).toBe(true);
+    expect(detail.body.data.delays.length).toBeGreaterThanOrEqual(1);
+    const openDelay = detail.body.data.delays.find((d) => d.status === 'open');
+    expect(openDelay).toBeTruthy();
+    expect(openDelay.reason).toBe('awaiting_stock');
+    expect(openDelay.message).toBe('Restock was short one unit.');
+    const buyer = await call(getMarketplaceOrder, {
+      user: { id: customer.id },
+      params: { orderId: String(delayOrderId) },
+    });
+    expect(buyer.statusCode).toBe(200);
+    expect(buyer.body.data.delays).toHaveLength(1);
+    expect(buyer.body.data.delays[0].reason).toBe('awaiting_stock');
+    expect(buyer.body.data.delays[0].message).toBe('Restock was short one unit.');
   });
 });

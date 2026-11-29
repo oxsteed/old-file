@@ -94,6 +94,24 @@ const T = {
       ar: 'شحن المورّد طلبك. افتح طلبك لعرض رقم التتبع.',
     },
   },
+  // Slice 6f (D-841): the buyer hears when the supplier flags a delay
+  // on their marketplace order.
+  supplier_order_delayed: {
+    title: {
+      en: 'Your order #{orderId} is delayed',
+      fr: 'Votre commande nº {orderId} est retardée',
+      es: 'Tu pedido n.º {orderId} se retrasó',
+      ht: 'Kòmand ou #{orderId} an reta',
+      ar: 'تأخر طلبك رقم {orderId}',
+    },
+    body: {
+      en: 'The supplier flagged a delay on your order. Open your order to see why and what happens next.',
+      fr: 'Le fournisseur a signalé un retard sur votre commande. Ouvrez votre commande pour voir pourquoi et la suite.',
+      es: 'El proveedor marcó un retraso en tu pedido. Abre tu pedido para ver por qué y los próximos pasos.',
+      ht: 'Founisè a make yon reta sou kòmand ou a. Louvri kòmand ou a pou wè poukisa ak sa k ap pase apre.',
+      ar: 'أبلغ المورّد عن تأخير في طلبك. افتح طلبك لعرض السبب وما سيحدث بعد ذلك.',
+    },
+  },
   // Slice 6e (D-837): the operations admins hear when a supplier
   // escalates a stuck order.
   supplier_order_escalated: {

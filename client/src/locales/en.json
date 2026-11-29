@@ -19423,7 +19423,18 @@
       "fulfilledLine": "Fulfilled {fulfilled} of {quantity}",
       "fulfillmentNone": "Nothing fulfilled yet.",
       "fulfillmentPartial": "Partially fulfilled ({fulfilled} of {total}).",
-      "fulfillmentFull": "Fully fulfilled."
+      "fulfillmentFull": "Fully fulfilled.",
+      "delayReasonLabels": {
+        "awaiting_stock": "Waiting for stock",
+        "carrier_delay": "Carrier delay",
+        "supplier_delay": "Supplier delay",
+        "other": "Other"
+      },
+      "delayTitle": "Delivery delayed",
+      "confirmDelivery": "Confirm delivery",
+      "confirmDeliveryFailed": "Could not confirm delivery. Please try again.",
+      "confirmDeliveryConflict": "Delivery can only be confirmed once the order has shipped.",
+      "deliveredOn": "Delivered on {date}"
     }
   },
   "dashboards": {
@@ -25821,6 +25832,20 @@
       "fulfillmentNone": "Nothing fulfilled yet.",
       "fulfillmentPartial": "Partially fulfilled ({fulfilled} of {total}).",
       "fulfillmentFull": "Fully fulfilled.",
+      "delayReasonLabels": {
+        "awaiting_stock": "Waiting for stock",
+        "carrier_delay": "Carrier delay",
+        "supplier_delay": "Supplier delay",
+        "other": "Other"
+      },
+      "delayOpen": "Delayed",
+      "delayResolve": "Mark resolved",
+      "delayRaise": "Flag a delay",
+      "delayReasonLabel": "Why is it delayed?",
+      "delayMessageLabel": "What is happening?",
+      "delayMessagePlaceholder": "Tell the buyer what is delayed and when to expect it.",
+      "delayFailed": "Could not save the delay. Please try again.",
+      "delayConflict": "A delay is already open for this order, or it was already resolved.",
       "escalate": "Escalate to support",
       "escalationReasonLabel": "Why is this order stuck?",
       "escalationDescriptionLabel": "What is wrong?",

@@ -624,6 +624,16 @@ async function getMarketplaceOrder(req, res) {
       fulfilled_quantity: fulfilledQuantity,
       total_quantity: totalQuantity,
     };
+    // Slice 6f (D-841): open supplier-flagged delays on this order,
+    // reason + message + raised time only — no program internals. An
+    // empty list means no delay is flagged, never an invented one.
+    const delays = await pool.query(
+      `SELECT reason, message, created_at
+         FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND status = 'open'
+        ORDER BY created_at DESC`,
+      [orderId]
+    );
 
     const payment = await pool.query(
       `SELECT payment_intent_id, amount_cents, currency, status, completed_at
@@ -640,6 +650,7 @@ async function getMarketplaceOrder(req, res) {
         order: order.rows[0],
         items: items.rows,
         fulfillment,
+        delays: delays.rows,
         payment: payment.rows[0] || null,
       },
     });

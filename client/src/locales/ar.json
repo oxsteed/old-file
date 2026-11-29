@@ -19434,7 +19434,18 @@
       "fulfilledLine": "تم تجهيز {fulfilled} من {quantity}",
       "fulfillmentNone": "لم يتم تجهيز أي شيء بعد.",
       "fulfillmentPartial": "تم تجهيزه جزئيًا ({fulfilled} من {total}).",
-      "fulfillmentFull": "تم تجهيزه بالكامل."
+      "fulfillmentFull": "تم تجهيزه بالكامل.",
+      "delayReasonLabels": {
+        "awaiting_stock": "بانتظار المخزون",
+        "carrier_delay": "تأخير شركة الشحن",
+        "supplier_delay": "تأخير المورّد",
+        "other": "أخرى"
+      },
+      "delayTitle": "التسليم متأخر",
+      "confirmDelivery": "تأكيد التسليم",
+      "confirmDeliveryFailed": "تعذّر تأكيد التسليم. يرجى المحاولة مرة أخرى.",
+      "confirmDeliveryConflict": "لا يمكن تأكيد التسليم إلا بعد شحن الطلب.",
+      "deliveredOn": "تم التسليم في {date}"
     }
   },
   "dashboards": {
@@ -25832,6 +25843,20 @@
       "fulfillmentNone": "لم يتم تجهيز أي شيء بعد.",
       "fulfillmentPartial": "تم تجهيزه جزئيًا ({fulfilled} من {total}).",
       "fulfillmentFull": "تم تجهيزه بالكامل.",
+      "delayReasonLabels": {
+        "awaiting_stock": "بانتظار المخزون",
+        "carrier_delay": "تأخير شركة الشحن",
+        "supplier_delay": "تأخير المورّد",
+        "other": "أخرى"
+      },
+      "delayOpen": "متأخر",
+      "delayResolve": "وضع علامة \"تم الحل\"",
+      "delayRaise": "الإبلاغ عن تأخير",
+      "delayReasonLabel": "لماذا تأخر؟",
+      "delayMessageLabel": "ما الذي يحدث؟",
+      "delayMessagePlaceholder": "أخبر المشتري بما تأخر ومتى يتوقعه.",
+      "delayFailed": "تعذّر حفظ التأخير. يرجى المحاولة مرة أخرى.",
+      "delayConflict": "يوجد تأخير مفتوح بالفعل لهذا الطلب، أو تم حله بالفعل.",
       "escalate": "التصعيد إلى الدعم",
       "escalationReasonLabel": "لماذا توقف هذا الطلب؟",
       "escalationDescriptionLabel": "ما المشكلة؟",

@@ -40,6 +40,8 @@ const {
   decideSupplierOrder: decideSupplierOrderInDb,
   shipSupplierOrder: shipSupplierOrderInDb,
   fulfillSupplierOrderLines: fulfillSupplierOrderLinesInDb,
+  raiseSupplierOrderDelay: raiseSupplierOrderDelayInDb,
+  resolveSupplierOrderDelay: resolveSupplierOrderDelayInDb,
   raiseSupplierOrderEscalation: raiseSupplierOrderEscalationInDb,
   listSupplierOrderEscalations: listSupplierOrderEscalationsFromDb,
   listAdminSupplierOrderEscalations: listAdminSupplierOrderEscalationsFromDb,
@@ -1341,6 +1343,82 @@ async function fulfillSupplierOrderLines(req, res) {
   }
 }
 
+// Delay notice (779, D-841): the supplier flags a delay on an accepted
+// order. The delay row is the record (one open per order+program); the
+// buyer is notified after the row commits, through the shared
+// sendNotification path with a literal type (the N3 catalog-sync rule).
+// A notify failure is warned and incidented and never fails the raise.
+// Resolving notifies nobody (matches the 6c/6d decide pattern); the
+// supplier sees the resolved state in the detail.
+async function raiseSupplierOrderDelay(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const { reason, message } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { delay, buyerId } = await raiseSupplierOrderDelayInDb({
+      pool, program, orderId, userId, reason, message,
+    });
+    res.json({ success: true, data: delay });
+    if (buyerId) {
+      try {
+        const result = await sendNotification({
+          userId: buyerId,
+          type: 'supplier_order_delayed',
+          data: { order_id: orderId, delay_id: delay.id, reason, params: { orderId } },
+          action_url: `/marketplace/orders/${orderId}`,
+          idempotencyKey: `supplier-order:delayed:${programId}:${orderId}:${delay.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of supplier order delay', { orderId, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_order_delay_notice_failed',
+              severity: 'medium',
+              message: `Supplier order delay notice failed for order ${orderId}`,
+              dedupeKey: `supplier-order-delay-notify:${orderId}:${delay.id}`,
+              details: { orderId, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier order delay notice incident failed', { orderId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of supplier order delay', { orderId, error: err.message });
+      }
+    }
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error raising supplier order delay', { error });
+    sendError(res, 500, 'Failed to raise supplier order delay');
+  }
+}
+
+async function resolveSupplierOrderDelay(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId, delayId } = req.params;
+    const { note } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const result = await resolveSupplierOrderDelayInDb({
+      pool, program, orderId, delayId, userId, note,
+    });
+    res.json({ success: true, data: result.delay });
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error resolving supplier order delay', { error });
+    sendError(res, 500, 'Failed to resolve supplier order delay');
+  }
+}
+
 // Supplier contact escalation (775, D-837): the supplier escalates a
 // stuck order to ops. The escalation row is the record; eligible admins
 // (the marketplace-return-requested eligibility: super_admin, or an
@@ -2433,6 +2511,8 @@ module.exports = {
   declineSupplierOrder,
   shipSupplierOrder,
   fulfillSupplierOrderLines,
+  raiseSupplierOrderDelay,
+  resolveSupplierOrderDelay,
   createSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,

@@ -383,6 +383,10 @@ html:not(.dark),
 .ox-text-muted {
   color: var(--color-text-muted);
 }
+.ox-alert-warning {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
 
 .ox-select {
   cursor: pointer;

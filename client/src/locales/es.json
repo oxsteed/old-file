@@ -19423,7 +19423,18 @@
       "fulfilledLine": "Preparado {fulfilled} de {quantity}",
       "fulfillmentNone": "Aún no se ha preparado nada.",
       "fulfillmentPartial": "Parcialmente preparado ({fulfilled} de {total}).",
-      "fulfillmentFull": "Totalmente preparado."
+      "fulfillmentFull": "Totalmente preparado.",
+      "delayReasonLabels": {
+        "awaiting_stock": "Esperando stock",
+        "carrier_delay": "Retraso del transportista",
+        "supplier_delay": "Retraso del proveedor",
+        "other": "Otro"
+      },
+      "delayTitle": "Entrega retrasada",
+      "confirmDelivery": "Confirmar entrega",
+      "confirmDeliveryFailed": "No se pudo confirmar la entrega. Inténtalo de nuevo.",
+      "confirmDeliveryConflict": "La entrega solo se puede confirmar cuando el pedido haya sido enviado.",
+      "deliveredOn": "Entregado el {date}"
     }
   },
   "dashboards": {
@@ -25821,6 +25832,20 @@
       "fulfillmentNone": "Aún no se ha preparado nada.",
       "fulfillmentPartial": "Parcialmente preparado ({fulfilled} de {total}).",
       "fulfillmentFull": "Totalmente preparado.",
+      "delayReasonLabels": {
+        "awaiting_stock": "Esperando stock",
+        "carrier_delay": "Retraso del transportista",
+        "supplier_delay": "Retraso del proveedor",
+        "other": "Otro"
+      },
+      "delayOpen": "Retrasado",
+      "delayResolve": "Marcar como resuelto",
+      "delayRaise": "Marcar un retraso",
+      "delayReasonLabel": "¿Por qué se retrasa?",
+      "delayMessageLabel": "¿Qué está pasando?",
+      "delayMessagePlaceholder": "Cuéntale al comprador qué se retrasa y cuándo esperarlo.",
+      "delayFailed": "No se pudo guardar el retraso. Inténtalo de nuevo.",
+      "delayConflict": "Ya hay un retraso abierto para este pedido, o ya se resolvió.",
       "escalate": "Escalar a soporte",
       "escalationReasonLabel": "¿Por qué está atascado este pedido?",
       "escalationDescriptionLabel": "¿Qué pasa?",
