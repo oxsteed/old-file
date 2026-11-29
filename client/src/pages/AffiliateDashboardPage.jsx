@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
+import { marketplaceApi } from '../api/marketplaceApi';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { formatCents, formatNumber } from '../lib/format';
@@ -258,6 +259,47 @@ export default function AffiliateDashboardPage() {
   const [delayDraft, setDelayDraft] = useState({});
   const [delaying, setDelaying] = useState(false);
   const [delayError, setDelayError] = useState('');
+
+  // Slice 6g (D-860): supplier-built skill kits for the selected
+  // program. Kits are bundles of live marketplace products; prices
+  // re-resolve on every read, so the list never shows a stored price.
+  const [supplierKits, setSupplierKits] = useState([]);
+  const [supplierKitsLoading, setSupplierKitsLoading] = useState(false);
+  const [expandedKitId, setExpandedKitId] = useState(null);
+  const [kitDetail, setKitDetail] = useState(null);
+  const [kitDetailLoading, setKitDetailLoading] = useState(false);
+  const [newKitName, setNewKitName] = useState('');
+  const [newKitDescription, setNewKitDescription] = useState('');
+  const [creatingKit, setCreatingKit] = useState(false);
+  const [kitError, setKitError] = useState('');
+  const [kitItemSearch, setKitItemSearch] = useState({});
+  const [kitItemResults, setKitItemResults] = useState({});
+  const [kitItemPicked, setKitItemPicked] = useState({});
+  const [kitItemQuantity, setKitItemQuantity] = useState({});
+  const [addingKitItem, setAddingKitItem] = useState(false);
+  const [kitItemError, setKitItemError] = useState('');
+  // Slice 6g (D-861): per-line substitution drafts, keyed by kit item
+  // id. A substitution is recorded, never silently applied: the buyer
+  // sees the original line, the swap, and the reason.
+  const [kitSubSearch, setKitSubSearch] = useState({});
+  const [kitSubResults, setKitSubResults] = useState({});
+  const [kitSubPicked, setKitSubPicked] = useState({});
+  const [kitSubReason, setKitSubReason] = useState({});
+  const [recordingSub, setRecordingSub] = useState(false);
+  const [kitSubError, setKitSubError] = useState('');
+  // Slice 6g (D-862): affiliate fallback label + program drafts,
+  // keyed by kit id. An untouched input shows the stored value, so
+  // the supplier only edits what they mean to change.
+  const [newKitFallbackLabel, setNewKitFallbackLabel] = useState('');
+  const [newKitFallbackProgramId, setNewKitFallbackProgramId] = useState('');
+  const [kitFallbackDraft, setKitFallbackDraft] = useState({});
+  const [savingKitFallback, setSavingKitFallback] = useState(false);
+  const [kitFallbackError, setKitFallbackError] = useState('');
+  // Slice 6g (D-863): per-kit inventory, derived live from the
+  // catalog by GET .../kits/:kitId/inventory. Stock is never stored,
+  // so the view re-reads whenever the kit changes.
+  const [kitInventory, setKitInventory] = useState(null);
+  const [kitInventoryLoading, setKitInventoryLoading] = useState(false);
 
   // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
   // keyed by order id, mirroring the decline form.
@@ -528,6 +570,246 @@ export default function AffiliateDashboardPage() {
     }
   }, [shipDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
+  // Slice 6g (D-860): supplier kits ride the same selection change as
+  // the supplier orders. A failed load clears to empty rather than
+  // showing stale kits from another program.
+  const loadSupplierKits = useCallback(async (programId) => {
+    if (!programId) return;
+    setSupplierKitsLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/kits`);
+      setSupplierKits(r.data.data || []);
+    } catch {
+      setSupplierKits([]);
+    } finally {
+      setSupplierKitsLoading(false);
+    }
+  }, []);
+
+  const loadSupplierKitDetail = useCallback(async (programId, kitId) => {
+    setKitDetailLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/kits/${kitId}`);
+      setKitDetail(r.data.data || null);
+    } catch {
+      setKitDetail(null);
+    } finally {
+      setKitDetailLoading(false);
+    }
+  }, []);
+
+  const loadSupplierKitInventory = useCallback(async (programId, kitId) => {
+    setKitInventoryLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/kits/${kitId}/inventory`);
+      setKitInventory(r.data.data || null);
+    } catch {
+      setKitInventory(null);
+    } finally {
+      setKitInventoryLoading(false);
+    }
+  }, []);
+
+  const toggleSupplierKitDetail = useCallback(async (programId, kitId) => {
+    if (expandedKitId === String(kitId)) {
+      setExpandedKitId(null);
+      setKitDetail(null);
+      setKitInventory(null);
+      return;
+    }
+    setExpandedKitId(String(kitId));
+    await loadSupplierKitDetail(programId, kitId);
+    await loadSupplierKitInventory(programId, kitId);
+  }, [expandedKitId, loadSupplierKitDetail, loadSupplierKitInventory]);
+
+  const createSupplierKit = useCallback(async (programId) => {
+    if (!newKitName.trim()) {
+      setKitError(t('affiliateDashboard.kits.nameRequired'));
+      return;
+    }
+    setCreatingKit(true);
+    setKitError('');
+    try {
+      await api.post(`/affiliate/${programId}/kits`, {
+        name: newKitName.trim(),
+        description: newKitDescription.trim() || undefined,
+        // Slice 6g (D-862): the fallback pair is optional; a label
+        // without a program is allowed, a program without a label is
+        // refused by the server.
+        fallbackLabel: newKitFallbackLabel.trim() || undefined,
+        fallbackProgramId: newKitFallbackProgramId || undefined,
+      });
+      setNewKitName('');
+      setNewKitDescription('');
+      setNewKitFallbackLabel('');
+      setNewKitFallbackProgramId('');
+      await loadSupplierKits(programId);
+    } catch (e) {
+      setKitError(e?.response?.status === 409
+        ? t('affiliateDashboard.kits.duplicateName')
+        : t('affiliateDashboard.kits.createFailed'));
+    } finally {
+      setCreatingKit(false);
+    }
+  }, [newKitName, newKitDescription, newKitFallbackLabel, newKitFallbackProgramId, loadSupplierKits, t]);
+
+  const searchKitProducts = useCallback(async (kitId, query) => {
+    if (!(query || '').trim()) {
+      setKitItemResults((r) => ({ ...r, [kitId]: [] }));
+      return;
+    }
+    try {
+      const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      const products = r.data?.data?.products || r.data?.products || [];
+      setKitItemResults((prev) => ({ ...prev, [kitId]: products }));
+    } catch {
+      setKitItemResults((prev) => ({ ...prev, [kitId]: [] }));
+    }
+  }, []);
+
+  const addSupplierKitItem = useCallback(async (programId, kitId) => {
+    const picked = kitItemPicked[kitId];
+    const quantity = Number(kitItemQuantity[kitId] || 1);
+    if (!picked?.id || !Number.isInteger(quantity) || quantity < 1) {
+      setKitItemError(t('affiliateDashboard.kits.pickProductFirst'));
+      return;
+    }
+    setAddingKitItem(true);
+    setKitItemError('');
+    try {
+      await api.post(`/affiliate/${programId}/kits/${kitId}/items`, {
+        productId: picked.id,
+        quantity,
+      });
+      setKitItemPicked((p) => ({ ...p, [kitId]: null }));
+      setKitItemQuantity((q) => ({ ...q, [kitId]: '' }));
+      setKitItemSearch((s) => ({ ...s, [kitId]: '' }));
+      setKitItemResults((r) => ({ ...r, [kitId]: [] }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKitInventory(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch (e) {
+      setKitItemError(e?.response?.status === 409
+        ? t('affiliateDashboard.kits.duplicateItem')
+        : t('affiliateDashboard.kits.addItemFailed'));
+    } finally {
+      setAddingKitItem(false);
+    }
+  }, [kitItemPicked, kitItemQuantity, loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
+
+  const setSupplierKitArchived = useCallback(async (programId, kitId, archive) => {
+    setKitError('');
+    try {
+      await api.post(`/affiliate/${programId}/kits/${kitId}/${archive ? 'archive' : 'restore'}`);
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitError(t('affiliateDashboard.kits.statusFailed'));
+    }
+  }, [loadSupplierKitDetail, loadSupplierKits, t]);
+
+  const searchKitSubProducts = useCallback(async (itemId, query) => {
+    if (!(query || '').trim()) {
+      setKitSubResults((r) => ({ ...r, [itemId]: [] }));
+      return;
+    }
+    try {
+      const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      const products = r.data?.data?.products || r.data?.products || [];
+      setKitSubResults((prev) => ({ ...prev, [itemId]: products }));
+    } catch {
+      setKitSubResults((prev) => ({ ...prev, [itemId]: [] }));
+    }
+  }, []);
+
+  const recordKitSubstitution = useCallback(async (programId, kitId, itemId) => {
+    const picked = kitSubPicked[itemId];
+    const reason = (kitSubReason[itemId] || '').trim();
+    if (!picked?.id || !reason) {
+      setKitSubError(t('affiliateDashboard.kits.substitution.pickAndReason'));
+      return;
+    }
+    setRecordingSub(true);
+    setKitSubError('');
+    try {
+      await api.post(`/affiliate/${programId}/kits/${kitId}/items/${itemId}/substitutions`, {
+        substituteProductId: picked.id,
+        reason,
+      });
+      setKitSubPicked((p) => ({ ...p, [itemId]: null }));
+      setKitSubReason((r) => ({ ...r, [itemId]: '' }));
+      setKitSubSearch((s) => ({ ...s, [itemId]: '' }));
+      setKitSubResults((r) => ({ ...r, [itemId]: [] }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKitInventory(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch (e) {
+      setKitSubError(e?.response?.status === 409
+        ? t('affiliateDashboard.kits.substitution.conflict')
+        : t('affiliateDashboard.kits.substitution.recordFailed'));
+    } finally {
+      setRecordingSub(false);
+    }
+  }, [kitSubPicked, kitSubReason, loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
+
+  const supersedeKitSubstitution = useCallback(async (programId, kitId, itemId, substitutionId) => {
+    setKitSubError('');
+    try {
+      await api.post(`/affiliate/${programId}/kits/${kitId}/items/${itemId}/substitutions/${substitutionId}/supersede`);
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKitInventory(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitSubError(t('affiliateDashboard.kits.substitution.supersedeFailed'));
+    }
+  }, [loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
+
+  // Slice 6g (D-862): save or clear the fallback pair on the expanded
+  // kit. A draft value wins over the stored value; clearing sends
+  // both fields null so the pair clears together.
+  const saveKitFallback = useCallback(async (programId, kitId) => {
+    const draft = kitFallbackDraft[kitId] || {};
+    const label = (draft.label ?? kitDetail?.fallbackLabel ?? '').trim();
+    const program = draft.programId ?? (kitDetail?.fallbackProgram ? String(kitDetail.fallbackProgram.id) : '');
+    if (!label && program) {
+      setKitFallbackError(t('affiliateDashboard.kits.fallback.labelRequired'));
+      return;
+    }
+    setSavingKitFallback(true);
+    setKitFallbackError('');
+    try {
+      await api.patch(`/affiliate/${programId}/kits/${kitId}`, {
+        fallbackLabel: label || null,
+        fallbackProgramId: program ? Number(program) : null,
+      });
+      setKitFallbackDraft((d) => ({ ...d, [kitId]: {} }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitFallbackError(t('affiliateDashboard.kits.fallback.saveFailed'));
+    } finally {
+      setSavingKitFallback(false);
+    }
+  }, [kitFallbackDraft, kitDetail, loadSupplierKitDetail, loadSupplierKits, t]);
+
+  const clearKitFallback = useCallback(async (programId, kitId) => {
+    setSavingKitFallback(true);
+    setKitFallbackError('');
+    try {
+      await api.patch(`/affiliate/${programId}/kits/${kitId}`, {
+        fallbackLabel: null,
+        fallbackProgramId: null,
+      });
+      setKitFallbackDraft((d) => ({ ...d, [kitId]: {} }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitFallbackError(t('affiliateDashboard.kits.fallback.saveFailed'));
+    } finally {
+      setSavingKitFallback(false);
+    }
+  }, [loadSupplierKitDetail, loadSupplierKits, t]);
+
   // Slice 6f (D-840): fulfill the drafted quantities for the expanded
   // order. Only lines with a positive drafted quantity are sent; the
   // detail and the list are reloaded after the fulfill so the stored
@@ -623,7 +905,7 @@ export default function AffiliateDashboardPage() {
     }
   }, [escalateDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
-  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus]);
+  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); loadSupplierKits(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus, loadSupplierKits]);
 
   // Slice 6d (D-830): adjustments ride the selection change like the
   // statements. A failed load clears to empty rather than showing stale
@@ -2161,6 +2443,332 @@ export default function AffiliateDashboardPage() {
                                           </div>
                                         );
                                       })()}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* ── Supplier kits (Slice 6g, D-860) ─────────────────────── */}
+              <Card>
+                <CardHeader icon={IcoPackage} title={t('affiliateDashboard.kits.title')}
+                  right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.kits.helper')}</span>}
+                />
+                {kitError && (
+                  <p className="text-xs text-red-400 mb-3">{kitError}</p>
+                )}
+                <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                  <input
+                    value={newKitName}
+                    onChange={(e) => setNewKitName(e.target.value)}
+                    placeholder={t('affiliateDashboard.kits.namePlaceholder')}
+                    maxLength={120}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                  />
+                  <input
+                    value={newKitDescription}
+                    onChange={(e) => setNewKitDescription(e.target.value)}
+                    placeholder={t('affiliateDashboard.kits.descriptionPlaceholder')}
+                    maxLength={2000}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                  />
+                  <button onClick={() => createSupplierKit(selectedProgram.id)} disabled={creatingKit || !newKitName.trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.38">
+                    {t('affiliateDashboard.kits.create')}
+                  </button>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                  <input
+                    value={newKitFallbackLabel}
+                    onChange={(e) => setNewKitFallbackLabel(e.target.value)}
+                    placeholder={t('affiliateDashboard.kits.fallback.labelPlaceholder')}
+                    maxLength={80}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                  />
+                  <select
+                    value={newKitFallbackProgramId}
+                    onChange={(e) => setNewKitFallbackProgramId(e.target.value)}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                  >
+                    <option value="">{t('affiliateDashboard.kits.fallback.programNone')}</option>
+                    {programs.filter((p) => String(p.id) !== String(selectedProgram.id)).map((p) => (
+                      <option key={p.id} value={String(p.id)}>{p.program_type}</option>
+                    ))}
+                  </select>
+                </div>
+                {supplierKitsLoading ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : supplierKits.length === 0 ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.kits.empty')}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.kit')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.items')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.availability')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.estimatedTotal')}</th>
+                          <th className="text-left py-2" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {supplierKits.map((k) => (
+                          <Fragment key={k.id}>
+                            <tr>
+                              <td className="py-2.5 pr-4 font-semibold text-white">{k.name}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{k.availability.totalCount}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">
+                                {k.availability.status === 'full'
+                                  ? t('affiliateDashboard.kits.availabilityFull')
+                                  : k.availability.status === 'partial'
+                                    ? t('affiliateDashboard.kits.availabilityPartial', { available: k.availability.availableCount, total: k.availability.totalCount })
+                                    : t('affiliateDashboard.kits.availabilityNone')}
+                              </td>
+                              <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(k.availability.estimatedTotalCents)}</td>
+                              <td className="py-2.5 text-right">
+                                <button onClick={() => toggleSupplierKitDetail(selectedProgram.id, k.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.39">
+                                  {expandedKitId === String(k.id) ? t('affiliateDashboard.kits.hideDetail') : t('affiliateDashboard.kits.showDetail')}
+                                </button>
+                              </td>
+                            </tr>
+                            {expandedKitId === String(k.id) && (
+                              <tr>
+                                <td colSpan={5} className="py-3">
+                                  {kitDetailLoading ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : !kitDetail ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
+                                  ) : (
+                                    <div className="bg-gray-800/60 rounded-xl p-4 space-y-3">
+                                      <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.detailTitle')}</p>
+                                      {kitDetail.description && (
+                                        <p className="text-xs text-gray-300">{kitDetail.description}</p>
+                                      )}
+                                      {/* ── Fallback label + program (Slice 6g, D-862) ── */}
+                                      <div className="space-y-2">
+                                        <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.fallback.title')}</p>
+                                        {kitFallbackError && (
+                                          <p className="text-xs text-red-400">{kitFallbackError}</p>
+                                        )}
+                                        <p className="text-xs text-gray-300">
+                                          {kitDetail.fallbackLabel
+                                            ? kitDetail.fallbackProgram
+                                              ? t('affiliateDashboard.kits.fallback.fallsBackTo', { label: kitDetail.fallbackLabel, programType: kitDetail.fallbackProgram.program_type })
+                                              : t('affiliateDashboard.kits.fallback.labelOnly', { label: kitDetail.fallbackLabel })
+                                            : t('affiliateDashboard.kits.fallback.noFallback')}
+                                        </p>
+                                        <div className="flex flex-col sm:flex-row gap-2">
+                                          <input
+                                            value={(kitFallbackDraft[kitDetail.id]?.label ?? kitDetail.fallbackLabel ?? '')}
+                                            onChange={(e) => setKitFallbackDraft((d) => ({ ...d, [kitDetail.id]: { ...(d[kitDetail.id] || {}), label: e.target.value } }))}
+                                            placeholder={t('affiliateDashboard.kits.fallback.labelPlaceholder')}
+                                            maxLength={80}
+                                            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                          />
+                                          <select
+                                            value={(kitFallbackDraft[kitDetail.id]?.programId ?? (kitDetail.fallbackProgram ? String(kitDetail.fallbackProgram.id) : ''))}
+                                            onChange={(e) => setKitFallbackDraft((d) => ({ ...d, [kitDetail.id]: { ...(d[kitDetail.id] || {}), programId: e.target.value } }))}
+                                            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                          >
+                                            <option value="">{t('affiliateDashboard.kits.fallback.programNone')}</option>
+                                            {programs.filter((p) => String(p.id) !== String(selectedProgram.id)).map((p) => (
+                                              <option key={p.id} value={String(p.id)}>{p.program_type}</option>
+                                            ))}
+                                          </select>
+                                          <button onClick={() => saveKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.45">
+                                            {t('affiliateDashboard.kits.fallback.save')}
+                                          </button>
+                                          {kitDetail.fallbackLabel && (
+                                            <button onClick={() => clearKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs text-gray-500 hover:text-gray-300 disabled:text-gray-600" data-track="ui.911eb77e84.46">
+                                              {t('affiliateDashboard.kits.fallback.clear')}
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                      {kitDetail.items.length === 0 ? (
+                                        <p className="text-xs text-gray-500">{t('affiliateDashboard.kits.noItems')}</p>
+                                      ) : (
+                                        <div className="overflow-x-auto">
+                                          <table className="w-full text-xs">
+                                            <thead>
+                                              <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.product')}</th>
+                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.quantity')}</th>
+                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.unitPrice')}</th>
+                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.lineTotal')}</th>
+                                                <th className="text-left py-2">{t('affiliateDashboard.kits.table.status')}</th>
+                                              </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-800">
+                                              {kitDetail.items.map((line) => (
+                                                <tr key={line.id}>
+                                                  <td className="py-2 pr-4 text-gray-300">{line.name || t('affiliateDashboard.kits.unknownProduct')}</td>
+                                                  <td className="py-2 pr-4 text-gray-300">{line.quantity}</td>
+                                                  <td className="py-2 pr-4 text-gray-300">{(line.substitution?.available ? line.substitution.unitPriceCents : line.unitPriceCents) == null ? '—' : fmt$(line.substitution?.available ? line.substitution.unitPriceCents : line.unitPriceCents)}</td>
+                                                  <td className="py-2 pr-4 font-semibold text-white">{line.effectiveLineTotalCents == null ? '—' : fmt$(line.effectiveLineTotalCents)}</td>
+                                                  <td className="py-2 text-gray-300">
+                                                    {line.effectiveAvailable
+                                                      ? <Badge text={t('affiliateDashboard.kits.available')} color="green" />
+                                                      : <Badge text={t('affiliateDashboard.kits.unavailable')} color="red" />}
+                                                  </td>
+                                                </tr>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        </div>
+                                      )}
+                                      {/* ── Inventory (Slice 6g, D-863) ── */}
+                                      {kitInventoryLoading ? (
+                                        <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                      ) : kitInventory ? (
+                                        <div className="space-y-2">
+                                          <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.inventory.title')}</p>
+                                          <p className="text-xs text-gray-300">
+                                            {t('affiliateDashboard.kits.inventory.summary', {
+                                              available: kitInventory.summary.availableLines,
+                                              substituted: kitInventory.summary.substitutedLines,
+                                              unavailable: kitInventory.summary.unavailableLines,
+                                              total: kitInventory.summary.totalLines,
+                                            })}
+                                            {' — '}
+                                            {fmt$(kitInventory.summary.estimatedTotalCents)}
+                                          </p>
+                                          {kitInventory.lines.length === 0 ? (
+                                            <p className="text-xs text-gray-500">{t('affiliateDashboard.kits.noItems')}</p>
+                                          ) : (
+                                            <div className="space-y-1">
+                                              {kitInventory.lines.map((invLine) => (
+                                                <div key={invLine.itemId} className="flex items-center justify-between gap-2 text-xs">
+                                                  <span className="text-gray-300">
+                                                    {invLine.name || t('affiliateDashboard.kits.unknownProduct')} × {invLine.quantity}
+                                                    {invLine.stockState === 'substituted' && invLine.substitution ? ` → ${invLine.substitution.name || t('affiliateDashboard.kits.unknownProduct')}` : ''}
+                                                  </span>
+                                                  <span className="flex items-center gap-2 shrink-0">
+                                                    <span className="font-semibold text-white">{invLine.effectiveLineTotalCents == null ? '—' : fmt$(invLine.effectiveLineTotalCents)}</span>
+                                                    <Badge text={t(`affiliateDashboard.kits.inventory.stockStates.${invLine.stockState}`)} color={{ available: 'green', substituted: 'blue', unavailable: 'red', missing: 'gray' }[invLine.stockState] || 'gray'} />
+                                                  </span>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          )}
+                                        </div>
+                                      ) : null}
+                                      {kitDetail.status === 'active' && (
+                                        <div className="space-y-2">
+                                          {kitItemError && (
+                                            <p className="text-xs text-red-400">{kitItemError}</p>
+                                          )}
+                                          <div className="flex flex-col sm:flex-row gap-2">
+                                            <input
+                                              value={kitItemSearch[kitDetail.id] || ''}
+                                              onChange={(e) => { setKitItemSearch((s) => ({ ...s, [kitDetail.id]: e.target.value })); searchKitProducts(kitDetail.id, e.target.value); }}
+                                              placeholder={t('affiliateDashboard.kits.searchProductsPlaceholder')}
+                                              className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                            />
+                                            <input
+                                              type="number"
+                                              min={1}
+                                              max={999}
+                                              value={kitItemQuantity[kitDetail.id] ?? ''}
+                                              onChange={(e) => setKitItemQuantity((q) => ({ ...q, [kitDetail.id]: e.target.value }))}
+                                              placeholder={t('affiliateDashboard.kits.quantityPlaceholder')}
+                                              className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                            />
+                                            <button onClick={() => addSupplierKitItem(selectedProgram.id, kitDetail.id)} disabled={addingKitItem || !kitItemPicked[kitDetail.id]} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.40">
+                                              {t('affiliateDashboard.kits.addItem')}
+                                            </button>
+                                          </div>
+                                          {(kitItemResults[kitDetail.id] || []).length > 0 && (
+                                            <div className="space-y-1">
+                                              {(kitItemResults[kitDetail.id] || []).map((p) => (
+                                                <button key={p.id} onClick={() => { setKitItemPicked((prev) => ({ ...prev, [kitDetail.id]: p })); setKitItemSearch((s) => ({ ...s, [kitDetail.id]: p.name })); setKitItemResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${kitItemPicked[kitDetail.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.43">
+                                                  {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                </button>
+                                              ))}
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+                                      {/* ── Substitutions (Slice 6g, D-861) ── */}
+                                      {kitDetail.items.some((line) => !line.available || line.substitution) && (
+                                        <div className="space-y-3">
+                                          <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.substitution.title')}</p>
+                                          {kitSubError && (
+                                            <p className="text-xs text-red-400">{kitSubError}</p>
+                                          )}
+                                          {kitDetail.items.filter((line) => !line.available || line.substitution).map((line) => (
+                                            <div key={line.id} className="space-y-2">
+                                              {line.substitution ? (
+                                                <div className="text-xs text-gray-300 space-y-1">
+                                                  <p>
+                                                    <span className="font-semibold text-white">{line.name || t('affiliateDashboard.kits.unknownProduct')}</span>
+                                                    {' → '}
+                                                    <span className="font-semibold text-white">{line.substitution.name || t('affiliateDashboard.kits.unknownProduct')}</span>
+                                                    {line.substitution.unitPriceCents != null ? ` — ${fmt$(line.substitution.unitPriceCents)} × ${line.substitution.quantity}` : ''}
+                                                  </p>
+                                                  <p className="text-gray-500">{line.substitution.reason}</p>
+                                                  {kitDetail.status === 'active' && (
+                                                    <button onClick={() => supersedeKitSubstitution(selectedProgram.id, kitDetail.id, line.id, line.substitution.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.44">
+                                                      {t('affiliateDashboard.kits.substitution.supersede')}
+                                                    </button>
+                                                  )}
+                                                </div>
+                                              ) : kitDetail.status === 'active' ? (
+                                                <div className="space-y-2">
+                                                  <p className="text-xs text-gray-300">
+                                                    {t('affiliateDashboard.kits.substitution.unavailableLine', { name: line.name || t('affiliateDashboard.kits.unknownProduct') })}
+                                                  </p>
+                                                  <div className="flex flex-col sm:flex-row gap-2">
+                                                    <input
+                                                      value={kitSubSearch[line.id] || ''}
+                                                      onChange={(e) => { setKitSubSearch((s) => ({ ...s, [line.id]: e.target.value })); searchKitSubProducts(line.id, e.target.value); }}
+                                                      placeholder={t('affiliateDashboard.kits.searchProductsPlaceholder')}
+                                                      className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                                    />
+                                                    <input
+                                                      value={kitSubReason[line.id] || ''}
+                                                      onChange={(e) => setKitSubReason((r) => ({ ...r, [line.id]: e.target.value }))}
+                                                      placeholder={t('affiliateDashboard.kits.substitution.reasonPlaceholder')}
+                                                      maxLength={500}
+                                                      className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                                    />
+                                                    <button onClick={() => recordKitSubstitution(selectedProgram.id, kitDetail.id, line.id)} disabled={recordingSub || !kitSubPicked[line.id] || !(kitSubReason[line.id] || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.43">
+                                                      {t('affiliateDashboard.kits.substitution.record')}
+                                                    </button>
+                                                  </div>
+                                                  {(kitSubResults[line.id] || []).length > 0 && (
+                                                    <div className="space-y-1">
+                                                      {(kitSubResults[line.id] || []).map((p) => (
+                                                        <button key={p.id} onClick={() => { setKitSubPicked((prev) => ({ ...prev, [line.id]: p })); setKitSubSearch((s) => ({ ...s, [line.id]: p.name })); setKitSubResults((r) => ({ ...r, [line.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${kitSubPicked[line.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.45">
+                                                          {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                        </button>
+                                                      ))}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              ) : null}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                      <div className="flex gap-3">
+                                        {kitDetail.status === 'active' ? (
+                                          <button onClick={() => setSupplierKitArchived(selectedProgram.id, kitDetail.id, true)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.41">
+                                            {t('affiliateDashboard.kits.archive')}
+                                          </button>
+                                        ) : (
+                                          <button onClick={() => setSupplierKitArchived(selectedProgram.id, kitDetail.id, false)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.42">
+                                            {t('affiliateDashboard.kits.restore')}
+                                          </button>
+                                        )}
+                                      </div>
                                     </div>
                                   )}
                                 </td>

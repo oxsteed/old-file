@@ -25884,6 +25884,80 @@
         "declined": "Refusée"
       }
     },
+    "kits": {
+      "title": "Kits de compétences",
+      "helper": "Ensembles de produits pour une compétence, au prix catalogue en direct.",
+      "empty": "Aucun kit pour ce programme pour le moment.",
+      "namePlaceholder": "Nom du kit",
+      "descriptionPlaceholder": "Description (facultatif)",
+      "create": "Créer le kit",
+      "nameRequired": "Un nom de kit est requis.",
+      "createFailed": "Impossible de créer le kit. Veuillez réessayer.",
+      "duplicateName": "Un kit actif portant ce nom existe déjà pour ce programme.",
+      "statusFailed": "Impossible de modifier le statut du kit. Veuillez réessayer.",
+      "showDetail": "Voir le détail",
+      "hideDetail": "Masquer le détail",
+      "detailTitle": "Détail du kit",
+      "noItems": "Ce kit ne contient encore aucun article. Recherchez un produit ci-dessous pour en ajouter un.",
+      "unknownProduct": "Produit inconnu",
+      "available": "Disponible",
+      "unavailable": "Indisponible",
+      "availabilityFull": "Entièrement disponible",
+      "availabilityPartial": "{available} sur {total} disponibles",
+      "availabilityNone": "Rien de disponible",
+      "searchProductsPlaceholder": "Rechercher des produits par nom",
+      "quantityPlaceholder": "Qté",
+      "addItem": "Ajouter un article",
+      "pickProductFirst": "Recherchez un produit et choisissez-en un d’abord.",
+      "duplicateItem": "Ce produit est déjà dans le kit.",
+      "addItemFailed": "Impossible d’ajouter l’article. Veuillez réessayer.",
+      "substitution": {
+        "title": "Substitutions",
+        "pickAndReason": "Choisissez d’abord un produit de substitution et indiquez un motif.",
+        "conflict": "Cet article a déjà une substitution active. Remplacez-la d’abord, ou le produit de substitution est indisponible ou déjà dans le kit.",
+        "recordFailed": "Impossible d’enregistrer la substitution. Veuillez réessayer.",
+        "supersedeFailed": "Impossible de remplacer la substitution. Veuillez réessayer.",
+        "supersede": "Remplacer",
+        "record": "Enregistrer la substitution",
+        "reasonPlaceholder": "Pourquoi ce produit est-il le substitut ?",
+        "unavailableLine": "{name} est indisponible. Enregistrez un substitut :"
+      },
+      "inventory": {
+        "title": "Inventaire",
+        "summary": "{available} disponibles · {substituted} substitués · {unavailable} indisponibles sur {total}",
+        "stockStates": {
+          "available": "Disponible",
+          "substituted": "Substitué",
+          "unavailable": "Indisponible",
+          "missing": "Manquant"
+        }
+      },
+      "fallback": {
+        "title": "Repli d’affiliation",
+        "labelPlaceholder": "Libellé de repli, p. ex. Essayez notre autre programme",
+        "programNone": "Aucun programme de repli",
+        "save": "Enregistrer le repli",
+        "clear": "Effacer le repli",
+        "saveFailed": "Impossible d’enregistrer le repli. Veuillez réessayer.",
+        "labelRequired": "Un programme de repli a besoin d’un libellé.",
+        "fallsBackTo": "{label} — repli vers le programme {programType}",
+        "labelOnly": "{label}",
+        "noFallback": "Aucun repli défini. Ajoutez un libellé pour indiquer aux acheteurs quoi faire quand ce kit est indisponible."
+      },
+      "archive": "Archiver le kit",
+      "restore": "Restaurer le kit",
+      "table": {
+        "kit": "Kit",
+        "items": "Articles",
+        "availability": "Disponibilité",
+        "estimatedTotal": "Total estimé",
+        "product": "Produit",
+        "quantity": "Qté",
+        "unitPrice": "Prix unitaire",
+        "lineTotal": "Total de ligne",
+        "status": "Statut"
+      }
+    },
     "export": {
       "button": "Exporter les gains approuvés (CSV)",
       "error": "L'exportation a échoué. Veuillez réessayer."
@@ -43712,6 +43786,31 @@
     "confirmFailTitle": "Marquer ce versement comme échoué ?",
     "confirmFailBody": "Cela ramène le versement à l'état échoué et annule son écriture d'approbation, afin que le restaurant puisse refaire une demande. Cela n'envoie pas d'argent.",
     "confirmApproveBodyQueued": "Cela met en file d'attente un virement de {{amount}} vers le compte Stripe du restaurant et enregistre l'écriture comptable. Le virement est envoyé de façon asynchrone et confirmé par Stripe; il n'est ni instantané ni encore définitif."
+  },
+  "kitPreview": {
+    "pageTitle": "Aperçu du kit",
+    "loading": "Chargement du kit…",
+    "loadFailed": "Impossible de charger le kit. Veuillez réessayer.",
+    "notFoundTitle": "Ce kit n’est pas disponible",
+    "notFoundBody": "Il a peut-être été retiré ou le lien est incorrect.",
+    "browseProducts": "Parcourir les produits",
+    "availabilityFull": "Entièrement disponible",
+    "availabilityPartial": "Partiellement disponible",
+    "availabilityNone": "Indisponible pour le moment",
+    "estimatedTotal": "Total estimé : {total}",
+    "noItems": "Ce kit ne contient encore aucun article.",
+    "unknownProduct": "Produit inconnu",
+    "available": "Disponible",
+    "unavailable": "Indisponible",
+    "substitutedWith": "Substitué par {name} : {reason}",
+    "fallbackWithProgram": "{label} — voir le programme {programType}",
+    "table": {
+      "product": "Produit",
+      "quantity": "Qté",
+      "unitPrice": "Prix unitaire",
+      "lineTotal": "Total de ligne",
+      "status": "Statut"
+    }
   },
   "affiliatePayouts": {
     "title": "Paiements des affiliés",

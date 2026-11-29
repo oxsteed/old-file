@@ -25895,6 +25895,80 @@
         "declined": "مرفوض"
       }
     },
+    "kits": {
+      "title": "مجموعات المهارات",
+      "helper": "حزم منتجات لمهارة ما، بأسعار الكتالوج المباشرة.",
+      "empty": "لا توجد مجموعات لهذا البرنامج بعد.",
+      "namePlaceholder": "اسم المجموعة",
+      "descriptionPlaceholder": "الوصف (اختياري)",
+      "create": "إنشاء مجموعة",
+      "nameRequired": "اسم المجموعة مطلوب.",
+      "createFailed": "تعذّر إنشاء المجموعة. حاول مرة أخرى.",
+      "duplicateName": "توجد مجموعة نشطة بهذا الاسم بالفعل لهذا البرنامج.",
+      "statusFailed": "تعذّر تغيير حالة المجموعة. حاول مرة أخرى.",
+      "showDetail": "عرض التفاصيل",
+      "hideDetail": "إخفاء التفاصيل",
+      "detailTitle": "تفاصيل المجموعة",
+      "noItems": "لا توجد عناصر في هذه المجموعة بعد. ابحث عن منتج أدناه لإضافة عنصر.",
+      "unknownProduct": "منتج غير معروف",
+      "available": "متوفر",
+      "unavailable": "غير متوفر",
+      "availabilityFull": "متوفر بالكامل",
+      "availabilityPartial": "{available} من {total} متوفرة",
+      "availabilityNone": "لا شيء متوفر",
+      "searchProductsPlaceholder": "ابحث عن المنتجات بالاسم",
+      "quantityPlaceholder": "الكمية",
+      "addItem": "إضافة عنصر",
+      "pickProductFirst": "ابحث عن منتج واختر واحدًا أولًا.",
+      "duplicateItem": "هذا المنتج موجود بالفعل في المجموعة.",
+      "addItemFailed": "تعذّرت إضافة العنصر. حاول مرة أخرى.",
+      "substitution": {
+        "title": "البدائل",
+        "pickAndReason": "اختر منتجًا بديلًا واذكر سببًا أولًا.",
+        "conflict": "هذا العنصر لديه بديل نشط بالفعل. استبدله أولًا، أو أن المنتج البديل غير متوفر أو موجود بالفعل في المجموعة.",
+        "recordFailed": "تعذّر تسجيل البديل. حاول مرة أخرى.",
+        "supersedeFailed": "تعذّر استبدال البديل. حاول مرة أخرى.",
+        "supersede": "استبدال",
+        "record": "تسجيل البديل",
+        "reasonPlaceholder": "لماذا هذا هو البديل؟",
+        "unavailableLine": "{name} غير متوفر. سجّل بديلًا:"
+      },
+      "inventory": {
+        "title": "المخزون",
+        "summary": "{available} متوفرة · {substituted} مستبدلة · {unavailable} غير متوفرة من {total}",
+        "stockStates": {
+          "available": "متوفر",
+          "substituted": "مستبدل",
+          "unavailable": "غير متوفر",
+          "missing": "مفقود"
+        }
+      },
+      "fallback": {
+        "title": "البديل التابع",
+        "labelPlaceholder": "تسمية البديل، مثل جرّب برنامجنا الآخر",
+        "programNone": "لا يوجد برنامج بديل",
+        "save": "حفظ البديل",
+        "clear": "مسح البديل",
+        "saveFailed": "تعذّر حفظ البديل. حاول مرة أخرى.",
+        "labelRequired": "البرنامج البديل يحتاج إلى تسمية.",
+        "fallsBackTo": "{label} — بديل لبرنامج {programType}",
+        "labelOnly": "{label}",
+        "noFallback": "لا يوجد بديل. أضف تسمية لإخبار المشترين بما يجب فعله عندما تكون هذه المجموعة غير متوفرة."
+      },
+      "archive": "أرشفة المجموعة",
+      "restore": "استعادة المجموعة",
+      "table": {
+        "kit": "المجموعة",
+        "items": "العناصر",
+        "availability": "التوفر",
+        "estimatedTotal": "الإجمالي التقديري",
+        "product": "المنتج",
+        "quantity": "الكمية",
+        "unitPrice": "سعر الوحدة",
+        "lineTotal": "إجمالي السطر",
+        "status": "الحالة"
+      }
+    },
     "export": {
       "button": "تصدير الأرباح المعتمدة (CSV)",
       "error": "فشل التصدير. يرجى المحاولة مرة أخرى."
@@ -43826,6 +43900,31 @@
     "confirmFailTitle": "وضع علامة فشل على هذا الدفع؟",
     "confirmFailBody": "سيعيد هذا الدفع إلى حالة الفشل ويلغي قيد اعتماده، ليتمكن المطعم من طلبه مجدداً. وهو لا يرسل أموالاً.",
     "confirmApproveBodyQueued": "سيضع هذا تحويلاً بمبلغ {{amount}} في قائمة الانتظار إلى حساب Stripe الخاص بالمطعم ويسجل القيد المحاسبي. ويُرسل التحويل بشكل غير متزامن وتؤكده Stripe؛ وهو ليس فورياً ولا نهائياً بعد."
+  },
+  "kitPreview": {
+    "pageTitle": "معاينة المجموعة",
+    "loading": "جارٍ تحميل المجموعة…",
+    "loadFailed": "تعذّر تحميل المجموعة. حاول مرة أخرى.",
+    "notFoundTitle": "هذه المجموعة غير متوفرة",
+    "notFoundBody": "ربما تم سحبها أو أن الرابط غير صحيح.",
+    "browseProducts": "تصفح المنتجات",
+    "availabilityFull": "متوفرة بالكامل",
+    "availabilityPartial": "متوفرة جزئيًا",
+    "availabilityNone": "غير متوفرة حاليًا",
+    "estimatedTotal": "الإجمالي التقديري: {total}",
+    "noItems": "لا توجد عناصر في هذه المجموعة بعد.",
+    "unknownProduct": "منتج غير معروف",
+    "available": "متوفر",
+    "unavailable": "غير متوفر",
+    "substitutedWith": "تم الاستبدال بـ {name}: {reason}",
+    "fallbackWithProgram": "{label} — راجع برنامج {programType}",
+    "table": {
+      "product": "المنتج",
+      "quantity": "الكمية",
+      "unitPrice": "سعر الوحدة",
+      "lineTotal": "إجمالي السطر",
+      "status": "الحالة"
+    }
   },
   "affiliatePayouts": {
     "title": "مدفوعات الشركاء",

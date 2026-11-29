@@ -25884,6 +25884,80 @@
         "declined": "Rechazado"
       }
     },
+    "kits": {
+      "title": "Kits de habilidades",
+      "helper": "Paquetes de productos para una habilidad, con precios en vivo del catálogo.",
+      "empty": "Aún no hay kits para este programa.",
+      "namePlaceholder": "Nombre del kit",
+      "descriptionPlaceholder": "Descripción (opcional)",
+      "create": "Crear kit",
+      "nameRequired": "Se requiere un nombre para el kit.",
+      "createFailed": "No se pudo crear el kit. Inténtalo de nuevo.",
+      "duplicateName": "Ya existe un kit activo con este nombre para este programa.",
+      "statusFailed": "No se pudo cambiar el estado del kit. Inténtalo de nuevo.",
+      "showDetail": "Ver detalle",
+      "hideDetail": "Ocultar detalle",
+      "detailTitle": "Detalle del kit",
+      "noItems": "Este kit aún no tiene artículos. Busca un producto abajo para agregar uno.",
+      "unknownProduct": "Producto desconocido",
+      "available": "Disponible",
+      "unavailable": "No disponible",
+      "availabilityFull": "Totalmente disponible",
+      "availabilityPartial": "{available} de {total} disponibles",
+      "availabilityNone": "Nada disponible",
+      "searchProductsPlaceholder": "Buscar productos por nombre",
+      "quantityPlaceholder": "Cant.",
+      "addItem": "Agregar artículo",
+      "pickProductFirst": "Busca un producto y elige uno primero.",
+      "duplicateItem": "Este producto ya está en el kit.",
+      "addItemFailed": "No se pudo agregar el artículo. Inténtalo de nuevo.",
+      "substitution": {
+        "title": "Sustituciones",
+        "pickAndReason": "Elige un producto sustituto y escribe un motivo primero.",
+        "conflict": "Este artículo ya tiene una sustitución activa. Reemplázala primero, o el sustituto no está disponible o ya está en el kit.",
+        "recordFailed": "No se pudo registrar la sustitución. Inténtalo de nuevo.",
+        "supersedeFailed": "No se pudo reemplazar la sustitución. Inténtalo de nuevo.",
+        "supersede": "Reemplazar",
+        "record": "Registrar sustitución",
+        "reasonPlaceholder": "¿Por qué este es el sustituto?",
+        "unavailableLine": "{name} no está disponible. Registra un sustituto:"
+      },
+      "inventory": {
+        "title": "Inventario",
+        "summary": "{available} disponibles · {substituted} sustituidos · {unavailable} no disponibles de {total}",
+        "stockStates": {
+          "available": "Disponible",
+          "substituted": "Sustituido",
+          "unavailable": "No disponible",
+          "missing": "Faltante"
+        }
+      },
+      "fallback": {
+        "title": "Alternativa de afiliado",
+        "labelPlaceholder": "Etiqueta alternativa, p. ej. Prueba nuestro otro programa",
+        "programNone": "Sin programa alternativo",
+        "save": "Guardar alternativa",
+        "clear": "Quitar alternativa",
+        "saveFailed": "No se pudo guardar la alternativa. Inténtalo de nuevo.",
+        "labelRequired": "Un programa alternativo necesita una etiqueta.",
+        "fallsBackTo": "{label} — alternativa al programa {programType}",
+        "labelOnly": "{label}",
+        "noFallback": "Sin alternativa. Agrega una etiqueta para decirles a los compradores qué hacer cuando este kit no esté disponible."
+      },
+      "archive": "Archivar kit",
+      "restore": "Restaurar kit",
+      "table": {
+        "kit": "Kit",
+        "items": "Artículos",
+        "availability": "Disponibilidad",
+        "estimatedTotal": "Total estimado",
+        "product": "Producto",
+        "quantity": "Cant.",
+        "unitPrice": "Precio unitario",
+        "lineTotal": "Total de línea",
+        "status": "Estado"
+      }
+    },
     "export": {
       "button": "Exportar ganancias aprobadas (CSV)",
       "error": "La exportación falló. Inténtalo de nuevo."
@@ -43712,6 +43786,31 @@
     "confirmFailTitle": "¿Marcar este pago como fallido?",
     "confirmFailBody": "Esto devuelve el pago a un estado fallido y revierte su asiento de aprobación, para que el restaurante pueda solicitarlo de nuevo. No envía dinero.",
     "confirmApproveBodyQueued": "Esto pone en cola una transferencia de {{amount}} a la cuenta Stripe del restaurante y registra el asiento contable. La transferencia se envía de forma asíncrona y la confirma Stripe; no es instantánea ni definitiva todavía."
+  },
+  "kitPreview": {
+    "pageTitle": "Vista previa del kit",
+    "loading": "Cargando el kit…",
+    "loadFailed": "No se pudo cargar el kit. Inténtalo de nuevo.",
+    "notFoundTitle": "Este kit no está disponible",
+    "notFoundBody": "Es posible que se haya retirado o que el enlace esté mal.",
+    "browseProducts": "Explorar productos",
+    "availabilityFull": "Totalmente disponible",
+    "availabilityPartial": "Parcialmente disponible",
+    "availabilityNone": "No disponible por ahora",
+    "estimatedTotal": "Total estimado: {total}",
+    "noItems": "Este kit aún no tiene artículos.",
+    "unknownProduct": "Producto desconocido",
+    "available": "Disponible",
+    "unavailable": "No disponible",
+    "substitutedWith": "Sustituido por {name}: {reason}",
+    "fallbackWithProgram": "{label} — consulta el programa {programType}",
+    "table": {
+      "product": "Producto",
+      "quantity": "Cant.",
+      "unitPrice": "Precio unitario",
+      "lineTotal": "Total de línea",
+      "status": "Estado"
+    }
   },
   "affiliatePayouts": {
     "title": "Pagos de afiliados",

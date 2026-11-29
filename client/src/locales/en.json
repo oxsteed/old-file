@@ -25884,6 +25884,80 @@
         "declined": "Declined"
       }
     },
+    "kits": {
+      "title": "Skill kits",
+      "helper": "Bundles of products for a skill, priced live from the catalog.",
+      "empty": "No kits for this program yet.",
+      "namePlaceholder": "Kit name",
+      "descriptionPlaceholder": "Description (optional)",
+      "create": "Create kit",
+      "nameRequired": "A kit name is required.",
+      "createFailed": "Could not create the kit. Please try again.",
+      "duplicateName": "An active kit with this name already exists for this program.",
+      "statusFailed": "Could not change the kit status. Please try again.",
+      "showDetail": "View detail",
+      "hideDetail": "Hide detail",
+      "detailTitle": "Kit detail",
+      "noItems": "No items in this kit yet. Search for a product below to add one.",
+      "unknownProduct": "Unknown product",
+      "available": "Available",
+      "unavailable": "Unavailable",
+      "availabilityFull": "Fully available",
+      "availabilityPartial": "{available} of {total} available",
+      "availabilityNone": "Nothing available",
+      "searchProductsPlaceholder": "Search products by name",
+      "quantityPlaceholder": "Qty",
+      "addItem": "Add item",
+      "pickProductFirst": "Search for a product and pick one first.",
+      "duplicateItem": "This product is already in the kit.",
+      "addItemFailed": "Could not add the item. Please try again.",
+      "substitution": {
+        "title": "Substitutions",
+        "pickAndReason": "Pick a substitute product and give a reason first.",
+        "conflict": "This item already has an active substitution. Supersede it first, or the substitute is unavailable or already in the kit.",
+        "recordFailed": "Could not record the substitution. Please try again.",
+        "supersedeFailed": "Could not supersede the substitution. Please try again.",
+        "supersede": "Supersede",
+        "record": "Record substitution",
+        "reasonPlaceholder": "Why is this the substitute?",
+        "unavailableLine": "{name} is unavailable. Record a substitute:"
+      },
+      "inventory": {
+        "title": "Inventory",
+        "summary": "{available} available · {substituted} substituted · {unavailable} unavailable of {total}",
+        "stockStates": {
+          "available": "Available",
+          "substituted": "Substituted",
+          "unavailable": "Unavailable",
+          "missing": "Missing"
+        }
+      },
+      "fallback": {
+        "title": "Affiliate fallback",
+        "labelPlaceholder": "Fallback label, e.g. Try our other program instead",
+        "programNone": "No fallback program",
+        "save": "Save fallback",
+        "clear": "Clear fallback",
+        "saveFailed": "Could not save the fallback. Please try again.",
+        "labelRequired": "A fallback program needs a label.",
+        "fallsBackTo": "{label} — falls back to the {programType} program",
+        "labelOnly": "{label}",
+        "noFallback": "No fallback set. Add a label to tell buyers what to do when this kit is unavailable."
+      },
+      "archive": "Archive kit",
+      "restore": "Restore kit",
+      "table": {
+        "kit": "Kit",
+        "items": "Items",
+        "availability": "Availability",
+        "estimatedTotal": "Estimated total",
+        "product": "Product",
+        "quantity": "Qty",
+        "unitPrice": "Unit price",
+        "lineTotal": "Line total",
+        "status": "Status"
+      }
+    },
     "export": {
       "button": "Export approved earnings (CSV)",
       "error": "Export failed. Please try again."
@@ -43712,6 +43786,31 @@
     "confirmFailTitle": "Fail this payout?",
     "confirmFailBody": "This returns the payout to a failed state and reverses its approval journal entry, so the restaurant can request again. It does not send money.",
     "confirmApproveBodyQueued": "This queues a transfer of {{amount}} to the restaurant's Stripe account and posts the ledger entry. The transfer is sent asynchronously and confirmed by Stripe; it is not instant and it is not yet final."
+  },
+  "kitPreview": {
+    "pageTitle": "Kit preview",
+    "loading": "Loading the kit…",
+    "loadFailed": "Could not load the kit. Please try again.",
+    "notFoundTitle": "This kit is not available",
+    "notFoundBody": "It may have been withdrawn or the link may be wrong.",
+    "browseProducts": "Browse products",
+    "availabilityFull": "Fully available",
+    "availabilityPartial": "Partially available",
+    "availabilityNone": "Not available right now",
+    "estimatedTotal": "Estimated total: {total}",
+    "noItems": "This kit has no items yet.",
+    "unknownProduct": "Unknown product",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "substitutedWith": "Substituted with {name}: {reason}",
+    "fallbackWithProgram": "{label} — see the {programType} program",
+    "table": {
+      "product": "Product",
+      "quantity": "Qty",
+      "unitPrice": "Unit price",
+      "lineTotal": "Line total",
+      "status": "Status"
+    }
   },
   "affiliatePayouts": {
     "title": "Affiliate payouts",

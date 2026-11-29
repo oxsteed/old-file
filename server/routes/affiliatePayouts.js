@@ -164,6 +164,12 @@ router.post(
 // route clash.
 router.get('/eligibility', requireAuth, requireHelperCapability, affiliatePayoutsController.getEligibility);
 
+// The public kit preview sits before /:programId so "kits" can never
+// be captured as a program id (same shape as the 6b public referral
+// preview above). No auth: a buyer previews a kit the way they browse
+// products. Archived kits are 404.
+router.get('/kits/:kitId/preview', authLimiter, affiliatePayoutsController.previewSupplierKitPublic);
+
 // ── Programs ──────────────────────────────────────────────────────────────
 router.post('/', requireAuth, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
 router.get('/', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliatePrograms);
@@ -209,6 +215,20 @@ router.post('/:programId/supplier-orders/:orderId/delays', requireAuth, requireH
 router.post('/:programId/supplier-orders/:orderId/delays/:delayId/resolve', requireAuth, requireHelperCapability, affiliatePayoutsController.resolveSupplierOrderDelay);
 router.post('/:programId/supplier-orders/:orderId/escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierOrderEscalation);
 router.get('/:programId/supplier-order-escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrderEscalations);
+
+// ── Supplier kits (Group 15 Slice 6g, D-860) ───────────────────────────
+router.post('/:programId/kits', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierKit);
+router.get('/:programId/kits', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierKits);
+router.get('/:programId/kits/:kitId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitDetail);
+router.patch('/:programId/kits/:kitId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.updateSupplierKit);
+router.post('/:programId/kits/:kitId/archive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.archiveSupplierKit);
+router.post('/:programId/kits/:kitId/restore', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.restoreSupplierKit);
+router.post('/:programId/kits/:kitId/items', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.addSupplierKitItem);
+router.patch('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.updateSupplierKitItem);
+router.delete('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.removeSupplierKitItem);
+router.post('/:programId/kits/:kitId/items/:itemId/substitutions', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.recordSupplierKitSubstitution);
+router.post('/:programId/kits/:kitId/items/:itemId/substitutions/:substitutionId/supersede', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.supersedeSupplierKitSubstitution);
+router.get('/:programId/kits/:kitId/inventory', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitInventory);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

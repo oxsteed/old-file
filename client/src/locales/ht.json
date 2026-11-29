@@ -25884,6 +25884,80 @@
         "declined": "Refize"
       }
     },
+    "kits": {
+      "title": "Twous konpetans",
+      "helper": "Pake pwodwi pou yon konpetans, ak pri katalòg an dirèk.",
+      "empty": "Pa gen twous pou pwogram sa a pou kounye a.",
+      "namePlaceholder": "Non twous la",
+      "descriptionPlaceholder": "Deskripsyon (si ou vle)",
+      "create": "Kreye twous",
+      "nameRequired": "Yo bezwen yon non pou twous la.",
+      "createFailed": "Pa t kapab kreye twous la. Eseye ankò.",
+      "duplicateName": "Gen yon twous aktif ak non sa a deja pou pwogram sa a.",
+      "statusFailed": "Pa t kapab chanje estati twous la. Eseye ankò.",
+      "showDetail": "Wè detay",
+      "hideDetail": "Kache detay",
+      "detailTitle": "Detay twous la",
+      "noItems": "Twous sa a poko gen atik. Chèche yon pwodwi anba a pou ajoute youn.",
+      "unknownProduct": "Pwodwi enkoni",
+      "available": "Disponib",
+      "unavailable": "Pa disponib",
+      "availabilityFull": "Tout disponib",
+      "availabilityPartial": "{available} sou {total} disponib",
+      "availabilityNone": "Anyen pa disponib",
+      "searchProductsPlaceholder": "Chèche pwodwi pa non",
+      "quantityPlaceholder": "Kant.",
+      "addItem": "Ajoute atik",
+      "pickProductFirst": "Chèche yon pwodwi epi chwazi youn anvan.",
+      "duplicateItem": "Pwodwi sa a deja nan twous la.",
+      "addItemFailed": "Pa t kapab ajoute atik la. Eseye ankò.",
+      "substitution": {
+        "title": "Ranplasman",
+        "pickAndReason": "Chwazi yon pwodwi ranplasan epi bay yon rezon anvan.",
+        "conflict": "Atik sa a deja gen yon ranplasman aktif. Ranplase l anvan, oswa pwodwi ranplasan an pa disponib oswa li deja nan twous la.",
+        "recordFailed": "Pa t kapab anrejistre ranplasman an. Eseye ankò.",
+        "supersedeFailed": "Pa t kapab ranplase ranplasman an. Eseye ankò.",
+        "supersede": "Ranplase",
+        "record": "Anrejistre ranplasman",
+        "reasonPlaceholder": "Poukisa sa a se ranplasan an?",
+        "unavailableLine": "{name} pa disponib. Anrejistre yon ranplasan:"
+      },
+      "inventory": {
+        "title": "Envantè",
+        "summary": "{available} disponib · {substituted} ranplase · {unavailable} pa disponib sou {total}",
+        "stockStates": {
+          "available": "Disponib",
+          "substituted": "Ranplase",
+          "unavailable": "Pa disponib",
+          "missing": "Manke"
+        }
+      },
+      "fallback": {
+        "title": "Altènatif afilye",
+        "labelPlaceholder": "Etikèt altènatif, pa egzanp Eseye lòt pwogram nou an",
+        "programNone": "Pa gen pwogram altènatif",
+        "save": "Anrejistre altènatif la",
+        "clear": "Efase altènatif la",
+        "saveFailed": "Pa t kapab anrejistre altènatif la. Eseye ankò.",
+        "labelRequired": "Yon pwogram altènatif bezwen yon etikèt.",
+        "fallsBackTo": "{label} — altènatif pou pwogram {programType} la",
+        "labelOnly": "{label}",
+        "noFallback": "Pa gen altènatif. Ajoute yon etikèt pou di achtè yo sa pou yo fè lè twous sa a pa disponib."
+      },
+      "archive": "Achive twous la",
+      "restore": "Retabli twous la",
+      "table": {
+        "kit": "Twous",
+        "items": "Atik",
+        "availability": "Disponibilite",
+        "estimatedTotal": "Total estime",
+        "product": "Pwodwi",
+        "quantity": "Kant.",
+        "unitPrice": "Pri inite",
+        "lineTotal": "Total liy",
+        "status": "Estati"
+      }
+    },
     "export": {
       "button": "Ekspòte salè apwouve yo (CSV)",
       "error": "Ekspòtasyon an echwe. Tanpri eseye ankò."
@@ -43712,6 +43786,31 @@
     "confirmFailTitle": "Make peman sa a kòm echwe?",
     "confirmFailBody": "Sa ap retounen peman an nan eta echwe epi anile ekriti apwobasyon li a, pou restoran an ka mande ankò. Li pa voye lajan.",
     "confirmApproveBodyQueued": "Sa ap mete yon transfè {{amount}} nan ke pou kont Stripe restoran an epi ekri nan liv kont yo. Transfè a voye piti piti epi Stripe konfime li; li pa enstantane epi li poko final."
+  },
+  "kitPreview": {
+    "pageTitle": "Apèsi twous la",
+    "loading": "Ap chaje twous la…",
+    "loadFailed": "Pa t kapab chaje twous la. Eseye ankò.",
+    "notFoundTitle": "Twous sa a pa disponib",
+    "notFoundBody": "Li te ka retire, oswa lyen an pa bon.",
+    "browseProducts": "Gade pwodwi yo",
+    "availabilityFull": "Tout disponib",
+    "availabilityPartial": "Yon pati disponib",
+    "availabilityNone": "Pa disponib pou kounye a",
+    "estimatedTotal": "Total estime: {total}",
+    "noItems": "Twous sa a poko gen atik.",
+    "unknownProduct": "Pwodwi enkoni",
+    "available": "Disponib",
+    "unavailable": "Pa disponib",
+    "substitutedWith": "Ranplase pa {name}: {reason}",
+    "fallbackWithProgram": "{label} — gade pwogram {programType} la",
+    "table": {
+      "product": "Pwodwi",
+      "quantity": "Kant.",
+      "unitPrice": "Pri inite",
+      "lineTotal": "Total liy",
+      "status": "Estati"
+    }
   },
   "affiliatePayouts": {
     "title": "Peman afilye yo",
