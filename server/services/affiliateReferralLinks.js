@@ -149,6 +149,158 @@ async function countLinkAttributions(pool, linkId) {
   return counts;
 }
 
+// ── Referral outcomes (Group 15 Slice 6c, D-823..D-827) ───────────────
+// Conversion (761): a pending attribution converts when the referred
+// user earns their first affiliate commission — any program they own as
+// helper, any non-void commission status. The sweep is idempotent (it
+// only touches pending rows) and runs from the nightly commission batch,
+// so a conversion is recorded once, the night the earning appears. No
+// money moves here and no referrer commission is created: the referrer
+// earns nothing from the referred helper's sales under any existing
+// rule, so "earned" below is always commissions earned BY referred
+// helpers, never money owed to the owner.
+async function convertReferralAttributions(pool) {
+  // The UPDATE target is not in scope for a LATERAL subquery, so the
+  // earliest commission per pending attribution is picked in a CTE
+  // first (DISTINCT ON keeps the earliest commission per attribution).
+  const { rows } = await pool.query(
+    `WITH first_commissions AS (
+       SELECT DISTINCT ON (a.id)
+              a.id AS attribution_id,
+              ac.id AS commission_id
+         FROM affiliate_referral_attributions a
+         JOIN affiliate_programs ap ON ap.helper_id = a.referred_user_id
+         JOIN affiliate_commissions ac
+           ON ac.affiliate_program_id = ap.id
+          AND ac.status <> 'void'
+        WHERE a.status = 'pending'
+        ORDER BY a.id, ac.created_at ASC, ac.id ASC
+     )
+     UPDATE affiliate_referral_attributions a
+        SET status = 'confirmed',
+            converted_at = NOW(),
+            first_commission_id = fc.commission_id
+       FROM first_commissions fc
+      WHERE a.id = fc.attribution_id
+      RETURNING a.id`
+  );
+  return rows.length;
+}
+
+function serializeReferralAttribution(row) {
+  const createdAt = row.created_at ? new Date(row.created_at) : null;
+  const ageDays = createdAt
+    ? Math.max(0, Math.floor((Date.now() - createdAt.getTime()) / 86400000))
+    : null;
+  return {
+    id: row.id,
+    referralLinkId: row.referral_link_id,
+    affiliateProgramId: row.affiliate_program_id,
+    referrerId: row.referrer_id,
+    referredUserId: row.referred_user_id,
+    referredFirstName: row.referred_first_name || null,
+    status: row.status,
+    createdAt: row.created_at,
+    // Days since the signup, so a pending row shows its age instead of
+    // reading as stalled or lost. A pending row is never paid or payable.
+    ageDays,
+    convertedAt: row.converted_at || null,
+    firstCommissionId: row.first_commission_id || null,
+    firstCommissionCents:
+      row.first_commission_cents == null ? null : Number(row.first_commission_cents),
+    reversedAt: row.reversed_at || null,
+    reversalReason: row.reversal_reason || null,
+    reversedBy: row.reversed_by || null,
+  };
+}
+
+// Owner attribution list (762): every attribution for a program, with
+// the referred helper's first name and first-commission cents. Filtered
+// by status and/or link; pending rows carry their age and never read as
+// paid or payable.
+async function listReferralAttributions(pool, { programId, linkId, status } = {}) {
+  const params = [programId];
+  let query = `
+    SELECT a.*,
+           u.first_name AS referred_first_name,
+           fc.commission_cents AS first_commission_cents
+      FROM affiliate_referral_attributions a
+      JOIN users u ON u.id = a.referred_user_id
+      LEFT JOIN affiliate_commissions fc ON fc.id = a.first_commission_id
+     WHERE a.affiliate_program_id = $1`;
+  if (linkId) {
+    params.push(linkId);
+    query += ` AND a.referral_link_id = $${params.length}`;
+  }
+  if (status) {
+    params.push(status);
+    query += ` AND a.status = $${params.length}`;
+  }
+  query += ' ORDER BY a.created_at DESC';
+  const { rows } = await pool.query(query, params);
+  return rows.map((row) => serializeReferralAttribution(row));
+}
+
+// Campaign performance (765): per-link aggregates derived on read, never
+// stored counters. earnedCents is the sum of non-void commissions earned
+// by helpers recruited through this link (status confirmed only, so a
+// reversed attribution drops out of earnings). A helper recruited via
+// two links counts in both: they were recruited twice. The program's own
+// totals (affiliate_programs.total_commission_cents etc.) are the
+// owner's own commissions, not referral earnings, and are not used here.
+async function referralPerformance(pool, programId) {
+  const { rows } = await pool.query(
+    `SELECT l.id, l.label, l.code, l.status AS link_status,
+            l.created_at AS link_created_at,
+            COUNT(a.id)::int AS signups,
+            COUNT(a.id) FILTER (WHERE a.status = 'pending')::int AS pending,
+            COUNT(a.id) FILTER (WHERE a.status = 'confirmed')::int AS confirmed,
+            COUNT(a.id) FILTER (WHERE a.status = 'reversed')::int AS reversed,
+            COALESCE((
+              SELECT SUM(ac.commission_cents)
+                FROM affiliate_referral_attributions a2
+                JOIN affiliate_programs ap2 ON ap2.helper_id = a2.referred_user_id
+                JOIN affiliate_commissions ac
+                  ON ac.affiliate_program_id = ap2.id
+                 AND ac.status <> 'void'
+               WHERE a2.referral_link_id = l.id
+                 AND a2.status = 'confirmed'
+            ), 0)::bigint AS earned_cents
+       FROM affiliate_referral_links l
+       LEFT JOIN affiliate_referral_attributions a
+         ON a.referral_link_id = l.id
+      WHERE l.affiliate_program_id = $1
+      GROUP BY l.id
+      ORDER BY l.created_at DESC`,
+    [programId]
+  );
+  const links = rows.map((row) => ({
+    linkId: row.id,
+    label: row.label,
+    code: row.code,
+    linkStatus: row.link_status,
+    createdAt: row.link_created_at,
+    signups: row.signups,
+    pending: row.pending,
+    confirmed: row.confirmed,
+    reversed: row.reversed,
+    earnedCents: Number(row.earned_cents),
+  }));
+  const totals = links.reduce(
+    (acc, link) => {
+      acc.links += 1;
+      acc.signups += link.signups;
+      acc.pending += link.pending;
+      acc.confirmed += link.confirmed;
+      acc.reversed += link.reversed;
+      acc.earnedCents += link.earnedCents;
+      return acc;
+    },
+    { links: 0, signups: 0, pending: 0, confirmed: 0, reversed: 0, earnedCents: 0 }
+  );
+  return { links, totals };
+}
+
 module.exports = {
   REFERRAL_LINK_CODE_LENGTH,
   REFERRAL_LINK_LABEL_MAX,
@@ -160,4 +312,8 @@ module.exports = {
   resolveReferralLink,
   recordReferralAttribution,
   countLinkAttributions,
+  convertReferralAttributions,
+  serializeReferralAttribution,
+  listReferralAttributions,
+  referralPerformance,
 };

@@ -201,6 +201,21 @@ async function runAffiliateCommissionBatch() {
       }
     }
 
+    // Group 15 Slice 6c (D-823): convert referral attributions whose
+    // referred helper has now earned their first commission. The sweep
+    // only touches pending rows and is idempotent, so a failed sweep is
+    // retried by the next nightly run instead of failing the batch:
+    // a conversion is a record, never a payout, and must not take the
+    // commission batch down with it.
+    try {
+      const converted = await require('../services/affiliateReferralLinks').convertReferralAttributions(pool);
+      if (converted > 0) {
+        logger.info('Referral attributions converted', { converted });
+      }
+    } catch (sweepError) {
+      logger.error('Referral attribution conversion sweep failed; pending attributions stay pending for the next run', { error: sweepError.message });
+    }
+
     // Auto-confirm old pending commissions (30+ days), but never confirm
     // a commission whose order stopped being payable: a refunded or
     // cancelled order, any succeeded refund row against it, or an open or

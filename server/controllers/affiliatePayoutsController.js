@@ -23,6 +23,8 @@ const {
   serializeReferralLink,
   resolveReferralLink,
   countLinkAttributions,
+  listReferralAttributions: listReferralAttributionsFromDb,
+  referralPerformance,
 } = require('../services/affiliateReferralLinks');
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
@@ -510,6 +512,75 @@ async function previewReferralLinkPublic(req, res) {
   } catch (error) {
     logger.error('Error previewing public affiliate referral link', { error });
     sendError(res, 500, 'Failed to preview referral link');
+  }
+}
+
+// ── Referral outcomes (Group 15 Slice 6c, D-823..D-824) ───────────────
+// Owner attribution list (762) and per-link outcomes (761). Pending
+// rows carry their age and never read as paid or payable; a confirmed
+// row carries the referred helper's first commission (the conversion
+// event), and "earned" is commissions earned BY the referred helper,
+// never money owed to the owner.
+const REFERRAL_ATTRIBUTION_STATUSES = ['pending', 'confirmed', 'reversed'];
+
+async function listReferralAttributions(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, linkId } = req.query || {};
+    if (status && !REFERRAL_ATTRIBUTION_STATUSES.includes(status)) {
+      return sendValidationError(res, { status: 'Status must be pending, confirmed, or reversed' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    if (linkId) {
+      const { rows: [link] } = await pool.query(
+        `SELECT id FROM affiliate_referral_links
+          WHERE id = $1 AND affiliate_program_id = $2`,
+        [linkId, programId]
+      );
+      if (!link) return sendError(res, 404, 'Referral link not found');
+    }
+    res.json({
+      success: true,
+      data: await listReferralAttributionsFromDb(pool, {
+        programId,
+        linkId: linkId || null,
+        status: status || null,
+      }),
+    });
+  } catch (error) {
+    logger.error('Error listing affiliate referral attributions', { error });
+    sendError(res, 500, 'Failed to list referral attributions');
+  }
+}
+
+async function getReferralLinkOutcomes(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, linkId } = req.params;
+    const { program, link } = await loadOwnedLink(linkId, programId, userId);
+    if (!program || !link) return sendError(res, 404, 'Referral link not found');
+    const referralCode = await ownerReferralCode(userId);
+    const attributions = await listReferralAttributionsFromDb(pool, { programId, linkId });
+    const counts = await countLinkAttributions(pool, link.id);
+    const performance = await referralPerformance(pool, programId);
+    const linkPerformance = performance.links.find((row) => String(row.linkId) === String(link.id))
+      || { signups: 0, pending: 0, confirmed: 0, reversed: 0, earnedCents: 0 };
+    res.json({
+      success: true,
+      data: {
+        link: serializeReferralLink(link, { referralCode }),
+        attributions,
+        counts,
+        earnedCents: linkPerformance.earnedCents,
+      },
+    });
+  } catch (error) {
+    logger.error('Error fetching affiliate referral link outcomes', { error });
+    sendError(res, 500, 'Failed to fetch referral outcomes');
   }
 }
 
@@ -1226,6 +1297,8 @@ module.exports = {
   restoreReferralLink,
   previewReferralLink,
   previewReferralLinkPublic,
+  listReferralAttributions,
+  getReferralLinkOutcomes,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

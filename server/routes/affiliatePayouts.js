@@ -122,6 +122,8 @@ router.patch('/:programId/referral-links/:linkId', strictLimiter, requireAuth, r
 router.post('/:programId/referral-links/:linkId/archive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.archiveReferralLink);
 router.post('/:programId/referral-links/:linkId/restore', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.restoreReferralLink);
 router.get('/:programId/referral-links/:linkId/preview', requireAuth, requireHelperCapability, affiliatePayoutsController.previewReferralLink);
+router.get('/:programId/referral-attributions', requireAuth, requireHelperCapability, affiliatePayoutsController.listReferralAttributions);
+router.get('/:programId/referral-links/:linkId/outcomes', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralLinkOutcomes);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);
