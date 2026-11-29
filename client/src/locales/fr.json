@@ -25567,7 +25567,10 @@
       "restoreLink": "Impossible de restaurer le lien de parrainage.",
       "renameLink": "Impossible de renommer le lien de parrainage.",
       "previewLink": "Impossible de charger l’aperçu du lien.",
-      "linkLabelTaken": "Un lien avec ce libellé existe déjà pour ce programme."
+      "linkLabelTaken": "Un lien avec ce libellé existe déjà pour ce programme.",
+      "reverseAttribution": "Impossible d'annuler l'attribution.",
+      "requestCorrection": "Impossible d'envoyer la demande de correction.",
+      "correctionOpen": "Une demande de correction est déjà ouverte pour cette attribution."
     },
     "toasts": {
       "programCreated": "Programme d’affiliation créé",
@@ -25576,7 +25579,9 @@
       "linkCreated": "Lien de parrainage créé",
       "linkArchived": "Lien de parrainage archivé",
       "linkRestored": "Lien de parrainage restauré",
-      "linkRenamed": "Lien de parrainage renommé"
+      "linkRenamed": "Lien de parrainage renommé",
+      "attributionReversed": "Attribution annulée",
+      "correctionRequested": "Correction demandée"
     },
     "form": {
       "commissionRateRequired": "Le taux de commission est requis"
@@ -25657,7 +25662,37 @@
       "previewAttributesNo": "Ce lien n’attribue pas de parrainage pour le moment.",
       "previewAttributions": "{pending} en attente · {total} attributions au total",
       "previewReferrer": "Parrainé par {name}",
-      "previewRate": "Taux de commission {rate} %"
+      "previewRate": "Taux de commission {rate} %",
+      "performanceTitle": "Performance de la campagne",
+      "performanceHelper": "Par campagne",
+      "earnedNote": "Les gains correspondent aux commissions gagnées par les personnes que vous avez parrainées, pas à l'argent qui vous est dû.",
+      "performanceEmpty": "Aucune campagne pour l'instant. Créez un lien de parrainage pour commencer le suivi.",
+      "outcomesButton": "Résultats",
+      "noOutcomes": "Aucune inscription via ce lien pour l'instant.",
+      "pendingAge": "{days} jours en attente",
+      "firstCommission": "Première commission {amount}",
+      "reverseButton": "Annuler",
+      "reverseReasonPlaceholder": "Pourquoi cette attribution est-elle annulée ?",
+      "correctionButton": "Demander une correction",
+      "correctionReverse": "Annuler cette attribution",
+      "correctionReassign": "Déplacer vers un autre lien",
+      "correctionTargetPlaceholder": "Choisir un lien",
+      "correctionReasonPlaceholder": "Que faut-il corriger ?",
+      "correctionSubmit": "Envoyer la demande",
+      "table": {
+        "campaign": "Campagne",
+        "signups": "Inscriptions",
+        "pending": "En attente",
+        "confirmed": "Confirmés",
+        "reversed": "Annulés",
+        "earned": "Gagné par les parrainages",
+        "total": "Total"
+      },
+      "status": {
+        "pending": "En attente",
+        "confirmed": "Confirmé",
+        "reversed": "Annulé"
+      }
     },
     "payout": {
       "title": "Historique des paiements",

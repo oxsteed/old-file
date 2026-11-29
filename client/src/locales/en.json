@@ -25567,7 +25567,10 @@
       "restoreLink": "Could not restore the referral link.",
       "renameLink": "Could not rename the referral link.",
       "previewLink": "Could not load the link preview.",
-      "linkLabelTaken": "A link with this label already exists for this program."
+      "linkLabelTaken": "A link with this label already exists for this program.",
+      "reverseAttribution": "Could not reverse the attribution.",
+      "requestCorrection": "Could not send the correction request.",
+      "correctionOpen": "A correction request is already open for this attribution."
     },
     "toasts": {
       "programCreated": "Affiliate program created",
@@ -25576,7 +25579,9 @@
       "linkCreated": "Referral link created",
       "linkArchived": "Referral link archived",
       "linkRestored": "Referral link restored",
-      "linkRenamed": "Referral link renamed"
+      "linkRenamed": "Referral link renamed",
+      "attributionReversed": "Attribution reversed",
+      "correctionRequested": "Correction requested"
     },
     "form": {
       "commissionRateRequired": "Commission rate is required"
@@ -25657,7 +25662,37 @@
       "previewAttributesNo": "This link does not attribute referrals right now.",
       "previewAttributions": "{pending} pending · {total} total attributions",
       "previewReferrer": "Referred by {name}",
-      "previewRate": "Commission rate {rate}%"
+      "previewRate": "Commission rate {rate}%",
+      "performanceTitle": "Campaign performance",
+      "performanceHelper": "Per campaign",
+      "earnedNote": "Earned shows commission earned by the people you referred, not money owed to you.",
+      "performanceEmpty": "No campaigns yet. Create a referral link to start tracking.",
+      "outcomesButton": "Outcomes",
+      "noOutcomes": "No signups through this link yet.",
+      "pendingAge": "{days} days pending",
+      "firstCommission": "First commission {amount}",
+      "reverseButton": "Reverse",
+      "reverseReasonPlaceholder": "Why is this attribution being reversed?",
+      "correctionButton": "Request correction",
+      "correctionReverse": "Reverse this attribution",
+      "correctionReassign": "Move to another link",
+      "correctionTargetPlaceholder": "Choose a link",
+      "correctionReasonPlaceholder": "What needs correcting?",
+      "correctionSubmit": "Send request",
+      "table": {
+        "campaign": "Campaign",
+        "signups": "Signups",
+        "pending": "Pending",
+        "confirmed": "Confirmed",
+        "reversed": "Reversed",
+        "earned": "Earned by referrals",
+        "total": "Total"
+      },
+      "status": {
+        "pending": "Pending",
+        "confirmed": "Confirmed",
+        "reversed": "Reversed"
+      }
     },
     "payout": {
       "title": "Payout history",

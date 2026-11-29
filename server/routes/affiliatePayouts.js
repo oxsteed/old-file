@@ -143,6 +143,7 @@ router.post('/:programId/referral-links/:linkId/restore', strictLimiter, require
 router.get('/:programId/referral-links/:linkId/preview', requireAuth, requireHelperCapability, affiliatePayoutsController.previewReferralLink);
 router.get('/:programId/referral-attributions', requireAuth, requireHelperCapability, affiliatePayoutsController.listReferralAttributions);
 router.get('/:programId/referral-links/:linkId/outcomes', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralLinkOutcomes);
+router.get('/:programId/referral-performance', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralPerformance);
 router.post('/:programId/referral-attributions/:attributionId/reverse', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.reverseReferralAttribution);
 router.post('/:programId/referral-attributions/:attributionId/correction-requests', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createCorrectionRequest);
 router.get('/:programId/referral-correction-requests', requireAuth, requireHelperCapability, affiliatePayoutsController.listCorrectionRequests);

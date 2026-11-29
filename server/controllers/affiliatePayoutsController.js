@@ -916,6 +916,23 @@ async function decideCorrectionRequest(req, res) {
   }
 }
 
+// Campaign performance (765): per-link aggregates derived on read.
+// Earned is commissions earned BY referred helpers, never money owed
+// to the owner; the UI labels it that way.
+async function getReferralPerformance(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    res.json({ success: true, data: await referralPerformance(pool, programId) });
+  } catch (error) {
+    logger.error('Error fetching affiliate referral performance', { error });
+    sendError(res, 500, 'Failed to fetch referral performance');
+  }
+}
+
 async function getAffiliateCommissions(req, res) {
   try {
     const userId = req.user?.id;
@@ -1636,6 +1653,7 @@ module.exports = {
   listCorrectionRequests,
   listAdminCorrectionRequests,
   decideCorrectionRequest,
+  getReferralPerformance,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

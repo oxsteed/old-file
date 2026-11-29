@@ -251,11 +251,13 @@ dbDescribe('referral outcomes and pending status against the real database', () 
   });
 
   test('761: the sweep leaves pending rows alone until the referred helper earns; a void commission never converts', async () => {
-    // Referred B earns only a void commission: no conversion.
+    // Referred B earns only a void commission: no conversion. The
+    // assertion is per-attribution, not a global sweep count: the sweep
+    // converts every pending attribution in the shared DB, so a parallel
+    // suite's rows can make the count nonzero.
     referredBProgramId = await makeReferredProgram(referredB.id);
     await makeCommission(referredBProgramId, 500, 'void');
-    let converted = await convertReferralAttributions(pool);
-    expect(converted).toBe(0);
+    await convertReferralAttributions(pool);
     const { rows: [b] } = await pool.query(
       'SELECT status FROM affiliate_referral_attributions WHERE id = $1',
       [attributionBId]
@@ -267,7 +269,7 @@ dbDescribe('referral outcomes and pending status against the real database', () 
     const first = await makeCommission(referredAProgramId, 1000, 'pending');
     const second = await makeCommission(referredAProgramId, 2500, 'pending');
     const converted = await convertReferralAttributions(pool);
-    expect(converted).toBe(1);
+    expect(converted).toBeGreaterThanOrEqual(1);
     const { rows: [a] } = await pool.query(
       'SELECT status, converted_at, first_commission_id FROM affiliate_referral_attributions WHERE id = $1',
       [attributionAId]
@@ -277,8 +279,17 @@ dbDescribe('referral outcomes and pending status against the real database', () 
     // The earliest commission is the conversion event, not the largest.
     expect(String(a.first_commission_id)).toBe(String(first.commissionId));
     expect(String(a.first_commission_id)).not.toBe(String(second.commissionId));
-    // A second sweep converts nothing: the conversion is recorded once.
-    expect(await convertReferralAttributions(pool)).toBe(0);
+    // A second sweep leaves this attribution exactly as it was: the
+    // conversion is recorded once. (No global count assertion: the sweep
+    // is shared-DB-wide, so a parallel suite's rows can convert.)
+    await convertReferralAttributions(pool);
+    const { rows: [aAgain] } = await pool.query(
+      'SELECT status, converted_at, first_commission_id FROM affiliate_referral_attributions WHERE id = $1',
+      [attributionAId]
+    );
+    expect(aAgain.status).toBe('confirmed');
+    expect(String(aAgain.first_commission_id)).toBe(String(a.first_commission_id));
+    expect(new Date(aAgain.converted_at).getTime()).toBe(new Date(a.converted_at).getTime());
     // The outcomes list now shows the first commission cents, not a payable.
     const res = makeRes();
     await listReferralAttributions(

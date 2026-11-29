@@ -25578,7 +25578,10 @@
       "restoreLink": "تعذر استعادة رابط الإحالة.",
       "renameLink": "تعذر إعادة تسمية رابط الإحالة.",
       "previewLink": "تعذر تحميل معاينة الرابط.",
-      "linkLabelTaken": "يوجد رابط بهذه التسمية بالفعل لهذا البرنامج."
+      "linkLabelTaken": "يوجد رابط بهذه التسمية بالفعل لهذا البرنامج.",
+      "reverseAttribution": "تعذّر إلغاء الإسناد.",
+      "requestCorrection": "تعذّر إرسال طلب التصحيح.",
+      "correctionOpen": "يوجد طلب تصحيح مفتوح بالفعل لهذا الإسناد."
     },
     "toasts": {
       "programCreated": "تم إنشاء برنامج التسويق بالعمولة",
@@ -25587,7 +25590,9 @@
       "linkCreated": "تم إنشاء رابط الإحالة",
       "linkArchived": "تمت أرشفة رابط الإحالة",
       "linkRestored": "تمت استعادة رابط الإحالة",
-      "linkRenamed": "تمت إعادة تسمية رابط الإحالة"
+      "linkRenamed": "تمت إعادة تسمية رابط الإحالة",
+      "attributionReversed": "تم إلغاء الإسناد",
+      "correctionRequested": "تم طلب التصحيح"
     },
     "form": {
       "commissionRateRequired": "معدل العمولة مطلوب"
@@ -25668,7 +25673,37 @@
       "previewAttributesNo": "هذا الرابط لا ينسب الإحالات حاليًا.",
       "previewAttributions": "{pending} قيد الانتظار · {total} إجمالي الإحالات",
       "previewReferrer": "أحالك {name}",
-      "previewRate": "نسبة العمولة {rate}٪"
+      "previewRate": "نسبة العمولة {rate}٪",
+      "performanceTitle": "أداء الحملة",
+      "performanceHelper": "لكل حملة",
+      "earnedNote": "تُظهر الأرباح العمولة التي حققها الأشخاص الذين أحلتهم، وليس المال المستحق لك.",
+      "performanceEmpty": "لا توجد حملات بعد. أنشئ رابط إحالة لبدء التتبع.",
+      "outcomesButton": "النتائج",
+      "noOutcomes": "لا توجد تسجيلات عبر هذا الرابط بعد.",
+      "pendingAge": "معلّقة منذ {days} أيام",
+      "firstCommission": "العمولة الأولى {amount}",
+      "reverseButton": "إلغاء",
+      "reverseReasonPlaceholder": "لماذا يتم إلغاء هذا الإسناد؟",
+      "correctionButton": "طلب تصحيح",
+      "correctionReverse": "إلغاء هذا الإسناد",
+      "correctionReassign": "نقل إلى رابط آخر",
+      "correctionTargetPlaceholder": "اختر رابطًا",
+      "correctionReasonPlaceholder": "ما الذي يحتاج إلى تصحيح؟",
+      "correctionSubmit": "إرسال الطلب",
+      "table": {
+        "campaign": "الحملة",
+        "signups": "التسجيلات",
+        "pending": "معلّقة",
+        "confirmed": "مؤكدة",
+        "reversed": "ملغاة",
+        "earned": "أرباح الإحالات",
+        "total": "الإجمالي"
+      },
+      "status": {
+        "pending": "معلّقة",
+        "confirmed": "مؤكدة",
+        "reversed": "ملغاة"
+      }
     },
     "payout": {
       "title": "سجل المدفوعات",

@@ -25567,7 +25567,10 @@
       "restoreLink": "Nou pa t kapab retabli lyen referans lan.",
       "renameLink": "Nou pa t kapab chanje non lyen referans lan.",
       "previewLink": "Nou pa t kapab chaje aperçu lyen an.",
-      "linkLabelTaken": "Gen yon lyen ak etikèt sa a deja pou pwogram sa a."
+      "linkLabelTaken": "Gen yon lyen ak etikèt sa a deja pou pwogram sa a.",
+      "reverseAttribution": "Li pa t posib pou anile atribisyon an.",
+      "requestCorrection": "Li pa t posib pou voye demann koreksyon an.",
+      "correctionOpen": "Gen yon demann koreksyon ki deja louvri pou atribisyon sa a."
     },
     "toasts": {
       "programCreated": "Pwogram afilye kreye",
@@ -25576,7 +25579,9 @@
       "linkCreated": "Lyen referans kreye",
       "linkArchived": "Lyen referans achive",
       "linkRestored": "Lyen referans retabli",
-      "linkRenamed": "Yo chanje non lyen referans lan"
+      "linkRenamed": "Yo chanje non lyen referans lan",
+      "attributionReversed": "Atribisyon an anile",
+      "correctionRequested": "Koreksyon mande"
     },
     "form": {
       "commissionRateRequired": "To komisyon an obligatwa"
@@ -25657,7 +25662,37 @@
       "previewAttributesNo": "Lyen sa a pa bay referans pou kounye a.",
       "previewAttributions": "{pending} an atant · {total} atribisyon an total",
       "previewReferrer": "Referans pa {name}",
-      "previewRate": "Pousantaj komisyon {rate}%"
+      "previewRate": "Pousantaj komisyon {rate}%",
+      "performanceTitle": "Pèfòmans kanpay la",
+      "performanceHelper": "Pa kanpay",
+      "earnedNote": "Lajan ou genyen an montre komisyon moun ou te refere yo te fè, pa lajan yo dwe ou.",
+      "performanceEmpty": "Pa gen kanpay pou kounye a. Kreye yon lyen referans pou kòmanse swiv.",
+      "outcomesButton": "Rezilta",
+      "noOutcomes": "Pa gen enskripsyon nan lyen sa a pou kounye a.",
+      "pendingAge": "{days} jou an atant",
+      "firstCommission": "Premye komisyon {amount}",
+      "reverseButton": "Anile",
+      "reverseReasonPlaceholder": "Poukisa atribisyon sa a ap anile?",
+      "correctionButton": "Mande koreksyon",
+      "correctionReverse": "Anile atribisyon sa a",
+      "correctionReassign": "Deplase nan yon lòt lyen",
+      "correctionTargetPlaceholder": "Chwazi yon lyen",
+      "correctionReasonPlaceholder": "Kisa pou korije?",
+      "correctionSubmit": "Voye demann lan",
+      "table": {
+        "campaign": "Kanpay",
+        "signups": "Enskripsyon",
+        "pending": "An atant",
+        "confirmed": "Konfime",
+        "reversed": "Anile",
+        "earned": "Moun ou refere yo te genyen",
+        "total": "Total"
+      },
+      "status": {
+        "pending": "An atant",
+        "confirmed": "Konfime",
+        "reversed": "Anile"
+      }
     },
     "payout": {
       "title": "Istwa peman",

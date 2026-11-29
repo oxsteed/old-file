@@ -14,7 +14,7 @@
  *  6. Referral link generator per program
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
@@ -205,6 +205,15 @@ export default function AffiliateDashboardPage() {
   const [linkPreview, setLinkPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [showArchivedLinks, setShowArchivedLinks] = useState(false);
+  // Slice 6c (D-823..D-826): referral outcomes, campaign performance,
+  // reversal, and correction requests for the selected program.
+  const [referralPerformance, setReferralPerformance] = useState(null);
+  const [referralAttributions, setReferralAttributions] = useState([]);
+  const [outcomesLinkId, setOutcomesLinkId] = useState(null);
+  const [reverseOpenId, setReverseOpenId] = useState(null);
+  const [reverseDraft, setReverseDraft] = useState({});
+  const [correctionOpenId, setCorrectionOpenId] = useState(null);
+  const [correctionDraft, setCorrectionDraft] = useState({});
 
   // G-23: creating a program requires helper.offer_services (the server
   // 403s otherwise). While the projection is still loading the button
@@ -302,7 +311,25 @@ export default function AffiliateDashboardPage() {
     }
   }, []);
 
-  useEffect(() => { if (selectedProgram) loadReferralLinks(selectedProgram.id); }, [selectedProgram, loadReferralLinks]);
+  // Slice 6c (D-823..D-826): outcomes + performance ride the same
+  // selection change as the links. A failed load clears to empty rather
+  // than showing stale numbers from another program.
+  const loadReferralAttributionData = useCallback(async (programId) => {
+    if (!programId) return;
+    try {
+      const [perf, attrs] = await Promise.all([
+        api.get(`/affiliate/${programId}/referral-performance`),
+        api.get(`/affiliate/${programId}/referral-attributions`),
+      ]);
+      setReferralPerformance(perf.data.data || null);
+      setReferralAttributions(attrs.data.data || []);
+    } catch {
+      setReferralPerformance(null);
+      setReferralAttributions([]);
+    }
+  }, []);
+
+  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData]);
 
   // Slice 6a (D-813): eligibility is evaluated when the enrollment modal
   // opens and whenever its program type changes, so the partner sees what
@@ -469,6 +496,46 @@ export default function AffiliateDashboardPage() {
       toast.error(t('affiliateDashboard.errors.previewLink'));
     } finally {
       setPreviewLoading(false);
+    }
+  };
+
+  // ── Referral outcomes (Slice 6c, D-823..D-826) ──────────────────────
+  const refreshReferralAttributionData = () => {
+    if (selectedProgram) loadReferralAttributionData(selectedProgram.id);
+  };
+
+  const reverseAttribution = async (attributionId) => {
+    const reason = (reverseDraft[attributionId] || '').trim();
+    if (!selectedProgram || !reason) return;
+    try {
+      await api.post(`/affiliate/${selectedProgram.id}/referral-attributions/${attributionId}/reverse`, { reason });
+      setReverseOpenId(null);
+      setReverseDraft((d) => ({ ...d, [attributionId]: '' }));
+      toast.success(t('affiliateDashboard.toasts.attributionReversed'));
+      refreshReferralAttributionData();
+    } catch {
+      toast.error(t('affiliateDashboard.errors.reverseAttribution'));
+    }
+  };
+
+  const requestCorrection = async (attributionId) => {
+    const draft = correctionDraft[attributionId] || {};
+    const reason = (draft.reason || '').trim();
+    if (!selectedProgram || !reason) return;
+    try {
+      await api.post(`/affiliate/${selectedProgram.id}/referral-attributions/${attributionId}/correction-requests`, {
+        requestedAction: draft.action || 'reverse',
+        targetLinkId: draft.action === 'reassign' ? draft.targetLinkId : undefined,
+        reason,
+      });
+      setCorrectionOpenId(null);
+      setCorrectionDraft((d) => ({ ...d, [attributionId]: {} }));
+      toast.success(t('affiliateDashboard.toasts.correctionRequested'));
+      refreshReferralAttributionData();
+    } catch (err) {
+      toast.error(err?.response?.status === 409
+        ? t('affiliateDashboard.errors.correctionOpen')
+        : t('affiliateDashboard.errors.requestCorrection'));
     }
   };
 
@@ -929,6 +996,162 @@ export default function AffiliateDashboardPage() {
                         <IcoCopy size={14} />
                       </button>
                     </div>
+                  </Card>
+
+                  {/* ── Campaign performance + outcomes (Slice 6c, D-823..D-826) ── */}
+                  <Card className="mb-4">
+                    <CardHeader icon={IcoLink} title={t('affiliateDashboard.referral.performanceTitle')}
+                      right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.referral.performanceHelper')}</span>}
+                    />
+                    <p className="text-[11px] text-gray-500 mb-3">{t('affiliateDashboard.referral.earnedNote')}</p>
+                    {!referralPerformance ? (
+                      <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                    ) : referralPerformance.links.length === 0 ? (
+                      <p className="text-gray-600 text-xs py-2">{t('affiliateDashboard.referral.performanceEmpty')}</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.campaign')}</th>
+                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.signups')}</th>
+                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.pending')}</th>
+                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.confirmed')}</th>
+                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.reversed')}</th>
+                              <th className="text-left py-2">{t('affiliateDashboard.referral.table.earned')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-800">
+                            {referralPerformance.links.map((row) => (
+                              <Fragment key={row.linkId}>
+                                <tr>
+                                  <td className="py-2.5 pr-4 text-white font-medium">{row.label}</td>
+                                  <td className="py-2.5 pr-4 text-gray-300">{row.signups}</td>
+                                  <td className="py-2.5 pr-4 text-gray-300">{row.pending}</td>
+                                  <td className="py-2.5 pr-4 text-gray-300">{row.confirmed}</td>
+                                  <td className="py-2.5 pr-4 text-gray-300">{row.reversed}</td>
+                                  <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(row.earnedCents)}</td>
+                                  <td className="py-2.5 text-right">
+                                    <button
+                                      onClick={() => setOutcomesLinkId((v) => (String(v) === String(row.linkId) ? null : row.linkId))}
+                                      className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.17"
+                                    >
+                                      {t('affiliateDashboard.referral.outcomesButton')}
+                                    </button>
+                                  </td>
+                                </tr>
+                                {String(outcomesLinkId) === String(row.linkId) && (
+                                  <tr>
+                                    <td colSpan={7} className="py-2">
+                                      {referralAttributions.filter((a) => String(a.referralLinkId) === String(row.linkId)).length === 0 ? (
+                                        <p className="text-gray-600 text-xs py-1">{t('affiliateDashboard.referral.noOutcomes')}</p>
+                                      ) : (
+                                        <div className="space-y-2">
+                                          {referralAttributions.filter((a) => String(a.referralLinkId) === String(row.linkId)).map((a) => (
+                                            <div key={a.id} className="bg-gray-800/60 rounded-xl px-4 py-3">
+                                              <div className="flex items-center gap-3">
+                                                <div className="flex-1 min-w-0">
+                                                  <p className="text-xs text-white font-medium">{a.referredFirstName || '—'}</p>
+                                                  <p className="text-[11px] text-gray-500 mt-0.5">
+                                                    {a.status === 'pending' && t('affiliateDashboard.referral.pendingAge', { days: a.ageDays })}
+                                                    {a.status === 'confirmed' && t('affiliateDashboard.referral.firstCommission', { amount: fmt$(a.firstCommissionCents) })}
+                                                    {a.status === 'reversed' && a.reversalReason}
+                                                  </p>
+                                                </div>
+                                                <Badge text={t(`affiliateDashboard.referral.status.${a.status}`)} color={a.status === 'confirmed' ? 'green' : a.status === 'reversed' ? 'red' : 'yellow'} />
+                                                {a.status !== 'reversed' && (
+                                                  <>
+                                                    <button
+                                                      onClick={() => { setReverseOpenId(a.id); setCorrectionOpenId(null); }}
+                                                      className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.18"
+                                                    >
+                                                      {t('affiliateDashboard.referral.reverseButton')}
+                                                    </button>
+                                                    <button
+                                                      onClick={() => { setCorrectionOpenId(a.id); setReverseOpenId(null); }}
+                                                      className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.20"
+                                                    >
+                                                      {t('affiliateDashboard.referral.correctionButton')}
+                                                    </button>
+                                                  </>
+                                                )}
+                                              </div>
+                                              {reverseOpenId === a.id && (
+                                                <div className="flex gap-2 mt-3">
+                                                  <input
+                                                    value={reverseDraft[a.id] || ''}
+                                                    onChange={(e) => setReverseDraft((d) => ({ ...d, [a.id]: e.target.value }))}
+                                                    placeholder={t('affiliateDashboard.referral.reverseReasonPlaceholder')}
+                                                    maxLength={500}
+                                                    aria-label={t('affiliateDashboard.referral.reverseReasonPlaceholder')}
+                                                    className="flex-1 min-w-0 bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                                  />
+                                                  <button onClick={() => reverseAttribution(a.id)} disabled={!(reverseDraft[a.id] || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.19">{t('common.save')}</button>
+                                                  <button onClick={() => setReverseOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.22">{t('common.cancel')}</button>
+                                                </div>
+                                              )}
+                                              {correctionOpenId === a.id && (
+                                                <div className="flex flex-wrap gap-2 mt-3">
+                                                  <select
+                                                    value={(correctionDraft[a.id] || {}).action || 'reverse'}
+                                                    onChange={(e) => setCorrectionDraft((d) => ({ ...d, [a.id]: { ...(d[a.id] || {}), action: e.target.value } }))}
+                                                    className="bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                                  >
+                                                    <option value="reverse">{t('affiliateDashboard.referral.correctionReverse')}</option>
+                                                    <option value="reassign">{t('affiliateDashboard.referral.correctionReassign')}</option>
+                                                  </select>
+                                                  {(correctionDraft[a.id] || {}).action === 'reassign' && (
+                                                    <select
+                                                      value={(correctionDraft[a.id] || {}).targetLinkId || ''}
+                                                      onChange={(e) => setCorrectionDraft((d) => ({ ...d, [a.id]: { ...(d[a.id] || {}), targetLinkId: e.target.value } }))}
+                                                      className="bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                                    >
+                                                      <option value="">{t('affiliateDashboard.referral.correctionTargetPlaceholder')}</option>
+                                                      {referralLinks.filter((l) => l.status === 'active' && String(l.id) !== String(a.referralLinkId)).map((l) => (
+                                                        <option key={l.id} value={l.id}>{l.label}</option>
+                                                      ))}
+                                                    </select>
+                                                  )}
+                                                  <input
+                                                    value={(correctionDraft[a.id] || {}).reason || ''}
+                                                    onChange={(e) => setCorrectionDraft((d) => ({ ...d, [a.id]: { ...(d[a.id] || {}), reason: e.target.value } }))}
+                                                    placeholder={t('affiliateDashboard.referral.correctionReasonPlaceholder')}
+                                                    maxLength={500}
+                                                    aria-label={t('affiliateDashboard.referral.correctionReasonPlaceholder')}
+                                                    className="flex-1 min-w-0 bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                                  />
+                                                  <button
+                                                    onClick={() => requestCorrection(a.id)}
+                                                    disabled={!(correctionDraft[a.id] || {}).reason?.trim() || ((correctionDraft[a.id] || {}).action === 'reassign' && !(correctionDraft[a.id] || {}).targetLinkId)}
+                                                    className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.21"
+                                                  >
+                                                    {t('affiliateDashboard.referral.correctionSubmit')}
+                                                  </button>
+                                                  <button onClick={() => setCorrectionOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.23">{t('common.cancel')}</button>
+                                                </div>
+                                              )}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </td>
+                                  </tr>
+                                )}
+                              </Fragment>
+                            ))}
+                            <tr className="font-semibold">
+                              <td className="py-2.5 pr-4 text-white">{t('affiliateDashboard.referral.table.total')}</td>
+                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.signups}</td>
+                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.pending}</td>
+                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.confirmed}</td>
+                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.reversed}</td>
+                              <td className="py-2.5 pr-4 text-white">{fmt$(referralPerformance.totals.earnedCents)}</td>
+                              <td />
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </Card>
                 </>
               )}
