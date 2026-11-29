@@ -57,6 +57,12 @@ function EntityContact({ entityId }) {
               {c.displayName && <span className="text-gray-200">{c.displayName}</span>}
               {c.displayName && ' — '}
               {t(`investorDashboard.entityReporting.contact.${c.kind === 'business_owner' ? 'ownerRole' : 'adminRole'}`)}
+              {/* G14-B11 (D-856): a legacy grant has no granting admin on
+                  record — the server sends the contact with a null name
+                  so the holder sees the fact instead of an omission. */}
+              {!c.displayName && c.kind === 'reporting_admin' && (
+                <span className="text-gray-200"> — {t('investorDashboard.entityReporting.contact.noAdminOnRecord')}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -248,10 +254,12 @@ export default function EntityReportingSection() {
                 {doc.kind === 'evidence_share'
                   ? t('investorDashboard.entityReporting.documents.shareExpires', { date: date(doc.expiresAt) })
                   : doc.kind === 'opportunity_document'
-                    ? t('investorDashboard.entityReporting.documents.opportunityMeta', {
-                      entity: doc.entityName,
-                      visibility: documentVisibilityLabel(doc.visibility, t),
-                    })
+                    // G14-B10 follow-up: the entity · visibility line is
+                    // punctuation around two already-localized values, not
+                    // prose — it lives in JSX, not a locale template (a
+                    // placeholder-only template trips the still-English
+                    // gate in every non-English locale).
+                    ? <>{doc.entityName} · {documentVisibilityLabel(doc.visibility, t)}</>
                     : t(`investorDashboard.entityReporting.documents.exportStates.${doc.state}`, { date: date(doc.state === 'cancelled' ? (doc.cancelledAt || doc.completedAt || doc.createdAt) : (doc.completedAt || doc.createdAt)) })}
               </p>
               {/* G14-B3: a confidential opportunity document says so, as
@@ -276,7 +284,7 @@ export default function EntityReportingSection() {
         {(documentsState.data?.total ?? 0) > (documentsState.data?.documents ?? []).length && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.documents.showing', { shown: (documentsState.data?.documents ?? []).length, total: documentsState.data?.total ?? 0 })}</p>
-            <button type="button" onClick={() => setDocumentsLimit((current) => current + 50)} className="text-xs text-emerald-300 hover:text-emerald-200">
+            <button type="button" onClick={() => setDocumentsLimit((current) => current + 50)} className="text-xs text-emerald-300 hover:text-emerald-200" data-track="ui.064018e3ca.2">
               {t('investorDashboard.entityReporting.documents.showMore')}
             </button>
           </div>

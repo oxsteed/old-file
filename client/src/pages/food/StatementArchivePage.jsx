@@ -414,7 +414,10 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
     const decider = approval.decidedByName ? ` · ${approval.decidedByName}` : '';
     if (approval.status === 'approved' && approval.superseded) return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalSuperseded')}{decider}</span>;
     if (approval.status === 'approved') return <span className="sa-pill sa-pill-ready">{text('snapshotApprovalApproved')}{decider}</span>;
-    if (approval.status === 'rejected') return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalRejected')}{decider}</span>;
+    // G14-B8 (D-855): rejection changes nothing about the snapshot or
+    // its document (D-810), so the pill says so and links to the
+    // amendment flow — corrections are requested through Support.
+    if (approval.status === 'rejected') return <Link to="/support/escalation" className="sa-pill sa-pill-muted">{text('snapshotApprovalRejected')}{decider}</Link>;
     return <span className="sa-pill">{text('snapshotApprovalPending')}</span>;
   }
 

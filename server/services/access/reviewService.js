@@ -17,7 +17,10 @@ const { lookupGrants } = require('../../middleware/adminAuth');
 const { tx, idempotent, writeDecision, enqueue, assertVersion, err, subjectKey } = access._internal;
 
 const REVIEW_PERMISSIONS = Object.freeze([...new Set(registry.listCapabilities().map((c) => c.reviewPermission))]);
-const INVESTOR_DATASETS = new Set(['overview', 'revenue', 'franchise', 'supply_demand', 'evidence', 'exports']);
+// G14-B10 (D-854): `exports` is dropped until a serving route exists
+// under /investor — it was grantable with nothing behind it, so the
+// dashboard showed it "granted" with a "no route" line.
+const INVESTOR_DATASETS = new Set(['overview', 'revenue', 'franchise', 'supply_demand', 'evidence']);
 
 /** Load the reviewer's live authority (re-read on every call; never cached). */
 async function loadReviewer(user, db = pool) {

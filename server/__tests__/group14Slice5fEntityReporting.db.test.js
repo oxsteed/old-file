@@ -359,6 +359,32 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
     expect(mine.length).toBe(3);
   });
 
+  // G14-B13 (D-858): the admin list paginates with limit/offset and
+  // reports the total, instead of a silent LIMIT 50.
+  test('726: the admin entity list paginates with limit/offset and reports the total', async () => {
+    const full = await getAs(admin, '/api/investor/reporting/entities').expect(200);
+    expect(full.body.total).toBe(full.body.entities.length);
+    expect(full.body.limit).toBe(50);
+    expect(full.body.offset).toBe(0);
+    const page1 = await getAs(admin, '/api/investor/reporting/entities?limit=2&offset=0').expect(200);
+    expect(page1.body.entities).toHaveLength(2);
+    expect(page1.body.total).toBe(full.body.total);
+    expect(page1.body.limit).toBe(2);
+    expect(page1.body.offset).toBe(0);
+    const page2 = await getAs(admin, '/api/investor/reporting/entities?limit=2&offset=2').expect(200);
+    expect(page2.body.total).toBe(full.body.total);
+    expect(page2.body.offset).toBe(2);
+    expect(page2.body.entities.map((e) => e.entityId)).toEqual(
+      full.body.entities.slice(2, 4).map((e) => e.entityId),
+    );
+    expect(page2.body.entities[0].entityId).not.toBe(page1.body.entities[0].entityId);
+    // limit clamps to 100; offset is a floor at 0.
+    const clamped = await getAs(admin, '/api/investor/reporting/entities?limit=500&offset=-5').expect(200);
+    expect(clamped.body.limit).toBe(100);
+    expect(clamped.body.offset).toBe(0);
+    expect(clamped.body.total).toBe(full.body.total);
+  });
+
   test('726: a user without the grant is refused', async () => {
     await getAs(stranger, '/api/investor/reporting/entities').expect(403);
   });
@@ -388,7 +414,7 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
   test('727: the holder sees the granted flags for exactly the audience datasets', async () => {
     const res = await getAs(holder, '/api/investor/reporting/datasets').expect(200);
     expect(res.body.datasets.map((d) => d.id)).toEqual(
-      ['overview', 'revenue', 'franchise', 'supply_demand', 'evidence', 'exports'],
+      ['overview', 'revenue', 'franchise', 'supply_demand', 'evidence'],
     );
     const byId = Object.fromEntries(res.body.datasets.map((d) => [d.id, d]));
     expect(byId.overview.granted).toBe(true);
@@ -396,11 +422,12 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
     expect(byId.revenue.granted).toBe(false);
     expect(byId.supply_demand.granted).toBe(false);
     expect(byId.evidence.granted).toBe(false);
-    expect(byId.exports.granted).toBe(false);
     expect(byId.overview.apiRoute).toBe('/investor/kpis');
     expect(byId.evidence.apiRoute).toBe('/investor/evidence/:metric');
-    // exports is grantable but has no serving route yet: reported, not invented.
-    expect(byId.exports.apiRoute).toBeNull();
+    // G14-B10 (D-854): `exports` was grantable with no serving route, so
+    // the dashboard showed it "granted" with a "no route" line. It is no
+    // longer grantable and no longer listed at all.
+    expect(byId.exports).toBeUndefined();
   });
 
   test('727: an audience with all grants everything, and an admin sees everything', async () => {
@@ -654,6 +681,21 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
 
   test('730: the holder 404s for an entity outside the audience, even with a position in it', async () => {
     await getAs(holder, `/api/investor/reporting/entities/${bizC}/contact`).expect(404);
+  });
+
+  // G14-B11 (D-856): a legacy/backfilled grant has no granting admin on
+  // record. The contact is still listed — with a null name, so the client
+  // renders the explicit "no reporting admin on record" line instead of
+  // omitting the contact. grantReporting leaves granted_by NULL by
+  // default, which is exactly the legacy shape.
+  test('730: a holder whose grant has no granting admin sees the reporting-admin contact with a null name', async () => {
+    const holderLegacy = await makeUser('customer');
+    await grantReporting(holderLegacy.id, { entityIds: [bizA] });
+    const res = await getAs(holderLegacy, `/api/investor/reporting/entities/${bizA}/contact`).expect(200);
+    expect(res.body.contacts).toEqual([
+      { kind: 'business_owner', displayName: 'Olivia Owner' },
+      { kind: 'reporting_admin', displayName: null },
+    ]);
   });
 
   test('730: an admin sees the owner contact only, and 404s for a dead-only entity', async () => {

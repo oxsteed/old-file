@@ -886,7 +886,7 @@
     "readinessPending": "En préparation",
     "snapshotApprovalPending": "Approbation en attente",
     "snapshotApprovalApproved": "Instantané approuvé",
-    "snapshotApprovalRejected": "Instantané rejeté",
+    "snapshotApprovalRejected": "Approbation refusée : voir le flux de modification",
     "snapshotApprovalSuperseded": "Approuvé avant la modification",
     "downloadAvailable": "Disponible",
     "downloadPending": "En préparation",

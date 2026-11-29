@@ -11288,6 +11288,11 @@
     "invoiceLinkPaymentSubmit": "Rapprocher le paiement",
     "invoiceLinkPaymentSuccess": "Paiement rapproché.",
     "invoiceLinkPaymentFailed": "Impossible de rapprocher le paiement.",
+    "invoiceUnlinkPayment": "Dissocier",
+    "colActions": "Actions",
+    "confirmUnlinkPayment": "Dissocier ce paiement de la facture {{num}} ?",
+    "invoiceUnlinkPaymentSuccess": "Paiement dissocié.",
+    "invoiceUnlinkPaymentFailed": "Impossible de dissocier le paiement.",
     "invoiceLinkPaymentInvalid": "Saisissez une référence de paiement et un montant supérieur à zéro."
   },
   "plans": {
@@ -27208,7 +27213,6 @@
           "cancelled": "Annulé {{date}}"
         },
         "cancelRequested": "Annulation demandée {{date}}",
-        "opportunityMeta": "{{entity}} · {{visibility}}",
         "opportunityConfidential": "Confidentiel",
         "showing": "Affichage de {{shown}} documents sur {{total}}",
         "showMore": "Afficher plus"
@@ -27237,6 +27241,7 @@
         "loadError": "Impossible de charger le contact.",
         "ownerRole": "Propriétaire de l’entité — questions sur l’entité et ses levées",
         "adminRole": "Accès aux rapports — questions sur votre audience et vos jeux de données",
+    "noAdminOnRecord": "Aucun administrateur de rapports enregistré",
         "openMessages": "Ouvrir les messages"
       }
     }

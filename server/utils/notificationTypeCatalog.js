@@ -401,6 +401,8 @@ const NOTIFICATION_TYPES = [
   // operations admins are notified.
   { type: 'supplier_order_escalated', group: 'support' },
   { type: 'statement_ready', group: 'credit' },
+  // G14-B12 (D-857): a snapshot decision notifies the snapshot's account owner.
+  { type: 'statement_snapshot_decided', group: 'credit' },
   { type: 'customer360_attention', group: 'support' },
   { type: 'dispute_opened', group: 'support' },
   { type: 'dispute_opened_against', group: 'support' },

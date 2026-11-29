@@ -517,4 +517,68 @@ ddescribe('statement snapshot approval on the disposable database', () => {
     expect(item.snapshotApproval.decidedBy).toBe(ADMIN_APPROVER);
     expect(item.snapshotApproval.decidedByName).toBe('Stmt Fixture');
   });
+
+  test('(l) G14-B12: a snapshot decision notifies the snapshot\'s account owner, approved and rejected', async () => {
+    // A real account owner: a fresh user with a customer_wallet account,
+    // so the decision resolves the owner from snapshot.account_id.
+    const ownerId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
+       VALUES ($1, $2, 'synthetic-unusable-hash', 'Snap', 'Owner', 'customer', TRUE, TRUE, TRUE)`,
+      [ownerId, `${ownerId}@example.invalid`],
+    );
+    const { rows: [account] } = await pool.query(
+      `INSERT INTO oxsteed_credit_accounts (account_type, customer_id, currency_code)
+       VALUES ('customer_wallet', $1, 'USD') RETURNING id`,
+      [ownerId],
+    );
+    const accountId = Number(account.id);
+    const snapApproved = await seedSnapshot(crypto.randomUUID(),
+      `stmt:v1:oxsteed:${accountId}:USD:2026-10-01:2026-10-31:${ownerId}`, accountId);
+    const snapRejected = await seedSnapshot(crypto.randomUUID(),
+      `stmt:v1:oxsteed:${accountId}:USD:2026-11-01:2026-11-30:${ownerId}`, accountId, '2026-11-01', '2026-11-30');
+
+    await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${snapApproved.id}/approve`)
+      .set('Authorization', bearer(ADMIN_APPROVER))
+      .send({})
+      .expect(200);
+    const { rows: [approvedNote] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'statement_snapshot_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [ownerId],
+    );
+    expect(approvedNote).toBeTruthy();
+    expect(approvedNote.title).toBeTruthy();
+    expect(approvedNote.body).toMatch(/approved/);
+    expect(approvedNote.data.decision).toBe('approved');
+    expect(approvedNote.data.params.decision).toBe('approved');
+    expect(approvedNote.data.issuanceKey).toBe(snapApproved.issuance_key);
+
+    await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${snapRejected.id}/reject`)
+      .set('Authorization', bearer(ADMIN_APPROVER))
+      .send({ reason: 'numbers do not reconcile' })
+      .expect(200);
+    const { rows: [rejectedNote] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'statement_snapshot_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [ownerId],
+    );
+    expect(rejectedNote).toBeTruthy();
+    expect(rejectedNote.body).toMatch(/declined/);
+    expect(rejectedNote.data.decision).toBe('rejected');
+    expect(rejectedNote.data.params.decision).toBe('denied');
+
+    // The fixture customer owns no resolvable account, so the decisions
+    // on the suite's other snapshots notify nobody.
+    const { rows: [strangerCount] } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM notifications
+        WHERE user_id = $1 AND type = 'statement_snapshot_decided'`,
+      [CUSTOMER_A],
+    );
+    expect(strangerCount.n).toBe(0);
+  });
 });

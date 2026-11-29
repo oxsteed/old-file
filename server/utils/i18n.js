@@ -778,6 +778,27 @@ const T = {
       ar: 'تمت الموافقة على تصحيح لأحد كشوفات حسابك. سجّل الدخول إلى حسابك لعرض النسخة المصححة وتنزيلها.',
     },
   },
+  // G14-B12 (D-857): a snapshot decision reaches the snapshot's account
+  // owner. One type for both outcomes; the body is parameterized through
+  // the S-19 shape (data.params.decision, approved/denied so both words
+  // localize through staffDecisionName). No amounts or figures: the email
+  // carries only an authenticated link, like statement_ready.
+  statement_snapshot_decided: {
+    title: {
+      en: 'Statement snapshot decision',
+      fr: 'Décision sur l’instantané du relevé',
+      es: 'Decisión sobre la instantánea del estado de cuenta',
+      ht: 'Desizyon sou snapshot releve a',
+      ar: 'قرار بشأن لقطة كشف الحساب',
+    },
+    body: {
+      en: 'Your statement snapshot was {{decision}}. Open your statements to see the decision.',
+      fr: 'Votre instantané de relevé a été {{decision}}. Ouvrez vos relevés pour voir la décision.',
+      es: 'La instantánea de tu estado de cuenta fue {{decision}}. Abre tus estados de cuenta para ver la decisión.',
+      ht: 'Snapshot releve ou a te {{decision}}. Louvri releve ou yo pou wè desizyon an.',
+      ar: 'قرار جديد بشأن لقطة كشف حسابك: {{decision}}. افتح كشوفات حسابك لعرض القرار.',
+    },
+  },
   // Group 14 Slice 5d (716, D-430): a new audit request reaches the
   // bookkeeper/admin queue. The body carries no amounts or figures.
   audit_request_received: {
@@ -3690,6 +3711,14 @@ const EMAIL_TEMPLATES = {
       es: 'Ver estado de cuenta corregido',
       ht: 'Gade releve korije a',
       ar: 'عرض كشف الحساب المصحح',
+    },
+    // G14-B12 (D-857): the snapshot-decision email links to the statements center.
+    statement_snapshot_decided: {
+      en: 'View Statements',
+      fr: 'Voir les relevés',
+      es: 'Ver estados de cuenta',
+      ht: 'Gade releve yo',
+      ar: 'عرض كشوفات الحساب',
     },
     audit_request_received: {
       en: 'View Audit Queue',

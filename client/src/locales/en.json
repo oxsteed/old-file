@@ -11288,6 +11288,11 @@
     "invoiceLinkPaymentSubmit": "Link payment",
     "invoiceLinkPaymentSuccess": "Payment linked.",
     "invoiceLinkPaymentFailed": "Could not link the payment.",
+    "invoiceUnlinkPayment": "Unlink",
+    "colActions": "Actions",
+    "confirmUnlinkPayment": "Unlink this payment from invoice {{num}}?",
+    "invoiceUnlinkPaymentSuccess": "Payment unlinked.",
+    "invoiceUnlinkPaymentFailed": "Could not unlink the payment.",
     "invoiceLinkPaymentInvalid": "Enter a payment reference and an amount greater than zero."
   },
   "plans": {
@@ -27208,7 +27213,6 @@
           "cancelled": "Cancelled {{date}}"
         },
         "cancelRequested": "Cancellation requested {{date}}",
-        "opportunityMeta": "{{entity}} · {{visibility}}",
         "opportunityConfidential": "Confidential",
         "showing": "Showing {{shown}} of {{total}} documents",
         "showMore": "Show more"
@@ -27237,6 +27241,7 @@
         "loadError": "Could not load the reporting contact.",
         "ownerRole": "Entity owner — questions about the entity and its raises",
         "adminRole": "Reporting access — questions about your audience and datasets",
+    "noAdminOnRecord": "No reporting admin on record",
         "openMessages": "Open messages"
       }
     }

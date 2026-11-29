@@ -49,6 +49,7 @@ const statementAmendmentService = require('../services/statementAmendmentService
 const statementSnapshotService = require('../services/statementSnapshotService');
 const { logAdminAction } = require('../services/auditService');
 const { logSecurityEvent, extractRequestDetails } = require('../services/auditLoggerService');
+const { sendNotification } = require('../services/notificationService');
 const storage = require('../utils/storage');
 const issuancePolicy = require('../services/statementIssuancePolicy');
 
@@ -932,10 +933,68 @@ router.get('/ops/snapshots', requireAdmin, requirePermission('view_financials'),
   }
 });
 
+// G14-B12 (D-857): a snapshot decision notifies the snapshot's account
+// owner — after the decision commits, warn-logged + deduped medium
+// incident on failure, never thrown (the audit-notice failure contract:
+// a notice can never fire for a change that did not land, and a notice
+// failure can never roll back the decision). The owner resolves from the
+// snapshot's credit account; when the account does not resolve, no notice
+// is sent — never a guessed recipient. Rejected maps to `denied` so the
+// body localizes through the existing staffDecisionName table.
+async function recordSnapshotDecidedNoticeIncident({ snapshotId, userId, error }) {
+  try {
+    await require('../services/incidentStore').recordIncident({
+      type: 'statement_snapshot_decided_notice_failed',
+      severity: 'medium',
+      message: `Statement snapshot decision notice failed for snapshot ${snapshotId}`,
+      dedupeKey: `statement-snapshot-notify:${snapshotId}`,
+      details: { snapshotId: String(snapshotId), userId: userId ? String(userId) : null, error },
+    });
+  } catch (incidentError) {
+    logger.warn('statement snapshot decision notice incident failed', { snapshotId: String(snapshotId), error: incidentError.message });
+  }
+}
+
+async function notifySnapshotDecided({ snapshot, decision }) {
+  let ownerId = null;
+  try {
+    const { rows: [account] } = await pool.query(
+      'SELECT customer_id FROM oxsteed_credit_accounts WHERE id = $1',
+      [snapshot.account_id],
+    );
+    ownerId = account && account.customer_id;
+    if (!ownerId) {
+      logger.warn('statement snapshot decision notice skipped: account owner unresolvable', { snapshotId: snapshot.id });
+      return null;
+    }
+    const result = await sendNotification({
+      userId: String(ownerId),
+      type: 'statement_snapshot_decided',
+      data: {
+        decision,
+        issuanceKey: snapshot.issuance_key,
+        snapshotId: snapshot.id,
+        params: { decision: decision === 'approved' ? 'approved' : 'denied' },
+        path: '/statements',
+      },
+      action_url: '/statements',
+      idempotencyKey: `statement-snapshot-decided:${snapshot.id}`,
+    });
+    if (result && result.success !== true) {
+      logger.warn('statement snapshot decision notice failed', { userId: String(ownerId), snapshotId: snapshot.id, error: result.error || 'send_failed' });
+      await recordSnapshotDecidedNoticeIncident({ snapshotId: snapshot.id, userId: ownerId, error: result.error || 'send_failed' });
+    }
+    return result;
+  } catch (err) {
+    logger.warn('statement snapshot decision notice failed', { snapshotId: snapshot.id, error: err.message });
+    await recordSnapshotDecidedNoticeIncident({ snapshotId: snapshot.id, userId: ownerId, error: err.message });
+    return null;
+  }
+}
+
 async function decideSnapshot(req, res, next, decision) {
   try {
-    const snapshotId = checkUuid(req.params.id, 'snapshot id');
-    const decisionReason = req.body && typeof req.body.reason === 'string' ? req.body.reason.slice(0, 2000) : null;
+    const snapshotId = checkUuid(req.params.id, 'snapshot id');    const decisionReason = req.body && typeof req.body.reason === 'string' ? req.body.reason.slice(0, 2000) : null;
     if (decision === 'rejected' && !decisionReason) {
       fail('statement_admin_reason_required', 'A reason is required to reject a snapshot', 400);
     }
@@ -1003,6 +1062,9 @@ async function decideSnapshot(req, res, next, decision) {
       details: { outcome: 'success', correlationId: snapshot.issuance_key },
       ipAddress, userAgent, status: 'success',
     });
+    // G14-B12 (D-857): the decision committed above; the owner hears
+    // about it now. Never throws — see notifySnapshotDecided.
+    await notifySnapshotDecided({ snapshot, decision });
     // G14-B5 (D-851): the decide response names its decider too.
     const namesById = await statementSnapshotService.displayNamesForUserIds(pool, [snapshot.decided_by]);
     res.json({ snapshot: shapeSnapshotRow(snapshot, amendmentState, namesById) });

@@ -104,10 +104,14 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
   let otherRestaurantId;
   let locOtherRestaurant;
   let partnerId;
+  let agreementId;
   let partnerPayableId;
   let treasuryId;
   let walletId;
   let loadTxId;
+  let ownerWalletId;
+  let ownerTxId;
+  let settleTxId;
   let excAId;
   let excBId;
   let adjPendingId;
@@ -199,11 +203,12 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
       [restaurantId, superAdmin.id],
     );
     partnerId = partner.id;
-    await pool.query(
+    const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, created_by, approved_by)
-       VALUES ($1, 1, 'active', NOW() - INTERVAL '30 days', $2, $3)`,
+       VALUES ($1, 1, 'active', NOW() - INTERVAL '30 days', $2, $3) RETURNING id`,
       [partner.id, superAdmin.id, proposer.id],
     );
+    agreementId = agreement.id;
 
     walletId = await ensureCreditAccount({ accountType: 'customer_wallet', customerId: customer.id });
     partnerPayableId = await ensureCreditAccount({ accountType: 'partner_payable', partnerId });
@@ -211,6 +216,27 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
     // The load goes through the journal service (a direct insert trips the
     // issuance trigger, which requires an administrator identity + reason).
     loadTxId = await postLoad(100000);
+    // G14-A4 (D-853): two transactions the business IS a party to — a
+    // customer settling into the business's partner_payable account
+    // (a purchase: customer wallet -> partner_payable), and a transfer
+    // out of the business owner's own wallet into another customer
+    // wallet (a transfer needs both sides customer wallets and no
+    // partner). The load above is the negative case: treasury -> the
+    // customer's wallet, where the business is not a party at all.
+    ownerWalletId = await ensureCreditAccount({ accountType: 'customer_wallet', customerId: owner.id });
+    settleTxId = await seedLedgerTx({
+      type: 'purchase', amountCents: 6000,
+      debitAccountId: walletId, creditAccountId: partnerPayableId,
+      referenceType: 'invoice_settlement', referenceId: `inv-settle-${runId}`, metadata: {},
+      // A customer-actor purchase needs no hold capture (migration 502);
+      // an admin-actor one would.
+      actorType: 'customer', actorUserId: customer.id, agreementId,
+    });
+    ownerTxId = await seedLedgerTx({
+      type: 'transfer', amountCents: 100,
+      debitAccountId: ownerWalletId, creditAccountId: walletId, partnerId: null,
+      referenceType: 'owner_transfer', referenceId: `owner-xfer-${runId}`, metadata: {},
+    });
 
     // Exceptions: excA on the primary location (open), excB on the second
     // location (open). excA carries the matched adjustment and the seeded
@@ -337,16 +363,16 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
     }
   }
 
-  async function seedLedgerTx({ type, amountCents, debitAccountId, creditAccountId, referenceType, referenceId, metadata }) {
+  async function seedLedgerTx({ type, amountCents, debitAccountId, creditAccountId, referenceType, referenceId, metadata, partnerId: txPartnerId = partnerId, actorType = 'admin', actorUserId = superAdmin.id, agreementId: txAgreementId = null }) {
     const id = crypto.randomUUID();
     await pool.query(
       `INSERT INTO oxsteed_credit_transactions
          (id, transaction_type, status, debit_account_id, credit_account_id,
           amount_cents, currency_code, idempotency_key, reference_type, reference_id,
-          actor_type, actor_user_id, partner_id, metadata, posted_at, created_at)
-       VALUES ($1, $2, 'posted', $3, $4, $5, 'USD', $6, $7, $8, 'admin', $9, $10, $11::jsonb, NOW(), NOW())`,
+          actor_type, actor_user_id, partner_id, agreement_id, metadata, posted_at, created_at)
+       VALUES ($1, $2, 'posted', $3, $4, $5, 'USD', $6, $7, $8, $9, $10, $11, $12, $13::jsonb, NOW(), NOW())`,
       [id, type, debitAccountId, creditAccountId, amountCents,
-        `g14b-${id}`, referenceType, referenceId, superAdmin.id, partnerId,
+        `g14b-${id}`, referenceType, referenceId, actorType, actorUserId, txPartnerId, txAgreementId,
         JSON.stringify(metadata)],
     );
     return id;
@@ -394,6 +420,7 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
   const authAs = (user, req) => req.set('Authorization', `Bearer ${tokenFor(user)}`);
   const getAs = (user, path) => authAs(user, request(app).get(path));
   const postAs = (user, path, body) => authAs(user, request(app).post(path).send(body || {}));
+  const deleteAs = (user, path) => authAs(user, request(app).delete(path));
   const reconBase = () => `/api/restaurants/${restaurantId}/credit-reconciliation`;
   const entryId = `history:g14b-1-${runId}`;
 
@@ -417,8 +444,28 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
   });
 
   test('706: a real credit transaction links; an unknown one is 404 and a duplicate is 409', async () => {
-    const linked = await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
+    // G14-A4 (D-853): the link is party-scoped. The customer load the
+    // old test linked is a transaction the business is NOT party to
+    // (treasury -> the customer's wallet), so it is refused exactly like
+    // a missing transaction.
+    await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
       paymentType: 'credit_transaction', paymentReference: loadTxId, amount: 60,
+    }).expect(404);
+    // The owner-wallet branch: a transfer out of the business owner's own
+    // wallet links. Unlink it again right away so the totals below stay
+    // exactly as the older tests expect.
+    const ownerLinked = await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
+      paymentType: 'credit_transaction', paymentReference: ownerTxId, amount: 1,
+    }).expect(201);
+    expect(ownerLinked.body.payment.paymentType).toBe('credit_transaction');
+    const ownerUnlinked = await deleteAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments/${ownerLinked.body.payment.id}`).expect(200);
+    expect(ownerUnlinked.body.payment.id).toBe(ownerLinked.body.payment.id);
+    const afterOwnerUnlink = await getAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments`).expect(200);
+    expect(afterOwnerUnlink.body.linkedTotal).toBe(40);
+    // The partner branch: a customer settling into the business's
+    // partner_payable account links and completes the match.
+    const linked = await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
+      paymentType: 'credit_transaction', paymentReference: settleTxId, amount: 60,
     }).expect(201);
     expect(linked.body.payment.paymentType).toBe('credit_transaction');
 
@@ -428,7 +475,7 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
     expect(view.body.fullyMatched).toBe(true);
 
     await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
-      paymentType: 'credit_transaction', paymentReference: loadTxId, amount: 1,
+      paymentType: 'credit_transaction', paymentReference: settleTxId, amount: 1,
     }).expect(409);
     await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
       paymentType: 'credit_transaction', paymentReference: crypto.randomUUID(), amount: 1,
@@ -456,6 +503,38 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
     await postAs(stranger, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
       paymentType: 'manual_reference', paymentReference: 'CHK-9999', amount: 1,
     }).expect(404);
+  });
+
+  // G14-A4 (D-853): a wrong link is reversible. Unlinking deletes only
+  // the link row — amount_paid/status stay exactly as mark-paid left
+  // them — and a stranger or an unknown link id reads as 404. Re-linking
+  // restores the exact prior state, so later tests still see a fully
+  // matched invoice.
+  test('706: unlink removes only the link row; a stranger or unknown link 404s; re-link restores the match', async () => {
+    const before = await getAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments`).expect(200);
+    expect(before.body.payments).toHaveLength(2);
+    expect(before.body.invoice).toMatchObject({ amountPaid: 100, status: 'paid' });
+    const creditLink = before.body.payments.find((row) => row.paymentType === 'credit_transaction');
+    expect(creditLink).toBeTruthy();
+
+    await deleteAs(stranger, `/api/businesses/${businessId}/invoices/${invoiceId}/payments/${creditLink.id}`).expect(404);
+    await deleteAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments/${crypto.randomUUID()}`).expect(404);
+    const unlinked = await deleteAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments/${creditLink.id}`).expect(200);
+    expect(unlinked.body.payment.id).toBe(creditLink.id);
+
+    const after = await getAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments`).expect(200);
+    expect(after.body.payments).toHaveLength(1);
+    expect(after.body.linkedTotal).toBe(40);
+    expect(after.body.invoice).toMatchObject({ amountPaid: 100, status: 'paid' });
+    await deleteAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments/${creditLink.id}`).expect(404);
+
+    const relinked = await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/link-payment`, {
+      paymentType: 'credit_transaction', paymentReference: settleTxId, amount: 60,
+    }).expect(201);
+    expect(relinked.body.payment.paymentType).toBe('credit_transaction');
+    const restored = await getAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/payments`).expect(200);
+    expect(restored.body.linkedTotal).toBe(100);
+    expect(restored.body.fullyMatched).toBe(true);
   });
 
   // 707: the bookkeeper reads the queue (list + detail) on the grant;

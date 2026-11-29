@@ -66,7 +66,7 @@ import {
   completeBusinessOnboarding,
   getAnalytics,
   listInvoices, createInvoice, updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
-  linkInvoicePayment, getInvoicePayments,
+  linkInvoicePayment, getInvoicePayments, unlinkInvoicePayment,
   getTax, refreshTax, markTaxPaid,
   listGoals, createGoal, updateGoal, deleteGoal,
   inviteMember, revokeMember, resendMemberInvite, expireMemberInvite, listJobRoles,
@@ -3015,6 +3015,22 @@ function InvoiceMatchedPayments({ businessId, invoice, currency }) {
     return t('businessHub.invoiceLinkPaymentTypeManual');
   };
 
+  // G14-A4 (D-853): a wrong link is reversible — unlink deletes only
+  // the link row (never amount_paid/status/paid_at) and is audit-logged
+  // server-side. Same confirm pattern as the invoice delete on this page.
+  const handleUnlink = async (payment) => {
+    if (!window.confirm(t('businessHub.confirmUnlinkPayment', { num: invoice.invoice_number }))) return;
+    setLinkError('');
+    setNotice('');
+    try {
+      await unlinkInvoicePayment(businessId, invoice.id, payment.id);
+      setNotice(t('businessHub.invoiceUnlinkPaymentSuccess'));
+      await load();
+    } catch (e) {
+      setLinkError(e?.response?.data?.error || t('businessHub.invoiceUnlinkPaymentFailed'));
+    }
+  };
+
   const canLink = invoice.status !== 'cancelled';
 
   return (
@@ -3041,6 +3057,7 @@ function InvoiceMatchedPayments({ businessId, invoice, currency }) {
                   <th>{t('businessHub.invoiceLinkPaymentReference')}</th>
                   <th className="num">{t('businessHub.colTotal')}</th>
                   <th>{t('businessHub.colDue')}</th>
+                  {canLink && <th>{t('businessHub.colActions')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -3050,6 +3067,13 @@ function InvoiceMatchedPayments({ businessId, invoice, currency }) {
                     <td className="bh-invpay-ref">{payment.paymentReference}</td>
                     <td className="num">{fmt$(payment.amount, payment.currencyCode || currency)}</td>
                     <td className="bh-invpay-date">{fmtDate(payment.createdAt)}</td>
+                    {canLink && (
+                      <td>
+                        <button type="button" className="bh-btn danger sm" onClick={() => handleUnlink(payment)} data-track="ui.83b215c0c9.118">
+                          {t('businessHub.invoiceUnlinkPayment')}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -460,6 +460,53 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     await getAs(auditor, `/api/audit-requests/${created.id}/evidence/${documentId}/link`).expect(404);
   });
 
+  // G14-B14 (D-859): an accepted invitation mints the share for the
+  // invitation's FULL window from acceptance — not the invitation's
+  // remaining lifetime. An accountant accepting on day 6 of a 7-day
+  // invitation used to get 1 day of auditor access with no warning.
+  test('718: accepting a 6-day-old invitation mints a full 7-day share from acceptance', async () => {
+    const created = await createRequest();
+    const accountantEmail = `t5d-acct-${runId}@example.invalid`;
+    const accountantId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+       VALUES ($1, $2, 'x', 'Test', 'Accountant', 'customer', TRUE, TRUE)`,
+      [accountantId, accountantEmail],
+    );
+    const accountant = { id: accountantId, role: 'customer' };
+    const invited = await postAs(owner, `/api/audit-requests/${created.id}/invitations`, { email: accountantEmail }).expect(201);
+    const invitationId = invited.body.invitation.id;
+    expect(invitationId).toBeTruthy();
+    // The code rides the mocked invitation email (the server never returns it).
+    const { sendEmail } = require('../utils/email');
+    const lastCall = sendEmail.mock.calls[sendEmail.mock.calls.length - 1];
+    const codeMatch = String(lastCall[0].text || '').match(/one-time code: (\d{8})/);
+    expect(codeMatch).toBeTruthy();
+    // Age the invitation 6 days: 1 day of its 7-day window remains.
+    await pool.query(
+      `UPDATE audit_request_invitations
+          SET created_at = NOW() - interval '6 days', expires_at = NOW() + interval '1 day'
+        WHERE id = $1`,
+      [invitationId],
+    );
+    const accepted = await postAs(accountant, '/api/audit-requests/invitations/accept', {
+      email: accountantEmail, code: codeMatch[1],
+    }).expect(200);
+    expect(accepted.body.share).toBeTruthy();
+    const shareExpires = new Date(accepted.body.share.expiresAt).getTime();
+    // The full 7-day window from acceptance — not the 1 day remaining.
+    expect(shareExpires).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
+    expect(shareExpires).toBeLessThan(Date.now() + 7 * 24 * 60 * 60 * 1000 + 10 * 60 * 1000);
+    // The invitation expiry itself is untouched: it still bounds when
+    // the code could be accepted (about a day left).
+    const { rows: [invitation] } = await pool.query(
+      'SELECT expires_at FROM audit_request_invitations WHERE id = $1', [invitationId],
+    );
+    const inviteExpires = new Date(invitation.expires_at).getTime();
+    expect(inviteExpires).toBeGreaterThan(Date.now());
+    expect(inviteExpires).toBeLessThan(Date.now() + 25 * 60 * 60 * 1000);
+  });
+
   // 719: reviewer follow-up.
   test('719: follow-up thread on the request, idempotent, stranger sees nothing', async () => {
     const created = await createRequest();

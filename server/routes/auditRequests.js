@@ -977,6 +977,18 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         );
         let share;
         let shareReplayed = false;
+        // G14-B14 (D-859): the share runs for the invitation's full
+        // window FROM acceptance — not the invitation's remaining
+        // lifetime. An accountant accepting on day 6 of a 7-day
+        // invitation used to get 1 day of auditor access with no warning;
+        // the direct-grant path already mints from acceptance (NOW()+ttl).
+        // The invitation expiry itself is untouched: it still bounds
+        // when the code can be accepted.
+        const inviteTtlMs = new Date(row.expires_at).getTime()
+          - new Date(row.created_at || row.expires_at).getTime();
+        const shareExpiresAt = Number.isFinite(inviteTtlMs) && inviteTtlMs > 0
+          ? new Date(Date.now() + inviteTtlMs)
+          : new Date(row.expires_at);
         // A unique violation aborts the whole transaction in Postgres,
         // so the insert runs under a SAVEPOINT: on conflict, roll back
         // to the savepoint and read the existing active share instead.
@@ -985,7 +997,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
           ({ rows: [share] } = await client.query(
             `INSERT INTO audit_request_shares (audit_request_id, auditor_user_id, created_by, expires_at)
              VALUES ($1, $2, $3, $4) RETURNING *`,
-            [row.audit_request_id, req.user.id, row.invited_by, row.expires_at],
+            [row.audit_request_id, req.user.id, row.invited_by, shareExpiresAt],
           ));
         } catch (error) {
           if (error.code !== '23505') throw error;

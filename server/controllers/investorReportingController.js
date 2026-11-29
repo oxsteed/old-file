@@ -96,20 +96,22 @@ const LIVE_OPPORTUNITY_STATUSES = ['published', 'paused', 'closing', 'closed'];
 const DEAD_OPPORTUNITY_STATUSES = ['cancelled', 'withdrawn'];
 
 // ── GET /api/investor/reporting/datasets — 727 authorized KPI dataset ──
-// The six canonical datasets (reviewService.INVESTOR_DATASETS), each with
+// The five canonical datasets (reviewService.INVESTOR_DATASETS), each with
 // whether this viewer's audience grants it and the API route that serves
 // it. This makes the authorization explicit: the dashboard today hides
 // withheld sections silently (datasetAllowed), so a holder cannot tell a
-// withheld dataset from a broken one. `exports` has no serving route
-// under /investor yet — it is grantable but serves nothing (sibling gap,
-// not invented here): its apiRoute is null.
+// withheld dataset from a broken one. G14-B10 (D-854): `exports` was
+// grantable with no serving route under /investor (apiRoute null), so the
+// dashboard showed it "granted" with a "no route" line. It is dropped
+// from the grantable list until a real export route exists; the `export`
+// documents a holder already has are served by the getDocuments library
+// (728), a different thing.
 const DATASETS = Object.freeze([
   { id: 'overview', apiRoute: '/investor/kpis' },
   { id: 'revenue', apiRoute: '/investor/revenue-chart' },
   { id: 'franchise', apiRoute: '/investor/franchise' },
   { id: 'supply_demand', apiRoute: '/investor/supply-demand' },
   { id: 'evidence', apiRoute: '/investor/evidence/:metric' },
-  { id: 'exports', apiRoute: null },
 ]);
 
 exports.getDatasets = async (req, res) => {
@@ -140,8 +142,12 @@ exports.getEntities = async (req, res) => {
   try {
     const scope = reportingScope(req);
     const audience = audienceView(req);
+    // G14-B13 (D-858): the admin list paginates like the snapshots list
+    // — limit/offset + total, instead of a silent LIMIT 50.
+    const limit = Math.min(Math.max(Number(req.query?.limit) || 50, 1), 100);
+    const offset = Math.max(Number(req.query?.offset) || 0, 0);
     if (scope.type === 'position' && !scope.entityIds.length) {
-      return res.json({ entities: [], scope, audience });
+      return res.json({ entities: [], total: 0, limit, offset, scope, audience });
     }
     const [hasBusinesses, hasOpportunities, hasPositions, hasCommitments, hasApplications] = await Promise.all([
       tableExists('businesses'),
@@ -150,11 +156,10 @@ exports.getEntities = async (req, res) => {
       tableExists('investment_commitments'),
       tableExists('investment_participation_applications'),
     ]);
-    if (!hasBusinesses) return res.json({ entities: [], scope, audience });
+    if (!hasBusinesses) return res.json({ entities: [], total: 0, limit, offset, scope, audience });
 
     const where = scope.type === 'position' ? 'WHERE b.id = ANY($1::bigint[])' : '';
     const whereParams = scope.type === 'position' ? [scope.entityIds] : [];
-    const limit = scope.type === 'platform_wide' ? 'LIMIT 50' : '';
     const userParam = scope.type === 'position' ? whereParams.length + 1 : 1;
     const userParams = [...whereParams, req.user.id];
 
@@ -167,7 +172,7 @@ exports.getEntities = async (req, res) => {
     const havingParams = scope.type === 'platform_wide' && hasOpportunities
       ? DEAD_OPPORTUNITY_STATUSES : [];
 
-    const rows = await safeQuery(`
+    const baseQuery = `
       SELECT
         b.id AS entity_id,
         b.business_name,
@@ -195,11 +200,21 @@ exports.getEntities = async (req, res) => {
       ${where}
       GROUP BY b.id, b.business_name, b.business_type, b.is_active
       ${having}
-      ORDER BY b.business_name ASC
-      ${limit}
-    `, [...userParams, ...havingParams, LIVE_OPPORTUNITY_STATUSES]);
+    `;
+    const baseParams = [...userParams, ...havingParams, LIVE_OPPORTUNITY_STATUSES];
+    const rows = await safeQuery(
+      `${baseQuery} ORDER BY b.business_name ASC LIMIT $${baseParams.length + 1} OFFSET $${baseParams.length + 2}`,
+      [...baseParams, limit, offset],
+    );
+    const [{ total }] = await safeQuery(
+      `SELECT COUNT(*)::int AS total FROM (${baseQuery}) AS grouped`,
+      baseParams,
+    );
 
     res.json({
+      total: safeInt(total),
+      limit,
+      offset,
       entities: rows.map((row) => ({
         entityId: Number(row.entity_id),
         businessName: row.business_name,
@@ -457,6 +472,12 @@ exports.getEntityContact = async (req, res) => {
       if (grantedBy) {
         const admins = await safeQuery(`SELECT first_name, last_name FROM users WHERE id = $1`, [grantedBy]);
         contacts.push({ kind: 'reporting_admin', displayName: displayNameOf(admins[0]) });
+      } else {
+        // G14-B11 (D-856): a legacy/backfilled grant has no granting
+        // admin on record. Say so explicitly instead of omitting the
+        // contact — the holder cannot tell a missing admin from a slow
+        // load. The client renders the no-admin line for a null name.
+        contacts.push({ kind: 'reporting_admin', displayName: null });
       }
     }
     res.json({

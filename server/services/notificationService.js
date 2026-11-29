@@ -545,6 +545,9 @@ exports.sendNotification = async ({
       'statement_ready',
       // Statement amendment publication: same shape as statement_ready.
       'statement_amended',
+      // G14-B12 (D-857): a snapshot decision is a single event, so it
+      // emails like audit_share_granted.
+      'statement_snapshot_decided',
       // Account integrity / admin actions — user should receive email by default
       'account_restored', 'account_suspended', 'account_restricted',
       'account_deletion_scheduled', 'admin_warning',

@@ -11589,6 +11589,11 @@
     "invoiceLinkPaymentSubmit": "Lye peman an",
     "invoiceLinkPaymentSuccess": "Peman an lye.",
     "invoiceLinkPaymentFailed": "Peman an pa t kapab lye.",
+    "invoiceUnlinkPayment": "Delye",
+    "colActions": "Aksyon",
+    "confirmUnlinkPayment": "Delye peman sa a nan fakti {{num}}?",
+    "invoiceUnlinkPaymentSuccess": "Peman an delye.",
+    "invoiceUnlinkPaymentFailed": "Pa t ka delye peman an.",
     "invoiceLinkPaymentInvalid": "Antre yon referans peman ak yon montan ki pi gran pase zewo."
   },
   "plans": {
@@ -27208,7 +27213,6 @@
           "cancelled": "Anile {{date}}"
         },
         "cancelRequested": "Yo mande anile {{date}}",
-        "opportunityMeta": "{{entity}} · {{visibility}}",
         "opportunityConfidential": "Konfidansyèl",
         "showing": "Y ap montre {{shown}} sou {{total}} dokiman",
         "showMore": "Montre plis"
@@ -27237,6 +27241,7 @@
         "loadError": "Yo pa t kapab chaje kontak la.",
         "ownerRole": "Pwopriyetè antite a — kesyon sou antite a ak lev li yo",
         "adminRole": "Aksè rapò — kesyon sou odyans ou ak dataset ou yo",
+    "noAdminOnRecord": "Pa gen administratè rapò ki anrejistre",
         "openMessages": "Louvri mesaj yo"
       }
     }

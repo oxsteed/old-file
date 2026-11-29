@@ -11288,6 +11288,11 @@
     "invoiceLinkPaymentSubmit": "Vincular pago",
     "invoiceLinkPaymentSuccess": "Pago vinculado.",
     "invoiceLinkPaymentFailed": "No se pudo vincular el pago.",
+    "invoiceUnlinkPayment": "Desvincular",
+    "colActions": "Acciones",
+    "confirmUnlinkPayment": "¿Desvincular este pago de la factura {{num}}?",
+    "invoiceUnlinkPaymentSuccess": "Pago desvinculado.",
+    "invoiceUnlinkPaymentFailed": "No se pudo desvincular el pago.",
     "invoiceLinkPaymentInvalid": "Escribe una referencia de pago y un importe mayor que cero."
   },
   "plans": {
@@ -27208,7 +27213,6 @@
           "cancelled": "Cancelado {{date}}"
         },
         "cancelRequested": "Cancelación solicitada {{date}}",
-        "opportunityMeta": "{{entity}} · {{visibility}}",
         "opportunityConfidential": "Confidencial",
         "showing": "Mostrando {{shown}} de {{total}} documentos",
         "showMore": "Mostrar más"
@@ -27237,6 +27241,7 @@
         "loadError": "No se pudo cargar el contacto de informes.",
         "ownerRole": "Propietario de la entidad — preguntas sobre la entidad y sus recaudaciones",
         "adminRole": "Acceso a informes — preguntas sobre su audiencia y conjuntos de datos",
+    "noAdminOnRecord": "No hay administrador de informes registrado",
         "openMessages": "Abrir mensajes"
       }
     }
