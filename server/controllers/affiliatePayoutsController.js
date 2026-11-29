@@ -58,6 +58,7 @@ const {
   removeKitItem: removeKitItemInDb,
   recordSubstitution: recordSubstitutionInDb,
   supersedeSubstitution: supersedeSubstitutionInDb,
+  getKitInventory: getKitInventoryFromDb,
 } = require('../services/affiliateSupplierKits');
 
 async function getAffiliateProgram(req, res) {
@@ -1367,6 +1368,23 @@ async function supersedeSupplierKitSubstitution(req, res) {
     res.json({ success: true, data: kit });
   } catch (error) {
     kitServiceError(res, error, 'Error superseding supplier kit substitution', 'Failed to supersede substitution');
+  }
+}
+
+// 784 (D-863): per-kit inventory, derived live from the catalog.
+// Read-only: stock is never stored and nothing here edits a line.
+async function getSupplierKitInventory(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const inventory = await getKitInventoryFromDb(kitId, programId);
+    if (!inventory) return sendError(res, 404, 'Kit not found');
+    res.json({ success: true, data: inventory });
+  } catch (error) {
+    kitServiceError(res, error, 'Error fetching supplier kit inventory', 'Failed to fetch kit inventory');
   }
 }
 
@@ -2712,6 +2730,7 @@ module.exports = {
   removeSupplierKitItem,
   recordSupplierKitSubstitution,
   supersedeSupplierKitSubstitution,
+  getSupplierKitInventory,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

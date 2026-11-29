@@ -25933,6 +25933,16 @@
         "reasonPlaceholder": "لماذا هذا هو البديل؟",
         "unavailableLine": "{name} غير متوفر. سجّل بديلًا:"
       },
+      "inventory": {
+        "title": "المخزون",
+        "summary": "{available} متوفرة · {substituted} مستبدلة · {unavailable} غير متوفرة من {total}",
+        "stockStates": {
+          "available": "متوفر",
+          "substituted": "مستبدل",
+          "unavailable": "غير متوفر",
+          "missing": "مفقود"
+        }
+      },
       "fallback": {
         "title": "البديل التابع",
         "labelPlaceholder": "تسمية البديل، مثل جرّب برنامجنا الآخر",

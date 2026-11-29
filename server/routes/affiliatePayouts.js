@@ -222,6 +222,7 @@ router.patch('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth
 router.delete('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.removeSupplierKitItem);
 router.post('/:programId/kits/:kitId/items/:itemId/substitutions', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.recordSupplierKitSubstitution);
 router.post('/:programId/kits/:kitId/items/:itemId/substitutions/:substitutionId/supersede', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.supersedeSupplierKitSubstitution);
+router.get('/:programId/kits/:kitId/inventory', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitInventory);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

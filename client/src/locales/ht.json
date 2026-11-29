@@ -25922,6 +25922,16 @@
         "reasonPlaceholder": "Poukisa sa a se ranplasan an?",
         "unavailableLine": "{name} pa disponib. Anrejistre yon ranplasan:"
       },
+      "inventory": {
+        "title": "Envantè",
+        "summary": "{available} disponib · {substituted} ranplase · {unavailable} pa disponib sou {total}",
+        "stockStates": {
+          "available": "Disponib",
+          "substituted": "Ranplase",
+          "unavailable": "Pa disponib",
+          "missing": "Manke"
+        }
+      },
       "fallback": {
         "title": "Altènatif afilye",
         "labelPlaceholder": "Etikèt altènatif, pa egzanp Eseye lòt pwogram nou an",

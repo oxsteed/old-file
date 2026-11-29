@@ -25922,6 +25922,16 @@
         "reasonPlaceholder": "Why is this the substitute?",
         "unavailableLine": "{name} is unavailable. Record a substitute:"
       },
+      "inventory": {
+        "title": "Inventory",
+        "summary": "{available} available · {substituted} substituted · {unavailable} unavailable of {total}",
+        "stockStates": {
+          "available": "Available",
+          "substituted": "Substituted",
+          "unavailable": "Unavailable",
+          "missing": "Missing"
+        }
+      },
       "fallback": {
         "title": "Affiliate fallback",
         "labelPlaceholder": "Fallback label, e.g. Try our other program instead",

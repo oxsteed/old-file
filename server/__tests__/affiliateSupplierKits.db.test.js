@@ -47,6 +47,7 @@ const {
   removeSupplierKitItem,
   recordSupplierKitSubstitution,
   supersedeSupplierKitSubstitution,
+  getSupplierKitInventory,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier kits DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -624,5 +625,91 @@ dbDescribe('supplier kit builder against the real database', () => {
     expect(cleared.statusCode).toBe(200);
     expect(cleared.body.data.fallbackLabel).toBeNull();
     expect(cleared.body.data.fallbackProgram).toBeNull();
+  });
+
+  async function addItemToKit(kitId, productId, quantity = 1) {
+    const added = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kitId) },
+      body: { productId, quantity },
+    });
+    expect(added.statusCode).toBe(201);
+    return added.body.data;
+  }
+
+  test('784: inventory derives stock state per line with summary counts, never invented', async () => {
+    const kit = await makeKit({ name: 'Inventory mixed kit' });
+    await addItemToKit(kit.id, availableProductId, 1);
+    const withUnavailable = await addItemToKit(kit.id, unavailableProductId, 1);
+    await addItemToKit(kit.id, unpricedProductId, 2);
+    const unavailableItem = withUnavailable.items.find((i) => i.productId === unavailableProductId);
+    const subbed = await recordSubstitution(kit.id, unavailableItem.id, {
+      substituteProductId: secondAvailableProductId,
+      reason: 'Compound is out; screws cover the fix',
+    });
+    expect(subbed.statusCode).toBe(201);
+
+    const res = await call(getSupplierKitInventory, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    const inv = res.body.data;
+    expect(inv.kitName).toBe('Inventory mixed kit');
+    expect(inv.kitStatus).toBe('active');
+    expect(inv.availability).toBe('partial');
+    expect(inv.summary).toEqual({
+      totalLines: 3,
+      availableLines: 1,
+      substitutedLines: 1,
+      unavailableLines: 1,
+      missingLines: 0,
+      estimatedTotalCents: 1450,
+    });
+    const byState = Object.fromEntries(inv.lines.map((l) => [l.stockState + ':' + l.name, l]));
+    expect(byState['available:Drywall sheet'].quantity).toBe(1);
+    expect(byState['available:Drywall sheet'].effectiveLineTotalCents).toBe(1000);
+    expect(byState['substituted:Joint compound'].substitution).toMatchObject({
+      name: 'Drywall screws',
+      reason: 'Compound is out; screws cover the fix',
+      quantity: 1,
+      unitPriceCents: 450,
+      available: true,
+    });
+    expect(byState['substituted:Joint compound'].effectiveLineTotalCents).toBe(450);
+    // The unpriced line is never priced and never counted as stock.
+    expect(byState['unavailable:Corner bead'].effectiveLineTotalCents).toBeNull();
+    expect(byState['unavailable:Corner bead'].reason).toBe('unavailable');
+    expect(byState['unavailable:Corner bead'].substitution).toBeNull();
+  });
+
+  test('784: empty-kit inventory is zeroed; stranger and unknown kits are 404', async () => {
+    const kit = await makeKit({ name: 'Inventory empty kit' });
+    const res = await call(getSupplierKitInventory, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.summary).toEqual({
+      totalLines: 0,
+      availableLines: 0,
+      substitutedLines: 0,
+      unavailableLines: 0,
+      missingLines: 0,
+      estimatedTotalCents: 0,
+    });
+    expect(res.body.data.availability).toBe('none');
+
+    const strangerRes = await call(getSupplierKitInventory, {
+      user: { id: stranger.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(strangerRes.statusCode).toBe(404);
+
+    const unknownRes = await call(getSupplierKitInventory, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: '999999999' },
+    });
+    expect(unknownRes.statusCode).toBe(404);
   });
 });

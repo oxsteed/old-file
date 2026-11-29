@@ -295,6 +295,11 @@ export default function AffiliateDashboardPage() {
   const [kitFallbackDraft, setKitFallbackDraft] = useState({});
   const [savingKitFallback, setSavingKitFallback] = useState(false);
   const [kitFallbackError, setKitFallbackError] = useState('');
+  // Slice 6g (D-863): per-kit inventory, derived live from the
+  // catalog by GET .../kits/:kitId/inventory. Stock is never stored,
+  // so the view re-reads whenever the kit changes.
+  const [kitInventory, setKitInventory] = useState(null);
+  const [kitInventoryLoading, setKitInventoryLoading] = useState(false);
 
   // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
   // keyed by order id, mirroring the decline form.
@@ -593,15 +598,29 @@ export default function AffiliateDashboardPage() {
     }
   }, []);
 
+  const loadSupplierKitInventory = useCallback(async (programId, kitId) => {
+    setKitInventoryLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/kits/${kitId}/inventory`);
+      setKitInventory(r.data.data || null);
+    } catch {
+      setKitInventory(null);
+    } finally {
+      setKitInventoryLoading(false);
+    }
+  }, []);
+
   const toggleSupplierKitDetail = useCallback(async (programId, kitId) => {
     if (expandedKitId === String(kitId)) {
       setExpandedKitId(null);
       setKitDetail(null);
+      setKitInventory(null);
       return;
     }
     setExpandedKitId(String(kitId));
     await loadSupplierKitDetail(programId, kitId);
-  }, [expandedKitId, loadSupplierKitDetail]);
+    await loadSupplierKitInventory(programId, kitId);
+  }, [expandedKitId, loadSupplierKitDetail, loadSupplierKitInventory]);
 
   const createSupplierKit = useCallback(async (programId) => {
     if (!newKitName.trim()) {
@@ -667,6 +686,7 @@ export default function AffiliateDashboardPage() {
       setKitItemSearch((s) => ({ ...s, [kitId]: '' }));
       setKitItemResults((r) => ({ ...r, [kitId]: [] }));
       await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKitInventory(programId, kitId);
       await loadSupplierKits(programId);
     } catch (e) {
       setKitItemError(e?.response?.status === 409
@@ -675,7 +695,7 @@ export default function AffiliateDashboardPage() {
     } finally {
       setAddingKitItem(false);
     }
-  }, [kitItemPicked, kitItemQuantity, loadSupplierKitDetail, loadSupplierKits, t]);
+  }, [kitItemPicked, kitItemQuantity, loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
 
   const setSupplierKitArchived = useCallback(async (programId, kitId, archive) => {
     setKitError('');
@@ -721,6 +741,7 @@ export default function AffiliateDashboardPage() {
       setKitSubSearch((s) => ({ ...s, [itemId]: '' }));
       setKitSubResults((r) => ({ ...r, [itemId]: [] }));
       await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKitInventory(programId, kitId);
       await loadSupplierKits(programId);
     } catch (e) {
       setKitSubError(e?.response?.status === 409
@@ -729,18 +750,19 @@ export default function AffiliateDashboardPage() {
     } finally {
       setRecordingSub(false);
     }
-  }, [kitSubPicked, kitSubReason, loadSupplierKitDetail, loadSupplierKits, t]);
+  }, [kitSubPicked, kitSubReason, loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
 
   const supersedeKitSubstitution = useCallback(async (programId, kitId, itemId, substitutionId) => {
     setKitSubError('');
     try {
       await api.post(`/affiliate/${programId}/kits/${kitId}/items/${itemId}/substitutions/${substitutionId}/supersede`);
       await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKitInventory(programId, kitId);
       await loadSupplierKits(programId);
     } catch {
       setKitSubError(t('affiliateDashboard.kits.substitution.supersedeFailed'));
     }
-  }, [loadSupplierKitDetail, loadSupplierKits, t]);
+  }, [loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
 
   // Slice 6g (D-862): save or clear the fallback pair on the expanded
   // kit. A draft value wins over the stored value; clearing sends
@@ -2602,6 +2624,42 @@ export default function AffiliateDashboardPage() {
                                           </table>
                                         </div>
                                       )}
+                                      {/* ── Inventory (Slice 6g, D-863) ── */}
+                                      {kitInventoryLoading ? (
+                                        <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                      ) : kitInventory ? (
+                                        <div className="space-y-2">
+                                          <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.inventory.title')}</p>
+                                          <p className="text-xs text-gray-300">
+                                            {t('affiliateDashboard.kits.inventory.summary', {
+                                              available: kitInventory.summary.availableLines,
+                                              substituted: kitInventory.summary.substitutedLines,
+                                              unavailable: kitInventory.summary.unavailableLines,
+                                              total: kitInventory.summary.totalLines,
+                                            })}
+                                            {' — '}
+                                            {fmt$(kitInventory.summary.estimatedTotalCents)}
+                                          </p>
+                                          {kitInventory.lines.length === 0 ? (
+                                            <p className="text-xs text-gray-500">{t('affiliateDashboard.kits.noItems')}</p>
+                                          ) : (
+                                            <div className="space-y-1">
+                                              {kitInventory.lines.map((invLine) => (
+                                                <div key={invLine.itemId} className="flex items-center justify-between gap-2 text-xs">
+                                                  <span className="text-gray-300">
+                                                    {invLine.name || t('affiliateDashboard.kits.unknownProduct')} × {invLine.quantity}
+                                                    {invLine.stockState === 'substituted' && invLine.substitution ? ` → ${invLine.substitution.name || t('affiliateDashboard.kits.unknownProduct')}` : ''}
+                                                  </span>
+                                                  <span className="flex items-center gap-2 shrink-0">
+                                                    <span className="font-semibold text-white">{invLine.effectiveLineTotalCents == null ? '—' : fmt$(invLine.effectiveLineTotalCents)}</span>
+                                                    <Badge text={t(`affiliateDashboard.kits.inventory.stockStates.${invLine.stockState}`)} color={{ available: 'green', substituted: 'blue', unavailable: 'red', missing: 'gray' }[invLine.stockState] || 'gray'} />
+                                                  </span>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          )}
+                                        </div>
+                                      ) : null}
                                       {kitDetail.status === 'active' && (
                                         <div className="space-y-2">
                                           {kitItemError && (

@@ -25922,6 +25922,16 @@
         "reasonPlaceholder": "Pourquoi ce produit est-il le substitut ?",
         "unavailableLine": "{name} est indisponible. Enregistrez un substitut :"
       },
+      "inventory": {
+        "title": "Inventaire",
+        "summary": "{available} disponibles · {substituted} substitués · {unavailable} indisponibles sur {total}",
+        "stockStates": {
+          "available": "Disponible",
+          "substituted": "Substitué",
+          "unavailable": "Indisponible",
+          "missing": "Manquant"
+        }
+      },
       "fallback": {
         "title": "Repli d’affiliation",
         "labelPlaceholder": "Libellé de repli, p. ex. Essayez notre autre programme",

@@ -25922,6 +25922,16 @@
         "reasonPlaceholder": "¿Por qué este es el sustituto?",
         "unavailableLine": "{name} no está disponible. Registra un sustituto:"
       },
+      "inventory": {
+        "title": "Inventario",
+        "summary": "{available} disponibles · {substituted} sustituidos · {unavailable} no disponibles de {total}",
+        "stockStates": {
+          "available": "Disponible",
+          "substituted": "Sustituido",
+          "unavailable": "No disponible",
+          "missing": "Faltante"
+        }
+      },
       "fallback": {
         "title": "Alternativa de afiliado",
         "labelPlaceholder": "Etiqueta alternativa, p. ej. Prueba nuestro otro programa",

@@ -526,6 +526,68 @@ async function removeKitItem(kitId, programId, itemId) {
   return getKitDetail(kitId, programId);
 }
 
+// 784 (D-863): the kit inventory view. Stock is always derived from
+// the live catalog at read time — never stored, never invented. Each
+// line reports one stock state: available (the original is live),
+// substituted (the original is out and an available recorded
+// substitute stands in), unavailable (nothing on the line can be
+// supplied right now), or missing (the product row is gone —
+// unreachable while the FK holds, kept as a defensive state so a
+// dangling line can never read as in stock). The summary counts lines
+// by state; the estimated total prices only lines the buyer can
+// actually get.
+async function getKitInventory(kitId, programId) {
+  const row = await loadKitRow(kitId, programId);
+  if (!row) return null;
+  const lines = await resolveKitItems(kitId);
+  const availability = kitAvailability(lines);
+  const inventoryLines = lines.map((line) => {
+    const stockState = !line.name
+      ? 'missing'
+      : line.available
+        ? 'available'
+        : line.substitution && line.substitution.available
+          ? 'substituted'
+          : 'unavailable';
+    return {
+      itemId: line.id,
+      productId: line.productId,
+      name: line.name,
+      quantity: line.quantity,
+      stockState,
+      reason: line.reason,
+      unitPriceCents: line.unitPriceCents,
+      effectiveUnitPriceCents: line.effectiveUnitPriceCents,
+      effectiveLineTotalCents: line.effectiveLineTotalCents,
+      substitution: line.substitution
+        ? {
+            name: line.substitution.name,
+            reason: line.substitution.reason,
+            quantity: line.substitution.quantity,
+            unitPriceCents: line.substitution.unitPriceCents,
+            available: line.substitution.available,
+          }
+        : null,
+    };
+  });
+  const summary = {
+    totalLines: lines.length,
+    availableLines: inventoryLines.filter((l) => l.stockState === 'available').length,
+    substitutedLines: inventoryLines.filter((l) => l.stockState === 'substituted').length,
+    unavailableLines: inventoryLines.filter((l) => l.stockState === 'unavailable').length,
+    missingLines: inventoryLines.filter((l) => l.stockState === 'missing').length,
+    estimatedTotalCents: availability.estimatedTotalCents,
+  };
+  return {
+    kitId: Number(kitId),
+    kitName: row.name,
+    kitStatus: row.status,
+    availability: availability.status,
+    summary,
+    lines: inventoryLines,
+  };
+}
+
 async function recordSubstitution(kitId, programId, itemId, { substituteProductId, reason, actorId }) {
   const row = await loadKitRow(kitId, programId);
   if (!row) return null;
@@ -632,6 +694,7 @@ module.exports = {
   removeKitItem,
   recordSubstitution,
   supersedeSubstitution,
+  getKitInventory,
   resolveKitItems,
   kitAvailability,
 };
