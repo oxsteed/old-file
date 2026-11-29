@@ -64,6 +64,7 @@ const {
 const {
   getItemProfile: getCatalogItemProfileFromDb,
   listCatalogItems: listCatalogItemsFromDb,
+  setStock: setCatalogItemStockInDb,
 } = require('../services/affiliateSupplierCatalog');
 const {
   RETURN_STATUSES,
@@ -1451,6 +1452,26 @@ async function getSupplierCatalogItemProfile(req, res) {
     res.json({ success: true, data: profile });
   } catch (error) {
     kitServiceError(res, error, 'Error fetching supplier catalog item', 'Failed to fetch catalog item');
+  }
+}
+
+// 792 (D-874): record a stock change for one program item. The count
+// is the supplier's own on-hand number; the shared marketplace row is
+// never written. A re-submit of the same value is an idempotent 200.
+async function setSupplierCatalogItemStock(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { profile, alreadySet } = await setCatalogItemStockInDb(programId, productId, {
+      stockQuantity: req.body?.stockQuantity,
+      actorId: userId,
+    });
+    res.json({ success: true, data: profile, alreadySet });
+  } catch (error) {
+    kitServiceError(res, error, 'Error updating supplier catalog stock', 'Failed to update stock');
   }
 }
 
@@ -3024,6 +3045,7 @@ module.exports = {
   previewSupplierKitPublic,
   listSupplierCatalogItems,
   getSupplierCatalogItemProfile,
+  setSupplierCatalogItemStock,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

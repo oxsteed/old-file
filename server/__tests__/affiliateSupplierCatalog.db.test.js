@@ -50,11 +50,14 @@ const pool = require('../db');
 const {
   listSupplierCatalogItems,
   getSupplierCatalogItemProfile,
+  setSupplierCatalogItemStock,
 } = require('../controllers/affiliatePayoutsController');
 const {
   createSupplierKit,
   addSupplierKitItem,
   recordSupplierKitSubstitution,
+  getSupplierKitDetail,
+  getSupplierKitInventory,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier catalog DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -148,6 +151,28 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
     return call(getSupplierCatalogItemProfile, {
       user: { id: userId },
       params: { programId: String(progId), productId: String(productId) },
+    });
+  }
+
+  async function setStock(productId, stockQuantity, userId = owner.id, progId = program.id) {
+    return call(setSupplierCatalogItemStock, {
+      user: { id: userId },
+      params: { programId: String(progId), productId: String(productId) },
+      body: { stockQuantity },
+    });
+  }
+
+  async function getKitInventory(kitId) {
+    return call(getSupplierKitInventory, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kitId) },
+    });
+  }
+
+  async function getKit(kitId) {
+    return call(getSupplierKitDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kitId) },
     });
   }
 
@@ -310,5 +335,95 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
       `DELETE FROM affiliate_program_catalog_items WHERE affiliate_program_id = $1 AND product_id = $2`,
       [program.id, secondAvailableProductId]
     );
+  });
+
+  // ── 792 (D-874): stock update ─────────────────────────────────────
+  test('stock set is stored on the program row with an audit event', async () => {
+    const res = await setStock(availableProductId, 25);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.alreadySet).toBe(false);
+    expect(res.body.data.program.stockQuantity).toBe(25);
+    expect(res.body.data.effectiveAvailable).toBe(true);
+    expect(res.body.data.events).toHaveLength(1);
+    expect(res.body.data.events[0]).toMatchObject({
+      eventType: 'stock_updated',
+      stockQuantity: 25,
+      createdByName: 'Synthetic Catalog',
+    });
+    // The shared marketplace row is untouched.
+    const { rows } = await pool.query(
+      'SELECT quantity_available FROM marketplace_products WHERE id = $1',
+      [availableProductId]
+    );
+    expect(Number(rows[0].quantity_available)).toBe(999999);
+  });
+
+  test('re-submitting the same stock is idempotent with no duplicate event', async () => {
+    const res = await setStock(availableProductId, 25);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.alreadySet).toBe(true);
+    expect(res.body.data.program.stockQuantity).toBe(25);
+    expect(res.body.data.events).toHaveLength(1);
+  });
+
+  test('stock clears back to unset with null, and rejects bad counts', async () => {
+    const cleared = await setStock(availableProductId, null);
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.body.data.program.stockQuantity).toBe(null);
+    expect(cleared.body.data.events[0].eventType).toBe('stock_updated');
+    expect(cleared.body.data.events[0].stockQuantity).toBe(null);
+
+    for (const bad of [-1, 1000000, 1.5, 'abc']) {
+      const res = await setStock(availableProductId, bad);
+      expect(res.statusCode).toBe(400);
+    }
+    const strangerRes = await setStock(availableProductId, 5, stranger.id);
+    expect(strangerRes.statusCode).toBe(404);
+    const unknownRes = await setStock(crypto.randomUUID(), 5);
+    expect(unknownRes.statusCode).toBe(404);
+  });
+
+  test('recorded zero stock removes the line from the kit estimate', async () => {
+    const kit = await makeKit();
+    await addItemToKit(kit.id, secondAvailableProductId, 2);
+    const before = await getKitInventory(kit.id);
+    expect(before.body.data.summary.estimatedTotalCents).toBe(900);
+    expect(before.body.data.lines[0].stockState).toBe('available');
+
+    const res = await setStock(secondAvailableProductId, 0);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.effectiveAvailable).toBe(false);
+
+    const after = await getKitInventory(kit.id);
+    expect(after.body.data.lines[0].stockState).toBe('out_of_stock');
+    expect(after.body.data.summary.estimatedTotalCents).toBe(0);
+    expect(after.body.data.summary.outOfStockLines).toBe(1);
+    const detail = await getKit(kit.id);
+    expect(detail.body.data.availability.status).toBe('none');
+    expect(detail.body.data.availability.estimatedTotalCents).toBe(0);
+
+    // Restoring stock restores the estimate.
+    await setStock(secondAvailableProductId, 4);
+    const restored = await getKitInventory(kit.id);
+    expect(restored.body.data.lines[0].stockState).toBe('available');
+    expect(restored.body.data.summary.estimatedTotalCents).toBe(900);
+    await setStock(secondAvailableProductId, null);
+  });
+
+  test('recorded zero stock on the original still lets a substitute stand in', async () => {
+    const kit = await makeKit();
+    const withItem = await addItemToKit(kit.id, availableProductId, 1);
+    const sub = await call(recordSupplierKitSubstitution, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id), itemId: String(withItem.items[0].id) },
+      body: { substituteProductId: secondAvailableProductId, reason: 'Cover the gap' },
+    });
+    expect(sub.statusCode).toBe(201);
+
+    await setStock(availableProductId, 0);
+    const inv = await getKitInventory(kit.id);
+    expect(inv.body.data.lines[0].stockState).toBe('substituted');
+    expect(inv.body.data.summary.estimatedTotalCents).toBe(450);
+    await setStock(availableProductId, null);
   });
 });

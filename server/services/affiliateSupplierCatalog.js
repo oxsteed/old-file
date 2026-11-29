@@ -20,6 +20,7 @@
 //   - Catalog maintenance moves no money and touches no payout state.
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 
 const STOCK_MAX = 999999;
@@ -322,6 +323,52 @@ async function upsertProgramItem(client, { programId, productId, patch, actorId 
   return rows[0];
 }
 
+// 792 (D-874): the supplier records a stock change for one program
+// item. The count is the supplier's own on-hand number for their
+// program — a whole number from 0 to 999999, or null to clear it back
+// to unset (live availability decides). It is stored only on the
+// program row: the shared marketplace_products.quantity_available is
+// never written here. Re-submitting the same value is an idempotent
+// 200 with no duplicate audit event, mirroring the 6e/6f idempotent
+// re-submit shape. A changed value writes the row and its audit event
+// in one transaction, so a stock change is never stored without its
+// who/when.
+async function setStock(programId, productId, { stockQuantity, actorId }) {
+  const product = await loadProductRow(productId);
+  if (!product) throw new AppError('Product not found', 404, 'product_not_found');
+  let next = null;
+  if (stockQuantity !== undefined && stockQuantity !== null) {
+    const qty = Number(stockQuantity);
+    if (!Number.isInteger(qty) || qty < 0 || qty > STOCK_MAX) {
+      throw new AppError(`Stock must be a whole number from 0 to ${STOCK_MAX}`, 400, 'validation_failed');
+    }
+    next = qty;
+  }
+  const current = await loadProgramItemRow(programId, productId);
+  if (current && (current.stock_quantity ?? null) === next) {
+    return { profile: await getItemProfile(programId, productId), alreadySet: true };
+  }
+  await withTransaction(pool, async (client) => {
+    await upsertProgramItem(client, {
+      programId,
+      productId,
+      patch: { stock_quantity: next },
+      actorId,
+    });
+    await recordEvent(client, {
+      programId,
+      productId,
+      eventType: 'stock_updated',
+      stockQuantity: next,
+      leadTimeDays: null,
+      reason: null,
+      actorId,
+    });
+  }, 'supplier_catalog_set_stock');
+  logger.info('Supplier catalog stock updated', { programId, productId, stockQuantity: next });
+  return { profile: await getItemProfile(programId, productId), alreadySet: false };
+}
+
 module.exports = {
   STOCK_MAX,
   LEAD_TIME_MAX_DAYS,
@@ -338,4 +385,5 @@ module.exports = {
   upsertProgramItem,
   loadProgramItemRow,
   loadProductRow,
+  setStock,
 };
