@@ -350,6 +350,19 @@ export default function AffiliateDashboardPage() {
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogQuality, setCatalogQuality] = useState(null);
   const [catalogQualityLoading, setCatalogQualityLoading] = useState(false);
+
+  // Slice 7b (796-800, D-878..D-882): partner offboarding. The
+  // checklist derives live on the server on every read; the close is
+  // an explicit, confirmed, irreversible action with a reason and a
+  // stored receipt that stays readable on the program afterward.
+  const [offboarding, setOffboarding] = useState(null);
+  const [offboardingLoading, setOffboardingLoading] = useState(false);
+  const [offboardingError, setOffboardingError] = useState(false);
+  const [closeReason, setCloseReason] = useState('');
+  const [closeAck, setCloseAck] = useState(false);
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [closingProgram, setClosingProgram] = useState(false);
+  const [closeError, setCloseError] = useState('');
   const [selectedCatalogItem, setSelectedCatalogItem] = useState(null);
   const [catalogProfileLoading, setCatalogProfileLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
@@ -883,6 +896,60 @@ export default function AffiliateDashboardPage() {
     }
   }, []);
 
+  // Slice 7b (796, 800, D-878/D-882): the offboarding checklist rides
+  // the same selection change as the catalog. A failed load clears to
+  // null rather than showing another program's checklist; the error is
+  // a flag so the translated message renders at read time.
+  const loadOffboarding = useCallback(async (programId) => {
+    if (!programId) return;
+    setOffboardingLoading(true);
+    setOffboardingError(false);
+    try {
+      const r = await api.get(`/affiliate/${programId}/offboarding`);
+      setOffboarding(r.data.data || null);
+    } catch {
+      setOffboarding(null);
+      setOffboardingError(true);
+    } finally {
+      setOffboardingLoading(false);
+    }
+  }, []);
+
+  // Slice 7b (800, D-882): close the selected program. The server
+  // requires a reason and, when open attention items exist, the
+  // acknowledgement; the close itself is one transaction server-side.
+  // After a successful close the overview reload keeps the program
+  // selected with its fresh closed status, and the checklist reload
+  // returns the stored closure receipt.
+  const handleCloseProgram = useCallback(async (programId) => {
+    if (!closeReason.trim()) {
+      setCloseError(t('affiliateDashboard.offboarding.reasonRequired'));
+      return;
+    }
+    if (offboarding?.acknowledgementRequired && !closeAck) {
+      setCloseError(t('affiliateDashboard.offboarding.acknowledgementRequired'));
+      return;
+    }
+    setClosingProgram(true);
+    setCloseError('');
+    try {
+      await api.post(`/affiliate/${programId}/close`, {
+        reason: closeReason.trim(),
+        acknowledgeOpenItems: offboarding?.acknowledgementRequired ? true : undefined,
+      });
+      setCloseConfirmOpen(false);
+      setCloseReason('');
+      setCloseAck(false);
+      toast.success(t('affiliateDashboard.offboarding.closeSuccess'));
+      await loadOverview();
+      await loadOffboarding(programId);
+    } catch (err) {
+      setCloseError(err?.response?.data?.error || t('affiliateDashboard.offboarding.closeFailed'));
+    } finally {
+      setClosingProgram(false);
+    }
+  }, [closeReason, closeAck, offboarding, loadOverview, loadOffboarding, t]);
+
   const loadCatalogProfile = useCallback(async (programId, productId) => {
     setCatalogProfileLoading(true);
     setCatalogError('');
@@ -1309,7 +1376,16 @@ export default function AffiliateDashboardPage() {
     }
   }, [escalateDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
-  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); loadSupplierReturns(selectedProgram.id, supplierReturnsStatus); loadSupplierKits(selectedProgram.id); loadCatalogItems(selectedProgram.id); loadCatalogQuality(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus, loadSupplierReturns, supplierReturnsStatus, loadSupplierKits, loadCatalogItems, loadCatalogQuality]);
+  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); loadSupplierReturns(selectedProgram.id, supplierReturnsStatus); loadSupplierKits(selectedProgram.id); loadCatalogItems(selectedProgram.id); loadCatalogQuality(selectedProgram.id); loadOffboarding(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus, loadSupplierReturns, supplierReturnsStatus, loadSupplierKits, loadCatalogItems, loadCatalogQuality, loadOffboarding]);
+
+  // Slice 7b: a fresh close form per program; switching programs never
+  // carries another program's reason or acknowledgement.
+  useEffect(() => {
+    setCloseReason('');
+    setCloseAck(false);
+    setCloseConfirmOpen(false);
+    setCloseError('');
+  }, [selectedProgram?.id]);
 
   // Slice 6d (D-830): adjustments ride the selection change like the
   // statements. A failed load clears to empty rather than showing stale
@@ -1700,7 +1776,7 @@ export default function AffiliateDashboardPage() {
                   >
                     {programs.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.program_type}: {fmt$(p.total_commission_cents)} lifetime
+                        {p.program_type}: {fmt$(p.total_commission_cents)} lifetime{p.status === 'closed' ? ` — ${t('affiliateDashboard.offboarding.closed')}` : ''}
                       </option>
                     ))}
                   </select>
@@ -3694,6 +3770,131 @@ export default function AffiliateDashboardPage() {
                   </div>
                 ) : null}
               </Card>
+
+              {/* ── Partner offboarding (Slice 7b, 796-800, D-878..D-882) ──── */}
+              {selectedProgram && (
+                <Card className="mb-4">
+                  <CardHeader icon={IcoX} title={t('affiliateDashboard.offboarding.title')}
+                    right={offboarding?.status === 'closed' ? <Badge text={t('affiliateDashboard.offboarding.closed')} color="gray" /> : null}
+                  />
+                  {offboardingLoading ? (
+                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                  ) : offboardingError ? (
+                    <div className="space-y-2">
+                      <p className="text-xs text-red-400">{t('affiliateDashboard.offboarding.loadFailed')}</p>
+                      <button onClick={() => loadOffboarding(selectedProgram.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.67">
+                        {t('affiliateDashboard.offboarding.retry')}
+                      </button>
+                    </div>
+                  ) : offboarding ? (
+                    <>
+                      <p className="text-xs text-gray-400 mb-3">{t('affiliateDashboard.offboarding.description')}</p>
+                      {offboarding.status === 'closed' && offboarding.closure ? (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold text-white">{t('affiliateDashboard.offboarding.receiptTitle')}</p>
+                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.closedOn', { date: new Date(offboarding.closure.closedAt).toLocaleDateString() })}</p>
+                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.receiptReason', { reason: offboarding.closure.reason })}</p>
+                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.handoffs', { count: offboarding.closure.handoffCount })}</p>
+                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.retiredLinks', { count: offboarding.closure.retiredLinkCount })}</p>
+                          {offboarding.closure.openItems?.length > 0 ? (
+                            <div className="space-y-1 pt-1">
+                              <p className="text-xs font-semibold text-white">{t('affiliateDashboard.offboarding.openItemsAcknowledged')}</p>
+                              {offboarding.closure.openItems.map((item) => (
+                                <p key={item.type} className="text-xs text-gray-400">
+                                  {t(`affiliateDashboard.offboarding.checks.${item.type}`)} — {item.count}
+                                </p>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-gray-400">{t('affiliateDashboard.offboarding.noOpenItems')}</p>
+                          )}
+                          <p className="text-[11px] text-gray-500 pt-1">{t('affiliateDashboard.offboarding.statementsNote')}</p>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="space-y-2.5">
+                            {offboarding.checks.map((check) => (
+                              <div key={check.type} className="flex items-start gap-3 py-1.5 border-b border-gray-800 last:border-0">
+                                <span className={`shrink-0 mt-0.5 ${check.count === 0 ? 'text-emerald-400' : 'text-gray-500'}`}>
+                                  {check.count === 0 ? <IcoCheck size={16} /> : <span className="inline-block w-4 h-4 rounded-full border-2 border-current" aria-hidden="true" />}
+                                </span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block text-xs text-white font-medium">{t(`affiliateDashboard.offboarding.checks.${check.type}`)}</span>
+                                  <span className="block text-[11px] text-gray-500 mt-0.5">{t(`affiliateDashboard.offboarding.dispositions.${check.disposition}`)}</span>
+                                  {check.type === 'open_orders' && check.count > 0 && check.breakdown && (
+                                    <span className="block text-[11px] text-gray-500 mt-0.5">
+                                      {t('affiliateDashboard.offboarding.openOrdersBreakdown', {
+                                        unaccepted: check.breakdown.unaccepted,
+                                        acceptedUnshipped: check.breakdown.acceptedUnshipped,
+                                        shippedUndelivered: check.breakdown.shippedUndelivered,
+                                      })}
+                                    </span>
+                                  )}
+                                  {check.type === 'unpaid_commissions' && check.count > 0 && (
+                                    <span className="block text-[11px] text-gray-500 mt-0.5">
+                                      {t('affiliateDashboard.offboarding.unpaidAmount', { amount: fmt$(check.cents || 0) })}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="text-xs text-gray-400 shrink-0">
+                                  {check.count === 0 ? t('affiliateDashboard.readiness.stepDone') : check.count}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          {offboarding.summary.open === 0 && (
+                            <p className="text-xs text-emerald-400 mt-3">{t('affiliateDashboard.offboarding.clear')}</p>
+                          )}
+                          {offboarding.canClose && (
+                            <div className="space-y-3 mt-4">
+                              <p className="text-[11px] text-gray-500">{t('affiliateDashboard.offboarding.irreversible')}</p>
+                              {offboarding.acknowledgementRequired && (
+                                <label className="flex items-start gap-2 text-xs text-gray-300 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={closeAck}
+                                    onChange={(e) => setCloseAck(e.target.checked)}
+                                    className="mt-0.5 accent-orange-500" data-track="ui.911eb77e84.68"
+                                  />
+                                  {t('affiliateDashboard.offboarding.acknowledgement')}
+                                </label>
+                              )}
+                              <div>
+                                <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">{t('affiliateDashboard.offboarding.reasonLabel')}</label>
+                                <textarea
+                                  value={closeReason}
+                                  onChange={(e) => setCloseReason(e.target.value)}
+                                  placeholder={t('affiliateDashboard.offboarding.reasonPlaceholder')}
+                                  maxLength={500}
+                                  rows={2}
+                                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                />
+                              </div>
+                              {closeError && (
+                                <p className="text-xs text-red-400">{closeError}</p>
+                              )}
+                              {closeConfirmOpen ? (
+                                <div className="flex gap-3 pt-1">
+                                  <Btn variant="secondary" onClick={() => setCloseConfirmOpen(false)} disabled={closingProgram} className="flex-1" data-track="ui.911eb77e84.69">
+                                    {t('affiliateDashboard.offboarding.cancelClose')}
+                                  </Btn>
+                                  <Btn onClick={() => handleCloseProgram(selectedProgram.id)} disabled={closingProgram} className="flex-1" data-track="ui.911eb77e84.70">
+                                    {closingProgram ? t('affiliateDashboard.offboarding.closing') : t('affiliateDashboard.offboarding.confirmClose')}
+                                  </Btn>
+                                </div>
+                              ) : (
+                                <Btn onClick={() => setCloseConfirmOpen(true)} data-track="ui.911eb77e84.71">
+                                  {t('affiliateDashboard.offboarding.reviewClose')}
+                                </Btn>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </>
+                  ) : null}
+                </Card>
+              )}
             </>
           )}
 
