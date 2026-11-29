@@ -3,6 +3,11 @@
 // Group 15 Slice 6g checkpoint 1 (D-860): skill kit builder (781) —
 // real-database execution tests.
 //
+// Checkpoint 2 (D-861): available-item substitution (782) — a
+// recorded, quantity-preserving swap onto an available product, never
+// a silent price or identity change; the buyer sees the substitution
+// through the same kit detail read.
+//
 // Verify-first: the platform already has helper-side curated job kits
 // (job_kit_definitions, migration 662) whose templates are platform
 // curated and read-only. No supplier-built kit exists anywhere. 781
@@ -40,6 +45,8 @@ const {
   addSupplierKitItem,
   updateSupplierKitItem,
   removeSupplierKitItem,
+  recordSupplierKitSubstitution,
+  supersedeSupplierKitSubstitution,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier kits DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -53,7 +60,9 @@ dbDescribe('supplier kit builder against the real database', () => {
   let program;
   let otherProgram;
   let availableProductId;
+  let secondAvailableProductId;
   let unavailableProductId;
+  let secondUnavailableProductId;
   let unpricedProductId;
 
   function makeRes() {
@@ -123,7 +132,9 @@ dbDescribe('supplier kit builder against the real database', () => {
     program = await makeProgram(owner.id, 'custom');
     otherProgram = await makeProgram(owner.id, 'home_depot');
     availableProductId = (await makeProduct({ name: 'Drywall sheet' })).id;
+    secondAvailableProductId = (await makeProduct({ name: 'Drywall screws', priceCents: 450 })).id;
     unavailableProductId = (await makeProduct({ name: 'Joint compound', isAvailable: false })).id;
+    secondUnavailableProductId = (await makeProduct({ name: 'Taping knife', isAvailable: false })).id;
     unpricedProductId = (await makeProduct({ name: 'Corner bead', priceCents: null })).id;
   });
 
@@ -134,8 +145,8 @@ dbDescribe('supplier kit builder against the real database', () => {
       [owner.id, stranger.id]
     );
     await pool.query(
-      `DELETE FROM marketplace_products WHERE id IN ($1, $2, $3)`,
-      [availableProductId, unavailableProductId, unpricedProductId]
+      `DELETE FROM marketplace_products WHERE id IN ($1, $2, $3, $4, $5)`,
+      [availableProductId, secondAvailableProductId, unavailableProductId, secondUnavailableProductId, unpricedProductId]
     );
     await pool.end();
   });
@@ -343,5 +354,172 @@ dbDescribe('supplier kit builder against the real database', () => {
     expect(renamed.body.data.name).toBe('Renamed kit');
     expect(renamed.body.data.description).toBe('Fresh description');
     expect(first.name).toBe('Rename target kit');
+  });
+
+  async function makeKitWithItem(productId, quantity = 1) {
+    const kit = await makeKit();
+    const added = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId, quantity },
+    });
+    expect(added.statusCode).toBe(201);
+    return added.body.data;
+  }
+
+  function recordSubstitution(kitId, itemId, body, userId = owner.id) {
+    return call(recordSupplierKitSubstitution, {
+      user: { id: userId },
+      params: { programId: String(program.id), kitId: String(kitId), itemId: String(itemId) },
+      body,
+    });
+  }
+
+  test('782: substitution records an available swap, inherits quantity, and prices the effective line', async () => {
+    const kit = await makeKitWithItem(unavailableProductId, 2);
+    const item = kit.items[0];
+    expect(item.available).toBe(false);
+    expect(item.lineTotalCents).toBeNull();
+
+    const recorded = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: availableProductId,
+      reason: 'Joint compound is out of stock; sheet stock covers the job',
+    });
+    expect(recorded.statusCode).toBe(201);
+    const line = recorded.body.data.items[0];
+    expect(line.substitution).toMatchObject({
+      substituteProductId: availableProductId,
+      reason: 'Joint compound is out of stock; sheet stock covers the job',
+      quantity: 2,
+      name: 'Drywall sheet',
+      unitPriceCents: 1000,
+      available: true,
+    });
+    // The original stays unavailable and unpriced; the effective line
+    // is what the buyer can get: 2 x the substitute's live price.
+    expect(line.available).toBe(false);
+    expect(line.lineTotalCents).toBeNull();
+    expect(line.effectiveAvailable).toBe(true);
+    expect(line.effectiveLineTotalCents).toBe(2000);
+    expect(recorded.body.data.availability).toEqual({
+      status: 'full', availableCount: 1, totalCount: 1, estimatedTotalCents: 2000,
+    });
+  });
+
+  test('782: second active substitution is 409; supersede then record again works', async () => {
+    const kit = await makeKitWithItem(unavailableProductId, 1);
+    const item = kit.items[0];
+    const first = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: availableProductId,
+      reason: 'First swap',
+    });
+    expect(first.statusCode).toBe(201);
+    const subId = first.body.data.items[0].substitution.id;
+
+    const clash = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: secondAvailableProductId,
+      reason: 'Second swap while the first is active',
+    });
+    expect(clash.statusCode).toBe(409);
+
+    const superseded = await call(supersedeSupplierKitSubstitution, {
+      user: { id: owner.id },
+      params: {
+        programId: String(program.id),
+        kitId: String(kit.id),
+        itemId: String(item.id),
+        substitutionId: String(subId),
+      },
+      body: {},
+    });
+    expect(superseded.statusCode).toBe(200);
+    expect(superseded.body.data.items[0].substitution).toBeNull();
+    expect(superseded.body.data.items[0].effectiveAvailable).toBe(false);
+
+    const second = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: secondAvailableProductId,
+      reason: 'Replacement swap after supersede',
+    });
+    expect(second.statusCode).toBe(201);
+    expect(second.body.data.items[0].substitution.substituteProductId).toBe(secondAvailableProductId);
+    expect(second.body.data.items[0].effectiveLineTotalCents).toBe(450);
+
+    // Superseding an already-superseded row is an idempotent 200.
+    const again = await call(supersedeSupplierKitSubstitution, {
+      user: { id: owner.id },
+      params: {
+        programId: String(program.id),
+        kitId: String(kit.id),
+        itemId: String(item.id),
+        substitutionId: String(subId),
+      },
+      body: {},
+    });
+    expect(again.statusCode).toBe(200);
+  });
+
+  test('782: substitution validation refuses unavailable, self, in-kit, reasonless, and stranger swaps', async () => {
+    const kit = await makeKitWithItem(unavailableProductId, 1);
+    const item = kit.items[0];
+
+    const noReason = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: availableProductId,
+      reason: '   ',
+    });
+    expect(noReason.statusCode).toBe(400);
+
+    const unavailableSub = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: secondUnavailableProductId,
+      reason: 'Swap to an unavailable product',
+    });
+    expect(unavailableSub.statusCode).toBe(409);
+
+    const selfSub = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: unavailableProductId,
+      reason: 'Swap a product for itself',
+    });
+    // Self-substitution is a 400 even though the product is also
+    // unavailable; the self check runs first.
+    expect(selfSub.statusCode).toBe(400);
+
+    const unknownSub = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: crypto.randomUUID(),
+      reason: 'Swap to a product that does not exist',
+    });
+    expect(unknownSub.statusCode).toBe(404);
+
+    const strangerSub = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: availableProductId,
+      reason: 'Stranger swap',
+    }, stranger.id);
+    expect(strangerSub.statusCode).toBe(404);
+
+    // A product already a line in the same kit cannot be its substitute.
+    const twoLine = await makeKitWithItem(availableProductId, 1);
+    const withSecond = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(twoLine.id) },
+      body: { productId: unavailableProductId, quantity: 1 },
+    });
+    expect(withSecond.statusCode).toBe(201);
+    const inKitSub = await recordSubstitution(
+      twoLine.id,
+      withSecond.body.data.items[1].id,
+      { substituteProductId: availableProductId, reason: 'Already a line' }
+    );
+    expect(inKitSub.statusCode).toBe(409);
+
+    // Unknown substitution id supersedes to 404.
+    const unknownSupersede = await call(supersedeSupplierKitSubstitution, {
+      user: { id: owner.id },
+      params: {
+        programId: String(program.id),
+        kitId: String(kit.id),
+        itemId: String(item.id),
+        substitutionId: '999999999',
+      },
+      body: {},
+    });
+    expect(unknownSupersede.statusCode).toBe(404);
   });
 });

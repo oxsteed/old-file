@@ -25911,6 +25911,17 @@
       "pickProductFirst": "Search for a product and pick one first.",
       "duplicateItem": "This product is already in the kit.",
       "addItemFailed": "Could not add the item. Please try again.",
+      "substitution": {
+        "title": "Substitutions",
+        "pickAndReason": "Pick a substitute product and give a reason first.",
+        "conflict": "This item already has an active substitution. Supersede it first, or the substitute is unavailable or already in the kit.",
+        "recordFailed": "Could not record the substitution. Please try again.",
+        "supersedeFailed": "Could not supersede the substitution. Please try again.",
+        "supersede": "Supersede",
+        "record": "Record substitution",
+        "reasonPlaceholder": "Why is this the substitute?",
+        "unavailableLine": "{name} is unavailable. Record a substitute:"
+      },
       "archive": "Archive kit",
       "restore": "Restore kit",
       "table": {

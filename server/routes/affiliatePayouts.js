@@ -220,6 +220,8 @@ router.post('/:programId/kits/:kitId/restore', strictLimiter, requireAuth, requi
 router.post('/:programId/kits/:kitId/items', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.addSupplierKitItem);
 router.patch('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.updateSupplierKitItem);
 router.delete('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.removeSupplierKitItem);
+router.post('/:programId/kits/:kitId/items/:itemId/substitutions', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.recordSupplierKitSubstitution);
+router.post('/:programId/kits/:kitId/items/:itemId/substitutions/:substitutionId/supersede', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.supersedeSupplierKitSubstitution);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

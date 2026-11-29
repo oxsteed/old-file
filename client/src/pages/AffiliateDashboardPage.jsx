@@ -278,6 +278,15 @@ export default function AffiliateDashboardPage() {
   const [kitItemQuantity, setKitItemQuantity] = useState({});
   const [addingKitItem, setAddingKitItem] = useState(false);
   const [kitItemError, setKitItemError] = useState('');
+  // Slice 6g (D-861): per-line substitution drafts, keyed by kit item
+  // id. A substitution is recorded, never silently applied: the buyer
+  // sees the original line, the swap, and the reason.
+  const [kitSubSearch, setKitSubSearch] = useState({});
+  const [kitSubResults, setKitSubResults] = useState({});
+  const [kitSubPicked, setKitSubPicked] = useState({});
+  const [kitSubReason, setKitSubReason] = useState({});
+  const [recordingSub, setRecordingSub] = useState(false);
+  const [kitSubError, setKitSubError] = useState('');
 
   // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
   // keyed by order id, mirroring the decline form.
@@ -661,6 +670,60 @@ export default function AffiliateDashboardPage() {
       await loadSupplierKits(programId);
     } catch {
       setKitError(t('affiliateDashboard.kits.statusFailed'));
+    }
+  }, [loadSupplierKitDetail, loadSupplierKits, t]);
+
+  const searchKitSubProducts = useCallback(async (itemId, query) => {
+    if (!(query || '').trim()) {
+      setKitSubResults((r) => ({ ...r, [itemId]: [] }));
+      return;
+    }
+    try {
+      const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      const products = r.data?.data?.products || r.data?.products || [];
+      setKitSubResults((prev) => ({ ...prev, [itemId]: products }));
+    } catch {
+      setKitSubResults((prev) => ({ ...prev, [itemId]: [] }));
+    }
+  }, []);
+
+  const recordKitSubstitution = useCallback(async (programId, kitId, itemId) => {
+    const picked = kitSubPicked[itemId];
+    const reason = (kitSubReason[itemId] || '').trim();
+    if (!picked?.id || !reason) {
+      setKitSubError(t('affiliateDashboard.kits.substitution.pickAndReason'));
+      return;
+    }
+    setRecordingSub(true);
+    setKitSubError('');
+    try {
+      await api.post(`/affiliate/${programId}/kits/${kitId}/items/${itemId}/substitutions`, {
+        substituteProductId: picked.id,
+        reason,
+      });
+      setKitSubPicked((p) => ({ ...p, [itemId]: null }));
+      setKitSubReason((r) => ({ ...r, [itemId]: '' }));
+      setKitSubSearch((s) => ({ ...s, [itemId]: '' }));
+      setKitSubResults((r) => ({ ...r, [itemId]: [] }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch (e) {
+      setKitSubError(e?.response?.status === 409
+        ? t('affiliateDashboard.kits.substitution.conflict')
+        : t('affiliateDashboard.kits.substitution.recordFailed'));
+    } finally {
+      setRecordingSub(false);
+    }
+  }, [kitSubPicked, kitSubReason, loadSupplierKitDetail, loadSupplierKits, t]);
+
+  const supersedeKitSubstitution = useCallback(async (programId, kitId, itemId, substitutionId) => {
+    setKitSubError('');
+    try {
+      await api.post(`/affiliate/${programId}/kits/${kitId}/items/${itemId}/substitutions/${substitutionId}/supersede`);
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitSubError(t('affiliateDashboard.kits.substitution.supersedeFailed'));
     }
   }, [loadSupplierKitDetail, loadSupplierKits, t]);
 
@@ -2405,10 +2468,10 @@ export default function AffiliateDashboardPage() {
                                                 <tr key={line.id}>
                                                   <td className="py-2 pr-4 text-gray-300">{line.name || t('affiliateDashboard.kits.unknownProduct')}</td>
                                                   <td className="py-2 pr-4 text-gray-300">{line.quantity}</td>
-                                                  <td className="py-2 pr-4 text-gray-300">{line.unitPriceCents == null ? '—' : fmt$(line.unitPriceCents)}</td>
-                                                  <td className="py-2 pr-4 font-semibold text-white">{line.lineTotalCents == null ? '—' : fmt$(line.lineTotalCents)}</td>
+                                                  <td className="py-2 pr-4 text-gray-300">{(line.substitution?.available ? line.substitution.unitPriceCents : line.unitPriceCents) == null ? '—' : fmt$(line.substitution?.available ? line.substitution.unitPriceCents : line.unitPriceCents)}</td>
+                                                  <td className="py-2 pr-4 font-semibold text-white">{line.effectiveLineTotalCents == null ? '—' : fmt$(line.effectiveLineTotalCents)}</td>
                                                   <td className="py-2 text-gray-300">
-                                                    {line.available
+                                                    {line.effectiveAvailable
                                                       ? <Badge text={t('affiliateDashboard.kits.available')} color="green" />
                                                       : <Badge text={t('affiliateDashboard.kits.unavailable')} color="red" />}
                                                   </td>
@@ -2452,6 +2515,68 @@ export default function AffiliateDashboardPage() {
                                               ))}
                                             </div>
                                           )}
+                                        </div>
+                                      )}
+                                      {/* ── Substitutions (Slice 6g, D-861) ── */}
+                                      {kitDetail.items.some((line) => !line.available || line.substitution) && (
+                                        <div className="space-y-3">
+                                          <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.substitution.title')}</p>
+                                          {kitSubError && (
+                                            <p className="text-xs text-red-400">{kitSubError}</p>
+                                          )}
+                                          {kitDetail.items.filter((line) => !line.available || line.substitution).map((line) => (
+                                            <div key={line.id} className="space-y-2">
+                                              {line.substitution ? (
+                                                <div className="text-xs text-gray-300 space-y-1">
+                                                  <p>
+                                                    <span className="font-semibold text-white">{line.name || t('affiliateDashboard.kits.unknownProduct')}</span>
+                                                    {' → '}
+                                                    <span className="font-semibold text-white">{line.substitution.name || t('affiliateDashboard.kits.unknownProduct')}</span>
+                                                    {line.substitution.unitPriceCents != null ? ` — ${fmt$(line.substitution.unitPriceCents)} × ${line.substitution.quantity}` : ''}
+                                                  </p>
+                                                  <p className="text-gray-500">{line.substitution.reason}</p>
+                                                  {kitDetail.status === 'active' && (
+                                                    <button onClick={() => supersedeKitSubstitution(selectedProgram.id, kitDetail.id, line.id, line.substitution.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.44">
+                                                      {t('affiliateDashboard.kits.substitution.supersede')}
+                                                    </button>
+                                                  )}
+                                                </div>
+                                              ) : kitDetail.status === 'active' ? (
+                                                <div className="space-y-2">
+                                                  <p className="text-xs text-gray-300">
+                                                    {t('affiliateDashboard.kits.substitution.unavailableLine', { name: line.name || t('affiliateDashboard.kits.unknownProduct') })}
+                                                  </p>
+                                                  <div className="flex flex-col sm:flex-row gap-2">
+                                                    <input
+                                                      value={kitSubSearch[line.id] || ''}
+                                                      onChange={(e) => { setKitSubSearch((s) => ({ ...s, [line.id]: e.target.value })); searchKitSubProducts(line.id, e.target.value); }}
+                                                      placeholder={t('affiliateDashboard.kits.searchProductsPlaceholder')}
+                                                      className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                                    />
+                                                    <input
+                                                      value={kitSubReason[line.id] || ''}
+                                                      onChange={(e) => setKitSubReason((r) => ({ ...r, [line.id]: e.target.value }))}
+                                                      placeholder={t('affiliateDashboard.kits.substitution.reasonPlaceholder')}
+                                                      maxLength={500}
+                                                      className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                                    />
+                                                    <button onClick={() => recordKitSubstitution(selectedProgram.id, kitDetail.id, line.id)} disabled={recordingSub || !kitSubPicked[line.id] || !(kitSubReason[line.id] || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.43">
+                                                      {t('affiliateDashboard.kits.substitution.record')}
+                                                    </button>
+                                                  </div>
+                                                  {(kitSubResults[line.id] || []).length > 0 && (
+                                                    <div className="space-y-1">
+                                                      {(kitSubResults[line.id] || []).map((p) => (
+                                                        <button key={p.id} onClick={() => { setKitSubPicked((prev) => ({ ...prev, [line.id]: p })); setKitSubSearch((s) => ({ ...s, [line.id]: p.name })); setKitSubResults((r) => ({ ...r, [line.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${kitSubPicked[line.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.45">
+                                                          {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                        </button>
+                                                      ))}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              ) : null}
+                                            </div>
+                                          ))}
                                         </div>
                                       )}
                                       <div className="flex gap-3">

@@ -118,6 +118,16 @@ async function resolveKitItems(kitId) {
           ),
         }
       : null;
+    const unitPriceCents = row.price_cents == null ? null : Number(row.price_cents);
+    // 782 (D-861): the effective line is what the buyer can actually
+    // get — an available recorded substitute stands in for an
+    // unavailable original, at the substitute's live price and the
+    // item's stored quantity. The original fields stay intact so the
+    // UI can show both the gap and the swap.
+    const effectiveAvailable = available || Boolean(substitution && substitution.available);
+    const effectiveUnitPriceCents = substitution && substitution.available
+      ? substitution.unitPriceCents
+      : unitPriceCents;
     return {
       id: row.item_id,
       productId: row.product_id,
@@ -127,21 +137,29 @@ async function resolveKitItems(kitId) {
       notes: row.notes || null,
       category: row.category || null,
       imageUrl: row.product_image_url || null,
-      unitPriceCents: row.price_cents == null ? null : Number(row.price_cents),
+      unitPriceCents,
       currency: row.currency || 'USD',
       lineTotalCents: available ? Number(row.quantity) * Number(row.price_cents) : null,
       available,
       reason,
       substitution,
+      effectiveAvailable,
+      effectiveUnitPriceCents,
+      effectiveLineTotalCents: effectiveAvailable && effectiveUnitPriceCents != null
+        ? Number(row.quantity) * Number(effectiveUnitPriceCents)
+        : null,
     };
   });
 }
 
 function kitAvailability(lines) {
   const total = lines.length;
-  const available = lines.filter((l) => l.available).length;
+  // 782 (D-861): a line with an available recorded substitute counts
+  // as available, and the estimate prices it at the substitute's live
+  // price — the buyer sees the swap, never a silently repriced line.
+  const available = lines.filter((l) => (l.effectiveAvailable ?? l.available)).length;
   const estimatedTotalCents = lines.reduce(
-    (sum, l) => sum + (l.available && l.lineTotalCents != null ? l.lineTotalCents : 0),
+    (sum, l) => sum + ((l.effectiveAvailable ?? l.available) && l.effectiveLineTotalCents != null ? l.effectiveLineTotalCents : 0),
     0
   );
   return {
@@ -502,6 +520,94 @@ async function removeKitItem(kitId, programId, itemId) {
   return getKitDetail(kitId, programId);
 }
 
+async function recordSubstitution(kitId, programId, itemId, { substituteProductId, reason, actorId }) {
+  const row = await loadKitRow(kitId, programId);
+  if (!row) return null;
+  if (row.status !== 'active') {
+    throw new AppError('Substitutions can only be recorded on an active kit', 409, 'kit_archived');
+  }
+  const item = await loadKitItemRow(itemId, kitId);
+  if (!item) throw new AppError('Kit item not found', 404, 'kit_item_not_found');
+  const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+  if (trimmedReason.length < 1 || trimmedReason.length > SUBSTITUTION_REASON_MAX) {
+    throw new AppError('A substitution reason of 1-500 characters is required', 400, 'validation_failed');
+  }
+  if (substituteProductId == null || typeof substituteProductId !== 'string' || !substituteProductId.trim()) {
+    throw new AppError('A substitute product id is required', 400, 'validation_failed');
+  }
+  const substituteId = substituteProductId.trim();
+  if (substituteId === item.product_id) {
+    throw new AppError('A product cannot substitute for itself', 400, 'validation_failed');
+  }
+  const product = await pool.query(
+    'SELECT id, is_active, is_available, price_cents FROM marketplace_products WHERE id = $1',
+    [substituteId]
+  );
+  if (!product.rows.length) {
+    throw new AppError('Substitute product not found', 404, 'product_not_found');
+  }
+  const live = product.rows[0];
+  if (!live.is_active || !live.is_available || live.price_cents == null) {
+    throw new AppError('The substitute product is not available', 409, 'substitute_unavailable');
+  }
+  const inKit = await pool.query(
+    `SELECT id FROM affiliate_supplier_kit_items WHERE kit_id = $1 AND product_id = $2 AND id <> $3`,
+    [kitId, substituteId, itemId]
+  );
+  if (inKit.rows.length) {
+    throw new AppError('The substitute product is already in the kit', 409, 'duplicate_kit_item');
+  }
+  const existing = await pool.query(
+    `SELECT id FROM affiliate_supplier_kit_substitutions WHERE kit_item_id = $1 AND status = 'active'`,
+    [itemId]
+  );
+  if (existing.rows.length) {
+    throw new AppError('This kit item already has an active substitution; supersede it first', 409, 'active_substitution_exists');
+  }
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO affiliate_supplier_kit_substitutions
+         (kit_item_id, substitute_product_id, reason, created_by)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [itemId, substituteId, trimmedReason, actorId]
+    );
+    logger.info('Supplier kit substitution recorded', { kitId, itemId, substitutionId: rows[0].id, programId });
+  } catch (error) {
+    // The partial unique index is the backstop for a race between the
+    // check above and the insert; it reports as the same 409.
+    if (error?.code === '23505') {
+      throw new AppError('This kit item already has an active substitution; supersede it first', 409, 'active_substitution_exists');
+    }
+    throw error;
+  }
+  return getKitDetail(kitId, programId);
+}
+
+async function supersedeSubstitution(kitId, programId, itemId, substitutionId) {
+  const row = await loadKitRow(kitId, programId);
+  if (!row) return null;
+  const item = await loadKitItemRow(itemId, kitId);
+  if (!item) throw new AppError('Kit item not found', 404, 'kit_item_not_found');
+  const { rows } = await pool.query(
+    `SELECT * FROM affiliate_supplier_kit_substitutions WHERE id = $1 AND kit_item_id = $2`,
+    [substitutionId, itemId]
+  );
+  if (!rows.length) throw new AppError('Substitution not found', 404, 'substitution_not_found');
+  // Idempotent: superseding an already-superseded row returns the
+  // current detail, mirroring the archive/restore status handler.
+  if (rows[0].status === 'superseded') {
+    return getKitDetail(kitId, programId);
+  }
+  await pool.query(
+    `UPDATE affiliate_supplier_kit_substitutions
+        SET status = 'superseded', superseded_at = CURRENT_TIMESTAMP
+      WHERE id = $1`,
+    [substitutionId]
+  );
+  logger.info('Supplier kit substitution superseded', { kitId, itemId, substitutionId, programId });
+  return getKitDetail(kitId, programId);
+}
+
 module.exports = {
   KIT_NAME_MAX,
   KIT_DESCRIPTION_MAX,
@@ -518,6 +624,8 @@ module.exports = {
   addKitItem,
   updateKitItem,
   removeKitItem,
+  recordSubstitution,
+  supersedeSubstitution,
   resolveKitItems,
   kitAvailability,
 };

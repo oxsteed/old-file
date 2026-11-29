@@ -56,6 +56,8 @@ const {
   addKitItem: addKitItemInDb,
   updateKitItem: updateKitItemInDb,
   removeKitItem: removeKitItemInDb,
+  recordSubstitution: recordSubstitutionInDb,
+  supersedeSubstitution: supersedeSubstitutionInDb,
 } = require('../services/affiliateSupplierKits');
 
 async function getAffiliateProgram(req, res) {
@@ -1332,6 +1334,39 @@ async function removeSupplierKitItem(req, res) {
     res.json({ success: true, data: kit });
   } catch (error) {
     kitServiceError(res, error, 'Error removing supplier kit item', 'Failed to remove kit item');
+  }
+}
+
+// 782 (D-861): record an available-item substitution for one kit
+// item. A second active substitution is a 409 — supersede the old one
+// first, so the swap history stays explicit and never silent.
+async function recordSupplierKitSubstitution(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId, itemId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await recordSubstitutionInDb(kitId, programId, itemId, { ...(req.body || {}), actorId: userId });
+    if (!kit) return sendError(res, 404, 'Kit not found');
+    res.status(201).json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error recording supplier kit substitution', 'Failed to record substitution');
+  }
+}
+
+async function supersedeSupplierKitSubstitution(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId, itemId, substitutionId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await supersedeSubstitutionInDb(kitId, programId, itemId, substitutionId);
+    if (!kit) return sendError(res, 404, 'Kit not found');
+    res.json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error superseding supplier kit substitution', 'Failed to supersede substitution');
   }
 }
 
@@ -2675,6 +2710,8 @@ module.exports = {
   addSupplierKitItem,
   updateSupplierKitItem,
   removeSupplierKitItem,
+  recordSupplierKitSubstitution,
+  supersedeSupplierKitSubstitution,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

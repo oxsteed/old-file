@@ -25911,6 +25911,17 @@
       "pickProductFirst": "Busca un producto y elige uno primero.",
       "duplicateItem": "Este producto ya está en el kit.",
       "addItemFailed": "No se pudo agregar el artículo. Inténtalo de nuevo.",
+      "substitution": {
+        "title": "Sustituciones",
+        "pickAndReason": "Elige un producto sustituto y escribe un motivo primero.",
+        "conflict": "Este artículo ya tiene una sustitución activa. Reemplázala primero, o el sustituto no está disponible o ya está en el kit.",
+        "recordFailed": "No se pudo registrar la sustitución. Inténtalo de nuevo.",
+        "supersedeFailed": "No se pudo reemplazar la sustitución. Inténtalo de nuevo.",
+        "supersede": "Reemplazar",
+        "record": "Registrar sustitución",
+        "reasonPlaceholder": "¿Por qué este es el sustituto?",
+        "unavailableLine": "{name} no está disponible. Registra un sustituto:"
+      },
       "archive": "Archivar kit",
       "restore": "Restaurar kit",
       "table": {

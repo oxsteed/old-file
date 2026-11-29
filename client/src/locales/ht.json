@@ -25911,6 +25911,17 @@
       "pickProductFirst": "Chèche yon pwodwi epi chwazi youn anvan.",
       "duplicateItem": "Pwodwi sa a deja nan twous la.",
       "addItemFailed": "Pa t kapab ajoute atik la. Eseye ankò.",
+      "substitution": {
+        "title": "Ranplasman",
+        "pickAndReason": "Chwazi yon pwodwi ranplasan epi bay yon rezon anvan.",
+        "conflict": "Atik sa a deja gen yon ranplasman aktif. Ranplase l anvan, oswa pwodwi ranplasan an pa disponib oswa li deja nan twous la.",
+        "recordFailed": "Pa t kapab anrejistre ranplasman an. Eseye ankò.",
+        "supersedeFailed": "Pa t kapab ranplase ranplasman an. Eseye ankò.",
+        "supersede": "Ranplase",
+        "record": "Anrejistre ranplasman",
+        "reasonPlaceholder": "Poukisa sa a se ranplasan an?",
+        "unavailableLine": "{name} pa disponib. Anrejistre yon ranplasan:"
+      },
       "archive": "Achive twous la",
       "restore": "Retabli twous la",
       "table": {
