@@ -380,6 +380,9 @@ html:not(.dark),
 .ox-text-error {
   color: var(--color-error);
 }
+.ox-text-muted {
+  color: var(--color-text-muted);
+}
 
 .ox-select {
   cursor: pointer;

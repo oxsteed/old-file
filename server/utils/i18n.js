@@ -76,6 +76,24 @@ const T = {
       ar: 'رفض المورّد طلبك. افتح طلبك لعرض السبب وما سيحدث بعد ذلك.',
     },
   },
+  // Slice 6f (D-838): the buyer hears when the supplier ships their
+  // marketplace order, with the tracking number when one was provided.
+  supplier_order_shipped: {
+    title: {
+      en: 'Your order #{orderId} has shipped',
+      fr: 'Votre commande nº {orderId} a été expédiée',
+      es: 'Tu pedido n.º {orderId} fue enviado',
+      ht: 'Kòmand ou #{orderId} te voye',
+      ar: 'تم شحن طلبك رقم {orderId}',
+    },
+    body: {
+      en: 'The supplier shipped your order. Open your order to see the tracking number.',
+      fr: 'Le fournisseur a expédié votre commande. Ouvrez votre commande pour voir le numéro de suivi.',
+      es: 'El proveedor envió tu pedido. Abre tu pedido para ver el número de seguimiento.',
+      ht: 'Founisè a voye kòmand ou a. Louvri kòmand ou a pou w wè nimewo swivi a.',
+      ar: 'شحن المورّد طلبك. افتح طلبك لعرض رقم التتبع.',
+    },
+  },
   // Slice 6e (D-837): the operations admins hear when a supplier
   // escalates a stuck order.
   supplier_order_escalated: {

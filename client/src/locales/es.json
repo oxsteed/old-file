@@ -19413,7 +19413,12 @@
       "returnReasonPlaceholder": "Ej.: El artículo llegó dañado.",
       "returnNoRefundNote": "La solicitud solo registra tu petición. Un reembolso, si se aprueba, pasa por las aprobaciones habituales y no se emite aquí.",
       "submitReturn": "Enviar solicitud de devolución",
-      "returnNotAvailable": "Las devoluciones se abren cuando el pedido está pagado o en preparación."
+      "returnNotAvailable": "Las devoluciones se abren cuando el pedido está pagado o en preparación.",
+      "shipmentTitle": "Envío",
+      "shippedOn": "Enviado el {date}",
+      "trackingNumber": "Número de seguimiento",
+      "noTracking": "Aún no se proporcionó número de seguimiento.",
+      "notShipped": "Aún no enviado."
     }
   },
   "dashboards": {
@@ -25792,6 +25797,17 @@
       "decisionReasonLabel": "Motivo",
       "noDeadline": "No se aplica ningún plazo de cumplimiento a este pedido.",
       "awaitingAcceptance": "Esperando aceptación.",
+      "shipLabel": "Marcar como enviado",
+      "saveTracking": "Guardar seguimiento",
+      "trackingNumberLabel": "Número de seguimiento",
+      "trackingNumberPlaceholder": "Número de seguimiento (opcional)",
+      "carrierLabel": "Transportista",
+      "carrierPlaceholder": "Transportista (opcional)",
+      "shipFailed": "No se pudo marcar el pedido como enviado. Inténtalo de nuevo.",
+      "shipConflict": "Este pedido no se puede marcar como enviado desde su estado actual.",
+      "shippedOn": "Enviado {date}",
+      "trackingLine": "Seguimiento: {number}",
+      "noTracking": "No se proporcionó número de seguimiento.",
       "escalate": "Escalar a soporte",
       "escalationReasonLabel": "¿Por qué está atascado este pedido?",
       "escalationDescriptionLabel": "¿Qué pasa?",

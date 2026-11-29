@@ -19424,7 +19424,12 @@
       "returnReasonPlaceholder": "مثال: وصل العنصر تالفًا.",
       "returnNoRefundNote": "طلب الإرجاع يسجّل طلبك فقط. وأي استرداد، إن تمت الموافقة عليه، يمر عبر الموافقات المعتادة ولا يُصدر من هنا.",
       "submitReturn": "إرسال طلب الإرجاع",
-      "returnNotAvailable": "تُفتح المرتجعات بعد دفع الطلب أو بدء تجهيزه."
+      "returnNotAvailable": "تُفتح المرتجعات بعد دفع الطلب أو بدء تجهيزه.",
+      "shipmentTitle": "الشحنة",
+      "shippedOn": "تم الشحن في {date}",
+      "trackingNumber": "رقم التتبع",
+      "noTracking": "لم يتم تقديم رقم تتبع بعد.",
+      "notShipped": "لم يتم الشحن بعد."
     }
   },
   "dashboards": {
@@ -25803,6 +25808,17 @@
       "decisionReasonLabel": "السبب",
       "noDeadline": "لا ينطبق أي موعد نهائي للتنفيذ على هذا الطلب.",
       "awaitingAcceptance": "بانتظار القبول.",
+      "shipLabel": "وضع علامة \"تم الشحن\"",
+      "saveTracking": "حفظ التتبع",
+      "trackingNumberLabel": "رقم التتبع",
+      "trackingNumberPlaceholder": "رقم التتبع (اختياري)",
+      "carrierLabel": "شركة الشحن",
+      "carrierPlaceholder": "شركة الشحن (اختياري)",
+      "shipFailed": "تعذّر وضع علامة الشحن على الطلب. يرجى المحاولة مرة أخرى.",
+      "shipConflict": "لا يمكن وضع علامة الشحن على هذا الطلب من حالته الحالية.",
+      "shippedOn": "تم الشحن {date}",
+      "trackingLine": "التتبع: {number}",
+      "noTracking": "لم يتم تقديم رقم تتبع.",
       "escalate": "التصعيد إلى الدعم",
       "escalationReasonLabel": "لماذا توقف هذا الطلب؟",
       "escalationDescriptionLabel": "ما المشكلة؟",

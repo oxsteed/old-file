@@ -19413,7 +19413,12 @@
       "returnReasonPlaceholder": "Egzanp: Atik la te rive domaje.",
       "returnNoRefundNote": "Demann retou a sèlman anrejistre demann ou a. Yon ranbousman, si yo apwouve l, pase nan apwobasyon abityèl yo epi li pa bay isit la.",
       "submitReturn": "Voye demann retou a",
-      "returnNotAvailable": "Retou yo louvri lè kòmand lan peye oswa lè y ap prepare l."
+      "returnNotAvailable": "Retou yo louvri lè kòmand lan peye oswa lè y ap prepare l.",
+      "shipmentTitle": "Livrezon",
+      "shippedOn": "Voye {date}",
+      "trackingNumber": "Nimewo swivi",
+      "noTracking": "Pa gen nimewo swivi pou kounye a.",
+      "notShipped": "Poko voye."
     }
   },
   "dashboards": {
@@ -25792,6 +25797,17 @@
       "decisionReasonLabel": "Rezon",
       "noDeadline": "Pa gen dat limit pou egzekite kòmand sa a.",
       "awaitingAcceptance": "Ap tann akseptasyon.",
+      "shipLabel": "Make kòmand lan kòm voye",
+      "saveTracking": "Anrejistre swivi a",
+      "trackingNumberLabel": "Nimewo swivi",
+      "trackingNumberPlaceholder": "Nimewo swivi (si ou vle)",
+      "carrierLabel": "Konpayi livrezon",
+      "carrierPlaceholder": "Konpayi livrezon (si ou vle)",
+      "shipFailed": "Pa t kapab make kòmand lan kòm voye. Tanpri eseye ankò.",
+      "shipConflict": "Kòmand sa a pa kapab make kòm voye nan eta li ye kounye a.",
+      "shippedOn": "Voye {date}",
+      "trackingLine": "Swivi: {number}",
+      "noTracking": "Pa gen nimewo swivi.",
       "escalate": "Voye bay sipò",
       "escalationReasonLabel": "Poukisa kòmand sa a bloke?",
       "escalationDescriptionLabel": "Kisa ki pa mache?",

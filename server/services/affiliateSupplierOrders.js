@@ -83,6 +83,14 @@ function serializeSupplierOrder(row) {
       ? { decision: row.decision, decided_at: row.decided_at, reason: row.reason || null }
       : null,
     has_open_escalation: row.has_open_escalation === true,
+    // Shipment (776, D-838): the stored shipment state, never an
+    // invented carrier event. shipped_at/tracking_number are the
+    // migration-134 columns the admin mark-shipped leg already writes;
+    // delivered_at is stamped by the buyer confirmation leg (780,
+    // D-842) and is null until then.
+    shipped_at: row.shipped_at || null,
+    tracking_number: row.tracking_number || null,
+    delivered_at: row.delivered_at || null,
     // Fulfillment deadline (774, D-836): no deadline or SLA exists for
     // marketplace orders anywhere (food promised_at is restaurant-domain
     // only), so the deadline is explicitly null with its source stated
@@ -319,6 +327,121 @@ async function decideSupplierOrder({ pool, program, orderId, userId, decision, r
   }
 }
 
+// Shipment status (776, D-838) + tracking update (777, D-839): the
+// supplier leg of the admin mark-shipped endpoint
+// (adminOrdersController.markShipped, ADM-063). It writes the same
+// stored columns (migration 134: shipped_at, tracking_number), follows
+// the same transition rule (paid -> processing ships; processing ->
+// processing only updates the tracking number, shipped_at untouched),
+// and logs the same order_action_log 'shipped' action with the
+// supplier as performed_by. The order row is never mutated except
+// through this transition, and the migration-603 trigger remains the
+// second line of defense (a 23514 surfaces as a 409 in the caller).
+// Shipment requires an accepted decision: acceptance (772) precedes
+// fulfillment, and a declined or undecided order is a 409, never a
+// shipment. The caller notifies the buyer after the transaction
+// commits; a notice failure never fails the shipment.
+// Tracking is stored, never invented: a null tracking_number means no
+// tracking was provided, and the carrier lives only in the action-log
+// details (there is no carrier column on the order row — the admin leg
+// does the same).
+function serializeShipment(row) {
+  return {
+    id: String(row.id),
+    status: row.status,
+    shipped_at: row.shipped_at || null,
+    tracking_number: row.tracking_number || null,
+    delivered_at: row.delivered_at || null,
+  };
+}
+
+async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumber, carrier }) {
+  const cleanTracking = typeof trackingNumber === 'string' ? trackingNumber.trim() : '';
+  if (cleanTracking.length > 255) {
+    const err = new Error('A tracking number is at most 255 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanCarrier = typeof carrier === 'string' ? carrier.trim() : '';
+  if (cleanCarrier.length > 120) {
+    const err = new Error('A carrier name is at most 120 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  // Attribution + fulfillable status first: an order that is not the
+  // program's, or is cancelled/refunded, is a 404, never a shipment.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!detail.order.decision || detail.order.decision.decision !== 'accepted') {
+    const err = new Error('Accept the order before marking it as shipped');
+    err.statusCode = 409;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [order] } = await client.query(
+      `SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE`,
+      [orderId]
+    );
+    if (!order) {
+      const err = new Error('Order not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    let updated;
+    if (order.status === 'paid') {
+      const { rows: [row] } = await client.query(
+        `UPDATE marketplace_orders
+            SET status = 'processing', shipped_at = CURRENT_TIMESTAMP,
+                tracking_number = $1, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $2
+          RETURNING *`,
+        [cleanTracking || null, orderId]
+      );
+      updated = row;
+    } else if (order.status === 'processing') {
+      // Tracking update (777, D-839): the shipment already happened, so
+      // shipped_at is untouched and only the tracking number moves.
+      const { rows: [row] } = await client.query(
+        `UPDATE marketplace_orders
+            SET tracking_number = $1, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $2
+          RETURNING *`,
+        [cleanTracking || null, orderId]
+      );
+      updated = row;
+    } else {
+      const err = new Error(`Order cannot be marked shipped from status '${order.status}'. Only paid orders can be shipped.`);
+      err.statusCode = 409;
+      throw err;
+    }
+    await client.query(
+      `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
+       VALUES ($1, 'shipped', $2, $3)`,
+      [orderId, JSON.stringify({ trackingNumber: cleanTracking || null, carrier: cleanCarrier || null, shippedBy: 'supplier' }), userId]
+    );
+    await client.query('COMMIT');
+    return {
+      shipment: serializeShipment(updated),
+      alreadyShipped: order.status === 'processing',
+      buyerId: detail.order.customer_id,
+    };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    // Migration 603's trigger surfaces as 23514; the caller maps it to
+    // a 409, the same second line of defense as the admin leg.
+    if (err && err.code === '23514') err.statusCode = 409;
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Supplier contact escalation (775, D-837): the escalation row is the
 // record (the delivery-delay pattern's open-issue leg: one open
 // escalation per order+program, the D-825 one-open rule). Resolving
@@ -445,6 +568,7 @@ module.exports = {
   listSupplierOrders,
   getSupplierOrderDetail,
   decideSupplierOrder,
+  shipSupplierOrder,
   raiseSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,

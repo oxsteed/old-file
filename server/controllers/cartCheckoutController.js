@@ -587,10 +587,15 @@ async function getMarketplaceOrder(req, res) {
     const { orderId } = req.params;
     if (!orderId) return sendError(res, 400, 'Order ID required');
 
+    // Slice 6f (D-838/D-839): the buyer sees the stored shipment
+    // state (shipped_at, tracking_number) and the delivery stamp
+    // (delivered_at, D-842) on the same row. A null tracking number
+    // means none was provided, never an invented one.
     const order = await pool.query(
       `SELECT id, customer_id, cart_id, total_cents, subtotal_cents,
               tax_cents, shipping_cents, discount_cents, status,
-              shipping_address, created_at, completed_at
+              shipping_address, created_at, completed_at,
+              shipped_at, tracking_number, delivered_at
          FROM marketplace_orders
         WHERE id = $1 AND customer_id = $2`,
       [orderId, userId]

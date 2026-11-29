@@ -145,6 +145,21 @@ export default function MarketplaceOrderPage() {
               </div>
             </section>
 
+            {/* Slice 6f (D-838/D-839): shipment state, stored on the
+                order row. A null tracking number means none was
+                provided, never an invented one. */}
+            <section className="rounded-xl border border-border p-5">
+              <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.shipmentTitle')}</h2>
+              {order.shipped_at ? (
+                <div className="text-sm space-y-1">
+                  <div className="flex justify-between"><span>{t('lifePages.order.shippedOn', { date: new Date(order.shipped_at).toLocaleString() })}</span></div>
+                  <div className="flex justify-between"><span>{t('lifePages.order.trackingNumber')}</span><span>{order.tracking_number || t('lifePages.order.noTracking')}</span></div>
+                </div>
+              ) : (
+                <p className="text-sm ox-text-muted">{t('lifePages.order.notShipped')}</p>
+              )}
+            </section>
+
             <section className="rounded-xl border border-border p-5">
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.payment')}</h2>
               {payment ? (

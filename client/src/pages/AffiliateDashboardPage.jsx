@@ -240,6 +240,13 @@ export default function AffiliateDashboardPage() {
   const [decidingOrder, setDecidingOrder] = useState(false);
   const [decideError, setDecideError] = useState('');
 
+  // Slice 6f (D-838/D-839): mark the expanded order as shipped, or
+  // update its tracking number while it is processing. Draft keyed by
+  // order id, mirroring the decline form.
+  const [shipDraft, setShipDraft] = useState({});
+  const [shippingOrder, setShippingOrder] = useState(false);
+  const [shipError, setShipError] = useState('');
+
   // Slice 6e (D-837): escalate a stuck order to support/ops. Draft
   // keyed by order id, mirroring the decline form.
   const [escalateOpenId, setEscalateOpenId] = useState(null);
@@ -482,6 +489,32 @@ export default function AffiliateDashboardPage() {
       setDecidingOrder(false);
     }
   }, [loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
+
+  // Slice 6f (D-838/D-839): ship the expanded order, or update the
+  // tracking number on a processing order. The detail and the list are
+  // reloaded after the ship so the stored shipment state renders from
+  // the server. A 409 means the order cannot ship from its current
+  // state; the form stays open with that message.
+  const shipSupplierOrder = useCallback(async (programId, orderId) => {
+    const draft = shipDraft[orderId] || {};
+    setShippingOrder(true);
+    setShipError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-orders/${orderId}/ship`, {
+        trackingNumber: (draft.trackingNumber || '').trim() || undefined,
+        carrier: (draft.carrier || '').trim() || undefined,
+      });
+      setShipDraft((d) => ({ ...d, [orderId]: {} }));
+      await loadSupplierOrderDetail(programId, orderId);
+      await loadSupplierOrders(programId, supplierOrdersStatus);
+    } catch (e) {
+      setShipError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierOrders.shipConflict')
+        : t('affiliateDashboard.supplierOrders.shipFailed'));
+    } finally {
+      setShippingOrder(false);
+    }
+  }, [shipDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
   // Slice 6e (D-837): raise an escalation for the expanded order. The
   // detail and the list are reloaded after the raise so the open
@@ -1875,6 +1908,46 @@ export default function AffiliateDashboardPage() {
                                           )}
                                         </div>
                                       )}
+                                      {/* ── Shipment (Slice 6f, D-838/D-839) ── */}
+                                      {supplierOrderDetail.decision?.decision === 'accepted' && ['paid', 'processing'].includes(supplierOrderDetail.order.status) ? (
+                                        <div className="space-y-2">
+                                          {shipError && (
+                                            <p className="text-xs text-red-400">{shipError}</p>
+                                          )}
+                                          {supplierOrderDetail.order.shipped_at && (
+                                            <p className="text-xs text-gray-300">{t('affiliateDashboard.supplierOrders.shippedOn', { date: supplierOrderDetail.order.shipped_at?.slice(0, 10) || '' })}</p>
+                                          )}
+                                          <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.trackingNumberLabel')}</label>
+                                          <input
+                                            value={(shipDraft[supplierOrderDetail.order.id] || {}).trackingNumber ?? supplierOrderDetail.order.tracking_number ?? ''}
+                                            onChange={(e) => setShipDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: { ...(d[supplierOrderDetail.order.id] || {}), trackingNumber: e.target.value } }))}
+                                            placeholder={t('affiliateDashboard.supplierOrders.trackingNumberPlaceholder')}
+                                            maxLength={255}
+                                            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                          />
+                                          <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.carrierLabel')}</label>
+                                          <input
+                                            value={(shipDraft[supplierOrderDetail.order.id] || {}).carrier || ''}
+                                            onChange={(e) => setShipDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: { ...(d[supplierOrderDetail.order.id] || {}), carrier: e.target.value } }))}
+                                            placeholder={t('affiliateDashboard.supplierOrders.carrierPlaceholder')}
+                                            maxLength={120}
+                                            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                          />
+                                          <div className="flex gap-3">
+                                            <button onClick={() => shipSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id)} disabled={shippingOrder} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.34">
+                                              {supplierOrderDetail.order.status === 'processing' ? t('affiliateDashboard.supplierOrders.saveTracking') : t('affiliateDashboard.supplierOrders.shipLabel')}
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : supplierOrderDetail.order.shipped_at ? (
+                                        <p className="text-xs text-gray-300">
+                                          {t('affiliateDashboard.supplierOrders.shippedOn', { date: supplierOrderDetail.order.shipped_at?.slice(0, 10) || '' })}
+                                          {' · '}
+                                          {supplierOrderDetail.order.tracking_number
+                                            ? t('affiliateDashboard.supplierOrders.trackingLine', { number: supplierOrderDetail.order.tracking_number })
+                                            : t('affiliateDashboard.supplierOrders.noTracking')}
+                                        </p>
+                                      ) : null}
                                       {/* ── Fulfillment (Slice 6e, D-836) ── */}
                                       <p className="text-[11px] text-gray-500">
                                         {t('affiliateDashboard.supplierOrders.noDeadline')}

@@ -19413,7 +19413,12 @@
       "returnReasonPlaceholder": "Ex. : L'article est arrivé endommagé.",
       "returnNoRefundNote": "La demande enregistre seulement votre demande. Un remboursement, s'il est approuvé, suit le circuit habituel et n'est pas émis ici.",
       "submitReturn": "Envoyer la demande de retour",
-      "returnNotAvailable": "Les retours s’ouvrent une fois la commande payée ou en préparation."
+      "returnNotAvailable": "Les retours s’ouvrent une fois la commande payée ou en préparation.",
+      "shipmentTitle": "Expédition",
+      "shippedOn": "Expédiée le {date}",
+      "trackingNumber": "Numéro de suivi",
+      "noTracking": "Aucun numéro de suivi fourni pour le moment.",
+      "notShipped": "Pas encore expédiée."
     }
   },
   "dashboards": {
@@ -25792,6 +25797,17 @@
       "decisionReasonLabel": "Motif",
       "noDeadline": "Aucun délai de traitement ne s’applique à cette commande.",
       "awaitingAcceptance": "En attente d’acceptation.",
+      "shipLabel": "Marquer comme expédiée",
+      "saveTracking": "Enregistrer le suivi",
+      "trackingNumberLabel": "Numéro de suivi",
+      "trackingNumberPlaceholder": "Numéro de suivi (facultatif)",
+      "carrierLabel": "Transporteur",
+      "carrierPlaceholder": "Transporteur (facultatif)",
+      "shipFailed": "Impossible de marquer la commande comme expédiée. Veuillez réessayer.",
+      "shipConflict": "Cette commande ne peut pas être marquée comme expédiée depuis son état actuel.",
+      "shippedOn": "Expédiée {date}",
+      "trackingLine": "Suivi : {number}",
+      "noTracking": "Aucun numéro de suivi fourni.",
       "escalate": "Transmettre au support",
       "escalationReasonLabel": "Pourquoi cette commande est-elle bloquée ?",
       "escalationDescriptionLabel": "Que se passe-t-il ?",

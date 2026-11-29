@@ -19413,7 +19413,12 @@
       "returnReasonPlaceholder": "e.g. The item arrived damaged.",
       "returnNoRefundNote": "A return request only records your request. A refund, if approved, goes through the usual approvals and is not issued here.",
       "submitReturn": "Submit return request",
-      "returnNotAvailable": "Returns open once the order is paid or being fulfilled."
+      "returnNotAvailable": "Returns open once the order is paid or being fulfilled.",
+      "shipmentTitle": "Shipment",
+      "shippedOn": "Shipped on {date}",
+      "trackingNumber": "Tracking number",
+      "noTracking": "No tracking number provided yet.",
+      "notShipped": "Not shipped yet."
     }
   },
   "dashboards": {
@@ -25792,6 +25797,17 @@
       "decisionReasonLabel": "Reason",
       "noDeadline": "No fulfillment deadline applies to this order.",
       "awaitingAcceptance": "Awaiting acceptance.",
+      "shipLabel": "Mark as shipped",
+      "saveTracking": "Save tracking",
+      "trackingNumberLabel": "Tracking number",
+      "trackingNumberPlaceholder": "Optional tracking number",
+      "carrierLabel": "Carrier",
+      "carrierPlaceholder": "Optional carrier",
+      "shipFailed": "Could not mark the order as shipped. Please try again.",
+      "shipConflict": "This order cannot be marked as shipped from its current state.",
+      "shippedOn": "Shipped {date}",
+      "trackingLine": "Tracking: {number}",
+      "noTracking": "No tracking number provided.",
       "escalate": "Escalate to support",
       "escalationReasonLabel": "Why is this order stuck?",
       "escalationDescriptionLabel": "What is wrong?",

@@ -38,6 +38,7 @@ const {
   listSupplierOrders: listSupplierOrdersFromDb,
   getSupplierOrderDetail: getSupplierOrderDetailFromDb,
   decideSupplierOrder: decideSupplierOrderInDb,
+  shipSupplierOrder: shipSupplierOrderInDb,
   raiseSupplierOrderEscalation: raiseSupplierOrderEscalationInDb,
   listSupplierOrderEscalations: listSupplierOrderEscalationsFromDb,
   listAdminSupplierOrderEscalations: listAdminSupplierOrderEscalationsFromDb,
@@ -1248,6 +1249,66 @@ function decideSupplierOrderHandler(decision) {
 const acceptSupplierOrder = decideSupplierOrderHandler('accepted');
 const declineSupplierOrder = decideSupplierOrderHandler('declined');
 
+// Shipment status (776, D-838) + tracking update (777, D-839): the
+// supplier leg of the admin mark-shipped endpoint. The buyer is
+// notified after the shipment commits, through the shared
+// sendNotification path; a notify failure is logged (and incidented)
+// and never fails the shipment. The idempotency key carries the
+// tracking number, so a re-ship with a new number re-notifies the
+// buyer with the new number instead of being deduped away.
+async function shipSupplierOrder(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, orderId } = req.params;
+    const { trackingNumber, carrier } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { shipment, alreadyShipped, buyerId } = await shipSupplierOrderInDb({
+      pool,
+      program,
+      orderId,
+      userId,
+      trackingNumber,
+      carrier,
+    });
+    res.json({ success: true, data: shipment, alreadyShipped });
+    if (buyerId) {
+      try {
+        const result = await sendNotification({
+          userId: buyerId,
+          type: 'supplier_order_shipped',
+          data: { order_id: orderId, trackingNumber: shipment.tracking_number || undefined, params: { orderId } },
+          action_url: `/marketplace/orders/${orderId}`,
+          idempotencyKey: `supplier-order:shipped:${programId}:${orderId}:${shipment.tracking_number || 'none'}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of supplier order shipment', { orderId, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_order_shipment_notice_failed',
+              severity: 'medium',
+              message: `Supplier order shipped notice failed for order ${orderId}`,
+              dedupeKey: `supplier-order-shipment-notify:${orderId}:${shipment.tracking_number || 'none'}`,
+              details: { orderId, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier order shipment notice incident failed', { orderId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of supplier order shipment', { orderId, error: err.message });
+      }
+    }
+  } catch (error) {
+    if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error shipping supplier order', { error });
+    sendError(res, 500, 'Failed to mark order as shipped');
+  }
+}
+
 // Supplier contact escalation (775, D-837): the supplier escalates a
 // stuck order to ops. The escalation row is the record; eligible admins
 // (the marketplace-return-requested eligibility: super_admin, or an
@@ -2338,6 +2399,7 @@ module.exports = {
   getSupplierOrderDetail,
   acceptSupplierOrder,
   declineSupplierOrder,
+  shipSupplierOrder,
   createSupplierOrderEscalation,
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,
