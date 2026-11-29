@@ -36,7 +36,7 @@ const {
 const {
   listInvoices, getInvoice, getPublicInvoice, createInvoice,
   updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice, voidInvoice,
-  linkInvoicePayment, getInvoicePayments,
+  linkInvoicePayment, getInvoicePayments, unlinkInvoicePayment,
 } = require('../controllers/businessInvoiceController');
 
 const {
@@ -133,6 +133,9 @@ router.post('/:id/invoices/:invoiceId/pay',     authenticate, bizIdAccess('any')
 // linking never changes amount_paid/status) and the matching view.
 router.post('/:id/invoices/:invoiceId/link-payment', authenticate, bizIdAccess('any'), linkInvoicePayment);
 router.get('/:id/invoices/:invoiceId/payments',  authenticate, getInvoicePayments);
+// G14-A4 (D-853): a wrong link is reversible — unlink is finance-write
+// gated and audit-logged, and never touches amount_paid/status/paid_at.
+router.delete('/:id/invoices/:invoiceId/payments/:linkId', authenticate, bizIdAccess('any'), unlinkInvoicePayment);
 router.post('/:id/invoices/:invoiceId/send',    authenticate, bizIdAccess('any'), sendInvoice);
 router.post('/:id/invoices/:invoiceId/void',    authenticate, bizIdAccess('any'), voidInvoice);
 router.delete('/:id/invoices/:invoiceId',       authenticate, bizIdAccess('any'), deleteInvoice);

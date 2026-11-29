@@ -11288,6 +11288,11 @@
     "invoiceLinkPaymentSubmit": "Vincular pago",
     "invoiceLinkPaymentSuccess": "Pago vinculado.",
     "invoiceLinkPaymentFailed": "No se pudo vincular el pago.",
+    "invoiceUnlinkPayment": "Desvincular",
+    "colActions": "Acciones",
+    "confirmUnlinkPayment": "¿Desvincular este pago de la factura {{num}}?",
+    "invoiceUnlinkPaymentSuccess": "Pago desvinculado.",
+    "invoiceUnlinkPaymentFailed": "No se pudo desvincular el pago.",
     "invoiceLinkPaymentInvalid": "Escribe una referencia de pago y un importe mayor que cero."
   },
   "plans": {
@@ -27186,7 +27191,7 @@
       },
       "documents": {
         "title": "Documentos de informes",
-        "help": "Los documentos de informes que puede abrir: sus recursos de evidencia activos y sus trabajos de exportación.",
+        "help": "Los documentos de informes que puedes abrir: tus recursos de evidencia activos, tus trabajos de exportación y los documentos de oportunidad que cubre tu audiencia.",
         "loading": "Cargando documentos…",
         "loadError": "No se pudieron cargar los documentos de informes.",
         "empty": "Aún no hay documentos de informes.",
@@ -27207,7 +27212,10 @@
           "failed": "Fallido {{date}}",
           "cancelled": "Cancelado {{date}}"
         },
-        "cancelRequested": "Cancelación solicitada {{date}}"
+        "cancelRequested": "Cancelación solicitada {{date}}",
+        "opportunityConfidential": "Confidencial",
+        "showing": "Mostrando {{shown}} de {{total}} documentos",
+        "showMore": "Mostrar más"
       },
       "accessHistory": {
         "title": "Historial de acceso a informes",
@@ -27233,6 +27241,7 @@
         "loadError": "No se pudo cargar el contacto de informes.",
         "ownerRole": "Propietario de la entidad — preguntas sobre la entidad y sus recaudaciones",
         "adminRole": "Acceso a informes — preguntas sobre su audiencia y conjuntos de datos",
+    "noAdminOnRecord": "No hay administrador de informes registrado",
         "openMessages": "Abrir mensajes"
       }
     }
@@ -43872,6 +43881,8 @@
     "confirmSnapshotApproveBody": "La aprobación registra tu decisión en el registro de auditoría. Los números congelados no cambian.",
     "confirmSnapshotRejectTitle": "¿Rechazar esta instantánea?",
     "confirmSnapshotRejectBody": "El rechazo registra tu decisión en el registro de auditoría. La instantánea sigue congelada; los números incorrectos se corrigen mediante el flujo de enmiendas.",
+    "snapshotAmendmentPending": "Enmienda pendiente",
+    "snapshotAmendmentSuperseded": "Reemplazada por una enmienda",
     "colRun": "Ejecucion",
     "colProduct": "Producto",
     "colPeriod": "Periodo",

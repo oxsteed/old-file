@@ -9,6 +9,7 @@ const logger = require('../utils/logger');
 const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/businessOwnership');
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
+const { logAdminAction } = require('../services/auditService');
 const {
   round2,
   PUBLIC_VIEW_STATUSES,
@@ -1012,7 +1013,11 @@ async function linkInvoicePayment(req, res) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'A cancelled invoice cannot be linked to a payment' });
     }
-    // A credit-transaction link names a record that must exist; the other
+    // G14-A4 (D-853): a credit-transaction link names a record the
+    // business is a party to — the transaction's debit or credit account
+    // is the business owner's customer wallet, or the business's partner
+    // settlement account. Existence alone is not enough: any business
+    // could otherwise link any transaction id to its invoice. The other
     // two types name external records the server cannot look up, so the
     // reference is the business owner's assertion (as mark-paid already is).
     if (paymentType === 'credit_transaction') {
@@ -1021,7 +1026,19 @@ async function linkInvoicePayment(req, res) {
         return res.status(400).json({ error: 'paymentReference must be a credit transaction id' });
       }
       const { rows: [tx] } = await client.query(
-        'SELECT id FROM oxsteed_credit_transactions WHERE id = $1', [reference]
+        `SELECT t.id FROM oxsteed_credit_transactions t
+          WHERE t.id = $1
+            AND EXISTS (
+              SELECT 1 FROM oxsteed_credit_accounts a
+               WHERE a.id IN (t.debit_account_id, t.credit_account_id)
+                 AND (a.customer_id = (SELECT user_id FROM businesses WHERE id = $2)
+                   OR a.partner_id IN (
+                     SELECT p.id FROM oxsteed_credit_partners p
+                      WHERE p.business_id = $2
+                         OR p.restaurant_id IN (SELECT id FROM food_restaurants WHERE business_id = $2)
+                   ))
+            )`,
+        [reference, access.id]
       );
       if (!tx) {
         await client.query('ROLLBACK');
@@ -1058,6 +1075,61 @@ async function linkInvoicePayment(req, res) {
     try { await client.query('ROLLBACK'); } catch { /* already rolled back */ }
     logger.error('linkInvoicePayment error', { err: err.message });
     return res.status(500).json({ error: 'Failed to link payment to invoice' });
+  } finally {
+    client.release();
+  }
+}
+
+// G14-A4 (D-853): unlink a wrong payment link. Finance-write-gated
+// and audit-logged, like the link itself; unlinking never touches
+// amount_paid/status/paid_at — only the link row is deleted, so a
+// re-link restores the exact prior state. A stranger, a wrong invoice,
+// or an unknown link id all read as 404.
+async function unlinkInvoicePayment(req, res) {
+  const client = await pool.connect();
+  try {
+    const access = await canWriteBusinessFinance(req.user.id, req.params.id);
+    if (!access) return res.status(404).json({ error: 'Business not found' });
+    const linkId = String(req.params.linkId || '').toLowerCase();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(linkId)) {
+      return res.status(404).json({ error: 'Payment link not found' });
+    }
+    await client.query('BEGIN');
+    const { rows: [invoice] } = await client.query(
+      'SELECT id FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE',
+      [req.params.invoiceId, access.id]
+    );
+    if (!invoice) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+    const { rows: [link] } = await client.query(
+      `DELETE FROM business_invoice_payment_links
+        WHERE id = $1 AND invoice_id = $2 AND business_id = $3 RETURNING *`,
+      [linkId, invoice.id, access.id]
+    );
+    if (!link) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Payment link not found' });
+    }
+    await logAdminAction({
+      adminId: req.user.id,
+      action: 'business_invoice_payment_unlinked',
+      targetType: 'business_invoice_payment_link',
+      targetId: link.id,
+      targetKey: `invoice:${invoice.id}`,
+      description: `Unlinked ${link.payment_type} payment ${link.payment_reference} from invoice ${invoice.id}`,
+      before: formatPaymentLink(link),
+      req,
+      client,
+      throwOnError: true,
+    });
+    await client.query('COMMIT');
+    return res.json({ payment: formatPaymentLink(link) });
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch { /* already rolled back */ }
+    logger.error('unlinkInvoicePayment error', { err: err.message });
+    return res.status(500).json({ error: 'Failed to unlink payment from invoice' });
   } finally {
     client.release();
   }
@@ -1116,5 +1188,5 @@ module.exports = {
   markHelperInvoicePaid, deleteHelperInvoice, sendHelperInvoice,
   voidInvoice, voidHelperInvoice,
   nextHelperInvoiceNumber,
-  linkInvoicePayment, getInvoicePayments,
+  linkInvoicePayment, getInvoicePayments, unlinkInvoicePayment,
 };

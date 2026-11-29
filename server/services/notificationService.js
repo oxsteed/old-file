@@ -520,10 +520,16 @@ exports.sendNotification = async ({
       'invest_reporting_audience_granted', 'invest_reporting_audience_changed',
       // 737 (D-780): removal emails the same way as the other audience notices.
       'invest_reporting_audience_removed',
+      // G14-B2 (D-849): suspension emails the same way as the other audience notices.
+      'invest_reporting_audience_suspended',
       // 745 (D-788): the audit-review completion notice emails the same
       // way as the audience notices, so an offline requester or auditor
       // learns the review is done without reopening the app.
       'audit_review_completed',
+      // G14-A2 (D-847): a grant and a receipt are single events, so they
+      // email like the completion notice. A message does not: thread
+      // traffic would email on every reply.
+      'audit_share_granted', 'audit_receipt_recorded',
       'credit_identity_verification_requested', 'credit_identity_verification_approved',
       'credit_identity_verification_rejected', 'credit_sanctions_review_required',
       'credit_sanctions_cleared', 'credit_sanctions_confirmed',
@@ -539,6 +545,9 @@ exports.sendNotification = async ({
       'statement_ready',
       // Statement amendment publication: same shape as statement_ready.
       'statement_amended',
+      // G14-B12 (D-857): a snapshot decision is a single event, so it
+      // emails like audit_share_granted.
+      'statement_snapshot_decided',
       // Account integrity / admin actions — user should receive email by default
       'account_restored', 'account_suspended', 'account_restricted',
       'account_deletion_scheduled', 'admin_warning',

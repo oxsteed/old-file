@@ -54,6 +54,7 @@ if (CAN_RUN_DB) {
   process.env.LOG_LEVEL = 'error';
   process.env.STRIPE_SECRET_KEY = 'sk_test_g7';
   process.env.PAYOUT_PROCESSOR_ENABLED = 'true';
+  process.env.JWT_SECRET = 'g7-test-secret';
 }
 
 // Stripe is never called for real: the payout service captures the client
@@ -87,6 +88,12 @@ const { NOTIFICATION_TYPES } = require('../utils/notificationTypeCatalog');
 const { tNotif } = require('../utils/i18n');
 const stripeFactory = require('stripe');
 const { sendEmail } = require('../utils/email');
+// G14-B6: the detail route is exercised over HTTP, through the real
+// requirePayoutReader gate, like the owner panel calls it.
+const express = require('express');
+const request = require('supertest');
+const { generateTokens } = require('../middleware/auth');
+const restaurantPayoutsRouter = require('../routes/restaurantPayouts');
 
 const stripeTransfersCreate = stripeFactory.__instance.transfers.create;
 
@@ -94,10 +101,15 @@ const suffix = crypto.randomBytes(4).toString('hex');
 const ownerId = crypto.randomUUID();
 const managerId = crypto.randomUUID();
 const adminId = crypto.randomUUID();
+const strangerId = crypto.randomUUID();
 const ownerEmail = `g7-owner-${suffix}@example.test`;
 let bizId;
 let restaurantId;
+let app;
 const CONNECT_ACCOUNT = 'acct_test_g7';
+
+const tokenFor = (id, email) => generateTokens({ id, email, role: 'customer' }).accessToken;
+const getAs = (id, email, path) => request(app).get(path).set('Authorization', `Bearer ${tokenFor(id, email)}`);
 
 async function seedUser(id, email) {
   await db.query(
@@ -225,6 +237,7 @@ ddescribe('G7-1 + G7-13 restaurant payout rail gate and payout notices', () => {
     await seedUser(ownerId, ownerEmail);
     await seedUser(managerId, `g7-manager-${suffix}@example.test`);
     await seedUser(adminId, `g7-admin-${suffix}@example.test`);
+    await seedUser(strangerId, `g7-stranger-${suffix}@example.test`);
     const { rows: bizRows } = await db.query(
       `INSERT INTO businesses (business_name, user_id, is_active)
        VALUES ($1, $2, TRUE) RETURNING id`,
@@ -249,6 +262,9 @@ ddescribe('G7-1 + G7-13 restaurant payout rail gate and payout notices', () => {
     );
     await setRail(true);
     await fundSubBank(50000);
+    app = express();
+    app.use(express.json());
+    app.use('/api/restaurants', restaurantPayoutsRouter);
   });
 
   afterEach(async () => {
@@ -270,9 +286,10 @@ ddescribe('G7-1 + G7-13 restaurant payout rail gate and payout notices', () => {
     await clean('DELETE FROM food_restaurants WHERE id = $1', [restaurantId]);
     await clean('DELETE FROM business_members WHERE business_id = $1', [bizId]);
     await clean('DELETE FROM businesses WHERE id = $1', [bizId]);
-    await clean('DELETE FROM users WHERE id = ANY($1::uuid[])', [[ownerId, managerId, adminId]]);
+    await clean('DELETE FROM users WHERE id = ANY($1::uuid[])', [[ownerId, managerId, adminId, strangerId]]);
     await db.end();
   });
+
 
   test('G7-1: rail killed after approval — drain transfers nothing, row stays pending; rail restored — drain pays', async () => {
     const payout = await requestAndApprove(2000, 'rail-off');
@@ -413,5 +430,40 @@ ddescribe('G7-1 + G7-13 restaurant payout rail gate and payout notices', () => {
     expect(note).not.toBeNull();
     expect(note.title.trim()).not.toBe('');
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  // G14-B6: one payout, full row, owner-scoped. Runs LAST: the
+  // approved payout leaves a pending outbox row, and the G7-1 drain
+  // tests consume the oldest pending outbox first, so an approved
+  // payout left behind by an earlier test would be drained in their
+  // place.
+  test('G14-B6: GET one wallet payout returns the full row for owner and manager; strangers and unknown ids 404', async () => {
+    const payout = await requestAndApprove(2000, 'b6-detail');
+    expect(payout.reviewed_by).toBe(adminId);
+    expect(payout.ledger_transaction_id).not.toBeNull();
+
+    const ownerView = await getAs(ownerId, ownerEmail, `/api/restaurants/${restaurantId}/wallet-payouts/${payout.id}`).expect(200);
+    const row = ownerView.body.payout;
+    expect(row.id).toBe(payout.id);
+    expect(row.amount_cents).toBe(2000);
+    expect(row.status).toBe('approved');
+    expect(row.stripe_account_id).toBe(CONNECT_ACCOUNT);
+    expect(row.reviewed_by).toBe(adminId);
+    expect(row.reviewed_at).toBeTruthy();
+    expect(row.review_note).toBe('g7 acceptance');
+    expect(row.ledger_transaction_id).toBe(payout.ledger_transaction_id);
+    expect(row.requested_by).toBe(ownerId);
+
+    // A manager reads the same row.
+    const managerView = await getAs(managerId, `g7-manager-${suffix}@example.test`, `/api/restaurants/${restaurantId}/wallet-payouts/${payout.id}`).expect(200);
+    expect(managerView.body.payout.id).toBe(payout.id);
+
+    // A stranger, an unknown id, and a malformed id are all 404.
+    await getAs(strangerId, `g7-stranger-${suffix}@example.test`, `/api/restaurants/${restaurantId}/wallet-payouts/${payout.id}`).expect(404);
+    await getAs(ownerId, ownerEmail, `/api/restaurants/${restaurantId}/wallet-payouts/${crypto.randomUUID()}`).expect(404);
+    await getAs(ownerId, ownerEmail, `/api/restaurants/${restaurantId}/wallet-payouts/not-a-uuid`).expect(404);
+    // Route order: 'balance' still reaches the balance route, not the
+    // detail route.
+    await getAs(ownerId, ownerEmail, `/api/restaurants/${restaurantId}/wallet-payouts/balance`).expect(200);
   });
 });

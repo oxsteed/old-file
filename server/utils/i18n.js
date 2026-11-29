@@ -677,6 +677,25 @@ const T = {
       ar: 'تمت إزالة وصولك إلى تقارير المستثمرين. لم تعد مجموعات البيانات والكيانات الخاصة بك متاحة. يمكنك طلب الوصول مجددًا من الإعدادات.',
     },
   },
+  // G14-B2 (D-849): suspension is its own type for the same reason —
+  // the suspended holder fails the gate, so the notice names the
+  // suspension and points at Settings, never at the dashboard.
+  invest_reporting_audience_suspended: {
+    title: {
+      en: 'Investor reporting access suspended',
+      fr: 'Accès aux rapports investisseurs suspendu',
+      es: 'Acceso a informes para inversores suspendido',
+      ht: 'Aksè rapò envestisè yo sispann',
+      ar: 'تم تعليق الوصول إلى تقارير المستثمرين',
+    },
+    body: {
+      en: 'Your investor reporting access was suspended. Your reporting datasets and entities are unavailable while the suspension stands. You can review your applications in Settings.',
+      fr: 'Votre accès aux rapports investisseurs a été suspendu. Vos jeux de données et entités sont indisponibles pendant la suspension. Vous pouvez consulter vos demandes dans Réglages.',
+      es: 'Su acceso a informes para inversores fue suspendido. Sus conjuntos de datos y entidades no están disponibles mientras dure la suspensión. Puede revisar sus solicitudes en Ajustes.',
+      ht: 'Yo sispann aksè rapò envestisè ou. Dataset ak antite ou yo pa disponib pandan sispansyon an. Ou ka revize demann ou yo nan Anviwònman.',
+      ar: 'تم تعليق وصولك إلى تقارير المستثمرين. مجموعات البيانات والكيانات الخاصة بك غير متاحة أثناء التعليق. يمكنك مراجعة طلباتك في الإعدادات.',
+    },
+  },
   credit_identity_verification_requested: {
     title: { en: 'Identity review requested', es: 'Solicitud de revisión de identidad', fr: 'Demande de vérification d’identité', ht: 'Demann verifikasyon idantite', ar: 'تم طلب مراجعة الهوية' },
     body: { en: 'Your identity review request is in the compliance queue.', es: 'Tu solicitud de revisión de identidad está en la cola de cumplimiento.', fr: 'Votre demande de vérification d’identité est dans la file de conformité.', ht: 'Demann verifikasyon idantite ou nan ke konformite a.', ar: 'طلب مراجعة هويتك في قائمة الامتثال.' },
@@ -759,6 +778,27 @@ const T = {
       ar: 'تمت الموافقة على تصحيح لأحد كشوفات حسابك. سجّل الدخول إلى حسابك لعرض النسخة المصححة وتنزيلها.',
     },
   },
+  // G14-B12 (D-857): a snapshot decision reaches the snapshot's account
+  // owner. One type for both outcomes; the body is parameterized through
+  // the S-19 shape (data.params.decision, approved/denied so both words
+  // localize through staffDecisionName). No amounts or figures: the email
+  // carries only an authenticated link, like statement_ready.
+  statement_snapshot_decided: {
+    title: {
+      en: 'Statement snapshot decision',
+      fr: 'Décision sur l’instantané du relevé',
+      es: 'Decisión sobre la instantánea del estado de cuenta',
+      ht: 'Desizyon sou snapshot releve a',
+      ar: 'قرار بشأن لقطة كشف الحساب',
+    },
+    body: {
+      en: 'Your statement snapshot was {{decision}}. Open your statements to see the decision.',
+      fr: 'Votre instantané de relevé a été {{decision}}. Ouvrez vos relevés pour voir la décision.',
+      es: 'La instantánea de tu estado de cuenta fue {{decision}}. Abre tus estados de cuenta para ver la decisión.',
+      ht: 'Snapshot releve ou a te {{decision}}. Louvri releve ou yo pou wè desizyon an.',
+      ar: 'قرار جديد بشأن لقطة كشف حسابك: {{decision}}. افتح كشوفات حسابك لعرض القرار.',
+    },
+  },
   // Group 14 Slice 5d (716, D-430): a new audit request reaches the
   // bookkeeper/admin queue. The body carries no amounts or figures.
   audit_request_received: {
@@ -793,6 +833,56 @@ const T = {
       es: 'La revisión de auditoría está completa. Abre la solicitud para ver el recibo y el paquete final de evidencia.',
       ht: 'Revizyon odit la fini. Louvri demann lan pou wè resi a ak pake final prèv yo.',
       ar: 'اكتملت مراجعة التدقيق. افتح الطلب لعرض الإيصال وحزمة الأدلة النهائية.',
+    },
+  },
+  // G14-A2 (D-847): mid-flight audit notices. Bodies stay generic; the
+  // request title rides in data, never interpolated into the body.
+  audit_share_granted: {
+    title: {
+      en: 'You were granted audit access',
+      fr: 'Accès d’audit accordé',
+      es: 'Se te otorgó acceso de auditoría',
+      ht: 'Yo ba ou aksè pou odit',
+      ar: 'تم منحك حق الوصول إلى التدقيق',
+    },
+    body: {
+      en: 'You were granted access to review an audit request. Open the request to see the approved evidence.',
+      fr: 'Un accès vous a été accordé pour examiner une demande d’audit. Ouvrez la demande pour voir les preuves approuvées.',
+      es: 'Se te otorgó acceso para revisar una solicitud de auditoría. Abre la solicitud para ver la evidencia aprobada.',
+      ht: 'Yo ba ou aksè pou revize yon demann odit. Louvri demann lan pou wè prèv ki apwouve yo.',
+      ar: 'تم منحك حق الوصول لمراجعة طلب تدقيق. افتح الطلب لعرض الأدلة المعتمدة.',
+    },
+  },
+  audit_message_received: {
+    title: {
+      en: 'New message on your audit request',
+      fr: 'Nouveau message sur votre demande d’audit',
+      es: 'Nuevo mensaje en tu solicitud de auditoría',
+      ht: 'Nouvo mesaj sou demann odit ou',
+      ar: 'رسالة جديدة على طلب التدقيق الخاص بك',
+    },
+    body: {
+      en: 'A new message was posted on an audit request. Open the request to read it.',
+      fr: 'Un nouveau message a été publié sur une demande d’audit. Ouvrez la demande pour le lire.',
+      es: 'Se publicó un nuevo mensaje en una solicitud de auditoría. Abre la solicitud para leerlo.',
+      ht: 'Yo poste yon nouvo mesaj sou yon demann odit. Louvri demann lan pou li li.',
+      ar: 'تم نشر رسالة جديدة على طلب تدقيق. افتح الطلب لقراءتها.',
+    },
+  },
+  audit_receipt_recorded: {
+    title: {
+      en: 'Auditor confirmed receipt',
+      fr: 'Réception confirmée par l’auditeur',
+      es: 'El auditor confirmó la recepción',
+      ht: 'Oditè a konfime li resevwa li',
+      ar: 'أكّد المدقق الاستلام',
+    },
+    body: {
+      en: 'The reviewing auditor confirmed receipt of the approved evidence package. Open the request to see the receipt.',
+      fr: 'L’auditeur chargé de l’examen a confirmé la réception du dossier de preuves approuvées. Ouvrez la demande pour voir le reçu.',
+      es: 'El auditor revisor confirmó la recepción del paquete de evidencia aprobada. Abre la solicitud para ver el recibo.',
+      ht: 'Oditè k ap revize a konfime li resevwa pake prèv ki apwouve yo. Louvri demann lan pou wè resi a.',
+      ar: 'أكّد المدقق المراجع استلام حزمة الأدلة المعتمدة. افتح الطلب لعرض الإيصال.',
     },
   },
   food_order_accepted: {
@@ -2773,6 +2863,75 @@ const T = {
       ar: 'تمت استعادة حسابك. يمكنك تسجيل الدخول مرة أخرى.',
     },
   },
+  // S-H1 (D-844): the same N14 loss in four more types — sent with no
+  // template and no title at any site (notifyUserAccountEvent passes no
+  // title/body), so the notice was lost on the NOT NULL title insert.
+  // The bodies stay static: the reason rides in the notification data,
+  // not in params, exactly like account_banned.
+  account_deletion_scheduled: {
+    title: {
+      en: 'Account deletion scheduled',
+      fr: 'Suppression de compte programmée',
+      es: 'Eliminación de cuenta programada',
+      ht: 'Sipresyon kont ou pwograme',
+      ar: 'تم جدولة حذف الحساب',
+    },
+    body: {
+      en: 'Your account is scheduled for deletion. Contact support if you believe this is a mistake.',
+      fr: 'Votre compte est programmé pour suppression. Contactez le support si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu cuenta está programada para su eliminación. Contacta con soporte si crees que es un error.',
+      ht: 'Yo pwograme kont ou pou sipresyon. Kontakte sipò a si ou panse se yon erè.',
+      ar: 'تمت جدولة حذف حسابك. اتصل بالدعم إذا كنت تعتقد أن هذا خطأ.',
+    },
+  },
+  account_suspended: {
+    title: {
+      en: 'Account suspended',
+      fr: 'Compte suspendu',
+      es: 'Cuenta suspendida',
+      ht: 'Kont ou an sispann',
+      ar: 'تم تعليق الحساب',
+    },
+    body: {
+      en: 'Your account was suspended. Contact support if you believe this is a mistake.',
+      fr: 'Votre compte a été suspendu. Contactez le support si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu cuenta fue suspendida. Contacta con soporte si crees que es un error.',
+      ht: 'Yo sispann kont ou. Kontakte sipò a si ou panse se yon erè.',
+      ar: 'تم تعليق حسابك. اتصل بالدعم إذا كنت تعتقد أن هذا خطأ.',
+    },
+  },
+  account_restricted: {
+    title: {
+      en: 'Account restricted',
+      fr: 'Compte restreint',
+      es: 'Cuenta restringida',
+      ht: 'Kont ou an restrenn',
+      ar: 'تم تقييد الحساب',
+    },
+    body: {
+      en: 'Your account was restricted. Contact support if you believe this is a mistake.',
+      fr: 'Votre compte a été restreint. Contactez le support si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu cuenta fue restringida. Contacta con soporte si crees que es un error.',
+      ht: 'Yo restrenn kont ou. Kontakte sipò a si ou panse se yon erè.',
+      ar: 'تم تقييد حسابك. اتصل بالدعم إذا كنت تعتقد أن هذا خطأ.',
+    },
+  },
+  admin_warning: {
+    title: {
+      en: 'Warning from OxSteed',
+      fr: 'Avertissement d’OxSteed',
+      es: 'Advertencia de OxSteed',
+      ht: 'Avètisman OxSteed',
+      ar: 'تحذير من OxSteed',
+    },
+    body: {
+      en: 'You received an official warning from an administrator. Review the reason in your account.',
+      fr: 'Vous avez reçu un avertissement officiel d’un administrateur. Consultez le motif dans votre compte.',
+      es: 'Recibiste una advertencia oficial de un administrador. Revisa el motivo en tu cuenta.',
+      ht: 'Ou resevwa yon avètisman ofisyèl nan men yon administratè. Gade rezon an nan kont ou.',
+      ar: 'تلقيت تحذيرًا رسميًا من أحد المسؤولين. راجع السبب في حسابك.',
+    },
+  },
 };
 
 const EMAIL_TEMPLATES = {
@@ -3392,6 +3551,15 @@ const EMAIL_TEMPLATES = {
       ht: 'Mande aksè',
       ar: 'طلب الوصول',
     },
+    // G14-B2 (D-849): the suspended notice points at Settings too — a
+    // suspended holder cannot open the dashboard either.
+    invest_reporting_audience_suspended: {
+      en: 'Review Applications',
+      fr: 'Voir les demandes',
+      es: 'Revisar solicitudes',
+      ht: 'Gade demann yo',
+      ar: 'مراجعة الطلبات',
+    },
     // G10-1: consultant payout leg.
     consultant_payout_paid: {
       en: 'View Payouts',
@@ -3544,6 +3712,14 @@ const EMAIL_TEMPLATES = {
       ht: 'Gade releve korije a',
       ar: 'عرض كشف الحساب المصحح',
     },
+    // G14-B12 (D-857): the snapshot-decision email links to the statements center.
+    statement_snapshot_decided: {
+      en: 'View Statements',
+      fr: 'Voir les relevés',
+      es: 'Ver estados de cuenta',
+      ht: 'Gade releve yo',
+      ar: 'عرض كشوفات الحساب',
+    },
     audit_request_received: {
       en: 'View Audit Queue',
       fr: 'Voir la file d’audit',
@@ -3552,6 +3728,28 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض قائمة التدقيق',
     },
     audit_review_completed: {
+      en: 'View Audit Request',
+      fr: 'Voir la demande d’audit',
+      es: 'Ver solicitud de auditoría',
+      ht: 'Gade demann odit la',
+      ar: 'عرض طلب التدقيق',
+    },
+    // G14-A2 (D-847): the mid-flight notices link to the same request.
+    audit_share_granted: {
+      en: 'View Audit Request',
+      fr: 'Voir la demande d’audit',
+      es: 'Ver solicitud de auditoría',
+      ht: 'Gade demann odit la',
+      ar: 'عرض طلب التدقيق',
+    },
+    audit_message_received: {
+      en: 'View Audit Request',
+      fr: 'Voir la demande d’audit',
+      es: 'Ver solicitud de auditoría',
+      ht: 'Gade demann odit la',
+      ar: 'عرض طلب التدقيق',
+    },
+    audit_receipt_recorded: {
       en: 'View Audit Request',
       fr: 'Voir la demande d’audit',
       es: 'Ver solicitud de auditoría',

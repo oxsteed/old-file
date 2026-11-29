@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
 import api from '../../api/axios';
+import { documentVisibilityLabel } from '../../utils/invest';
 
 // Slice 5f, item 726 (D-769): the entity summary for the investor
 // reporting dashboard. One card per entity in the viewer's audience
@@ -56,6 +57,12 @@ function EntityContact({ entityId }) {
               {c.displayName && <span className="text-gray-200">{c.displayName}</span>}
               {c.displayName && ' — '}
               {t(`investorDashboard.entityReporting.contact.${c.kind === 'business_owner' ? 'ownerRole' : 'adminRole'}`)}
+              {/* G14-B11 (D-856): a legacy grant has no granting admin on
+                  record — the server sends the contact with a null name
+                  so the holder sees the fact instead of an omission. */}
+              {!c.displayName && c.kind === 'reporting_admin' && (
+                <span className="text-gray-200"> — {t('investorDashboard.entityReporting.contact.noAdminOnRecord')}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -74,6 +81,9 @@ export default function EntityReportingSection() {
   const [state, setState] = useState({ status: 'loading', data: null });
   const [datasetsState, setDatasetsState] = useState({ status: 'loading', data: null });
   const [documentsState, setDocumentsState] = useState({ status: 'loading', data: null });
+  // G14-B9 (D-850): the library pages by limit; Show more raises the
+  // limit and refetches, and the total renders as "showing X of N".
+  const [documentsLimit, setDocumentsLimit] = useState(50);
   // 739 (D-782): the holder's reporting access history — the audience
   // events (granted/changed/removed/suspended/reinstated) with the
   // snapshot each change carried. The full application history lives in
@@ -104,14 +114,15 @@ export default function EntityReportingSection() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get('/investor/reporting/documents', { signal: controller.signal })
+    setDocumentsState({ status: 'loading', data: null });
+    api.get('/investor/reporting/documents', { params: { limit: documentsLimit }, signal: controller.signal })
       .then(({ data }) => setDocumentsState({ status: 'ready', data }))
       .catch((err) => {
         if (controller.signal.aborted || err?.name === 'CanceledError') return;
         setDocumentsState({ status: 'error', data: null });
       });
     return () => controller.abort();
-  }, []);
+  }, [documentsLimit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -225,13 +236,16 @@ export default function EntityReportingSection() {
         <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.documents.empty')}</p>
       )}
       {documentsState.status === 'ready' && (documentsState.data?.documents ?? []).length > 0 && (
+        <>
         <ul className="space-y-2">
           {(documentsState.data.documents).map((doc) => (
             <li key={`${doc.kind}:${doc.id}`} className="rounded-xl bg-gray-800/50 border border-gray-800 px-3 py-2">
               <Link to={doc.url} className="text-sm text-emerald-300 hover:text-emerald-200">
                 {doc.kind === 'evidence_share'
                   ? doc.title
-                  : t('investorDashboard.entityReporting.documents.exportTitle', {
+                  : doc.kind === 'opportunity_document'
+                    ? doc.title
+                    : t('investorDashboard.entityReporting.documents.exportTitle', {
                       product: t(`investorDashboard.entityReporting.documents.products.${doc.product}`),
                       format: doc.format,
                     })}
@@ -239,8 +253,22 @@ export default function EntityReportingSection() {
               <p className="text-xs text-gray-500 mt-0.5">
                 {doc.kind === 'evidence_share'
                   ? t('investorDashboard.entityReporting.documents.shareExpires', { date: date(doc.expiresAt) })
-                  : t(`investorDashboard.entityReporting.documents.exportStates.${doc.state}`, { date: date(doc.state === 'cancelled' ? (doc.cancelledAt || doc.completedAt || doc.createdAt) : (doc.completedAt || doc.createdAt)) })}
+                  : doc.kind === 'opportunity_document'
+                    // G14-B10 follow-up: the entity · visibility line is
+                    // punctuation around two already-localized values, not
+                    // prose — it lives in JSX, not a locale template (a
+                    // placeholder-only template trips the still-English
+                    // gate in every non-English locale).
+                    ? <>{doc.entityName} · {documentVisibilityLabel(doc.visibility, t)}</>
+                    : t(`investorDashboard.entityReporting.documents.exportStates.${doc.state}`, { date: date(doc.state === 'cancelled' ? (doc.cancelledAt || doc.completedAt || doc.createdAt) : (doc.completedAt || doc.createdAt)) })}
               </p>
+              {/* G14-B3: a confidential opportunity document says so, as
+                  on the opportunity detail page. */}
+              {doc.kind === 'opportunity_document' && doc.confidential && (
+                <p className="text-xs text-amber-300 mt-0.5">
+                  {t('investorDashboard.entityReporting.documents.opportunityConfidential')}
+                </p>
+              )}
               {/* 738 (D-781): an in-flight export with a cancellation
                   request says so; a cancelled job's date above is the
                   cancellation date, not its creation date. */}
@@ -252,6 +280,16 @@ export default function EntityReportingSection() {
             </li>
           ))}
         </ul>
+        {/* G14-B9: the total and the page window, with more on demand. */}
+        {(documentsState.data?.total ?? 0) > (documentsState.data?.documents ?? []).length && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.documents.showing', { shown: (documentsState.data?.documents ?? []).length, total: documentsState.data?.total ?? 0 })}</p>
+            <button type="button" onClick={() => setDocumentsLimit((current) => current + 50)} className="text-xs text-emerald-300 hover:text-emerald-200" data-track="ui.064018e3ca.2">
+              {t('investorDashboard.entityReporting.documents.showMore')}
+            </button>
+          </div>
+        )}
+        </> 
       )}
       {/* ── 739: reporting access history ──────────────────────────── */}
       <h3 className="font-semibold text-sm text-gray-200 mt-5 mb-2">{t('investorDashboard.entityReporting.accessHistory.title')}</h3>

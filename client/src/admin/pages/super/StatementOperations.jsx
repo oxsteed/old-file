@@ -685,9 +685,16 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
   useEffect(() => { load(); }, [load]);
 
   const decide = async (id, verb, reason) => {
-    await adminApi.post(`${BASE}/ops/snapshots/${encodeURIComponent(id)}/${verb}`, { reason });
-    setConfirm(null);
-    load();
+    setError('');
+    try {
+      await adminApi.post(`${BASE}/ops/snapshots/${encodeURIComponent(id)}/${verb}`, { reason });
+      setConfirm(null);
+      load();
+    } catch (err) {
+      // G14-B1 (D-843): a 409 here is the amendment guard refusing a stale
+      // snapshot — surface the server's reason instead of failing silently.
+      setError(err.response?.data?.error || t('statementOps.errorLoad'));
+    }
   };
 
   return (
@@ -732,11 +739,14 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{s.product}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.period?.from} – {s.period?.to}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 text-right">{s.rowCount}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–'}</td>
+                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedByName || (s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–')}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.approval?.decidedAt ? adminDate(s.approval.decidedAt) : '–'}</td>
-                  <td className="px-4 py-3"><StatePill value={s.approval?.status || 'pending'} t={t} /></td>
+                  <td className="px-4 py-3"><StatePill value={s.approval?.status || 'pending'} t={t} />
+                    {s.amendment?.superseded && (<div className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('statementOps.snapshotAmendmentSuperseded')}</div>)}
+                    {!s.amendment?.superseded && s.amendment?.pending && (<div className="mt-1 text-xs text-gray-500">{t('statementOps.snapshotAmendmentPending')}</div>)}
+                  </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    {canDecide && s.approval?.status === 'pending' && (
+                    {canDecide && s.approval?.status === 'pending' && !s.amendment?.pending && !s.amendment?.superseded && (
                       <>
                         <button type="button" onClick={() => setConfirm({ id: s.id, verb: 'approve' })}
                           className="mr-2 inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-green-300 hover:bg-green-600/20">

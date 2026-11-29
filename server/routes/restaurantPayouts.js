@@ -79,6 +79,15 @@ router.get(
   requirePayoutReader,
   walletPayoutCtrl.listPayouts
 );
+// G14-B6: one payout, full row. Registered after /balance and the list:
+// Express matches in order, so 'balance' still reaches the balance route
+// instead of being read as a payout id.
+router.get(
+  '/:restaurantId/wallet-payouts/:payoutId',
+  authenticate,
+  requirePayoutReader,
+  walletPayoutCtrl.getPayout
+);
 
 // Route-local JSON error handler for consistent API responses when this
 // router is mounted without the global server error handler (tests,

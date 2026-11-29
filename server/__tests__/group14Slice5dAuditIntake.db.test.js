@@ -156,6 +156,53 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     return docId;
   }
 
+  // G14-A5 (D-845): settlement + restaurant-scope fixtures.
+  async function seedBusiness(userId) {
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO businesses (user_id, business_name) VALUES ($1, 'Test Business') RETURNING id`,
+      [userId],
+    );
+    return Number(row.id);
+  }
+
+  async function seedSettlementDocument(product, scope) {
+    const docId = crypto.randomUUID();
+    const hash = crypto.createHash('sha256').update('{}').digest('hex');
+    await pool.query(
+      `INSERT INTO settlement_statement_documents
+         (id, product, scope_restaurant_id, scope_business_id, scope_helper_user_id,
+          currency_code, period_from, period_to, generated_at, document, content_hash)
+       VALUES ($1, $2, $3, $4, $5, 'USD', '2026-09-01', '2026-09-30', NOW(), '{}'::jsonb, $6)`,
+      [docId, product, scope.restaurantId ?? null, scope.businessId ?? null, scope.helperId ?? null, hash],
+    );
+    return docId;
+  }
+
+  async function seedRestaurantCreditDocument({ businessOwnerId, walletCustomerId }) {
+    const businessId = await seedBusiness(businessOwnerId);
+    const { rows: [rest] } = await pool.query(
+      `INSERT INTO food_restaurants (business_id, owner_user_id, display_name)
+       VALUES ($1, $2, 'Test Restaurant') RETURNING id`,
+      [businessId, businessOwnerId],
+    );
+    const restaurantId = Number(rest.id);
+    const { rows: [acct] } = await pool.query(
+      `INSERT INTO food_customer_wallet_accounts (restaurant_id, customer_id)
+       VALUES ($1, $2) RETURNING id`,
+      [restaurantId, walletCustomerId],
+    );
+    const accountId = Number(acct.id);
+    const docId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO credit_statement_documents
+         (id, customer_id, product, account_id, currency_code, period_from, period_to,
+          generated_at, document, content_hash)
+       VALUES ($1, $2, 'restaurant', $3, 'USD', '2026-09-01', '2026-09-30', NOW(), '{}'::jsonb, $4)`,
+      [docId, walletCustomerId, accountId, 'a'.repeat(64)],
+    );
+    return docId;
+  }
+
   async function createRequest(user = owner, overrides = {}) {
     const res = await postAs(user, '/api/audit-requests', createInput(overrides)).expect(201);
     return res.body.request;
@@ -278,12 +325,90 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     const secondDoc = await seedDocument(owner.id);
     const second = await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: secondDoc }).expect(201);
     await postAs(owner, `/api/audit-requests/${created.id}/evidence/${second.body.evidence.id}/reject`).expect(200);
+    // G14-A2 (D-847): the grant notifies the auditor after the commit.
+    const grantsBefore = await countNotifications(auditor.id, 'audit_share_granted');
     const granted = await postAs(owner, `/api/audit-requests/${created.id}/shares`, { auditorUserId: auditor.id }).expect(201);
     expect(granted.body.share.active).toBe(true);
+    expect(await countNotifications(auditor.id, 'audit_share_granted')).toBe(grantsBefore + 1);
+    const { rows: [grantNote] } = await pool.query(
+      `SELECT title FROM notifications WHERE user_id = $1 AND type = 'audit_share_granted' ORDER BY created_at DESC LIMIT 1`,
+      [auditor.id],
+    );
+    expect(grantNote.title).toBe('You were granted audit access');
     const auditorView = await getAs(auditor, `/api/audit-requests/${created.id}/evidence`).expect(200);
     expect(auditorView.body.evidence.map((item) => item.documentId)).toEqual([documentId]);
     const ownerView = await getAs(owner, `/api/audit-requests/${created.id}/evidence`).expect(200);
     expect(ownerView.body.evidence).toHaveLength(2);
+  });
+
+  // G14-A5 (D-845): evidence is any statement the requester can read in
+  // the archive — settlement documents, and restaurant credit under
+  // archive scope — not just a credit document they own.
+  test('G14-A5: settlement documents and restaurant credit under archive scope can be proposed; strangers cannot', async () => {
+    const businessId = await seedBusiness(owner.id);
+    const businessDoc = await seedSettlementDocument('business', { businessId });
+    const helperDoc = await seedSettlementDocument('helper_earnings', { helperId: owner.id });
+    // The wallet customer is the auditor, not the stranger: the stranger
+    // holds no standing on any of these three documents.
+    const restaurantDoc = await seedRestaurantCreditDocument({ businessOwnerId: owner.id, walletCustomerId: auditor.id });
+    const created = await createRequest();
+    // The requester owns the business, is the helper, and holds
+    // restaurant archive scope as business owner — all three propose,
+    // even the restaurant credit document, whose customer is someone else.
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: businessDoc }).expect(201);
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: helperDoc }).expect(201);
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: restaurantDoc }).expect(201);
+    // On a stranger's request the same documents are 404: no standing.
+    const foreign = await createRequest(stranger);
+    await postAs(stranger, `/api/audit-requests/${foreign.id}/evidence`, { documentId: businessDoc }).expect(404);
+    await postAs(stranger, `/api/audit-requests/${foreign.id}/evidence`, { documentId: helperDoc }).expect(404);
+    await postAs(stranger, `/api/audit-requests/${foreign.id}/evidence`, { documentId: restaurantDoc }).expect(404);
+    // Non-restaurant credit is still owner-only.
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: strangerDocumentId }).expect(404);
+    // An unknown id is 404, same as the archive.
+    await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: crypto.randomUUID() }).expect(404);
+  });
+
+  // G14-A1 (D-848): the auditor picker resolves by name/email; the
+  // requester is never a candidate; strangers cannot search at all.
+  test('G14-A1: auditor candidates resolve by email and name, exclude the requester, and refuse strangers', async () => {
+    const created = await createRequest();
+    const byEmail = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=${encodeURIComponent(auditor.id.slice(0, 8))}`).expect(200);
+    expect(byEmail.body.candidates.map((c) => c.id)).toEqual([auditor.id]);
+    expect(byEmail.body.candidates[0].name).toBe('Test Fixture');
+    expect(byEmail.body.candidates[0].email).toMatch(/@example\.invalid$/);
+    expect(byEmail.body.candidates[0]).not.toHaveProperty('role');
+    // A fresh user with a name unique to this run: earlier runs seeded
+    // users with the same 'Test Fixture' names into this disposable DB
+    // and the suite never deletes them, so a shared-name search would
+    // also match them (and the LIMIT 8 could cut this run's auditor).
+    const uniqueLast = `Unique${runId}`;
+    const uniqueId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+       VALUES ($1, $2, 'x', 'Zed', $3, 'customer', TRUE, TRUE)`,
+      [uniqueId, `t5d-unique-${runId}@example.invalid`, uniqueLast],
+    );
+    const byName = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=${encodeURIComponent(uniqueLast)}`).expect(200);
+    expect(byName.body.candidates.map((c) => c.id)).toEqual([uniqueId]);
+    expect(byName.body.candidates[0].name).toBe(`Zed ${uniqueLast}`);
+    // The requester is never a candidate, even by exact email prefix.
+    const byOwnerEmail = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=${encodeURIComponent(owner.id.slice(0, 8))}`).expect(200);
+    expect(byOwnerEmail.body.candidates).toEqual([]);
+    // Short queries return nothing, never a list.
+    const short = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=Te`).expect(200);
+    expect(short.body.candidates).toEqual([]);
+    const none = await getAs(owner, `/api/audit-requests/${created.id}/auditor-candidates?q=zzz-no-such-user`).expect(200);
+    expect(none.body.candidates).toEqual([]);
+    // A stranger cannot search: 404, same as the request detail.
+    await getAs(stranger, `/api/audit-requests/${created.id}/auditor-candidates?q=Fixture`).expect(404);
+    // The shares list names the auditor once granted.
+    const granted = await postAs(owner, `/api/audit-requests/${created.id}/shares`, { auditorUserId: auditor.id }).expect(201);
+    expect(granted.body.share.auditorName).toBe('Test Fixture');
+    expect(granted.body.share.auditorEmail).toMatch(/@example\.invalid$/);
+    const shares = await getAs(owner, `/api/audit-requests/${created.id}/shares`).expect(200);
+    expect(shares.body.shares[0].auditorName).toBe('Test Fixture');
+    expect(shares.body.shares[0].auditorEmail).toMatch(/@example\.invalid$/);
   });
 
   // 718: time-limited evidence share.
@@ -335,6 +460,53 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     await getAs(auditor, `/api/audit-requests/${created.id}/evidence/${documentId}/link`).expect(404);
   });
 
+  // G14-B14 (D-859): an accepted invitation mints the share for the
+  // invitation's FULL window from acceptance — not the invitation's
+  // remaining lifetime. An accountant accepting on day 6 of a 7-day
+  // invitation used to get 1 day of auditor access with no warning.
+  test('718: accepting a 6-day-old invitation mints a full 7-day share from acceptance', async () => {
+    const created = await createRequest();
+    const accountantEmail = `t5d-acct-${runId}@example.invalid`;
+    const accountantId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+       VALUES ($1, $2, 'x', 'Test', 'Accountant', 'customer', TRUE, TRUE)`,
+      [accountantId, accountantEmail],
+    );
+    const accountant = { id: accountantId, role: 'customer' };
+    const invited = await postAs(owner, `/api/audit-requests/${created.id}/invitations`, { email: accountantEmail }).expect(201);
+    const invitationId = invited.body.invitation.id;
+    expect(invitationId).toBeTruthy();
+    // The code rides the mocked invitation email (the server never returns it).
+    const { sendEmail } = require('../utils/email');
+    const lastCall = sendEmail.mock.calls[sendEmail.mock.calls.length - 1];
+    const codeMatch = String(lastCall[0].text || '').match(/one-time code: (\d{8})/);
+    expect(codeMatch).toBeTruthy();
+    // Age the invitation 6 days: 1 day of its 7-day window remains.
+    await pool.query(
+      `UPDATE audit_request_invitations
+          SET created_at = NOW() - interval '6 days', expires_at = NOW() + interval '1 day'
+        WHERE id = $1`,
+      [invitationId],
+    );
+    const accepted = await postAs(accountant, '/api/audit-requests/invitations/accept', {
+      email: accountantEmail, code: codeMatch[1],
+    }).expect(200);
+    expect(accepted.body.share).toBeTruthy();
+    const shareExpires = new Date(accepted.body.share.expiresAt).getTime();
+    // The full 7-day window from acceptance — not the 1 day remaining.
+    expect(shareExpires).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
+    expect(shareExpires).toBeLessThan(Date.now() + 7 * 24 * 60 * 60 * 1000 + 10 * 60 * 1000);
+    // The invitation expiry itself is untouched: it still bounds when
+    // the code could be accepted (about a day left).
+    const { rows: [invitation] } = await pool.query(
+      'SELECT expires_at FROM audit_request_invitations WHERE id = $1', [invitationId],
+    );
+    const inviteExpires = new Date(invitation.expires_at).getTime();
+    expect(inviteExpires).toBeGreaterThan(Date.now());
+    expect(inviteExpires).toBeLessThan(Date.now() + 25 * 60 * 60 * 1000);
+  });
+
   // 719: reviewer follow-up.
   test('719: follow-up thread on the request, idempotent, stranger sees nothing', async () => {
     const created = await createRequest();
@@ -348,17 +520,25 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     await postAs(auditor, `/api/audit-requests/${created.id}/messages`, { message: 'x'.repeat(5001), idempotencyKey: crypto.randomUUID() }).expect(400);
     await postAs(auditor, `/api/audit-requests/${created.id}/messages`, { message: 'hello' }).expect(400);
     const key = crypto.randomUUID();
+    // G14-A2 (D-847): the fresh message notifies the other participant
+    // (the requester), never the author.
+    const ownerMsgsBefore = await countNotifications(owner.id, 'audit_message_received');
+    const auditorMsgsBefore = await countNotifications(auditor.id, 'audit_message_received');
     const first = await postAs(auditor, `/api/audit-requests/${created.id}/messages`, {
       message: 'Please confirm the September close is final.',
       idempotencyKey: key,
     }).expect(201);
     expect(first.body.message.authorRole).toBe('customer');
+    expect(await countNotifications(owner.id, 'audit_message_received')).toBe(ownerMsgsBefore + 1);
+    expect(await countNotifications(auditor.id, 'audit_message_received')).toBe(auditorMsgsBefore);
     const replayed = await postAs(auditor, `/api/audit-requests/${created.id}/messages`, {
       message: 'Please confirm the September close is final.',
       idempotencyKey: key,
     }).expect(200);
     expect(replayed.body.replayed).toBe(true);
     expect(replayed.body.message.id).toBe(first.body.message.id);
+    // A replay is not a new message: nobody is notified again.
+    expect(await countNotifications(owner.id, 'audit_message_received')).toBe(ownerMsgsBefore + 1);
     await postAs(auditor, `/api/audit-requests/${created.id}/messages`, {
       message: 'A different message.',
       idempotencyKey: key,
@@ -367,6 +547,8 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
       message: 'Confirmed — the September close is final.',
       idempotencyKey: crypto.randomUUID(),
     }).expect(201);
+    // G14-A2 (D-847): the owner's reply notifies the auditor.
+    expect(await countNotifications(auditor.id, 'audit_message_received')).toBe(auditorMsgsBefore + 1);
     const thread = await getAs(admin, `/api/audit-requests/${created.id}/messages`).expect(200);
     expect(thread.body.messages).toHaveLength(2);
     expect(thread.body.messages[0].message).toMatch(/September close is final/);
@@ -386,10 +568,18 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     await postAs(owner, `/api/audit-requests/${created.id}/receipts`, {}).expect(403);
     await postAs(admin, `/api/audit-requests/${created.id}/receipts`, {}).expect(403);
     await postAs(stranger, `/api/audit-requests/${created.id}/receipts`, {}).expect(404);
+    // G14-A2 (D-847): the receipt notifies the requester after the commit.
+    const receiptsBefore = await countNotifications(owner.id, 'audit_receipt_recorded');
     const receipt = await postAs(auditor, `/api/audit-requests/${created.id}/receipts`, { note: 'Package received.' }).expect(201);
     expect(receipt.body.receipt.receivedBy).toBe(auditor.id);
     expect(receipt.body.receipt.createdAt).toBeTruthy();
     expect(receipt.body.receipt.note).toBe('Package received.');
+    expect(await countNotifications(owner.id, 'audit_receipt_recorded')).toBe(receiptsBefore + 1);
+    const { rows: [receiptNote] } = await pool.query(
+      `SELECT title FROM notifications WHERE user_id = $1 AND type = 'audit_receipt_recorded' ORDER BY created_at DESC LIMIT 1`,
+      [owner.id],
+    );
+    expect(receiptNote.title).toBe('Auditor confirmed receipt');
     expect(receipt.body.receipt.package).toEqual(expect.arrayContaining([documentId, secondDoc]));
     expect(receipt.body.receipt.package).toHaveLength(2);
     const listed = await getAs(owner, `/api/audit-requests/${created.id}/receipts`).expect(200);

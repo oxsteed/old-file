@@ -11288,6 +11288,11 @@
     "invoiceLinkPaymentSubmit": "Link payment",
     "invoiceLinkPaymentSuccess": "Payment linked.",
     "invoiceLinkPaymentFailed": "Could not link the payment.",
+    "invoiceUnlinkPayment": "Unlink",
+    "colActions": "Actions",
+    "confirmUnlinkPayment": "Unlink this payment from invoice {{num}}?",
+    "invoiceUnlinkPaymentSuccess": "Payment unlinked.",
+    "invoiceUnlinkPaymentFailed": "Could not unlink the payment.",
     "invoiceLinkPaymentInvalid": "Enter a payment reference and an amount greater than zero."
   },
   "plans": {
@@ -27186,7 +27191,7 @@
       },
       "documents": {
         "title": "Reporting documents",
-        "help": "The reporting documents you can open: your active evidence shares and your export jobs.",
+        "help": "The reporting documents you can open: your active evidence shares, your export jobs, and the opportunity documents your audience covers.",
         "loading": "Loading documents…",
         "loadError": "Could not load the reporting documents.",
         "empty": "No reporting documents yet.",
@@ -27207,7 +27212,10 @@
           "failed": "Failed {{date}}",
           "cancelled": "Cancelled {{date}}"
         },
-        "cancelRequested": "Cancellation requested {{date}}"
+        "cancelRequested": "Cancellation requested {{date}}",
+        "opportunityConfidential": "Confidential",
+        "showing": "Showing {{shown}} of {{total}} documents",
+        "showMore": "Show more"
       },
       "accessHistory": {
         "title": "Reporting access history",
@@ -27233,6 +27241,7 @@
         "loadError": "Could not load the reporting contact.",
         "ownerRole": "Entity owner — questions about the entity and its raises",
         "adminRole": "Reporting access — questions about your audience and datasets",
+    "noAdminOnRecord": "No reporting admin on record",
         "openMessages": "Open messages"
       }
     }
@@ -43872,6 +43881,8 @@
     "confirmSnapshotApproveBody": "Approval records your decision in the audit log. The frozen numbers stay untouched.",
     "confirmSnapshotRejectTitle": "Reject this snapshot?",
     "confirmSnapshotRejectBody": "Rejection records your decision in the audit log. The snapshot stays frozen; wrong numbers are fixed through the amendment flow.",
+    "snapshotAmendmentPending": "Amendment pending",
+    "snapshotAmendmentSuperseded": "Superseded by amendment",
     "colRun": "Run",
     "colProduct": "Product",
     "colPeriod": "Period",

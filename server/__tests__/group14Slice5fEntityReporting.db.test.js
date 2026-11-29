@@ -59,6 +59,9 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
   let bizC;
   let bizD;
   let bizE;
+  let oppA1;
+  let oppB1;
+  let oppC1;
 
   const tokenFor = (user) => require('../middleware/auth').generateTokens(user).accessToken;
   const authAs = (user, req) => req.set('Authorization', `Bearer ${tokenFor(user)}`);
@@ -209,8 +212,13 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
     // A failed run leaves its fixtures behind (beforeAll has no
     // transaction); clear every prior slice-5f fixture business and its
     // dependent rows so the platform-wide counts are this run's alone.
-    // FK order: positions -> commitments -> applications -> agreement
-    // versions -> opportunities -> businesses.
+    // FK order: documents -> positions -> commitments -> applications
+    // -> agreement versions -> opportunities -> businesses.
+    // (investment_documents is ON DELETE RESTRICT: it must go first, or
+    // the opportunity delete fails on the next run.)
+    await pool.query(`DELETE FROM investment_documents WHERE opportunity_id IN (
+      SELECT o.id FROM investment_opportunities o JOIN businesses b ON b.id = o.business_id
+      WHERE b.business_name LIKE 'Biz _ %')`);
     await pool.query(`DELETE FROM investment_positions WHERE opportunity_id IN (
       SELECT o.id FROM investment_opportunities o JOIN businesses b ON b.id = o.business_id
       WHERE b.business_name LIKE 'Biz _ %')`);
@@ -239,10 +247,10 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
     bizD = await makeBusiness(holder.id, `Biz D ${runId}`, 'llc');
     bizE = await makeBusiness(holder.id, `Biz E ${runId}`, 'llc');
 
-    const oppA1 = await makeOpportunity(bizA, holder.id, 'published');
+    oppA1 = await makeOpportunity(bizA, holder.id, 'published');
     const oppA2 = await makeOpportunity(bizA, holder.id, 'draft');
-    const oppB1 = await makeOpportunity(bizB, holder.id, 'published');
-    const oppC1 = await makeOpportunity(bizC, holder.id, 'published');
+    oppB1 = await makeOpportunity(bizB, holder.id, 'published');
+    oppC1 = await makeOpportunity(bizC, holder.id, 'published');
     await makeOpportunity(bizD, holder.id, 'cancelled');
     // bizE has no opportunities at all.
 
@@ -351,6 +359,32 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
     expect(mine.length).toBe(3);
   });
 
+  // G14-B13 (D-858): the admin list paginates with limit/offset and
+  // reports the total, instead of a silent LIMIT 50.
+  test('726: the admin entity list paginates with limit/offset and reports the total', async () => {
+    const full = await getAs(admin, '/api/investor/reporting/entities').expect(200);
+    expect(full.body.total).toBe(full.body.entities.length);
+    expect(full.body.limit).toBe(50);
+    expect(full.body.offset).toBe(0);
+    const page1 = await getAs(admin, '/api/investor/reporting/entities?limit=2&offset=0').expect(200);
+    expect(page1.body.entities).toHaveLength(2);
+    expect(page1.body.total).toBe(full.body.total);
+    expect(page1.body.limit).toBe(2);
+    expect(page1.body.offset).toBe(0);
+    const page2 = await getAs(admin, '/api/investor/reporting/entities?limit=2&offset=2').expect(200);
+    expect(page2.body.total).toBe(full.body.total);
+    expect(page2.body.offset).toBe(2);
+    expect(page2.body.entities.map((e) => e.entityId)).toEqual(
+      full.body.entities.slice(2, 4).map((e) => e.entityId),
+    );
+    expect(page2.body.entities[0].entityId).not.toBe(page1.body.entities[0].entityId);
+    // limit clamps to 100; offset is a floor at 0.
+    const clamped = await getAs(admin, '/api/investor/reporting/entities?limit=500&offset=-5').expect(200);
+    expect(clamped.body.limit).toBe(100);
+    expect(clamped.body.offset).toBe(0);
+    expect(clamped.body.total).toBe(full.body.total);
+  });
+
   test('726: a user without the grant is refused', async () => {
     await getAs(stranger, '/api/investor/reporting/entities').expect(403);
   });
@@ -380,7 +414,7 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
   test('727: the holder sees the granted flags for exactly the audience datasets', async () => {
     const res = await getAs(holder, '/api/investor/reporting/datasets').expect(200);
     expect(res.body.datasets.map((d) => d.id)).toEqual(
-      ['overview', 'revenue', 'franchise', 'supply_demand', 'evidence', 'exports'],
+      ['overview', 'revenue', 'franchise', 'supply_demand', 'evidence'],
     );
     const byId = Object.fromEntries(res.body.datasets.map((d) => [d.id, d]));
     expect(byId.overview.granted).toBe(true);
@@ -388,11 +422,12 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
     expect(byId.revenue.granted).toBe(false);
     expect(byId.supply_demand.granted).toBe(false);
     expect(byId.evidence.granted).toBe(false);
-    expect(byId.exports.granted).toBe(false);
     expect(byId.overview.apiRoute).toBe('/investor/kpis');
     expect(byId.evidence.apiRoute).toBe('/investor/evidence/:metric');
-    // exports is grantable but has no serving route yet: reported, not invented.
-    expect(byId.exports.apiRoute).toBeNull();
+    // G14-B10 (D-854): `exports` was grantable with no serving route, so
+    // the dashboard showed it "granted" with a "no route" line. It is no
+    // longer grantable and no longer listed at all.
+    expect(byId.exports).toBeUndefined();
   });
 
   test('727: an audience with all grants everything, and an admin sees everything', async () => {
@@ -440,6 +475,16 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
     return rows;
   }
 
+  // G14-B3 (D-850): per-opportunity reporting documents.
+  async function makeInvestmentDocument(opportunityId, { title, visibility = 'public', confidential = false } = {}) {
+    const { rows } = await pool.query(
+      `INSERT INTO investment_documents (opportunity_id, uploaded_by, title, storage_ref, visibility, confidential)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [opportunityId, holder.id, title, `test://${crypto.randomUUID()}`, visibility, confidential],
+    );
+    return rows[0].id;
+  }
+
   test('728: the holder sees exactly their own active shares and export jobs', async () => {
     const res = await getAs(holder, '/api/investor/reporting/documents').expect(200);
     const docs = res.body.documents;
@@ -466,6 +511,100 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
   test('728: an admin sees only their own documents, never the platform', async () => {
     const res = await getAs(admin, '/api/investor/reporting/documents').expect(200);
     expect(res.body.documents).toEqual([]);
+  });
+
+  // G14-B3 + G14-B9 (D-850): the library gains the opportunity
+  // documents (audience entities + the document's own visibility) and
+  // real pagination (limit/offset + total).
+  test('G14-B3: the holder sees opportunity documents on audience entities under the visibility rule, never off-audience docs', async () => {
+    const publicA = await makeInvestmentDocument(oppA1, { title: `Public A ${runId}`, visibility: 'public' });
+    const committedA = await makeInvestmentDocument(oppA1, { title: `Committed A ${runId}`, visibility: 'committed', confidential: true });
+    const applicantsA = await makeInvestmentDocument(oppA1, { title: `Applicants A ${runId}`, visibility: 'applicants' });
+    const reviewersA = await makeInvestmentDocument(oppA1, { title: `Reviewers A ${runId}`, visibility: 'reviewers' });
+    const publicC = await makeInvestmentDocument(oppC1, { title: `Public C ${runId}`, visibility: 'public' });
+    const publicB = await makeInvestmentDocument(oppB1, { title: `Public B ${runId}`, visibility: 'public' });
+
+    // The fixture holder owns the businesses, so the entity-
+    // representative branch shows them the reviewers doc too; bizC is
+    // outside the audience, so its public doc stays hidden even though
+    // the holder holds a position there.
+    const res = await getAs(holder, '/api/investor/reporting/documents').expect(200);
+    const oppDocs = res.body.documents.filter((d) => d.kind === 'opportunity_document');
+    const titles = oppDocs.map((d) => d.title);
+    expect(titles).toContain(`Public A ${runId}`);
+    expect(titles).toContain(`Committed A ${runId}`);
+    expect(titles).toContain(`Applicants A ${runId}`);
+    expect(titles).toContain(`Reviewers A ${runId}`);
+    expect(titles).toContain(`Public B ${runId}`);
+    expect(titles).not.toContain(`Public C ${runId}`);
+    const committed = oppDocs.find((d) => d.title === `Committed A ${runId}`);
+    expect(committed.opportunityId).toBe(String(oppA1));
+    expect(committed.entityId).toBe(bizA);
+    expect(committed.entityName).toBe(`Biz A ${runId}`);
+    expect(committed.visibility).toBe('committed');
+    expect(committed.confidential).toBe(true);
+    expect(committed.url).toBe(`/invest/opportunities/${oppA1}`);
+    expect(publicA).toBeTruthy();
+    expect(publicB).toBeTruthy();
+    expect(publicC).toBeTruthy();
+    expect(reviewersA).toBeTruthy();
+
+    // A second holder with audience [bizA] who is NOT the business
+    // owner: public, committed (reserved commitment), and applicants
+    // (approved application) are visible; reviewers-only is not, and
+    // neither is anything on bizB (outside their audience).
+    const holder2 = await makeUser('customer');
+    await grantReporting(holder2.id, { entityIds: [bizA] });
+    const { rows: [version] } = await pool.query(
+      `SELECT id FROM investment_agreement_versions WHERE opportunity_id = $1 ORDER BY version_number ASC LIMIT 1`,
+      [oppA1],
+    );
+    const app2 = await makeApplication(holder2.id, oppA1, 'approved');
+    await makeCommitment(holder2.id, oppA1, app2, version.id, 'reserved');
+    const res2 = await getAs(holder2, '/api/investor/reporting/documents').expect(200);
+    const titles2 = res2.body.documents.filter((d) => d.kind === 'opportunity_document').map((d) => d.title);
+    expect(titles2).toContain(`Public A ${runId}`);
+    expect(titles2).toContain(`Committed A ${runId}`);
+    expect(titles2).toContain(`Applicants A ${runId}`);
+    expect(titles2).not.toContain(`Reviewers A ${runId}`);
+    expect(titles2).not.toContain(`Public B ${runId}`);
+    expect(titles2).not.toContain(`Public C ${runId}`);
+
+    // An admin sees all of them: platform-wide plus the admin branch
+    // of the visibility rule.
+    const adminRes = await getAs(admin, '/api/investor/reporting/documents').expect(200);
+    const adminOpp = adminRes.body.documents.filter((d) => d.kind === 'opportunity_document');
+    expect(adminOpp.map((d) => d.title)).toEqual(expect.arrayContaining([
+      `Public A ${runId}`, `Committed A ${runId}`, `Applicants A ${runId}`,
+      `Reviewers A ${runId}`, `Public C ${runId}`, `Public B ${runId}`,
+    ]));
+  });
+
+  test('G14-B9: the library paginates with limit/offset and reports the total', async () => {
+    const all = await getAs(holder, '/api/investor/reporting/documents?limit=100').expect(200);
+    expect(all.body.total).toBe(all.body.documents.length);
+    expect(all.body.limit).toBe(100);
+    expect(all.body.offset).toBe(0);
+    // 1 share + 2 exports + the 5 opportunity docs the holder can see
+    // (the fixture holder owns the businesses, so the reviewers doc is
+    // visible to them through the representative branch).
+    expect(all.body.total).toBe(8);
+    const page1 = await getAs(holder, '/api/investor/reporting/documents?limit=2&offset=0').expect(200);
+    expect(page1.body.documents).toHaveLength(2);
+    expect(page1.body.total).toBe(8);
+    const page2 = await getAs(holder, '/api/investor/reporting/documents?limit=2&offset=2').expect(200);
+    expect(page2.body.documents).toHaveLength(2);
+    expect(page2.body.total).toBe(8);
+    const page3 = await getAs(holder, '/api/investor/reporting/documents?limit=2&offset=4').expect(200);
+    expect(page3.body.documents).toHaveLength(2);
+    const page4 = await getAs(holder, '/api/investor/reporting/documents?limit=2&offset=6').expect(200);
+    expect(page4.body.documents).toHaveLength(2);
+    // The pages tile the full list, most recent first, with no overlap.
+    const seen = [...page1.body.documents, ...page2.body.documents, ...page3.body.documents, ...page4.body.documents];
+    expect(seen.map((d) => `${d.kind}:${d.id}`).sort()).toEqual(all.body.documents.map((d) => `${d.kind}:${d.id}`).sort());
+    for (let i = 1; i < seen.length; i++) {
+      expect(new Date(seen[i - 1].createdAt).getTime()).toBeGreaterThanOrEqual(new Date(seen[i].createdAt).getTime());
+    }
   });
 
   test('728: a user without the grant is refused', async () => {
@@ -542,6 +681,21 @@ describeDb('Group 14 Slice 5f: view entity reporting (726-730)', () => {
 
   test('730: the holder 404s for an entity outside the audience, even with a position in it', async () => {
     await getAs(holder, `/api/investor/reporting/entities/${bizC}/contact`).expect(404);
+  });
+
+  // G14-B11 (D-856): a legacy/backfilled grant has no granting admin on
+  // record. The contact is still listed — with a null name, so the client
+  // renders the explicit "no reporting admin on record" line instead of
+  // omitting the contact. grantReporting leaves granted_by NULL by
+  // default, which is exactly the legacy shape.
+  test('730: a holder whose grant has no granting admin sees the reporting-admin contact with a null name', async () => {
+    const holderLegacy = await makeUser('customer');
+    await grantReporting(holderLegacy.id, { entityIds: [bizA] });
+    const res = await getAs(holderLegacy, `/api/investor/reporting/entities/${bizA}/contact`).expect(200);
+    expect(res.body.contacts).toEqual([
+      { kind: 'business_owner', displayName: 'Olivia Owner' },
+      { kind: 'reporting_admin', displayName: null },
+    ]);
   });
 
   test('730: an admin sees the owner contact only, and 404s for a dead-only entity', async () => {

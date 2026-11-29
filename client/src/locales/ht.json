@@ -11589,6 +11589,11 @@
     "invoiceLinkPaymentSubmit": "Lye peman an",
     "invoiceLinkPaymentSuccess": "Peman an lye.",
     "invoiceLinkPaymentFailed": "Peman an pa t kapab lye.",
+    "invoiceUnlinkPayment": "Delye",
+    "colActions": "Aksyon",
+    "confirmUnlinkPayment": "Delye peman sa a nan fakti {{num}}?",
+    "invoiceUnlinkPaymentSuccess": "Peman an delye.",
+    "invoiceUnlinkPaymentFailed": "Pa t ka delye peman an.",
     "invoiceLinkPaymentInvalid": "Antre yon referans peman ak yon montan ki pi gran pase zewo."
   },
   "plans": {
@@ -27186,7 +27191,7 @@
       },
       "documents": {
         "title": "Dokiman rapò yo",
-        "help": "Dokiman rapò ou ka louvri yo: pataj prèv aktif ou yo ak travay ekspò ou yo.",
+        "help": "Dokiman rapò ou ka louvri yo: pataj prèv aktif ou yo, travay ekspòtasyon ou yo, ak dokiman opòtinite odyans ou kouvri yo.",
         "loading": "Ap chaje dokiman yo…",
         "loadError": "Yo pa t kapab chaje dokiman rapò yo.",
         "empty": "Pa gen dokiman rapò pou kounye a.",
@@ -27207,7 +27212,10 @@
           "failed": "Echwe {{date}}",
           "cancelled": "Anile {{date}}"
         },
-        "cancelRequested": "Yo mande anile {{date}}"
+        "cancelRequested": "Yo mande anile {{date}}",
+        "opportunityConfidential": "Konfidansyèl",
+        "showing": "Y ap montre {{shown}} sou {{total}} dokiman",
+        "showMore": "Montre plis"
       },
       "accessHistory": {
         "title": "Istorik aksè rapò",
@@ -27233,6 +27241,7 @@
         "loadError": "Yo pa t kapab chaje kontak la.",
         "ownerRole": "Pwopriyetè antite a — kesyon sou antite a ak lev li yo",
         "adminRole": "Aksè rapò — kesyon sou odyans ou ak dataset ou yo",
+    "noAdminOnRecord": "Pa gen administratè rapò ki anrejistre",
         "openMessages": "Louvri mesaj yo"
       }
     }
@@ -43872,6 +43881,8 @@
     "confirmSnapshotApproveBody": "Apwobasyon an anrejistre desizyon ou nan jounal odit la. Chif ki friz yo rete jan yo te ye a.",
     "confirmSnapshotRejectTitle": "Rejte snapshot sa a?",
     "confirmSnapshotRejectBody": "Rejè a anrejistre desizyon ou nan jounal odit la. Snapshot la rete friz; chif ki pa bon yo korije nan pwosesis amandman an.",
+    "snapshotAmendmentPending": "Amandman an atant",
+    "snapshotAmendmentSuperseded": "Ranplase pa yon amandman",
     "colRun": "Sik",
     "colProduct": "Pwodwi",
     "colPeriod": "Peryòd",

@@ -49,6 +49,7 @@ const statementAmendmentService = require('../services/statementAmendmentService
 const statementSnapshotService = require('../services/statementSnapshotService');
 const { logAdminAction } = require('../services/auditService');
 const { logSecurityEvent, extractRequestDetails } = require('../services/auditLoggerService');
+const { sendNotification } = require('../services/notificationService');
 const storage = require('../utils/storage');
 const issuancePolicy = require('../services/statementIssuancePolicy');
 
@@ -875,7 +876,7 @@ router.post('/ops/amendments/:id/retry-publish', requireAdmin, requirePermission
 // money-approval rule does not apply (no money moves, no maker). A second
 // decision on a decided snapshot is 409; rejection needs a reason.
 // ───────────────────────────────────────────────────────────────────────────
-function shapeSnapshotRow(row) {
+function shapeSnapshotRow(row, amendment, namesById) {
   return {
     id: row.id,
     issuanceKey: row.issuance_key,
@@ -890,7 +891,13 @@ function shapeSnapshotRow(row) {
     rowCount: Number(row.row_count),
     closingMinor: row.closing_minor,
     createdAt: new Date(row.created_at).toISOString(),
-    approval: statementSnapshotService.shapeApproval(row),
+    approval: statementSnapshotService.shapeApproval(row, amendment, namesById),
+    // G14-B1 (D-843): the admin deciding sees the same amendment context the
+    // decide endpoint enforces, so a stale snapshot is never a surprise 409.
+    amendment: {
+      pending: amendment ? amendment.hasLiveProposal === true : false,
+      superseded: amendment ? amendment.superseded === true : false,
+    },
   };
 }
 
@@ -907,8 +914,15 @@ router.get('/ops/snapshots', requireAdmin, requirePermission('view_financials'),
       [status, limit, offset]);
     const { rows: [count] } = await pool.query(
       'SELECT COUNT(*)::int AS total FROM statement_snapshots WHERE approval_status = $1', [status]);
+    // G14-B1 (D-843): one batched amendment lookup for the page, so every
+    // row carries the context the decide endpoint enforces.
+    const amendmentByKey = await statementSnapshotService.amendmentStateForIssuanceKeys(
+      pool, rows.map((row) => row.issuance_key));
+    // G14-B5 (D-851): one batched name lookup for every decider on the page.
+    const namesById = await statementSnapshotService.displayNamesForUserIds(
+      pool, rows.map((row) => row.decided_by));
     res.json({
-      items: rows.map(shapeSnapshotRow),
+      items: rows.map((row) => shapeSnapshotRow(row, amendmentByKey.get(row.issuance_key), namesById)),
       total: count.total,
       meta: asOfMeta({
         coordination: 'Approval records that a human reviewed the frozen numbers. It never gates issuance, renditions, exports, or verification; a rejected snapshot is a flag for the amendment flow, not an edit of frozen evidence.',
@@ -919,15 +933,74 @@ router.get('/ops/snapshots', requireAdmin, requirePermission('view_financials'),
   }
 });
 
+// G14-B12 (D-857): a snapshot decision notifies the snapshot's account
+// owner — after the decision commits, warn-logged + deduped medium
+// incident on failure, never thrown (the audit-notice failure contract:
+// a notice can never fire for a change that did not land, and a notice
+// failure can never roll back the decision). The owner resolves from the
+// snapshot's credit account; when the account does not resolve, no notice
+// is sent — never a guessed recipient. Rejected maps to `denied` so the
+// body localizes through the existing staffDecisionName table.
+async function recordSnapshotDecidedNoticeIncident({ snapshotId, userId, error }) {
+  try {
+    await require('../services/incidentStore').recordIncident({
+      type: 'statement_snapshot_decided_notice_failed',
+      severity: 'medium',
+      message: `Statement snapshot decision notice failed for snapshot ${snapshotId}`,
+      dedupeKey: `statement-snapshot-notify:${snapshotId}`,
+      details: { snapshotId: String(snapshotId), userId: userId ? String(userId) : null, error },
+    });
+  } catch (incidentError) {
+    logger.warn('statement snapshot decision notice incident failed', { snapshotId: String(snapshotId), error: incidentError.message });
+  }
+}
+
+async function notifySnapshotDecided({ snapshot, decision }) {
+  let ownerId = null;
+  try {
+    const { rows: [account] } = await pool.query(
+      'SELECT customer_id FROM oxsteed_credit_accounts WHERE id = $1',
+      [snapshot.account_id],
+    );
+    ownerId = account && account.customer_id;
+    if (!ownerId) {
+      logger.warn('statement snapshot decision notice skipped: account owner unresolvable', { snapshotId: snapshot.id });
+      return null;
+    }
+    const result = await sendNotification({
+      userId: String(ownerId),
+      type: 'statement_snapshot_decided',
+      data: {
+        decision,
+        issuanceKey: snapshot.issuance_key,
+        snapshotId: snapshot.id,
+        params: { decision: decision === 'approved' ? 'approved' : 'denied' },
+        path: '/statements',
+      },
+      action_url: '/statements',
+      idempotencyKey: `statement-snapshot-decided:${snapshot.id}`,
+    });
+    if (result && result.success !== true) {
+      logger.warn('statement snapshot decision notice failed', { userId: String(ownerId), snapshotId: snapshot.id, error: result.error || 'send_failed' });
+      await recordSnapshotDecidedNoticeIncident({ snapshotId: snapshot.id, userId: ownerId, error: result.error || 'send_failed' });
+    }
+    return result;
+  } catch (err) {
+    logger.warn('statement snapshot decision notice failed', { snapshotId: snapshot.id, error: err.message });
+    await recordSnapshotDecidedNoticeIncident({ snapshotId: snapshot.id, userId: ownerId, error: err.message });
+    return null;
+  }
+}
+
 async function decideSnapshot(req, res, next, decision) {
   try {
-    const snapshotId = checkUuid(req.params.id, 'snapshot id');
-    const decisionReason = req.body && typeof req.body.reason === 'string' ? req.body.reason.slice(0, 2000) : null;
+    const snapshotId = checkUuid(req.params.id, 'snapshot id');    const decisionReason = req.body && typeof req.body.reason === 'string' ? req.body.reason.slice(0, 2000) : null;
     if (decision === 'rejected' && !decisionReason) {
       fail('statement_admin_reason_required', 'A reason is required to reject a snapshot', 400);
     }
     const client = await pool.connect();
     let snapshot;
+    let amendmentState = null;
     try {
       await client.query('BEGIN');
       const { rows: [current] } = await client.query(
@@ -935,6 +1008,25 @@ async function decideSnapshot(req, res, next, decision) {
       if (!current) fail('statement_snapshot_not_found', 'Statement snapshot not found', 404);
       if (current.approval_status !== 'pending') {
         fail('statement_snapshot_not_pending', `Snapshot is already ${current.approval_status}`, 409);
+      }
+      // G14-B1 (D-843): an attestation must never land on numbers that are
+      // about to change or already superseded. A live proposal means the
+      // correction is in flight; a published version means the frozen
+      // numbers are no longer the statement's numbers. Both refuse with
+      // 409 before any write, so no audit row is recorded for the refusal.
+      // Rejection refuses too: a rejected superseded snapshot is a flag for
+      // an amendment flow that already ran.
+      const amendmentByKey = await statementSnapshotService.amendmentStateForIssuanceKeys(
+        client, [current.issuance_key]);
+      const amendment = amendmentByKey.get(current.issuance_key);
+      amendmentState = amendment || null;
+      if (amendment && amendment.hasLiveProposal) {
+        fail('statement_snapshot_amendment_pending',
+          'An amendment proposal for this statement is still in flight; wait for it to complete before deciding', 409);
+      }
+      if (amendment && amendment.superseded) {
+        fail('statement_snapshot_superseded',
+          'A published amendment version supersedes this snapshot; the frozen numbers are no longer the statement’s numbers', 409);
       }
       const { rows: [updated] } = await client.query(
         `UPDATE statement_snapshots
@@ -970,7 +1062,12 @@ async function decideSnapshot(req, res, next, decision) {
       details: { outcome: 'success', correlationId: snapshot.issuance_key },
       ipAddress, userAgent, status: 'success',
     });
-    res.json({ snapshot: shapeSnapshotRow(snapshot) });
+    // G14-B12 (D-857): the decision committed above; the owner hears
+    // about it now. Never throws — see notifySnapshotDecided.
+    await notifySnapshotDecided({ snapshot, decision });
+    // G14-B5 (D-851): the decide response names its decider too.
+    const namesById = await statementSnapshotService.displayNamesForUserIds(pool, [snapshot.decided_by]);
+    res.json({ snapshot: shapeSnapshotRow(snapshot, amendmentState, namesById) });
   } catch (error) {
     next(error);
   }

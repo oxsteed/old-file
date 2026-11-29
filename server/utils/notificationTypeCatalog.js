@@ -351,6 +351,10 @@ const NOTIFICATION_TYPES = [
   // 737 (D-780): removal is its own type (the holder can no longer open
   // the dashboard, so the notice points at Settings to re-apply).
   { type: 'invest_reporting_audience_removed', group: 'credit' },
+  // G14-B2 (D-849): suspension is its own type for the same reason —
+  // a suspended holder fails the gate and cannot open the dashboard,
+  // so the notice points at Settings instead of at a page that 403s.
+  { type: 'invest_reporting_audience_suspended', group: 'credit' },
   { type: 'credit_card_frozen', group: 'credit' },
   { type: 'credit_card_revoked', group: 'credit' },
   // Credit redesign (D-800): the owner is told on every reveal and card action.
@@ -384,6 +388,12 @@ const NOTIFICATION_TYPES = [
   // Group 14 Slice 5i (745, D-788): the review is complete — the
   // requester and the auditors holding an active grant are told.
   { type: 'audit_review_completed', group: 'credit' },
+  // G14-A2 (D-847): the audit workflow notifies mid-flight — a grant
+  // reaches the auditor, a message reaches the other participants, a
+  // receipt reaches the requester.
+  { type: 'audit_share_granted', group: 'credit' },
+  { type: 'audit_message_received', group: 'credit' },
+  { type: 'audit_receipt_recorded', group: 'credit' },
   // G1-B6 (D-673): a customer files a product return request; the
   // helper who sold the order and the operations admins are notified.
   { type: 'marketplace_return_requested', group: 'support' },
@@ -391,6 +401,8 @@ const NOTIFICATION_TYPES = [
   // operations admins are notified.
   { type: 'supplier_order_escalated', group: 'support' },
   { type: 'statement_ready', group: 'credit' },
+  // G14-B12 (D-857): a snapshot decision notifies the snapshot's account owner.
+  { type: 'statement_snapshot_decided', group: 'credit' },
   { type: 'customer360_attention', group: 'support' },
   { type: 'dispute_opened', group: 'support' },
   { type: 'dispute_opened_against', group: 'support' },

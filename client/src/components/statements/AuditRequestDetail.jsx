@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // Group 14 Slice 5d (716-720): the request detail shared by the requester
@@ -32,7 +32,13 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [documentId, setDocumentId] = useState('');
-  const [auditorId, setAuditorId] = useState('');
+  // G14-A1 (D-848): the grant form is a picker, not a pasted UUID. The
+  // selected candidate carries the id; the query is only the search.
+  const [auditorQuery, setAuditorQuery] = useState('');
+  const [auditorCandidates, setAuditorCandidates] = useState([]);
+  const [auditorSelected, setAuditorSelected] = useState(null);
+  const [auditorSearching, setAuditorSearching] = useState(false);
+  const auditorSequence = useRef(0);
   const [grantTtl, setGrantTtl] = useState('604800');
   const [message, setMessage] = useState('');
   const [receiptNote, setReceiptNote] = useState('');
@@ -137,12 +143,40 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
     setLinks((current) => ({ ...current, [docId]: res.data }));
   }, 'linkReady');
   const grantShare = () => run(async () => {
+    if (!auditorSelected) return;
     await apiClient.post(`/audit-requests/${requestId}/shares`, {
-      auditorUserId: auditorId.trim(),
+      auditorUserId: auditorSelected.id,
       expiresInSeconds: Number(grantTtl),
     });
-    setAuditorId('');
+    setAuditorSelected(null);
+    setAuditorQuery('');
+    setAuditorCandidates([]);
   }, 'shareGranted');
+
+  // G14-A1 (D-848): debounced candidate search; the server returns
+  // nothing under 3 characters, so short queries clear the list without
+  // a call. A stale response (an earlier keystroke landing late) is
+  // dropped by the sequence guard.
+  useEffect(() => {
+    if (auditorSelected || auditorQuery.trim().length < 3) {
+      setAuditorCandidates([]);
+      setAuditorSearching(false);
+      return;
+    }
+    const request = ++auditorSequence.current;
+    setAuditorSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiClient.get(`/audit-requests/${requestId}/auditor-candidates`, { params: { q: auditorQuery.trim() } });
+        if (request === auditorSequence.current) setAuditorCandidates(res.data?.candidates || []);
+      } catch {
+        if (request === auditorSequence.current) setAuditorCandidates([]);
+      } finally {
+        if (request === auditorSequence.current) setAuditorSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [auditorQuery, auditorSelected, apiClient, requestId]);
   const revokeShare = (shareId) => run(async () => {
     await apiClient.post(`/audit-requests/${requestId}/shares/${shareId}/revoke`);
   }, 'shareRevokedNotice');
@@ -277,7 +311,7 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
       {!shares.length && <p className="mt-3 text-sm text-gray-500">{text('noShares')}</p>}
       <ul className="mt-3 space-y-2">
         {shares.map((share) => <li key={share.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
-          <span className="font-mono text-xs break-all">{share.auditorUserId}</span>
+          <span>{share.auditorName ? <><bdi>{share.auditorName}</bdi>{share.auditorEmail && <> · <bdi>{share.auditorEmail}</bdi></>}</> : <span className="font-mono text-xs break-all">{share.auditorUserId}</span>}</span>
           <span className="flex items-center gap-2 text-xs text-gray-500">
             <span>{share.active ? text('shareActive') : share.revokedAt ? text('shareRevoked') : text('shareExpired')} · {text('expiresLabel')} {formatDate(share.expiresAt)}</span>
             {share.active && <button type="button" disabled={busy} onClick={() => revokeShare(share.id)} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('revoke')}</button>}
@@ -285,10 +319,14 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
         </li>)}
       </ul>
       <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); grantShare(); }}>
-        <label className="grow text-xs font-semibold text-gray-700 dark:text-gray-300">{text('auditorIdLabel')}
-          <input value={auditorId} onChange={(event) => setAuditorId(event.target.value)} required
-            placeholder="00000000-0000-0000-0000-000000000000"
-            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
+        <label className="grow text-xs font-semibold text-gray-700 dark:text-gray-300">{text('auditorSearchLabel')}
+          {auditorSelected ? <span className="mt-1 flex w-full items-center justify-between rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900">
+            <span><bdi>{auditorSelected.name}</bdi> · <bdi>{auditorSelected.email}</bdi></span>
+            <button type="button" onClick={() => { setAuditorSelected(null); setAuditorQuery(''); }} className="ml-2 rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold dark:border-gray-700" aria-label={text('auditorClearSelection')}>×</button>
+          </span> : <input value={auditorQuery} onChange={(event) => setAuditorQuery(event.target.value)} required
+            placeholder={text('auditorSearchPlaceholder')}
+            autoComplete="off"
+            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />}
         </label>
         <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">{text('expiresLabel')}
           <select value={grantTtl} onChange={(event) => setGrantTtl(event.target.value)}
@@ -299,8 +337,18 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             <option value="2592000">{text('expires30Days')}</option>
           </select>
         </label>
-        <button type="submit" disabled={busy || !auditorId.trim()} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('grant')}</button>
+        <button type="submit" disabled={busy || !auditorSelected} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('grant')}</button>
+        <p className="w-full text-xs text-gray-500">{auditorSearching ? text('auditorSearching') : auditorQuery.trim().length >= 3 && !auditorCandidates.length ? text('auditorNoResults') : text('auditorSearchHint')}</p>
+        {!auditorSelected && auditorCandidates.length > 0 && <ul className="w-full space-y-1" role="listbox" aria-label={text('auditorSearchLabel')}>
+          {auditorCandidates.map((candidate) => <li key={candidate.id}>
+            <button type="button" role="option" aria-selected="false" onClick={() => { setAuditorSelected(candidate); setAuditorCandidates([]); }}
+              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900">
+              <bdi>{candidate.name}</bdi> · <bdi>{candidate.email}</bdi>
+            </button>
+          </li>)}
+        </ul>}
       </form>
+      <p className="mt-2 text-xs text-gray-500">{text('auditorInviteHint')}</p>
       <h3 id="audit-invitations-heading" className="mt-6 text-sm font-bold text-gray-900 dark:text-white">{text('invitationsTitle')}</h3>
       <p className="mt-1 text-xs text-gray-500">{text('invitationsDescription')}</p>
       {!invitations.length && <p className="mt-3 text-sm text-gray-500">{text('noInvitations')}</p>}

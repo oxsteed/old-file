@@ -11288,6 +11288,11 @@
     "invoiceLinkPaymentSubmit": "Rapprocher le paiement",
     "invoiceLinkPaymentSuccess": "Paiement rapproché.",
     "invoiceLinkPaymentFailed": "Impossible de rapprocher le paiement.",
+    "invoiceUnlinkPayment": "Dissocier",
+    "colActions": "Actions",
+    "confirmUnlinkPayment": "Dissocier ce paiement de la facture {{num}} ?",
+    "invoiceUnlinkPaymentSuccess": "Paiement dissocié.",
+    "invoiceUnlinkPaymentFailed": "Impossible de dissocier le paiement.",
     "invoiceLinkPaymentInvalid": "Saisissez une référence de paiement et un montant supérieur à zéro."
   },
   "plans": {
@@ -27186,7 +27191,7 @@
       },
       "documents": {
         "title": "Documents de rapports",
-        "help": "Les documents de rapports que vous pouvez ouvrir : vos partages de preuves actifs et vos exportations.",
+        "help": "Les documents de reporting que vous pouvez ouvrir : vos partages de preuves actifs, vos tâches d’exportation et les documents d’opportunité couverts par votre audience.",
         "loading": "Chargement des documents…",
         "loadError": "Impossible de charger les documents de rapports.",
         "empty": "Aucun document de rapport pour le moment.",
@@ -27207,7 +27212,10 @@
           "failed": "Échoué {{date}}",
           "cancelled": "Annulé {{date}}"
         },
-        "cancelRequested": "Annulation demandée {{date}}"
+        "cancelRequested": "Annulation demandée {{date}}",
+        "opportunityConfidential": "Confidentiel",
+        "showing": "Affichage de {{shown}} documents sur {{total}}",
+        "showMore": "Afficher plus"
       },
       "accessHistory": {
         "title": "Historique d’accès aux rapports",
@@ -27233,6 +27241,7 @@
         "loadError": "Impossible de charger le contact.",
         "ownerRole": "Propriétaire de l’entité — questions sur l’entité et ses levées",
         "adminRole": "Accès aux rapports — questions sur votre audience et vos jeux de données",
+    "noAdminOnRecord": "Aucun administrateur de rapports enregistré",
         "openMessages": "Ouvrir les messages"
       }
     }
@@ -43872,6 +43881,8 @@
     "confirmSnapshotApproveBody": "L'approbation enregistre votre décision dans le journal d'audit. Les chiffres figés restent inchangés.",
     "confirmSnapshotRejectTitle": "Rejeter cet instantané ?",
     "confirmSnapshotRejectBody": "Le rejet enregistre votre décision dans le journal d'audit. L'instantané reste figé ; les chiffres erronés sont corrigés via le flux d'amendements.",
+    "snapshotAmendmentPending": "Modification en attente",
+    "snapshotAmendmentSuperseded": "Remplacée par une modification",
     "colRun": "Cycle",
     "colProduct": "Produit",
     "colPeriod": "Periode",

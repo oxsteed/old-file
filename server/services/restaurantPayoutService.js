@@ -41,6 +41,7 @@ const MIN_PAYOUT_CENTS = (() => {
 
 const MAX_TRANSFER_ATTEMPTS = 12;
 const TRANSFER_LEASE_SECONDS = 300;
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 function processorEnabled() {
   return process.env.PAYOUT_PROCESSOR_ENABLED === 'true' && !!stripe;
@@ -325,6 +326,22 @@ async function listPayouts(client, { restaurantId, userId, status, limit = 50, o
     ),
   ]);
   return { payouts: rows, total: countRows[0]?.total || 0, limit: boundedLimit, offset: boundedOffset };
+}
+
+async function getPayout(client, { restaurantId, userId, payoutId }) {
+  // G14-B6: the owner panel had no way to see one payout. Same standing
+  // as the list (owner or active manager via resolvePayoutActor); a
+  // stranger and a payout from another restaurant are the same 404.
+  await resolvePayoutActor(client, userId, restaurantId);
+  if (!UUID_RE.test(String(payoutId || ''))) {
+    throw new AppError('Payout not found', 404, 'payout_not_found');
+  }
+  const { rows } = await client.query(
+    `SELECT * FROM restaurant_payouts WHERE id = $1 AND restaurant_id = $2`,
+    [String(payoutId).toLowerCase(), restaurantId],
+  );
+  if (!rows[0]) throw new AppError('Payout not found', 404, 'payout_not_found');
+  return rows[0];
 }
 
 async function approvePayout({ payoutId, adminUserId, reviewNote }) {
@@ -1092,6 +1109,7 @@ module.exports = {
   requestPayout,
   confirmDraftPayout,
   listPayouts,
+  getPayout,
   approvePayout,
   processNextTransfer,
   applyTransferWebhookEvent,

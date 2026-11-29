@@ -52,6 +52,11 @@ export const linkInvoicePayment = (id, invId, payload) =>
   api.post(`/businesses/${id}/invoices/${invId}/link-payment`, payload).then(r => r.data?.payment);
 export const getInvoicePayments = (id, invId) =>
   api.get(`/businesses/${id}/invoices/${invId}/payments`).then(r => r.data);
+// G14-A4 (D-853): unlink a wrong payment link. Finance-write-gated and
+// audit-logged server-side; unlinking never changes amount_paid, status,
+// or paid_at — only the link row is deleted.
+export const unlinkInvoicePayment = (id, invId, linkId) =>
+  api.delete(`/businesses/${id}/invoices/${invId}/payments/${linkId}`).then(r => r.data?.payment);
 
 // ── Tax estimates ─────────────────────────────────────────────────────────────
 export const getTax          = (id)            => api.get(`/businesses/${id}/tax`).then(r => r.data);

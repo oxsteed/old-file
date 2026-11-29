@@ -68,6 +68,17 @@ const SNAPSHOT_B = 'd1d1d1d1-0000-4000-8000-000000000a02';
 const SNAPSHOT_C = 'd1d1d1d1-0000-4000-8000-000000000a03';
 const SNAPSHOT_D = 'd1d1d1d1-0000-4000-8000-000000000a04';
 const DOCUMENT_D = 'd2d2d2d2-0000-4000-8000-000000000a04';
+// G14-B1 (D-843): snapshots E/F back the amendment-guard tests. E carries a
+// live proposal; F carries a published version. DOCUMENT_F is the issued
+// original the version references.
+const SNAPSHOT_E = 'd1d1d1d1-0000-4000-8000-000000000a05';
+const SNAPSHOT_F = 'd1d1d1d1-0000-4000-8000-000000000a06';
+const DOCUMENT_F = 'd2d2d2d2-0000-4000-8000-000000000a06';
+const PROPOSAL_E = 'e3e3e3e3-0000-4000-8000-000000000a05';
+const PROPOSAL_F = 'e3e3e3e3-0000-4000-8000-000000000a06';
+const VERSION_F = 'f4f4f4f4-0000-4000-8000-000000000a06';
+const PROPOSAL_D = 'e3e3e3e3-0000-4000-8000-000000000a04';
+const VERSION_D = 'f4f4f4f4-0000-4000-8000-000000000a04';
 const HASH_64 = crypto.createHash('sha256').update('snapshot-750-fixture').digest('hex');
 // verifyDocument requires document.contentHash === content_hash ===
 // hashDocument(document): build the fixture body the same way the service
@@ -159,6 +170,11 @@ ddescribe('statement snapshot approval on the disposable database', () => {
     // immutable, so a wrong-hash row can never be repaired in place).
     snapD = await seedSnapshot(SNAPSHOT_D,
       `stmt:v1:oxsteed:4246:USD:2026-11-01:2026-11-30:${CUSTOMER_A}`, 4246, '2026-11-01', '2026-11-30');
+    // G14-B1 (D-843): snapshots E/F back the amendment-guard tests.
+    const snapE = await seedSnapshot(SNAPSHOT_E,
+      `stmt:v1:oxsteed:4247:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`, 4247);
+    const snapF = await seedSnapshot(SNAPSHOT_F,
+      `stmt:v1:oxsteed:4248:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`, 4248);
     // Reset any decision a previous run of this suite recorded, so reruns
     // are idempotent. The approval columns are plain data (no immutability
     // trigger), unlike issued documents. created_at is refreshed too: the
@@ -170,7 +186,32 @@ ddescribe('statement snapshot approval on the disposable database', () => {
           SET approval_status = 'pending', decided_by = NULL, decided_at = NULL,
               decision_reason = NULL, created_at = NOW()
         WHERE id = ANY($1)`,
-      [[snapA.id, snapB.id, snapC.id, snapD.id]]);
+      [[snapA.id, snapB.id, snapC.id, snapD.id, snapE.id, snapF.id]]);
+    // The G14-B1 tests seed amendment proposals/versions with
+    // ON CONFLICT DO NOTHING, so a previous run's published version for
+    // D would still supersede it here and (g)'s approve would 409.
+    // Reset the amendment rows for the suite's issuance keys too. The
+    // versions table is immutable by trigger, so the cleanup disables
+    // that one trigger, deletes, and re-enables it — test-only DDL on
+    // the disposable DB; the trigger is never left disabled.
+    await pool.query(`ALTER TABLE statement_amendment_versions DISABLE TRIGGER statement_amendment_versions_immutable`);
+    try {
+      await pool.query(
+        `DELETE FROM statement_amendment_versions
+          WHERE proposal_id IN (
+            SELECT id FROM statement_amendment_proposals
+            WHERE issuance_key = ANY($1))`,
+        [[`stmt:v1:oxsteed:4246:USD:2026-11-01:2026-11-30:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4247:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4248:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`]]);
+      await pool.query(
+        `DELETE FROM statement_amendment_proposals WHERE issuance_key = ANY($1)`,
+        [[`stmt:v1:oxsteed:4246:USD:2026-11-01:2026-11-30:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4247:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`,
+          `stmt:v1:oxsteed:4248:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`]]);
+    } finally {
+      await pool.query(`ALTER TABLE statement_amendment_versions ENABLE TRIGGER statement_amendment_versions_immutable`);
+    }
 
     // The issued original behind snapshot D, so the archive list/detail can
     // surface its approval state.
@@ -183,6 +224,17 @@ ddescribe('statement snapshot approval on the disposable database', () => {
        ON CONFLICT (customer_id, product, account_id, currency_code, period_from, period_to)
        DO NOTHING`,
       [DOCUMENT_D, CUSTOMER_A, DOC_JSON, DOC_HASH]);
+    // G14-B1 (D-843): the issued original behind snapshot F, so a published
+    // version can reference it.
+    await pool.query(
+      `INSERT INTO credit_statement_documents
+         (id, customer_id, product, account_id, currency_code, period_from, period_to,
+          generated_at, document, content_hash)
+       VALUES ($1, $2, 'oxsteed', 4248, 'USD', '2026-10-01', '2026-10-31',
+               NOW(), $3::jsonb, $4)
+       ON CONFLICT (customer_id, product, account_id, currency_code, period_from, period_to)
+       DO NOTHING`,
+      [DOCUMENT_F, CUSTOMER_A, DOC_JSON, DOC_HASH]);
   }, 60000);
 
   afterAll(async () => {
@@ -328,5 +380,205 @@ ddescribe('statement snapshot approval on the disposable database', () => {
       .set('Authorization', bearer(CUSTOMER_A, 'customer'))
       .expect(200);
     expect(detail.body.document.snapshotApproval.status).toBe('approved');
+  });
+
+  test('(h) G14-B1: approve with a live amendment proposal is 409, no audit row', async () => {
+    await pool.query(
+      `INSERT INTO statement_amendment_proposals
+         (id, issuance_key, product, account_id, currency_code, period_from, period_to,
+          document_id, reason, status, proposed_by, proposed_at)
+       VALUES ($1, $2, 'oxsteed', 4247, 'USD', '2026-10-01', '2026-10-31',
+               NULL, 'fixture correction in flight', 'proposed', $3, NOW())
+       ON CONFLICT (id) DO NOTHING`,
+      [PROPOSAL_E, `stmt:v1:oxsteed:4247:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`, ADMIN_APPROVER]);
+    const res = await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${SNAPSHOT_E}/approve`)
+      .set('Authorization', bearer(ADMIN_APPROVER))
+      .send({})
+      .expect(409);
+    expect(res.body.code).toBe('statement_snapshot_amendment_pending');
+    const { rows } = await pool.query(
+      'SELECT approval_status FROM statement_snapshots WHERE id = $1', [SNAPSHOT_E]);
+    expect(rows[0].approval_status).toBe('pending');
+    const { rows: audit } = await pool.query(
+      "SELECT action FROM admin_audit_log WHERE action LIKE 'statement.snapshot.%' AND target_id = $1",
+      [SNAPSHOT_E]);
+    expect(audit).toHaveLength(0);
+    // The admin list carries the pending-amendment context for the row.
+    const list = await request(buildApp())
+      .get('/api/admin/statements/ops/snapshots?status=pending&limit=200')
+      .set('Authorization', bearer(ADMIN_VIEWER))
+      .expect(200);
+    const row = (list.body.items || []).find((item) => item.id === SNAPSHOT_E);
+    expect(row).toBeTruthy();
+    expect(row.amendment.pending).toBe(true);
+    expect(row.amendment.superseded).toBe(false);
+    expect(row.approval.amendmentPending).toBe(true);
+  });
+
+  test('(i) G14-B1: approve after a published amendment version is 409', async () => {
+    await pool.query(
+      `INSERT INTO statement_amendment_proposals
+         (id, issuance_key, product, account_id, currency_code, period_from, period_to,
+          document_id, reason, status, proposed_by, proposed_at, decided_by, decided_at)
+       VALUES ($1, $2, 'oxsteed', 4248, 'USD', '2026-10-01', '2026-10-31',
+               $3, 'fixture correction published', 'approved', $4, NOW(), $5, NOW())
+       ON CONFLICT (id) DO NOTHING`,
+      [PROPOSAL_F, `stmt:v1:oxsteed:4248:USD:2026-10-01:2026-10-31:${CUSTOMER_A}`,
+        DOCUMENT_F, ADMIN_APPROVER, ADMIN_APPROVER_2]);
+    await pool.query(
+      `INSERT INTO statement_amendment_versions
+         (id, original_document_id, proposal_id, revision_number, amendment_type, presentation,
+          document, content_hash, prior_version_closing_minor, revised_closing_minor,
+          continuity_status, created_at)
+       VALUES ($1, $2, $3, 1, 'clerical', 'restated', '{}'::jsonb, $4, 5600, 5500, 'continuous', NOW())
+       ON CONFLICT (id) DO NOTHING`,
+      [VERSION_F, DOCUMENT_F, PROPOSAL_F, HASH_64]);
+    const res = await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${SNAPSHOT_F}/approve`)
+      .set('Authorization', bearer(ADMIN_APPROVER))
+      .send({})
+      .expect(409);
+    expect(res.body.code).toBe('statement_snapshot_superseded');
+    const { rows } = await pool.query(
+      'SELECT approval_status FROM statement_snapshots WHERE id = $1', [SNAPSHOT_F]);
+    expect(rows[0].approval_status).toBe('pending');
+    const { rows: audit } = await pool.query(
+      "SELECT action FROM admin_audit_log WHERE action LIKE 'statement.snapshot.%' AND target_id = $1",
+      [SNAPSHOT_F]);
+    expect(audit).toHaveLength(0);
+  });
+
+  test('(j) G14-B1: an approved snapshot superseded after approval surfaces as superseded', async () => {
+    // Snapshot D was approved in (g); publish a version for its issuance
+    // afterwards. The archive pill payload and the admin list must both say
+    // the attestation no longer covers the current numbers.
+    await pool.query(
+      `INSERT INTO statement_amendment_proposals
+         (id, issuance_key, product, account_id, currency_code, period_from, period_to,
+          document_id, reason, status, proposed_by, proposed_at, decided_by, decided_at)
+       VALUES ($1, $2, 'oxsteed', 4246, 'USD', '2026-11-01', '2026-11-30',
+               $3, 'fixture correction published after approval', 'approved', $4, NOW(), $5, NOW())
+       ON CONFLICT (id) DO NOTHING`,
+      [PROPOSAL_D, `stmt:v1:oxsteed:4246:USD:2026-11-01:2026-11-30:${CUSTOMER_A}`,
+        DOCUMENT_D, ADMIN_APPROVER, ADMIN_APPROVER_2]);
+    await pool.query(
+      `INSERT INTO statement_amendment_versions
+         (id, original_document_id, proposal_id, revision_number, amendment_type, presentation,
+          document, content_hash, prior_version_closing_minor, revised_closing_minor,
+          continuity_status, created_at)
+       VALUES ($1, $2, $3, 1, 'clerical', 'restated', '{}'::jsonb, $4, 5600, 5500, 'continuous', NOW())
+       ON CONFLICT (id) DO NOTHING`,
+      [VERSION_D, DOCUMENT_D, PROPOSAL_D, HASH_64]);
+    const list = await request(buildApp())
+      .get('/api/statement-archive/archive?product=oxsteed&accountId=4246')
+      .set('Authorization', bearer(CUSTOMER_A, 'customer'))
+      .expect(200);
+    const item = (list.body.items || []).find((entry) => entry.id === DOCUMENT_D);
+    expect(item).toBeTruthy();
+    expect(item.snapshotApproval.status).toBe('approved');
+    expect(item.snapshotApproval.superseded).toBe(true);
+    const adminList = await request(buildApp())
+      .get('/api/admin/statements/ops/snapshots?status=approved&limit=200')
+      .set('Authorization', bearer(ADMIN_VIEWER))
+      .expect(200);
+    const row = (adminList.body.items || []).find((entry) => entry.id === SNAPSHOT_D);
+    expect(row).toBeTruthy();
+    expect(row.amendment.superseded).toBe(true);
+    expect(row.approval.superseded).toBe(true);
+  });
+
+  test('(k) G14-B5: the decider reads as a name, not a bare UUID, in the decide response, the admin list, and the archive', async () => {
+    // Snapshot C is still pending: approve it as the second approver.
+    const decided = await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${SNAPSHOT_C}/approve`)
+      .set('Authorization', bearer(ADMIN_APPROVER_2))
+      .send({})
+      .expect(200);
+    expect(decided.body.snapshot.approval.status).toBe('approved');
+    expect(decided.body.snapshot.approval.decidedBy).toBe(ADMIN_APPROVER_2);
+    expect(decided.body.snapshot.approval.decidedByName).toBe('Stmt Fixture');
+    // The admin list names the decider of the snapshot approved in (b).
+    const adminList = await request(buildApp())
+      .get('/api/admin/statements/ops/snapshots?status=approved&limit=200')
+      .set('Authorization', bearer(ADMIN_VIEWER))
+      .expect(200);
+    const approvedA = (adminList.body.items || []).find((item) => item.id === SNAPSHOT_A);
+    expect(approvedA).toBeTruthy();
+    expect(approvedA.approval.decidedBy).toBe(ADMIN_APPROVER);
+    expect(approvedA.approval.decidedByName).toBe('Stmt Fixture');
+    // The archive item approved in (g) names its decider too.
+    const list = await request(buildApp())
+      .get('/api/statement-archive/archive?product=oxsteed&accountId=4246')
+      .set('Authorization', bearer(CUSTOMER_A, 'customer'))
+      .expect(200);
+    const item = (list.body.items || []).find((entry) => entry.id === DOCUMENT_D);
+    expect(item).toBeTruthy();
+    expect(item.snapshotApproval.decidedBy).toBe(ADMIN_APPROVER);
+    expect(item.snapshotApproval.decidedByName).toBe('Stmt Fixture');
+  });
+
+  test('(l) G14-B12: a snapshot decision notifies the snapshot\'s account owner, approved and rejected', async () => {
+    // A real account owner: a fresh user with a customer_wallet account,
+    // so the decision resolves the owner from snapshot.account_id.
+    const ownerId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
+       VALUES ($1, $2, 'synthetic-unusable-hash', 'Snap', 'Owner', 'customer', TRUE, TRUE, TRUE)`,
+      [ownerId, `${ownerId}@example.invalid`],
+    );
+    const { rows: [account] } = await pool.query(
+      `INSERT INTO oxsteed_credit_accounts (account_type, customer_id, currency_code)
+       VALUES ('customer_wallet', $1, 'USD') RETURNING id`,
+      [ownerId],
+    );
+    const accountId = Number(account.id);
+    const snapApproved = await seedSnapshot(crypto.randomUUID(),
+      `stmt:v1:oxsteed:${accountId}:USD:2026-10-01:2026-10-31:${ownerId}`, accountId);
+    const snapRejected = await seedSnapshot(crypto.randomUUID(),
+      `stmt:v1:oxsteed:${accountId}:USD:2026-11-01:2026-11-30:${ownerId}`, accountId, '2026-11-01', '2026-11-30');
+
+    await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${snapApproved.id}/approve`)
+      .set('Authorization', bearer(ADMIN_APPROVER))
+      .send({})
+      .expect(200);
+    const { rows: [approvedNote] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'statement_snapshot_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [ownerId],
+    );
+    expect(approvedNote).toBeTruthy();
+    expect(approvedNote.title).toBeTruthy();
+    expect(approvedNote.body).toMatch(/approved/);
+    expect(approvedNote.data.decision).toBe('approved');
+    expect(approvedNote.data.params.decision).toBe('approved');
+    expect(approvedNote.data.issuanceKey).toBe(snapApproved.issuance_key);
+
+    await request(buildApp())
+      .post(`/api/admin/statements/ops/snapshots/${snapRejected.id}/reject`)
+      .set('Authorization', bearer(ADMIN_APPROVER))
+      .send({ reason: 'numbers do not reconcile' })
+      .expect(200);
+    const { rows: [rejectedNote] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'statement_snapshot_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [ownerId],
+    );
+    expect(rejectedNote).toBeTruthy();
+    expect(rejectedNote.body).toMatch(/declined/);
+    expect(rejectedNote.data.decision).toBe('rejected');
+    expect(rejectedNote.data.params.decision).toBe('denied');
+
+    // The fixture customer owns no resolvable account, so the decisions
+    // on the suite's other snapshots notify nobody.
+    const { rows: [strangerCount] } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM notifications
+        WHERE user_id = $1 AND type = 'statement_snapshot_decided'`,
+      [CUSTOMER_A],
+    );
+    expect(strangerCount.n).toBe(0);
   });
 });

@@ -11288,6 +11288,11 @@
     "invoiceLinkPaymentSubmit": "ربط الدفع",
     "invoiceLinkPaymentSuccess": "تم ربط الدفع.",
     "invoiceLinkPaymentFailed": "تعذّر ربط الدفع.",
+    "invoiceUnlinkPayment": "إلغاء الربط",
+    "colActions": "إجراءات",
+    "confirmUnlinkPayment": "إلغاء ربط هذا الدفع بالفاتورة {{num}}؟",
+    "invoiceUnlinkPaymentSuccess": "تم إلغاء ربط الدفع.",
+    "invoiceUnlinkPaymentFailed": "تعذّر إلغاء ربط الدفع.",
     "invoiceLinkPaymentInvalid": "أدخل مرجع دفع ومبلغًا أكبر من صفر."
   },
   "plans": {
@@ -27197,7 +27202,7 @@
       },
       "documents": {
         "title": "مستندات التقارير",
-        "help": "مستندات التقارير التي يمكنك فتحها: مشاركات الأدلة النشطة ومهام التصدير الخاصة بك.",
+        "help": "مستندات التقارير التي يمكنك فتحها: مشاركات الأدلة النشطة الخاصة بك، ومهام التصدير الخاصة بك، ومستندات الفرص التي يغطيها جمهورك.",
         "loading": "جارٍ تحميل المستندات…",
         "loadError": "تعذّر تحميل مستندات التقارير.",
         "empty": "لا توجد مستندات تقارير بعد.",
@@ -27218,7 +27223,10 @@
           "failed": "فشل {{date}}",
           "cancelled": "أُلغي {{date}}"
         },
-        "cancelRequested": "تم طلب الإلغاء {{date}}"
+        "cancelRequested": "تم طلب الإلغاء {{date}}",
+        "opportunityConfidential": "سرّي",
+        "showing": "عرض {{shown}} من أصل {{total}} مستندًا",
+        "showMore": "عرض المزيد"
       },
       "accessHistory": {
         "title": "سجل الوصول إلى التقارير",
@@ -27244,6 +27252,7 @@
         "loadError": "تعذّر تحميل جهة اتصال التقارير.",
         "ownerRole": "مالك الكيان — أسئلة حول الكيان وجمعياته",
         "adminRole": "الوصول إلى التقارير — أسئلة حول جمهورك ومجموعات البيانات",
+    "noAdminOnRecord": "لا يوجد مسؤول تقارير مسجّل",
         "openMessages": "فتح الرسائل"
       }
     }
@@ -43986,6 +43995,8 @@
     "confirmSnapshotApproveBody": "يسجّل الاعتماد قرارك في سجل التدقيق. وتبقى الأرقام المجمّدة دون تغيير.",
     "confirmSnapshotRejectTitle": "رفض هذه اللقطة؟",
     "confirmSnapshotRejectBody": "يسجّل الرفض قرارك في سجل التدقيق. وتبقى اللقطة مجمّدة؛ وتُصحَّح الأرقام الخاطئة عبر مسار التعديلات.",
+    "snapshotAmendmentPending": "التعديل قيد الانتظار",
+    "snapshotAmendmentSuperseded": "تم تجاوزه بتعديل",
     "colRun": "الدورة",
     "colProduct": "المنتج",
     "colPeriod": "الفترة",

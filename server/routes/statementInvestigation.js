@@ -1197,3 +1197,4 @@ router.get('/statements/:product/documents/:documentId/corrections/:correctionId
 });
 
 module.exports = router;
+module.exports.assertSettlementStanding = assertSettlementStanding;

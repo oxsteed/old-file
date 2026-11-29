@@ -51,7 +51,13 @@ const defaultStorage = require('../utils/statementStorage');
 const { notifySupportStaff } = require('../services/supportNotificationService');
 const { sendEmail } = require('../utils/email');
 const { withTransaction } = require('../utils/transaction');
-const { notifyAuditReviewCompleted } = require('../services/auditReviewNotifications');
+const { notifyAuditReviewCompleted, notifyAuditShareGranted, notifyAuditMessageReceived, notifyAuditReceiptRecorded } = require('../services/auditReviewNotifications');
+// G14-A5 (D-845): the audit router reuses the archive's own standing
+// rules instead of inventing a second scope model — settlement standing
+// from the investigation router, restaurant-credit standing from the
+// archive router.
+const { assertSettlementStanding } = require('./statementInvestigation');
+const { assertRestaurantAccountStanding } = require('./statementArchive');
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -204,6 +210,11 @@ function shareView(row) {
     id: row.id,
     auditRequestId: row.audit_request_id,
     auditorUserId: row.auditor_user_id,
+    // G14-A1 (D-848): the list names the auditor — a bare UUID tells
+    // the owner nothing about whose grant this is. Null when the
+    // auditor's user row is gone (the id is still the authority).
+    auditorName: row.auditor_name || null,
+    auditorEmail: row.auditor_email || null,
     createdBy: row.created_by,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
@@ -212,6 +223,14 @@ function shareView(row) {
     active,
   };
 }
+
+// The auditor's display name/email for a share row, joined from users.
+// The join is LEFT: a deleted auditor still lists under their id.
+const SHARE_AUDITOR_JOIN = `
+  SELECT s.*, u.email AS auditor_email,
+         COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS auditor_name
+    FROM audit_request_shares s
+    LEFT JOIN users u ON u.id = s.auditor_user_id`; 
 
 function messageView(row) {
   return {
@@ -532,21 +551,51 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   });
 
   // ── 717: approved evidence selection ───────────────────────────────
-  // Evidence is the requester's own statement documents: the document must
-  // exist in credit_statement_documents with customer_id = requested_by.
-  // Unknown or someone else's documents are 404, same as the archive.
-  async function loadOwnedDocument(request, documentId) {
+  // G14-A5 (D-845): evidence is any statement the REQUESTER can read in
+  // the archive — not just a credit document they own. The standing
+  // checked is the requester's (requested_by), never the acting
+  // proposer's: an admin proposing on the requester's behalf attaches
+  // the requester's statements, and the requester must be able to read
+  // the document they are putting in front of an auditor. Credit: owner,
+  // or restaurant-product archive standing (wallet customer, business /
+  // restaurant owner, active finance member, live delegated
+  // statements.view override — the archive's own rule). Settlement:
+  // the investigation router's standing (helper self-only; restaurant /
+  // business owner or active manager with finance read). Non-restaurant
+  // credit stays owner-only: there is no archive scope for a non-owner
+  // to hold on those. Unknown ids and unverifiable standing are the
+  // same 404 as the archive, so scope existence cannot be probed.
+  async function loadProposableDocument(request, documentId) {
     if (!UUID_RE.test(String(documentId || ''))) {
       throw new AppError('Statement document not found', 404, 'statement_document_not_found');
     }
-    const { rows: [document] } = await pool.query(
-      `SELECT id, customer_id, product FROM credit_statement_documents WHERE id = $1`,
-      [String(documentId).toLowerCase()],
+    const id = String(documentId).toLowerCase();
+    const { rows: [credit] } = await pool.query(
+      `SELECT id, customer_id, product, account_id FROM credit_statement_documents WHERE id = $1`,
+      [id],
     );
-    if (!document || String(document.customer_id) !== String(request.requested_by)) {
+    if (credit) {
+      if (String(credit.customer_id) === String(request.requested_by)) return credit;
+      if (credit.product === 'restaurant') {
+        await assertRestaurantAccountStanding(request.requested_by, credit.account_id);
+        return credit;
+      }
       throw new AppError('Statement document not found', 404, 'statement_document_not_found');
     }
-    return document;
+    const { rows: [settlement] } = await pool.query(
+      `SELECT id, product, scope_restaurant_id, scope_business_id, scope_helper_user_id
+         FROM settlement_statement_documents WHERE id = $1`,
+      [id],
+    );
+    if (settlement) {
+      await assertSettlementStanding(pool, request.requested_by, settlement.product, {
+        restaurantId: settlement.scope_restaurant_id === null ? null : Number(settlement.scope_restaurant_id),
+        businessId: settlement.scope_business_id === null ? null : Number(settlement.scope_business_id),
+        helperId: settlement.scope_helper_user_id === null ? null : String(settlement.scope_helper_user_id),
+      });
+      return settlement;
+    }
+    throw new AppError('Statement document not found', 404, 'statement_document_not_found');
   }
 
   // POST /:id/evidence — propose a document (owner/admin). Re-proposing
@@ -554,7 +603,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   router.post('/:id/evidence', creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
-      await loadOwnedDocument(request, req.body?.documentId ?? req.body?.document_id);
+      await loadProposableDocument(request, req.body?.documentId ?? req.body?.document_id);
       const documentId = String(req.body.documentId || req.body.document_id).toLowerCase();
       const { rows } = await pool.query(
         `INSERT INTO audit_request_evidence (audit_request_id, document_id, proposed_by)
@@ -658,7 +707,48 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         }
         throw error;
       }
-      res.status(201).json({ share: shareView(row) });
+      // G14-A2 (D-847): the grant commits above (single-statement
+      // insert), so the auditor is told after the commit, never inside
+      // it. A notice failure cannot roll the grant back.
+      await notifyAuditShareGranted({ userId: auditorUserId, auditRequestId: request.id, shareId: row.id, title: request.title });
+      const { rows: [joined] } = await pool.query(
+        `${SHARE_AUDITOR_JOIN} WHERE s.id = $1`,
+        [row.id],
+      );
+      res.status(201).json({ share: shareView(joined || row) });
+    } catch (error) { next(error); }
+  });
+
+  // GET /:id/auditor-candidates — G14-A1 (D-848): the auditor picker
+  // behind the share-grant form. Owner/admin only, scoped to this
+  // request: a caller who cannot manage the request cannot enumerate
+  // users at all. A query shorter than 3 characters returns nothing
+  // (never a list); at most 8 active users, the requester excluded
+  // (they cannot be their own auditor), exact-email match first.
+  // Returns id + display name + email only — never roles, status, or
+  // anything else about the user.
+  router.get('/:id/auditor-candidates', async (req, res, next) => {
+    try {
+      const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
+      const q = String(req.query.q || '').trim();
+      if (q.length < 3) return res.json({ candidates: [] });
+      const like = `%${q.replace(/[%_\\]/g, (char) => `\\${char}`)}%`;
+      const { rows } = await pool.query(
+        `SELECT id, first_name, last_name, email FROM users
+          WHERE is_active = TRUE AND deleted_at IS NULL AND id <> $2
+            AND (email ILIKE $1 OR first_name ILIKE $1 OR last_name ILIKE $1
+                 OR (first_name || ' ' || last_name) ILIKE $1)
+          ORDER BY CASE WHEN lower(email) = lower($3) THEN 0 ELSE 1 END, email ASC
+          LIMIT 8`,
+        [like, request.requested_by, q],
+      );
+      res.json({
+        candidates: rows.map((row) => ({
+          id: row.id,
+          name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email,
+          email: row.email,
+        })),
+      });
     } catch (error) { next(error); }
   });
 
@@ -668,7 +758,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       const { rows } = await pool.query(
-        `SELECT * FROM audit_request_shares WHERE audit_request_id = $1 ORDER BY created_at DESC, id DESC`,
+        `${SHARE_AUDITOR_JOIN} WHERE s.audit_request_id = $1 ORDER BY s.created_at DESC, s.id DESC`,
         [request.id],
       );
       res.json({ shares: rows.map(shareView) });
@@ -887,6 +977,18 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         );
         let share;
         let shareReplayed = false;
+        // G14-B14 (D-859): the share runs for the invitation's full
+        // window FROM acceptance — not the invitation's remaining
+        // lifetime. An accountant accepting on day 6 of a 7-day
+        // invitation used to get 1 day of auditor access with no warning;
+        // the direct-grant path already mints from acceptance (NOW()+ttl).
+        // The invitation expiry itself is untouched: it still bounds
+        // when the code can be accepted.
+        const inviteTtlMs = new Date(row.expires_at).getTime()
+          - new Date(row.created_at || row.expires_at).getTime();
+        const shareExpiresAt = Number.isFinite(inviteTtlMs) && inviteTtlMs > 0
+          ? new Date(Date.now() + inviteTtlMs)
+          : new Date(row.expires_at);
         // A unique violation aborts the whole transaction in Postgres,
         // so the insert runs under a SAVEPOINT: on conflict, roll back
         // to the savepoint and read the existing active share instead.
@@ -895,7 +997,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
           ({ rows: [share] } = await client.query(
             `INSERT INTO audit_request_shares (audit_request_id, auditor_user_id, created_by, expires_at)
              VALUES ($1, $2, $3, $4) RETURNING *`,
-            [row.audit_request_id, req.user.id, row.invited_by, row.expires_at],
+            [row.audit_request_id, req.user.id, row.invited_by, shareExpiresAt],
           ));
         } catch (error) {
           if (error.code !== '23505') throw error;
@@ -1011,7 +1113,26 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
          RETURNING *`,
         [request.id, req.user.id, authorRole, message, idempotencyKey],
       );
-      if (rows[0]) return res.status(201).json({ message: messageView(rows[0]), replayed: false });
+      if (rows[0]) {
+        // G14-A2 (D-847): a fresh message reaches the other participants
+        // — the requester and every auditor holding an active grant —
+        // after the insert commits. An idempotent replay below sends
+        // nothing: it is not a new message.
+        const { rows: grantRows } = await pool.query(
+          `SELECT DISTINCT auditor_user_id FROM audit_request_shares
+            WHERE audit_request_id = $1 AND revoked_at IS NULL AND expires_at > NOW()`,
+          [request.id],
+        );
+        const recipients = new Set([
+          String(request.requested_by),
+          ...grantRows.map((grant) => String(grant.auditor_user_id)),
+        ]);
+        recipients.delete(String(req.user.id));
+        for (const userId of recipients) {
+          await notifyAuditMessageReceived({ userId, auditRequestId: request.id, messageId: rows[0].id, title: request.title });
+        }
+        return res.status(201).json({ message: messageView(rows[0]), replayed: false });
+      }
       const { rows: [existing] } = await pool.query(
         `SELECT * FROM audit_request_messages WHERE audit_request_id = $1 AND idempotency_key = $2`,
         [request.id, idempotencyKey],
@@ -1057,6 +1178,9 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
          VALUES ($1, $2, $3::jsonb, $4) RETURNING *`,
         [request.id, req.user.id, JSON.stringify(approved.package), note],
       );
+      // G14-A2 (D-847): the receipt commits above, so the requester is
+      // told after the commit, never inside it.
+      await notifyAuditReceiptRecorded({ userId: request.requested_by, auditRequestId: request.id, receiptId: row.id, title: request.title });
       res.status(201).json({ receipt: receiptView(row) });
     } catch (error) { next(error); }
   });
