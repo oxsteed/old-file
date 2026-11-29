@@ -1,0 +1,347 @@
+'use strict';
+
+// Group 15 Slice 6g checkpoint 1 (D-860): skill kit builder (781) —
+// real-database execution tests.
+//
+// Verify-first: the platform already has helper-side curated job kits
+// (job_kit_definitions, migration 662) whose templates are platform
+// curated and read-only. No supplier-built kit exists anywhere. 781
+// builds the supplier side: a program-scoped, owner-built bundle of
+// marketplace products, resolved live against the catalog at read
+// time. Prices are never stored on kit rows.
+//
+// Explicit opt-in to the shared disposable synthetic database; never
+// load .env. The controller is invoked directly (no HTTP, no rate
+// limiter), the same pattern as affiliateSupplierOrders.db. Synthetic
+// users are tagged and never deleted (shared-DB user deletion is
+// broken by the migration 514 no-delete RULE).
+jest.unmock('pg');
+const databaseUrl = process.env.STATEMENT_TEST_DATABASE_URL;
+const permitted = (() => {
+  try {
+    const u = new URL(databaseUrl);
+    return ['postgres:', 'postgresql:'].includes(u.protocol)
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
+      && u.pathname === '/credit_statement_test';
+  } catch { return false; }
+})();
+if (permitted) process.env.DATABASE_URL = databaseUrl;
+const dbDescribe = permitted ? describe : describe.skip;
+const crypto = require('crypto');
+
+const pool = require('../db');
+const {
+  createSupplierKit,
+  listSupplierKits,
+  getSupplierKitDetail,
+  updateSupplierKit,
+  archiveSupplierKit,
+  restoreSupplierKit,
+  addSupplierKitItem,
+  updateSupplierKitItem,
+  removeSupplierKitItem,
+} = require('../controllers/affiliatePayoutsController');
+
+test('affiliate supplier kits DB suite requires explicit synthetic disposable database opt-in', () => {
+  expect(permitted).toBe(Boolean(databaseUrl && permitted));
+});
+
+dbDescribe('supplier kit builder against the real database', () => {
+  const tag = crypto.randomBytes(8).toString('hex');
+  let owner;
+  let stranger;
+  let program;
+  let otherProgram;
+  let availableProductId;
+  let unavailableProductId;
+  let unpricedProductId;
+
+  function makeRes() {
+    const res = {
+      statusCode: 200,
+      body: null,
+      headers: {},
+      setHeader(name, value) { this.headers[name.toLowerCase()] = value; return this; },
+      send(payload) { this.body = payload; return this; },
+      status(code) { this.statusCode = code; return this; },
+      json(payload) { this.body = payload; return this; },
+    };
+    return res;
+  }
+
+  function call(fn, req) {
+    const res = makeRes();
+    return fn(req, res).then(() => res);
+  }
+
+  async function makeUser(role = 'helper') {
+    const id = crypto.randomUUID();
+    const label = `affkit-${tag}-${id.slice(0, 8)}`;
+    const { rows: [u] } = await pool.query(
+      `INSERT INTO users(id, email, password_hash, first_name, last_name, role, email_verified, is_active,
+         w9_completed, didit_status, didit_verified_at, referral_code)
+       VALUES ($1, $2, 'synthetic-fixture', 'Synthetic', 'Kit', $3, true, true,
+         false, 'pending', NULL, $4)
+       RETURNING id`,
+      [id, `${label}@example.test`, role, crypto.randomBytes(6).toString('hex')]
+    );
+    return u;
+  }
+
+  async function makeProgram(userId, programType) {
+    const { rows: [p] } = await pool.query(
+      `INSERT INTO affiliate_programs(helper_id, program_type, affiliate_id, commission_rate, status)
+       VALUES ($1, $2, $3, 2.5, 'active') RETURNING *`,
+      [userId, programType, `affkit-${tag}-${programType}`]
+    );
+    return p;
+  }
+
+  async function makeProduct({ name, priceCents = 1000, isActive = true, isAvailable = true }) {
+    const id = crypto.randomUUID();
+    const { rows: [p] } = await pool.query(
+      `INSERT INTO marketplace_products(id, source, name, price_cents, is_active, is_available)
+       VALUES ($1, 'internal', $2, $3, $4, $5) RETURNING id`,
+      [id, name, priceCents, isActive, isAvailable]
+    );
+    return p;
+  }
+
+  async function makeKit(overrides = {}) {
+    const res = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: `Drywall kit ${crypto.randomBytes(3).toString('hex')}`, ...overrides },
+    });
+    expect(res.statusCode).toBe(201);
+    return res.body.data;
+  }
+
+  beforeAll(async () => {
+    owner = await makeUser('helper');
+    stranger = await makeUser('helper');
+    program = await makeProgram(owner.id, 'custom');
+    otherProgram = await makeProgram(owner.id, 'home_depot');
+    availableProductId = (await makeProduct({ name: 'Drywall sheet' })).id;
+    unavailableProductId = (await makeProduct({ name: 'Joint compound', isAvailable: false })).id;
+    unpricedProductId = (await makeProduct({ name: 'Corner bead', priceCents: null })).id;
+  });
+
+  afterAll(async () => {
+    // Owned rows are cleaned; synthetic users stay (migration 514 RULE).
+    await pool.query(
+      `DELETE FROM affiliate_supplier_kits WHERE created_by IN ($1, $2)`,
+      [owner.id, stranger.id]
+    );
+    await pool.query(
+      `DELETE FROM marketplace_products WHERE id IN ($1, $2, $3)`,
+      [availableProductId, unavailableProductId, unpricedProductId]
+    );
+    await pool.end();
+  });
+
+  test('create requires a name and validates the skill', async () => {
+    const noName = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: '   ' },
+    });
+    expect(noName.statusCode).toBe(400);
+
+    const badSkill = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: 'Bad skill kit', skillId: 999999999 },
+    });
+    expect(badSkill.statusCode).toBe(400);
+
+    const kit = await makeKit({ skillId: 1 });
+    expect(kit.skillId).toBe(1);
+    expect(kit.status).toBe('active');
+    expect(kit.items).toEqual([]);
+    expect(kit.availability).toEqual({
+      status: 'none', availableCount: 0, totalCount: 0, estimatedTotalCents: 0,
+    });
+  });
+
+  test('duplicate active name per program is 409; other programs may reuse it', async () => {
+    const kit = await makeKit({ name: 'Shared name kit' });
+    expect(kit.name).toBe('Shared name kit');
+    const clash = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: 'shared NAME kit' },
+    });
+    expect(clash.statusCode).toBe(409);
+
+    const other = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(otherProgram.id) },
+      body: { name: 'Shared name kit' },
+    });
+    expect(other.statusCode).toBe(201);
+  });
+
+  test('stranger gets 404 on list and detail; owner sees only their program', async () => {
+    const kit = await makeKit();
+    const strangerList = await call(listSupplierKits, {
+      user: { id: stranger.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(strangerList.statusCode).toBe(404);
+    const strangerDetail = await call(getSupplierKitDetail, {
+      user: { id: stranger.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(strangerDetail.statusCode).toBe(404);
+
+    const otherProgramDetail = await call(getSupplierKitDetail, {
+      user: { id: owner.id },
+      params: { programId: String(otherProgram.id), kitId: String(kit.id) },
+    });
+    expect(otherProgramDetail.statusCode).toBe(404);
+  });
+
+  test('items resolve live: available priced, unavailable shown, unpriced never priced', async () => {
+    const kit = await makeKit();
+    const added = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId: availableProductId, quantity: 2 },
+    });
+    expect(added.statusCode).toBe(201);
+    expect(added.body.data.items).toHaveLength(1);
+    expect(added.body.data.items[0].lineTotalCents).toBe(2000);
+    expect(added.body.data.availability).toEqual({
+      status: 'full', availableCount: 1, totalCount: 1, estimatedTotalCents: 2000,
+    });
+
+    const dup = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId: availableProductId, quantity: 1 },
+    });
+    expect(dup.statusCode).toBe(409);
+
+    const badQty = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId: unavailableProductId, quantity: 0 },
+    });
+    expect(badQty.statusCode).toBe(400);
+
+    await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId: unavailableProductId, quantity: 1 },
+    });
+    const withUnpriced = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId: unpricedProductId, quantity: 3 },
+    });
+    expect(withUnpriced.statusCode).toBe(201);
+    const lines = withUnpriced.body.data.items;
+    expect(lines).toHaveLength(3);
+    const unavailable = lines.find((l) => l.productId === unavailableProductId);
+    expect(unavailable.available).toBe(false);
+    expect(unavailable.reason).toBe('unavailable');
+    expect(unavailable.lineTotalCents).toBeNull();
+    const unpriced = lines.find((l) => l.productId === unpricedProductId);
+    expect(unpriced.available).toBe(false);
+    expect(unpriced.unitPriceCents).toBeNull();
+    expect(unpriced.lineTotalCents).toBeNull();
+    // Only the available line counts toward the estimate; nothing invented.
+    expect(withUnpriced.body.data.availability).toEqual({
+      status: 'partial', availableCount: 1, totalCount: 3, estimatedTotalCents: 2000,
+    });
+  });
+
+  test('item quantity update and removal; archived kits refuse new items', async () => {
+    const kit = await makeKit();
+    const added = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId: availableProductId, quantity: 1 },
+    });
+    const itemId = added.body.data.items[0].id;
+    const updated = await call(updateSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id), itemId: String(itemId) },
+      body: { quantity: 5 },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.body.data.items[0].quantity).toBe(5);
+    expect(updated.body.data.items[0].lineTotalCents).toBe(5000);
+
+    const removed = await call(removeSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id), itemId: String(itemId) },
+      body: {},
+    });
+    expect(removed.statusCode).toBe(200);
+    expect(removed.body.data.items).toEqual([]);
+
+    const archived = await call(archiveSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: {},
+    });
+    expect(archived.statusCode).toBe(200);
+    expect(archived.body.data.status).toBe('archived');
+    const refused = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId: availableProductId, quantity: 1 },
+    });
+    expect(refused.statusCode).toBe(409);
+
+    // Archive is idempotent; restore brings the kit back, list hides
+    // archived kits unless asked.
+    const archivedAgain = await call(archiveSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: {},
+    });
+    expect(archivedAgain.statusCode).toBe(200);
+    const listed = await call(listSupplierKits, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(listed.body.data.some((k) => k.id === kit.id)).toBe(false);
+    const withArchived = await call(listSupplierKits, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: { includeArchived: '1' },
+    });
+    expect(withArchived.body.data.some((k) => k.id === kit.id)).toBe(true);
+    const restored = await call(restoreSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: {},
+    });
+    expect(restored.body.data.status).toBe('active');
+  });
+
+  test('rename validates and respects the duplicate rule', async () => {
+    const first = await makeKit({ name: 'Rename target kit' });
+    const second = await makeKit({ name: 'Rename other kit' });
+    const clash = await call(updateSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(second.id) },
+      body: { name: 'rename TARGET kit' },
+    });
+    expect(clash.statusCode).toBe(409);
+    const renamed = await call(updateSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(second.id) },
+      body: { name: 'Renamed kit', description: 'Fresh description' },
+    });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.body.data.name).toBe('Renamed kit');
+    expect(renamed.body.data.description).toBe('Fresh description');
+    expect(first.name).toBe('Rename target kit');
+  });
+});

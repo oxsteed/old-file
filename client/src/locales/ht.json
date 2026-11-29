@@ -25884,6 +25884,47 @@
         "declined": "Refize"
       }
     },
+    "kits": {
+      "title": "Twous konpetans",
+      "helper": "Pake pwodwi pou yon konpetans, ak pri katalòg an dirèk.",
+      "empty": "Pa gen twous pou pwogram sa a pou kounye a.",
+      "namePlaceholder": "Non twous la",
+      "descriptionPlaceholder": "Deskripsyon (si ou vle)",
+      "create": "Kreye twous",
+      "nameRequired": "Yo bezwen yon non pou twous la.",
+      "createFailed": "Pa t kapab kreye twous la. Eseye ankò.",
+      "duplicateName": "Gen yon twous aktif ak non sa a deja pou pwogram sa a.",
+      "statusFailed": "Pa t kapab chanje estati twous la. Eseye ankò.",
+      "showDetail": "Wè detay",
+      "hideDetail": "Kache detay",
+      "detailTitle": "Detay twous la",
+      "noItems": "Twous sa a poko gen atik. Chèche yon pwodwi anba a pou ajoute youn.",
+      "unknownProduct": "Pwodwi enkoni",
+      "available": "Disponib",
+      "unavailable": "Pa disponib",
+      "availabilityFull": "Tout disponib",
+      "availabilityPartial": "{available} sou {total} disponib",
+      "availabilityNone": "Anyen pa disponib",
+      "searchProductsPlaceholder": "Chèche pwodwi pa non",
+      "quantityPlaceholder": "Kant.",
+      "addItem": "Ajoute atik",
+      "pickProductFirst": "Chèche yon pwodwi epi chwazi youn anvan.",
+      "duplicateItem": "Pwodwi sa a deja nan twous la.",
+      "addItemFailed": "Pa t kapab ajoute atik la. Eseye ankò.",
+      "archive": "Achive twous la",
+      "restore": "Retabli twous la",
+      "table": {
+        "kit": "Twous",
+        "items": "Atik",
+        "availability": "Disponibilite",
+        "estimatedTotal": "Total estime",
+        "product": "Pwodwi",
+        "quantity": "Kant.",
+        "unitPrice": "Pri inite",
+        "lineTotal": "Total liy",
+        "status": "Estati"
+      }
+    },
     "export": {
       "button": "Ekspòte salè apwouve yo (CSV)",
       "error": "Ekspòtasyon an echwe. Tanpri eseye ankò."

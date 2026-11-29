@@ -47,6 +47,16 @@ const {
   listAdminSupplierOrderEscalations: listAdminSupplierOrderEscalationsFromDb,
   serializeEscalation,
 } = require('../services/affiliateSupplierOrders');
+const {
+  createKit: createKitInDb,
+  listKits: listKitsFromDb,
+  getKitDetail: getKitDetailFromDb,
+  updateKit: updateKitInDb,
+  setKitStatus: setKitStatusInDb,
+  addKitItem: addKitItemInDb,
+  updateKitItem: updateKitItemInDb,
+  removeKitItem: removeKitItemInDb,
+} = require('../services/affiliateSupplierKits');
 
 async function getAffiliateProgram(req, res) {
   try {
@@ -1183,6 +1193,145 @@ async function getSupplierOrderDetail(req, res) {
   } catch (error) {
     logger.error('Error fetching supplier order', { error });
     sendError(res, 500, 'Failed to fetch supplier order');
+  }
+}
+
+// Skill kit builder (781, D-860): supplier-built kits. Owner-scoped
+// exactly like the supplier-order inbox — loadOwnedProgram first, and
+// a kit from another program is a 404, never a peek at its contents.
+// Prices are never stored on kit rows; every read re-resolves against
+// the live catalog in the service, so a kit can never show a stale or
+// invented price.
+function kitServiceError(res, error, logMessage, fallbackMessage) {
+  if (error?.statusCode === 400) return sendValidationError(res, { error: error.message });
+  if (error?.statusCode === 404) return sendError(res, 404, error.message);
+  if (error?.statusCode === 409) return sendError(res, 409, error.message);
+  if (error?.statusCode === 422) return sendError(res, 422, error.message);
+  logger.error(logMessage, { error });
+  return sendError(res, 500, fallbackMessage);
+}
+
+async function createSupplierKit(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await createKitInDb({ programId, ownerId: userId, ...(req.body || {}) });
+    res.status(201).json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error creating supplier kit', 'Failed to create kit');
+  }
+}
+
+async function listSupplierKits(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const includeArchived = req.query?.includeArchived === '1' || req.query?.includeArchived === 'true';
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kits = await listKitsFromDb(programId, { includeArchived });
+    res.json({ success: true, data: kits });
+  } catch (error) {
+    kitServiceError(res, error, 'Error listing supplier kits', 'Failed to list kits');
+  }
+}
+
+async function getSupplierKitDetail(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await getKitDetailFromDb(kitId, programId);
+    if (!kit) return sendError(res, 404, 'Kit not found');
+    res.json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error fetching supplier kit', 'Failed to fetch kit');
+  }
+}
+
+async function updateSupplierKit(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await updateKitInDb(kitId, programId, req.body || {});
+    if (!kit) return sendError(res, 404, 'Kit not found');
+    res.json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error updating supplier kit', 'Failed to update kit');
+  }
+}
+
+function setSupplierKitStatusHandler(status) {
+  return async function setSupplierKitStatus(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return sendError(res, 401, 'Unauthorized');
+      const { programId, kitId } = req.params;
+      const program = await loadOwnedProgram(programId, userId);
+      if (!program) return sendError(res, 404, 'Program not found');
+      const kit = await setKitStatusInDb(kitId, programId, status);
+      if (!kit) return sendError(res, 404, 'Kit not found');
+      res.json({ success: true, data: kit });
+    } catch (error) {
+      kitServiceError(res, error, 'Error changing supplier kit status', 'Failed to change kit status');
+    }
+  };
+}
+
+const archiveSupplierKit = setSupplierKitStatusHandler('archived');
+const restoreSupplierKit = setSupplierKitStatusHandler('active');
+
+async function addSupplierKitItem(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await addKitItemInDb(kitId, programId, req.body || {});
+    if (!kit) return sendError(res, 404, 'Kit not found');
+    res.status(201).json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error adding supplier kit item', 'Failed to add kit item');
+  }
+}
+
+async function updateSupplierKitItem(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId, itemId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await updateKitItemInDb(kitId, programId, itemId, req.body || {});
+    if (!kit) return sendError(res, 404, 'Kit not found');
+    res.json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error updating supplier kit item', 'Failed to update kit item');
+  }
+}
+
+async function removeSupplierKitItem(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, kitId, itemId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const kit = await removeKitItemInDb(kitId, programId, itemId);
+    if (!kit) return sendError(res, 404, 'Kit not found');
+    res.json({ success: true, data: kit });
+  } catch (error) {
+    kitServiceError(res, error, 'Error removing supplier kit item', 'Failed to remove kit item');
   }
 }
 
@@ -2517,6 +2666,15 @@ module.exports = {
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,
   resolveSupplierOrderEscalation,
+  createSupplierKit,
+  listSupplierKits,
+  getSupplierKitDetail,
+  updateSupplierKit,
+  archiveSupplierKit,
+  restoreSupplierKit,
+  addSupplierKitItem,
+  updateSupplierKitItem,
+  removeSupplierKitItem,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

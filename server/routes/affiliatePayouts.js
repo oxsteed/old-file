@@ -210,6 +210,17 @@ router.post('/:programId/supplier-orders/:orderId/delays/:delayId/resolve', requ
 router.post('/:programId/supplier-orders/:orderId/escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierOrderEscalation);
 router.get('/:programId/supplier-order-escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrderEscalations);
 
+// ── Supplier kits (Group 15 Slice 6g, D-860) ───────────────────────────
+router.post('/:programId/kits', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierKit);
+router.get('/:programId/kits', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierKits);
+router.get('/:programId/kits/:kitId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitDetail);
+router.patch('/:programId/kits/:kitId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.updateSupplierKit);
+router.post('/:programId/kits/:kitId/archive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.archiveSupplierKit);
+router.post('/:programId/kits/:kitId/restore', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.restoreSupplierKit);
+router.post('/:programId/kits/:kitId/items', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.addSupplierKitItem);
+router.patch('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.updateSupplierKitItem);
+router.delete('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.removeSupplierKitItem);
+
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);
 

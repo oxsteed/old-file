@@ -25884,6 +25884,47 @@
         "declined": "Rechazado"
       }
     },
+    "kits": {
+      "title": "Kits de habilidades",
+      "helper": "Paquetes de productos para una habilidad, con precios en vivo del catálogo.",
+      "empty": "Aún no hay kits para este programa.",
+      "namePlaceholder": "Nombre del kit",
+      "descriptionPlaceholder": "Descripción (opcional)",
+      "create": "Crear kit",
+      "nameRequired": "Se requiere un nombre para el kit.",
+      "createFailed": "No se pudo crear el kit. Inténtalo de nuevo.",
+      "duplicateName": "Ya existe un kit activo con este nombre para este programa.",
+      "statusFailed": "No se pudo cambiar el estado del kit. Inténtalo de nuevo.",
+      "showDetail": "Ver detalle",
+      "hideDetail": "Ocultar detalle",
+      "detailTitle": "Detalle del kit",
+      "noItems": "Este kit aún no tiene artículos. Busca un producto abajo para agregar uno.",
+      "unknownProduct": "Producto desconocido",
+      "available": "Disponible",
+      "unavailable": "No disponible",
+      "availabilityFull": "Totalmente disponible",
+      "availabilityPartial": "{available} de {total} disponibles",
+      "availabilityNone": "Nada disponible",
+      "searchProductsPlaceholder": "Buscar productos por nombre",
+      "quantityPlaceholder": "Cant.",
+      "addItem": "Agregar artículo",
+      "pickProductFirst": "Busca un producto y elige uno primero.",
+      "duplicateItem": "Este producto ya está en el kit.",
+      "addItemFailed": "No se pudo agregar el artículo. Inténtalo de nuevo.",
+      "archive": "Archivar kit",
+      "restore": "Restaurar kit",
+      "table": {
+        "kit": "Kit",
+        "items": "Artículos",
+        "availability": "Disponibilidad",
+        "estimatedTotal": "Total estimado",
+        "product": "Producto",
+        "quantity": "Cant.",
+        "unitPrice": "Precio unitario",
+        "lineTotal": "Total de línea",
+        "status": "Estado"
+      }
+    },
     "export": {
       "button": "Exportar ganancias aprobadas (CSV)",
       "error": "La exportación falló. Inténtalo de nuevo."

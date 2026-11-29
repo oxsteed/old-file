@@ -25884,6 +25884,47 @@
         "declined": "Refusée"
       }
     },
+    "kits": {
+      "title": "Kits de compétences",
+      "helper": "Ensembles de produits pour une compétence, au prix catalogue en direct.",
+      "empty": "Aucun kit pour ce programme pour le moment.",
+      "namePlaceholder": "Nom du kit",
+      "descriptionPlaceholder": "Description (facultatif)",
+      "create": "Créer le kit",
+      "nameRequired": "Un nom de kit est requis.",
+      "createFailed": "Impossible de créer le kit. Veuillez réessayer.",
+      "duplicateName": "Un kit actif portant ce nom existe déjà pour ce programme.",
+      "statusFailed": "Impossible de modifier le statut du kit. Veuillez réessayer.",
+      "showDetail": "Voir le détail",
+      "hideDetail": "Masquer le détail",
+      "detailTitle": "Détail du kit",
+      "noItems": "Ce kit ne contient encore aucun article. Recherchez un produit ci-dessous pour en ajouter un.",
+      "unknownProduct": "Produit inconnu",
+      "available": "Disponible",
+      "unavailable": "Indisponible",
+      "availabilityFull": "Entièrement disponible",
+      "availabilityPartial": "{available} sur {total} disponibles",
+      "availabilityNone": "Rien de disponible",
+      "searchProductsPlaceholder": "Rechercher des produits par nom",
+      "quantityPlaceholder": "Qté",
+      "addItem": "Ajouter un article",
+      "pickProductFirst": "Recherchez un produit et choisissez-en un d’abord.",
+      "duplicateItem": "Ce produit est déjà dans le kit.",
+      "addItemFailed": "Impossible d’ajouter l’article. Veuillez réessayer.",
+      "archive": "Archiver le kit",
+      "restore": "Restaurer le kit",
+      "table": {
+        "kit": "Kit",
+        "items": "Articles",
+        "availability": "Disponibilité",
+        "estimatedTotal": "Total estimé",
+        "product": "Produit",
+        "quantity": "Qté",
+        "unitPrice": "Prix unitaire",
+        "lineTotal": "Total de ligne",
+        "status": "Statut"
+      }
+    },
     "export": {
       "button": "Exporter les gains approuvés (CSV)",
       "error": "L'exportation a échoué. Veuillez réessayer."

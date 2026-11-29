@@ -25895,6 +25895,47 @@
         "declined": "مرفوض"
       }
     },
+    "kits": {
+      "title": "مجموعات المهارات",
+      "helper": "حزم منتجات لمهارة ما، بأسعار الكتالوج المباشرة.",
+      "empty": "لا توجد مجموعات لهذا البرنامج بعد.",
+      "namePlaceholder": "اسم المجموعة",
+      "descriptionPlaceholder": "الوصف (اختياري)",
+      "create": "إنشاء مجموعة",
+      "nameRequired": "اسم المجموعة مطلوب.",
+      "createFailed": "تعذّر إنشاء المجموعة. حاول مرة أخرى.",
+      "duplicateName": "توجد مجموعة نشطة بهذا الاسم بالفعل لهذا البرنامج.",
+      "statusFailed": "تعذّر تغيير حالة المجموعة. حاول مرة أخرى.",
+      "showDetail": "عرض التفاصيل",
+      "hideDetail": "إخفاء التفاصيل",
+      "detailTitle": "تفاصيل المجموعة",
+      "noItems": "لا توجد عناصر في هذه المجموعة بعد. ابحث عن منتج أدناه لإضافة عنصر.",
+      "unknownProduct": "منتج غير معروف",
+      "available": "متوفر",
+      "unavailable": "غير متوفر",
+      "availabilityFull": "متوفر بالكامل",
+      "availabilityPartial": "{available} من {total} متوفرة",
+      "availabilityNone": "لا شيء متوفر",
+      "searchProductsPlaceholder": "ابحث عن المنتجات بالاسم",
+      "quantityPlaceholder": "الكمية",
+      "addItem": "إضافة عنصر",
+      "pickProductFirst": "ابحث عن منتج واختر واحدًا أولًا.",
+      "duplicateItem": "هذا المنتج موجود بالفعل في المجموعة.",
+      "addItemFailed": "تعذّرت إضافة العنصر. حاول مرة أخرى.",
+      "archive": "أرشفة المجموعة",
+      "restore": "استعادة المجموعة",
+      "table": {
+        "kit": "المجموعة",
+        "items": "العناصر",
+        "availability": "التوفر",
+        "estimatedTotal": "الإجمالي التقديري",
+        "product": "المنتج",
+        "quantity": "الكمية",
+        "unitPrice": "سعر الوحدة",
+        "lineTotal": "إجمالي السطر",
+        "status": "الحالة"
+      }
+    },
     "export": {
       "button": "تصدير الأرباح المعتمدة (CSV)",
       "error": "فشل التصدير. يرجى المحاولة مرة أخرى."
