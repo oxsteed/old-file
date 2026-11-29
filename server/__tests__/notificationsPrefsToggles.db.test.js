@@ -652,6 +652,11 @@ ddescribe('Track C preference toggles (DB)', () => {
         // 729 (D-772) added the two audience types and 737 (D-780) the
         // removal type through the same wrapper, so all eight are listed.
         { file: 'services/invest/investNotifications.js', name: 'type', expansions: ['invest_distribution_paid', 'invest_proceeds_released', 'invest_raise_closed', 'invest_commitment_excluded', 'invest_amendment_reconfirmation_requested', 'invest_reporting_audience_granted', 'invest_reporting_audience_changed', 'invest_reporting_audience_removed'] },
+        // G14-A2 (D-847): sendAuditNotice fan-out in the audit review
+        // notification service; the four types are the only ones its
+        // callers pass (completed, share granted, message received,
+        // receipt recorded). All four are cataloged with tNotif titles.
+        { file: 'services/auditReviewNotifications.js', name: 'type', expansions: ['audit_review_completed', 'audit_share_granted', 'audit_message_received', 'audit_receipt_recorded'] },
       ];
 
       // Spread sites: sendNotification(payload) with the payload built

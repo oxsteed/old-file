@@ -674,10 +674,12 @@ test('Slice 5h (736): a missing-scope load failure renders a recovery panel, not
   // plain error panel.
   assert.match(src, /errorDataset/);
   assert.match(src, /bg-red-500\/10/);
-  // The no-reporting redirect stays: a revoked viewer is cleared off the
-  // dashboard immediately, and recovery for that case is the workspace
-  // reports card, which already links to /settings/applications.
-  assert.match(src, /navigate\('\/dashboard', \{ replace: true \}\)/);
+  // G14-B7 (D-849): the no-reporting redirect goes to the access-
+  // application page, not /dashboard: a revoked viewer is cleared off
+  // the dashboard immediately, and the applications page lists the
+  // capabilities they can apply for (including investor.reporting)
+  // and their grant history with reasons.
+  assert.match(src, /navigate\('\/settings\/applications', \{ replace: true \}\)/);
   for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
     const catalog = JSON.parse(await read(`src/locales/${lang}.json`));
     for (const key of ['title', 'copy', 'copyDataset', 'action']) {
