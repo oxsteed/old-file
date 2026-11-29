@@ -27186,7 +27186,7 @@
       },
       "documents": {
         "title": "Documentos de informes",
-        "help": "Los documentos de informes que puede abrir: sus recursos de evidencia activos y sus trabajos de exportación.",
+        "help": "Los documentos de informes que puedes abrir: tus recursos de evidencia activos, tus trabajos de exportación y los documentos de oportunidad que cubre tu audiencia.",
         "loading": "Cargando documentos…",
         "loadError": "No se pudieron cargar los documentos de informes.",
         "empty": "Aún no hay documentos de informes.",
@@ -27207,7 +27207,11 @@
           "failed": "Fallido {{date}}",
           "cancelled": "Cancelado {{date}}"
         },
-        "cancelRequested": "Cancelación solicitada {{date}}"
+        "cancelRequested": "Cancelación solicitada {{date}}",
+        "opportunityMeta": "{{entity}} · {{visibility}}",
+        "opportunityConfidential": "Confidencial",
+        "showing": "Mostrando {{shown}} de {{total}} documentos",
+        "showMore": "Mostrar más"
       },
       "accessHistory": {
         "title": "Historial de acceso a informes",

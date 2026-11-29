@@ -27186,7 +27186,7 @@
       },
       "documents": {
         "title": "Dokiman rapò yo",
-        "help": "Dokiman rapò ou ka louvri yo: pataj prèv aktif ou yo ak travay ekspò ou yo.",
+        "help": "Dokiman rapò ou ka louvri yo: pataj prèv aktif ou yo, travay ekspòtasyon ou yo, ak dokiman opòtinite odyans ou kouvri yo.",
         "loading": "Ap chaje dokiman yo…",
         "loadError": "Yo pa t kapab chaje dokiman rapò yo.",
         "empty": "Pa gen dokiman rapò pou kounye a.",
@@ -27207,7 +27207,11 @@
           "failed": "Echwe {{date}}",
           "cancelled": "Anile {{date}}"
         },
-        "cancelRequested": "Yo mande anile {{date}}"
+        "cancelRequested": "Yo mande anile {{date}}",
+        "opportunityMeta": "{{entity}} · {{visibility}}",
+        "opportunityConfidential": "Konfidansyèl",
+        "showing": "Y ap montre {{shown}} sou {{total}} dokiman",
+        "showMore": "Montre plis"
       },
       "accessHistory": {
         "title": "Istorik aksè rapò",

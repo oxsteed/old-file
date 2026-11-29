@@ -27186,7 +27186,7 @@
       },
       "documents": {
         "title": "Reporting documents",
-        "help": "The reporting documents you can open: your active evidence shares and your export jobs.",
+        "help": "The reporting documents you can open: your active evidence shares, your export jobs, and the opportunity documents your audience covers.",
         "loading": "Loading documents…",
         "loadError": "Could not load the reporting documents.",
         "empty": "No reporting documents yet.",
@@ -27207,7 +27207,11 @@
           "failed": "Failed {{date}}",
           "cancelled": "Cancelled {{date}}"
         },
-        "cancelRequested": "Cancellation requested {{date}}"
+        "cancelRequested": "Cancellation requested {{date}}",
+        "opportunityMeta": "{{entity}} · {{visibility}}",
+        "opportunityConfidential": "Confidential",
+        "showing": "Showing {{shown}} of {{total}} documents",
+        "showMore": "Show more"
       },
       "accessHistory": {
         "title": "Reporting access history",

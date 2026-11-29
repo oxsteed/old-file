@@ -27186,7 +27186,7 @@
       },
       "documents": {
         "title": "Documents de rapports",
-        "help": "Les documents de rapports que vous pouvez ouvrir : vos partages de preuves actifs et vos exportations.",
+        "help": "Les documents de reporting que vous pouvez ouvrir : vos partages de preuves actifs, vos tâches d’exportation et les documents d’opportunité couverts par votre audience.",
         "loading": "Chargement des documents…",
         "loadError": "Impossible de charger les documents de rapports.",
         "empty": "Aucun document de rapport pour le moment.",
@@ -27207,7 +27207,11 @@
           "failed": "Échoué {{date}}",
           "cancelled": "Annulé {{date}}"
         },
-        "cancelRequested": "Annulation demandée {{date}}"
+        "cancelRequested": "Annulation demandée {{date}}",
+        "opportunityMeta": "{{entity}} · {{visibility}}",
+        "opportunityConfidential": "Confidentiel",
+        "showing": "Affichage de {{shown}} documents sur {{total}}",
+        "showMore": "Afficher plus"
       },
       "accessHistory": {
         "title": "Historique d’accès aux rapports",
