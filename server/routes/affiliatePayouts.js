@@ -173,9 +173,21 @@ router.get('/kits/:kitId/preview', authLimiter, affiliatePayoutsController.previ
 // ── Programs ──────────────────────────────────────────────────────────────
 router.post('/', requireAuth, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
 router.get('/', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliatePrograms);
+// Group 15 Slice 7b (D-878..D-882): the closed-program write guard.
+// Registered here, after the admin queues / payout / enrollment routes
+// above (which must never see it: they are handled first) and before
+// every owner-scoped /:programId route below. It matches the
+// /:programId prefix, skips reads and the close transition itself, and
+// leaves the 404 to the handler for unknown or stranger programs.
+// Admin backstop legs live outside /:programId and are untouched.
+router.use('/:programId', requireAuth, affiliatePayoutsController.rejectClosedProgramWrites);
 router.get('/:programId', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateProgram);
 router.post('/:programId/terms', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.acceptTerms);
 router.post('/:programId/affiliate-id', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setAffiliateId);
+
+// ── Offboarding (Group 15 Slice 7b, D-878..D-882) ───────────────────────
+router.get('/:programId/offboarding', requireAuth, requireHelperCapability, affiliatePayoutsController.getOffboardingChecklist);
+router.post('/:programId/close', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.closeAffiliateProgram);
 
 // ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
 // The public preview sits before /:programId so "referral-links" can

@@ -80,6 +80,11 @@ const {
   shipReplacement: shipReplacementInDb,
   deliverReplacement: deliverReplacementInDb,
 } = require('../services/affiliateSupplierReturns');
+const {
+  getOffboardingChecklist: getOffboardingChecklistFromDb,
+  getClosureReceipt: getClosureReceiptFromDb,
+  closeProgram: closeProgramInDb,
+} = require('../services/affiliateProgramOffboarding');
 
 async function getAffiliateProgram(req, res) {
   try {
@@ -296,6 +301,108 @@ async function setAffiliateId(req, res) {
   } catch (error) {
     logger.error('Error setting affiliate program ID', { error });
     sendError(res, 500, 'Failed to set affiliate ID');
+  }
+}
+
+// ── Offboarding (Group 15 Slice 7b, D-878..D-882) ─────────────────────
+// 796: the offboarding checklist derives live on read. 800: the close
+// is an explicit, confirmed action. The write guard below is what
+// makes the retained view (799) read-only: every owner write under
+// /:programId passes through it, while reads and the admin backstop
+// legs (which live outside /:programId) are untouched.
+async function rejectClosedProgramWrites(req, res, next) {
+  try {
+    if (!['POST', 'PATCH', 'DELETE', 'PUT'].includes(req.method)) return next();
+    // The close itself is the transition into 'closed', not a write
+    // on a closed program.
+    if (req.method === 'POST' && String(req.originalUrl || '').endsWith('/close')) return next();
+    const userId = req.user?.id;
+    if (!userId) return next();
+    const { programId } = req.params || {};
+    if (!programId) return next();
+    const program = await loadOwnedProgram(programId, userId);
+    // Unknown or stranger program: leave the 404 to the handler, so
+    // the guard never leaks existence.
+    if (!program || program.status !== 'closed') return next();
+    return sendError(res, 409, 'This program is closed');
+  } catch (error) {
+    logger.error('Error checking closed program guard', { error });
+    return next();
+  }
+}
+
+async function getOffboardingChecklist(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    if (program.status === 'closed') {
+      const closure = await getClosureReceiptFromDb(pool, program.id);
+      return res.json({
+        success: true,
+        data: {
+          programId: Number(program.id),
+          status: 'closed',
+          generatedAt: closure ? closure.closedAt : null,
+          summary: { total: (closure?.openItems || []).length, openAttention: 0, open: 0 },
+          canClose: false,
+          acknowledgementRequired: false,
+          checks: closure ? closure.openItems : [],
+          closure,
+        },
+      });
+    }
+    const checklist = await getOffboardingChecklistFromDb(pool, program);
+    res.json({
+      success: true,
+      data: { ...checklist, closure: null },
+    });
+  } catch (error) {
+    logger.error('Error fetching offboarding checklist', { error });
+    sendError(res, 500, 'Failed to fetch offboarding checklist');
+  }
+}
+
+async function closeAffiliateProgram(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { reason, acknowledgeOpenItems } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const closed = await closeProgramInDb(pool, {
+      program,
+      userId,
+      reason,
+      acknowledgeOpenItems,
+    });
+    const facts = await getCallerFacts(pool, userId);
+    res.json({
+      success: true,
+      data: {
+        program: attachReadiness(closed.program, facts),
+        closure: closed.closure,
+        checklist: closed.checklist,
+        retiredLinkCount: closed.retiredLinkCount,
+        handoffCount: closed.handoffCount,
+      },
+    });
+    // Slice 7b (800, D-882): the closure notice goes out after commit
+    // (wired in CP3 with the `affiliate_program_closed` type); a
+    // notify failure never fails the close, which already committed.
+  } catch (error) {
+    if (error?.code === 'open_items_require_acknowledgement') {
+      return res.status(400).json({
+        success: false,
+        error: error.message,
+        code: error.code,
+        data: { checklist: error.checklist },
+      });
+    }
+    returnServiceError(res, error, 'Error closing affiliate program', 'Failed to close program');
   }
 }
 
@@ -3081,6 +3188,9 @@ module.exports = {
   getEligibility,
   acceptTerms,
   setAffiliateId,
+  rejectClosedProgramWrites,
+  getOffboardingChecklist,
+  closeAffiliateProgram,
   listReferralLinks,
   createReferralLink,
   renameReferralLink,
