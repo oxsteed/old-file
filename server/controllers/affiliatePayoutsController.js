@@ -65,6 +65,7 @@ const {
   getItemProfile: getCatalogItemProfileFromDb,
   listCatalogItems: listCatalogItemsFromDb,
   setStock: setCatalogItemStockInDb,
+  setLeadTime: setCatalogItemLeadTimeInDb,
 } = require('../services/affiliateSupplierCatalog');
 const {
   RETURN_STATUSES,
@@ -1472,6 +1473,26 @@ async function setSupplierCatalogItemStock(req, res) {
     res.json({ success: true, data: profile, alreadySet });
   } catch (error) {
     kitServiceError(res, error, 'Error updating supplier catalog stock', 'Failed to update stock');
+  }
+}
+
+// 793 (D-875): set or clear a lead time for one program item, in
+// whole days. An unset lead time renders as unset, never as a
+// default. Same idempotent shape as the stock endpoint.
+async function setSupplierCatalogItemLeadTime(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { profile, alreadySet } = await setCatalogItemLeadTimeInDb(programId, productId, {
+      leadTimeDays: req.body?.leadTimeDays,
+      actorId: userId,
+    });
+    res.json({ success: true, data: profile, alreadySet });
+  } catch (error) {
+    kitServiceError(res, error, 'Error updating supplier catalog lead time', 'Failed to update lead time');
   }
 }
 
@@ -3046,6 +3067,7 @@ module.exports = {
   listSupplierCatalogItems,
   getSupplierCatalogItemProfile,
   setSupplierCatalogItemStock,
+  setSupplierCatalogItemLeadTime,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

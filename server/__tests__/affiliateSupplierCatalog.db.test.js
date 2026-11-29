@@ -51,6 +51,7 @@ const {
   listSupplierCatalogItems,
   getSupplierCatalogItemProfile,
   setSupplierCatalogItemStock,
+  setSupplierCatalogItemLeadTime,
 } = require('../controllers/affiliatePayoutsController');
 const {
   createSupplierKit,
@@ -58,6 +59,7 @@ const {
   recordSupplierKitSubstitution,
   getSupplierKitDetail,
   getSupplierKitInventory,
+  previewSupplierKitPublic,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier catalog DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -159,6 +161,14 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
       user: { id: userId },
       params: { programId: String(progId), productId: String(productId) },
       body: { stockQuantity },
+    });
+  }
+
+  async function setLeadTime(productId, leadTimeDays, userId = owner.id, progId = program.id) {
+    return call(setSupplierCatalogItemLeadTime, {
+      user: { id: userId },
+      params: { programId: String(progId), productId: String(productId) },
+      body: { leadTimeDays },
     });
   }
 
@@ -425,5 +435,64 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
     expect(inv.body.data.lines[0].stockState).toBe('substituted');
     expect(inv.body.data.summary.estimatedTotalCents).toBe(450);
     await setStock(availableProductId, null);
+  });
+
+  // ── 793 (D-875): lead time settings ───────────────────────────────
+  test('lead time set is stored with an audit event; re-submit is idempotent', async () => {
+    const res = await setLeadTime(secondAvailableProductId, 5);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.alreadySet).toBe(false);
+    expect(res.body.data.program.leadTimeDays).toBe(5);
+    expect(res.body.data.events[0]).toMatchObject({
+      eventType: 'lead_time_set',
+      leadTimeDays: 5,
+    });
+
+    const again = await setLeadTime(secondAvailableProductId, 5);
+    expect(again.statusCode).toBe(200);
+    expect(again.body.alreadySet).toBe(true);
+    const events = again.body.data.events.filter((e) => e.eventType === 'lead_time_set');
+    expect(events).toHaveLength(1);
+  });
+
+  test('lead time clears back to unset and rejects out-of-range values', async () => {
+    const cleared = await setLeadTime(secondAvailableProductId, null);
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.body.data.program.leadTimeDays).toBe(null);
+    expect(cleared.body.data.events[0].eventType).toBe('lead_time_cleared');
+
+    for (const bad of [-1, 91, 2.5, 'soon']) {
+      const res = await setLeadTime(secondAvailableProductId, bad);
+      expect(res.statusCode).toBe(400);
+    }
+    // Bounds are inclusive: 0 and 90 are accepted.
+    expect((await setLeadTime(secondAvailableProductId, 0)).statusCode).toBe(200);
+    expect((await setLeadTime(secondAvailableProductId, 90)).statusCode).toBe(200);
+    await setLeadTime(secondAvailableProductId, null);
+
+    const strangerRes = await setLeadTime(secondAvailableProductId, 3, stranger.id);
+    expect(strangerRes.statusCode).toBe(404);
+    const unknownRes = await setLeadTime(crypto.randomUUID(), 3);
+    expect(unknownRes.statusCode).toBe(404);
+  });
+
+  test('lead time surfaces on the kit detail line and the public preview', async () => {
+    const kit = await makeKit();
+    await addItemToKit(kit.id, availableProductId, 1);
+    await setLeadTime(availableProductId, 7);
+
+    const detail = await getKit(kit.id);
+    expect(detail.body.data.items[0].leadTimeDays).toBe(7);
+
+    const preview = await call(previewSupplierKitPublic, {
+      params: { kitId: String(kit.id) },
+    });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.body.data.items[0].leadTimeDays).toBe(7);
+
+    // An unset lead time is simply absent on the line, never a number.
+    await setLeadTime(availableProductId, null);
+    const cleared = await getKit(kit.id);
+    expect(cleared.body.data.items[0].leadTimeDays).toBe(null);
   });
 });

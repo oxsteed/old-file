@@ -248,6 +248,7 @@ router.get('/:programId/kits/:kitId/inventory', requireAuth, requireHelperCapabi
 router.get('/:programId/catalog/items', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierCatalogItems);
 router.get('/:programId/catalog/items/:productId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogItemProfile);
 router.post('/:programId/catalog/items/:productId/stock', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemStock);
+router.post('/:programId/catalog/items/:productId/lead-time', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemLeadTime);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

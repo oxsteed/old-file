@@ -369,6 +369,47 @@ async function setStock(programId, productId, { stockQuantity, actorId }) {
   return { profile: await getItemProfile(programId, productId), alreadySet: false };
 }
 
+// 793 (D-875): the supplier sets a lead time for one program item,
+// in whole days from 0 to 90, or clears it back to unset. An unset
+// lead time renders as unset everywhere — never as a default number
+// presented as fact. Same shape as setStock: idempotent re-submit,
+// one transaction for the row and its audit event.
+async function setLeadTime(programId, productId, { leadTimeDays, actorId }) {
+  const product = await loadProductRow(productId);
+  if (!product) throw new AppError('Product not found', 404, 'product_not_found');
+  let next = null;
+  if (leadTimeDays !== undefined && leadTimeDays !== null) {
+    const days = Number(leadTimeDays);
+    if (!Number.isInteger(days) || days < 0 || days > LEAD_TIME_MAX_DAYS) {
+      throw new AppError(`Lead time must be a whole number from 0 to ${LEAD_TIME_MAX_DAYS} days`, 400, 'validation_failed');
+    }
+    next = days;
+  }
+  const current = await loadProgramItemRow(programId, productId);
+  if (current && (current.lead_time_days ?? null) === next) {
+    return { profile: await getItemProfile(programId, productId), alreadySet: true };
+  }
+  await withTransaction(pool, async (client) => {
+    await upsertProgramItem(client, {
+      programId,
+      productId,
+      patch: { lead_time_days: next },
+      actorId,
+    });
+    await recordEvent(client, {
+      programId,
+      productId,
+      eventType: next == null ? 'lead_time_cleared' : 'lead_time_set',
+      stockQuantity: null,
+      leadTimeDays: next,
+      reason: null,
+      actorId,
+    });
+  }, 'supplier_catalog_set_lead_time');
+  logger.info('Supplier catalog lead time updated', { programId, productId, leadTimeDays: next });
+  return { profile: await getItemProfile(programId, productId), alreadySet: false };
+}
+
 module.exports = {
   STOCK_MAX,
   LEAD_TIME_MAX_DAYS,
@@ -386,4 +427,5 @@ module.exports = {
   loadProgramItemRow,
   loadProductRow,
   setStock,
+  setLeadTime,
 };
