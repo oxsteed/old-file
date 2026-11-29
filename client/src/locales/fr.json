@@ -25769,6 +25769,61 @@
         "declined": "Refusé"
       }
     },
+    "supplierOrders": {
+      "title": "Commandes fournisseur",
+      "helper": "Commandes passées pour les produits de ce programme, de la plus récente à la plus ancienne.",
+      "empty": "Aucune commande pour ce programme pour le moment.",
+      "filterAll": "Tous les statuts",
+      "detailTitle": "Détail de la commande",
+      "showDetail": "Voir le détail",
+      "hideDetail": "Masquer le détail",
+      "escalated": "Transmis au support",
+      "age": "Âge de la commande",
+      "ageDays": "{days} jours",
+      "shippingAddress": "Adresse de livraison",
+      "commissionNote": "{count} commission(s) sur cette commande, {cents} au total.",
+      "accept": "Accepter la commande",
+      "decline": "Refuser la commande",
+      "declineReasonLabel": "Motif du refus",
+      "declineReasonPlaceholder": "Expliquez à l’acheteur pourquoi cette commande ne peut pas être honorée.",
+      "decideFailed": "Impossible d’enregistrer la décision. Veuillez réessayer.",
+      "declineReasonRequired": "Un motif est requis pour refuser.",
+      "decidedOn": "Décidé le {date}",
+      "decisionReasonLabel": "Motif",
+      "noDeadline": "Aucun délai de traitement ne s’applique à cette commande.",
+      "awaitingAcceptance": "En attente d’acceptation.",
+      "escalate": "Transmettre au support",
+      "escalationReasonLabel": "Pourquoi cette commande est-elle bloquée ?",
+      "escalationDescriptionLabel": "Que se passe-t-il ?",
+      "escalationDescriptionPlaceholder": "Décrivez le problème de cette commande.",
+      "escalateFailed": "Impossible de transmettre l’escalade. Veuillez réessayer.",
+      "escalationAlreadyOpen": "Une escalade est déjà ouverte pour cette commande.",
+      "escalationOpen": "Escalade ouverte",
+      "escalationResolved": "Escalade résolue",
+      "escalationReasonLabels": {
+        "unaccepted": "Pas encore acceptée",
+        "fulfillment_stuck": "Traitement bloqué",
+        "buyer_reported": "L’acheteur a signalé un problème",
+        "other": "Autre"
+      },
+      "table": {
+        "order": "Commande",
+        "date": "Date",
+        "items": "Articles",
+        "quantity": "Qté",
+        "total": "Total",
+        "status": "Statut",
+        "decision": "Décision",
+        "product": "Produit",
+        "unitPrice": "Prix unitaire",
+        "lineTotal": "Total de ligne"
+      },
+      "decision": {
+        "awaiting": "En attente de décision",
+        "accepted": "Acceptée",
+        "declined": "Refusée"
+      }
+    },
     "export": {
       "button": "Exporter les gains approuvés (CSV)",
       "error": "L'exportation a échoué. Veuillez réessayer."

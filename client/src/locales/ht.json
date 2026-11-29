@@ -25769,6 +25769,61 @@
         "declined": "Refize"
       }
     },
+    "supplierOrders": {
+      "title": "Kòmand founisè",
+      "helper": "Kòmand yo te pase pou pwodwi pwogram sa a, soti nan pi resan an rive nan pi ansyen an.",
+      "empty": "Pa gen kòmand pou pwogram sa a ankò.",
+      "filterAll": "Tout estati yo",
+      "detailTitle": "Detay kòmand lan",
+      "showDetail": "Wè detay",
+      "hideDetail": "Kache detay",
+      "escalated": "Yo voye l bay sipò",
+      "age": "Laj kòmand lan",
+      "ageDays": "{days} jou",
+      "shippingAddress": "Adrès livrezon",
+      "commissionNote": "{count} komisyon sou kòmand sa a, {cents} an total.",
+      "accept": "Aksepte kòmand lan",
+      "decline": "Refize kòmand lan",
+      "declineReasonLabel": "Rezon pou refize a",
+      "declineReasonPlaceholder": "Di achtè a poukisa kòmand sa a pa ka egzekite.",
+      "decideFailed": "Yo pa t kapab anrejistre desizyon an. Tanpri eseye ankò.",
+      "declineReasonRequired": "Yo bezwen yon rezon pou refize.",
+      "decidedOn": "Deside {date}",
+      "decisionReasonLabel": "Rezon",
+      "noDeadline": "Pa gen dat limit pou egzekite kòmand sa a.",
+      "awaitingAcceptance": "Ap tann akseptasyon.",
+      "escalate": "Voye bay sipò",
+      "escalationReasonLabel": "Poukisa kòmand sa a bloke?",
+      "escalationDescriptionLabel": "Kisa ki pa mache?",
+      "escalationDescriptionPlaceholder": "Dekri pwoblèm kòmand sa a.",
+      "escalateFailed": "Yo pa t kapab voye plent lan. Tanpri eseye ankò.",
+      "escalationAlreadyOpen": "Gen yon plent ki deja louvri pou kòmand sa a.",
+      "escalationOpen": "Plent louvri",
+      "escalationResolved": "Plent rezoud",
+      "escalationReasonLabels": {
+        "unaccepted": "Li poko aksepte",
+        "fulfillment_stuck": "Egzekisyon bloke",
+        "buyer_reported": "Achtè a rapòte yon pwoblèm",
+        "other": "Lòt"
+      },
+      "table": {
+        "order": "Kòmand",
+        "date": "Dat",
+        "items": "Atik",
+        "quantity": "Kantite",
+        "total": "Total",
+        "status": "Estati",
+        "decision": "Desizyon",
+        "product": "Pwodwi",
+        "unitPrice": "Pri inite",
+        "lineTotal": "Total liy"
+      },
+      "decision": {
+        "awaiting": "Ap tann desizyon",
+        "accepted": "Aksepte",
+        "declined": "Refize"
+      }
+    },
     "export": {
       "button": "Ekspòte salè apwouve yo (CSV)",
       "error": "Ekspòtasyon an echwe. Tanpri eseye ankò."

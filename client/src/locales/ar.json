@@ -25780,6 +25780,61 @@
         "declined": "مرفوض"
       }
     },
+    "supplierOrders": {
+      "title": "طلبات المورّد",
+      "helper": "الطلبات المقدَّمة لمنتجات هذا البرنامج، من الأحدث إلى الأقدم.",
+      "empty": "لا توجد طلبات لهذا البرنامج بعد.",
+      "filterAll": "كل الحالات",
+      "detailTitle": "تفاصيل الطلب",
+      "showDetail": "عرض التفاصيل",
+      "hideDetail": "إخفاء التفاصيل",
+      "escalated": "تم التصعيد إلى الدعم",
+      "age": "عمر الطلب",
+      "ageDays": "{days} يوم",
+      "shippingAddress": "عنوان الشحن",
+      "commissionNote": "{count} عمولة على هذا الطلب، {cents} إجمالاً.",
+      "accept": "قبول الطلب",
+      "decline": "رفض الطلب",
+      "declineReasonLabel": "سبب الرفض",
+      "declineReasonPlaceholder": "أخبر المشتري بسبب عدم إمكانية تنفيذ هذا الطلب.",
+      "decideFailed": "تعذّر حفظ القرار. يُرجى المحاولة مرة أخرى.",
+      "declineReasonRequired": "يجب ذكر سبب للرفض.",
+      "decidedOn": "تم اتخاذ القرار في {date}",
+      "decisionReasonLabel": "السبب",
+      "noDeadline": "لا ينطبق أي موعد نهائي للتنفيذ على هذا الطلب.",
+      "awaitingAcceptance": "بانتظار القبول.",
+      "escalate": "التصعيد إلى الدعم",
+      "escalationReasonLabel": "لماذا توقف هذا الطلب؟",
+      "escalationDescriptionLabel": "ما المشكلة؟",
+      "escalationDescriptionPlaceholder": "صف المشكلة في هذا الطلب.",
+      "escalateFailed": "تعذّر رفع التصعيد. يُرجى المحاولة مرة أخرى.",
+      "escalationAlreadyOpen": "يوجد تصعيد مفتوح بالفعل لهذا الطلب.",
+      "escalationOpen": "التصعيد مفتوح",
+      "escalationResolved": "تم حل التصعيد",
+      "escalationReasonLabels": {
+        "unaccepted": "لم يتم القبول بعد",
+        "fulfillment_stuck": "التنفيذ متوقف",
+        "buyer_reported": "أبلغ المشتري عن مشكلة",
+        "other": "أخرى"
+      },
+      "table": {
+        "order": "الطلب",
+        "date": "التاريخ",
+        "items": "العناصر",
+        "quantity": "الكمية",
+        "total": "الإجمالي",
+        "status": "الحالة",
+        "decision": "القرار",
+        "product": "المنتج",
+        "unitPrice": "سعر الوحدة",
+        "lineTotal": "إجمالي السطر"
+      },
+      "decision": {
+        "awaiting": "بانتظار القرار",
+        "accepted": "مقبول",
+        "declined": "مرفوض"
+      }
+    },
     "export": {
       "button": "تصدير الأرباح المعتمدة (CSV)",
       "error": "فشل التصدير. يرجى المحاولة مرة أخرى."

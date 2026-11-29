@@ -41,6 +41,59 @@ const T = {
       ar: 'ألغى استرداد {voidedCount} عمولة من دفعتك كشريك. افتح لوحة تحكم الشريك لعرض الإجمالي المحدّث.',
     },
   },
+  // Slice 6e (D-834): the buyer hears when the supplier accepts or
+  // declines their marketplace order. The decline body carries the
+  // supplier's stored reason, never a generated one.
+  supplier_order_accepted: {
+    title: {
+      en: 'Your order #{orderId} was accepted',
+      fr: 'Votre commande nº {orderId} a été acceptée',
+      es: 'Tu pedido n.º {orderId} fue aceptado',
+      ht: 'Kòmand ou #{orderId} te aksepte',
+      ar: 'تم قبول طلبك رقم {orderId}',
+    },
+    body: {
+      en: 'The supplier accepted your order and will prepare it for fulfillment. Open your order to follow its progress.',
+      fr: 'Le fournisseur a accepté votre commande et va la préparer pour l’expédition. Ouvrez votre commande pour suivre son avancement.',
+      es: 'El proveedor aceptó tu pedido y lo preparará para su envío. Abre tu pedido para seguir su progreso.',
+      ht: 'Founisè a aksepte kòmand ou a epi l ap prepare l pou livrezon. Louvri kòmand ou a pou w swiv pwogrè li.',
+      ar: 'قبل المورّد طلبك وسيجهزه للتنفيذ. افتح طلبك لمتابعة تقدمه.',
+    },
+  },
+  supplier_order_declined: {
+    title: {
+      en: 'Your order #{orderId} was declined',
+      fr: 'Votre commande nº {orderId} a été refusée',
+      es: 'Tu pedido n.º {orderId} fue rechazado',
+      ht: 'Kòmand ou #{orderId} te refize',
+      ar: 'تم رفض طلبك رقم {orderId}',
+    },
+    body: {
+      en: 'The supplier declined your order. Open your order to see the reason and what happens next.',
+      fr: 'Le fournisseur a refusé votre commande. Ouvrez votre commande pour voir le motif et la suite.',
+      es: 'El proveedor rechazó tu pedido. Abre tu pedido para ver el motivo y los próximos pasos.',
+      ht: 'Founisè a refize kòmand ou a. Louvri kòmand ou a pou wè rezon an ak sa k ap pase apre.',
+      ar: 'رفض المورّد طلبك. افتح طلبك لعرض السبب وما سيحدث بعد ذلك.',
+    },
+  },
+  // Slice 6e (D-837): the operations admins hear when a supplier
+  // escalates a stuck order.
+  supplier_order_escalated: {
+    title: {
+      en: 'Supplier escalated order #{orderId}',
+      fr: 'Le fournisseur a transmis la commande nº {orderId}',
+      es: 'El proveedor escaló el pedido n.º {orderId}',
+      ht: 'Founisè a voye kòmand #{orderId} bay sipò',
+      ar: 'صعّد المورّد الطلب رقم {orderId}',
+    },
+    body: {
+      en: 'A supplier escalated an order that is stuck. Open the admin orders queue to review it.',
+      fr: 'Un fournisseur a transmis une commande bloquée. Ouvrez la file des commandes admin pour l’examiner.',
+      es: 'Un proveedor escaló un pedido atascado. Abre la cola de pedidos de administración para revisarlo.',
+      ht: 'Yon founisè voye yon kòmand ki bloke bay sipò. Louvri fil kòmand admin yo pou w revize l.',
+      ar: 'صعّد مورّد طلباً متعثراً. افتح قائمة طلبات المسؤول لمراجعته.',
+    },
+  },
   media_follow: {
     title: {
       en: 'New Media follower',

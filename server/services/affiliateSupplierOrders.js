@@ -1,0 +1,453 @@
+'use strict';
+
+// Group 15 Slice 6e (D-833, D-834, D-835): supplier order inbox (771),
+// order acceptance (772), and item and quantity summary (773), derived
+// on read over the real stored records. No new order table, no
+// order-row mutation.
+//
+// Verify-first: marketplace_orders has no supplier column and no
+// accept/decline leg anywhere. An order links to a partner only two
+// ways, and the inbox uses exactly those two:
+//   1. durably, through an affiliate_commissions row for
+//      (order, program) — the commission batch's own output; and
+//   2. live, through the batch's attribution rule itself (D-823):
+//      the item's product carries an affiliate_url, the order's cart
+//      belongs to the program owner, and the product's derived type
+//      (home_depot vs custom, same CASE as the batch) equals the
+//      program's type.
+// The live branch is what shows a paid order before the nightly batch
+// has run; the durable branch is what keeps it visible after the cart
+// is gone (cart_id is nullable, ON DELETE SET NULL).
+//
+// Inbox scope is fulfillable orders only: status paid, processing, or
+// completed. Pending orders are unpaid, cancelled/refunded orders have
+// nothing to fulfill (refunds surface in the 6d adjustment history).
+// Item counts and totals count only the program's own items: one order
+// can carry items for several programs, and a supplier must never see
+// another program's lines in their summary.
+const SUPPLIER_ORDER_STATUSES = new Set(['paid', 'processing', 'completed']);
+
+// The batch's program-type derivation (affiliateCommissionBatch.js):
+// home_depot when the product source or affiliate URL names Home
+// Depot, custom otherwise. Kept identical on purpose; if the batch
+// rule changes, this must change with it.
+function programTypeCaseSql(mpAlias) {
+  return `CASE
+    WHEN lower(COALESCE(${mpAlias}.source, '')) LIKE '%depot%'
+      OR lower(COALESCE(${mpAlias}.affiliate_url, '')) LIKE '%homedepot%'
+      OR lower(COALESCE(${mpAlias}.affiliate_url, '')) LIKE '%home%depot%'
+    THEN 'home_depot'
+    ELSE 'custom'
+  END`;
+}
+
+// $1 program id, $2 program type, $3 program helper id. oi/mp/sc/mo
+// aliases are the caller's; the predicate answers "this line belongs
+// to the program".
+function itemAttributableSql() {
+  return `(
+    EXISTS (
+      SELECT 1 FROM affiliate_commissions ac
+       WHERE ac.order_id = mo.id
+         AND ac.affiliate_program_id = $1
+         AND ac.product_id = oi.product_id
+    )
+    OR (
+      mp.affiliate_url IS NOT NULL
+      AND $2 = ${programTypeCaseSql('mp')}
+      AND sc.helper_id = $3
+    )
+  )`;
+}
+
+function serializeSupplierOrder(row) {
+  return {
+    id: String(row.id),
+    customer_id: row.customer_id,
+    customer_first_name: row.customer_first_name || null,
+    total_cents: Number(row.total_cents || 0),
+    subtotal_cents: Number(row.subtotal_cents || 0),
+    tax_cents: Number(row.tax_cents || 0),
+    shipping_cents: Number(row.shipping_cents || 0),
+    discount_cents: Number(row.discount_cents || 0),
+    program_total_cents: Number(row.program_total_cents || 0),
+    status: row.status,
+    payment_method: row.payment_method || null,
+    item_count: Number(row.item_count || 0),
+    total_quantity: Number(row.total_quantity || 0),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    completed_at: row.completed_at || null,
+    age_days: row.age_days == null ? null : Math.round(Number(row.age_days) * 10) / 10,
+    decision: row.decision
+      ? { decision: row.decision, decided_at: row.decided_at, reason: row.reason || null }
+      : null,
+    has_open_escalation: row.has_open_escalation === true,
+    // Fulfillment deadline (774, D-836): no deadline or SLA exists for
+    // marketplace orders anywhere (food promised_at is restaurant-domain
+    // only), so the deadline is explicitly null with its source stated
+    // as none — never an invented date. What the inbox surfaces instead
+    // is the fulfillment age (above) and the awaiting-acceptance
+    // attention state: an undecided order is awaiting acceptance.
+    deadline: null,
+    deadline_source: 'none',
+    awaiting_acceptance: row.decision == null,
+  };
+}
+
+async function listSupplierOrders(pool, program, { status, limit = 50, offset = 0 } = {}) {
+  const params = [program.id, program.program_type, program.helper_id];
+  const statusList = status ? [status] : [...SUPPLIER_ORDER_STATUSES];
+  const attributable = itemAttributableSql();
+  const { rows } = await pool.query(
+    `SELECT
+       mo.*,
+       u.first_name AS customer_first_name,
+       COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
+       COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
+       EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
+       d.decision AS decision,
+       d.decided_at AS decided_at,
+       d.reason AS reason,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_escalations e
+          WHERE e.order_id = mo.id
+            AND e.affiliate_program_id = $1
+            AND e.status = 'open'
+       ) AS has_open_escalation
+       FROM marketplace_orders mo
+       JOIN marketplace_order_items oi ON oi.order_id = mo.id
+       JOIN marketplace_products mp ON oi.product_id = mp.id
+       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+       LEFT JOIN users u ON u.id = mo.customer_id
+       LEFT JOIN affiliate_supplier_order_decisions d
+         ON d.order_id = mo.id AND d.affiliate_program_id = $1
+      WHERE mo.status = ANY($${params.length + 1}::text[])
+      GROUP BY mo.id, u.first_name, d.decision, d.decided_at, d.reason
+     HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0
+      ORDER BY mo.created_at DESC
+      LIMIT $${params.length + 2} OFFSET $${params.length + 3}`,
+    [...params, statusList, limit, offset]
+  );
+  const { rows: [countRow] } = await pool.query(
+    `SELECT COUNT(*)::int AS total FROM (
+       SELECT mo.id
+         FROM marketplace_orders mo
+         JOIN marketplace_order_items oi ON oi.order_id = mo.id
+         JOIN marketplace_products mp ON oi.product_id = mp.id
+         LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+        WHERE mo.status = ANY($4::text[])
+        GROUP BY mo.id
+       HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0
+     ) attributable_orders`,
+    [...params, statusList]
+  );
+  return { rows: rows.map(serializeSupplierOrder), total: countRow ? countRow.total : rows.length };
+}
+
+async function getSupplierOrderDetail(pool, program, orderId) {
+  const attributable = itemAttributableSql();
+  const { rows } = await pool.query(
+    `SELECT
+       mo.*,
+       u.first_name AS customer_first_name,
+       u.email AS customer_email,
+       COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
+       COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
+       COALESCE(SUM(oi.total_price_cents) FILTER (WHERE ${attributable}), 0)::bigint AS program_total_cents,
+       EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - mo.created_at)) / 86400 AS age_days,
+       d.decision AS decision,
+       d.decided_at AS decided_at,
+       d.reason AS reason,
+       EXISTS (
+         SELECT 1 FROM affiliate_supplier_order_escalations e
+          WHERE e.order_id = mo.id
+            AND e.affiliate_program_id = $1
+            AND e.status = 'open'
+       ) AS has_open_escalation
+       FROM marketplace_orders mo
+       JOIN marketplace_order_items oi ON oi.order_id = mo.id
+       JOIN marketplace_products mp ON oi.product_id = mp.id
+       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+       LEFT JOIN users u ON u.id = mo.customer_id
+       LEFT JOIN affiliate_supplier_order_decisions d
+         ON d.order_id = mo.id AND d.affiliate_program_id = $1
+      WHERE mo.id = $4 AND mo.status = ANY($5::text[])
+      GROUP BY mo.id, u.first_name, u.email, d.decision, d.decided_at, d.reason
+     HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0`,
+    [program.id, program.program_type, program.helper_id, orderId, [...SUPPLIER_ORDER_STATUSES]]
+  );
+  if (!rows.length) return null;
+  const order = serializeSupplierOrder(rows[0]);
+  order.shipping_address = rows[0].shipping_address || null;
+  order.notes = rows[0].notes || null;
+  const { rows: lines } = await pool.query(
+    `SELECT oi.id, oi.product_id, mp.name AS product_name, oi.quantity,
+            oi.unit_price_cents, oi.total_price_cents
+       FROM marketplace_order_items oi
+       JOIN marketplace_orders mo ON mo.id = oi.order_id
+       JOIN marketplace_products mp ON oi.product_id = mp.id
+       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
+      WHERE oi.order_id = $4 AND ${attributable}
+      ORDER BY oi.id ASC`,
+    [program.id, program.program_type, program.helper_id, orderId]
+  );
+  const { rows: commissions } = await pool.query(
+    `SELECT ac.*, mp.name AS product_name
+       FROM affiliate_commissions ac
+       JOIN marketplace_products mp ON ac.product_id = mp.id
+      WHERE ac.order_id = $2 AND ac.affiliate_program_id = $1
+      ORDER BY ac.created_at ASC`,
+    [program.id, orderId]
+  );
+  const { rows: escalations } = await pool.query(
+    `SELECT e.*, u.first_name AS raised_by_first_name
+       FROM affiliate_supplier_order_escalations e
+       LEFT JOIN users u ON u.id = e.raised_by
+      WHERE e.order_id = $2 AND e.affiliate_program_id = $1
+      ORDER BY e.created_at DESC
+      LIMIT 20`,
+    [program.id, orderId]
+  );
+  return {
+    order,
+    lines: lines.map((line) => ({
+      id: String(line.id),
+      product_id: line.product_id,
+      product_name: line.product_name,
+      quantity: Number(line.quantity || 0),
+      unit_price_cents: Number(line.unit_price_cents || 0),
+      total_price_cents: Number(line.total_price_cents || 0),
+    })),
+    commissions: commissions.map((c) => ({
+      id: String(c.id),
+      product_id: c.product_id,
+      product_name: c.product_name,
+      commission_cents: Number(c.commission_cents || 0),
+      commission_rate: c.commission_rate,
+      status: c.status,
+    })),
+    decision: order.decision,
+    escalations: escalations.map((e) => ({
+      id: String(e.id),
+      reason: e.reason,
+      description: e.description,
+      status: e.status,
+      raised_by_first_name: e.raised_by_first_name || null,
+      created_at: e.created_at,
+      decided_at: e.decided_at || null,
+      decision_note: e.decision_note || null,
+    })),
+  };
+}
+
+// Order acceptance (772, D-834): the decision row is itself the audit
+// record (decided_by/decided_at stored, reason stored). The order row is
+// never mutated: acceptance is a state change and a notice only, never a
+// payout or a charge. Deciding twice with the same decision is an
+// idempotent 200 with the current decision; deciding the other way is a
+// 409, never a silent overwrite. The caller notifies the buyer after
+// the transaction commits; a notice failure never fails the decision.
+function serializeDecision(row) {
+  return {
+    id: String(row.id),
+    decision: row.decision,
+    decided_by: row.decided_by,
+    decided_at: row.decided_at,
+    reason: row.reason || null,
+  };
+}
+
+async function decideSupplierOrder({ pool, program, orderId, userId, decision, reason }) {
+  if (!['accepted', 'declined'].includes(decision)) {
+    const err = new Error('Decision must be accepted or declined');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+  if (cleanReason.length > 500) {
+    const err = new Error('A decision reason is at most 500 characters');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (decision === 'declined' && !cleanReason) {
+    const err = new Error('A reason is required to decline an order');
+    err.statusCode = 400;
+    throw err;
+  }
+  // Attribution + fulfillable status first: an order that is not the
+  // program's, or is cancelled/refunded, is a 404, never a decision.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [existing] } = await client.query(
+      `SELECT * FROM affiliate_supplier_order_decisions
+        WHERE order_id = $1 AND affiliate_program_id = $2
+        FOR UPDATE`,
+      [orderId, program.id]
+    );
+    if (existing) {
+      if (existing.decision === decision) {
+        await client.query('COMMIT');
+        return { decision: serializeDecision(existing), alreadyDecided: true, buyerId: detail.order.customer_id };
+      }
+      const err = new Error(`Order already ${existing.decision}`);
+      err.statusCode = 409;
+      throw err;
+    }
+    const { rows: [inserted] } = await client.query(
+      `INSERT INTO affiliate_supplier_order_decisions
+         (affiliate_program_id, order_id, decision, decided_by, reason)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [program.id, orderId, decision, userId, cleanReason || null]
+    );
+    await client.query('COMMIT');
+    return { decision: serializeDecision(inserted), alreadyDecided: false, buyerId: detail.order.customer_id };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Supplier contact escalation (775, D-837): the escalation row is the
+// record (the delivery-delay pattern's open-issue leg: one open
+// escalation per order+program, the D-825 one-open rule). Resolving
+// closes the episode, so a still-stuck order can escalate again after
+// a human looked at it. The escalation never touches the order row.
+const ESCALATION_REASONS = new Set(['unaccepted', 'fulfillment_stuck', 'buyer_reported', 'other']);
+
+function serializeEscalation(row) {
+  return {
+    id: String(row.id),
+    affiliate_program_id: String(row.affiliate_program_id),
+    order_id: String(row.order_id),
+    reason: row.reason,
+    description: row.description,
+    status: row.status,
+    raised_by: row.raised_by,
+    raised_by_first_name: row.raised_by_first_name || null,
+    created_at: row.created_at,
+    decided_by: row.decided_by || null,
+    decided_at: row.decided_at || null,
+    decision_note: row.decision_note || null,
+  };
+}
+
+async function raiseSupplierOrderEscalation({ pool, program, orderId, userId, reason, description }) {
+  if (!ESCALATION_REASONS.has(reason)) {
+    const err = new Error('Reason must be unaccepted, fulfillment_stuck, buyer_reported, or other');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanDescription = typeof description === 'string' ? description.trim() : '';
+  if (!cleanDescription || cleanDescription.length > 2000) {
+    const err = new Error('A description of 1-2000 characters is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  // Attribution + fulfillable status first: an order that is not the
+  // program's, or is cancelled/refunded, is a 404, never an escalation.
+  const detail = await getSupplierOrderDetail(pool, program, orderId);
+  if (!detail) {
+    const err = new Error('Order not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [open] } = await client.query(
+      `SELECT id FROM affiliate_supplier_order_escalations
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [orderId, program.id]
+    );
+    if (open) {
+      const err = new Error('An escalation is already open for this order');
+      err.statusCode = 409;
+      throw err;
+    }
+    const { rows: [inserted] } = await client.query(
+      `INSERT INTO affiliate_supplier_order_escalations
+         (affiliate_program_id, order_id, raised_by, reason, description)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [program.id, orderId, userId, reason, cleanDescription]
+    );
+    await client.query('COMMIT');
+    return serializeEscalation(inserted);
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function listSupplierOrderEscalations(pool, program, { status, orderId, limit = 50, offset = 0 } = {}) {
+  const conditions = ['e.affiliate_program_id = $1'];
+  const params = [program.id];
+  if (status) {
+    params.push(status);
+    conditions.push(`e.status = $${params.length}`);
+  }
+  if (orderId) {
+    params.push(orderId);
+    conditions.push(`e.order_id = $${params.length}`);
+  }
+  params.push(limit, offset);
+  const { rows } = await pool.query(
+    `SELECT e.*, u.first_name AS raised_by_first_name
+       FROM affiliate_supplier_order_escalations e
+       LEFT JOIN users u ON u.id = e.raised_by
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY e.created_at DESC, e.id DESC
+      LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return rows.map(serializeEscalation);
+}
+
+async function listAdminSupplierOrderEscalations(pool, { status, limit = 50, offset = 0 } = {}) {
+  const conditions = [];
+  const params = [];
+  if (status) {
+    params.push(status);
+    conditions.push(`e.status = $${params.length}`);
+  }
+  params.push(limit, offset);
+  const { rows } = await pool.query(
+    `SELECT e.*, u.first_name AS raised_by_first_name,
+            p.helper_id AS program_owner_id
+       FROM affiliate_supplier_order_escalations e
+       LEFT JOIN users u ON u.id = e.raised_by
+       JOIN affiliate_programs p ON p.id = e.affiliate_program_id
+      ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
+      ORDER BY e.created_at DESC, e.id DESC
+      LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return rows.map((row) => ({ ...serializeEscalation(row), program_owner_id: row.program_owner_id }));
+}
+
+module.exports = {
+  SUPPLIER_ORDER_STATUSES,
+  ESCALATION_REASONS,
+  listSupplierOrders,
+  getSupplierOrderDetail,
+  decideSupplierOrder,
+  raiseSupplierOrderEscalation,
+  listSupplierOrderEscalations,
+  listAdminSupplierOrderEscalations,
+  serializeSupplierOrder,
+  serializeEscalation,
+};

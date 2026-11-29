@@ -25769,6 +25769,61 @@
         "declined": "Rechazada"
       }
     },
+    "supplierOrders": {
+      "title": "Pedidos de proveedor",
+      "helper": "Pedidos realizados de los productos de este programa, del más reciente al más antiguo.",
+      "empty": "Aún no hay pedidos para este programa.",
+      "filterAll": "Todos los estados",
+      "detailTitle": "Detalle del pedido",
+      "showDetail": "Ver detalle",
+      "hideDetail": "Ocultar detalle",
+      "escalated": "Escalado a soporte",
+      "age": "Antigüedad del pedido",
+      "ageDays": "{days} días",
+      "shippingAddress": "Dirección de envío",
+      "commissionNote": "{count} comisión(es) en este pedido, {cents} en total.",
+      "accept": "Aceptar pedido",
+      "decline": "Rechazar pedido",
+      "declineReasonLabel": "Motivo del rechazo",
+      "declineReasonPlaceholder": "Cuéntale al comprador por qué no se puede cumplir este pedido.",
+      "decideFailed": "No se pudo guardar la decisión. Inténtalo de nuevo.",
+      "declineReasonRequired": "Se requiere un motivo para rechazar.",
+      "decidedOn": "Decidido el {date}",
+      "decisionReasonLabel": "Motivo",
+      "noDeadline": "No se aplica ningún plazo de cumplimiento a este pedido.",
+      "awaitingAcceptance": "Esperando aceptación.",
+      "escalate": "Escalar a soporte",
+      "escalationReasonLabel": "¿Por qué está atascado este pedido?",
+      "escalationDescriptionLabel": "¿Qué pasa?",
+      "escalationDescriptionPlaceholder": "Describe el problema con este pedido.",
+      "escalateFailed": "No se pudo crear la escalación. Inténtalo de nuevo.",
+      "escalationAlreadyOpen": "Ya hay una escalación abierta para este pedido.",
+      "escalationOpen": "Escalación abierta",
+      "escalationResolved": "Escalación resuelta",
+      "escalationReasonLabels": {
+        "unaccepted": "Aún no aceptado",
+        "fulfillment_stuck": "Cumplimiento atascado",
+        "buyer_reported": "El comprador reportó un problema",
+        "other": "Otro"
+      },
+      "table": {
+        "order": "Pedido",
+        "date": "Fecha",
+        "items": "Artículos",
+        "quantity": "Cant.",
+        "total": "Total",
+        "status": "Estado",
+        "decision": "Decisión",
+        "product": "Producto",
+        "unitPrice": "Precio unitario",
+        "lineTotal": "Total de línea"
+      },
+      "decision": {
+        "awaiting": "Esperando decisión",
+        "accepted": "Aceptado",
+        "declined": "Rechazado"
+      }
+    },
     "export": {
       "button": "Exportar ganancias aprobadas (CSV)",
       "error": "La exportación falló. Inténtalo de nuevo."
