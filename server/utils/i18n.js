@@ -2773,6 +2773,75 @@ const T = {
       ar: 'تمت استعادة حسابك. يمكنك تسجيل الدخول مرة أخرى.',
     },
   },
+  // S-H1 (D-844): the same N14 loss in four more types — sent with no
+  // template and no title at any site (notifyUserAccountEvent passes no
+  // title/body), so the notice was lost on the NOT NULL title insert.
+  // The bodies stay static: the reason rides in the notification data,
+  // not in params, exactly like account_banned.
+  account_deletion_scheduled: {
+    title: {
+      en: 'Account deletion scheduled',
+      fr: 'Suppression de compte programmée',
+      es: 'Eliminación de cuenta programada',
+      ht: 'Sipresyon kont ou pwograme',
+      ar: 'تم جدولة حذف الحساب',
+    },
+    body: {
+      en: 'Your account is scheduled for deletion. Contact support if you believe this is a mistake.',
+      fr: 'Votre compte est programmé pour suppression. Contactez le support si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu cuenta está programada para su eliminación. Contacta con soporte si crees que es un error.',
+      ht: 'Yo pwograme kont ou pou sipresyon. Kontakte sipò a si ou panse se yon erè.',
+      ar: 'تمت جدولة حذف حسابك. اتصل بالدعم إذا كنت تعتقد أن هذا خطأ.',
+    },
+  },
+  account_suspended: {
+    title: {
+      en: 'Account suspended',
+      fr: 'Compte suspendu',
+      es: 'Cuenta suspendida',
+      ht: 'Kont ou an sispann',
+      ar: 'تم تعليق الحساب',
+    },
+    body: {
+      en: 'Your account was suspended. Contact support if you believe this is a mistake.',
+      fr: 'Votre compte a été suspendu. Contactez le support si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu cuenta fue suspendida. Contacta con soporte si crees que es un error.',
+      ht: 'Yo sispann kont ou. Kontakte sipò a si ou panse se yon erè.',
+      ar: 'تم تعليق حسابك. اتصل بالدعم إذا كنت تعتقد أن هذا خطأ.',
+    },
+  },
+  account_restricted: {
+    title: {
+      en: 'Account restricted',
+      fr: 'Compte restreint',
+      es: 'Cuenta restringida',
+      ht: 'Kont ou an restrenn',
+      ar: 'تم تقييد الحساب',
+    },
+    body: {
+      en: 'Your account was restricted. Contact support if you believe this is a mistake.',
+      fr: 'Votre compte a été restreint. Contactez le support si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu cuenta fue restringida. Contacta con soporte si crees que es un error.',
+      ht: 'Yo restrenn kont ou. Kontakte sipò a si ou panse se yon erè.',
+      ar: 'تم تقييد حسابك. اتصل بالدعم إذا كنت تعتقد أن هذا خطأ.',
+    },
+  },
+  admin_warning: {
+    title: {
+      en: 'Warning from OxSteed',
+      fr: 'Avertissement d’OxSteed',
+      es: 'Advertencia de OxSteed',
+      ht: 'Avètisman OxSteed',
+      ar: 'تحذير من OxSteed',
+    },
+    body: {
+      en: 'You received an official warning from an administrator. Review the reason in your account.',
+      fr: 'Vous avez reçu un avertissement officiel d’un administrateur. Consultez le motif dans votre compte.',
+      es: 'Recibiste una advertencia oficial de un administrador. Revisa el motivo en tu cuenta.',
+      ht: 'Ou resevwa yon avètisman ofisyèl nan men yon administratè. Gade rezon an nan kont ou.',
+      ar: 'تلقيت تحذيرًا رسميًا من أحد المسؤولين. راجع السبب في حسابك.',
+    },
+  },
 };
 
 const EMAIL_TEMPLATES = {

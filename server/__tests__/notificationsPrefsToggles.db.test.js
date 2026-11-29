@@ -963,6 +963,42 @@ ddescribe('Track C preference toggles (DB)', () => {
       expect(rows[3].title).toBe('Weekly delivery report ready');
     });
 
+    // S-H1 (D-844): the four account-event types the N14 fix missed send
+    // through the real path with resolved titles (they were lost before:
+    // no template, no title at the send site, so the NOT NULL title
+    // insert failed and notifyUserAccountEvent only warned).
+    test('the four S-H1 account-event types send through the real path with resolved titles', async () => {
+      const user = await makeUser();
+      const sends = [
+        { type: 'account_deletion_scheduled', data: { reason: 'test' }, action_url: null, idempotencyKey: `sh1-real-send-deletion-${user.id}` },
+        { type: 'account_suspended', data: { reason: 'test' }, action_url: null, idempotencyKey: `sh1-real-send-suspended-${user.id}` },
+        { type: 'account_restricted', data: { reason: 'test' }, action_url: '/settings', idempotencyKey: `sh1-real-send-restricted-${user.id}` },
+        { type: 'admin_warning', data: { reason: 'test' }, action_url: '/support', idempotencyKey: `sh1-real-send-warning-${user.id}` },
+      ];
+      for (const send of sends) {
+        const result = await sendNotification({ userId: user.id, ...send });
+        expect(result.success).toBe(true);
+      }
+      const { rows } = await pool.query(
+        `SELECT type, title, body FROM notifications WHERE user_id = $1 ORDER BY created_at ASC`,
+        [user.id],
+      );
+      expect(rows.map((row) => row.type)).toEqual([
+        'account_deletion_scheduled',
+        'account_suspended',
+        'account_restricted',
+        'admin_warning',
+      ]);
+      for (const row of rows) {
+        expect(row.title.length).toBeGreaterThan(0);
+        expect(row.body.length).toBeGreaterThan(0);
+      }
+      expect(rows[0].title).toBe('Account deletion scheduled');
+      expect(rows[1].title).toBe('Account suspended');
+      expect(rows[2].title).toBe('Account restricted');
+      expect(rows[3].title).toBe('Warning from OxSteed');
+    });
+
     // S-C2 + S-D2 (D-730, D-731): the 24 consulting types send through
     // the real path. The 9 S-C2 types were lost before (no template, no
     // title at the send site); the 15 S-D2 types arrived title-only with
