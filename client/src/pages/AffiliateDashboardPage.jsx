@@ -214,6 +214,21 @@ export default function AffiliateDashboardPage() {
   const [reverseDraft, setReverseDraft] = useState({});
   const [correctionOpenId, setCorrectionOpenId] = useState(null);
   const [correctionDraft, setCorrectionDraft] = useState({});
+  // Slice 6d (D-828..D-829): earnings statements for the selected program.
+  const [statements, setStatements] = useState([]);
+  const [statementsLoading, setStatementsLoading] = useState(false);
+  const [statementsStatus, setStatementsStatus] = useState('');
+  const [expandedStatementId, setExpandedStatementId] = useState(null);
+  const [statementDetail, setStatementDetail] = useState(null);
+  const [statementDetailLoading, setStatementDetailLoading] = useState(false);
+
+  // Slice 6d (D-829): a stored failure code reads as a sentence; an
+  // unknown code is shown as stored, never invented.
+  const failedReasonLabel = (reason) => {
+    if (!reason) return '';
+    if (reason === 'all_commissions_voided_by_refund') return t('affiliateDashboard.statements.failedReasons.allCommissionsVoided');
+    return reason;
+  };
 
   // G-23: creating a program requires helper.offer_services (the server
   // 403s otherwise). While the projection is still loading the button
@@ -329,7 +344,41 @@ export default function AffiliateDashboardPage() {
     }
   }, []);
 
-  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData]);
+  // Slice 6d (D-828..D-829): statements ride the same selection change
+  // as the links. A failed load clears to empty rather than showing stale
+  // rows from another program.
+  const loadStatements = useCallback(async (programId, status = '') => {
+    if (!programId) return;
+    setStatementsLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/statements`, { params: status ? { status } : {} });
+      setStatements(r.data.data || []);
+    } catch {
+      setStatements([]);
+    } finally {
+      setStatementsLoading(false);
+    }
+  }, []);
+
+  const toggleStatementDetail = useCallback(async (programId, payoutId) => {
+    if (expandedStatementId === String(payoutId)) {
+      setExpandedStatementId(null);
+      setStatementDetail(null);
+      return;
+    }
+    setExpandedStatementId(String(payoutId));
+    setStatementDetailLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/statements/${payoutId}`);
+      setStatementDetail(r.data.data || null);
+    } catch {
+      setStatementDetail(null);
+    } finally {
+      setStatementDetailLoading(false);
+    }
+  }, [expandedStatementId]);
+
+  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus]);
 
   // Slice 6a (D-813): eligibility is evaluated when the enrollment modal
   // opens and whenever its program type changes, so the partner sees what
@@ -1183,9 +1232,136 @@ export default function AffiliateDashboardPage() {
                             </td>
                             <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(p.total_commission_cents)}</td>
                             <td className="py-2.5 pr-4 text-gray-400 capitalize">{p.payout_method || '—'}</td>
-                            <td className="py-2.5 pr-4"><Badge text={p.status} color={payoutStatusColor(p.status)} /></td>
+                            <td className="py-2.5 pr-4">
+                              <Badge text={p.status} color={payoutStatusColor(p.status)} />
+                              {/* Slice 6d (D-829): the stored failure reason was never shown to the owner. */}
+                              {p.status === 'failed' && p.failed_reason && (
+                                <p className="text-[11px] text-red-400 mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(p.failed_reason) })}</p>
+                              )}
+                            </td>
                             <td className="py-2.5 text-gray-500">{p.sent_at ? new Date(p.sent_at).toLocaleDateString() : '—'}</td>
                           </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* ── Earnings statements (Slice 6d, D-828..D-829) ─────────────── */}
+              <Card>
+                <CardHeader icon={IcoDollar} title={t('affiliateDashboard.statements.title')}
+                  right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.statements.helper')}</span>}
+                />
+                <div className="flex items-center gap-2 mb-3">
+                  <select
+                    value={statementsStatus}
+                    onChange={(e) => setStatementsStatus(e.target.value)}
+                    className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                    aria-label={t('affiliateDashboard.statements.filterAll')}
+                  >
+                    <option value="">{t('affiliateDashboard.statements.filterAll')}</option>
+                    {['pending', 'processing', 'completed', 'failed', 'reversed'].map((s) => (
+                      <option key={s} value={s} className="capitalize">{s}</option>
+                    ))}
+                  </select>
+                </div>
+                {statementsLoading ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : statements.length === 0 ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.statements.empty')}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.period')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.amount')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.payable')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.commissions')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.status')}</th>
+                          <th className="text-left py-2">{t('affiliateDashboard.statements.table.reference')}</th>
+                          <th className="text-left py-2" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {statements.map((s) => (
+                          <Fragment key={s.id}>
+                            <tr>
+                              <td className="py-2.5 pr-4 text-gray-300">
+                                {s.period_start?.slice(0, 10)} → {s.period_end?.slice(0, 10)}
+                              </td>
+                              <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(s.total_commission_cents)}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{fmt$(s.payable_cents)}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{s.commission_count}</td>
+                              <td className="py-2.5 pr-4">
+                                <Badge text={s.status} color={payoutStatusColor(s.status)} />
+                                {s.status === 'failed' && s.failed_reason && (
+                                  <p className="text-[11px] text-red-400 mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(s.failed_reason) })}</p>
+                                )}
+                              </td>
+                              <td className="py-2.5 pr-4 text-gray-400">{s.payout_reference || '—'}</td>
+                              <td className="py-2.5 text-right">
+                                <Btn variant="ghost" onClick={() => toggleStatementDetail(selectedProgram.id, s.id)}>
+                                  {expandedStatementId === String(s.id) ? t('affiliateDashboard.statements.hideDetail') : t('affiliateDashboard.statements.showDetail')}
+                                </Btn>
+                              </td>
+                            </tr>
+                            {expandedStatementId === String(s.id) && (
+                              <tr>
+                                <td colSpan={7} className="py-3">
+                                  {statementDetailLoading ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : !statementDetail ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
+                                  ) : (
+                                    <div className="bg-gray-800/60 rounded-xl p-4 space-y-3">
+                                      <p className="text-xs font-semibold text-white">{t('affiliateDashboard.statements.detailTitle')}</p>
+                                      <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
+                                        <span>{t('affiliateDashboard.statements.table.method')}</span>
+                                        <span className="capitalize">{statementDetail.statement.payout_method || '—'}</span>
+                                        <span>{t('affiliateDashboard.statements.table.sent')}</span>
+                                        <span>{statementDetail.statement.sent_at ? new Date(statementDetail.statement.sent_at).toLocaleDateString() : '—'}</span>
+                                        <span>{t('affiliateDashboard.statements.table.received')}</span>
+                                        <span>{statementDetail.statement.received_at ? new Date(statementDetail.statement.received_at).toLocaleDateString() : '—'}</span>
+                                      </div>
+                                      {statementDetail.prorated && (
+                                        <p className="text-[11px] text-yellow-400">{t('affiliateDashboard.statements.proratedNote', { amount: fmt$(statementDetail.proratedCents) })}</p>
+                                      )}
+                                      {statementDetail.voidedCount > 0 && (
+                                        <p className="text-[11px] text-gray-400">{t('affiliateDashboard.statements.voidedNote', { count: statementDetail.voidedCount, amount: fmt$(statementDetail.voidedCents) })}</p>
+                                      )}
+                                      <p className="text-xs font-semibold text-white">{t('affiliateDashboard.statements.commissionsTitle')}</p>
+                                      {statementDetail.commissions.length === 0 ? (
+                                        <p className="text-gray-600 text-xs">{t('affiliateDashboard.statements.commissionsEmpty')}</p>
+                                      ) : (
+                                        <table className="w-full text-xs">
+                                          <thead>
+                                            <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                                              <th className="text-left py-1 pr-4">{t('affiliateDashboard.statements.order')}</th>
+                                              <th className="text-left py-1 pr-4">{t('affiliateDashboard.statements.product')}</th>
+                                              <th className="text-left py-1 pr-4">{t('affiliateDashboard.statements.commission')}</th>
+                                              <th className="text-left py-1">{t('affiliateDashboard.statements.table.status')}</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody className="divide-y divide-gray-800">
+                                            {statementDetail.commissions.map((c) => (
+                                              <tr key={c.id}>
+                                                <td className="py-2 pr-4 text-gray-400">#{c.order_id}</td>
+                                                <td className="py-2 pr-4 text-gray-300">{c.product_name}</td>
+                                                <td className="py-2 pr-4 text-white">{fmt$(c.commission_cents)}</td>
+                                                <td className="py-2"><Badge text={c.status} color={payoutStatusColor(c.status)} /></td>
+                                              </tr>
+                                            ))}
+                                          </tbody>
+                                        </table>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
                         ))}
                       </tbody>
                     </table>

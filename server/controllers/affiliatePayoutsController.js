@@ -933,6 +933,135 @@ async function getReferralPerformance(req, res) {
   }
 }
 
+// Group 15 Slice 6d (D-828, D-829): partner statement archive (766) +
+// payment status (768).
+//
+// Verify-first: statement_snapshots and the Group 14 archive surfaces are
+// credit statements and never touch affiliates (no "affiliate" in
+// services/statement*.js). The partner's own statement record is the
+// affiliate_payouts row (migration 131): period, total, commission count,
+// status, payout reference, method, failed reason, sent/received dates.
+// GET /affiliate/schedule already lists payouts cross-program (limit 100,
+// no pagination, no filter, no detail); the archive below is per-program,
+// paginated, filterable, and carries a detail view with the payout's
+// commissions. Read-only over payout rows: nothing here moves money.
+const STATEMENT_STATUSES = new Set(['pending', 'processing', 'completed', 'failed', 'reversed']);
+
+function serializeStatement(row) {
+  return {
+    ...row,
+    payable_cents: affiliatePayableCents(row),
+  };
+}
+
+async function listStatements(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, limit = 50, offset = 0 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    const parsedOffset = Math.max(parseInt(offset, 10) || 0, 0);
+    if (status && !STATEMENT_STATUSES.has(status)) {
+      return sendValidationError(res, { status: 'Unknown status' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+
+    const params = [programId];
+    let query = `SELECT * FROM affiliate_payouts WHERE affiliate_program_id = $1`;
+    if (status) {
+      params.push(status);
+      query += ` AND status = $${params.length}`;
+    }
+    query += ` ORDER BY period_start DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(parsedLimit, parsedOffset);
+    const { rows } = await pool.query(query, params);
+
+    const countParams = [programId];
+    let countQuery = `SELECT COUNT(*)::int AS total FROM affiliate_payouts WHERE affiliate_program_id = $1`;
+    if (status) {
+      countParams.push(status);
+      countQuery += ` AND status = $2`;
+    }
+    const { rows: [countRow] } = await pool.query(countQuery, countParams);
+
+    res.json({
+      success: true,
+      data: rows.map((row) => serializeStatement(row)),
+      pagination: { limit: parsedLimit, offset: parsedOffset, total: countRow ? countRow.total : rows.length },
+    });
+  } catch (error) {
+    logger.error('Error listing affiliate statements', { error });
+    sendError(res, 500, 'Failed to list statements');
+  }
+}
+
+async function getStatementDetail(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, payoutId } = req.params;
+    const { limit = 100, offset = 0 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
+    const parsedOffset = Math.max(parseInt(offset, 10) || 0, 0);
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [payout] } = await pool.query(
+      `SELECT * FROM affiliate_payouts WHERE id = $1 AND affiliate_program_id = $2`,
+      [payoutId, programId]
+    );
+    if (!payout) return sendError(res, 404, 'Statement not found');
+
+    // The payout row is the source of truth for its total. Claimed
+    // commission rows keep their stored commission_cents even when the
+    // payout total was pro-rated for a partial refund (Q2), so a total
+    // below the non-void stored sum is a pro-rate, not an error: surface
+    // it instead of hiding the gap. Voided rows keep their payout_id,
+    // so they are counted separately and never feed the pro-rate math.
+    const { rows: [sums] } = await pool.query(
+      `SELECT
+         COALESCE(SUM(CASE WHEN status <> 'void' THEN commission_cents ELSE 0 END), 0)::bigint AS stored_cents,
+         COALESCE(SUM(CASE WHEN status = 'void' THEN commission_cents ELSE 0 END), 0)::bigint AS voided_cents,
+         COUNT(*) FILTER (WHERE status = 'void')::int AS voided_count,
+         COUNT(*)::int AS total_count
+         FROM affiliate_commissions WHERE payout_id = $1`,
+      [payoutId]
+    );
+    const { rows: commissions } = await pool.query(
+      `SELECT ac.*, mp.name AS product_name
+         FROM affiliate_commissions ac
+         JOIN marketplace_products mp ON ac.product_id = mp.id
+        WHERE ac.payout_id = $1
+        ORDER BY ac.created_at DESC
+        LIMIT $2 OFFSET $3`,
+      [payoutId, parsedLimit, parsedOffset]
+    );
+    const storedCents = Number(sums.stored_cents) || 0;
+    const proratedCents = Math.max(storedCents - Number(payout.total_commission_cents || 0), 0);
+    res.json({
+      success: true,
+      data: {
+        statement: serializeStatement(payout),
+        commissions,
+        commissionPagination: {
+          limit: parsedLimit,
+          offset: parsedOffset,
+          total: sums.total_count,
+        },
+        storedCommissionCents: storedCents,
+        voidedCents: Number(sums.voided_cents) || 0,
+        voidedCount: sums.voided_count,
+        prorated: proratedCents > 0,
+        proratedCents,
+      },
+    });
+  } catch (error) {
+    logger.error('Error fetching affiliate statement detail', { error });
+    sendError(res, 500, 'Failed to fetch statement');
+  }
+}
+
 async function getAffiliateCommissions(req, res) {
   try {
     const userId = req.user?.id;
@@ -1654,6 +1783,8 @@ module.exports = {
   listAdminCorrectionRequests,
   decideCorrectionRequest,
   getReferralPerformance,
+  listStatements,
+  getStatementDetail,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

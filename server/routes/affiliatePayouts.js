@@ -148,6 +148,10 @@ router.post('/:programId/referral-attributions/:attributionId/reverse', strictLi
 router.post('/:programId/referral-attributions/:attributionId/correction-requests', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createCorrectionRequest);
 router.get('/:programId/referral-correction-requests', requireAuth, requireHelperCapability, affiliatePayoutsController.listCorrectionRequests);
 
+// ── Statements (Group 15 Slice 6d, D-828/D-829) ─────────────────────────
+router.get('/:programId/statements', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatements);
+router.get('/:programId/statements/:payoutId', requireAuth, requireHelperCapability, affiliatePayoutsController.getStatementDetail);
+
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);
 
