@@ -164,6 +164,12 @@ router.post(
 // route clash.
 router.get('/eligibility', requireAuth, requireHelperCapability, affiliatePayoutsController.getEligibility);
 
+// The public kit preview sits before /:programId so "kits" can never
+// be captured as a program id (same shape as the 6b public referral
+// preview above). No auth: a buyer previews a kit the way they browse
+// products. Archived kits are 404.
+router.get('/kits/:kitId/preview', authLimiter, affiliatePayoutsController.previewSupplierKitPublic);
+
 // ── Programs ──────────────────────────────────────────────────────────────
 router.post('/', requireAuth, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
 router.get('/', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliatePrograms);

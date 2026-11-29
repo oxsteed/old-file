@@ -59,6 +59,7 @@ const {
   recordSubstitution: recordSubstitutionInDb,
   supersedeSubstitution: supersedeSubstitutionInDb,
   getKitInventory: getKitInventoryFromDb,
+  getKitPreview: getKitPreviewFromDb,
 } = require('../services/affiliateSupplierKits');
 
 async function getAffiliateProgram(req, res) {
@@ -1385,6 +1386,20 @@ async function getSupplierKitInventory(req, res) {
     res.json({ success: true, data: inventory });
   } catch (error) {
     kitServiceError(res, error, 'Error fetching supplier kit inventory', 'Failed to fetch kit inventory');
+  }
+}
+
+// 785 (D-864): public kit preview. No auth — a buyer previews a kit
+// the same way they browse products. Archived and unknown kits are
+// 404; the service shape carries no owner or program internals.
+async function previewSupplierKitPublic(req, res) {
+  try {
+    const { kitId } = req.params;
+    const preview = await getKitPreviewFromDb(kitId);
+    if (!preview) return sendError(res, 404, 'Kit not found');
+    res.json({ success: true, data: preview });
+  } catch (error) {
+    kitServiceError(res, error, 'Error previewing supplier kit', 'Failed to preview kit');
   }
 }
 
@@ -2731,6 +2746,7 @@ module.exports = {
   recordSupplierKitSubstitution,
   supersedeSupplierKitSubstitution,
   getSupplierKitInventory,
+  previewSupplierKitPublic,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

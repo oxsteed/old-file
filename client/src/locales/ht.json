@@ -43787,6 +43787,31 @@
     "confirmFailBody": "Sa ap retounen peman an nan eta echwe epi anile ekriti apwobasyon li a, pou restoran an ka mande ankò. Li pa voye lajan.",
     "confirmApproveBodyQueued": "Sa ap mete yon transfè {{amount}} nan ke pou kont Stripe restoran an epi ekri nan liv kont yo. Transfè a voye piti piti epi Stripe konfime li; li pa enstantane epi li poko final."
   },
+  "kitPreview": {
+    "pageTitle": "Apèsi twous la",
+    "loading": "Ap chaje twous la…",
+    "loadFailed": "Pa t kapab chaje twous la. Eseye ankò.",
+    "notFoundTitle": "Twous sa a pa disponib",
+    "notFoundBody": "Li te ka retire, oswa lyen an pa bon.",
+    "browseProducts": "Gade pwodwi yo",
+    "availabilityFull": "Tout disponib",
+    "availabilityPartial": "Yon pati disponib",
+    "availabilityNone": "Pa disponib pou kounye a",
+    "estimatedTotal": "Total estime: {total}",
+    "noItems": "Twous sa a poko gen atik.",
+    "unknownProduct": "Pwodwi enkoni",
+    "available": "Disponib",
+    "unavailable": "Pa disponib",
+    "substitutedWith": "Ranplase pa {name}: {reason}",
+    "fallbackWithProgram": "{label} — gade pwogram {programType} la",
+    "table": {
+      "product": "Pwodwi",
+      "quantity": "Kant.",
+      "unitPrice": "Pri inite",
+      "lineTotal": "Total liy",
+      "status": "Estati"
+    }
+  },
   "affiliatePayouts": {
     "title": "Peman afilye yo",
     "subtitle": "Trete peman afilye yo. Tretman an deplase lajan an imedyatman, sof si peman an depase limit apwobasyon doub la, nan ka sa a li rete tann yon dezyèm administratè.",

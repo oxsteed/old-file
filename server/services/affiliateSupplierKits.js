@@ -536,6 +536,66 @@ async function removeKitItem(kitId, programId, itemId) {
 // dangling line can never read as in stock). The summary counts lines
 // by state; the estimated total prices only lines the buyer can
 // actually get.
+// 785 (D-864): the buyer-facing kit preview. Public and read-only:
+// an archived kit is a 404 (a buyer cannot preview a kit the
+// supplier withdrew), and the shape carries no program id, owner, or
+// timestamps — only what a buyer needs before purchase. Every line is
+// a stored line re-resolved live (D-835): names, quantities, live
+// prices, substitutions, and the fallback label come from the kit and
+// the catalog, never invented.
+async function getKitPreview(kitId) {
+  const { rows } = await pool.query(
+    `SELECT k.*, ap.program_type AS program_type
+       FROM affiliate_supplier_kits k
+       JOIN affiliate_programs ap ON ap.id = k.affiliate_program_id
+      WHERE k.id = $1`,
+    [kitId]
+  );
+  const row = rows[0];
+  if (!row || row.status !== 'active') return null;
+  let skillName = null;
+  if (row.skill_id != null) {
+    const skill = await pool.query('SELECT name FROM skills_lookup WHERE id = $1', [row.skill_id]);
+    skillName = skill.rows[0]?.name || null;
+  }
+  const lines = await resolveKitItems(kitId);
+  const availability = kitAvailability(lines);
+  const fallback = row.fallback_program_id
+    ? await loadFallbackProgram(row.fallback_program_id, row.affiliate_program_id)
+    : null;
+  return {
+    id: Number(row.id),
+    name: row.name,
+    description: row.description || null,
+    skillName,
+    availability: availability.status,
+    estimatedTotalCents: availability.estimatedTotalCents,
+    fallbackLabel: row.fallback_label || null,
+    fallbackProgramType: fallback ? fallback.program_type : null,
+    items: lines.map((line) => ({
+      productId: line.productId,
+      name: line.name,
+      quantity: line.quantity,
+      imageUrl: line.imageUrl,
+      unitPriceCents: line.unitPriceCents,
+      effectiveUnitPriceCents: line.effectiveUnitPriceCents,
+      effectiveLineTotalCents: line.effectiveLineTotalCents,
+      available: line.available,
+      effectiveAvailable: line.effectiveAvailable,
+      reason: line.reason,
+      substitution: line.substitution
+        ? {
+            name: line.substitution.name,
+            reason: line.substitution.reason,
+            quantity: line.substitution.quantity,
+            unitPriceCents: line.substitution.unitPriceCents,
+            available: line.substitution.available,
+          }
+        : null,
+    })),
+  };
+}
+
 async function getKitInventory(kitId, programId) {
   const row = await loadKitRow(kitId, programId);
   if (!row) return null;
@@ -695,6 +755,7 @@ module.exports = {
   recordSubstitution,
   supersedeSubstitution,
   getKitInventory,
+  getKitPreview,
   resolveKitItems,
   kitAvailability,
 };

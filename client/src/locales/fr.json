@@ -43787,6 +43787,31 @@
     "confirmFailBody": "Cela ramène le versement à l'état échoué et annule son écriture d'approbation, afin que le restaurant puisse refaire une demande. Cela n'envoie pas d'argent.",
     "confirmApproveBodyQueued": "Cela met en file d'attente un virement de {{amount}} vers le compte Stripe du restaurant et enregistre l'écriture comptable. Le virement est envoyé de façon asynchrone et confirmé par Stripe; il n'est ni instantané ni encore définitif."
   },
+  "kitPreview": {
+    "pageTitle": "Aperçu du kit",
+    "loading": "Chargement du kit…",
+    "loadFailed": "Impossible de charger le kit. Veuillez réessayer.",
+    "notFoundTitle": "Ce kit n’est pas disponible",
+    "notFoundBody": "Il a peut-être été retiré ou le lien est incorrect.",
+    "browseProducts": "Parcourir les produits",
+    "availabilityFull": "Entièrement disponible",
+    "availabilityPartial": "Partiellement disponible",
+    "availabilityNone": "Indisponible pour le moment",
+    "estimatedTotal": "Total estimé : {total}",
+    "noItems": "Ce kit ne contient encore aucun article.",
+    "unknownProduct": "Produit inconnu",
+    "available": "Disponible",
+    "unavailable": "Indisponible",
+    "substitutedWith": "Substitué par {name} : {reason}",
+    "fallbackWithProgram": "{label} — voir le programme {programType}",
+    "table": {
+      "product": "Produit",
+      "quantity": "Qté",
+      "unitPrice": "Prix unitaire",
+      "lineTotal": "Total de ligne",
+      "status": "Statut"
+    }
+  },
   "affiliatePayouts": {
     "title": "Paiements des affiliés",
     "subtitle": "Traitez les paiements des affiliés. Le traitement déplace les fonds immédiatement, sauf si le paiement dépasse le seuil de double approbation, auquel cas il est mis en attente d'un second administrateur.",

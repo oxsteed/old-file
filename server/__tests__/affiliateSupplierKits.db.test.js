@@ -48,6 +48,7 @@ const {
   recordSupplierKitSubstitution,
   supersedeSupplierKitSubstitution,
   getSupplierKitInventory,
+  previewSupplierKitPublic,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier kits DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -711,5 +712,75 @@ dbDescribe('supplier kit builder against the real database', () => {
       params: { programId: String(program.id), kitId: '999999999' },
     });
     expect(unknownRes.statusCode).toBe(404);
+  });
+
+  test('785: public preview renders stored lines only, with substitution and fallback visible', async () => {
+    const kit = await makeKit({
+      name: 'Preview mixed kit',
+      description: 'Everything for a drywall patch',
+      skillId: 1,
+      fallbackLabel: 'Try our Home Depot program instead',
+      fallbackProgramId: otherProgram.id,
+    });
+    await addItemToKit(kit.id, availableProductId, 2);
+    const withUnavailable = await addItemToKit(kit.id, unavailableProductId, 1);
+    await addItemToKit(kit.id, unpricedProductId, 1);
+    const unavailableItem = withUnavailable.items.find((i) => i.productId === unavailableProductId);
+    await recordSubstitution(kit.id, unavailableItem.id, {
+      substituteProductId: secondAvailableProductId,
+      reason: 'Compound is out',
+    });
+
+    // No user on the request: the preview is public.
+    const res = await call(previewSupplierKitPublic, {
+      user: undefined,
+      params: { kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    const preview = res.body.data;
+    expect(preview.name).toBe('Preview mixed kit');
+    expect(preview.description).toBe('Everything for a drywall patch');
+    expect(preview.skillName).toBeTruthy();
+    expect(preview.availability).toBe('partial');
+    // Available 2x1000 + substituted 1x450; the unpriced line is never priced.
+    expect(preview.estimatedTotalCents).toBe(2450);
+    expect(preview.fallbackLabel).toBe('Try our Home Depot program instead');
+    expect(preview.fallbackProgramType).toBe('home_depot');
+    // No owner or program internals leak to the buyer.
+    expect(preview.affiliateProgramId).toBeUndefined();
+    expect(preview.createdBy).toBeUndefined();
+    expect(preview.programType).toBeUndefined();
+    const byName = Object.fromEntries(preview.items.map((i) => [i.name, i]));
+    expect(byName['Drywall sheet']).toMatchObject({ quantity: 2, effectiveLineTotalCents: 2000 });
+    expect(byName['Joint compound'].substitution).toMatchObject({
+      name: 'Drywall screws',
+      reason: 'Compound is out',
+      quantity: 1,
+      unitPriceCents: 450,
+    });
+    expect(byName['Joint compound'].effectiveLineTotalCents).toBe(450);
+    expect(byName['Corner bead']).toMatchObject({ unitPriceCents: null, effectiveLineTotalCents: null });
+  });
+
+  test('785: archived and unknown kits are 404 on the public preview', async () => {
+    const kit = await makeKit({ name: 'Preview archive kit' });
+    const archived = await call(archiveSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: {},
+    });
+    expect(archived.statusCode).toBe(200);
+
+    const res = await call(previewSupplierKitPublic, {
+      user: undefined,
+      params: { kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(404);
+
+    const unknown = await call(previewSupplierKitPublic, {
+      user: undefined,
+      params: { kitId: '999999999' },
+    });
+    expect(unknown.statusCode).toBe(404);
   });
 });

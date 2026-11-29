@@ -43787,6 +43787,31 @@
     "confirmFailBody": "This returns the payout to a failed state and reverses its approval journal entry, so the restaurant can request again. It does not send money.",
     "confirmApproveBodyQueued": "This queues a transfer of {{amount}} to the restaurant's Stripe account and posts the ledger entry. The transfer is sent asynchronously and confirmed by Stripe; it is not instant and it is not yet final."
   },
+  "kitPreview": {
+    "pageTitle": "Kit preview",
+    "loading": "Loading the kit…",
+    "loadFailed": "Could not load the kit. Please try again.",
+    "notFoundTitle": "This kit is not available",
+    "notFoundBody": "It may have been withdrawn or the link may be wrong.",
+    "browseProducts": "Browse products",
+    "availabilityFull": "Fully available",
+    "availabilityPartial": "Partially available",
+    "availabilityNone": "Not available right now",
+    "estimatedTotal": "Estimated total: {total}",
+    "noItems": "This kit has no items yet.",
+    "unknownProduct": "Unknown product",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "substitutedWith": "Substituted with {name}: {reason}",
+    "fallbackWithProgram": "{label} — see the {programType} program",
+    "table": {
+      "product": "Product",
+      "quantity": "Qty",
+      "unitPrice": "Unit price",
+      "lineTotal": "Line total",
+      "status": "Status"
+    }
+  },
   "affiliatePayouts": {
     "title": "Affiliate payouts",
     "subtitle": "Process affiliate payouts. Processing moves funds immediately unless the payout is above the dual-approval threshold, in which case it queues for a second admin.",

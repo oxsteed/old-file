@@ -228,6 +228,7 @@ const ShoppingCartPage = lazyWithRetry(() => import('./pages/ShoppingCartPage'))
 const SharedCartPage = lazyWithRetry(() => import('./pages/SharedCartPage'));
 const CheckoutPage = lazyWithRetry(() => import('./pages/CheckoutPage'));
 const MarketplaceOrderPage = lazyWithRetry(() => import('./pages/MarketplaceOrderPage'));
+const KitPreviewPage = lazyWithRetry(() => import('./pages/KitPreviewPage'));
 const MarketplaceReturnsPage = lazyWithRetry(() => import('./pages/MarketplaceReturnsPage'));
 const LifeExpensesPage = lazyWithRetry(() => import('./pages/LifeExpensesPage'));
 const LifeGoalsPage = lazyWithRetry(() => import('./pages/LifeGoalsPage'));
@@ -665,6 +666,9 @@ export default function App() {
 
                     {/* ── Product Marketplace ──────────────────────────────── */}
                     <Route path="/products"                element={<Guarded><ProductMarketplacePage /></Guarded>} />
+                    {/* Slice 6g (D-864): buyer-facing kit preview, public like
+                        product browsing — no sign-in required. */}
+                    <Route path="/kits/:kitId"             element={<Guarded><KitPreviewPage /></Guarded>} />
                     <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><ShoppingCartPage /></ProtectedRoute></Guarded>} />
                     <Route path="/shared-cart/:shareToken" element={<Guarded><SharedCartPage /></Guarded>} />
                     <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><CheckoutPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

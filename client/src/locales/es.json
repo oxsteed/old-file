@@ -43787,6 +43787,31 @@
     "confirmFailBody": "Esto devuelve el pago a un estado fallido y revierte su asiento de aprobación, para que el restaurante pueda solicitarlo de nuevo. No envía dinero.",
     "confirmApproveBodyQueued": "Esto pone en cola una transferencia de {{amount}} a la cuenta Stripe del restaurante y registra el asiento contable. La transferencia se envía de forma asíncrona y la confirma Stripe; no es instantánea ni definitiva todavía."
   },
+  "kitPreview": {
+    "pageTitle": "Vista previa del kit",
+    "loading": "Cargando el kit…",
+    "loadFailed": "No se pudo cargar el kit. Inténtalo de nuevo.",
+    "notFoundTitle": "Este kit no está disponible",
+    "notFoundBody": "Es posible que se haya retirado o que el enlace esté mal.",
+    "browseProducts": "Explorar productos",
+    "availabilityFull": "Totalmente disponible",
+    "availabilityPartial": "Parcialmente disponible",
+    "availabilityNone": "No disponible por ahora",
+    "estimatedTotal": "Total estimado: {total}",
+    "noItems": "Este kit aún no tiene artículos.",
+    "unknownProduct": "Producto desconocido",
+    "available": "Disponible",
+    "unavailable": "No disponible",
+    "substitutedWith": "Sustituido por {name}: {reason}",
+    "fallbackWithProgram": "{label} — consulta el programa {programType}",
+    "table": {
+      "product": "Producto",
+      "quantity": "Cant.",
+      "unitPrice": "Precio unitario",
+      "lineTotal": "Total de línea",
+      "status": "Estado"
+    }
+  },
   "affiliatePayouts": {
     "title": "Pagos de afiliados",
     "subtitle": "Procesa los pagos de afiliados. El procesamiento mueve los fondos de inmediato, salvo que el pago supere el umbral de doble aprobación, en cuyo caso queda en espera de un segundo administrador.",
