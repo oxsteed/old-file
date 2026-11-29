@@ -1737,7 +1737,6 @@ export default function AffiliateDashboardPage() {
                     onChange={(e) => setSupplierOrdersStatus(e.target.value)}
                     className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
                     aria-label={t('affiliateDashboard.supplierOrders.filterAll')}
-                    data-track="ui.911eb77e84.24"
                   >
                     <option value="">{t('affiliateDashboard.supplierOrders.filterAll')}</option>
                     {['paid', 'processing', 'completed'].map((s) => (
@@ -1904,7 +1903,6 @@ export default function AffiliateDashboardPage() {
                                                   value={(escalateDraft[supplierOrderDetail.order.id] || {}).reason || 'unaccepted'}
                                                   onChange={(e) => setEscalateDraft((d) => ({ ...d, [supplierOrderDetail.order.id]: { ...(d[supplierOrderDetail.order.id] || {}), reason: e.target.value } }))}
                                                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
-                                                  data-track="ui.911eb77e84.30"
                                                 >
                                                   {['unaccepted', 'fulfillment_stuck', 'buyer_reported', 'other'].map((r) => (
                                                     <option key={r} value={r}>{t(`affiliateDashboard.supplierOrders.escalationReasonLabels.${r}`)}</option>
