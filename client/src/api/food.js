@@ -717,6 +717,10 @@ export const listWalletPayouts = (restaurantId, params = {}) =>
 export const listWalletPayoutPage = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/wallet-payouts`, { params }).then((r) => r.data);
 
+// G14-B6: one payout, full row (review, transfer, ledger, failure).
+export const getWalletPayout = (restaurantId, payoutId) =>
+  api.get(`/restaurants/${restaurantId}/wallet-payouts/${payoutId}`).then((r) => r.data?.payout);
+
 export const createRestaurantPayoutAccount = (restaurantId, payload = {}) =>
   api.post(`/restaurants/${restaurantId}/payouts/connect`, payload).then((r) => r.data);
 

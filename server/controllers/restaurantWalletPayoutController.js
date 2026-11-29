@@ -114,3 +114,23 @@ exports.listPayouts = async (req, res, next) => {
     next(err);
   }
 };
+
+// G14-B6: one payout, full row (review, transfer, ledger, failure).
+exports.getPayout = async (req, res, next) => {
+  try {
+    const restaurantId = parseRestaurantId(req.params.restaurantId);
+    const client = await db.connect();
+    try {
+      const payout = await payoutService.getPayout(client, {
+        restaurantId,
+        userId: req.user.id,
+        payoutId: req.params.payoutId,
+      });
+      res.json({ payout });
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    next(err);
+  }
+};

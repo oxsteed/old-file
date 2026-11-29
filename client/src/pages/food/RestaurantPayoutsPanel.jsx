@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { createRestaurantPayoutAccount, disconnectRestaurantPayoutAccount, confirmWalletPayoutDraft, formatFoodMoney, getRestaurantPayoutStatus, getWalletPayoutBalance, listWalletPayoutPage, requestWalletPayout } from '../../api/food';
+import { createRestaurantPayoutAccount, disconnectRestaurantPayoutAccount, confirmWalletPayoutDraft, formatFoodMoney, getRestaurantPayoutStatus, getWalletPayout, getWalletPayoutBalance, listWalletPayoutPage, requestWalletPayout } from '../../api/food';
 import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { apiErrorMessage } from './foodShared';
 
@@ -20,6 +20,24 @@ function WalletPayoutsSection({ restaurantId, t, f, isOwner = false }) {
   const [amount, setAmount] = useState('');
   const [requesting, setRequesting] = useState(false);
   const [confirmingId, setConfirmingId] = useState(null);
+  // G14-B6: one payout at a time expands to its full row (review,
+  // transfer, ledger, failure) fetched from the detail route.
+  const [expandedId, setExpandedId] = useState(null);
+  const [details, setDetails] = useState({});
+  const [detailErrorId, setDetailErrorId] = useState(null);
+  const [detailLoadingId, setDetailLoadingId] = useState(null);
+  const toggleDetail = async (payout) => {
+    if (expandedId === payout.id) { setExpandedId(null); return; }
+    setExpandedId(payout.id);
+    if (details[payout.id]) return;
+    setDetailLoadingId(payout.id); setDetailErrorId(null);
+    try {
+      const row = await getWalletPayout(restaurantId, payout.id);
+      if (row) setDetails((prev) => ({ ...prev, [payout.id]: row }));
+      else setDetailErrorId(payout.id);
+    } catch { setDetailErrorId(payout.id); }
+    finally { setDetailLoadingId(null); }
+  };
   const sequence = useRef(0);
   const submitLock = useRef(false);
   const load = useCallback(async (offset = 0) => {
@@ -81,7 +99,18 @@ function WalletPayoutsSection({ restaurantId, t, f, isOwner = false }) {
         <div className="fd-row" style={{ gap: '.5rem', flexWrap: 'wrap' }}><input id={`wallet-payout-${restaurantId}`} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} aria-describedby={`wallet-min-${restaurantId}`} disabled={requesting} /><button type="submit" className="fd-btn" disabled={requesting || !valid} data-track="ui.374063ed56.3">{requesting ? t('food.merchant.payouts.requesting', 'Requesting…') : t('food.merchant.payouts.requestPayout', 'Request payout')}</button></div>
         <p id={`wallet-min-${restaurantId}`} className="fd-card-meta">{t('food.merchant.payouts.minPayout', 'Minimum payout: {{amount}}', { amount: formatFoodMoney(balance.minPayoutCents, balance.currencyCode) })} · {f('availableLimit')}</p>
       </form>
-      <details className="fd-finance-advanced"><summary>{f('recentPayouts')}</summary>{payouts.length ? payouts.map(p => <div key={p.id} className="fd-payout-status-grid"><div className="fd-row fd-row-between"><span>{formatFoodMoney(p.amount_cents, p.currency_code)}</span><Pill ready={p.status === 'completed'}>{t(`food.merchant.payouts.status.${p.status}`, p.status)}</Pill></div>{p.status === 'draft' && <div className="fd-row fd-row-between"><span className="fd-card-meta">{f('draftAwaitingOwner')}</span>{isOwner && <button type="button" className="fd-btn fd-btn-sm" disabled={confirmingId === p.id} onClick={() => confirmDraft(p.id)} data-track="ui.374063ed56.10">{confirmingId === p.id ? t('food.common.loading', 'Loading') : f('confirmDraft')}</button>}</div>}</div>) : <p className="fd-card-meta">{f('noPayouts')}</p>}
+      <details className="fd-finance-advanced"><summary>{f('recentPayouts')}</summary>{payouts.length ? payouts.map(p => <div key={p.id} className="fd-payout-status-grid"><div className="fd-row fd-row-between"><span>{formatFoodMoney(p.amount_cents, p.currency_code)}</span><Pill ready={p.status === 'completed'}>{t(`food.merchant.payouts.status.${p.status}`, p.status)}</Pill></div>{p.status === 'draft' && <div className="fd-row fd-row-between"><span className="fd-card-meta">{f('draftAwaitingOwner')}</span>{isOwner && <button type="button" className="fd-btn fd-btn-sm" disabled={confirmingId === p.id} onClick={() => confirmDraft(p.id)} data-track="ui.374063ed56.10">{confirmingId === p.id ? t('food.common.loading', 'Loading') : f('confirmDraft')}</button>}</div>}
+        <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" aria-expanded={expandedId === p.id} onClick={() => toggleDetail(p)}>{expandedId === p.id ? f('payoutDetailHide') : f('payoutDetail')}</button>
+        {expandedId === p.id && (detailLoadingId === p.id ? <p role="status">{t('food.common.loading', 'Loading')}</p> : detailErrorId === p.id ? <p className="fd-finance-notice fd-finance-error" role="alert">{f('payoutDetailUnavailable')}</p> : details[p.id] ? <dl className="fd-payout-detail">
+          <div><dt>{f('payoutRequested')}</dt><dd>{details[p.id].created_at ? new Date(details[p.id].created_at).toLocaleString() : '—'}</dd></div>
+          {details[p.id].reviewed_by && <div><dt>{f('payoutReviewedBy')}</dt><dd>{details[p.id].reviewed_by}</dd></div>}
+          {details[p.id].reviewed_at && <div><dt>{f('payoutReviewedAt')}</dt><dd>{new Date(details[p.id].reviewed_at).toLocaleString()}</dd></div>}
+          {details[p.id].review_note && <div><dt>{f('payoutReviewNote')}</dt><dd>{details[p.id].review_note}</dd></div>}
+          {details[p.id].stripe_transfer_id && <div><dt>{f('payoutTransfer')}</dt><dd>{details[p.id].stripe_transfer_id}</dd></div>}
+          {details[p.id].ledger_transaction_id && <div><dt>{f('payoutLedger')}</dt><dd>{details[p.id].ledger_transaction_id}</dd></div>}
+          {details[p.id].failure_reason && <div><dt>{f('payoutFailure')}</dt><dd>{details[p.id].failure_reason}</dd></div>}
+        </dl> : null)}
+      </div>) : <p className="fd-card-meta">{f('noPayouts')}</p>}
       {payoutsTotal > 0 && <div className="fd-row fd-pager-row"><span className="fd-card-meta">{t('food.merchant.payouts.historyShowing', { from: payoutsTotal === 0 ? 0 : payoutsOffset + 1, to: Math.min(payoutsTotal, payoutsOffset + PAYOUT_PAGE_SIZE), total: payoutsTotal })}</span><button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" disabled={payoutsOffset === 0} onClick={() => { const next = Math.max(0, payoutsOffset - PAYOUT_PAGE_SIZE); setPayoutsOffset(next); load(next); }} data-track="ui.374063ed56.8">{t('food.merchant.payouts.historyPrevious')}</button><button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" disabled={payoutsOffset + PAYOUT_PAGE_SIZE >= payoutsTotal} onClick={() => { const next = payoutsOffset + PAYOUT_PAGE_SIZE; setPayoutsOffset(next); load(next); }} data-track="ui.374063ed56.9">{t('food.merchant.payouts.historyNext')}</button></div>}
       </details>
     </>}
