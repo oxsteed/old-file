@@ -795,6 +795,56 @@ const T = {
       ar: 'اكتملت مراجعة التدقيق. افتح الطلب لعرض الإيصال وحزمة الأدلة النهائية.',
     },
   },
+  // G14-A2 (D-847): mid-flight audit notices. Bodies stay generic; the
+  // request title rides in data, never interpolated into the body.
+  audit_share_granted: {
+    title: {
+      en: 'You were granted audit access',
+      fr: 'Accès d’audit accordé',
+      es: 'Se te otorgó acceso de auditoría',
+      ht: 'Yo ba ou aksè pou odit',
+      ar: 'تم منحك حق الوصول إلى التدقيق',
+    },
+    body: {
+      en: 'You were granted access to review an audit request. Open the request to see the approved evidence.',
+      fr: 'Un accès vous a été accordé pour examiner une demande d’audit. Ouvrez la demande pour voir les preuves approuvées.',
+      es: 'Se te otorgó acceso para revisar una solicitud de auditoría. Abre la solicitud para ver la evidencia aprobada.',
+      ht: 'Yo ba ou aksè pou revize yon demann odit. Louvri demann lan pou wè prèv ki apwouve yo.',
+      ar: 'تم منحك حق الوصول لمراجعة طلب تدقيق. افتح الطلب لعرض الأدلة المعتمدة.',
+    },
+  },
+  audit_message_received: {
+    title: {
+      en: 'New message on your audit request',
+      fr: 'Nouveau message sur votre demande d’audit',
+      es: 'Nuevo mensaje en tu solicitud de auditoría',
+      ht: 'Nouvo mesaj sou demann odit ou',
+      ar: 'رسالة جديدة على طلب التدقيق الخاص بك',
+    },
+    body: {
+      en: 'A new message was posted on an audit request. Open the request to read it.',
+      fr: 'Un nouveau message a été publié sur une demande d’audit. Ouvrez la demande pour le lire.',
+      es: 'Se publicó un nuevo mensaje en una solicitud de auditoría. Abre la solicitud para leerlo.',
+      ht: 'Yo poste yon nouvo mesaj sou yon demann odit. Louvri demann lan pou li li.',
+      ar: 'تم نشر رسالة جديدة على طلب تدقيق. افتح الطلب لقراءتها.',
+    },
+  },
+  audit_receipt_recorded: {
+    title: {
+      en: 'Auditor confirmed receipt',
+      fr: 'Réception confirmée par l’auditeur',
+      es: 'El auditor confirmó la recepción',
+      ht: 'Oditè a konfime li resevwa li',
+      ar: 'أكّد المدقق الاستلام',
+    },
+    body: {
+      en: 'The reviewing auditor confirmed receipt of the approved evidence package. Open the request to see the receipt.',
+      fr: 'L’auditeur chargé de l’examen a confirmé la réception du dossier de preuves approuvées. Ouvrez la demande pour voir le reçu.',
+      es: 'El auditor revisor confirmó la recepción del paquete de evidencia aprobada. Abre la solicitud para ver el recibo.',
+      ht: 'Oditè k ap revize a konfime li resevwa pake prèv ki apwouve yo. Louvri demann lan pou wè resi a.',
+      ar: 'أكّد المدقق المراجع استلام حزمة الأدلة المعتمدة. افتح الطلب لعرض الإيصال.',
+    },
+  },
   food_order_accepted: {
     title: {
       en: 'Order confirmed',
@@ -3621,6 +3671,28 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض قائمة التدقيق',
     },
     audit_review_completed: {
+      en: 'View Audit Request',
+      fr: 'Voir la demande d’audit',
+      es: 'Ver solicitud de auditoría',
+      ht: 'Gade demann odit la',
+      ar: 'عرض طلب التدقيق',
+    },
+    // G14-A2 (D-847): the mid-flight notices link to the same request.
+    audit_share_granted: {
+      en: 'View Audit Request',
+      fr: 'Voir la demande d’audit',
+      es: 'Ver solicitud de auditoría',
+      ht: 'Gade demann odit la',
+      ar: 'عرض طلب التدقيق',
+    },
+    audit_message_received: {
+      en: 'View Audit Request',
+      fr: 'Voir la demande d’audit',
+      es: 'Ver solicitud de auditoría',
+      ht: 'Gade demann odit la',
+      ar: 'عرض طلب التدقيق',
+    },
+    audit_receipt_recorded: {
       en: 'View Audit Request',
       fr: 'Voir la demande d’audit',
       es: 'Ver solicitud de auditoría',

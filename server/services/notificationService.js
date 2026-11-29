@@ -524,6 +524,10 @@ exports.sendNotification = async ({
       // way as the audience notices, so an offline requester or auditor
       // learns the review is done without reopening the app.
       'audit_review_completed',
+      // G14-A2 (D-847): a grant and a receipt are single events, so they
+      // email like the completion notice. A message does not: thread
+      // traffic would email on every reply.
+      'audit_share_granted', 'audit_receipt_recorded',
       'credit_identity_verification_requested', 'credit_identity_verification_approved',
       'credit_identity_verification_rejected', 'credit_sanctions_review_required',
       'credit_sanctions_cleared', 'credit_sanctions_confirmed',

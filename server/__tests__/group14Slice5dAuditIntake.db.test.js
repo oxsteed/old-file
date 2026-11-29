@@ -325,8 +325,16 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     const secondDoc = await seedDocument(owner.id);
     const second = await postAs(owner, `/api/audit-requests/${created.id}/evidence`, { documentId: secondDoc }).expect(201);
     await postAs(owner, `/api/audit-requests/${created.id}/evidence/${second.body.evidence.id}/reject`).expect(200);
+    // G14-A2 (D-847): the grant notifies the auditor after the commit.
+    const grantsBefore = await countNotifications(auditor.id, 'audit_share_granted');
     const granted = await postAs(owner, `/api/audit-requests/${created.id}/shares`, { auditorUserId: auditor.id }).expect(201);
     expect(granted.body.share.active).toBe(true);
+    expect(await countNotifications(auditor.id, 'audit_share_granted')).toBe(grantsBefore + 1);
+    const { rows: [grantNote] } = await pool.query(
+      `SELECT title FROM notifications WHERE user_id = $1 AND type = 'audit_share_granted' ORDER BY created_at DESC LIMIT 1`,
+      [auditor.id],
+    );
+    expect(grantNote.title).toBe('You were granted audit access');
     const auditorView = await getAs(auditor, `/api/audit-requests/${created.id}/evidence`).expect(200);
     expect(auditorView.body.evidence.map((item) => item.documentId)).toEqual([documentId]);
     const ownerView = await getAs(owner, `/api/audit-requests/${created.id}/evidence`).expect(200);
@@ -423,17 +431,25 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     await postAs(auditor, `/api/audit-requests/${created.id}/messages`, { message: 'x'.repeat(5001), idempotencyKey: crypto.randomUUID() }).expect(400);
     await postAs(auditor, `/api/audit-requests/${created.id}/messages`, { message: 'hello' }).expect(400);
     const key = crypto.randomUUID();
+    // G14-A2 (D-847): the fresh message notifies the other participant
+    // (the requester), never the author.
+    const ownerMsgsBefore = await countNotifications(owner.id, 'audit_message_received');
+    const auditorMsgsBefore = await countNotifications(auditor.id, 'audit_message_received');
     const first = await postAs(auditor, `/api/audit-requests/${created.id}/messages`, {
       message: 'Please confirm the September close is final.',
       idempotencyKey: key,
     }).expect(201);
     expect(first.body.message.authorRole).toBe('customer');
+    expect(await countNotifications(owner.id, 'audit_message_received')).toBe(ownerMsgsBefore + 1);
+    expect(await countNotifications(auditor.id, 'audit_message_received')).toBe(auditorMsgsBefore);
     const replayed = await postAs(auditor, `/api/audit-requests/${created.id}/messages`, {
       message: 'Please confirm the September close is final.',
       idempotencyKey: key,
     }).expect(200);
     expect(replayed.body.replayed).toBe(true);
     expect(replayed.body.message.id).toBe(first.body.message.id);
+    // A replay is not a new message: nobody is notified again.
+    expect(await countNotifications(owner.id, 'audit_message_received')).toBe(ownerMsgsBefore + 1);
     await postAs(auditor, `/api/audit-requests/${created.id}/messages`, {
       message: 'A different message.',
       idempotencyKey: key,
@@ -442,6 +458,8 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
       message: 'Confirmed — the September close is final.',
       idempotencyKey: crypto.randomUUID(),
     }).expect(201);
+    // G14-A2 (D-847): the owner's reply notifies the auditor.
+    expect(await countNotifications(auditor.id, 'audit_message_received')).toBe(auditorMsgsBefore + 1);
     const thread = await getAs(admin, `/api/audit-requests/${created.id}/messages`).expect(200);
     expect(thread.body.messages).toHaveLength(2);
     expect(thread.body.messages[0].message).toMatch(/September close is final/);
@@ -461,10 +479,18 @@ describeDb('Group 14 Slice 5d: support audits (716-720)', () => {
     await postAs(owner, `/api/audit-requests/${created.id}/receipts`, {}).expect(403);
     await postAs(admin, `/api/audit-requests/${created.id}/receipts`, {}).expect(403);
     await postAs(stranger, `/api/audit-requests/${created.id}/receipts`, {}).expect(404);
+    // G14-A2 (D-847): the receipt notifies the requester after the commit.
+    const receiptsBefore = await countNotifications(owner.id, 'audit_receipt_recorded');
     const receipt = await postAs(auditor, `/api/audit-requests/${created.id}/receipts`, { note: 'Package received.' }).expect(201);
     expect(receipt.body.receipt.receivedBy).toBe(auditor.id);
     expect(receipt.body.receipt.createdAt).toBeTruthy();
     expect(receipt.body.receipt.note).toBe('Package received.');
+    expect(await countNotifications(owner.id, 'audit_receipt_recorded')).toBe(receiptsBefore + 1);
+    const { rows: [receiptNote] } = await pool.query(
+      `SELECT title FROM notifications WHERE user_id = $1 AND type = 'audit_receipt_recorded' ORDER BY created_at DESC LIMIT 1`,
+      [owner.id],
+    );
+    expect(receiptNote.title).toBe('Auditor confirmed receipt');
     expect(receipt.body.receipt.package).toEqual(expect.arrayContaining([documentId, secondDoc]));
     expect(receipt.body.receipt.package).toHaveLength(2);
     const listed = await getAs(owner, `/api/audit-requests/${created.id}/receipts`).expect(200);

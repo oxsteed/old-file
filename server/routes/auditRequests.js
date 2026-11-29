@@ -51,7 +51,7 @@ const defaultStorage = require('../utils/statementStorage');
 const { notifySupportStaff } = require('../services/supportNotificationService');
 const { sendEmail } = require('../utils/email');
 const { withTransaction } = require('../utils/transaction');
-const { notifyAuditReviewCompleted } = require('../services/auditReviewNotifications');
+const { notifyAuditReviewCompleted, notifyAuditShareGranted, notifyAuditMessageReceived, notifyAuditReceiptRecorded } = require('../services/auditReviewNotifications');
 // G14-A5 (D-845): the audit router reuses the archive's own standing
 // rules instead of inventing a second scope model — settlement standing
 // from the investigation router, restaurant-credit standing from the
@@ -694,6 +694,10 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         }
         throw error;
       }
+      // G14-A2 (D-847): the grant commits above (single-statement
+      // insert), so the auditor is told after the commit, never inside
+      // it. A notice failure cannot roll the grant back.
+      await notifyAuditShareGranted({ userId: auditorUserId, auditRequestId: request.id, shareId: row.id, title: request.title });
       res.status(201).json({ share: shareView(row) });
     } catch (error) { next(error); }
   });
@@ -1047,7 +1051,26 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
          RETURNING *`,
         [request.id, req.user.id, authorRole, message, idempotencyKey],
       );
-      if (rows[0]) return res.status(201).json({ message: messageView(rows[0]), replayed: false });
+      if (rows[0]) {
+        // G14-A2 (D-847): a fresh message reaches the other participants
+        // — the requester and every auditor holding an active grant —
+        // after the insert commits. An idempotent replay below sends
+        // nothing: it is not a new message.
+        const { rows: grantRows } = await pool.query(
+          `SELECT DISTINCT auditor_user_id FROM audit_request_shares
+            WHERE audit_request_id = $1 AND revoked_at IS NULL AND expires_at > NOW()`,
+          [request.id],
+        );
+        const recipients = new Set([
+          String(request.requested_by),
+          ...grantRows.map((grant) => String(grant.auditor_user_id)),
+        ]);
+        recipients.delete(String(req.user.id));
+        for (const userId of recipients) {
+          await notifyAuditMessageReceived({ userId, auditRequestId: request.id, messageId: rows[0].id, title: request.title });
+        }
+        return res.status(201).json({ message: messageView(rows[0]), replayed: false });
+      }
       const { rows: [existing] } = await pool.query(
         `SELECT * FROM audit_request_messages WHERE audit_request_id = $1 AND idempotency_key = $2`,
         [request.id, idempotencyKey],
@@ -1093,6 +1116,9 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
          VALUES ($1, $2, $3::jsonb, $4) RETURNING *`,
         [request.id, req.user.id, JSON.stringify(approved.package), note],
       );
+      // G14-A2 (D-847): the receipt commits above, so the requester is
+      // told after the commit, never inside it.
+      await notifyAuditReceiptRecorded({ userId: request.requested_by, auditRequestId: request.id, receiptId: row.id, title: request.title });
       res.status(201).json({ receipt: receiptView(row) });
     } catch (error) { next(error); }
   });

@@ -384,6 +384,12 @@ const NOTIFICATION_TYPES = [
   // Group 14 Slice 5i (745, D-788): the review is complete — the
   // requester and the auditors holding an active grant are told.
   { type: 'audit_review_completed', group: 'credit' },
+  // G14-A2 (D-847): the audit workflow notifies mid-flight — a grant
+  // reaches the auditor, a message reaches the other participants, a
+  // receipt reaches the requester.
+  { type: 'audit_share_granted', group: 'credit' },
+  { type: 'audit_message_received', group: 'credit' },
+  { type: 'audit_receipt_recorded', group: 'credit' },
   // G1-B6 (D-673): a customer files a product return request; the
   // helper who sold the order and the operations admins are notified.
   { type: 'marketplace_return_requested', group: 'support' },
