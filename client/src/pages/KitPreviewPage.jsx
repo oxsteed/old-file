@@ -48,12 +48,16 @@ export default function KitPreviewPage() {
     return () => { cancelled = true; };
   }, [kitId, t]);
 
+  // Slice 7a (D-876): a paused kit reads as paused, never as an
+  // empty or unavailable kit.
   const availabilityLabel = preview
-    ? preview.availability === 'full'
-      ? t('kitPreview.availabilityFull')
-      : preview.availability === 'partial'
-        ? t('kitPreview.availabilityPartial')
-        : t('kitPreview.availabilityNone')
+    ? preview.paused
+      ? t('kitPreview.availabilityPaused')
+      : preview.availability === 'full'
+        ? t('kitPreview.availabilityFull')
+        : preview.availability === 'partial'
+          ? t('kitPreview.availabilityPartial')
+          : t('kitPreview.availabilityNone')
     : '';
 
   return (
@@ -85,13 +89,20 @@ export default function KitPreviewPage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${preview.availability === 'full' ? 'bg-emerald-500/15 text-emerald-400' : preview.availability === 'partial' ? 'bg-yellow-500/15 text-yellow-400' : 'bg-red-500/15 text-red-400'}`}>
+              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${preview.paused ? 'bg-yellow-500/15 text-yellow-400' : preview.availability === 'full' ? 'bg-emerald-500/15 text-emerald-400' : preview.availability === 'partial' ? 'bg-yellow-500/15 text-yellow-400' : 'bg-red-500/15 text-red-400'}`}>
                 {availabilityLabel}
               </span>
               <span className="font-semibold text-white">
                 {t('kitPreview.estimatedTotal', { total: formatCents(preview.estimatedTotalCents || 0) })}
               </span>
             </div>
+            {preview.paused && (
+              <p className="text-sm text-yellow-400 bg-yellow-500/10 rounded-lg px-3 py-2">
+                {preview.pauseReason
+                  ? t('kitPreview.pausedWithReason', { reason: preview.pauseReason })
+                  : t('kitPreview.pausedBanner')}
+              </p>
+            )}
             {preview.items.length === 0 ? (
               <p className="text-sm text-gray-500">{t('kitPreview.noItems')}</p>
             ) : (
@@ -119,6 +130,12 @@ export default function KitPreviewPage() {
                               })}
                             </span>
                           )}
+                          {/* Slice 7a (D-875): the lead time rides the line; an unset lead time shows nothing. */}
+                          {line.leadTimeDays != null && (
+                            <span className="block text-xs text-gray-500 mt-0.5">
+                              {t('kitPreview.leadTimeDays', { count: line.leadTimeDays })}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 pr-4 text-gray-300">{line.quantity}</td>
                         <td className="py-2.5 pr-4 text-gray-300">
@@ -128,9 +145,12 @@ export default function KitPreviewPage() {
                           {line.effectiveLineTotalCents == null ? '—' : formatCents(line.effectiveLineTotalCents)}
                         </td>
                         <td className="py-2.5 text-gray-300">
-                          {line.effectiveAvailable
-                            ? t('kitPreview.available')
-                            : t('kitPreview.unavailable')}
+                          {/* Slice 7a (D-876): a paused line reads as paused, never silently unavailable. */}
+                          {line.paused
+                            ? t('kitPreview.paused')
+                            : line.effectiveAvailable
+                              ? t('kitPreview.available')
+                              : t('kitPreview.unavailable')}
                         </td>
                       </tr>
                     ))}

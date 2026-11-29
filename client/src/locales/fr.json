@@ -26073,7 +26073,9 @@
           "available": "Disponible",
           "substituted": "Substitué",
           "unavailable": "Indisponible",
-          "missing": "Manquant"
+          "missing": "Manquant",
+          "paused": "En pause",
+          "out_of_stock": "Rupture de stock"
         }
       },
       "fallback": {
@@ -26100,6 +26102,92 @@
         "unitPrice": "Prix unitaire",
         "lineTotal": "Total de ligne",
         "status": "Statut"
+      }
+    },
+    "catalog": {
+      "title": "Catalogue",
+      "helper": "Les articles de votre programme, le stock, les délais et les pauses.",
+      "empty": "Aucun article au catalogue pour le moment. Ajoutez des produits à un kit pour les voir ici.",
+      "total": "{total} articles",
+      "close": "Fermer",
+      "paused": "En pause",
+      "leadTimeDays_one": "Délai : {{count}} jour",
+      "leadTimeDays_other": "Délai : {{count}} jours",
+      "marketplaceStock": "Stock sur la place de marché : {count}",
+      "pauseReasonPlaceholder": "Pourquoi est-il en pause ? (obligatoire)",
+      "stockInvalid": "Saisissez un nombre entier de 0 à 999999, ou laissez vide pour effacer.",
+      "leadTimeInvalid": "Saisissez un nombre entier de jours de 0 à 90, ou laissez vide pour effacer.",
+      "saveFailed": "Impossible d'enregistrer cette modification. Veuillez réessayer.",
+      "pauseReasonRequired": "Une pause nécessite un motif.",
+      "table": {
+        "item": "Article",
+        "price": "Prix",
+        "stock": "Stock",
+        "leadTime": "Délai",
+        "status": "Statut"
+      },
+      "stock": {
+        "title": "Stock",
+        "placeholder": "Quantité disponible, p. ex. 12",
+        "save": "Enregistrer le stock",
+        "clear": "Effacer le stock",
+        "helper": "Votre propre quantité disponible pour ce programme. Laissez vide pour l'effacer."
+      },
+      "leadTime": {
+        "title": "Délai",
+        "placeholder": "Jours, p. ex. 3",
+        "save": "Enregistrer le délai",
+        "clear": "Effacer le délai",
+        "helper": "Nombre de jours avant l'expédition de cet article. Laissez vide si non défini."
+      },
+      "pause": {
+        "title": "Pause",
+        "pause": "Mettre l'article en pause",
+        "resume": "Reprendre l'article",
+        "paused": "Cet article est en pause.",
+        "pausedWithReason": "En pause : {reason}"
+      },
+      "kitPause": {
+        "title": "Mettre le kit en pause",
+        "pause": "Mettre le kit en pause",
+        "resume": "Reprendre le kit",
+        "paused": "Ce kit est en pause.",
+        "pausedWithReason": "En pause : {reason}"
+      },
+      "kitsUsing": {
+        "title": "Kits utilisant cet article"
+      },
+      "history": {
+        "title": "Historique",
+        "eventTypes": {
+          "stock_updated": "Stock mis à jour",
+          "lead_time_set": "Délai défini",
+          "lead_time_cleared": "Délai effacé",
+          "paused": "En pause",
+          "resumed": "Repris"
+        }
+      },
+      "quality": {
+        "title": "Qualité du catalogue",
+        "clean": "Tout semble prêt. Aucun contrôle ne nécessite d'attention.",
+        "summary": "{attention} à surveiller · {info} remarques · {total} au total",
+        "viewItem": "Voir l'article",
+        "viewKit": "Voir le kit",
+        "severities": {
+          "attention": "Attention",
+          "info": "Remarque"
+        },
+        "types": {
+          "missing_lead_time": "{product} n'a pas de délai",
+          "item_unavailable": "{product} est indisponible",
+          "product_missing": "{product} est absent de la place de marché",
+          "item_paused": "{product} est en pause",
+          "item_out_of_stock": "{product} est en rupture de stock",
+          "marketplace_out_of_stock": "{product} est en rupture de stock sur la place de marché",
+          "substitution_unavailable": "Le substitut de {product} est indisponible",
+          "kit_no_available_lines": "{kit} n'a aucune ligne disponible",
+          "kit_paused": "{kit} est en pause"
+        }
       }
     },
     "export": {
@@ -43946,6 +44034,12 @@
     "unknownProduct": "Produit inconnu",
     "available": "Disponible",
     "unavailable": "Indisponible",
+    "availabilityPaused": "En pause",
+    "pausedBanner": "Ce kit est en pause pour le moment.",
+    "pausedWithReason": "Ce kit est en pause : {reason}",
+    "paused": "En pause",
+    "leadTimeDays_one": "Délai : {{count}} jour",
+    "leadTimeDays_other": "Délai : {{count}} jours",
     "substitutedWith": "Substitué par {name} : {reason}",
     "fallbackWithProgram": "{label} — voir le programme {programType}",
     "table": {

@@ -26073,7 +26073,9 @@
           "available": "Disponib",
           "substituted": "Ranplase",
           "unavailable": "Pa disponib",
-          "missing": "Manke"
+          "missing": "Manke",
+          "paused": "An poz",
+          "out_of_stock": "Pa gen stok"
         }
       },
       "fallback": {
@@ -26100,6 +26102,92 @@
         "unitPrice": "Pri inite",
         "lineTotal": "Total liy",
         "status": "Estati"
+      }
+    },
+    "catalog": {
+      "title": "Katalòg",
+      "helper": "Atik pwogram ou a, stok, delè, ak poz yo.",
+      "empty": "Pa gen atik nan katalòg la ankò. Ajoute pwodwi nan yon twous pou wè yo isit la.",
+      "total": "{total} atik",
+      "close": "Fèmen",
+      "paused": "An poz",
+      "leadTimeDays_one": "Delè: {{count}} jou",
+      "leadTimeDays_other": "Delè: {{count}} jou",
+      "marketplaceStock": "Stok nan mache a: {count}",
+      "pauseReasonPlaceholder": "Poukisa li an poz? (obligatwa)",
+      "stockInvalid": "Antre yon nonb antye ant 0 ak 999999, oswa kite l vid pou efase l.",
+      "leadTimeInvalid": "Antre yon nonb antye jou ant 0 ak 90, oswa kite l vid pou efase l.",
+      "saveFailed": "Pa t kapab anrejistre chanjman sa a. Eseye ankò.",
+      "pauseReasonRequired": "Yon poz bezwen yon rezon.",
+      "table": {
+        "item": "Atik",
+        "price": "Pri",
+        "stock": "Stok",
+        "leadTime": "Delè",
+        "status": "Estati"
+      },
+      "stock": {
+        "title": "Stok",
+        "placeholder": "Kantite ki disponib, pa egzanp 12",
+        "save": "Anrejistre stok la",
+        "clear": "Efase stok la",
+        "helper": "Pwòp kantite ou genyen pou pwogram sa a. Kite l vid pou efase l."
+      },
+      "leadTime": {
+        "title": "Delè",
+        "placeholder": "Jou, pa egzanp 3",
+        "save": "Anrejistre delè a",
+        "clear": "Efase delè a",
+        "helper": "Konbyen jou anvan yo voye atik sa a. Kite l vid si li pa defini."
+      },
+      "pause": {
+        "title": "Poz",
+        "pause": "Mete atik la an poz",
+        "resume": "Reprann atik la",
+        "paused": "Atik sa a an poz.",
+        "pausedWithReason": "An poz: {reason}"
+      },
+      "kitPause": {
+        "title": "Mete twous la an poz",
+        "pause": "Mete twous la an poz",
+        "resume": "Reprann twous la",
+        "paused": "Twous sa a an poz.",
+        "pausedWithReason": "An poz: {reason}"
+      },
+      "kitsUsing": {
+        "title": "Twous ki itilize atik sa a"
+      },
+      "history": {
+        "title": "Istorik",
+        "eventTypes": {
+          "stock_updated": "Stok mete ajou",
+          "lead_time_set": "Delè defini",
+          "lead_time_cleared": "Delè efase",
+          "paused": "An poz",
+          "resumed": "Reprann"
+        }
+      },
+      "quality": {
+        "title": "Kalite katalòg la",
+        "clean": "Tout sanble pare. Okenn verifikasyon pa bezwen atansyon.",
+        "summary": "{attention} bezwen atansyon · {info} nòt · {total} an total",
+        "viewItem": "Wè atik la",
+        "viewKit": "Wè twous la",
+        "severities": {
+          "attention": "Atansyon",
+          "info": "Nòt"
+        },
+        "types": {
+          "missing_lead_time": "{product} pa gen delè",
+          "item_unavailable": "{product} pa disponib",
+          "product_missing": "{product} pa nan mache a",
+          "item_paused": "{product} an poz",
+          "item_out_of_stock": "{product} pa gen stok",
+          "marketplace_out_of_stock": "{product} pa gen stok nan mache a",
+          "substitution_unavailable": "Ranplasan {product} la pa disponib",
+          "kit_no_available_lines": "{kit} pa gen okenn liy ki disponib",
+          "kit_paused": "{kit} an poz"
+        }
       }
     },
     "export": {
@@ -43946,6 +44034,12 @@
     "unknownProduct": "Pwodwi enkoni",
     "available": "Disponib",
     "unavailable": "Pa disponib",
+    "availabilityPaused": "An poz",
+    "pausedBanner": "Twous sa a an poz kounye a.",
+    "pausedWithReason": "Twous sa a an poz: {reason}",
+    "paused": "An poz",
+    "leadTimeDays_one": "Delè: {{count}} jou",
+    "leadTimeDays_other": "Delè: {{count}} jou",
     "substitutedWith": "Ranplase pa {name}: {reason}",
     "fallbackWithProgram": "{label} — gade pwogram {programType} la",
     "table": {
