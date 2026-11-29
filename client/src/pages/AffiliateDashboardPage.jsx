@@ -833,8 +833,8 @@ export default function AffiliateDashboardPage() {
                                       aria-label={t('affiliateDashboard.referral.labelPlaceholder')}
                                       className="flex-1 min-w-0 bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white focus:border-orange-500 focus:outline-none"
                                     />
-                                    <button onClick={() => renameReferralLink(l.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300">{t('common.save')}</button>
-                                    <button onClick={() => setRenamingLinkId(null)} className="text-xs text-gray-500 hover:text-gray-300">{t('common.cancel')}</button>
+                                    <button onClick={() => renameReferralLink(l.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.13">{t('common.save')}</button>
+                                    <button onClick={() => setRenamingLinkId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.14">{t('common.cancel')}</button>
                                   </span>
                                 ) : (
                                   <p className="text-xs text-white font-medium truncate">{l.label}</p>
@@ -893,7 +893,7 @@ export default function AffiliateDashboardPage() {
                           <div>
                             <button
                               onClick={() => setShowArchivedLinks((v) => !v)}
-                              className="text-[11px] font-semibold text-gray-400 hover:text-gray-200"
+                              className="text-[11px] font-semibold text-gray-400 hover:text-gray-200" data-track="ui.911eb77e84.15"
                             >
                               {t('affiliateDashboard.referral.archivedTitle', { count: referralLinks.filter((l) => l.status === 'archived').length })}
                             </button>
@@ -905,7 +905,7 @@ export default function AffiliateDashboardPage() {
                                 </div>
                                 <button
                                   onClick={() => restoreReferralLink(l.id)}
-                                  className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition"
+                                  className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.16"
                                 >
                                   {t('affiliateDashboard.referral.restoreButton')}
                                 </button>
