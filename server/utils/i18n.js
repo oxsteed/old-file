@@ -112,6 +112,28 @@ const T = {
       ar: 'أبلغ المورّد عن تأخير في طلبك. افتح طلبك لعرض السبب وما سيحدث بعد ذلك.',
     },
   },
+  // Slice 6h (790, D-870): a resolved return notifies the buyer. One
+  // type for all three outcomes; the body is parameterized through the
+  // S-19 shape (data.params.outcome, localized through
+  // returnOutcomeName), so the outcome and the next step stay in the
+  // recipient's language. No amounts: the email carries only an
+  // authenticated link to the order.
+  supplier_return_resolved: {
+    title: {
+      en: 'Your return was resolved',
+      fr: 'Votre retour a été résolu',
+      es: 'Tu devolución fue resuelta',
+      ht: 'Retou ou a te rezoud',
+      ar: 'تمت معالجة طلب الإرجاع الخاص بك',
+    },
+    body: {
+      en: 'Your return for order #{orderId} was {{outcome}}',
+      fr: 'Votre retour pour la commande nº {orderId} a été {{outcome}}',
+      es: 'Tu devolución del pedido n.º {orderId} fue {{outcome}}',
+      ht: 'Retou ou pou kòmand #{orderId} te {{outcome}}',
+      ar: 'تمت معالجة إرجاعك للطلب رقم {orderId}: {{outcome}}',
+    },
+  },
   // Slice 6e (D-837): the operations admins hear when a supplier
   // escalates a stuck order.
   supplier_order_escalated: {
@@ -3719,6 +3741,14 @@ const EMAIL_TEMPLATES = {
       es: 'Ver estados de cuenta',
       ht: 'Gade releve yo',
       ar: 'عرض كشوفات الحساب',
+    },
+    // Slice 6h (790, D-870): the return-resolution email links to the order.
+    supplier_return_resolved: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
     },
     audit_request_received: {
       en: 'View Audit Queue',

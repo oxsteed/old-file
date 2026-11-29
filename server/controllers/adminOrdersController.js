@@ -4,6 +4,7 @@ const { sendError, sendValidationError } = require('../utils/apiError');
 const { withTransaction } = require('../utils/transaction');
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
+const { sendNotification } = require('../services/notificationService');
 
 // ADM-063: allowed marketplace order status transitions. Mirrors the
 // database guard in migration 603 (which remains as defense in depth), but
@@ -645,6 +646,40 @@ async function decideReturnRequest(req, res) {
 
     logger.info('Marketplace return request decided', { returnId, adminId, decision });
     res.json({ success: true, data: decided });
+    // Slice 6h (790, D-870): an admin decline is a resolution too, so
+    // the buyer hears it now, after commit, through the same notice the
+    // supplier decline sends. The idempotency key names the return and
+    // the outcome, so a supplier decline and an admin decline of the
+    // same return can never double-notify (first decision wins, and
+    // only the decider notifies). A notify failure is logged (and
+    // incidented) and never fails the decision.
+    if (decision === 'declined' && decided.user_id) {
+      try {
+        const result = await sendNotification({
+          userId: decided.user_id,
+          type: 'supplier_return_resolved',
+          data: { order_id: decided.order_id, return_id: returnId, params: { orderId: decided.order_id, outcome: 'declined' } },
+          action_url: `/marketplace/orders/${decided.order_id}`,
+          idempotencyKey: `supplier-return-resolved:declined:${returnId}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of admin return decision', { returnId, decision, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_return_resolution_notice_failed',
+              severity: 'medium',
+              message: `Admin return ${decision} notice failed for return ${returnId}`,
+              dedupeKey: `supplier-return-resolution-notify:${decision}:${returnId}`,
+              details: { returnId, decision, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier return resolution notice incident failed', { returnId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of admin return decision', { returnId, decision, error: err.message });
+      }
+    }
   } catch (error) {
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
     if (error?.statusCode === 409) return sendError(res, 409, error.message);

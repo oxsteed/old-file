@@ -50,6 +50,11 @@ const {
   deliverSupplierReturnReplacement,
 } = require('../controllers/affiliatePayoutsController');
 const { decideReturnRequest } = require('../controllers/adminOrdersController');
+const {
+  reserveRefund,
+  settleRefund,
+  notifyReturnRefundResolved,
+} = require('../services/marketplaceRefundService');
 
 test('affiliate supplier returns DB suite requires explicit synthetic disposable database opt-in', () => {
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
@@ -100,6 +105,17 @@ dbDescribe('supplier-handled returns against the real database', () => {
   let overReturnId;
   let kitOrderId;
   let kitReturnId;
+  // CP5 (790): resolution-notice fixtures — one requested return for
+  // the supplier decline notice, one for the admin decline notice, and
+  // one approved return each for the full- and partial-refund hooks.
+  let declineOrderId;
+  let declineReturnId;
+  let adminDeclineOrderId;
+  let adminDeclineReturnId;
+  let refundOrderId;
+  let refundReturnId;
+  let partialOrderId;
+  let partialReturnId;
 
   async function makeCompletedOrder({ lineProductId, lineQty, fulfilledQty }) {
     const now = new Date();
@@ -401,6 +417,30 @@ dbDescribe('supplier-handled returns against the real database', () => {
     });
     expect(kitRes.statusCode).toBe(201);
     kitReturnId = kitRes.body.data.id;
+
+    // CP5 (790): resolution-notice fixtures. The decline pair stays
+    // requested until their tests decide them; the refund pair gets a
+    // succeeded payment transaction so the refund hook can settle.
+    async function makeNoticeFixture(reason) {
+      const ord = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+      const res = await openReturn({
+        orderId: ord.orderId, userId: customer.id, reason,
+        lines: [{ itemId: ord.lineId, quantity: 1 }],
+      });
+      expect(res.statusCode).toBe(201);
+      return { orderId: ord.orderId, returnId: res.body.data.id };
+    }
+    ({ orderId: declineOrderId, returnId: declineReturnId } = await makeNoticeFixture('Notice decline case'));
+    ({ orderId: adminDeclineOrderId, returnId: adminDeclineReturnId } = await makeNoticeFixture('Notice admin decline case'));
+    ({ orderId: refundOrderId, returnId: refundReturnId } = await makeNoticeFixture('Notice full refund case'));
+    ({ orderId: partialOrderId, returnId: partialReturnId } = await makeNoticeFixture('Notice partial refund case'));
+    for (const orderId of [refundOrderId, partialOrderId]) {
+      await pool.query(
+        `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, status)
+         VALUES ($1, $2, 1000, 'succeeded')`,
+        [orderId, `pi_affret_${tag}_${orderId}`]
+      );
+    }
   });
 
   afterAll(async () => {
@@ -999,5 +1039,154 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(detail.body.data.return.return_tracking_number).toBe('RET-BACK-9');
     expect(detail.body.data.order.delivered_at).toBeTruthy();
     expect(detail.body.data.order.status).toBe('completed');
+  });
+
+  // ── CP5 (790): resolution notice ───────────────────────────────────
+  async function latestReturnNotice(returnId) {
+    const { rows } = await pool.query(
+      `SELECT id, user_id, type, title, body, data, action_url
+         FROM notifications
+        WHERE type = 'supplier_return_resolved'
+          AND data::jsonb ->> 'return_id' = $1
+        ORDER BY created_at DESC, id DESC LIMIT 1`,
+      [String(returnId)]
+    );
+    return rows[0] || null;
+  }
+
+  test('supplier decline sends the resolution notice naming the outcome and the next step', async () => {
+    const declined = await call(declineSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(declineReturnId) },
+      body: { note: 'Beyond the returnable condition.' },
+    });
+    expect(declined.statusCode).toBe(200);
+    const notice = await latestReturnNotice(declineReturnId);
+    expect(notice).toBeTruthy();
+    expect(notice.user_id).toBe(customer.id);
+    expect(notice.title).toBe('Your return was resolved');
+    expect(notice.body).toContain(`order #${declineOrderId}`);
+    expect(notice.body).toContain('declined. The supplier gave a reason');
+    expect(notice.data.params.outcome).toBe('declined');
+    expect(notice.data.params.orderId).toBe(declineOrderId);
+    expect(notice.action_url).toBe(`/marketplace/orders/${declineOrderId}`);
+  });
+
+  test('admin decline sends the same resolution notice', async () => {
+    const decided = await call(decideReturnRequest, {
+      user: { id: admin.id },
+      params: { returnId: String(adminDeclineReturnId) },
+      body: { decision: 'declined', note: 'Admin decline for the notice test.' },
+    });
+    expect(decided.statusCode).toBe(200);
+    const notice = await latestReturnNotice(adminDeclineReturnId);
+    expect(notice).toBeTruthy();
+    expect(notice.user_id).toBe(customer.id);
+    expect(notice.body).toContain('declined. The supplier gave a reason');
+    expect(notice.data.params.outcome).toBe('declined');
+  });
+
+  test('shipping a replacement sends the resolution notice with the replacement outcome', async () => {
+    // The over return has a pending replacement from the CP3 test.
+    const { rows: [rep] } = await pool.query(
+      `SELECT id FROM order_return_replacements
+        WHERE return_request_id = $1 AND status = 'pending'`,
+      [overReturnId]
+    );
+    expect(rep).toBeTruthy();
+    const shipped = await call(shipSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(overReturnId), replacementId: String(rep.id) },
+      body: { trackingNumber: 'REPL-TRACK-9' },
+    });
+    expect(shipped.statusCode).toBe(200);
+    const notice = await latestReturnNotice(overReturnId);
+    expect(notice).toBeTruthy();
+    expect(notice.user_id).toBe(customer.id);
+    expect(notice.body).toContain('resolved with a replacement. Your replacement is on its way');
+    expect(notice.data.params.outcome).toBe('replacement_shipped');
+    expect(notice.action_url).toBe(`/marketplace/orders/${overOrderId}`);
+  });
+
+  test('approval alone sends no resolution notice', async () => {
+    const approved = await call(approveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(refundReturnId) },
+      body: {},
+    });
+    expect(approved.statusCode).toBe(200);
+    expect(await latestReturnNotice(refundReturnId)).toBeNull();
+  });
+
+  test('a full refund settles the return to refunded and notifies once; a replay notifies nobody', async () => {
+    const reservation = await reserveRefund({
+      orderId: refundOrderId, fullRefund: true,
+      reason: 'Full refund for the notice test', actorUserId: admin.id,
+      requestId: `refund-full-${tag}`,
+    });
+    expect(Number(reservation.refund.amount_cents)).toBe(1000);
+    const result = await settleRefund(reservation, {
+      id: `re_affret_full_${tag}`, status: 'succeeded', amount: 1000, currency: 'usd',
+    });
+    expect(result.refund.status).toBe('succeeded');
+    expect(result.returnRefunded).toBeTruthy();
+    expect(result.returnRefunded.status).toBe('refunded');
+    const { rows: [ret] } = await pool.query(
+      `SELECT status FROM order_return_requests WHERE id = $1`,
+      [refundReturnId]
+    );
+    expect(ret.status).toBe('refunded');
+    const { rows: events } = await pool.query(
+      `SELECT event FROM order_return_request_events
+        WHERE return_request_id = $1 ORDER BY created_at ASC`,
+      [refundReturnId]
+    );
+    expect(events.map((e) => e.event)).toEqual(['requested', 'approved', 'refunded']);
+    await notifyReturnRefundResolved(result);
+    const notice = await latestReturnNotice(refundReturnId);
+    expect(notice).toBeTruthy();
+    expect(notice.user_id).toBe(customer.id);
+    expect(notice.body).toContain('resolved with a refund. The refund was issued');
+    expect(notice.data.params.outcome).toBe('refunded');
+    // A replay settles nothing and notifies nobody.
+    const replay = await settleRefund(reservation, {
+      id: `re_affret_full_${tag}`, status: 'succeeded', amount: 1000, currency: 'usd',
+    });
+    expect(replay.replay).toBe(true);
+    expect(replay.returnRefunded).toBeUndefined();
+    await notifyReturnRefundResolved(replay);
+    const { rows: [count] } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM notifications
+        WHERE type = 'supplier_return_resolved'
+          AND data::jsonb ->> 'return_id' = $1`,
+      [String(refundReturnId)]
+    );
+    expect(count.n).toBe(1);
+  });
+
+  test('a partial refund leaves the return alone and notifies nobody', async () => {
+    const approved = await call(approveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(partialReturnId) },
+      body: {},
+    });
+    expect(approved.statusCode).toBe(200);
+    const reservation = await reserveRefund({
+      orderId: partialOrderId, requestedAmountCents: 400,
+      reason: 'Partial refund for the notice test', actorUserId: admin.id,
+      requestId: `refund-partial-${tag}`,
+    });
+    const result = await settleRefund(reservation, {
+      id: `re_affret_partial_${tag}`, status: 'succeeded', amount: 400, currency: 'usd',
+    });
+    expect(result.refund.status).toBe('succeeded');
+    expect(result.returnRefunded).toBeNull();
+    const { rows: [ret] } = await pool.query(
+      `SELECT status FROM order_return_requests WHERE id = $1`,
+      [partialReturnId]
+    );
+    expect(ret.status).toBe('approved');
+    await notifyReturnRefundResolved(result);
+    expect(await latestReturnNotice(partialReturnId)).toBeNull();
   });
 });

@@ -211,6 +211,20 @@ async function settleRefund(reservation, providerRefund) {
       const { voidClaimedCommissionsForRefund } = require('./affiliatePayoutVoidOnRefund');
       affiliateVoid = await voidClaimedCommissionsForRefund(client, reservation.order.id);
     }
+    // Slice 6h (790, D-870): a full refund also resolves any live
+    // return on the order, in this same transaction as the money, so
+    // the return and the refund can never disagree. Partial refunds
+    // never reach this branch: the buyer is still owed the remainder
+    // or a replacement, so the return stays live. The resolved return
+    // rides out for the post-commit resolution notice.
+    let returnRefunded = null;
+    if (fullRefund) {
+      const { markReturnRefunded } = require('./affiliateSupplierReturns');
+      returnRefunded = await markReturnRefunded(client, {
+        orderId: reservation.order.id,
+        actorId: refund.actor_user_id || null,
+      });
+    }
     await client.query(
       `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
        VALUES ($1, $2, $3, $4)`,
@@ -221,7 +235,7 @@ async function settleRefund(reservation, providerRefund) {
         reason: refund.reason,
       }), refund.actor_user_id || null]
     );
-    return { refund: updatedRefund.rows[0], transaction: updatedTransaction.rows[0], order: updatedOrder.rows[0], replay: false, affiliateVoid };
+    return { refund: updatedRefund.rows[0], transaction: updatedTransaction.rows[0], order: updatedOrder.rows[0], replay: false, affiliateVoid, returnRefunded };
   }, 'marketplace_refund_settlement');
 }
 
@@ -256,6 +270,49 @@ async function notifyMarketplaceRefundSucceeded(result) {
     orderId: order?.id,
     error: err.message,
   }));
+}
+
+async function notifyReturnRefundResolved(result) {
+  // Slice 6h (790, D-870): a full refund that resolved a return
+  // notifies the buyer after the settlement commits, from the same
+  // post-commit spot as the refund notice. Replays notify nobody (the
+  // return already resolved), and a partial refund leaves the return
+  // alone, so there is nothing to notify. A notify failure is logged
+  // (and incidented) and never fails the refund.
+  if (!result?.returnRefunded || result.replay) return;
+  const ret = result.returnRefunded;
+  try {
+    const { sendNotification } = require('./notificationService');
+    const notified = await sendNotification({
+      userId: ret.user_id,
+      type: 'supplier_return_resolved',
+      data: { order_id: ret.order_id, return_id: ret.id, params: { orderId: ret.order_id, outcome: 'refunded' } },
+      action_url: `/marketplace/orders/${ret.order_id}`,
+      idempotencyKey: `supplier-return-resolved:refunded:${ret.id}`,
+    });
+    if (notified && notified.success !== true) {
+      logger.warn('[marketplaceRefund] return resolution notification failed', {
+        orderId: ret.order_id, returnId: ret.id, error: notified.error || 'send_failed',
+      });
+      try {
+        await require('./incidentStore').recordIncident({
+          type: 'supplier_return_resolution_notice_failed',
+          severity: 'medium',
+          message: `Return refunded notice failed for return ${ret.id}`,
+          dedupeKey: `supplier-return-resolution-notify:refunded:${ret.id}`,
+          details: { orderId: ret.order_id, returnId: ret.id, error: notified.error || 'send_failed' },
+        });
+      } catch (incidentError) {
+        logger.warn('[marketplaceRefund] return resolution notice incident failed', {
+          orderId: ret.order_id, error: incidentError.message,
+        });
+      }
+    }
+  } catch (err) {
+    logger.warn('[marketplaceRefund] return resolution notification failed', {
+      orderId: ret?.order_id, returnId: ret?.id, error: err.message,
+    });
+  }
 }
 
 async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval }) {
@@ -302,6 +359,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   const result = await settleRefund(reservation, providerRefund);
   await notifyMarketplaceRefundSucceeded(result);
   await notifyAffiliateVoid(result);
+  await notifyReturnRefundResolved(result);
   return result;
 }
 
@@ -326,6 +384,7 @@ async function reconcileMarketplaceRefundReservation(reservation) {
   const result = await settleRefund(reservation, providerRefund);
   await notifyMarketplaceRefundSucceeded(result);
   await notifyAffiliateVoid(result);
+  await notifyReturnRefundResolved(result);
   return result;
 }
 
@@ -334,5 +393,6 @@ module.exports = {
   reconcileMarketplaceRefundReservation,
   reserveRefund,
   settleRefund,
+  notifyReturnRefundResolved,
   stableIdempotencyKey,
 };

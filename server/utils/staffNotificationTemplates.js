@@ -223,4 +223,38 @@ function staffDecisionName(decision, lang = 'en') {
   return entry[lang] || entry.en;
 }
 
-module.exports = { staffNotifications, staffRoleNames, staffRoleName, staffDecisionName };
+// Slice 6h (790, D-870): the resolution notice names the outcome and
+// the next step in one localized phrase, interpolated through
+// data.params.outcome (the S-19 shape). A decline states the reason
+// lives on the order; a replacement points at tracking; a refund
+// points at the order for the issued refund.
+const returnOutcomeNames = {
+  declined: {
+    en: 'declined. The supplier gave a reason — open your order to see it and what happens next.',
+    es: 'rechazada. El proveedor indicó un motivo: abre tu pedido para verlo y conocer los próximos pasos.',
+    fr: 'refusé. Le fournisseur a indiqué un motif : ouvrez votre commande pour le voir et connaître la suite.',
+    ht: 'refize. Founisè a te bay yon rezon — louvri kòmand ou a pou wè l ak sa k ap pase apre.',
+    ar: 'مرفوض. ذكر المورّد سبباً — افتح طلبك لعرضه ومعرفة ما سيحدث بعد ذلك.',
+  },
+  replacement_shipped: {
+    en: 'resolved with a replacement. Your replacement is on its way — open your order to track it.',
+    es: 'resuelta con un reemplazo. Tu reemplazo está en camino: abre tu pedido para seguirlo.',
+    fr: 'résolu avec un remplacement. Votre remplacement est en route : ouvrez votre commande pour le suivre.',
+    ht: 'rezoud ak yon ranplasman. Ranplasman ou an sou wout — louvri kòmand ou a pou swiv li.',
+    ar: 'تمت معالجته ببديل. البديل في الطريق — افتح طلبك لتتبعه.',
+  },
+  refunded: {
+    en: 'resolved with a refund. The refund was issued — open your order to see it.',
+    es: 'resuelta con un reembolso. El reembolso fue emitido: abre tu pedido para verlo.',
+    fr: 'résolu avec un remboursement. Le remboursement a été émis : ouvrez votre commande pour le voir.',
+    ht: 'rezoud ak yon ranbousman. Ranbousman an te emèt — louvri kòmand ou a pou wè l.',
+    ar: 'تمت معالجته باسترداد. تم إصدار المبلغ المسترد — افتح طلبك لعرضه.',
+  },
+};
+function returnOutcomeName(outcome, lang = 'en') {
+  const entry = returnOutcomeNames[String(outcome || '').toLowerCase()];
+  if (!entry) return String(outcome || '');
+  return entry[lang] || entry.en;
+}
+
+module.exports = { staffNotifications, staffRoleNames, staffRoleName, staffDecisionName, returnOutcomeName };
