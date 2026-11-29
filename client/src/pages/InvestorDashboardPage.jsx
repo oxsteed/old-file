@@ -254,10 +254,16 @@ export default function InvestorDashboardPage() {
 
   // Customer-class accounts use the approved projection; they do not need a
   // legacy mode switch to reach the same reporting workspace.
+  // G14-B7 (D-849): a user with no reporting grant at all used to be
+  // bounced silently to /dashboard with no copy and no way forward.
+  // The redirect now goes to the access-application page, which lists
+  // the capabilities they can apply for (including investor.reporting)
+  // and their grant history with reasons — the page itself is the
+  // explanation and the next step.
   useEffect(() => {
     if (!user || !projectionSettled) return;
     if (!legacyInvestor && !hasInvestorAccess) {
-      navigate('/dashboard', { replace: true });
+      navigate('/settings/applications', { replace: true });
     }
   }, [user, legacyInvestor, projectionSettled, hasInvestorAccess, navigate]);
 

@@ -351,6 +351,10 @@ const NOTIFICATION_TYPES = [
   // 737 (D-780): removal is its own type (the holder can no longer open
   // the dashboard, so the notice points at Settings to re-apply).
   { type: 'invest_reporting_audience_removed', group: 'credit' },
+  // G14-B2 (D-849): suspension is its own type for the same reason —
+  // a suspended holder fails the gate and cannot open the dashboard,
+  // so the notice points at Settings instead of at a page that 403s.
+  { type: 'invest_reporting_audience_suspended', group: 'credit' },
   { type: 'credit_card_frozen', group: 'credit' },
   { type: 'credit_card_revoked', group: 'credit' },
   // Credit redesign (D-800): the owner is told on every reveal and card action.

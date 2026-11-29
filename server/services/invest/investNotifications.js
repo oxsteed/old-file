@@ -130,4 +130,16 @@ async function notifyInvestorAudienceRemoved({ userId, reasonCode, datasets, ent
   });
 }
 
-module.exports = { notifyInvestor, notifyAmendmentReconfirmation, notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, moneyText };
+// G14-B2 (D-849): suspension is its own type for the same reason — a
+// suspended holder fails the gate and cannot open the dashboard, so the
+// notice names the suspension and points at Settings to review the
+// applications, never at a page that would 403.
+async function notifyInvestorAudienceSuspended({ userId, reasonCode, datasets, entityCount, idempotencyKey }) {
+  return notifyInvestor({
+    userId, type: 'invest_reporting_audience_suspended',
+    data: { changeAction: 'suspend', reasonCode: reasonCode || null, datasets: datasets || null, entityCount: entityCount == null ? null : entityCount, path: '/settings/applications' },
+    actionUrl: '/settings/applications', idempotencyKey,
+  });
+}
+
+module.exports = { notifyInvestor, notifyAmendmentReconfirmation, notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended, moneyText };

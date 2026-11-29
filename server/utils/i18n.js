@@ -677,6 +677,25 @@ const T = {
       ar: 'تمت إزالة وصولك إلى تقارير المستثمرين. لم تعد مجموعات البيانات والكيانات الخاصة بك متاحة. يمكنك طلب الوصول مجددًا من الإعدادات.',
     },
   },
+  // G14-B2 (D-849): suspension is its own type for the same reason —
+  // the suspended holder fails the gate, so the notice names the
+  // suspension and points at Settings, never at the dashboard.
+  invest_reporting_audience_suspended: {
+    title: {
+      en: 'Investor reporting access suspended',
+      fr: 'Accès aux rapports investisseurs suspendu',
+      es: 'Acceso a informes para inversores suspendido',
+      ht: 'Aksè rapò envestisè yo sispann',
+      ar: 'تم تعليق الوصول إلى تقارير المستثمرين',
+    },
+    body: {
+      en: 'Your investor reporting access was suspended. Your reporting datasets and entities are unavailable while the suspension stands. You can review your applications in Settings.',
+      fr: 'Votre accès aux rapports investisseurs a été suspendu. Vos jeux de données et entités sont indisponibles pendant la suspension. Vous pouvez consulter vos demandes dans Réglages.',
+      es: 'Su acceso a informes para inversores fue suspendido. Sus conjuntos de datos y entidades no están disponibles mientras dure la suspensión. Puede revisar sus solicitudes en Ajustes.',
+      ht: 'Yo sispann aksè rapò envestisè ou. Dataset ak antite ou yo pa disponib pandan sispansyon an. Ou ka revize demann ou yo nan Anviwònman.',
+      ar: 'تم تعليق وصولك إلى تقارير المستثمرين. مجموعات البيانات والكيانات الخاصة بك غير متاحة أثناء التعليق. يمكنك مراجعة طلباتك في الإعدادات.',
+    },
+  },
   credit_identity_verification_requested: {
     title: { en: 'Identity review requested', es: 'Solicitud de revisión de identidad', fr: 'Demande de vérification d’identité', ht: 'Demann verifikasyon idantite', ar: 'تم طلب مراجعة الهوية' },
     body: { en: 'Your identity review request is in the compliance queue.', es: 'Tu solicitud de revisión de identidad está en la cola de cumplimiento.', fr: 'Votre demande de vérification d’identité est dans la file de conformité.', ht: 'Demann verifikasyon idantite ou nan ke konformite a.', ar: 'طلب مراجعة هويتك في قائمة الامتثال.' },
@@ -3510,6 +3529,15 @@ const EMAIL_TEMPLATES = {
       es: 'Solicitar acceso',
       ht: 'Mande aksè',
       ar: 'طلب الوصول',
+    },
+    // G14-B2 (D-849): the suspended notice points at Settings too — a
+    // suspended holder cannot open the dashboard either.
+    invest_reporting_audience_suspended: {
+      en: 'Review Applications',
+      fr: 'Voir les demandes',
+      es: 'Revisar solicitudes',
+      ht: 'Gade demann yo',
+      ar: 'مراجعة الطلبات',
     },
     // G10-1: consultant payout leg.
     consultant_payout_paid: {

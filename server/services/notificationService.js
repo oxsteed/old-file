@@ -520,6 +520,8 @@ exports.sendNotification = async ({
       'invest_reporting_audience_granted', 'invest_reporting_audience_changed',
       // 737 (D-780): removal emails the same way as the other audience notices.
       'invest_reporting_audience_removed',
+      // G14-B2 (D-849): suspension emails the same way as the other audience notices.
+      'invest_reporting_audience_suspended',
       // 745 (D-788): the audit-review completion notice emails the same
       // way as the audience notices, so an offline requester or auditor
       // learns the review is done without reopening the app.

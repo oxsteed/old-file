@@ -364,22 +364,32 @@ describeDb('Group 14 Slice 5h: handle access changes (736-740)', () => {
     expect(await audienceNotices(applicant.id, 'invest_reporting_audience_changed')).toHaveLength(0);
   });
 
-  test('737: suspending and reinstating an investor.reporting grant still send the changed notice', async () => {
+  test('737: suspending an investor.reporting grant sends the suspended notice at Settings; reinstating sends the changed notice', async () => {
     const applicant = await makeUser('customer');
     const requestId = await seedInvestorRequest(applicant, ['overview']);
     const body = await approveInvestorRequest(requestId);
     const { rows: grantRows } = await pool.query(`SELECT version FROM access_grants WHERE id = $1`, [body.grantId]);
     const suspended = await postAs(investorReviewer, `/api/admin/access-requests/grants/${body.grantId}`, { action: 'suspend', expectedVersion: grantRows[0].version, reasonCode: 'policy_not_met' });
     expect(suspended.status).toBe(200);
-    let changed = await audienceNotices(applicant.id, 'invest_reporting_audience_changed');
-    expect(changed).toHaveLength(1);
-    expect(changed[0].data.changeAction).toBe('suspend');
-    expect(changed[0].action_url).toBe('/investor/dashboard');
+    // G14-B2 (D-849): a suspension is its own type — the suspended
+    // holder fails the gate and cannot open the dashboard, so the notice
+    // names the suspension and points at Settings, never at the dashboard.
+    const suspendedNotices = await audienceNotices(applicant.id, 'invest_reporting_audience_suspended');
+    expect(suspendedNotices).toHaveLength(1);
+    expect(suspendedNotices[0].title).toBe('Investor reporting access suspended');
+    expect(suspendedNotices[0].body.length).toBeGreaterThan(0);
+    expect(suspendedNotices[0].action_url).toBe('/settings/applications');
+    expect(suspendedNotices[0].data.changeAction).toBe('suspend');
+    expect(suspendedNotices[0].data.reasonCode).toBe('policy_not_met');
+    expect(await audienceNotices(applicant.id, 'invest_reporting_audience_changed')).toHaveLength(0);
     const reinstated = await postAs(investorReviewer, `/api/admin/access-requests/grants/${body.grantId}`, { action: 'reinstate', expectedVersion: suspended.body.grant.version, reasonCode: 'review_complete' });
     expect(reinstated.status).toBe(200);
-    changed = await audienceNotices(applicant.id, 'invest_reporting_audience_changed');
-    expect(changed).toHaveLength(2);
-    expect(changed[1].data.changeAction).toBe('reinstate');
+    // A reinstate still sends the changed notice at the dashboard: the
+    // holder can open it again.
+    const changed = await audienceNotices(applicant.id, 'invest_reporting_audience_changed');
+    expect(changed).toHaveLength(1);
+    expect(changed[0].data.changeAction).toBe('reinstate');
+    expect(changed[0].action_url).toBe('/investor/dashboard');
     // No removal notice fires for a temporary suspension.
     expect(await audienceNotices(applicant.id, 'invest_reporting_audience_removed')).toHaveLength(0);
   });
@@ -402,6 +412,25 @@ describeDb('Group 14 Slice 5h: handle access changes (736-740)', () => {
     expect(i18nSrc).toContain('invest_reporting_audience_removed: {\n      en: \'Request Access\'');
     const serviceSrc = fs.readFileSync(path.join(__dirname, '../services/notificationService.js'), 'utf8');
     expect(serviceSrc).toContain('invest_reporting_audience_removed');
+  });
+
+  test('G14-B2: the suspended type is registered on the whole notification surface', async () => {
+    // The suspend test above proves the type sends end to end with a
+    // non-empty title through the real notifyInvestor path. This test
+    // pins the rest of the registration surface: catalog, i18n copy,
+    // email button, and the email allow-list.
+    const { NOTIFICATION_TYPES } = require('../utils/notificationTypeCatalog');
+    expect(NOTIFICATION_TYPES.map((entry) => entry.type)).toContain('invest_reporting_audience_suspended');
+    const fs = require('fs');
+    const path = require('path');
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '../utils/i18n.js'), 'utf8');
+    const tBlock = i18nSrc.slice(i18nSrc.indexOf('invest_reporting_audience_suspended: {'));
+    for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+      expect(tBlock).toContain(`${lang}: '`);
+    }
+    expect(i18nSrc).toContain('invest_reporting_audience_suspended: {\n      en: \'Review Applications\'');
+    const serviceSrc = fs.readFileSync(path.join(__dirname, '../services/notificationService.js'), 'utf8');
+    expect(serviceSrc).toContain('invest_reporting_audience_suspended');
   });
 
   test('738: a cancelled export shows the cancellation status with the cancelled date', async () => {

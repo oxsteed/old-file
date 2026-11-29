@@ -10,7 +10,7 @@ const access = require('../services/access/accessService');
 const review = require('../services/access/reviewService');
 const registry = require('../services/access/policyRegistry');
 const flags = require('../services/access/flags');
-const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved } = require('../services/invest/investNotifications');
+const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended } = require('../services/invest/investNotifications');
 
 function send(res, result) {
   if (result.replay) res.set('Idempotent-Replay', 'true');
@@ -149,10 +149,16 @@ const grantChange = wrap('admin.access.grant', async (req, res) => {
   // D-780 (737): a revoke is a removal, not a change — it sends the
   // removal notice, which points at Settings to re-apply instead of at
   // the dashboard the removed holder can no longer open.
+  // G14-B2 (D-849): a suspend is its own type for the same reason — the
+  // suspended holder fails the gate, so the notice names the suspension
+  // and points at Settings. A reinstate still sends the changed notice
+  // at the dashboard: the holder can open it again.
   const grant = result.body && result.body.grant;
   if (result.status === 200 && grant && grant.capability === 'investor.reporting' && ['suspend', 'reinstate', 'revoke'].includes(b.action)) {
     if (b.action === 'revoke') {
       await notifyInvestorAudienceRemoved({ userId: grant.user_id, reasonCode: b.reasonCode || null, idempotencyKey: `invest-audience-grant:${grant.id}:${grant.version}:removed` });
+    } else if (b.action === 'suspend') {
+      await notifyInvestorAudienceSuspended({ userId: grant.user_id, reasonCode: b.reasonCode || null, idempotencyKey: `invest-audience-grant:${grant.id}:${grant.version}:suspended` });
     } else {
       await notifyInvestorAudienceChanged({ userId: grant.user_id, changeAction: b.action, reasonCode: b.reasonCode || null, idempotencyKey: `invest-audience-grant:${grant.id}:${grant.version}` });
     }
