@@ -53,6 +53,7 @@ const {
   getKitDetail: getKitDetailFromDb,
   updateKit: updateKitInDb,
   setKitStatus: setKitStatusInDb,
+  setKitPaused: setKitPausedInDb,
   addKitItem: addKitItemInDb,
   updateKitItem: updateKitItemInDb,
   removeKitItem: removeKitItemInDb,
@@ -66,6 +67,7 @@ const {
   listCatalogItems: listCatalogItemsFromDb,
   setStock: setCatalogItemStockInDb,
   setLeadTime: setCatalogItemLeadTimeInDb,
+  setItemPaused: setCatalogItemPausedInDb,
 } = require('../services/affiliateSupplierCatalog');
 const {
   RETURN_STATUSES,
@@ -1495,6 +1497,60 @@ async function setSupplierCatalogItemLeadTime(req, res) {
     kitServiceError(res, error, 'Error updating supplier catalog lead time', 'Failed to update lead time');
   }
 }
+
+// 794 (D-876): pause or resume one program item. Pause needs a
+// reason; resume does not. Both are idempotent re-submits.
+async function setSupplierCatalogItemPaused(req, res, paused) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { profile, alreadySet } = await setCatalogItemPausedInDb(programId, productId, {
+      paused,
+      reason: req.body?.reason,
+      actorId: userId,
+    });
+    res.json({ success: true, data: profile, alreadySet });
+  } catch (error) {
+    kitServiceError(res, error, 'Error changing supplier catalog pause', 'Failed to change pause state');
+  }
+}
+
+async function pauseSupplierCatalogItem(req, res) {
+  return setSupplierCatalogItemPaused(req, res, true);
+}
+
+async function resumeSupplierCatalogItem(req, res) {
+  return setSupplierCatalogItemPaused(req, res, false);
+}
+
+// 794 (D-876): pause or resume a whole kit. The kit stays visible to
+// the owner; the pause gates every line at read time.
+function setSupplierKitPausedHandler(paused) {
+  return async function setSupplierKitPaused(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return sendError(res, 401, 'Unauthorized');
+      const { programId, kitId } = req.params;
+      const program = await loadOwnedProgram(programId, userId);
+      if (!program) return sendError(res, 404, 'Program not found');
+      const kit = await setKitPausedInDb(kitId, programId, {
+        paused,
+        reason: req.body?.reason,
+        actorId: userId,
+      });
+      if (!kit) return sendError(res, 404, 'Kit not found');
+      res.json({ success: true, data: kit });
+    } catch (error) {
+      kitServiceError(res, error, 'Error changing supplier kit pause', 'Failed to change kit pause state');
+    }
+  };
+}
+
+const pauseSupplierKit = setSupplierKitPausedHandler(true);
+const resumeSupplierKit = setSupplierKitPausedHandler(false);
 
 // Order acceptance (772, D-834): separate accept and decline endpoints,
 // mirroring archive/restore. The decision row is the audit record; the
@@ -3068,6 +3124,10 @@ module.exports = {
   getSupplierCatalogItemProfile,
   setSupplierCatalogItemStock,
   setSupplierCatalogItemLeadTime,
+  pauseSupplierCatalogItem,
+  resumeSupplierCatalogItem,
+  pauseSupplierKit,
+  resumeSupplierKit,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

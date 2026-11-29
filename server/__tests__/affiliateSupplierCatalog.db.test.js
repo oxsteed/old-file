@@ -52,6 +52,10 @@ const {
   getSupplierCatalogItemProfile,
   setSupplierCatalogItemStock,
   setSupplierCatalogItemLeadTime,
+  pauseSupplierCatalogItem,
+  resumeSupplierCatalogItem,
+  pauseSupplierKit,
+  resumeSupplierKit,
 } = require('../controllers/affiliatePayoutsController');
 const {
   createSupplierKit,
@@ -169,6 +173,38 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
       user: { id: userId },
       params: { programId: String(progId), productId: String(productId) },
       body: { leadTimeDays },
+    });
+  }
+
+  async function pauseItem(productId, reason, userId = owner.id, progId = program.id) {
+    return call(pauseSupplierCatalogItem, {
+      user: { id: userId },
+      params: { programId: String(progId), productId: String(productId) },
+      body: { reason },
+    });
+  }
+
+  async function resumeItem(productId, userId = owner.id, progId = program.id) {
+    return call(resumeSupplierCatalogItem, {
+      user: { id: userId },
+      params: { programId: String(progId), productId: String(productId) },
+      body: {},
+    });
+  }
+
+  async function pauseKit(kitId, reason) {
+    return call(pauseSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kitId) },
+      body: { reason },
+    });
+  }
+
+  async function resumeKit(kitId) {
+    return call(resumeSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kitId) },
+      body: {},
     });
   }
 
@@ -494,5 +530,123 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
     await setLeadTime(availableProductId, null);
     const cleared = await getKit(kit.id);
     expect(cleared.body.data.items[0].leadTimeDays).toBe(null);
+  });
+
+  // ── 794 (D-876): availability pause ───────────────────────────────
+  test('item pause stores reason and actor, removes the line from the estimate', async () => {
+    const kit = await makeKit();
+    await addItemToKit(kit.id, secondAvailableProductId, 2);
+
+    const res = await pauseItem(secondAvailableProductId, 'Supplier is out until Friday');
+    expect(res.statusCode).toBe(200);
+    expect(res.body.alreadySet).toBe(false);
+    expect(res.body.data.program.paused).toBe(true);
+    expect(res.body.data.program.pauseReason).toBe('Supplier is out until Friday');
+    expect(res.body.data.program.pausedAt).toBeTruthy();
+    expect(res.body.data.pausedByName).toBe('Synthetic Catalog');
+    expect(res.body.data.effectiveAvailable).toBe(false);
+    expect(res.body.data.events[0]).toMatchObject({ eventType: 'paused' });
+
+    const inv = await getKitInventory(kit.id);
+    expect(inv.body.data.lines[0].stockState).toBe('paused');
+    expect(inv.body.data.summary.estimatedTotalCents).toBe(0);
+    expect(inv.body.data.summary.pausedLines).toBe(1);
+
+    const preview = await call(previewSupplierKitPublic, { params: { kitId: String(kit.id) } });
+    expect(preview.body.data.availability).toBe('none');
+    expect(preview.body.data.items[0].paused).toBe(true);
+    expect(preview.body.data.items[0].effectiveAvailable).toBe(false);
+
+    // The marketplace product row is untouched by the pause.
+    const { rows } = await pool.query(
+      'SELECT is_available FROM marketplace_products WHERE id = $1',
+      [secondAvailableProductId]
+    );
+    expect(rows[0].is_available).toBe(true);
+
+    const resumed = await resumeItem(secondAvailableProductId);
+    expect(resumed.statusCode).toBe(200);
+    expect(resumed.body.data.program.paused).toBe(false);
+    expect(resumed.body.data.program.pauseReason).toBe(null);
+    expect(resumed.body.data.effectiveAvailable).toBe(true);
+    expect(resumed.body.data.events[0].eventType).toBe('resumed');
+    const restored = await getKitInventory(kit.id);
+    expect(restored.body.data.summary.estimatedTotalCents).toBe(900);
+  });
+
+  test('item pause requires a reason and is idempotent; resume on unpaused is a no-op', async () => {
+    for (const bad of ['', '   ', 'x'.repeat(501)]) {
+      const res = await pauseItem(availableProductId, bad);
+      expect(res.statusCode).toBe(400);
+    }
+    const first = await pauseItem(availableProductId, 'Holding for restock');
+    expect(first.statusCode).toBe(200);
+    const again = await pauseItem(availableProductId, 'Holding for restock');
+    expect(again.statusCode).toBe(200);
+    expect(again.body.alreadySet).toBe(true);
+    const pausedEvents = again.body.data.events.filter((e) => e.eventType === 'paused');
+    expect(pausedEvents).toHaveLength(1);
+
+    const resumed = await resumeItem(availableProductId);
+    expect(resumed.body.alreadySet).toBe(false);
+    const resumedAgain = await resumeItem(availableProductId);
+    expect(resumedAgain.body.alreadySet).toBe(true);
+
+    const strangerRes = await pauseItem(availableProductId, 'Nope', stranger.id);
+    expect(strangerRes.statusCode).toBe(404);
+    const unknownRes = await pauseItem(crypto.randomUUID(), 'Nope');
+    expect(unknownRes.statusCode).toBe(404);
+  });
+
+  test('paused original still lets a recorded substitute stand in', async () => {
+    const kit = await makeKit();
+    const withItem = await addItemToKit(kit.id, availableProductId, 1);
+    const sub = await call(recordSupplierKitSubstitution, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id), itemId: String(withItem.items[0].id) },
+      body: { substituteProductId: secondAvailableProductId, reason: 'Cover the pause' },
+    });
+    expect(sub.statusCode).toBe(201);
+
+    await pauseItem(availableProductId, 'Paused for the week');
+    const inv = await getKitInventory(kit.id);
+    expect(inv.body.data.lines[0].stockState).toBe('substituted');
+    expect(inv.body.data.summary.estimatedTotalCents).toBe(450);
+    await resumeItem(availableProductId);
+  });
+
+  test('kit pause gates every line at read time and resume restores them untouched', async () => {
+    const kit = await makeKit();
+    await addItemToKit(kit.id, availableProductId, 1);
+    await addItemToKit(kit.id, secondAvailableProductId, 1);
+
+    const paused = await pauseKit(kit.id, 'Seasonal closure');
+    expect(paused.statusCode).toBe(200);
+    expect(paused.body.data.paused).toBe(true);
+    expect(paused.body.data.pauseReason).toBe('Seasonal closure');
+    expect(paused.body.data.status).toBe('active');
+    expect(paused.body.data.items.every((l) => l.paused === false)).toBe(true);
+
+    const preview = await call(previewSupplierKitPublic, { params: { kitId: String(kit.id) } });
+    expect(preview.body.data.paused).toBe(true);
+    expect(preview.body.data.pauseReason).toBe('Seasonal closure');
+    expect(preview.body.data.availability).toBe('paused');
+    expect(preview.body.data.estimatedTotalCents).toBe(0);
+
+    const detail = await getKit(kit.id);
+    expect(detail.body.data.paused).toBe(true);
+    expect(detail.body.data.availability.estimatedTotalCents).toBe(0);
+
+    const again = await pauseKit(kit.id, 'Seasonal closure');
+    expect(again.statusCode).toBe(200);
+    expect(again.body.data.paused).toBe(true);
+
+    const resumed = await resumeKit(kit.id);
+    expect(resumed.body.data.paused).toBe(false);
+    expect(resumed.body.data.pauseReason).toBe(null);
+    const restored = await call(previewSupplierKitPublic, { params: { kitId: String(kit.id) } });
+    expect(restored.body.data.paused).toBe(false);
+    expect(restored.body.data.availability).toBe('full');
+    expect(restored.body.data.estimatedTotalCents).toBe(1450);
   });
 });

@@ -249,6 +249,10 @@ router.get('/:programId/catalog/items', requireAuth, requireHelperCapability, af
 router.get('/:programId/catalog/items/:productId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogItemProfile);
 router.post('/:programId/catalog/items/:productId/stock', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemStock);
 router.post('/:programId/catalog/items/:productId/lead-time', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemLeadTime);
+router.post('/:programId/catalog/items/:productId/pause', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.pauseSupplierCatalogItem);
+router.post('/:programId/catalog/items/:productId/resume', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.resumeSupplierCatalogItem);
+router.post('/:programId/kits/:kitId/pause', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.pauseSupplierKit);
+router.post('/:programId/kits/:kitId/resume', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.resumeSupplierKit);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

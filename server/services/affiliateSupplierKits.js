@@ -484,6 +484,46 @@ async function setKitStatus(kitId, programId, status) {
   return serializeKit(rows[0], lines, fallback);
 }
 
+// Slice 7a (D-876): pause or resume a whole kit. Pause is a flag
+// on the kit row (the status enum is untouched — pausing never looks
+// like withdrawing, and resuming never needs a name check). A paused
+// kit gates every line at read time (resolveKitItems), so its
+// estimate is zero and the public preview reads as paused, while the
+// lines themselves are untouched: resuming restores exactly what was
+// there. Same idempotent shape as archive/restore.
+async function setKitPaused(kitId, programId, { paused, reason, actorId }) {
+  const row = await loadKitRow(kitId, programId);
+  if (!row) return null;
+  const wantPaused = paused === true;
+  let trimmedReason = null;
+  if (wantPaused) {
+    trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+    if (trimmedReason.length < 1 || trimmedReason.length > 500) {
+      throw new AppError('A pause reason of 1-500 characters is required', 400, 'validation_failed');
+    }
+  }
+  if (Boolean(row.is_paused) === wantPaused) {
+    const lines = await resolveKitItems(kitId);
+    const fallback = row.fallback_program_id
+      ? await loadFallbackProgram(row.fallback_program_id, programId)
+      : null;
+    return serializeKit(row, lines, fallback);
+  }
+  const { rows } = await pool.query(
+    `UPDATE affiliate_supplier_kits
+        SET is_paused = $1, pause_reason = $2, paused_at = $3, paused_by = $4,
+            updated_at = CURRENT_TIMESTAMP
+      WHERE id = $5 RETURNING *`,
+    [wantPaused, trimmedReason, wantPaused ? new Date() : null, wantPaused ? actorId : null, kitId]
+  );
+  const lines = await resolveKitItems(kitId);
+  const fallback = rows[0].fallback_program_id
+    ? await loadFallbackProgram(rows[0].fallback_program_id, programId)
+    : null;
+  logger.info('Supplier kit pause changed', { kitId, programId, paused: wantPaused });
+  return serializeKit(rows[0], lines, fallback);
+}
+
 async function addKitItem(kitId, programId, { productId, quantity, notes, sortOrder }) {
   const row = await loadKitRow(kitId, programId);
   if (!row) return null;
@@ -828,6 +868,7 @@ module.exports = {
   getKitDetail,
   updateKit,
   setKitStatus,
+  setKitPaused,
   addKitItem,
   updateKitItem,
   removeKitItem,

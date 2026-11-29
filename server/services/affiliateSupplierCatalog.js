@@ -410,6 +410,50 @@ async function setLeadTime(programId, productId, { leadTimeDays, actorId }) {
   return { profile: await getItemProfile(programId, productId), alreadySet: false };
 }
 
+// 794 (D-876): pause or resume one program item. Pause is a status
+// on the program row — a reason (1-500), a timestamp, and the actor —
+// never a mutation of the marketplace product row. Pausing an
+// already-paused item (or resuming an unpaused one) is an idempotent
+// 200 with no duplicate event. A paused line leaves the kit estimate
+// and the public preview; resuming restores it.
+async function setItemPaused(programId, productId, { paused, reason, actorId }) {
+  const product = await loadProductRow(productId);
+  if (!product) throw new AppError('Product not found', 404, 'product_not_found');
+  const wantPaused = paused === true;
+  let trimmedReason = null;
+  if (wantPaused) {
+    trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+    if (trimmedReason.length < 1 || trimmedReason.length > PAUSE_REASON_MAX) {
+      throw new AppError(`A pause reason of 1-${PAUSE_REASON_MAX} characters is required`, 400, 'validation_failed');
+    }
+  }
+  const current = await loadProgramItemRow(programId, productId);
+  if (current && Boolean(current.is_paused) === wantPaused) {
+    return { profile: await getItemProfile(programId, productId), alreadySet: true };
+  }
+  await withTransaction(pool, async (client) => {
+    await upsertProgramItem(client, {
+      programId,
+      productId,
+      patch: wantPaused
+        ? { is_paused: true, pause_reason: trimmedReason, paused_at: new Date(), paused_by: actorId }
+        : { is_paused: false, pause_reason: null, paused_at: null, paused_by: null },
+      actorId,
+    });
+    await recordEvent(client, {
+      programId,
+      productId,
+      eventType: wantPaused ? 'paused' : 'resumed',
+      stockQuantity: null,
+      leadTimeDays: null,
+      reason: trimmedReason,
+      actorId,
+    });
+  }, 'supplier_catalog_set_item_paused');
+  logger.info('Supplier catalog item pause changed', { programId, productId, paused: wantPaused });
+  return { profile: await getItemProfile(programId, productId), alreadySet: false };
+}
+
 module.exports = {
   STOCK_MAX,
   LEAD_TIME_MAX_DAYS,
@@ -428,4 +472,5 @@ module.exports = {
   loadProductRow,
   setStock,
   setLeadTime,
+  setItemPaused,
 };
