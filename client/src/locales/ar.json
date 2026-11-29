@@ -25705,6 +25705,85 @@
         "reversed": "ملغاة"
       }
     },
+    "statements": {
+      "title": "كشوفات الأرباح",
+      "helper": "صف واحد لكل فترة دفع في هذا البرنامج.",
+      "empty": "لا توجد كشوفات لهذا البرنامج بعد.",
+      "filterAll": "كل الحالات",
+      "detailTitle": "تفاصيل الكشف",
+      "commissionsTitle": "العمولات في هذا الكشف",
+      "commissionsEmpty": "لا توجد عمولات في هذا الكشف.",
+      "proratedNote": "الإجمالي أقل بمقدار {amount} من مجموع العمولات المسجل: قامت المبالغ المستردة الجزئية بتقسيط هذه الدفعة نسبيًا.",
+      "voidedNote": "تم إلغاء {count} عمولة بسبب المبالغ المستردة ({amount}).",
+      "failedReason": "فشل: {reason}",
+      "showDetail": "عرض التفاصيل",
+      "hideDetail": "إخفاء التفاصيل",
+      "product": "المنتج",
+      "commission": "العمولة",
+      "order": "الطلب",
+      "table": {
+        "period": "الفترة",
+        "amount": "الإجمالي",
+        "payable": "المستحق",
+        "commissions": "العمولات",
+        "status": "الحالة",
+        "reference": "المرجع",
+        "sent": "أُرسل",
+        "received": "استُلم",
+        "method": "الطريقة"
+      },
+      "failedReasons": {
+        "allCommissionsVoided": "تم إلغاء جميع العمولات بسبب المبالغ المستردة"
+      }
+    },
+    "adjustments": {
+      "title": "تعديلات الأرباح",
+      "helper": "كل تغيير في أرقام أرباحك، مع السبب.",
+      "empty": "لا توجد تعديلات لهذا البرنامج بعد.",
+      "filterAll": "كل الأنواع",
+      "systemActor": "النظام",
+      "amountLabel": "التغيير",
+      "dateLabel": "التاريخ",
+      "reasonLabel": "السبب",
+      "kindLabels": {
+        "commission_voided": "تم إلغاء العمولة",
+        "payout_failed": "فشل الدفع",
+        "attribution_reversed": "تم التراجع عن الإسناد",
+        "correction_decided": "تم البت في التصحيح"
+      },
+      "reasonLabels": {
+        "order_refunded": "تم استرداد الطلب",
+        "duplicate_voided": "تمت إزالة العمولة المكررة"
+      }
+    },
+    "disputes": {
+      "title": "نزاعات الكشوف",
+      "helper": "النزاع على كشف لا يغيّره أبدًا حتى يبتّ فيه مسؤول.",
+      "empty": "لا توجد نزاعات لهذا البرنامج بعد.",
+      "formTitle": "الاعتراض على هذا الكشف",
+      "reasonLabel": "السبب",
+      "descriptionLabel": "ما الخطأ؟",
+      "descriptionPlaceholder": "صف المشكلة في هذا الكشف.",
+      "submit": "فتح نزاع",
+      "submitted": "تم فتح النزاع.",
+      "decisionNoteLabel": "قرار المسؤول",
+      "alreadyOpen": "يوجد نزاع مفتوح بالفعل لهذا الكشف.",
+      "reasonLabels": {
+        "wrong_total": "المجموع غير صحيح",
+        "missing_commission": "عمولة مفقودة",
+        "wrong_period": "الفترة غير صحيحة",
+        "other": "أخرى"
+      },
+      "statusLabels": {
+        "open": "مفتوح",
+        "resolved": "تمت المعالجة",
+        "declined": "مرفوض"
+      }
+    },
+    "export": {
+      "button": "تصدير الأرباح المعتمدة (CSV)",
+      "error": "فشل التصدير. يرجى المحاولة مرة أخرى."
+    },
     "payout": {
       "title": "سجل المدفوعات",
       "emptyState": "لا توجد مدفوعات بعد. اكسب عمولات واطلب أول دفعة لك.",

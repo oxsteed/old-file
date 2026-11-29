@@ -25694,6 +25694,85 @@
         "reversed": "Anile"
       }
     },
+    "statements": {
+      "title": "Deklarasyon salè",
+      "helper": "Yon liy pou chak peryòd peman pou pwogram sa a.",
+      "empty": "Pa gen deklarasyon pou pwogram sa a ankò.",
+      "filterAll": "Tout estati yo",
+      "detailTitle": "Detay deklarasyon an",
+      "commissionsTitle": "Komisyon nan deklarasyon sa a",
+      "commissionsEmpty": "Pa gen komisyon nan deklarasyon sa a.",
+      "proratedNote": "Total la pi ba pase sòm komisyon yo anrejistre a pa {amount}: ranbousman pasyèl yo te prorate peman sa a.",
+      "voidedNote": "{count} komisyon yo te anile akòz ranbousman ({amount}).",
+      "failedReason": "Echwe: {reason}",
+      "showDetail": "Wè detay",
+      "hideDetail": "Kache detay",
+      "product": "Pwodwi",
+      "commission": "Komisyon",
+      "order": "Kòmand",
+      "table": {
+        "period": "Peryòd",
+        "amount": "Total",
+        "payable": "Peyab",
+        "commissions": "Komisyon",
+        "status": "Estati",
+        "reference": "Referans",
+        "sent": "Voye",
+        "received": "Resevwa",
+        "method": "Metòd"
+      },
+      "failedReasons": {
+        "allCommissionsVoided": "Tout komisyon yo te anile akòz ranbousman"
+      }
+    },
+    "adjustments": {
+      "title": "Ajisteman salè",
+      "helper": "Chak chanjman nan chif salè ou yo, ak rezon an.",
+      "empty": "Pa gen ajisteman pou pwogram sa a ankò.",
+      "filterAll": "Tout kalite yo",
+      "systemActor": "Sistèm",
+      "amountLabel": "Chanjman",
+      "dateLabel": "Dat",
+      "reasonLabel": "Rezon",
+      "kindLabels": {
+        "commission_voided": "Komisyon anile",
+        "payout_failed": "Peman echwe",
+        "attribution_reversed": "Atribisyon anile",
+        "correction_decided": "Koreksyon deside"
+      },
+      "reasonLabels": {
+        "order_refunded": "Kòmand ranbouse",
+        "duplicate_voided": "Komisyon doub yo retire"
+      }
+    },
+    "disputes": {
+      "title": "Diskisyon sou deklarasyon yo",
+      "helper": "Yon diskisyon sou yon deklarasyon pa janm chanje li jiskaske yon administratè deside.",
+      "empty": "Pa gen diskisyon pou pwogram sa a ankò.",
+      "formTitle": "Konteste deklarasyon sa a",
+      "reasonLabel": "Rezon",
+      "descriptionLabel": "Kisa ki pa mache?",
+      "descriptionPlaceholder": "Dekri pwoblèm nan ak deklarasyon sa a.",
+      "submit": "Louvri diskisyon",
+      "submitted": "Diskisyon ouvè.",
+      "decisionNoteLabel": "Desizyon administratè a",
+      "alreadyOpen": "Gen yon diskisyon ki deja ouvè pou deklarasyon sa a.",
+      "reasonLabels": {
+        "wrong_total": "Total ki pa kòrèk",
+        "missing_commission": "Komisyon ki manke",
+        "wrong_period": "Peryòd ki pa kòrèk",
+        "other": "Lòt"
+      },
+      "statusLabels": {
+        "open": "Ouvè",
+        "resolved": "Rezoud",
+        "declined": "Refize"
+      }
+    },
+    "export": {
+      "button": "Ekspòte salè apwouve yo (CSV)",
+      "error": "Ekspòtasyon an echwe. Tanpri eseye ankò."
+    },
     "payout": {
       "title": "Istwa peman",
       "emptyState": "Poko gen peman ankò. Jwenn komisyon epi mande premye peman ou.",

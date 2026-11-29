@@ -25694,6 +25694,85 @@
         "reversed": "Revertido"
       }
     },
+    "statements": {
+      "title": "Estados de ganancias",
+      "helper": "Una fila por período de pago de este programa.",
+      "empty": "Aún no hay estados para este programa.",
+      "filterAll": "Todos los estados",
+      "detailTitle": "Detalle del estado",
+      "commissionsTitle": "Comisiones en este estado",
+      "commissionsEmpty": "No hay comisiones en este estado.",
+      "proratedNote": "El total está {amount} por debajo de la suma de comisiones registrada: los reembolsos parciales prorratearon este pago.",
+      "voidedNote": "{count} comisión(es) anulada(s) por reembolsos ({amount}).",
+      "failedReason": "Fallido: {reason}",
+      "showDetail": "Ver detalle",
+      "hideDetail": "Ocultar detalle",
+      "product": "Producto",
+      "commission": "Comisión",
+      "order": "Pedido",
+      "table": {
+        "period": "Período",
+        "amount": "Total",
+        "payable": "Pagadero",
+        "commissions": "Comisiones",
+        "status": "Estado",
+        "reference": "Referencia",
+        "sent": "Enviado",
+        "received": "Recibido",
+        "method": "Método"
+      },
+      "failedReasons": {
+        "allCommissionsVoided": "Todas las comisiones fueron anuladas por reembolsos"
+      }
+    },
+    "adjustments": {
+      "title": "Ajustes de ganancias",
+      "helper": "Cada cambio en tus cifras de ganancias, con su motivo.",
+      "empty": "Aún no hay ajustes para este programa.",
+      "filterAll": "Todos los tipos",
+      "systemActor": "Sistema",
+      "amountLabel": "Cambio",
+      "dateLabel": "Fecha",
+      "reasonLabel": "Motivo",
+      "kindLabels": {
+        "commission_voided": "Comisión anulada",
+        "payout_failed": "Pago fallido",
+        "attribution_reversed": "Atribución revertida",
+        "correction_decided": "Corrección decidida"
+      },
+      "reasonLabels": {
+        "order_refunded": "Pedido reembolsado",
+        "duplicate_voided": "Comisión duplicada eliminada"
+      }
+    },
+    "disputes": {
+      "title": "Disputas de estados",
+      "helper": "Una disputa contra un estado nunca lo cambia hasta que un administrador decida.",
+      "empty": "Aún no hay disputas para este programa.",
+      "formTitle": "Disputar este estado",
+      "reasonLabel": "Motivo",
+      "descriptionLabel": "¿Qué está mal?",
+      "descriptionPlaceholder": "Describe el problema con este estado.",
+      "submit": "Abrir disputa",
+      "submitted": "Disputa abierta.",
+      "decisionNoteLabel": "Decisión del administrador",
+      "alreadyOpen": "Ya hay una disputa abierta para este estado.",
+      "reasonLabels": {
+        "wrong_total": "Total incorrecto",
+        "missing_commission": "Comisión faltante",
+        "wrong_period": "Período incorrecto",
+        "other": "Otro"
+      },
+      "statusLabels": {
+        "open": "Abierta",
+        "resolved": "Resuelta",
+        "declined": "Rechazada"
+      }
+    },
+    "export": {
+      "button": "Exportar ganancias aprobadas (CSV)",
+      "error": "La exportación falló. Inténtalo de nuevo."
+    },
     "payout": {
       "title": "Historial de pagos",
       "emptyState": "Aún no hay pagos. Gana comisiones y solicita tu primer pago.",

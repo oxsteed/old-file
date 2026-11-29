@@ -21,7 +21,7 @@ jest.mock('../middleware/adminAuth', () => ({
   requireSuperAdminOrPermission: () => (req, res, next) => next(),
 }));
 jest.mock('../middleware/rejectImpersonated', () => ({ rejectImpersonated: (req, res, next) => next() }));
-jest.mock('../middleware/rateLimiter', () => ({ strictLimiter: (req, res, next) => next(), authLimiter: (req, res, next) => next() }));
+jest.mock('../middleware/rateLimiter', () => ({ strictLimiter: (req, res, next) => next(), authLimiter: (req, res, next) => next(), creditExportLimiter: (req, res, next) => next() }));
 jest.mock('../middleware/featureFlags', () => ({ requireFeatureEnabled: () => (req, res, next) => next() }));
 jest.mock('../middleware/auth', () => ({ requireAuth: (req, res, next) => next() }));
 jest.mock('../controllers/AffiliateAnalyticsController', () => ({

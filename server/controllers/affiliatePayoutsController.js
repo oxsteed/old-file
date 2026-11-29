@@ -29,6 +29,8 @@ const {
 } = require('../services/affiliateReferralLinks');
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
+const { ADJUSTMENT_KINDS, listEarningsAdjustments } = require('../services/affiliateEarningsHistory');
+const { csvRow } = require('../utils/csv');
 
 async function getAffiliateProgram(req, res) {
   try {
@@ -933,6 +935,395 @@ async function getReferralPerformance(req, res) {
   }
 }
 
+// Group 15 Slice 6d (D-828, D-829): partner statement archive (766) +
+// payment status (768).
+//
+// Verify-first: statement_snapshots and the Group 14 archive surfaces are
+// credit statements and never touch affiliates (no "affiliate" in
+// services/statement*.js). The partner's own statement record is the
+// affiliate_payouts row (migration 131): period, total, commission count,
+// status, payout reference, method, failed reason, sent/received dates.
+// GET /affiliate/schedule already lists payouts cross-program (limit 100,
+// no pagination, no filter, no detail); the archive below is per-program,
+// paginated, filterable, and carries a detail view with the payout's
+// commissions. Read-only over payout rows: nothing here moves money.
+const STATEMENT_STATUSES = new Set(['pending', 'processing', 'completed', 'failed', 'reversed']);
+
+function serializeStatement(row) {
+  return {
+    ...row,
+    payable_cents: affiliatePayableCents(row),
+  };
+}
+
+async function listStatements(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, limit = 50, offset = 0 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    const parsedOffset = Math.max(parseInt(offset, 10) || 0, 0);
+    if (status && !STATEMENT_STATUSES.has(status)) {
+      return sendValidationError(res, { status: 'Unknown status' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+
+    const params = [programId];
+    let query = `SELECT * FROM affiliate_payouts WHERE affiliate_program_id = $1`;
+    if (status) {
+      params.push(status);
+      query += ` AND status = $${params.length}`;
+    }
+    query += ` ORDER BY period_start DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(parsedLimit, parsedOffset);
+    const { rows } = await pool.query(query, params);
+
+    const countParams = [programId];
+    let countQuery = `SELECT COUNT(*)::int AS total FROM affiliate_payouts WHERE affiliate_program_id = $1`;
+    if (status) {
+      countParams.push(status);
+      countQuery += ` AND status = $2`;
+    }
+    const { rows: [countRow] } = await pool.query(countQuery, countParams);
+
+    res.json({
+      success: true,
+      data: rows.map((row) => serializeStatement(row)),
+      pagination: { limit: parsedLimit, offset: parsedOffset, total: countRow ? countRow.total : rows.length },
+    });
+  } catch (error) {
+    logger.error('Error listing affiliate statements', { error });
+    sendError(res, 500, 'Failed to list statements');
+  }
+}
+
+async function getStatementDetail(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, payoutId } = req.params;
+    const { limit = 100, offset = 0 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
+    const parsedOffset = Math.max(parseInt(offset, 10) || 0, 0);
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [payout] } = await pool.query(
+      `SELECT * FROM affiliate_payouts WHERE id = $1 AND affiliate_program_id = $2`,
+      [payoutId, programId]
+    );
+    if (!payout) return sendError(res, 404, 'Statement not found');
+
+    // The payout row is the source of truth for its total. Claimed
+    // commission rows keep their stored commission_cents even when the
+    // payout total was pro-rated for a partial refund (Q2), so a total
+    // below the non-void stored sum is a pro-rate, not an error: surface
+    // it instead of hiding the gap. Voided rows keep their payout_id,
+    // so they are counted separately and never feed the pro-rate math.
+    const { rows: [sums] } = await pool.query(
+      `SELECT
+         COALESCE(SUM(CASE WHEN status <> 'void' THEN commission_cents ELSE 0 END), 0)::bigint AS stored_cents,
+         COALESCE(SUM(CASE WHEN status = 'void' THEN commission_cents ELSE 0 END), 0)::bigint AS voided_cents,
+         COUNT(*) FILTER (WHERE status = 'void')::int AS voided_count,
+         COUNT(*)::int AS total_count
+         FROM affiliate_commissions WHERE payout_id = $1`,
+      [payoutId]
+    );
+    const { rows: commissions } = await pool.query(
+      `SELECT ac.*, mp.name AS product_name
+         FROM affiliate_commissions ac
+         JOIN marketplace_products mp ON ac.product_id = mp.id
+        WHERE ac.payout_id = $1
+        ORDER BY ac.created_at DESC
+        LIMIT $2 OFFSET $3`,
+      [payoutId, parsedLimit, parsedOffset]
+    );
+    const storedCents = Number(sums.stored_cents) || 0;
+    const proratedCents = Math.max(storedCents - Number(payout.total_commission_cents || 0), 0);
+    res.json({
+      success: true,
+      data: {
+        statement: serializeStatement(payout),
+        commissions,
+        commissionPagination: {
+          limit: parsedLimit,
+          offset: parsedOffset,
+          total: sums.total_count,
+        },
+        storedCommissionCents: storedCents,
+        voidedCents: Number(sums.voided_cents) || 0,
+        voidedCount: sums.voided_count,
+        prorated: proratedCents > 0,
+        proratedCents,
+      },
+    });
+  } catch (error) {
+    logger.error('Error fetching affiliate statement detail', { error });
+    sendError(res, 500, 'Failed to fetch statement');
+  }
+}
+
+// Group 15 Slice 6d (D-830): earnings adjustment history (767), derived
+// on read by services/affiliateEarningsHistory.js. No new writes: voids,
+// payout failures, attribution reversals, and correction decisions are
+// the stored events that changed the partner's earnings figures.
+async function listAdjustments(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { kind, limit, offset } = req.query;
+    if (kind && !ADJUSTMENT_KINDS.has(kind)) {
+      return sendValidationError(res, { kind: 'Unknown adjustment kind' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { entries, pagination } = await listEarningsAdjustments(pool, programId, { kind, limit, offset });
+    res.json({ success: true, data: entries, pagination });
+  } catch (error) {
+    logger.error('Error listing affiliate earnings adjustments', { error });
+    sendError(res, 500, 'Failed to list earnings adjustments');
+  }
+}
+
+// Group 15 Slice 6d (D-831, D-832): statement dispute intake (769) +
+// approved earnings export (770).
+//
+// Verify-first: the `disputes` table is job-bound (job_id NOT NULL), so a
+// statement dispute cannot live there, and no statement-dispute intake
+// exists anywhere else. This follows the D-825 correction-request shape:
+// an owner asks, an admin decides in one transaction (FOR UPDATE lock,
+// 409 on a second decision, admin-audit row in-transaction), and the
+// dispute never changes the statement — deciding one writes only the
+// dispute row. The export (770) is approved earnings only: commissions
+// in status confirmed|paid. Pending commissions are not approved yet,
+// void and disputed commissions never are.
+const DISPUTE_REASONS = ['wrong_total', 'missing_commission', 'wrong_period', 'other'];
+const DISPUTE_STATUSES = ['open', 'resolved', 'declined'];
+
+function isValidDisputeDescription(value) {
+  return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 2000;
+}
+
+function serializeStatementDispute(row) {
+  return { ...row };
+}
+
+async function loadOwnedPayout(payoutId, programId, userId) {
+  const program = await loadOwnedProgram(programId, userId);
+  if (!program) return null;
+  const { rows: [payout] } = await pool.query(
+    `SELECT * FROM affiliate_payouts WHERE id = $1 AND affiliate_program_id = $2`,
+    [payoutId, programId]
+  );
+  return payout || null;
+}
+
+async function createStatementDispute(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, payoutId } = req.params;
+    const { reason, description } = req.body || {};
+    if (!DISPUTE_REASONS.includes(reason)) {
+      return sendValidationError(res, { reason: 'Reason must be wrong_total, missing_commission, wrong_period, or other' });
+    }
+    if (!isValidDisputeDescription(description)) {
+      return sendValidationError(res, { description: 'A dispute description of 1-2000 characters is required' });
+    }
+    const payout = await loadOwnedPayout(payoutId, programId, userId);
+    if (!payout) return sendError(res, 404, 'Statement not found');
+    // One open dispute per statement: a second open dispute would queue
+    // two decisions over the same payout (the D-825 one-open rule).
+    const { rows: [open] } = await pool.query(
+      `SELECT id FROM affiliate_statement_disputes
+        WHERE payout_id = $1 AND status = 'open'`,
+      [payout.id]
+    );
+    if (open) return sendError(res, 409, 'A dispute is already open for this statement');
+    const { rows: [inserted] } = await pool.query(
+      `INSERT INTO affiliate_statement_disputes
+           (affiliate_program_id, payout_id, raised_by, reason, description, status)
+         VALUES ($1, $2, $3, $4, $5, 'open')
+         RETURNING *`,
+      [programId, payout.id, userId, reason, description.trim()]
+    );
+    res.status(201).json({ success: true, data: serializeStatementDispute(inserted) });
+  } catch (error) {
+    logger.error('Error creating affiliate statement dispute', { error });
+    sendError(res, 500, 'Failed to create statement dispute');
+  }
+}
+
+async function listStatementDisputes(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status } = req.query || {};
+    if (status && !DISPUTE_STATUSES.includes(status)) {
+      return sendValidationError(res, { status: 'Status must be open, resolved, or declined' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const params = [programId];
+    let query = `
+      SELECT d.*, p.period_start, p.period_end, p.status AS payout_status,
+             p.total_commission_cents AS payout_total_cents
+        FROM affiliate_statement_disputes d
+        JOIN affiliate_payouts p ON p.id = d.payout_id
+       WHERE d.affiliate_program_id = $1`;
+    if (status) {
+      params.push(status);
+      query += ` AND d.status = $${params.length}`;
+    }
+    query += ' ORDER BY d.created_at DESC';
+    const { rows } = await pool.query(query, params);
+    res.json({ success: true, data: rows.map(serializeStatementDispute) });
+  } catch (error) {
+    logger.error('Error listing affiliate statement disputes', { error });
+    sendError(res, 500, 'Failed to list statement disputes');
+  }
+}
+
+async function listAdminStatementDisputes(req, res) {
+  try {
+    const { status } = req.query || {};
+    if (status && !DISPUTE_STATUSES.includes(status)) {
+      return sendValidationError(res, { status: 'Status must be open, resolved, or declined' });
+    }
+    const params = [];
+    let query = `
+      SELECT d.*, p.period_start, p.period_end, p.status AS payout_status,
+             u.first_name AS raised_by_first_name
+        FROM affiliate_statement_disputes d
+        JOIN affiliate_payouts p ON p.id = d.payout_id
+        JOIN users u ON u.id = d.raised_by
+       WHERE 1 = 1`;
+    if (status) {
+      params.push(status);
+      query += ` AND d.status = $${params.length}`;
+    }
+    query += ' ORDER BY d.created_at DESC LIMIT 200';
+    const { rows } = await pool.query(query, params);
+    res.json({ success: true, data: rows.map(serializeStatementDispute) });
+  } catch (error) {
+    logger.error('Error listing admin affiliate statement disputes', { error });
+    sendError(res, 500, 'Failed to list statement disputes');
+  }
+}
+
+async function decideStatementDispute(req, res) {
+  const adminId = req.user?.id;
+  if (!adminId) return sendError(res, 401, 'Unauthorized');
+  const { disputeId } = req.params;
+  const { decision, note } = req.body || {};
+  if (!['resolved', 'declined'].includes(decision)) {
+    return sendValidationError(res, { decision: 'Decision must be resolved or declined' });
+  }
+  if (!isValidDecisionNote(note)) {
+    return sendValidationError(res, { note: 'A decision note is at most 500 characters' });
+  }
+  try {
+    const decided = await withTransaction(pool, async (client) => {
+      const { rows: [dispute] } = await client.query(
+        `SELECT * FROM affiliate_statement_disputes WHERE id = $1 FOR UPDATE`,
+        [disputeId]
+      );
+      if (!dispute) {
+        const err = new Error('Statement dispute not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (dispute.status !== 'open') {
+        const err = new Error('Statement dispute already decided');
+        err.statusCode = 409;
+        throw err;
+      }
+      // The dispute never changes the statement: only the dispute row
+      // moves. No payout or commission row is written here by design.
+      const { rows: [updated] } = await client.query(
+        `UPDATE affiliate_statement_disputes
+            SET status = $1, decided_by = $2, decided_at = NOW(),
+                decision_note = $3, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $4
+          RETURNING *`,
+        [decision, adminId, note ? note.trim() : null, dispute.id]
+      );
+      await logAdminAction({
+        client,
+        adminId,
+        action: 'affiliate_statement_dispute_decided',
+        targetType: 'affiliate_statement_dispute',
+        targetBigint: dispute.id,
+        description: `Statement dispute ${dispute.id} ${decision} (payout ${dispute.payout_id})`,
+        before: { status: 'open' },
+        after: { status: decision, note: note ? note.trim() : null },
+        req,
+        throwOnError: true,
+      });
+      return updated;
+    }, 'affiliate_statement_dispute_decide');
+    res.json({ success: true, data: serializeStatementDispute(decided) });
+  } catch (error) {
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error deciding affiliate statement dispute', { error });
+    sendError(res, 500, 'Failed to decide statement dispute');
+  }
+}
+
+// Approved earnings export (770): confirmed|paid commissions only.
+// Pending commissions are not approved yet; void and disputed
+// commissions never are. The export is scoped to the owner's program
+// and rate-limited by the route's creditExportLimiter (10/hour/user).
+async function exportApprovedEarnings(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows } = await pool.query(
+      `SELECT c.id, c.order_id, c.commission_cents, c.commission_rate,
+              c.status, c.created_at, c.payout_id,
+              COALESCE(p.name, '') AS product_name,
+              ap.payout_reference
+         FROM affiliate_commissions c
+         LEFT JOIN marketplace_products p ON p.id = c.product_id
+         LEFT JOIN affiliate_payouts ap ON ap.id = c.payout_id
+        WHERE c.affiliate_program_id = $1 AND c.status IN ('confirmed', 'paid')
+        ORDER BY c.created_at ASC, c.id ASC`,
+      [programId]
+    );
+    const header = ['commission_id', 'order_id', 'product_name', 'commission_cents', 'commission_rate', 'status', 'earned_at', 'payout_id', 'payout_reference'];
+    const lines = [csvRow(header)];
+    for (const row of rows) {
+      lines.push(csvRow([
+        row.id,
+        row.order_id,
+        row.product_name,
+        // Plain numbers stay numeric (csvRow allowNumeric), so the
+        // amount column is a number, never a formula carrier.
+        row.commission_cents,
+        row.commission_rate,
+        row.status,
+        row.created_at ? new Date(row.created_at).toISOString() : '',
+        row.payout_id == null ? '' : row.payout_id,
+        row.payout_reference || '',
+      ], { allowNumeric: true }));
+    }
+    const filename = `affiliate-earnings-${programId}.csv`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(lines.join('\r\n') + '\r\n');
+  } catch (error) {
+    logger.error('Error exporting affiliate approved earnings', { error });
+    sendError(res, 500, 'Failed to export approved earnings');
+  }
+}
+
 async function getAffiliateCommissions(req, res) {
   try {
     const userId = req.user?.id;
@@ -1654,6 +2045,14 @@ module.exports = {
   listAdminCorrectionRequests,
   decideCorrectionRequest,
   getReferralPerformance,
+  listStatements,
+  getStatementDetail,
+  listAdjustments,
+  createStatementDispute,
+  listStatementDisputes,
+  listAdminStatementDisputes,
+  decideStatementDispute,
+  exportApprovedEarnings,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,

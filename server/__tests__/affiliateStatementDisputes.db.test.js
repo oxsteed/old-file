@@ -1,0 +1,242 @@
+'use strict';
+
+// Group 15 Slice 6d checkpoint 3 (D-831): statement dispute intake
+// (769) — real-database execution tests.
+//
+// Verify-first: the `disputes` table is job-bound (job_id NOT NULL),
+// so a statement dispute cannot live there. This intake mirrors the
+// D-825 correction-request shape: an owner asks, an admin decides in
+// one transaction (FOR UPDATE, 409 on a second decision, admin-audit
+// row in-transaction), and the dispute never changes the statement.
+//
+// Explicit opt-in to the shared disposable synthetic database; never load
+// .env. Controllers are invoked directly (no HTTP, no capability
+// middleware), the same pattern as affiliateReferralOutcomes.db.test.js.
+jest.unmock('pg');
+const databaseUrl = process.env.STATEMENT_TEST_DATABASE_URL;
+const permitted = (() => {
+  try {
+    const u = new URL(databaseUrl);
+    return ['postgres:', 'postgresql:'].includes(u.protocol)
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
+      && u.pathname === '/credit_statement_test';
+  } catch { return false; }
+})();
+if (permitted) process.env.DATABASE_URL = databaseUrl;
+const dbDescribe = permitted ? describe : describe.skip;
+const crypto = require('crypto');
+
+const pool = require('../db');
+const {
+  createAffiliateProgram,
+  createStatementDispute,
+  listStatementDisputes,
+  listAdminStatementDisputes,
+  decideStatementDispute,
+} = require('../controllers/affiliatePayoutsController');
+const { PARTNER_PROGRAM_TERMS_VERSION } = require('../services/affiliateProgramReadiness');
+
+test('affiliate statement disputes DB suite requires explicit synthetic disposable database opt-in', () => {
+  expect(permitted).toBe(Boolean(databaseUrl && permitted));
+});
+
+dbDescribe('statement dispute intake against the real database', () => {
+  const tag = crypto.randomBytes(8).toString('hex');
+  let owner;
+  let stranger;
+  let admin;
+  let program;
+  let payoutId;
+
+  function makeRes() {
+    const res = {
+      statusCode: 200,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(payload) { this.body = payload; return this; },
+    };
+    return res;
+  }
+
+  async function makeUser(role = 'helper') {
+    const id = crypto.randomUUID();
+    const label = `affdisp-${tag}-${id.slice(0, 8)}`;
+    const { rows: [u] } = await pool.query(
+      `INSERT INTO users(id, email, password_hash, first_name, last_name, role, email_verified, is_active,
+         w9_completed, didit_status, didit_verified_at, referral_code)
+       VALUES ($1, $2, 'synthetic-fixture', 'Synthetic', 'Disp', $3, true, true,
+         false, 'pending', NULL, $4)
+       RETURNING id`,
+      [id, `${label}@example.test`, role, crypto.randomBytes(6).toString('hex')]
+    );
+    return u;
+  }
+
+  async function openDispute(userId, body, payout = payoutId) {
+    const res = makeRes();
+    await createStatementDispute(
+      { user: { id: userId }, params: { programId: program.id, payoutId: payout }, body },
+      res
+    );
+    return res;
+  }
+
+  beforeAll(async () => {
+    owner = await makeUser();
+    stranger = await makeUser();
+    admin = await makeUser('admin');
+    const res = makeRes();
+    await createAffiliateProgram(
+      {
+        user: { id: owner.id },
+        body: {
+          program_type: 'custom', commission_rate: 7.5,
+          termsAccepted: true, termsVersion: PARTNER_PROGRAM_TERMS_VERSION,
+        },
+      },
+      res
+    );
+    expect(res.statusCode).toBe(200);
+    program = res.body.data;
+    const { rows: [payout] } = await pool.query(
+      `INSERT INTO affiliate_payouts
+           (affiliate_program_id, period_start, period_end, total_commission_cents,
+            commission_count, status)
+         VALUES ($1, '2026-09-01', '2026-10-01', 1200, 3, 'completed')
+         RETURNING id`,
+      [program.id]
+    );
+    payoutId = payout.id;
+  }, 120000);
+
+  afterAll(async () => {
+    // Fixture users are left in place: deleting any user from this DB fails
+    // with "referential integrity query ... gave unexpected result" (the
+    // no-delete RULE on oxsteed_credit_partner_funding_records; see
+    // affiliateProgramEnrollment.db.test.js). Only the owned rows are
+    // removed; each is tied to a unique synthetic user, so nothing leaks
+    // into other suites.
+    await pool.query(`DELETE FROM affiliate_statement_disputes WHERE affiliate_program_id = $1`, [program.id]);
+    await pool.query(`DELETE FROM affiliate_payouts WHERE affiliate_program_id = $1`, [program.id]);
+    await pool.query(`DELETE FROM affiliate_programs WHERE id = $1`, [program.id]);
+  });
+
+  test('769: owner opens a dispute; a second open dispute on the same statement is 409', async () => {
+    const res = await openDispute(owner.id, { reason: 'wrong_total', description: 'The total is short by one commission.' });
+    expect(res.statusCode).toBe(201);
+    expect(res.body.data.status).toBe('open');
+    expect(res.body.data.reason).toBe('wrong_total');
+    expect(res.body.data.payout_id).toBe(payoutId);
+
+    const second = await openDispute(owner.id, { reason: 'other', description: 'Also wrong.' });
+    expect(second.statusCode).toBe(409);
+  });
+
+  test('769: validation — bad reason, empty description, over-long description, unknown payout, stranger', async () => {
+    const badReason = await openDispute(owner.id, { reason: 'nope', description: 'x' });
+    expect(badReason.statusCode).toBe(400);
+    const empty = await openDispute(owner.id, { reason: 'other', description: '   ' });
+    expect(empty.statusCode).toBe(400);
+    const long = await openDispute(owner.id, { reason: 'other', description: 'x'.repeat(2001) });
+    expect(long.statusCode).toBe(400);
+    const unknown = await openDispute(owner.id, { reason: 'other', description: 'x' }, 987654321);
+    expect(unknown.statusCode).toBe(404);
+    const strangerRes = await openDispute(stranger.id, { reason: 'other', description: 'x' });
+    expect(strangerRes.statusCode).toBe(404);
+  });
+
+  test('769: deciding resolves the dispute, writes the audit row, and leaves the statement untouched', async () => {
+    const listRes = makeRes();
+    await listStatementDisputes(
+      { user: { id: owner.id }, params: { programId: program.id }, query: {} },
+      listRes
+    );
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.body.data).toHaveLength(1);
+    const dispute = listRes.body.data[0];
+
+    const before = await pool.query(
+      `SELECT status, total_commission_cents FROM affiliate_payouts WHERE id = $1`,
+      [payoutId]
+    );
+
+    const decRes = makeRes();
+    await decideStatementDispute(
+      { user: { id: admin.id }, params: { disputeId: dispute.id }, body: { decision: 'resolved', note: 'Recounted, total stands' } },
+      decRes
+    );
+    expect(decRes.statusCode).toBe(200);
+    expect(decRes.body.data.status).toBe('resolved');
+    expect(decRes.body.data.decision_note).toBe('Recounted, total stands');
+    expect(decRes.body.data.decided_by).toBe(admin.id);
+
+    const { rows: [audit] } = await pool.query(
+      `SELECT action, target_bigint FROM admin_audit_log
+        WHERE action = 'affiliate_statement_dispute_decided' AND target_bigint = $1`,
+      [dispute.id]
+    );
+    expect(audit).toBeTruthy();
+
+    const after = await pool.query(
+      `SELECT status, total_commission_cents FROM affiliate_payouts WHERE id = $1`,
+      [payoutId]
+    );
+    expect(after.rows[0]).toEqual(before.rows[0]);
+
+    // A second decision is 409, never a duplicate audit row.
+    const again = makeRes();
+    await decideStatementDispute(
+      { user: { id: admin.id }, params: { disputeId: dispute.id }, body: { decision: 'declined', note: 'Again' } },
+      again
+    );
+    expect(again.statusCode).toBe(409);
+
+    // A resolved statement can be disputed again.
+    const reopened = await openDispute(owner.id, { reason: 'missing_commission', description: 'One commission is missing from the list.' });
+    expect(reopened.statusCode).toBe(201);
+
+    // Decline the second dispute; the owner list filters by status.
+    const dec2 = makeRes();
+    await decideStatementDispute(
+      { user: { id: admin.id }, params: { disputeId: reopened.body.data.id }, body: { decision: 'declined', note: 'Found it in the next period' } },
+      dec2
+    );
+    expect(dec2.statusCode).toBe(200);
+    expect(dec2.body.data.status).toBe('declined');
+
+    const openOnly = makeRes();
+    await listStatementDisputes(
+      { user: { id: owner.id }, params: { programId: program.id }, query: { status: 'open' } },
+      openOnly
+    );
+    expect(openOnly.body.data).toHaveLength(0);
+    const declinedOnly = makeRes();
+    await listStatementDisputes(
+      { user: { id: owner.id }, params: { programId: program.id }, query: { status: 'declined' } },
+      declinedOnly
+    );
+    expect(declinedOnly.body.data).toHaveLength(1);
+  });
+
+  test('769: admin list sees every program; owner list is scoped; bad status is 400', async () => {
+    const adminRes = makeRes();
+    await listAdminStatementDisputes({ user: { id: admin.id }, query: {} }, adminRes);
+    expect(adminRes.statusCode).toBe(200);
+    expect(adminRes.body.data.some((d) => d.affiliate_program_id === program.id)).toBe(true);
+    expect(adminRes.body.data.find((d) => d.affiliate_program_id === program.id).raised_by_first_name).toBe('Synthetic');
+
+    const strangerRes = makeRes();
+    await listStatementDisputes(
+      { user: { id: stranger.id }, params: { programId: program.id }, query: {} },
+      strangerRes
+    );
+    expect(strangerRes.statusCode).toBe(404);
+
+    const bad = makeRes();
+    await listStatementDisputes(
+      { user: { id: owner.id }, params: { programId: program.id }, query: { status: 'bogus' } },
+      bad
+    );
+    expect(bad.statusCode).toBe(400);
+  });
+});

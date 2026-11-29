@@ -25694,6 +25694,85 @@
         "reversed": "Annulé"
       }
     },
+    "statements": {
+      "title": "Relevés de gains",
+      "helper": "Une ligne par période de paiement pour ce programme.",
+      "empty": "Aucun relevé pour ce programme pour le moment.",
+      "filterAll": "Tous les statuts",
+      "detailTitle": "Détail du relevé",
+      "commissionsTitle": "Commissions de ce relevé",
+      "commissionsEmpty": "Aucune commission dans ce relevé.",
+      "proratedNote": "Le total est inférieur de {amount} à la somme des commissions enregistrées : des remboursements partiels ont proratisé ce paiement.",
+      "voidedNote": "{count} commission(s) annulée(s) par des remboursements ({amount}).",
+      "failedReason": "Échec : {reason}",
+      "showDetail": "Voir le détail",
+      "hideDetail": "Masquer le détail",
+      "product": "Produit",
+      "commission": "Commission",
+      "order": "Commande",
+      "table": {
+        "period": "Période",
+        "amount": "Total",
+        "payable": "Payable",
+        "commissions": "Commissions",
+        "status": "Statut",
+        "reference": "Référence",
+        "sent": "Envoyé",
+        "received": "Reçu",
+        "method": "Méthode"
+      },
+      "failedReasons": {
+        "allCommissionsVoided": "Toutes les commissions ont été annulées par des remboursements"
+      }
+    },
+    "adjustments": {
+      "title": "Ajustements des gains",
+      "helper": "Chaque changement de vos chiffres de gains, avec son motif.",
+      "empty": "Aucun ajustement pour ce programme pour le moment.",
+      "filterAll": "Tous les types",
+      "systemActor": "Système",
+      "amountLabel": "Variation",
+      "dateLabel": "Date",
+      "reasonLabel": "Motif",
+      "kindLabels": {
+        "commission_voided": "Commission annulée",
+        "payout_failed": "Paiement échoué",
+        "attribution_reversed": "Attribution annulée",
+        "correction_decided": "Correction décidée"
+      },
+      "reasonLabels": {
+        "order_refunded": "Commande remboursée",
+        "duplicate_voided": "Commission en double supprimée"
+      }
+    },
+    "disputes": {
+      "title": "Litiges sur les relevés",
+      "helper": "Un litige sur un relevé ne le modifie jamais tant qu'un administrateur n'a pas tranché.",
+      "empty": "Aucun litige pour ce programme pour le moment.",
+      "formTitle": "Contester ce relevé",
+      "reasonLabel": "Motif",
+      "descriptionLabel": "Qu'est-ce qui ne va pas ?",
+      "descriptionPlaceholder": "Décrivez le problème de ce relevé.",
+      "submit": "Ouvrir un litige",
+      "submitted": "Litige ouvert.",
+      "decisionNoteLabel": "Décision de l'administrateur",
+      "alreadyOpen": "Un litige est déjà ouvert pour ce relevé.",
+      "reasonLabels": {
+        "wrong_total": "Total incorrect",
+        "missing_commission": "Commission manquante",
+        "wrong_period": "Période incorrecte",
+        "other": "Autre"
+      },
+      "statusLabels": {
+        "open": "Ouvert",
+        "resolved": "Résolu",
+        "declined": "Refusé"
+      }
+    },
+    "export": {
+      "button": "Exporter les gains approuvés (CSV)",
+      "error": "L'exportation a échoué. Veuillez réessayer."
+    },
     "payout": {
       "title": "Historique des paiements",
       "emptyState": "Aucun paiement pour le moment. Gagnez des commissions et demandez votre premier paiement.",
