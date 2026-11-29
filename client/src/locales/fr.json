@@ -2151,7 +2151,12 @@
     "restart": "Recommencer l’inscription",
     "resendWait": "Réessayez dans {{seconds}} s",
     "verifying": "Vérification de votre code…",
-    "sending": "Envoi d’un nouveau code…"
+    "sending": "Envoi d’un nouveau code…",
+    "referralLink": {
+      "termsTitle": "Parrainé par un partenaire",
+      "referredBy": "Vous avez été parrainé par {name}.",
+      "termsLine": "Les parrainages de ce lien rapportent une commission de {rate} % selon les conditions du programme version {version}."
+    }
   },
   "statementCenter": {
     "delegatedReadPermission": "Consulter uniquement les relevés émis",
@@ -25556,12 +25561,22 @@
       "loadAffiliateData": "Échec du chargement des données affiliées",
       "loadAnalytics": "Échec du chargement des statistiques",
       "createProgram": "Échec de la création du programme",
-      "calculatePayout": "Échec du calcul du paiement"
+      "calculatePayout": "Échec du calcul du paiement",
+      "createLink": "Impossible de créer le lien de parrainage.",
+      "archiveLink": "Impossible d’archiver le lien de parrainage.",
+      "restoreLink": "Impossible de restaurer le lien de parrainage.",
+      "renameLink": "Impossible de renommer le lien de parrainage.",
+      "previewLink": "Impossible de charger l’aperçu du lien.",
+      "linkLabelTaken": "Un lien avec ce libellé existe déjà pour ce programme."
     },
     "toasts": {
       "programCreated": "Programme d’affiliation créé",
       "payoutCalculated": "Paiement calculé, consultez l'historique",
-      "linkCopied": "Lien copié"
+      "linkCopied": "Lien copié",
+      "linkCreated": "Lien de parrainage créé",
+      "linkArchived": "Lien de parrainage archivé",
+      "linkRestored": "Lien de parrainage restauré",
+      "linkRenamed": "Lien de parrainage renommé"
     },
     "form": {
       "commissionRateRequired": "Le taux de commission est requis"
@@ -25623,7 +25638,26 @@
     "referral": {
       "title": "Vos liens de parrainage",
       "helper": "Copiez et partagez pour gagner une commission",
-      "copyLink": "Copier le lien"
+      "copyLink": "Copier le lien",
+      "termsTitle": "Conditions du programme",
+      "commissionRate": "Taux de commission {rate} %",
+      "termsAccepted": "Conditions version {version}, acceptées le {date}",
+      "termsNotAccepted": "Conditions du programme pas encore acceptées",
+      "payoutNote": "Les paiements sont effectués par virement Stripe une fois votre identité, vos informations fiscales et vos coordonnées de paiement complètes.",
+      "labelPlaceholder": "Libellé de campagne, p. ex. Lancement d’été",
+      "createButton": "Créer un lien",
+      "noLinks": "Aucun lien de parrainage pour l’instant. Créez-en un pour suivre une campagne.",
+      "previewButton": "Aperçu",
+      "renameButton": "Renommer",
+      "archiveButton": "Archiver",
+      "restoreButton": "Restaurer",
+      "archivedTitle": "Liens archivés ({count})",
+      "legacyLinkLabel": "Lien de la place de marché",
+      "previewAttributesYes": "Ce lien vous attribue les parrainages.",
+      "previewAttributesNo": "Ce lien n’attribue pas de parrainage pour le moment.",
+      "previewAttributions": "{pending} en attente · {total} attributions au total",
+      "previewReferrer": "Parrainé par {name}",
+      "previewRate": "Taux de commission {rate} %"
     },
     "payout": {
       "title": "Historique des paiements",

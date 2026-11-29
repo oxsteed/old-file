@@ -2151,7 +2151,12 @@
     "restart": "إعادة التسجيل",
     "resendWait": "حاول بعد {{seconds}} ثانية",
     "verifying": "جارٍ التحقق من الرمز…",
-    "sending": "جارٍ إرسال رمز جديد…"
+    "sending": "جارٍ إرسال رمز جديد…",
+    "referralLink": {
+      "termsTitle": "أحالك شريك",
+      "referredBy": "أحالك {name}.",
+      "termsLine": "الإحالات عبر هذا الرابط تكسب عمولة بنسبة {rate}٪ وفق شروط البرنامج الإصدار {version}."
+    }
   },
   "statementCenter": {
     "delegatedReadPermission": "قراءة الكشوفات الصادرة فقط",
@@ -25567,12 +25572,22 @@
       "loadAffiliateData": "فشل تحميل بيانات التسويق بالعمولة",
       "loadAnalytics": "فشل تحميل التحليلات",
       "createProgram": "فشل إنشاء البرنامج",
-      "calculatePayout": "فشل حساب المبلغ"
+      "calculatePayout": "فشل حساب المبلغ",
+      "createLink": "تعذر إنشاء رابط الإحالة.",
+      "archiveLink": "تعذر أرشفة رابط الإحالة.",
+      "restoreLink": "تعذر استعادة رابط الإحالة.",
+      "renameLink": "تعذر إعادة تسمية رابط الإحالة.",
+      "previewLink": "تعذر تحميل معاينة الرابط.",
+      "linkLabelTaken": "يوجد رابط بهذه التسمية بالفعل لهذا البرنامج."
     },
     "toasts": {
       "programCreated": "تم إنشاء برنامج التسويق بالعمولة",
       "payoutCalculated": "تم حساب المبلغ، تحقق من سجل المدفوعات",
-      "linkCopied": "تم نسخ الرابط"
+      "linkCopied": "تم نسخ الرابط",
+      "linkCreated": "تم إنشاء رابط الإحالة",
+      "linkArchived": "تمت أرشفة رابط الإحالة",
+      "linkRestored": "تمت استعادة رابط الإحالة",
+      "linkRenamed": "تمت إعادة تسمية رابط الإحالة"
     },
     "form": {
       "commissionRateRequired": "معدل العمولة مطلوب"
@@ -25634,7 +25649,26 @@
     "referral": {
       "title": "روابط الإحالة الخاصة بك",
       "helper": "انسخ وشارك للحصول على عمولة",
-      "copyLink": "نسخ الرابط"
+      "copyLink": "نسخ الرابط",
+      "termsTitle": "شروط البرنامج",
+      "commissionRate": "نسبة العمولة {rate}٪",
+      "termsAccepted": "الشروط الإصدار {version}، تم قبولها في {date}",
+      "termsNotAccepted": "لم يتم قبول شروط البرنامج بعد",
+      "payoutNote": "تتم المدفوعات عبر تحويل Stripe بمجرد اكتمال بيانات الهوية والضرائب والدفع الخاصة بك.",
+      "labelPlaceholder": "تسمية الحملة، مثال: إطلاق الصيف",
+      "createButton": "إنشاء رابط",
+      "noLinks": "لا توجد روابط إحالة بعد. أنشئ رابطًا لتتبع حملة.",
+      "previewButton": "معاينة",
+      "renameButton": "إعادة تسمية",
+      "archiveButton": "أرشفة",
+      "restoreButton": "استعادة",
+      "archivedTitle": "الروابط المؤرشفة ({count})",
+      "legacyLinkLabel": "رابط السوق",
+      "previewAttributesYes": "هذا الرابط ينسب الإحالات إليك.",
+      "previewAttributesNo": "هذا الرابط لا ينسب الإحالات حاليًا.",
+      "previewAttributions": "{pending} قيد الانتظار · {total} إجمالي الإحالات",
+      "previewReferrer": "أحالك {name}",
+      "previewRate": "نسبة العمولة {rate}٪"
     },
     "payout": {
       "title": "سجل المدفوعات",

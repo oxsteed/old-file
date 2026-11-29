@@ -168,6 +168,19 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   const [otpError, setOtpError] = useState('');
   const [notice, setNotice] = useState('');
   const [expired, setExpired] = useState(false);
+  // Slice 6b (D-819/D-821): when the visitor arrived through a managed
+  // referral link, show who referred them and under which terms. A dead
+  // link (archived, unknown) resolves to nothing and the block stays
+  // hidden; signup itself never depends on this fetch.
+  const [referralPreview, setReferralPreview] = useState(null);
+  useEffect(() => {
+    if (!referralLinkCode) return;
+    let cancelled = false;
+    api.get('/affiliate/referral-links/preview', { params: { code: referralLinkCode } })
+      .then((r) => { if (!cancelled) setReferralPreview(r.data.data || null); })
+      .catch(() => { if (!cancelled) setReferralPreview(null); });
+    return () => { cancelled = true; };
+  }, [referralLinkCode]);
   // G-31: resume a signup started on another device. The typed draft is
   // already server-side (pending_registrations); the emailed OTP code is
   // the proof that unlocks it here. The password is never restored.
@@ -453,6 +466,12 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           {!embedded && <h2 id="signup-title">{msg('title')}</h2>}
           <p>{msg('subtitle')}</p>
         </header>
+        {referralPreview && (
+          <section className="signup-referral-terms" aria-label={msg('referralLink.termsTitle')}>
+            <p>{msg('referralLink.referredBy', { name: referralPreview.referrerFirstName || '' })}</p>
+            <p>{msg('referralLink.termsLine', { rate: referralPreview.commissionRate ?? '—', version: referralPreview.termsVersion || '' })}</p>
+          </section>
+        )}
         {continuation && isCurrentAuthEpoch(continuation.epoch) && continuation.step?.type === 'application' && (
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
             <SignupApplication continuation={continuation} serviceArea={{

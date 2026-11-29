@@ -194,6 +194,17 @@ export default function AffiliateDashboardPage() {
   const [affiliateIdDraft, setAffiliateIdDraft] = useState('');
   const [savingAffiliateId, setSavingAffiliateId] = useState(false);
   const [acceptingTerms, setAcceptingTerms] = useState(false);
+  // Slice 6b (D-817..D-822): managed referral links for the selected
+  // program, with campaign labels, archive, and attribution preview.
+  const [referralLinks, setReferralLinks] = useState([]);
+  const [linksLoading, setLinksLoading] = useState(false);
+  const [newLinkLabel, setNewLinkLabel] = useState('');
+  const [creatingLink, setCreatingLink] = useState(false);
+  const [renamingLinkId, setRenamingLinkId] = useState(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [linkPreview, setLinkPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [showArchivedLinks, setShowArchivedLinks] = useState(false);
 
   // G-23: creating a program requires helper.offer_services (the server
   // 403s otherwise). While the projection is still loading the button
@@ -276,6 +287,22 @@ export default function AffiliateDashboardPage() {
       toast.error(t('affiliateDashboard.errors.loadAnalytics'));
     }).finally(() => setALoad(false));
   }, [selectedProgram, days]);
+
+  // ── Load referral links when the selection changes ───────────────────
+  const loadReferralLinks = useCallback(async (programId) => {
+    if (!programId) return;
+    setLinksLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/referral-links`, { params: { includeArchived: 1 } });
+      setReferralLinks(r.data.data || []);
+    } catch {
+      setReferralLinks([]);
+    } finally {
+      setLinksLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (selectedProgram) loadReferralLinks(selectedProgram.id); }, [selectedProgram, loadReferralLinks]);
 
   // Slice 6a (D-813): eligibility is evaluated when the enrollment modal
   // opens and whenever its program type changes, so the partner sees what
@@ -372,6 +399,77 @@ export default function AffiliateDashboardPage() {
     const base = window.location.origin;
     const link = `${base}/marketplace?ref=${affiliateId || programId}`;
     navigator.clipboard.writeText(link).then(() => toast.success(t('affiliateDashboard.toasts.linkCopied')));
+  };
+
+  // ── Managed referral links (Slice 6b, D-817..D-822) ───────────────────
+  const copyText = (text) => {
+    navigator.clipboard.writeText(text).then(() => toast.success(t('affiliateDashboard.toasts.linkCopied')));
+  };
+
+  const createReferralLink = async () => {
+    if (!selectedProgram || !newLinkLabel.trim()) return;
+    setCreatingLink(true);
+    try {
+      await api.post(`/affiliate/${selectedProgram.id}/referral-links`, { label: newLinkLabel.trim() });
+      setNewLinkLabel('');
+      toast.success(t('affiliateDashboard.toasts.linkCreated'));
+      loadReferralLinks(selectedProgram.id);
+    } catch (err) {
+      toast.error(err?.response?.status === 409
+        ? t('affiliateDashboard.errors.linkLabelTaken')
+        : t('affiliateDashboard.errors.createLink'));
+    } finally {
+      setCreatingLink(false);
+    }
+  };
+
+  const archiveReferralLink = async (linkId) => {
+    if (!selectedProgram) return;
+    try {
+      await api.post(`/affiliate/${selectedProgram.id}/referral-links/${linkId}/archive`);
+      toast.success(t('affiliateDashboard.toasts.linkArchived'));
+      loadReferralLinks(selectedProgram.id);
+    } catch {
+      toast.error(t('affiliateDashboard.errors.archiveLink'));
+    }
+  };
+
+  const restoreReferralLink = async (linkId) => {
+    if (!selectedProgram) return;
+    try {
+      await api.post(`/affiliate/${selectedProgram.id}/referral-links/${linkId}/restore`);
+      toast.success(t('affiliateDashboard.toasts.linkRestored'));
+      loadReferralLinks(selectedProgram.id);
+    } catch {
+      toast.error(t('affiliateDashboard.errors.restoreLink'));
+    }
+  };
+
+  const renameReferralLink = async (linkId) => {
+    if (!selectedProgram || !renameDraft.trim()) return;
+    try {
+      await api.patch(`/affiliate/${selectedProgram.id}/referral-links/${linkId}`, { label: renameDraft.trim() });
+      setRenamingLinkId(null);
+      toast.success(t('affiliateDashboard.toasts.linkRenamed'));
+      loadReferralLinks(selectedProgram.id);
+    } catch (err) {
+      toast.error(err?.response?.status === 409
+        ? t('affiliateDashboard.errors.linkLabelTaken')
+        : t('affiliateDashboard.errors.renameLink'));
+    }
+  };
+
+  const loadLinkPreview = async (linkId) => {
+    if (!selectedProgram) return;
+    setPreviewLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${selectedProgram.id}/referral-links/${linkId}/preview`);
+      setLinkPreview(r.data.data || null);
+    } catch {
+      toast.error(t('affiliateDashboard.errors.previewLink'));
+    } finally {
+      setPreviewLoading(false);
+    }
   };
 
   // ── Funnel data ────────────────────────────────────────────────────────
@@ -679,30 +777,157 @@ export default function AffiliateDashboardPage() {
                     </div>
                   )}
 
-                  {/* ── Referral links ───────────────────────────────── */}
+                  {/* ── Referral links (Slice 6b, D-817..D-822) ──────────────── */}
                   <Card className="mb-4">
                     <CardHeader icon={IcoLink} title={t('affiliateDashboard.referral.title')}
                       right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.referral.helper')}</span>}
                     />
-                    <div className="space-y-3">
-                      {programs.map((p) => {
-                        const link = `${window.location.origin}/marketplace?ref=${p.affiliate_id || p.id}`;
-                        return (
-                          <div key={p.id} className="flex items-center gap-3 bg-gray-800/60 rounded-xl px-4 py-3">
-                            <div className="flex-1 min-w-0">
-                              <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-0.5">{p.program_type}</p>
-                              <p className="text-xs text-gray-300 truncate font-mono">{link}</p>
+                    {/* Terms block (760): what a referral earns under this program. */}
+                    <div className="bg-gray-800/60 rounded-xl px-4 py-3 mb-3">
+                      <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-1">{t('affiliateDashboard.referral.termsTitle')}</p>
+                      <p className="text-xs text-gray-300">
+                        {t('affiliateDashboard.referral.commissionRate', { rate: selectedProgram.commission_rate ?? '—' })}
+                        {' · '}
+                        {selectedProgram.termsReceipt
+                          ? t('affiliateDashboard.referral.termsAccepted', { version: selectedProgram.termsReceipt.version, date: new Date(selectedProgram.termsReceipt.acceptedAt).toLocaleDateString() })
+                          : t('affiliateDashboard.referral.termsNotAccepted')}
+                      </p>
+                      <p className="text-[11px] text-gray-500 mt-1">{t('affiliateDashboard.referral.payoutNote')}</p>
+                    </div>
+                    {/* Create a managed link (756/757). */}
+                    <div className="flex gap-2 mb-3">
+                      <input
+                        value={newLinkLabel}
+                        onChange={(e) => setNewLinkLabel(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') createReferralLink(); }}
+                        placeholder={t('affiliateDashboard.referral.labelPlaceholder')}
+                        maxLength={80}
+                        aria-label={t('affiliateDashboard.referral.labelPlaceholder')}
+                        className="flex-1 min-w-0 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                      />
+                      <Btn onClick={createReferralLink} disabled={creatingLink || !newLinkLabel.trim()} data-track="ui.911eb77e84.8">
+                        {t('affiliateDashboard.referral.createButton')}
+                      </Btn>
+                    </div>
+                    {previewLoading && (
+                      <p className="text-gray-600 text-xs py-1">{t('common.loading')}</p>
+                    )}
+                    {linksLoading ? (
+                      <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {referralLinks.filter((l) => l.status === 'active').length === 0 && (
+                          <p className="text-gray-600 text-xs py-2">{t('affiliateDashboard.referral.noLinks')}</p>
+                        )}
+                        {referralLinks.filter((l) => l.status === 'active').map((l) => (
+                          <div key={l.id} className="bg-gray-800/60 rounded-xl px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <div className="flex-1 min-w-0">
+                                {renamingLinkId === l.id ? (
+                                  <span className="flex gap-2">
+                                    <input
+                                      value={renameDraft}
+                                      onChange={(e) => setRenameDraft(e.target.value)}
+                                      onKeyDown={(e) => { if (e.key === 'Enter') renameReferralLink(l.id); }}
+                                      maxLength={80}
+                                      aria-label={t('affiliateDashboard.referral.labelPlaceholder')}
+                                      className="flex-1 min-w-0 bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                    />
+                                    <button onClick={() => renameReferralLink(l.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300">{t('common.save')}</button>
+                                    <button onClick={() => setRenamingLinkId(null)} className="text-xs text-gray-500 hover:text-gray-300">{t('common.cancel')}</button>
+                                  </span>
+                                ) : (
+                                  <p className="text-xs text-white font-medium truncate">{l.label}</p>
+                                )}
+                                <p className="text-xs text-gray-300 truncate font-mono mt-0.5">{l.url}</p>
+                              </div>
+                              <button
+                                onClick={() => copyText(l.url)}
+                                className="p-2 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-700"
+                                title={t('affiliateDashboard.referral.copyLink')} data-track="ui.911eb77e84.9"
+                              >
+                                <IcoCopy size={14} />
+                              </button>
+                              <button
+                                onClick={() => loadLinkPreview(l.id)}
+                                className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition"
+                                data-track="ui.911eb77e84.10"
+                              >
+                                {t('affiliateDashboard.referral.previewButton')}
+                              </button>
+                              <button
+                                onClick={() => { setRenamingLinkId(l.id); setRenameDraft(l.label); }}
+                                className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition"
+                                data-track="ui.911eb77e84.11"
+                              >
+                                {t('affiliateDashboard.referral.renameButton')}
+                              </button>
+                              <button
+                                onClick={() => archiveReferralLink(l.id)}
+                                className="px-2 py-1.5 text-[11px] font-semibold text-gray-400 hover:text-red-400 rounded-lg hover:bg-gray-700 transition"
+                                data-track="ui.911eb77e84.12"
+                              >
+                                {t('affiliateDashboard.referral.archiveButton')}
+                              </button>
                             </div>
-                            <button
-                              onClick={() => copyLink(p.id, p.affiliate_id)}
-                              className="p-2 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-700"
-                              title={t('affiliateDashboard.referral.copyLink')} data-track="ui.911eb77e84.4"
-                            >
-                              <IcoCopy size={14} />
-                            </button>
+                            {linkPreview?.link?.id === l.id && (
+                              <div className="mt-3 pt-3 border-t border-gray-700/60 text-xs text-gray-300 space-y-1">
+                                <p>
+                                  {linkPreview.attributes
+                                    ? t('affiliateDashboard.referral.previewAttributesYes')
+                                    : t('affiliateDashboard.referral.previewAttributesNo')}
+                                </p>
+                                <p className="text-gray-500">
+                                  {t('affiliateDashboard.referral.previewAttributions', { pending: linkPreview.attributions.pending, total: linkPreview.attributions.total })}
+                                </p>
+                                <p className="text-gray-500">
+                                  {t('affiliateDashboard.referral.previewReferrer', { name: linkPreview.referrerFirstName || '—' })}
+                                  {' · '}
+                                  {t('affiliateDashboard.referral.previewRate', { rate: linkPreview.program.commissionRate ?? '—' })}
+                                </p>
+                              </div>
+                            )}
                           </div>
-                        );
-                      })}
+                        ))}
+                        {referralLinks.some((l) => l.status === 'archived') && (
+                          <div>
+                            <button
+                              onClick={() => setShowArchivedLinks((v) => !v)}
+                              className="text-[11px] font-semibold text-gray-400 hover:text-gray-200"
+                            >
+                              {t('affiliateDashboard.referral.archivedTitle', { count: referralLinks.filter((l) => l.status === 'archived').length })}
+                            </button>
+                            {showArchivedLinks && referralLinks.filter((l) => l.status === 'archived').map((l) => (
+                              <div key={l.id} className="flex items-center gap-3 bg-gray-800/40 rounded-xl px-4 py-3 mt-2">
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs text-gray-400 font-medium truncate">{l.label}</p>
+                                  <p className="text-xs text-gray-600 truncate font-mono mt-0.5">{l.url}</p>
+                                </div>
+                                <button
+                                  onClick={() => restoreReferralLink(l.id)}
+                                  className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition"
+                                >
+                                  {t('affiliateDashboard.referral.restoreButton')}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {/* Legacy derived marketplace link, kept (D-817). */}
+                    <div className="flex items-center gap-3 bg-gray-800/40 rounded-xl px-4 py-3 mt-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-0.5">{t('affiliateDashboard.referral.legacyLinkLabel')}</p>
+                        <p className="text-xs text-gray-500 truncate font-mono">{`${window.location.origin}/marketplace?ref=${selectedProgram.affiliate_id || selectedProgram.id}`}</p>
+                      </div>
+                      <button
+                        onClick={() => copyLink(selectedProgram.id, selectedProgram.affiliate_id)}
+                        className="p-2 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-700"
+                        title={t('affiliateDashboard.referral.copyLink')} data-track="ui.911eb77e84.4"
+                      >
+                        <IcoCopy size={14} />
+                      </button>
                     </div>
                   </Card>
                 </>

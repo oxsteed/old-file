@@ -2151,7 +2151,12 @@
     "restart": "Restart signup",
     "resendWait": "Try again in {{seconds}}s",
     "verifying": "Verifying your code…",
-    "sending": "Sending a new code…"
+    "sending": "Sending a new code…",
+    "referralLink": {
+      "termsTitle": "Referred by a partner",
+      "referredBy": "You were referred by {name}.",
+      "termsLine": "Referrals under this link earn a {rate}% commission under program terms version {version}."
+    }
   },
   "statementCenter": {
     "delegatedReadPermission": "Read issued statements only",
@@ -25556,12 +25561,22 @@
       "loadAffiliateData": "Failed to load affiliate data",
       "loadAnalytics": "Failed to load analytics",
       "createProgram": "Failed to create program",
-      "calculatePayout": "Failed to calculate payout"
+      "calculatePayout": "Failed to calculate payout",
+      "createLink": "Could not create the referral link.",
+      "archiveLink": "Could not archive the referral link.",
+      "restoreLink": "Could not restore the referral link.",
+      "renameLink": "Could not rename the referral link.",
+      "previewLink": "Could not load the link preview.",
+      "linkLabelTaken": "A link with this label already exists for this program."
     },
     "toasts": {
       "programCreated": "Affiliate program created",
       "payoutCalculated": "Payout calculated. Check payout history.",
-      "linkCopied": "Link copied"
+      "linkCopied": "Link copied",
+      "linkCreated": "Referral link created",
+      "linkArchived": "Referral link archived",
+      "linkRestored": "Referral link restored",
+      "linkRenamed": "Referral link renamed"
     },
     "form": {
       "commissionRateRequired": "Commission rate is required"
@@ -25623,7 +25638,26 @@
     "referral": {
       "title": "Your referral links",
       "helper": "Copy and share to earn commission",
-      "copyLink": "Copy link"
+      "copyLink": "Copy link",
+      "termsTitle": "Program terms",
+      "commissionRate": "Commission rate {rate}%",
+      "termsAccepted": "Terms version {version}, accepted {date}",
+      "termsNotAccepted": "Program terms not accepted yet",
+      "payoutNote": "Payouts are made by Stripe transfer once your identity, tax, and payout details are complete.",
+      "labelPlaceholder": "Campaign label, e.g. Summer launch",
+      "createButton": "Create link",
+      "noLinks": "No referral links yet. Create one to track a campaign.",
+      "previewButton": "Preview",
+      "renameButton": "Rename",
+      "archiveButton": "Archive",
+      "restoreButton": "Restore",
+      "archivedTitle": "Archived links ({count})",
+      "legacyLinkLabel": "Marketplace link",
+      "previewAttributesYes": "This link attributes referrals to you.",
+      "previewAttributesNo": "This link does not attribute referrals right now.",
+      "previewAttributions": "{pending} pending · {total} total attributions",
+      "previewReferrer": "Referred by {name}",
+      "previewRate": "Commission rate {rate}%"
     },
     "payout": {
       "title": "Payout history",

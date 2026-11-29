@@ -2151,7 +2151,12 @@
     "restart": "Rekòmanse enskripsyon",
     "resendWait": "Eseye ankò nan {{seconds}} s",
     "verifying": "Ap verifye kòd ou…",
-    "sending": "Ap voye yon nouvo kòd…"
+    "sending": "Ap voye yon nouvo kòd…",
+    "referralLink": {
+      "termsTitle": "Yon patnè te refere ou",
+      "referredBy": "{name} te refere ou.",
+      "termsLine": "Referans sou lyen sa a touche yon komisyon {rate}% dapre kondisyon pwogram nan vèsyon {version}."
+    }
   },
   "statementCenter": {
     "delegatedReadPermission": "Li deklarasyon ki deja pibliye sèlman",
@@ -25556,12 +25561,22 @@
       "loadAffiliateData": "Pa t ka chaje done afilye yo",
       "loadAnalytics": "Pa t ka chaje analiz yo",
       "createProgram": "Pa t ka kreye pwogram nan",
-      "calculatePayout": "Pa t ka kalkile peye a"
+      "calculatePayout": "Pa t ka kalkile peye a",
+      "createLink": "Nou pa t kapab kreye lyen referans lan.",
+      "archiveLink": "Nou pa t kapab achive lyen referans lan.",
+      "restoreLink": "Nou pa t kapab retabli lyen referans lan.",
+      "renameLink": "Nou pa t kapab chanje non lyen referans lan.",
+      "previewLink": "Nou pa t kapab chaje aperçu lyen an.",
+      "linkLabelTaken": "Gen yon lyen ak etikèt sa a deja pou pwogram sa a."
     },
     "toasts": {
       "programCreated": "Pwogram afilye kreye",
       "payoutCalculated": "Peye kalkile, tcheke istwa peman",
-      "linkCopied": "Lyen kopi"
+      "linkCopied": "Lyen kopi",
+      "linkCreated": "Lyen referans kreye",
+      "linkArchived": "Lyen referans achive",
+      "linkRestored": "Lyen referans retabli",
+      "linkRenamed": "Yo chanje non lyen referans lan"
     },
     "form": {
       "commissionRateRequired": "To komisyon an obligatwa"
@@ -25623,7 +25638,26 @@
     "referral": {
       "title": "Lyen referans ou",
       "helper": "Kopye epi pataje pou touche komisyon",
-      "copyLink": "Kopye lyen"
+      "copyLink": "Kopye lyen",
+      "termsTitle": "Kondisyon pwogram nan",
+      "commissionRate": "Pousantaj komisyon {rate}%",
+      "termsAccepted": "Kondisyon vèsyon {version}, yo te aksepte yo {date}",
+      "termsNotAccepted": "Kondisyon pwogram nan poko aksepte",
+      "payoutNote": "Yo peye pa transfè Stripe lè idantite w, taks ou, ak enfòmasyon peman ou yo konplè.",
+      "labelPlaceholder": "Etikèt kanpay, egzanp: Lansman ete",
+      "createButton": "Kreye lyen",
+      "noLinks": "Pa gen lyen referans ankò. Kreye youn pou swiv yon kanpay.",
+      "previewButton": "Aperçu",
+      "renameButton": "Chanje non",
+      "archiveButton": "Achive",
+      "restoreButton": "Retabli",
+      "archivedTitle": "Lyen achive ({count})",
+      "legacyLinkLabel": "Lyen mache a",
+      "previewAttributesYes": "Lyen sa a ba ou referans yo.",
+      "previewAttributesNo": "Lyen sa a pa bay referans pou kounye a.",
+      "previewAttributions": "{pending} an atant · {total} atribisyon an total",
+      "previewReferrer": "Referans pa {name}",
+      "previewRate": "Pousantaj komisyon {rate}%"
     },
     "payout": {
       "title": "Istwa peman",

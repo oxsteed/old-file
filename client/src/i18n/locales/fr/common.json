@@ -1819,6 +1819,11 @@
     "resendWait": "Réessayez dans {{seconds}} s",
     "verifying": "Vérification de votre code…",
     "sending": "Envoi d’un nouveau code…",
+    "referralLink": {
+      "termsTitle": "Parrainé par un partenaire",
+      "referredBy": "Vous avez été parrainé par {name}.",
+      "termsLine": "Les parrainages de ce lien rapportent une commission de {rate} % selon les conditions du programme version {version}."
+    },
     "inviteAccept": "Accepter l'invitation",
     "inviteAccepted": "Bienvenue dans l’équipe. Votre invitation est acceptée.",
     "inviteDecline": "Refuser l'invitation",
