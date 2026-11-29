@@ -25745,6 +25745,34 @@
         "duplicate_voided": "Komisyon doub yo retire"
       }
     },
+    "disputes": {
+      "title": "Diskisyon sou deklarasyon yo",
+      "helper": "Yon diskisyon sou yon deklarasyon pa janm chanje li jiskaske yon administratè deside.",
+      "empty": "Pa gen diskisyon pou pwogram sa a ankò.",
+      "formTitle": "Konteste deklarasyon sa a",
+      "reasonLabel": "Rezon",
+      "descriptionLabel": "Kisa ki pa mache?",
+      "descriptionPlaceholder": "Dekri pwoblèm nan ak deklarasyon sa a.",
+      "submit": "Louvri diskisyon",
+      "submitted": "Diskisyon ouvè.",
+      "decisionNoteLabel": "Desizyon administratè a",
+      "alreadyOpen": "Gen yon diskisyon ki deja ouvè pou deklarasyon sa a.",
+      "reasonLabels": {
+        "wrong_total": "Total ki pa kòrèk",
+        "missing_commission": "Komisyon ki manke",
+        "wrong_period": "Peryòd ki pa kòrèk",
+        "other": "Lòt"
+      },
+      "statusLabels": {
+        "open": "Ouvè",
+        "resolved": "Rezoud",
+        "declined": "Refize"
+      }
+    },
+    "export": {
+      "button": "Ekspòte salè apwouve yo (CSV)",
+      "error": "Ekspòtasyon an echwe. Tanpri eseye ankò."
+    },
     "payout": {
       "title": "Istwa peman",
       "emptyState": "Poko gen peman ankò. Jwenn komisyon epi mande premye peman ou.",

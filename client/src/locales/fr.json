@@ -25745,6 +25745,34 @@
         "duplicate_voided": "Commission en double supprimée"
       }
     },
+    "disputes": {
+      "title": "Litiges sur les relevés",
+      "helper": "Un litige sur un relevé ne le modifie jamais tant qu'un administrateur n'a pas tranché.",
+      "empty": "Aucun litige pour ce programme pour le moment.",
+      "formTitle": "Contester ce relevé",
+      "reasonLabel": "Motif",
+      "descriptionLabel": "Qu'est-ce qui ne va pas ?",
+      "descriptionPlaceholder": "Décrivez le problème de ce relevé.",
+      "submit": "Ouvrir un litige",
+      "submitted": "Litige ouvert.",
+      "decisionNoteLabel": "Décision de l'administrateur",
+      "alreadyOpen": "Un litige est déjà ouvert pour ce relevé.",
+      "reasonLabels": {
+        "wrong_total": "Total incorrect",
+        "missing_commission": "Commission manquante",
+        "wrong_period": "Période incorrecte",
+        "other": "Autre"
+      },
+      "statusLabels": {
+        "open": "Ouvert",
+        "resolved": "Résolu",
+        "declined": "Refusé"
+      }
+    },
+    "export": {
+      "button": "Exporter les gains approuvés (CSV)",
+      "error": "L'exportation a échoué. Veuillez réessayer."
+    },
     "payout": {
       "title": "Historique des paiements",
       "emptyState": "Aucun paiement pour le moment. Gagnez des commissions et demandez votre premier paiement.",

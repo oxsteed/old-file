@@ -25745,6 +25745,34 @@
         "duplicate_voided": "Comisión duplicada eliminada"
       }
     },
+    "disputes": {
+      "title": "Disputas de estados",
+      "helper": "Una disputa contra un estado nunca lo cambia hasta que un administrador decida.",
+      "empty": "Aún no hay disputas para este programa.",
+      "formTitle": "Disputar este estado",
+      "reasonLabel": "Motivo",
+      "descriptionLabel": "¿Qué está mal?",
+      "descriptionPlaceholder": "Describe el problema con este estado.",
+      "submit": "Abrir disputa",
+      "submitted": "Disputa abierta.",
+      "decisionNoteLabel": "Decisión del administrador",
+      "alreadyOpen": "Ya hay una disputa abierta para este estado.",
+      "reasonLabels": {
+        "wrong_total": "Total incorrecto",
+        "missing_commission": "Comisión faltante",
+        "wrong_period": "Período incorrecto",
+        "other": "Otro"
+      },
+      "statusLabels": {
+        "open": "Abierta",
+        "resolved": "Resuelta",
+        "declined": "Rechazada"
+      }
+    },
+    "export": {
+      "button": "Exportar ganancias aprobadas (CSV)",
+      "error": "La exportación falló. Inténtalo de nuevo."
+    },
     "payout": {
       "title": "Historial de pagos",
       "emptyState": "Aún no hay pagos. Gana comisiones y solicita tu primer pago.",

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { requireAdmin, requirePermission, requireSuperAdminOrPermission } = require('../middleware/adminAuth');
-const { strictLimiter, authLimiter } = require('../middleware/rateLimiter');
+const { strictLimiter, authLimiter, creditExportLimiter } = require('../middleware/rateLimiter');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireFeatureEnabled } = require('../middleware/featureFlags');
 const { requireHelperCapability } = require('../middleware/requireAccess');
@@ -52,6 +52,26 @@ router.post(
   requireSuperAdminOrPermission('manage_financials'),
   strictLimiter,
   affiliatePayoutsController.decideCorrectionRequest
+);
+// Group 15 Slice 6d (D-831): admin queue for statement disputes. Same
+// grant split as the correction requests (D-825): the read-only list
+// keeps the view grant, deciding needs the manage grant. Registered
+// here, before /:programId, so "statement-disputes" is never captured
+// as a program id.
+router.get(
+  '/statement-disputes',
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('view_financials'),
+  affiliatePayoutsController.listAdminStatementDisputes
+);
+router.post(
+  '/statement-disputes/:disputeId/decide',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.decideStatementDispute
 );
 router.post('/calculate', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.calculateAndCreatePayout);
 // Review P3-787: processing moves real money, so it is an admin action with
@@ -152,6 +172,11 @@ router.get('/:programId/referral-correction-requests', requireAuth, requireHelpe
 router.get('/:programId/statements', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatements);
 router.get('/:programId/statements/:payoutId', requireAuth, requireHelperCapability, affiliatePayoutsController.getStatementDetail);
 router.get('/:programId/earnings-adjustments', requireAuth, requireHelperCapability, affiliatePayoutsController.listAdjustments);
+
+// ── Statement disputes + approved earnings export (Slice 6d, D-831/D-832) ─
+router.post('/:programId/statements/:payoutId/disputes', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createStatementDispute);
+router.get('/:programId/statement-disputes', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatementDisputes);
+router.get('/:programId/earnings-export.csv', requireAuth, requireHelperCapability, creditExportLimiter, affiliatePayoutsController.exportApprovedEarnings);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

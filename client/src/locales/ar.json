@@ -25756,6 +25756,34 @@
         "duplicate_voided": "تمت إزالة العمولة المكررة"
       }
     },
+    "disputes": {
+      "title": "نزاعات الكشوف",
+      "helper": "النزاع على كشف لا يغيّره أبدًا حتى يبتّ فيه مسؤول.",
+      "empty": "لا توجد نزاعات لهذا البرنامج بعد.",
+      "formTitle": "الاعتراض على هذا الكشف",
+      "reasonLabel": "السبب",
+      "descriptionLabel": "ما الخطأ؟",
+      "descriptionPlaceholder": "صف المشكلة في هذا الكشف.",
+      "submit": "فتح نزاع",
+      "submitted": "تم فتح النزاع.",
+      "decisionNoteLabel": "قرار المسؤول",
+      "alreadyOpen": "يوجد نزاع مفتوح بالفعل لهذا الكشف.",
+      "reasonLabels": {
+        "wrong_total": "المجموع غير صحيح",
+        "missing_commission": "عمولة مفقودة",
+        "wrong_period": "الفترة غير صحيحة",
+        "other": "أخرى"
+      },
+      "statusLabels": {
+        "open": "مفتوح",
+        "resolved": "تمت المعالجة",
+        "declined": "مرفوض"
+      }
+    },
+    "export": {
+      "button": "تصدير الأرباح المعتمدة (CSV)",
+      "error": "فشل التصدير. يرجى المحاولة مرة أخرى."
+    },
     "payout": {
       "title": "سجل المدفوعات",
       "emptyState": "لا توجد مدفوعات بعد. اكسب عمولات واطلب أول دفعة لك.",

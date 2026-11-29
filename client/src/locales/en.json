@@ -25745,6 +25745,34 @@
         "duplicate_voided": "Duplicate commission removed"
       }
     },
+    "disputes": {
+      "title": "Statement disputes",
+      "helper": "A dispute against a statement never changes it until an admin decides.",
+      "empty": "No disputes for this program yet.",
+      "formTitle": "Dispute this statement",
+      "reasonLabel": "Reason",
+      "descriptionLabel": "What is wrong?",
+      "descriptionPlaceholder": "Describe the problem with this statement.",
+      "submit": "Open dispute",
+      "submitted": "Dispute opened.",
+      "decisionNoteLabel": "Admin decision",
+      "alreadyOpen": "A dispute is already open for this statement.",
+      "reasonLabels": {
+        "wrong_total": "Wrong total",
+        "missing_commission": "Missing commission",
+        "wrong_period": "Wrong period",
+        "other": "Other"
+      },
+      "statusLabels": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "declined": "Declined"
+      }
+    },
+    "export": {
+      "button": "Export approved earnings (CSV)",
+      "error": "Export failed. Please try again."
+    },
     "payout": {
       "title": "Payout history",
       "emptyState": "No payouts yet. Earn commissions and request your first payout.",

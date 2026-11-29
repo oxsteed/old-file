@@ -416,6 +416,66 @@ export default function AffiliateDashboardPage() {
 
   useEffect(() => { if (selectedProgram) { loadAdjustments(selectedProgram.id, adjustmentsKind); } }, [selectedProgram, loadAdjustments, adjustmentsKind]);
 
+  // Slice 6d (D-831/D-832): statement disputes (769) ride the selection
+  // change like the statements; the approved-earnings export (770) is a
+  // blob download, never a page load.
+  const [disputes, setDisputes] = useState([]);
+  const [disputesLoading, setDisputesLoading] = useState(false);
+  const [disputeReason, setDisputeReason] = useState('wrong_total');
+  const [disputeDescription, setDisputeDescription] = useState('');
+  const [disputeSubmitting, setDisputeSubmitting] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+
+  const loadDisputes = useCallback(async (programId) => {
+    if (!programId) return;
+    setDisputesLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/statement-disputes`);
+      setDisputes(r.data.data || []);
+    } catch {
+      setDisputes([]);
+    } finally {
+      setDisputesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (selectedProgram) { loadDisputes(selectedProgram.id); } }, [selectedProgram, loadDisputes]);
+
+  const submitStatementDispute = useCallback(async (programId, payoutId) => {
+    if (!disputeDescription.trim() || disputeSubmitting) return;
+    setDisputeSubmitting(true);
+    try {
+      await api.post(`/affiliate/${programId}/statements/${payoutId}/disputes`, { reason: disputeReason, description: disputeDescription.trim() });
+      toast.success(t('affiliateDashboard.disputes.submitted'));
+      setDisputeDescription('');
+      await loadDisputes(programId);
+    } catch (err) {
+      toast.error(err?.response?.status === 409 ? t('affiliateDashboard.disputes.alreadyOpen') : t('affiliateDashboard.errors.loadAffiliateData'));
+    } finally {
+      setDisputeSubmitting(false);
+    }
+  }, [disputeReason, disputeDescription, disputeSubmitting, loadDisputes]);
+
+  const downloadApprovedEarnings = useCallback(async () => {
+    if (!selectedProgram || exportBusy) return;
+    setExportBusy(true);
+    try {
+      const r = await api.get(`/affiliate/${selectedProgram.id}/earnings-export.csv`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(r.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `affiliate-earnings-${selectedProgram.id}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      toast.error(t('affiliateDashboard.export.error'));
+    } finally {
+      setExportBusy(false);
+    }
+  }, [selectedProgram, exportBusy]);
+
   // Slice 6a (D-813): eligibility is evaluated when the enrollment modal
   // opens and whenever its program type changes, so the partner sees what
   // still blocks payouts before enrolling.
@@ -1301,6 +1361,9 @@ export default function AffiliateDashboardPage() {
                       <option key={s} value={s} className="capitalize">{s}</option>
                     ))}
                   </select>
+                  <Btn variant="ghost" onClick={downloadApprovedEarnings} disabled={exportBusy}>
+                    {t('affiliateDashboard.export.button')}
+                  </Btn>
                 </div>
                 {statementsLoading ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
@@ -1367,6 +1430,43 @@ export default function AffiliateDashboardPage() {
                                       {statementDetail.voidedCount > 0 && (
                                         <p className="text-[11px] text-gray-400">{t('affiliateDashboard.statements.voidedNote', { count: statementDetail.voidedCount, amount: fmt$(statementDetail.voidedCents) })}</p>
                                       )}
+                                      {/* ── Statement dispute (Slice 6d, D-831) ── */}
+                                      {(() => {
+                                        const openDispute = disputes.find((d) => String(d.payout_id) === String(s.id) && d.status === 'open');
+                                        if (openDispute) {
+                                          return (
+                                            <p className="text-[11px] text-gray-400">
+                                              {t('affiliateDashboard.disputes.alreadyOpen')} {t(`affiliateDashboard.disputes.reasonLabels.${openDispute.reason}`)} — {openDispute.description}
+                                            </p>
+                                          );
+                                        }
+                                        return (
+                                          <div className="space-y-2 border-t border-gray-700 pt-3">
+                                            <p className="text-xs font-semibold text-white">{t('affiliateDashboard.disputes.formTitle')}</p>
+                                            <select
+                                              value={disputeReason}
+                                              onChange={(e) => setDisputeReason(e.target.value)}
+                                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                              aria-label={t('affiliateDashboard.disputes.reasonLabel')}
+                                            >
+                                              {['wrong_total', 'missing_commission', 'wrong_period', 'other'].map((r) => (
+                                                <option key={r} value={r}>{t(`affiliateDashboard.disputes.reasonLabels.${r}`)}</option>
+                                              ))}
+                                            </select>
+                                            <textarea
+                                              value={disputeDescription}
+                                              onChange={(e) => setDisputeDescription(e.target.value)}
+                                              placeholder={t('affiliateDashboard.disputes.descriptionPlaceholder')}
+                                              rows={3}
+                                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              aria-label={t('affiliateDashboard.disputes.descriptionLabel')}
+                                            />
+                                            <Btn variant="ghost" onClick={() => submitStatementDispute(selectedProgram.id, s.id)} disabled={disputeSubmitting || !disputeDescription.trim()}>
+                                              {t('affiliateDashboard.disputes.submit')}
+                                            </Btn>
+                                          </div>
+                                        );
+                                      })()}
                                       <p className="text-xs font-semibold text-white">{t('affiliateDashboard.statements.commissionsTitle')}</p>
                                       {statementDetail.commissions.length === 0 ? (
                                         <p className="text-gray-600 text-xs">{t('affiliateDashboard.statements.commissionsEmpty')}</p>
@@ -1454,6 +1554,52 @@ export default function AffiliateDashboardPage() {
                             </td>
                             <td className={`py-2.5 pr-4 font-semibold ${a.amount_cents != null && a.amount_cents < 0 ? 'text-red-400' : 'text-white'}`}>
                               {a.amount_cents == null ? '—' : fmt$(a.amount_cents)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* ── Statement disputes (Slice 6d, D-831) ─────────────────────── */}
+              <Card
+                header={
+                  <CardHeader icon={IcoDollar} title={t('affiliateDashboard.disputes.title')}
+                    right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.disputes.helper')}</span>}
+                  />
+                }
+              >
+                {disputesLoading ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : disputes.length === 0 ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.disputes.empty')}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.period')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.disputes.reasonLabel')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.status')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {disputes.map((d) => (
+                          <tr key={d.id}>
+                            <td className="py-2.5 pr-4 text-gray-300">
+                              {d.period_start?.slice(0, 10)} → {d.period_end?.slice(0, 10)}
+                            </td>
+                            <td className="py-2.5 pr-4 text-gray-300">
+                              <span className="font-semibold text-white">{t(`affiliateDashboard.disputes.reasonLabels.${d.reason}`)}</span>
+                              <span className="block text-[11px] text-gray-400 mt-0.5">{d.description}</span>
+                              {d.decision_note && (
+                                <span className="block text-[11px] text-gray-500 mt-0.5">{t('affiliateDashboard.disputes.decisionNoteLabel')}: {d.decision_note}</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 pr-4">
+                              <Badge text={t(`affiliateDashboard.disputes.statusLabels.${d.status}`)} color={d.status === 'open' ? 'yellow' : d.status === 'resolved' ? 'green' : 'gray'} />
                             </td>
                           </tr>
                         ))}
