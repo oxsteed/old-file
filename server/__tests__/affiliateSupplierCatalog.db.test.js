@@ -1,0 +1,314 @@
+'use strict';
+
+// Group 15 Slice 7a checkpoint 1 (D-872, D-873): supplier item profile
+// and catalog list (791) — real-database execution tests.
+//
+// Checkpoint 2 (D-874): stock update (792) — a supplier-recorded
+// on-hand count on the program row, never a marketplace mutation;
+// the kit inventory view and kit estimate reflect it on read.
+//
+// Checkpoint 3 (D-875): lead time settings (793) — per program-item
+// lead time in days, 0-90, null renders as unset; surfaced on the
+// profile, the kit detail, and the public kit preview.
+//
+// Checkpoint 4 (D-876): availability pause (794) — item pause and
+// kit pause as stored statuses with reason and actor; paused lines
+// leave the kit estimate and the public preview, never the
+// marketplace product row.
+//
+// Checkpoint 5 (D-877): catalog quality checklist (795) — read-only,
+// derived live on read over the program's active-kit lines.
+//
+// Verify-first: the program's "catalog" is its kits plus the live
+// marketplace products the kit lines point at. There is no separate
+// supplier-catalog table: per-program facts live in
+// affiliate_program_catalog_items, keyed by (program, product).
+// marketplace_products.quantity_available is platform/business-sync
+// owned live stock (migration 132; checkout refuses orders past it),
+// so no supplier write here ever touches it.
+//
+// Explicit opt-in to the shared disposable synthetic database; never
+// load .env. The controller is invoked directly (no HTTP, no rate
+// limiter), the same pattern as affiliateSupplierKits.db. Synthetic
+// users are tagged and never deleted (shared-DB user deletion is
+// broken by the migration 514 no-delete RULE).
+jest.unmock('pg');
+const databaseUrl = process.env.STATEMENT_TEST_DATABASE_URL;
+const permitted = (() => {
+  try {
+    const u = new URL(databaseUrl);
+    return ['postgres:', 'postgresql:'].includes(u.protocol)
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
+      && u.pathname === '/credit_statement_test';
+  } catch { return false; }
+})();
+if (permitted) process.env.DATABASE_URL = databaseUrl;
+const dbDescribe = permitted ? describe : describe.skip;
+const crypto = require('crypto');
+
+const pool = require('../db');
+const {
+  listSupplierCatalogItems,
+  getSupplierCatalogItemProfile,
+} = require('../controllers/affiliatePayoutsController');
+const {
+  createSupplierKit,
+  addSupplierKitItem,
+  recordSupplierKitSubstitution,
+} = require('../controllers/affiliatePayoutsController');
+
+test('affiliate supplier catalog DB suite requires explicit synthetic disposable database opt-in', () => {
+  expect(permitted).toBe(Boolean(databaseUrl && permitted));
+});
+
+dbDescribe('supplier catalog maintenance against the real database', () => {
+  const tag = crypto.randomBytes(8).toString('hex');
+  let owner;
+  let stranger;
+  let program;
+  let otherProgram;
+  let availableProductId;
+  let secondAvailableProductId;
+  let unavailableProductId;
+  let unpricedProductId;
+  let zeroMarketplaceStockProductId;
+
+  function makeRes() {
+    const res = {
+      statusCode: 200,
+      body: null,
+      headers: {},
+      setHeader(name, value) { this.headers[name.toLowerCase()] = value; return this; },
+      send(payload) { this.body = payload; return this; },
+      status(code) { this.statusCode = code; return this; },
+      json(payload) { this.body = payload; return this; },
+    };
+    return res;
+  }
+
+  function call(fn, req) {
+    const res = makeRes();
+    return fn(req, res).then(() => res);
+  }
+
+  async function makeUser(role = 'helper') {
+    const id = crypto.randomUUID();
+    const label = `affcat-${tag}-${id.slice(0, 8)}`;
+    const { rows: [u] } = await pool.query(
+      `INSERT INTO users(id, email, password_hash, first_name, last_name, role, email_verified, is_active,
+         w9_completed, didit_status, didit_verified_at, referral_code)
+       VALUES ($1, $2, 'synthetic-fixture', 'Synthetic', 'Catalog', $3, true, true,
+         false, 'pending', NULL, $4)
+       RETURNING id`,
+      [id, `${label}@example.test`, role, crypto.randomBytes(6).toString('hex')]
+    );
+    return u;
+  }
+
+  async function makeProgram(userId, programType) {
+    const { rows: [p] } = await pool.query(
+      `INSERT INTO affiliate_programs(helper_id, program_type, affiliate_id, commission_rate, status)
+       VALUES ($1, $2, $3, 2.5, 'active') RETURNING *`,
+      [userId, programType, `affcat-${tag}-${programType}`]
+    );
+    return p;
+  }
+
+  async function makeProduct({ name, priceCents = 1000, isActive = true, isAvailable = true, quantityAvailable = 999999 }) {
+    const id = crypto.randomUUID();
+    const { rows: [p] } = await pool.query(
+      `INSERT INTO marketplace_products(id, source, name, price_cents, is_active, is_available, quantity_available)
+       VALUES ($1, 'internal', $2, $3, $4, $5, $6) RETURNING id`,
+      [id, name, priceCents, isActive, isAvailable, quantityAvailable]
+    );
+    return p;
+  }
+
+  async function makeKit(name) {
+    const res = await call(createSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      body: { name: name || `Catalog kit ${crypto.randomBytes(3).toString('hex')}` },
+    });
+    expect(res.statusCode).toBe(201);
+    return res.body.data;
+  }
+
+  async function addItemToKit(kitId, productId, quantity = 1) {
+    const res = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kitId) },
+      body: { productId, quantity },
+    });
+    expect(res.statusCode).toBe(201);
+    return res.body.data;
+  }
+
+  async function getProfile(productId, userId = owner.id, progId = program.id) {
+    return call(getSupplierCatalogItemProfile, {
+      user: { id: userId },
+      params: { programId: String(progId), productId: String(productId) },
+    });
+  }
+
+  beforeAll(async () => {
+    owner = await makeUser('helper');
+    stranger = await makeUser('helper');
+    program = await makeProgram(owner.id, 'custom');
+    otherProgram = await makeProgram(owner.id, 'home_depot');
+    availableProductId = (await makeProduct({ name: 'Catalog drywall sheet' })).id;
+    secondAvailableProductId = (await makeProduct({ name: 'Catalog drywall screws', priceCents: 450 })).id;
+    unavailableProductId = (await makeProduct({ name: 'Catalog joint compound', isAvailable: false })).id;
+    unpricedProductId = (await makeProduct({ name: 'Catalog corner bead', priceCents: null })).id;
+    zeroMarketplaceStockProductId = (await makeProduct({ name: 'Catalog taping knife', quantityAvailable: 0 })).id;
+  });
+
+  afterAll(async () => {
+    // Owned rows are cleaned; synthetic users stay (migration 514 RULE).
+    await pool.query(
+      `DELETE FROM affiliate_program_catalog_item_events WHERE affiliate_program_id IN ($1, $2)`,
+      [program.id, otherProgram.id]
+    );
+    await pool.query(
+      `DELETE FROM affiliate_program_catalog_items WHERE affiliate_program_id IN ($1, $2)`,
+      [program.id, otherProgram.id]
+    );
+    await pool.query(
+      `DELETE FROM affiliate_supplier_kits WHERE created_by IN ($1, $2)`,
+      [owner.id, stranger.id]
+    );
+    await pool.query(
+      `DELETE FROM marketplace_products WHERE id IN ($1, $2, $3, $4, $5)`,
+      [availableProductId, secondAvailableProductId, unavailableProductId, unpricedProductId, zeroMarketplaceStockProductId]
+    );
+    await pool.end();
+  });
+
+  // ── 791 (D-872, D-873): item profile ──────────────────────────────
+  test('profile of an untouched product carries live facts and null program facts', async () => {
+    const res = await getProfile(availableProductId);
+    expect(res.statusCode).toBe(200);
+    const p = res.body.data;
+    expect(p.name).toBe('Catalog drywall sheet');
+    expect(p.unitPriceCents).toBe(1000);
+    expect(p.currency).toBe('USD');
+    expect(p.liveAvailable).toBe(true);
+    expect(p.liveAvailableReason).toBe(null);
+    expect(p.marketplaceQuantityAvailable).toBe(999999);
+    expect(p.program).toEqual({
+      stockQuantity: null,
+      leadTimeDays: null,
+      paused: false,
+      pauseReason: null,
+      pausedAt: null,
+      pausedBy: null,
+      updatedAt: null,
+      updatedBy: null,
+    });
+    expect(p.effectiveAvailable).toBe(true);
+    expect(p.kitsUsing).toEqual([]);
+    expect(p.events).toEqual([]);
+  });
+
+  test('profile reports live unavailability and unpriced states honestly', async () => {
+    const unavail = await getProfile(unavailableProductId);
+    expect(unavail.statusCode).toBe(200);
+    expect(unavail.body.data.liveAvailable).toBe(false);
+    expect(unavail.body.data.liveAvailableReason).toBe('unavailable');
+    expect(unavail.body.data.effectiveAvailable).toBe(false);
+
+    const unpriced = await getProfile(unpricedProductId);
+    expect(unpriced.body.data.liveAvailable).toBe(false);
+    expect(unpriced.body.data.liveAvailableReason).toBe('unpriced');
+    expect(unpriced.body.data.effectiveAvailable).toBe(false);
+  });
+
+  test('profile 404s an unknown product and a stranger program', async () => {
+    const unknown = await getProfile(crypto.randomUUID());
+    expect(unknown.statusCode).toBe(404);
+
+    const strangerProfile = await getProfile(availableProductId, stranger.id, program.id);
+    expect(strangerProfile.statusCode).toBe(404);
+
+    const strangerList = await call(listSupplierCatalogItems, {
+      user: { id: stranger.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(strangerList.statusCode).toBe(404);
+  });
+
+  test('profile lists the kits using the product, with the active substitution', async () => {
+    const kit = await makeKit();
+    const withItem = await addItemToKit(kit.id, availableProductId, 3);
+    const sub = await call(recordSupplierKitSubstitution, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id), itemId: String(withItem.items[0].id) },
+      body: { substituteProductId: secondAvailableProductId, reason: 'Original out of rotation' },
+    });
+    expect(sub.statusCode).toBe(201);
+
+    const res = await getProfile(availableProductId);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.kitsUsing).toHaveLength(1);
+    expect(res.body.data.kitsUsing[0]).toMatchObject({
+      kitId: Number(kit.id),
+      kitName: kit.name,
+      kitStatus: 'active',
+      quantity: 3,
+    });
+    expect(res.body.data.kitsUsing[0].substitution).toMatchObject({
+      substituteProductId: secondAvailableProductId,
+      name: 'Catalog drywall screws',
+      available: true,
+    });
+  });
+
+  // ── 791 (D-873): catalog list ─────────────────────────────────────
+  test('list is empty for a fresh program and paginates kit products', async () => {
+    const fresh = await call(listSupplierCatalogItems, {
+      user: { id: owner.id },
+      params: { programId: String(otherProgram.id) },
+      query: {},
+    });
+    expect(fresh.statusCode).toBe(200);
+    expect(fresh.body.data).toEqual({ items: [], total: 0, limit: 50, offset: 0 });
+
+    const page = await call(listSupplierCatalogItems, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: { limit: '1', offset: '0' },
+    });
+    expect(page.statusCode).toBe(200);
+    expect(page.body.data.total).toBe(1);
+    expect(page.body.data.items).toHaveLength(1);
+    expect(page.body.data.items[0].productId).toBe(availableProductId);
+    expect(page.body.data.items[0].kitCount).toBe(1);
+    expect(page.body.data.items[0].effectiveAvailable).toBe(true);
+  });
+
+  test('list includes a product with a stored program fact but in no kit', async () => {
+    await pool.query(
+      `INSERT INTO affiliate_program_catalog_items
+           (affiliate_program_id, product_id, stock_quantity, updated_by)
+       VALUES ($1, $2, 12, $3)`,
+      [program.id, secondAvailableProductId, owner.id]
+    );
+    const res = await call(listSupplierCatalogItems, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.total).toBe(2);
+    const stored = res.body.data.items.find((i) => i.productId === secondAvailableProductId);
+    expect(stored).toBeDefined();
+    expect(stored.kitCount).toBe(0);
+    expect(stored.program.stockQuantity).toBe(12);
+    // Clean the direct insert so later checkpoints start from a known state.
+    await pool.query(
+      `DELETE FROM affiliate_program_catalog_items WHERE affiliate_program_id = $1 AND product_id = $2`,
+      [program.id, secondAvailableProductId]
+    );
+  });
+});

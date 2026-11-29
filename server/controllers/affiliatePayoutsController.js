@@ -62,6 +62,10 @@ const {
   getKitPreview: getKitPreviewFromDb,
 } = require('../services/affiliateSupplierKits');
 const {
+  getItemProfile: getCatalogItemProfileFromDb,
+  listCatalogItems: listCatalogItemsFromDb,
+} = require('../services/affiliateSupplierCatalog');
+const {
   RETURN_STATUSES,
   listSupplierReturns: listSupplierReturnsFromDb,
   getSupplierReturnDetail: getSupplierReturnDetailFromDb,
@@ -1410,6 +1414,43 @@ async function previewSupplierKitPublic(req, res) {
     res.json({ success: true, data: preview });
   } catch (error) {
     kitServiceError(res, error, 'Error previewing supplier kit', 'Failed to preview kit');
+  }
+}
+
+// ── Supplier catalog (Group 15 Slice 7a, D-872) ───────────────────────
+// 791: per-item profile and catalog list. Owner-scoped like the kit
+// reads: a stranger's program is a 404, never a leak. The profile
+// exists for any marketplace product (live facts + the program's
+// stored facts, null when unset); only an unknown product id is 404.
+async function listSupplierCatalogItems(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const list = await listCatalogItemsFromDb(programId, {
+      limit: req.query?.limit,
+      offset: req.query?.offset,
+    });
+    res.json({ success: true, data: list });
+  } catch (error) {
+    kitServiceError(res, error, 'Error listing supplier catalog items', 'Failed to list catalog items');
+  }
+}
+
+async function getSupplierCatalogItemProfile(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, productId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const profile = await getCatalogItemProfileFromDb(programId, productId);
+    if (!profile) return sendError(res, 404, 'Product not found');
+    res.json({ success: true, data: profile });
+  } catch (error) {
+    kitServiceError(res, error, 'Error fetching supplier catalog item', 'Failed to fetch catalog item');
   }
 }
 
@@ -2981,6 +3022,8 @@ module.exports = {
   supersedeSupplierKitSubstitution,
   getSupplierKitInventory,
   previewSupplierKitPublic,
+  listSupplierCatalogItems,
+  getSupplierCatalogItemProfile,
   getAffiliateCommissions,
   getPayoutsSchedule,
   calculateAndCreatePayout,
