@@ -279,6 +279,21 @@ export default function AffiliateDashboardPage() {
   const [decidingReturn, setDecidingReturn] = useState(false);
   const [returnDecideError, setReturnDecideError] = useState('');
 
+  // Slice 6h (D-868): replacement coordination for a received return.
+  // Drafts keyed by return id, mirroring the kit item picker: the
+  // supplier searches the catalog for a replacement product or picks
+  // one of the program's active kits, then ships it as its own
+  // shipment once the goods are in hand.
+  const [replacementDraft, setReplacementDraft] = useState({});
+  const [replacementResults, setReplacementResults] = useState({});
+  const [replacementPicked, setReplacementPicked] = useState({});
+  const [recordingReplacement, setRecordingReplacement] = useState(false);
+  const [replacementError, setReplacementError] = useState('');
+  const [replacementShipDraft, setReplacementShipDraft] = useState({});
+  const [shippingReplacement, setShippingReplacement] = useState(false);
+  const [replacementShipError, setReplacementShipError] = useState('');
+  const [deliveringReplacement, setDeliveringReplacement] = useState(false);
+
   // Slice 6g (D-860): supplier-built skill kits for the selected
   // program. Kits are bundles of live marketplace products; prices
   // re-resolve on every read, so the list never shows a stored price.
@@ -625,6 +640,101 @@ export default function AffiliateDashboardPage() {
         : t('affiliateDashboard.supplierReturns.decideFailed'));
     } finally {
       setDecidingReturn(false);
+    }
+  }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  // Slice 6h (D-868): record, ship, and deliver a replacement for a
+  // received return. The list and the detail are reloaded after each
+  // step so the replacement state and the return status render from
+  // the server. A 409 means the return is not received, the quantity
+  // exceeds what was returned, or a replacement is already active.
+  const searchReplacementProducts = useCallback(async (returnId, query) => {
+    if (!(query || '').trim()) {
+      setReplacementResults((r) => ({ ...r, [returnId]: [] }));
+      return;
+    }
+    try {
+      const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      const products = r.data?.data?.products || r.data?.products || [];
+      setReplacementResults((prev) => ({ ...prev, [returnId]: products }));
+    } catch {
+      setReplacementResults((prev) => ({ ...prev, [returnId]: [] }));
+    }
+  }, []);
+
+  const recordSupplierReturnReplacement = useCallback(async (programId, returnId) => {
+    const draft = replacementDraft[returnId] || {};
+    const type = draft.type || 'product';
+    const quantity = Number(draft.quantity || 1);
+    const productId = type === 'product' ? replacementPicked[returnId]?.id : undefined;
+    const kitId = type === 'kit' ? draft.kitId : undefined;
+    if (type === 'product' && !productId) {
+      setReplacementError(t('affiliateDashboard.supplierReturns.replacement.pickProductFirst'));
+      return;
+    }
+    if (type === 'kit' && !kitId) {
+      setReplacementError(t('affiliateDashboard.supplierReturns.replacement.pickKitFirst'));
+      return;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setReplacementError(t('affiliateDashboard.supplierReturns.replacement.quantityRequired'));
+      return;
+    }
+    setRecordingReplacement(true);
+    setReplacementError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/replacements`, {
+        type, productId, kitId, quantity,
+      });
+      setReplacementDraft((d) => ({ ...d, [returnId]: {} }));
+      setReplacementPicked((p) => ({ ...p, [returnId]: null }));
+      setReplacementResults((r) => ({ ...r, [returnId]: [] }));
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReplacementError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.replacement.recordConflict')
+        : e?.response?.status === 404
+          ? t('affiliateDashboard.supplierReturns.replacement.recordNotFound')
+          : t('affiliateDashboard.supplierReturns.replacement.recordFailed'));
+    } finally {
+      setRecordingReplacement(false);
+    }
+  }, [replacementDraft, replacementPicked, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  const shipSupplierReturnReplacement = useCallback(async (programId, returnId, replacementId) => {
+    const draft = replacementShipDraft[returnId] || {};
+    setShippingReplacement(true);
+    setReplacementShipError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/replacements/${replacementId}/ship`, {
+        trackingNumber: (draft.trackingNumber || '').trim() || undefined,
+      });
+      setReplacementShipDraft((d) => ({ ...d, [returnId]: {} }));
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReplacementShipError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.replacement.shipConflict')
+        : t('affiliateDashboard.supplierReturns.replacement.shipFailed'));
+    } finally {
+      setShippingReplacement(false);
+    }
+  }, [replacementShipDraft, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  const deliverSupplierReturnReplacement = useCallback(async (programId, returnId, replacementId) => {
+    setDeliveringReplacement(true);
+    setReplacementShipError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/replacements/${replacementId}/deliver`, {});
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReplacementShipError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.replacement.shipConflict')
+        : t('affiliateDashboard.supplierReturns.replacement.shipFailed'));
+    } finally {
+      setDeliveringReplacement(false);
     }
   }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
 
@@ -2644,6 +2754,104 @@ export default function AffiliateDashboardPage() {
                                           </p>
                                         ))}
                                       </div>
+                                      {/* ── Replacement (Slice 6h, D-868) ── */}
+                                      {supplierReturnDetail.replacement ? (
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.replacement.title')}</p>
+                                          <div className="text-xs text-gray-300 space-y-1">
+                                            <p>
+                                              <span className="font-semibold text-white">{supplierReturnDetail.replacement.product_name || supplierReturnDetail.replacement.kit_name || t('affiliateDashboard.supplierReturns.replacement.unknown')}</span>
+                                              {` × ${supplierReturnDetail.replacement.quantity}`}
+                                            </p>
+                                            <p>{t('affiliateDashboard.supplierReturns.replacement.status')}: {t(`affiliateDashboard.supplierReturns.replacement.statusLabels.${supplierReturnDetail.replacement.status}`)}</p>
+                                            {supplierReturnDetail.replacement.tracking_number && (
+                                              <p>{t('affiliateDashboard.supplierReturns.replacement.trackingNumber')}: {supplierReturnDetail.replacement.tracking_number}</p>
+                                            )}
+                                          </div>
+                                          {replacementShipError && (
+                                            <p className="text-xs text-red-400">{replacementShipError}</p>
+                                          )}
+                                          {supplierReturnDetail.replacement.status === 'pending' && (
+                                            <div className="flex flex-col sm:flex-row gap-2">
+                                              <input
+                                                value={(replacementShipDraft[supplierReturnDetail.return.id] || {}).trackingNumber || ''}
+                                                onChange={(e) => setReplacementShipDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { trackingNumber: e.target.value } }))}
+                                                placeholder={t('affiliateDashboard.supplierReturns.replacement.trackingPlaceholder')}
+                                                className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              />
+                                              <button onClick={() => shipSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={shippingReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.54">
+                                                {t('affiliateDashboard.supplierReturns.replacement.ship')}
+                                              </button>
+                                            </div>
+                                          )}
+                                          {supplierReturnDetail.replacement.status === 'shipped' && (
+                                            <button onClick={() => deliverSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={deliveringReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.55">
+                                              {t('affiliateDashboard.supplierReturns.replacement.deliver')}
+                                            </button>
+                                          )}
+                                        </div>
+                                      ) : supplierReturnDetail.return.status === 'received' ? (
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.replacement.title')}</p>
+                                          {replacementError && (
+                                            <p className="text-xs text-red-400">{replacementError}</p>
+                                          )}
+                                          <div className="flex flex-col sm:flex-row gap-2">
+                                            <select
+                                              value={(replacementDraft[supplierReturnDetail.return.id] || {}).type || 'product'}
+                                              onChange={(e) => setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), type: e.target.value } }))}
+                                              className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                              aria-label={t('affiliateDashboard.supplierReturns.replacement.typeLabel')}
+                                            >
+                                              <option value="product">{t('affiliateDashboard.supplierReturns.replacement.typeProduct')}</option>
+                                              <option value="kit">{t('affiliateDashboard.supplierReturns.replacement.typeKit')}</option>
+                                            </select>
+                                            <input
+                                              type="number"
+                                              min={1}
+                                              max={(supplierReturnDetail.lines || []).reduce((s, l) => s + Number(l.quantity || 0), 0) || 999}
+                                              value={(replacementDraft[supplierReturnDetail.return.id] || {}).quantity ?? ''}
+                                              onChange={(e) => setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), quantity: e.target.value } }))}
+                                              placeholder={t('affiliateDashboard.supplierReturns.replacement.quantityPlaceholder')}
+                                              className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                            />
+                                            <button onClick={() => recordSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id)} disabled={recordingReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.53">
+                                              {t('affiliateDashboard.supplierReturns.replacement.record')}
+                                            </button>
+                                          </div>
+                                          {((replacementDraft[supplierReturnDetail.return.id] || {}).type || 'product') === 'product' ? (
+                                            <>
+                                              <input
+                                                value={(replacementDraft[supplierReturnDetail.return.id] || {}).search || ''}
+                                                onChange={(e) => { setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: e.target.value } })); searchReplacementProducts(supplierReturnDetail.return.id, e.target.value); }}
+                                                placeholder={t('affiliateDashboard.supplierReturns.replacement.searchProductsPlaceholder')}
+                                                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              />
+                                              {(replacementResults[supplierReturnDetail.return.id] || []).length > 0 && (
+                                                <div className="space-y-1">
+                                                  {(replacementResults[supplierReturnDetail.return.id] || []).map((p) => (
+                                                    <button key={p.id} onClick={() => { setReplacementPicked((prev) => ({ ...prev, [supplierReturnDetail.return.id]: p })); setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: p.name } })); setReplacementResults((r) => ({ ...r, [supplierReturnDetail.return.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${replacementPicked[supplierReturnDetail.return.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.52">
+                                                      {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                    </button>
+                                                  ))}
+                                                </div>
+                                              )}
+                                            </>
+                                          ) : (
+                                            <select
+                                              value={(replacementDraft[supplierReturnDetail.return.id] || {}).kitId || ''}
+                                              onChange={(e) => setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), kitId: e.target.value } }))}
+                                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                              aria-label={t('affiliateDashboard.supplierReturns.replacement.pickKit')}
+                                            >
+                                              <option value="">{t('affiliateDashboard.supplierReturns.replacement.pickKit')}</option>
+                                              {supplierKits.filter((k) => k.status === 'active').map((k) => (
+                                                <option key={k.id} value={k.id}>{k.name}</option>
+                                              ))}
+                                            </select>
+                                          )}
+                                        </div>
+                                      ) : null}
                                       {supplierReturnDetail.return.status === 'requested' && (
                                         <div className="space-y-2">
                                           {returnDecideError && (

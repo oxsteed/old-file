@@ -37,12 +37,17 @@ const {
   getReturnReceiptById,
   cancelReturnRequest,
   confirmDelivery,
+  shipBackReturn,
 } = require('../controllers/ordersController');
 const {
   listSupplierReturns,
   getSupplierReturnDetail,
   approveSupplierReturn,
   declineSupplierReturn,
+  receiveSupplierReturn,
+  recordSupplierReturnReplacement,
+  shipSupplierReturnReplacement,
+  deliverSupplierReturnReplacement,
 } = require('../controllers/affiliatePayoutsController');
 const { decideReturnRequest } = require('../controllers/adminOrdersController');
 
@@ -87,6 +92,14 @@ dbDescribe('supplier-handled returns against the real database', () => {
   let replaceLineId;
   let replaceReturnId;
   let replaceKitId;
+  let otherKitId;
+  let deadProductId;
+  // CP3 (788): validation fixtures — one received return for the
+  // record validations, one for the kit replacement leg.
+  let overOrderId;
+  let overReturnId;
+  let kitOrderId;
+  let kitReturnId;
 
   async function makeCompletedOrder({ lineProductId, lineQty, fulfilledQty }) {
     const now = new Date();
@@ -349,6 +362,45 @@ dbDescribe('supplier-handled returns against the real database', () => {
     });
     expect(admRes.statusCode).toBe(201);
     adminReturnId = admRes.body.data.id;
+
+    // CP3 (788): a kit owned by this program, a kit owned by the
+    // other program (404 when used here), and an unavailable product
+    // (409 when used as a replacement target).
+    replaceKitId = (await pool.query(
+      `INSERT INTO affiliate_supplier_kits(affiliate_program_id, created_by, name, status)
+       VALUES ($1, $2, 'Retool Kit', 'active') RETURNING id`,
+      [program.id, owner.id]
+    )).rows[0].id;
+    otherKitId = (await pool.query(
+      `INSERT INTO affiliate_supplier_kits(affiliate_program_id, created_by, name, status)
+       VALUES ($1, $2, 'Other Kit', 'active') RETURNING id`,
+      [otherProgram.id, otherOwner.id]
+    )).rows[0].id;
+    deadProductId = (await pool.query(
+      `INSERT INTO marketplace_products(id, source, name, price_cents, affiliate_url, is_active, is_available)
+       VALUES ($1, 'internal', 'Dead Gadget', 1000, 'https://example.com/p-dead', true, false)
+       RETURNING id`,
+      [crypto.randomUUID()]
+    )).rows[0].id;
+
+    // CP3 (788): validation fixtures — each gets its own requested
+    // return; the tests walk them to 'received' before recording.
+    const over = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+    overOrderId = over.orderId;
+    const overRes = await openReturn({
+      orderId: overOrderId, userId: customer.id, reason: 'Over-quantity case',
+      lines: [{ itemId: over.lineId, quantity: 1 }],
+    });
+    expect(overRes.statusCode).toBe(201);
+    overReturnId = overRes.body.data.id;
+    const kitOrd = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+    kitOrderId = kitOrd.orderId;
+    const kitRes = await openReturn({
+      orderId: kitOrderId, userId: customer.id, reason: 'Kit replacement case',
+      lines: [{ itemId: kitOrd.lineId, quantity: 1 }],
+    });
+    expect(kitRes.statusCode).toBe(201);
+    kitReturnId = kitRes.body.data.id;
   });
 
   afterAll(async () => {
@@ -678,5 +730,188 @@ dbDescribe('supplier-handled returns against the real database', () => {
       body: { decision: 'declined', note: 'Second decision' },
     });
     expect(adminAgain.statusCode).toBe(409);
+  });
+
+  // ── CP3 (788): replacement coordination ────────────────────────────
+  // Walks a requested return to 'received' through the real legs:
+  // supplier approve, buyer ship-back, supplier receive.
+  async function walkToReceived({ orderId, returnId }) {
+    const approved = await call(approveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(returnId) },
+      body: { note: 'Approved for replacement.' },
+    });
+    expect(approved.statusCode).toBe(200);
+    const shipped = await callWithNext(shipBackReturn, {
+      user: { id: customer.id },
+      params: { orderId: String(orderId), returnId: String(returnId) },
+      body: { trackingNumber: `RET-BACK-${String(returnId).slice(0, 8)}` },
+      get: () => undefined,
+    });
+    expect(shipped.statusCode).toBe(200);
+    expect(shipped.body.data.status).toBe('return_shipped');
+    const received = await call(receiveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(returnId) },
+      body: { note: 'Goods in hand, as described.' },
+    });
+    expect(received.statusCode).toBe(200);
+    expect(received.body.data.status).toBe('received');
+  }
+
+  test('replacement cannot be recorded before the goods are received', async () => {
+    // The fresh return on reviewOrder2Id (opened after its decline in
+    // the CP2 test) is still requested.
+    const { rows: [open] } = await pool.query(
+      `SELECT id FROM order_return_requests
+        WHERE order_id = $1 AND status = 'requested' ORDER BY created_at DESC LIMIT 1`,
+      [reviewOrder2Id]
+    );
+    const res = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(open.id) },
+      body: { type: 'product', productId: depotProductId, quantity: 1 },
+    });
+    expect(res.statusCode).toBe(409);
+  });
+
+  test('full replacement flow: record, ship, deliver; the return resolves when the replacement ships', async () => {
+    await walkToReceived({ orderId: replaceOrderId, returnId: replaceReturnId });
+    const recorded = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(replaceReturnId) },
+      body: { type: 'product', productId: depotProductId, quantity: 1 },
+    });
+    expect(recorded.statusCode).toBe(201);
+    const rep = recorded.body.data;
+    expect(rep.replacement_type).toBe('product');
+    expect(rep.product_name).toBe('Depot Widget');
+    expect(rep.status).toBe('pending');
+    // A second active replacement is 409 while this one is pending.
+    const second = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(replaceReturnId) },
+      body: { type: 'product', productId: depotProductId, quantity: 1 },
+    });
+    expect(second.statusCode).toBe(409);
+    // Delivering before shipping is 409.
+    const early = await call(deliverSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(replaceReturnId), replacementId: String(rep.id) },
+      body: {},
+    });
+    expect(early.statusCode).toBe(409);
+    // Shipping resolves the return in the same transaction.
+    const shipped = await call(shipSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(replaceReturnId), replacementId: String(rep.id) },
+      body: { trackingNumber: 'REPL-TRACK-1' },
+    });
+    expect(shipped.statusCode).toBe(200);
+    expect(shipped.body.data.status).toBe('shipped');
+    expect(shipped.body.data.tracking_number).toBe('REPL-TRACK-1');
+    const { rows: [ret] } = await pool.query(
+      'SELECT status FROM order_return_requests WHERE id = $1',
+      [replaceReturnId]
+    );
+    expect(ret.status).toBe('replacement_shipped');
+    // Shipping twice is 409; the return stays resolved.
+    const reship = await call(shipSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(replaceReturnId), replacementId: String(rep.id) },
+      body: {},
+    });
+    expect(reship.statusCode).toBe(409);
+    const delivered = await call(deliverSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(replaceReturnId), replacementId: String(rep.id) },
+      body: {},
+    });
+    expect(delivered.statusCode).toBe(200);
+    expect(delivered.body.data.status).toBe('delivered');
+    const { rows: [retAfter] } = await pool.query(
+      'SELECT status FROM order_return_requests WHERE id = $1',
+      [replaceReturnId]
+    );
+    expect(retAfter.status).toBe('replacement_shipped');
+    // The receipt shows the replacement and the full event trail.
+    const receipt = await callWithNext(getReturnReceiptById, {
+      user: { id: customer.id },
+      params: { orderId: String(replaceOrderId), returnId: String(replaceReturnId) },
+    });
+    expect(receipt.statusCode).toBe(200);
+    expect(receipt.body.data.tracking_state).toBe('resolved');
+    expect(receipt.body.data.replacement.status).toBe('delivered');
+    expect(receipt.body.data.events.map((e) => e.event)).toEqual([
+      'requested', 'approved', 'return_shipped', 'received',
+      'replacement_recorded', 'replacement_shipped', 'replacement_delivered',
+    ]);
+  });
+
+  test('record validates the target and the quantity against what was returned', async () => {
+    await walkToReceived({ orderId: overOrderId, returnId: overReturnId });
+    const dead = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(overReturnId) },
+      body: { type: 'product', productId: deadProductId, quantity: 1 },
+    });
+    expect(dead.statusCode).toBe(409);
+    const foreignKit = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(overReturnId) },
+      body: { type: 'kit', kitId: otherKitId, quantity: 1 },
+    });
+    expect(foreignKit.statusCode).toBe(404);
+    // One unit was returned; two cannot be replaced.
+    const over = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(overReturnId) },
+      body: { type: 'product', productId: depotProductId, quantity: 2 },
+    });
+    expect(over.statusCode).toBe(409);
+    const badType = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(overReturnId) },
+      body: { type: 'refund', quantity: 1 },
+    });
+    expect(badType.statusCode).toBe(400);
+    // A valid record lands; nothing was recorded by the failed tries.
+    const recorded = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(overReturnId) },
+      body: { type: 'product', productId: depotProductId, quantity: 1 },
+    });
+    expect(recorded.statusCode).toBe(201);
+    const { rows: [count] } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM order_return_replacements
+        WHERE return_request_id = $1`,
+      [overReturnId]
+    );
+    expect(count.n).toBe(1);
+  });
+
+  test('kit replacement records against the program-owned kit and ships as its own shipment', async () => {
+    await walkToReceived({ orderId: kitOrderId, returnId: kitReturnId });
+    const recorded = await call(recordSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(kitReturnId) },
+      body: { type: 'kit', kitId: replaceKitId, quantity: 1 },
+    });
+    expect(recorded.statusCode).toBe(201);
+    expect(recorded.body.data.replacement_type).toBe('kit');
+    expect(recorded.body.data.kit_name).toBe('Retool Kit');
+    expect(recorded.body.data.product_id).toBeNull();
+    const shipped = await call(shipSupplierReturnReplacement, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(kitReturnId), replacementId: String(recorded.body.data.id) },
+      body: {},
+    });
+    expect(shipped.statusCode).toBe(200);
+    expect(shipped.body.data.tracking_number).toBeNull();
+    const { rows: [ret] } = await pool.query(
+      'SELECT status FROM order_return_requests WHERE id = $1',
+      [kitReturnId]
+    );
+    expect(ret.status).toBe('replacement_shipped');
   });
 });
