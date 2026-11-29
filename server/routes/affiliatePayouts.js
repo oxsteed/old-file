@@ -34,6 +34,25 @@ router.get(
   requirePermission('view_financials'),
   affiliatePayoutsController.listAdminPayouts
 );
+// Group 15 Slice 6c (D-825): admin queue for referral correction
+// requests. Read-only list keeps the view grant; deciding is a mutation
+// that rewrites attribution state, so it needs the manage grant (the
+// same split as the statement-snapshot approval, D-808).
+router.get(
+  '/correction-requests',
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('view_financials'),
+  affiliatePayoutsController.listAdminCorrectionRequests
+);
+router.post(
+  '/correction-requests/:requestId/decide',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.decideCorrectionRequest
+);
 router.post('/calculate', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.calculateAndCreatePayout);
 // Review P3-787: processing moves real money, so it is an admin action with
 // the financials grant, rate-limited and audited.
@@ -124,6 +143,9 @@ router.post('/:programId/referral-links/:linkId/restore', strictLimiter, require
 router.get('/:programId/referral-links/:linkId/preview', requireAuth, requireHelperCapability, affiliatePayoutsController.previewReferralLink);
 router.get('/:programId/referral-attributions', requireAuth, requireHelperCapability, affiliatePayoutsController.listReferralAttributions);
 router.get('/:programId/referral-links/:linkId/outcomes', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralLinkOutcomes);
+router.post('/:programId/referral-attributions/:attributionId/reverse', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.reverseReferralAttribution);
+router.post('/:programId/referral-attributions/:attributionId/correction-requests', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createCorrectionRequest);
+router.get('/:programId/referral-correction-requests', requireAuth, requireHelperCapability, affiliatePayoutsController.listCorrectionRequests);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);
