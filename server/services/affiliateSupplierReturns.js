@@ -238,7 +238,7 @@ async function getReturnReceipt(pool, { orderId, userId, returnId }) {
        JOIN marketplace_order_items oi ON oi.id = l.order_item_id
        JOIN marketplace_products mp ON oi.product_id = mp.id
       WHERE l.return_request_id = $1
-      ORDER BY l.created_at ASC, l.id ASC`,
+      ORDER BY oi.id ASC`,
     [returnId]
   );
   ret.lines = lineRows.map(serializeReturnLine);
@@ -342,13 +342,20 @@ async function getSupplierReturnDetail(pool, program, returnId) {
   if (!rows.length) return null;
   const row = rows[0];
   const ret = serializeReturn(row);
-  ret.order_status = row.order_status;
-  ret.order_total_cents = Number(row.order_total_cents || 0);
-  ret.order_shipped_at = row.order_shipped_at || null;
-  ret.order_tracking_number = row.order_tracking_number || null;
-  ret.order_delivered_at = row.order_delivered_at || null;
-  ret.customer_first_name = row.customer_first_name || null;
-  ret.customer_email = row.customer_email || null;
+  // Nested like the 6e supplier-order detail: the return, the order
+  // facts the eligibility review reads, the lines, the timeline, and
+  // the replacement (null until one is recorded). The buyer receipt
+  // (getReturnReceipt) stays flat; this is the supplier review shape.
+  const order = {
+    id: String(row.order_id),
+    status: row.order_status,
+    total_cents: Number(row.order_total_cents || 0),
+    shipped_at: row.order_shipped_at || null,
+    delivered_at: row.order_delivered_at || null,
+    tracking_number: row.order_tracking_number || null,
+    customer_first_name: row.customer_first_name || null,
+    customer_email: row.customer_email || null,
+  };
   const { rows: lineRows } = await pool.query(
     `SELECT l.*, oi.product_id, oi.quantity AS ordered_quantity,
             oi.fulfilled_quantity, oi.unit_price_cents, oi.total_price_cents,
@@ -357,17 +364,17 @@ async function getSupplierReturnDetail(pool, program, returnId) {
        JOIN marketplace_order_items oi ON oi.id = l.order_item_id
        JOIN marketplace_products mp ON oi.product_id = mp.id
       WHERE l.return_request_id = $1
-      ORDER BY l.created_at ASC, l.id ASC`,
+      ORDER BY oi.id ASC`,
     [returnId]
   );
-  ret.lines = lineRows.map(serializeReturnLine);
+  const lines = lineRows.map(serializeReturnLine);
   const { rows: eventRows } = await pool.query(
     `SELECT * FROM order_return_request_events
       WHERE return_request_id = $1
       ORDER BY created_at ASC, id ASC`,
     [returnId]
   );
-  ret.events = eventRows.map(serializeReturnEvent);
+  const events = eventRows.map(serializeReturnEvent);
   const { rows: replacementRows } = await pool.query(
     `SELECT rep.*, mp.name AS product_name, k.name AS kit_name
        FROM order_return_replacements rep
@@ -378,8 +385,8 @@ async function getSupplierReturnDetail(pool, program, returnId) {
       LIMIT 1`,
     [returnId]
   );
-  ret.replacement = serializeReplacement(replacementRows[0] || null);
-  return ret;
+  const replacement = serializeReplacement(replacementRows[0] || null);
+  return { return: ret, order, lines, events, replacement };
 }
 
 // Eligibility review (787, D-867): the supplier approves or declines
@@ -450,8 +457,8 @@ async function decideSupplierReturn({ pool, program, returnId, userId, decision,
     return {
       return: serializeReturn(updated),
       alreadyDecided: false,
-      buyerId: detail.user_id,
-      orderId: detail.order_id,
+      buyerId: detail.return.user_id,
+      orderId: detail.return.order_id,
     };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
@@ -558,7 +565,7 @@ async function receiveSupplierReturn({ pool, program, returnId, userId, note }) 
       returnId, event: 'received', actorId: userId, note: cleanNote || null,
     });
     await client.query('COMMIT');
-    return { return: serializeReturn(updated), buyerId: detail.user_id, orderId: detail.order_id };
+    return { return: serializeReturn(updated), buyerId: detail.return.user_id, orderId: detail.return.order_id };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
     throw err;
@@ -630,7 +637,7 @@ async function recordReplacement({ pool, program, returnId, userId, type, produc
       const { rows: [orderRow] } = await client.query(
         `SELECT COALESCE(SUM(quantity), 0)::int AS units
            FROM marketplace_order_items WHERE order_id = $1`,
-        [detail.order_id]
+        [detail.return.order_id]
       );
       returnedUnits = Number(orderRow?.units || 0);
     }
@@ -784,8 +791,8 @@ async function shipReplacement({ pool, program, returnId, replacementId, userId,
     );
     return {
       replacement: serializeReplacement(full),
-      buyerId: detail.user_id,
-      orderId: detail.order_id,
+      buyerId: detail.return.user_id,
+      orderId: detail.return.order_id,
     };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}

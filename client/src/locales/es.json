@@ -25924,6 +25924,74 @@
         "declined": "Rechazado"
       }
     },
+    "supplierReturns": {
+      "title": "Devoluciones",
+      "helper": "Solicitudes de devolución de los pedidos de este programa, las más recientes primero.",
+      "empty": "Aún no hay solicitudes de devolución para este programa.",
+      "filterAll": "Todos los estados",
+      "detailTitle": "Detalle de la devolución",
+      "showDetail": "Ver detalle",
+      "hideDetail": "Ocultar detalle",
+      "reason": "Motivo del comprador",
+      "orderStatus": "Estado del pedido",
+      "shippedAt": "Enviado",
+      "deliveredAt": "Entregado",
+      "decisionNote": "Nota de la decisión",
+      "events": "Historial",
+      "lineCount": "{count} línea(s)",
+      "wholeOrder": "Pedido completo",
+      "approve": "Aprobar devolución",
+      "decline": "Rechazar devolución",
+      "declineNoteLabel": "Motivo del rechazo",
+      "declineNotePlaceholder": "Indique al comprador por qué no se puede aceptar esta devolución.",
+      "declineNoteRequired": "Se requiere una nota para rechazar.",
+      "decideFailed": "No se pudo guardar la decisión. Inténtelo de nuevo.",
+      "decideConflict": "Esta devolución ya fue decidida.",
+      "table": {
+        "return": "Devolución",
+        "order": "Pedido",
+        "date": "Fecha",
+        "items": "Artículos",
+        "status": "Estado",
+        "tracking": "Seguimiento"
+      },
+      "statusLabels": {
+        "requested": "Solicitada",
+        "approved": "Aprobada",
+        "declined": "Rechazada",
+        "cancelled": "Cancelada",
+        "return_shipped": "Devuelta",
+        "received": "Recibida",
+        "replacement_shipped": "Reemplazo enviado",
+        "refunded": "Reembolsada"
+      },
+      "trackingStates": {
+        "requested": "Solicitada",
+        "approved": "Aprobada",
+        "declined": "Rechazada",
+        "cancelled": "Cancelada",
+        "shipped_back": "Devuelta",
+        "received": "Recibida",
+        "resolved": "Resuelta"
+      },
+      "eventLabels": {
+        "requested": "Devolución solicitada",
+        "approved": "Devolución aprobada",
+        "declined": "Devolución rechazada",
+        "cancelled": "Devolución cancelada",
+        "return_shipped": "Devolución enviada",
+        "received": "Devolución recibida",
+        "replacement_recorded": "Reemplazo registrado",
+        "replacement_shipped": "Reemplazo enviado",
+        "replacement_delivered": "Reemplazo entregado",
+        "refunded": "Reembolso emitido"
+      },
+      "lines": {
+        "product": "Producto",
+        "returned": "Devueltos",
+        "fulfilled": "Entregados"
+      }
+    },
     "kits": {
       "title": "Kits de habilidades",
       "helper": "Paquetes de productos para una habilidad, con precios en vivo del catálogo.",

@@ -392,7 +392,7 @@ export default function MarketplaceOrderPage() {
                                   </div>
                                 )}
                                 {receipt.status === 'approved' && (
-                                  <div className="flex flex-col gap-2 border-t pt-3" style={{ borderColor: 'var(--color-border, #1f2937)' }}>
+                                  <div className="flex flex-col gap-2 border-t border-[var(--color-border,#1f2937)] pt-3">
                                     <label htmlFor={`shipback-${receipt.id}`} className="text-sm font-medium">{t('lifePages.order.returnShipBackTrackingLabel')}</label>
                                     <input
                                       id={`shipback-${receipt.id}`}

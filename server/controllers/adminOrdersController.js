@@ -607,26 +607,47 @@ async function decideReturnRequest(req, res) {
     }
     const note = req.body?.note == null ? null : String(req.body.note).slice(0, 1000);
 
-    const { rows } = await pool.query(
-      `UPDATE order_return_requests
-          SET status = $1, admin_note = $2, decided_by = $3,
-              decided_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-        WHERE id = $4 AND status = 'requested'
-        RETURNING *`,
-      [decision, note, adminId, returnId]
-    );
-    if (!rows.length) {
-      const { rows: existing } = await pool.query(
-        'SELECT status FROM order_return_requests WHERE id = $1',
+    // Slice 6h (787, D-867): the admin decide is the backstop to the
+    // supplier review, same first-wins rule. The decision and its event
+    // move together in one transaction, so the buyer timeline never
+    // misses an admin decision. A decline resolves the return; the
+    // buyer hears it through the 790 resolution notice (CP5).
+    const decided = await withTransaction(pool, async (client) => {
+      const { rows: [request] } = await client.query(
+        `SELECT * FROM order_return_requests WHERE id = $1 FOR UPDATE`,
         [returnId]
       );
-      if (!existing.length) return sendError(res, 404, 'Return request not found');
-      return sendError(res, 409, `Return request is already ${existing[0].status}`);
-    }
+      if (!request) {
+        const err = new Error('Return request not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (request.status !== 'requested') {
+        const err = new Error(`Return request is already ${request.status}`);
+        err.statusCode = 409;
+        throw err;
+      }
+      const { rows: [updated] } = await client.query(
+        `UPDATE order_return_requests
+            SET status = $1, admin_note = $2, decided_by = $3,
+                decided_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $4
+          RETURNING *`,
+        [decision, note, adminId, returnId]
+      );
+      await client.query(
+        `INSERT INTO order_return_request_events (return_request_id, event, actor_id, note)
+         VALUES ($1, $2, $3, $4)`,
+        [returnId, decision === 'approved' ? 'approved' : 'declined', adminId, note]
+      );
+      return updated;
+    });
 
     logger.info('Marketplace return request decided', { returnId, adminId, decision });
-    res.json({ success: true, data: rows[0] });
+    res.json({ success: true, data: decided });
   } catch (error) {
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
     logger.error('Error deciding return request', { error });
     sendError(res, 500, 'Failed to decide return request');
   }

@@ -25924,6 +25924,74 @@
         "declined": "Declined"
       }
     },
+    "supplierReturns": {
+      "title": "Returns",
+      "helper": "Return requests on this program's orders, newest first.",
+      "empty": "No return requests for this program yet.",
+      "filterAll": "All statuses",
+      "detailTitle": "Return detail",
+      "showDetail": "View detail",
+      "hideDetail": "Hide detail",
+      "reason": "Buyer reason",
+      "orderStatus": "Order status",
+      "shippedAt": "Shipped",
+      "deliveredAt": "Delivered",
+      "decisionNote": "Decision note",
+      "events": "Timeline",
+      "lineCount": "{count} line(s)",
+      "wholeOrder": "Whole order",
+      "approve": "Approve return",
+      "decline": "Decline return",
+      "declineNoteLabel": "Reason for declining",
+      "declineNotePlaceholder": "Tell the buyer why this return cannot be accepted.",
+      "declineNoteRequired": "A note is required to decline.",
+      "decideFailed": "Could not save the decision. Please try again.",
+      "decideConflict": "This return was already decided.",
+      "table": {
+        "return": "Return",
+        "order": "Order",
+        "date": "Date",
+        "items": "Items",
+        "status": "Status",
+        "tracking": "Tracking"
+      },
+      "statusLabels": {
+        "requested": "Requested",
+        "approved": "Approved",
+        "declined": "Declined",
+        "cancelled": "Cancelled",
+        "return_shipped": "Shipped back",
+        "received": "Received",
+        "replacement_shipped": "Replacement shipped",
+        "refunded": "Refunded"
+      },
+      "trackingStates": {
+        "requested": "Requested",
+        "approved": "Approved",
+        "declined": "Declined",
+        "cancelled": "Cancelled",
+        "shipped_back": "Shipped back",
+        "received": "Received",
+        "resolved": "Resolved"
+      },
+      "eventLabels": {
+        "requested": "Return requested",
+        "approved": "Return approved",
+        "declined": "Return declined",
+        "cancelled": "Return cancelled",
+        "return_shipped": "Return shipped back",
+        "received": "Return received",
+        "replacement_recorded": "Replacement recorded",
+        "replacement_shipped": "Replacement shipped",
+        "replacement_delivered": "Replacement delivered",
+        "refunded": "Refund issued"
+      },
+      "lines": {
+        "product": "Product",
+        "returned": "Returned",
+        "fulfilled": "Delivered"
+      }
+    },
     "kits": {
       "title": "Skill kits",
       "helper": "Bundles of products for a skill, priced live from the catalog.",

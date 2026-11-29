@@ -25924,6 +25924,74 @@
         "declined": "Refize"
       }
     },
+    "supplierReturns": {
+      "title": "Retou",
+      "helper": "Demann retou sou kòmand pwogram sa a, pi resan yo an premye.",
+      "empty": "Pa gen demann retou pou pwogram sa a pou kounye a.",
+      "filterAll": "Tout estati yo",
+      "detailTitle": "Detay retou a",
+      "showDetail": "Wè detay",
+      "hideDetail": "Kache detay",
+      "reason": "Rezon achtè a",
+      "orderStatus": "Estati kòmand lan",
+      "shippedAt": "Voye",
+      "deliveredAt": "Livre",
+      "decisionNote": "Nòt desizyon an",
+      "events": "Istorik",
+      "lineCount": "{count} liy",
+      "wholeOrder": "Kòmand antye a",
+      "approve": "Apwouve retou a",
+      "decline": "Refize retou a",
+      "declineNoteLabel": "Rezon refi a",
+      "declineNotePlaceholder": "Di achtè a poukisa retou sa a pa ka aksepte.",
+      "declineNoteRequired": "Ou dwe mete yon nòt pou refize.",
+      "decideFailed": "Nou pa t kapab anrejistre desizyon an. Tanpri eseye ankò.",
+      "decideConflict": "Yo te deja deside retou sa a.",
+      "table": {
+        "return": "Retou",
+        "order": "Kòmand",
+        "date": "Dat",
+        "items": "Atik",
+        "status": "Estati",
+        "tracking": "Swivi"
+      },
+      "statusLabels": {
+        "requested": "Mande",
+        "approved": "Apwouve",
+        "declined": "Refize",
+        "cancelled": "Anile",
+        "return_shipped": "Voye tounen",
+        "received": "Resevwa",
+        "replacement_shipped": "Ranplasman an voye",
+        "refunded": "Ranbouse"
+      },
+      "trackingStates": {
+        "requested": "Mande",
+        "approved": "Apwouve",
+        "declined": "Refize",
+        "cancelled": "Anile",
+        "shipped_back": "Voye tounen",
+        "received": "Resevwa",
+        "resolved": "Rezoud"
+      },
+      "eventLabels": {
+        "requested": "Retou mande",
+        "approved": "Retou apwouve",
+        "declined": "Retou refize",
+        "cancelled": "Retou anile",
+        "return_shipped": "Retou voye tounen",
+        "received": "Retou resevwa",
+        "replacement_recorded": "Ranplasman anrejistre",
+        "replacement_shipped": "Ranplasman voye",
+        "replacement_delivered": "Ranplasman livre",
+        "refunded": "Ranbousman emèt"
+      },
+      "lines": {
+        "product": "Pwodwi",
+        "returned": "Retounen",
+        "fulfilled": "Livre"
+      }
+    },
     "kits": {
       "title": "Twous konpetans",
       "helper": "Pake pwodwi pou yon konpetans, ak pri katalòg an dirèk.",

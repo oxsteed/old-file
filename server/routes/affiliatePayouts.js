@@ -216,6 +216,20 @@ router.post('/:programId/supplier-orders/:orderId/delays/:delayId/resolve', requ
 router.post('/:programId/supplier-orders/:orderId/escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierOrderEscalation);
 router.get('/:programId/supplier-order-escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrderEscalations);
 
+// ── Supplier returns (Group 15 Slice 6h, D-867/D-869) ─────────────────
+// Review, tracking, and replacement for returns on the program's
+// orders. The decide leg mirrors the 6e accept/decline pair: separate
+// approve/decline endpoints, first decision wins, the decision row is
+// the audit record (here the return row + its event).
+router.get('/:programId/supplier-returns', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierReturns);
+router.get('/:programId/supplier-returns/:returnId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierReturnDetail);
+router.post('/:programId/supplier-returns/:returnId/approve', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.approveSupplierReturn);
+router.post('/:programId/supplier-returns/:returnId/decline', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.declineSupplierReturn);
+router.post('/:programId/supplier-returns/:returnId/receive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.receiveSupplierReturn);
+router.post('/:programId/supplier-returns/:returnId/replacements', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.recordSupplierReturnReplacement);
+router.post('/:programId/supplier-returns/:returnId/replacements/:replacementId/ship', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.shipSupplierReturnReplacement);
+router.post('/:programId/supplier-returns/:returnId/replacements/:replacementId/deliver', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.deliverSupplierReturnReplacement);
+
 // ── Supplier kits (Group 15 Slice 6g, D-860) ───────────────────────────
 router.post('/:programId/kits', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierKit);
 router.get('/:programId/kits', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierKits);

@@ -25924,6 +25924,74 @@
         "declined": "Refusée"
       }
     },
+    "supplierReturns": {
+      "title": "Retours",
+      "helper": "Demandes de retour sur les commandes de ce programme, les plus récentes d'abord.",
+      "empty": "Aucune demande de retour pour ce programme pour le moment.",
+      "filterAll": "Tous les statuts",
+      "detailTitle": "Détail du retour",
+      "showDetail": "Voir le détail",
+      "hideDetail": "Masquer le détail",
+      "reason": "Motif de l'acheteur",
+      "orderStatus": "Statut de la commande",
+      "shippedAt": "Expédié",
+      "deliveredAt": "Livré",
+      "decisionNote": "Note de décision",
+      "events": "Historique",
+      "lineCount": "{count} ligne(s)",
+      "wholeOrder": "Commande entière",
+      "approve": "Approuver le retour",
+      "decline": "Refuser le retour",
+      "declineNoteLabel": "Motif du refus",
+      "declineNotePlaceholder": "Dites à l'acheteur pourquoi ce retour ne peut pas être accepté.",
+      "declineNoteRequired": "Une note est requise pour refuser.",
+      "decideFailed": "Impossible d'enregistrer la décision. Veuillez réessayer.",
+      "decideConflict": "Ce retour a déjà été décidé.",
+      "table": {
+        "return": "Retour",
+        "order": "Commande",
+        "date": "Date",
+        "items": "Articles",
+        "status": "Statut",
+        "tracking": "Suivi"
+      },
+      "statusLabels": {
+        "requested": "Demandé",
+        "approved": "Approuvé",
+        "declined": "Refusé",
+        "cancelled": "Annulé",
+        "return_shipped": "Renvoyé",
+        "received": "Reçu",
+        "replacement_shipped": "Remplacement expédié",
+        "refunded": "Remboursé"
+      },
+      "trackingStates": {
+        "requested": "Demandé",
+        "approved": "Approuvé",
+        "declined": "Refusé",
+        "cancelled": "Annulé",
+        "shipped_back": "Renvoyé",
+        "received": "Reçu",
+        "resolved": "Résolu"
+      },
+      "eventLabels": {
+        "requested": "Retour demandé",
+        "approved": "Retour approuvé",
+        "declined": "Retour refusé",
+        "cancelled": "Retour annulé",
+        "return_shipped": "Retour renvoyé",
+        "received": "Retour reçu",
+        "replacement_recorded": "Remplacement enregistré",
+        "replacement_shipped": "Remplacement expédié",
+        "replacement_delivered": "Remplacement livré",
+        "refunded": "Remboursement émis"
+      },
+      "lines": {
+        "product": "Produit",
+        "returned": "Retournés",
+        "fulfilled": "Livrés"
+      }
+    },
     "kits": {
       "title": "Kits de compétences",
       "helper": "Ensembles de produits pour une compétence, au prix catalogue en direct.",

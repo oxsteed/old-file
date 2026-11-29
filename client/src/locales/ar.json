@@ -25935,6 +25935,74 @@
         "declined": "مرفوض"
       }
     },
+    "supplierReturns": {
+      "title": "المرتجعات",
+      "helper": "طلبات إرجاع طلبات هذا البرنامج، الأحدث أولاً.",
+      "empty": "لا توجد طلبات إرجاع لهذا البرنامج بعد.",
+      "filterAll": "كل الحالات",
+      "detailTitle": "تفاصيل الإرجاع",
+      "showDetail": "عرض التفاصيل",
+      "hideDetail": "إخفاء التفاصيل",
+      "reason": "سبب المشتري",
+      "orderStatus": "حالة الطلب",
+      "shippedAt": "تم الشحن",
+      "deliveredAt": "تم التسليم",
+      "decisionNote": "ملاحظة القرار",
+      "events": "السجل",
+      "lineCount": "{count} سطر",
+      "wholeOrder": "الطلب كاملاً",
+      "approve": "الموافقة على الإرجاع",
+      "decline": "رفض الإرجاع",
+      "declineNoteLabel": "سبب الرفض",
+      "declineNotePlaceholder": "أخبر المشتري لماذا لا يمكن قبول هذا الإرجاع.",
+      "declineNoteRequired": "يلزم إدخال ملاحظة للرفض.",
+      "decideFailed": "تعذّر حفظ القرار. يرجى المحاولة مرة أخرى.",
+      "decideConflict": "تم اتخاذ قرار بشأن هذا الإرجاع بالفعل.",
+      "table": {
+        "return": "الإرجاع",
+        "order": "الطلب",
+        "date": "التاريخ",
+        "items": "العناصر",
+        "status": "الحالة",
+        "tracking": "التتبع"
+      },
+      "statusLabels": {
+        "requested": "مطلوب",
+        "approved": "مقبول",
+        "declined": "مرفوض",
+        "cancelled": "ملغى",
+        "return_shipped": "أُعيد شحنه",
+        "received": "مستلم",
+        "replacement_shipped": "تم شحن البديل",
+        "refunded": "تم رد المبلغ"
+      },
+      "trackingStates": {
+        "requested": "مطلوب",
+        "approved": "مقبول",
+        "declined": "مرفوض",
+        "cancelled": "ملغى",
+        "shipped_back": "أُعيد شحنه",
+        "received": "مستلم",
+        "resolved": "تمت المعالجة"
+      },
+      "eventLabels": {
+        "requested": "تم طلب الإرجاع",
+        "approved": "تمت الموافقة على الإرجاع",
+        "declined": "تم رفض الإرجاع",
+        "cancelled": "تم إلغاء الإرجاع",
+        "return_shipped": "تم إعادة شحن الإرجاع",
+        "received": "تم استلام الإرجاع",
+        "replacement_recorded": "تم تسجيل البديل",
+        "replacement_shipped": "تم شحن البديل",
+        "replacement_delivered": "تم تسليم البديل",
+        "refunded": "تم إصدار المبلغ المسترد"
+      },
+      "lines": {
+        "product": "المنتج",
+        "returned": "المُرجع",
+        "fulfilled": "المُسلَّم"
+      }
+    },
     "kits": {
       "title": "مجموعات المهارات",
       "helper": "حزم منتجات لمهارة ما، بأسعار الكتالوج المباشرة.",

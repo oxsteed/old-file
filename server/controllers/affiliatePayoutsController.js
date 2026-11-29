@@ -61,6 +61,16 @@ const {
   getKitInventory: getKitInventoryFromDb,
   getKitPreview: getKitPreviewFromDb,
 } = require('../services/affiliateSupplierKits');
+const {
+  RETURN_STATUSES,
+  listSupplierReturns: listSupplierReturnsFromDb,
+  getSupplierReturnDetail: getSupplierReturnDetailFromDb,
+  decideSupplierReturn: decideSupplierReturnInDb,
+  receiveSupplierReturn: receiveSupplierReturnInDb,
+  recordReplacement: recordReplacementInDb,
+  shipReplacement: shipReplacementInDb,
+  deliverReplacement: deliverReplacementInDb,
+} = require('../services/affiliateSupplierReturns');
 
 async function getAffiliateProgram(req, res) {
   try {
@@ -1733,6 +1743,159 @@ async function listAdminSupplierOrderEscalations(req, res) {
   }
 }
 
+// ── Supplier returns (Group 15 Slice 6h) ───────────────────────────────
+// Eligibility review (787, D-867) + tracking (789, D-869) + replacement
+// coordination (788, D-868) for returns on the program's orders. The
+// decide leg mirrors the 6e accept/decline pair: separate approve and
+// decline endpoints, first decision wins, the return row + its event
+// are the audit record, the order row is never touched. A decline is
+// terminal and resolves the return; the buyer hears it through the
+// 790 resolution notice (CP5), not from this handler.
+function returnServiceError(res, error, logMessage, fallbackMessage) {
+  if (error?.statusCode === 400) return sendValidationError(res, { error: error.message });
+  if (error?.statusCode === 404) return sendError(res, 404, error.message);
+  if (error?.statusCode === 409) return sendError(res, 409, error.message);
+  logger.error(logMessage, { error });
+  return sendError(res, 500, fallbackMessage);
+}
+
+async function listSupplierReturns(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, limit = 50, offset = 0 } = req.query;
+    if (status && !RETURN_STATUSES.has(status)) {
+      return sendValidationError(res, { status: 'Unknown status' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows, total } = await listSupplierReturnsFromDb(pool, program, {
+      status: status || null,
+      limit: Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200),
+      offset: Math.max(parseInt(offset, 10) || 0, 0),
+    });
+    res.json({
+      success: true,
+      data: rows,
+      pagination: { limit: Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200), offset: Math.max(parseInt(offset, 10) || 0, 0), total },
+    });
+  } catch (error) {
+    logger.error('Error listing supplier returns', { error });
+    sendError(res, 500, 'Failed to list supplier returns');
+  }
+}
+
+async function getSupplierReturnDetail(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const detail = await getSupplierReturnDetailFromDb(pool, program, returnId);
+    if (!detail) return sendError(res, 404, 'Return not found');
+    res.json({ success: true, data: detail });
+  } catch (error) {
+    logger.error('Error fetching supplier return', { error });
+    sendError(res, 500, 'Failed to fetch supplier return');
+  }
+}
+
+function decideSupplierReturnHandler(decision) {
+  return async function decideSupplierReturn(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return sendError(res, 401, 'Unauthorized');
+      const { programId, returnId } = req.params;
+      const { note } = req.body || {};
+      const program = await loadOwnedProgram(programId, userId);
+      if (!program) return sendError(res, 404, 'Program not found');
+      // CP5 (790) wires the resolution notice here from the
+      // service's buyerId/orderId; until then the decision stands
+      // alone and the buyer hears it when the notice lands.
+      const { return: decided } = await decideSupplierReturnInDb({
+        pool, program, returnId, userId, decision, note,
+      });
+      res.json({ success: true, data: decided });
+    } catch (error) {
+      returnServiceError(res, error, 'Error deciding supplier return', 'Failed to decide supplier return');
+    }
+  };
+}
+
+const approveSupplierReturn = decideSupplierReturnHandler('approved');
+const declineSupplierReturn = decideSupplierReturnHandler('declined');
+
+async function receiveSupplierReturn(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId } = req.params;
+    const { note } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { return: received } = await receiveSupplierReturnInDb({
+      pool, program, returnId, userId, note,
+    });
+    res.json({ success: true, data: received });
+  } catch (error) {
+    returnServiceError(res, error, 'Error receiving supplier return', 'Failed to receive supplier return');
+  }
+}
+
+async function recordSupplierReturnReplacement(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId } = req.params;
+    const { type, productId, kitId, quantity } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { replacement } = await recordReplacementInDb({
+      pool, program, returnId, userId, type, productId, kitId, quantity,
+    });
+    res.status(201).json({ success: true, data: replacement });
+  } catch (error) {
+    returnServiceError(res, error, 'Error recording supplier return replacement', 'Failed to record replacement');
+  }
+}
+
+async function shipSupplierReturnReplacement(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId, replacementId } = req.params;
+    const { trackingNumber } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    // CP5 (790) wires the resolution notice here from the service's
+    // buyerId/orderId; until then the ship stands alone.
+    const { replacement } = await shipReplacementInDb({
+      pool, program, returnId, replacementId, userId, trackingNumber,
+    });
+    res.json({ success: true, data: replacement });
+  } catch (error) {
+    returnServiceError(res, error, 'Error shipping supplier return replacement', 'Failed to ship replacement');
+  }
+}
+
+async function deliverSupplierReturnReplacement(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId, replacementId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { replacement } = await deliverReplacementInDb({
+      pool, program, returnId, replacementId, userId,
+    });
+    res.json({ success: true, data: replacement });
+  } catch (error) {
+    returnServiceError(res, error, 'Error delivering supplier return replacement', 'Failed to deliver replacement');
+  }
+}
+
 async function resolveSupplierOrderEscalation(req, res) {
   const adminId = req.user?.id;
   if (!adminId) return sendError(res, 401, 'Unauthorized');
@@ -2734,6 +2897,14 @@ module.exports = {
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,
   resolveSupplierOrderEscalation,
+  listSupplierReturns,
+  getSupplierReturnDetail,
+  approveSupplierReturn,
+  declineSupplierReturn,
+  receiveSupplierReturn,
+  recordSupplierReturnReplacement,
+  shipSupplierReturnReplacement,
+  deliverSupplierReturnReplacement,
   createSupplierKit,
   listSupplierKits,
   getSupplierKitDetail,

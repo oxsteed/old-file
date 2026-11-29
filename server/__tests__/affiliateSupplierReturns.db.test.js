@@ -38,6 +38,13 @@ const {
   cancelReturnRequest,
   confirmDelivery,
 } = require('../controllers/ordersController');
+const {
+  listSupplierReturns,
+  getSupplierReturnDetail,
+  approveSupplierReturn,
+  declineSupplierReturn,
+} = require('../controllers/affiliatePayoutsController');
+const { decideReturnRequest } = require('../controllers/adminOrdersController');
 
 test('affiliate supplier returns DB suite requires explicit synthetic disposable database opt-in', () => {
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
@@ -71,12 +78,39 @@ dbDescribe('supplier-handled returns against the real database', () => {
   let reviewReturn2Id;
   let reviewOtherOrderId;
   let reviewOtherReturnId;
+  let admin;
+  let adminOrderId;
+  let adminReturnId;
   // CP3/CP4 (788/789): the replacement order walks the full tracking
   // flow: requested -> approved -> return_shipped -> received.
   let replaceOrderId;
   let replaceLineId;
   let replaceReturnId;
   let replaceKitId;
+
+  async function makeCompletedOrder({ lineProductId, lineQty, fulfilledQty }) {
+    const now = new Date();
+    const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+    const cart = await makeCart(owner.id);
+    const o = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'processing', totalCents: lineQty * 1000,
+      createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
+    });
+    const line = await addItem(o.id, lineProductId, lineQty, 1000, fulfilledQty);
+    await decideOrder(o.id, program.id, owner.id, 'accepted', null);
+    await pool.query(
+      `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
+      [`RET-TRACK-${o.id}`, o.id]
+    );
+    const confirmed = await callWithNext(confirmDelivery, {
+      user: { id: customer.id },
+      params: { orderId: String(o.id) },
+      body: {},
+      get: () => undefined,
+    });
+    expect(confirmed.statusCode).toBe(200);
+    return { orderId: o.id, lineId: line.id };
+  }
 
   function makeRes() {
     const res = {
@@ -251,6 +285,70 @@ dbDescribe('supplier-handled returns against the real database', () => {
     paidOrderId = opaid.id;
     paidLineId = (await addItem(paidOrderId, depotProductId, 1, 1000, 0)).id;
     await decideOrder(paidOrderId, program.id, owner.id, 'accepted', null);
+
+    // CP2 (787): review fixtures. Two depot orders with one requested
+    // return each (approve one, decline the other), plus one custom
+    // order whose return belongs to the other program only.
+    admin = await makeUser('admin');
+    const rev = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 2, fulfilledQty: 2 });
+    reviewOrderId = rev.orderId;
+    const revRes = await openReturn({
+      orderId: reviewOrderId, userId: customer.id, reason: 'Wrong size',
+      lines: [{ itemId: rev.lineId, quantity: 1 }],
+    });
+    expect(revRes.statusCode).toBe(201);
+    reviewReturnId = revRes.body.data.id;
+    const rev2 = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 2, fulfilledQty: 2 });
+    reviewOrder2Id = rev2.orderId;
+    const rev2Res = await openReturn({
+      orderId: reviewOrder2Id, userId: customer.id, reason: 'Defective',
+      lines: [{ itemId: rev2.lineId, quantity: 2 }],
+    });
+    expect(rev2Res.statusCode).toBe(201);
+    reviewReturn2Id = rev2Res.body.data.id;
+    const otherCart = await makeCart(otherOwner.id);
+    const otherO = await makeOrder({
+      customerId: customer.id, cartId: otherCart.id, status: 'processing', totalCents: 1000,
+      createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
+    });
+    reviewOtherOrderId = otherO.id;
+    const otherLine = await addItem(reviewOtherOrderId, customProductId, 1, 1000, 1);
+    await decideOrder(reviewOtherOrderId, otherProgram.id, otherOwner.id, 'accepted', null);
+    await callWithNext(confirmDelivery, {
+      user: { id: customer.id },
+      params: { orderId: String(reviewOtherOrderId) },
+      body: {},
+      get: () => undefined,
+    });
+    const otherRes = await openReturn({
+      orderId: reviewOtherOrderId, userId: customer.id, reason: 'Not as described',
+      lines: [{ itemId: otherLine.id, quantity: 1 }],
+    });
+    expect(otherRes.statusCode).toBe(201);
+    reviewOtherReturnId = otherRes.body.data.id;
+
+    // CP3/CP4 (788/789): the replacement order's return stays
+    // requested until the replacement tests walk it forward.
+    const rep = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 2, fulfilledQty: 2 });
+    replaceOrderId = rep.orderId;
+    replaceLineId = rep.lineId;
+    const repRes = await openReturn({
+      orderId: replaceOrderId, userId: customer.id, reason: 'Cracked screen',
+      lines: [{ itemId: replaceLineId, quantity: 1 }],
+    });
+    expect(repRes.statusCode).toBe(201);
+    replaceReturnId = repRes.body.data.id;
+
+    // CP2 (787): the admin backstop needs its own requested return —
+    // the replacement return must stay requested for CP3/CP4.
+    const adm = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+    adminOrderId = adm.orderId;
+    const admRes = await openReturn({
+      orderId: adminOrderId, userId: customer.id, reason: 'Admin review case',
+      lines: [{ itemId: adm.lineId, quantity: 1 }],
+    });
+    expect(admRes.statusCode).toBe(201);
+    adminReturnId = admRes.body.data.id;
   });
 
   afterAll(async () => {
@@ -431,5 +529,154 @@ dbDescribe('supplier-handled returns against the real database', () => {
       [open.id]
     );
     expect(events.map((e) => e.event)).toEqual(['requested', 'cancelled']);
+  });
+
+  // ── CP2 (787): return eligibility review ───────────────────────────
+  test('supplier list shows only this program\'s returns; the other program\'s return is invisible', async () => {
+    const list = await call(listSupplierReturns, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(list.statusCode).toBe(200);
+    const ids = list.body.data.map((r) => String(r.id));
+    expect(ids).toContain(String(reviewReturnId));
+    expect(ids).toContain(String(reviewReturn2Id));
+    expect(ids).toContain(String(replaceReturnId));
+    expect(ids).not.toContain(String(reviewOtherReturnId));
+    // A stranger (not the program owner) sees nothing: 404, never a list.
+    const strangerList = await call(listSupplierReturns, {
+      user: { id: stranger.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(strangerList.statusCode).toBe(404);
+  });
+
+  test('supplier detail carries the stored eligibility facts and the event timeline', async () => {
+    const detail = await call(getSupplierReturnDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewReturnId) },
+    });
+    expect(detail.statusCode).toBe(200);
+    const d = detail.body.data;
+    expect(d.return.status).toBe('requested');
+    expect(d.return.reason).toBe('Wrong size');
+    expect(d.order.status).toBe('completed');
+    expect(d.order.delivered_at).toBeTruthy();
+    expect(d.order.shipped_at).toBeTruthy();
+    expect(d.lines).toHaveLength(1);
+    expect(d.lines[0].quantity).toBe(1);
+    expect(d.lines[0].fulfilled_quantity).toBe(2);
+    expect(d.events.map((e) => e.event)).toEqual(['requested']);
+    expect(d.replacement).toBeNull();
+    // The other program's return is 404 to this program.
+    const other = await call(getSupplierReturnDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewOtherReturnId) },
+    });
+    expect(other.statusCode).toBe(404);
+  });
+
+  test('supplier approve moves the return to approved with an event; a second decision is 409', async () => {
+    const approved = await call(approveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewReturnId) },
+      body: { note: 'Eligible: delivered and within the return window.' },
+    });
+    expect(approved.statusCode).toBe(200);
+    expect(approved.body.data.status).toBe('approved');
+    expect(approved.body.data.supplier_note).toMatch(/Eligible/);
+    const { rows: events } = await pool.query(
+      `SELECT event, actor_id FROM order_return_request_events
+        WHERE return_request_id = $1 ORDER BY created_at ASC`,
+      [reviewReturnId]
+    );
+    expect(events.map((e) => e.event)).toEqual(['requested', 'approved']);
+    expect(events[1].actor_id).toBe(owner.id);
+    const again = await call(approveSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewReturnId) },
+      body: {},
+    });
+    expect(again.statusCode).toBe(409);
+    const declined = await call(declineSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewReturnId) },
+      body: { note: 'Changed my mind' },
+    });
+    expect(declined.statusCode).toBe(409);
+  });
+
+  test('supplier decline requires a note and resolves the return with the reason stored', async () => {
+    const noNote = await call(declineSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewReturn2Id) },
+      body: {},
+    });
+    expect(noNote.statusCode).toBe(400);
+    const blankNote = await call(declineSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewReturn2Id) },
+      body: { note: '   ' },
+    });
+    expect(blankNote.statusCode).toBe(400);
+    const declined = await call(declineSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(reviewReturn2Id) },
+      body: { note: 'Item shows wear beyond normal use.' },
+    });
+    expect(declined.statusCode).toBe(200);
+    expect(declined.body.data.status).toBe('declined');
+    expect(declined.body.data.supplier_note).toMatch(/wear beyond normal use/);
+    expect(declined.body.data.tracking_state).toBe('declined');
+    const { rows: events } = await pool.query(
+      `SELECT event FROM order_return_request_events
+        WHERE return_request_id = $1 ORDER BY created_at ASC`,
+      [reviewReturn2Id]
+    );
+    expect(events.map((e) => e.event)).toEqual(['requested', 'declined']);
+    // A declined return is terminal: the buyer can open a new one,
+    // because the one-open index only holds live returns.
+    const fresh = await openReturn({
+      orderId: reviewOrder2Id, userId: customer.id, reason: 'Second attempt after decline',
+      lines: [{ itemId: (await pool.query(
+        `SELECT id FROM marketplace_order_items WHERE order_id = $1 LIMIT 1`,
+        [reviewOrder2Id]
+      )).rows[0].id, quantity: 1 }],
+    });
+    expect(fresh.statusCode).toBe(201);
+  });
+
+  test('admin decide is the backstop: same first-wins rule, and the event is written in-transaction', async () => {
+    // The admin fixture return is still requested; the admin approves it.
+    const decided = await call(decideReturnRequest, {
+      user: { id: admin.id },
+      params: { returnId: String(adminReturnId) },
+      body: { decision: 'approved', note: 'Admin backstop approval.' },
+    });
+    expect(decided.statusCode).toBe(200);
+    expect(decided.body.data.status).toBe('approved');
+    const { rows: events } = await pool.query(
+      `SELECT event, actor_id FROM order_return_request_events
+        WHERE return_request_id = $1 ORDER BY created_at ASC`,
+      [adminReturnId]
+    );
+    expect(events.map((e) => e.event)).toEqual(['requested', 'approved']);
+    expect(events[1].actor_id).toBe(admin.id);
+    // The supplier can no longer decide it: first decision wins.
+    const supplierAgain = await call(declineSupplierReturn, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), returnId: String(adminReturnId) },
+      body: { note: 'Too late' },
+    });
+    expect(supplierAgain.statusCode).toBe(409);
+    // And the admin cannot decide it twice either.
+    const adminAgain = await call(decideReturnRequest, {
+      user: { id: admin.id },
+      params: { returnId: String(adminReturnId) },
+      body: { decision: 'declined', note: 'Second decision' },
+    });
+    expect(adminAgain.statusCode).toBe(409);
   });
 });
