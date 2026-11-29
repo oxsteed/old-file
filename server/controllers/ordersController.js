@@ -7,6 +7,12 @@ const { hasGlobalGrant } = require('../middleware/adminAuth');
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 const { resolveOpenOrderDelays } = require('../services/affiliateSupplierOrders');
+const {
+  validateReturnLines,
+  recordReturnEvent,
+  getReturnReceipt,
+  shipReturnBack,
+} = require('../services/affiliateSupplierReturns');
 
 async function getOrders(req, res) {
   try {
@@ -288,14 +294,97 @@ async function createReturnRequest(req, res, next) {
 
     // Group 1, item 35: a return request is a record only. It never issues
     // a refund; refunds stay in the existing money-approvals flow.
+    // Slice 6h (786, D-866): the request, its lines, and its 'requested'
+    // event insert in one transaction, so a request can never exist
+    // without its receipt. A re-submit of the same request — same
+    // reason and same lines while one is open — is an idempotent 200
+    // with the existing request and alreadyOpen, so a double-click or
+    // a retried call never 409s the buyer; a different request while
+    // one is open is still the 409.
+    const rawLines = req.body?.lines;
+    const lines = rawLines === undefined ? undefined : rawLines;
+    const client = await pool.connect();
     try {
-      const { rows } = await pool.query(
-        `INSERT INTO order_return_requests (order_id, user_id, reason, status)
-         VALUES ($1, $2, $3, 'requested')
-         RETURNING *`,
-        [orderId, userId, reason.slice(0, 1000)]
+      await client.query('BEGIN');
+      const { rows: [lockedOrder] } = await client.query(
+        'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE',
+        [orderId]
       );
-      const created = rows[0];
+      if (!lockedOrder) {
+        throw new AppError('Order not found', 404, 'order_not_found');
+      }
+      // Idempotency runs before the cumulative bound: the open
+      // request's own lines already count toward that bound, so
+      // re-validating the same lines would 409 the very re-submit it
+      // should accept.
+      const { rows: [open] } = await client.query(
+        `SELECT * FROM order_return_requests
+          WHERE order_id = $1 AND user_id = $2
+            AND status IN ('requested', 'approved', 'return_shipped', 'received')
+          ORDER BY created_at DESC LIMIT 1`,
+        [orderId, userId]
+      );
+      if (open) {
+        const rawWanted = new Map();
+        let rawWellFormed = lines === undefined || lines === null || Array.isArray(lines);
+        if (Array.isArray(lines)) {
+          for (const entry of lines) {
+            const itemId = Number(entry && entry.itemId);
+            const quantity = entry && entry.quantity;
+            if (!Number.isInteger(itemId) || itemId <= 0
+              || !Number.isInteger(quantity) || quantity <= 0
+              || rawWanted.has(itemId)) {
+              rawWellFormed = false;
+              break;
+            }
+            rawWanted.set(itemId, quantity);
+          }
+        }
+        const { rows: openLines } = await client.query(
+          `SELECT order_item_id, quantity FROM order_return_request_lines
+            WHERE return_request_id = $1 ORDER BY order_item_id ASC`,
+          [open.id]
+        );
+        const sameReason = open.reason === reason.slice(0, 1000);
+        const sortedRaw = [...rawWanted.entries()].sort((a, b) => a[0] - b[0]);
+        const sameLines = rawWellFormed
+          && openLines.length === sortedRaw.length
+          && openLines.every((l, i) => Number(l.order_item_id) === sortedRaw[i][0]
+            && Number(l.quantity) === sortedRaw[i][1]);
+        if (sameReason && sameLines) {
+          await client.query('COMMIT');
+          return res.status(200).json({ success: true, data: open, alreadyOpen: true });
+        }
+        throw new AppError('A return is already open for this order.', 409, 'return_already_open');
+      }
+      const normalizedLines = await validateReturnLines(client, { orderId, lines });
+      let created;
+      try {
+        const { rows } = await client.query(
+          `INSERT INTO order_return_requests (order_id, user_id, reason, status)
+           VALUES ($1, $2, $3, 'requested')
+           RETURNING *`,
+          [orderId, userId, reason.slice(0, 1000)]
+        );
+        created = rows[0];
+      } catch (err) {
+        // The partial unique index allows one open request per order.
+        if (err.code === '23505') {
+          throw new AppError('A return is already open for this order.', 409, 'return_already_open');
+        }
+        throw err;
+      }
+      for (const line of normalizedLines) {
+        await client.query(
+          `INSERT INTO order_return_request_lines (return_request_id, order_item_id, quantity)
+           VALUES ($1, $2, $3)`,
+          [created.id, line.itemId, line.quantity]
+        );
+      }
+      await recordReturnEvent(client, {
+        returnId: created.id, event: 'requested', actorId: userId, note: null,
+      });
+      await client.query('COMMIT');
       // G1-B6: the request now reaches someone. Notify the helper who
       // sold the order through the cart and the operations admins, after
       // the row is stored. A notification failure never fails the
@@ -308,12 +397,52 @@ async function createReturnRequest(req, res, next) {
       logger.info('Marketplace return requested', { orderId, userId, returnId: created.id });
       return res.status(201).json({ success: true, data: created });
     } catch (err) {
-      // The partial unique index allows one open request per order.
-      if (err.code === '23505') {
-        throw new AppError('A return is already open for this order.', 409, 'return_already_open');
-      }
+      try { await client.query('ROLLBACK'); } catch {}
       throw err;
+    } finally {
+      client.release();
     }
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Return request receipt (786, D-866): the stored request plus its
+// lines, its transition events, and its replacement, with the derived
+// tracking state. Buyer-scoped: another buyer's return and a missing
+// return both answer the same 404.
+async function getReturnReceiptById(req, res, next) {
+  try {
+    const { orderId, returnId } = req.params;
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError('Authentication required', 401, 'no_auth');
+    }
+    const receipt = await getReturnReceipt(pool, { orderId, userId, returnId });
+    if (!receipt) {
+      throw new AppError('Return not found', 404, 'return_not_found');
+    }
+    res.json({ success: true, data: receipt });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Return tracking (789, D-869): the buyer ships the approved return
+// back. The service enforces the state rule and stores the tracking
+// number; the order row is never touched.
+async function shipBackReturn(req, res, next) {
+  try {
+    const { orderId, returnId } = req.params;
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError('Authentication required', 401, 'no_auth');
+    }
+    const { trackingNumber } = req.body || {};
+    const { return: updated } = await shipReturnBack({
+      pool, orderId, userId, returnId, trackingNumber,
+    });
+    res.json({ success: true, data: updated });
   } catch (error) {
     next(error);
   }
@@ -350,17 +479,33 @@ async function cancelReturnRequest(req, res, next) {
     if (!userId) {
       throw new AppError('Authentication required', 401, 'no_auth');
     }
-    const { rows } = await pool.query(
-      `UPDATE order_return_requests
-          SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1 AND order_id = $2 AND user_id = $3 AND status = 'requested'
-        RETURNING *`,
-      [returnId, orderId, userId]
-    );
-    if (!rows.length) {
-      throw new AppError('Return request not found or no longer open', 404, 'return_not_found');
+    // Slice 6h (786): the cancellation and its event move together, so
+    // the timeline can never miss a terminal state.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `UPDATE order_return_requests
+            SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1 AND order_id = $2 AND user_id = $3 AND status = 'requested'
+          RETURNING *`,
+        [returnId, orderId, userId]
+      );
+      if (!rows.length) {
+        await client.query('ROLLBACK');
+        throw new AppError('Return request not found or no longer open', 404, 'return_not_found');
+      }
+      await recordReturnEvent(client, {
+        returnId, event: 'cancelled', actorId: userId, note: null,
+      });
+      await client.query('COMMIT');
+      res.json({ success: true, data: rows[0] });
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch {}
+      throw err;
+    } finally {
+      client.release();
     }
-    res.json({ success: true, data: rows[0] });
   } catch (error) {
     next(error);
   }
@@ -464,6 +609,8 @@ module.exports = {
   cancelOrder,
   createReturnRequest,
   getReturnRequests,
+  getReturnReceiptById,
+  shipBackReturn,
   cancelReturnRequest,
   confirmDelivery
 };

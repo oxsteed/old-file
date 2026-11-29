@@ -260,6 +260,46 @@ export default function AffiliateDashboardPage() {
   const [delaying, setDelaying] = useState(false);
   const [delayError, setDelayError] = useState('');
 
+  // Slice 6h (D-867/D-869): supplier returns for the selected program.
+  // The list is the review queue; the detail carries the stored
+  // eligibility facts (order state, delivered/shipped stamps, line
+  // quantities against fulfilled units) and the event timeline.
+  const [supplierReturns, setSupplierReturns] = useState([]);
+  const [supplierReturnsLoading, setSupplierReturnsLoading] = useState(false);
+  const [supplierReturnsStatus, setSupplierReturnsStatus] = useState('');
+  const [expandedSupplierReturnId, setExpandedSupplierReturnId] = useState(null);
+  const [supplierReturnDetail, setSupplierReturnDetail] = useState(null);
+  const [supplierReturnDetailLoading, setSupplierReturnDetailLoading] = useState(false);
+
+  // Slice 6h (D-867): approve/decline for the expanded return.
+  // Declining requires a stored note; the form mirrors the 6e
+  // order-decline form (draft keyed by return id).
+  const [returnDeclineOpenId, setReturnDeclineOpenId] = useState(null);
+  const [returnDeclineDraft, setReturnDeclineDraft] = useState({});
+  const [decidingReturn, setDecidingReturn] = useState(false);
+  const [returnDecideError, setReturnDecideError] = useState('');
+
+  // Slice 6h (D-868): replacement coordination for a received return.
+  // Drafts keyed by return id, mirroring the kit item picker: the
+  // supplier searches the catalog for a replacement product or picks
+  // one of the program's active kits, then ships it as its own
+  // shipment once the goods are in hand.
+  const [replacementDraft, setReplacementDraft] = useState({});
+  const [replacementResults, setReplacementResults] = useState({});
+  const [replacementPicked, setReplacementPicked] = useState({});
+  const [recordingReplacement, setRecordingReplacement] = useState(false);
+  const [replacementError, setReplacementError] = useState('');
+  const [replacementShipDraft, setReplacementShipDraft] = useState({});
+  const [shippingReplacement, setShippingReplacement] = useState(false);
+  const [replacementShipError, setReplacementShipError] = useState('');
+  const [deliveringReplacement, setDeliveringReplacement] = useState(false);
+
+  // Slice 6h (D-869): the supplier confirms receipt of a shipped-back
+  // return. The note is optional and lands on the timeline event.
+  const [receiveDraft, setReceiveDraft] = useState({});
+  const [receivingReturn, setReceivingReturn] = useState(false);
+  const [receiveError, setReceiveError] = useState('');
+
   // Slice 6g (D-860): supplier-built skill kits for the selected
   // program. Kits are bundles of live marketplace products; prices
   // re-resolve on every read, so the list never shows a stored price.
@@ -543,6 +583,190 @@ export default function AffiliateDashboardPage() {
       setDecidingOrder(false);
     }
   }, [loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
+
+  // Slice 6h (D-867/D-869): supplier returns ride the same selection
+  // change as the supplier orders. A failed load clears to empty
+  // rather than showing stale rows from another program.
+  const loadSupplierReturns = useCallback(async (programId, status = '') => {
+    if (!programId) return;
+    setSupplierReturnsLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/supplier-returns`, { params: status ? { status } : {} });
+      setSupplierReturns(r.data.data || []);
+    } catch {
+      setSupplierReturns([]);
+    } finally {
+      setSupplierReturnsLoading(false);
+    }
+  }, []);
+
+  const loadSupplierReturnDetail = useCallback(async (programId, returnId) => {
+    setSupplierReturnDetailLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/supplier-returns/${returnId}`);
+      setSupplierReturnDetail(r.data.data || null);
+    } catch {
+      setSupplierReturnDetail(null);
+    } finally {
+      setSupplierReturnDetailLoading(false);
+    }
+  }, []);
+
+  const toggleSupplierReturnDetail = useCallback(async (programId, returnId) => {
+    if (expandedSupplierReturnId === String(returnId)) {
+      setExpandedSupplierReturnId(null);
+      setSupplierReturnDetail(null);
+      return;
+    }
+    setExpandedSupplierReturnId(String(returnId));
+    await loadSupplierReturnDetail(programId, returnId);
+  }, [expandedSupplierReturnId, loadSupplierReturnDetail]);
+
+  // Slice 6h (D-867): approve or decline the expanded return. The
+  // list and the detail are reloaded after the decision so the status
+  // badge and the stored note render from the server, never from a
+  // local guess. A failed decision keeps the form open with the error;
+  // a 409 means the return was already decided.
+  const decideSupplierReturn = useCallback(async (programId, returnId, decision, note) => {
+    if (decision === 'decline' && !(note || '').trim()) {
+      setReturnDecideError(t('affiliateDashboard.supplierReturns.declineNoteRequired'));
+      return;
+    }
+    setDecidingReturn(true);
+    setReturnDecideError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/${decision}`, note !== undefined ? { note } : {});
+      setReturnDeclineOpenId(null);
+      setReturnDeclineDraft((d) => ({ ...d, [returnId]: '' }));
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReturnDecideError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.decideConflict')
+        : t('affiliateDashboard.supplierReturns.decideFailed'));
+    } finally {
+      setDecidingReturn(false);
+    }
+  }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  // Slice 6h (D-868): record, ship, and deliver a replacement for a
+  // received return. The list and the detail are reloaded after each
+  // step so the replacement state and the return status render from
+  // the server. A 409 means the return is not received, the quantity
+  // exceeds what was returned, or a replacement is already active.
+  const searchReplacementProducts = useCallback(async (returnId, query) => {
+    if (!(query || '').trim()) {
+      setReplacementResults((r) => ({ ...r, [returnId]: [] }));
+      return;
+    }
+    try {
+      const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      const products = r.data?.data?.products || r.data?.products || [];
+      setReplacementResults((prev) => ({ ...prev, [returnId]: products }));
+    } catch {
+      setReplacementResults((prev) => ({ ...prev, [returnId]: [] }));
+    }
+  }, []);
+
+  const recordSupplierReturnReplacement = useCallback(async (programId, returnId) => {
+    const draft = replacementDraft[returnId] || {};
+    const type = draft.type || 'product';
+    const quantity = Number(draft.quantity || 1);
+    const productId = type === 'product' ? replacementPicked[returnId]?.id : undefined;
+    const kitId = type === 'kit' ? draft.kitId : undefined;
+    if (type === 'product' && !productId) {
+      setReplacementError(t('affiliateDashboard.supplierReturns.replacement.pickProductFirst'));
+      return;
+    }
+    if (type === 'kit' && !kitId) {
+      setReplacementError(t('affiliateDashboard.supplierReturns.replacement.pickKitFirst'));
+      return;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setReplacementError(t('affiliateDashboard.supplierReturns.replacement.quantityRequired'));
+      return;
+    }
+    setRecordingReplacement(true);
+    setReplacementError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/replacements`, {
+        type, productId, kitId, quantity,
+      });
+      setReplacementDraft((d) => ({ ...d, [returnId]: {} }));
+      setReplacementPicked((p) => ({ ...p, [returnId]: null }));
+      setReplacementResults((r) => ({ ...r, [returnId]: [] }));
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReplacementError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.replacement.recordConflict')
+        : e?.response?.status === 404
+          ? t('affiliateDashboard.supplierReturns.replacement.recordNotFound')
+          : t('affiliateDashboard.supplierReturns.replacement.recordFailed'));
+    } finally {
+      setRecordingReplacement(false);
+    }
+  }, [replacementDraft, replacementPicked, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  const shipSupplierReturnReplacement = useCallback(async (programId, returnId, replacementId) => {
+    const draft = replacementShipDraft[returnId] || {};
+    setShippingReplacement(true);
+    setReplacementShipError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/replacements/${replacementId}/ship`, {
+        trackingNumber: (draft.trackingNumber || '').trim() || undefined,
+      });
+      setReplacementShipDraft((d) => ({ ...d, [returnId]: {} }));
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReplacementShipError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.replacement.shipConflict')
+        : t('affiliateDashboard.supplierReturns.replacement.shipFailed'));
+    } finally {
+      setShippingReplacement(false);
+    }
+  }, [replacementShipDraft, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  const deliverSupplierReturnReplacement = useCallback(async (programId, returnId, replacementId) => {
+    setDeliveringReplacement(true);
+    setReplacementShipError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/replacements/${replacementId}/deliver`, {});
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReplacementShipError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.replacement.shipConflict')
+        : t('affiliateDashboard.supplierReturns.replacement.shipFailed'));
+    } finally {
+      setDeliveringReplacement(false);
+    }
+  }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+
+  // Slice 6h (D-869): confirm receipt of a shipped-back return. The
+  // detail and the list are reloaded so the status badge and the
+  // timeline render from the server. A 409 means the return was not
+  // shipped back (or was already received).
+  const receiveSupplierReturn = useCallback(async (programId, returnId) => {
+    const draft = receiveDraft[returnId] || {};
+    setReceivingReturn(true);
+    setReceiveError('');
+    try {
+      await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/receive`, {
+        note: (draft.note || '').trim() || undefined,
+      });
+      setReceiveDraft((d) => ({ ...d, [returnId]: {} }));
+      await loadSupplierReturnDetail(programId, returnId);
+      await loadSupplierReturns(programId, supplierReturnsStatus);
+    } catch (e) {
+      setReceiveError(e?.response?.status === 409
+        ? t('affiliateDashboard.supplierReturns.receiveConflict')
+        : t('affiliateDashboard.supplierReturns.receiveFailed'));
+    } finally {
+      setReceivingReturn(false);
+    }
+  }, [receiveDraft, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
 
   // Slice 6f (D-838/D-839): ship the expanded order, or update the
   // tracking number on a processing order. The detail and the list are
@@ -905,7 +1129,7 @@ export default function AffiliateDashboardPage() {
     }
   }, [escalateDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
-  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); loadSupplierKits(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus, loadSupplierKits]);
+  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); loadSupplierReturns(selectedProgram.id, supplierReturnsStatus); loadSupplierKits(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus, loadSupplierReturns, supplierReturnsStatus, loadSupplierKits]);
 
   // Slice 6d (D-830): adjustments ride the selection change like the
   // statements. A failed load clears to empty rather than showing stale
@@ -2443,6 +2667,281 @@ export default function AffiliateDashboardPage() {
                                           </div>
                                         );
                                       })()}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* ── Supplier returns (Slice 6h, D-867/D-869) ─────────────── */}
+              <Card>
+                <CardHeader icon={IcoPackage} title={t('affiliateDashboard.supplierReturns.title')}
+                  right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.supplierReturns.helper')}</span>}
+                />
+                <div className="flex items-center gap-2 mb-3">
+                  <select
+                    value={supplierReturnsStatus}
+                    onChange={(e) => setSupplierReturnsStatus(e.target.value)}
+                    className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                    aria-label={t('affiliateDashboard.supplierReturns.filterAll')}
+                  >
+                    <option value="">{t('affiliateDashboard.supplierReturns.filterAll')}</option>
+                    {['requested', 'approved', 'declined', 'cancelled', 'return_shipped', 'received', 'replacement_shipped', 'refunded'].map((s) => (
+                      <option key={s} value={s}>{t(`affiliateDashboard.supplierReturns.statusLabels.${s}`)}</option>
+                    ))}
+                  </select>
+                </div>
+                {supplierReturnsLoading ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : supplierReturns.length === 0 ? (
+                  <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.supplierReturns.empty')}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.return')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.order')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.date')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.items')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.status')}</th>
+                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.tracking')}</th>
+                          <th className="text-left py-2" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {supplierReturns.map((r) => (
+                          <Fragment key={r.id}>
+                            <tr>
+                              <td className="py-2.5 pr-4 font-semibold text-white">#{String(r.id).slice(0, 8)}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">#{r.order_id}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{r.created_at?.slice(0, 10)}</td>
+                              <td className="py-2.5 pr-4 text-gray-300">{r.line_count ? t('affiliateDashboard.supplierReturns.lineCount', { count: r.line_count }) : t('affiliateDashboard.supplierReturns.wholeOrder')}</td>
+                              <td className="py-2.5 pr-4">
+                                <Badge text={t(`affiliateDashboard.supplierReturns.statusLabels.${r.status}`)} color={r.status === 'declined' || r.status === 'cancelled' ? 'red' : r.status === 'refunded' || r.status === 'replacement_shipped' ? 'green' : r.status === 'requested' ? 'yellow' : 'blue'} />
+                              </td>
+                              <td className="py-2.5 pr-4 text-gray-300">{t(`affiliateDashboard.supplierReturns.trackingStates.${r.tracking_state}`)}</td>
+                              <td className="py-2.5 text-right">
+                                <button onClick={() => toggleSupplierReturnDetail(selectedProgram.id, r.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.47">
+                                  {expandedSupplierReturnId === String(r.id) ? t('affiliateDashboard.supplierReturns.hideDetail') : t('affiliateDashboard.supplierReturns.showDetail')}
+                                </button>
+                              </td>
+                            </tr>
+                            {expandedSupplierReturnId === String(r.id) && (
+                              <tr>
+                                <td colSpan={7} className="py-3">
+                                  {supplierReturnDetailLoading ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : !supplierReturnDetail ? (
+                                    <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
+                                  ) : (
+                                    <div className="bg-gray-800/60 rounded-xl p-4 space-y-3">
+                                      <p className="text-xs font-semibold text-white">{t('affiliateDashboard.supplierReturns.detailTitle')}</p>
+                                      <p className="text-xs text-gray-300"><span className="font-semibold text-white">{t('affiliateDashboard.supplierReturns.reason')}:</span> {supplierReturnDetail.return.reason}</p>
+                                      <div className="text-xs text-gray-300 space-y-1">
+                                        <p>{t('affiliateDashboard.supplierReturns.orderStatus')}: {supplierReturnDetail.order?.status || '—'}</p>
+                                        <p>{t('affiliateDashboard.supplierReturns.shippedAt')}: {supplierReturnDetail.order?.shipped_at ? supplierReturnDetail.order.shipped_at.slice(0, 10) : '—'}</p>
+                                        <p>{t('affiliateDashboard.supplierReturns.deliveredAt')}: {supplierReturnDetail.order?.delivered_at ? supplierReturnDetail.order.delivered_at.slice(0, 10) : '—'}</p>
+                                        {supplierReturnDetail.return.return_tracking_number && (
+                                          <p>{t('affiliateDashboard.supplierReturns.returnTrackingNumber')}: {supplierReturnDetail.return.return_tracking_number}</p>
+                                        )}
+                                      </div>
+                                      {(supplierReturnDetail.lines || []).length > 0 && (
+                                        <div className="overflow-x-auto">
+                                          <table className="w-full text-xs">
+                                            <thead>
+                                              <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
+                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.lines.product')}</th>
+                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.lines.returned')}</th>
+                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.lines.fulfilled')}</th>
+                                              </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-800">
+                                              {(supplierReturnDetail.lines || []).map((l) => (
+                                                <tr key={l.id}>
+                                                  <td className="py-2 pr-4 text-gray-300">{l.product_name}</td>
+                                                  <td className="py-2 pr-4 text-gray-300">{l.quantity}</td>
+                                                  <td className="py-2 pr-4 text-gray-300">{l.fulfilled_quantity}</td>
+                                                </tr>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        </div>
+                                      )}
+                                      {(supplierReturnDetail.return.supplier_note || supplierReturnDetail.return.admin_note) && (
+                                        <p className="text-xs text-gray-300"><span className="font-semibold text-white">{t('affiliateDashboard.supplierReturns.decisionNote')}:</span> {supplierReturnDetail.return.supplier_note || supplierReturnDetail.return.admin_note}</p>
+                                      )}
+                                      <div className="space-y-1">
+                                        <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.events')}</p>
+                                        {(supplierReturnDetail.events || []).map((e) => (
+                                          <p key={e.id} className="text-xs text-gray-300">
+                                            {t(`affiliateDashboard.supplierReturns.eventLabels.${e.event}`)} — {e.created_at?.slice(0, 10)}
+                                            {e.note ? `: ${e.note}` : ''}
+                                          </p>
+                                        ))}
+                                      </div>
+                                      {/* ── Receive (Slice 6h, D-869) ── */}
+                                      {supplierReturnDetail.return.status === 'return_shipped' && (
+                                        <div className="space-y-2">
+                                          {receiveError && (
+                                            <p className="text-xs text-red-400">{receiveError}</p>
+                                          )}
+                                          <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.receiveNoteLabel')}</label>
+                                          <input
+                                            value={(receiveDraft[supplierReturnDetail.return.id] || {}).note || ''}
+                                            onChange={(e) => setReceiveDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { note: e.target.value } }))}
+                                            placeholder={t('affiliateDashboard.supplierReturns.receiveNotePlaceholder')}
+                                            maxLength={1000}
+                                            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                          />
+                                          <div className="flex gap-3">
+                                            <button onClick={() => receiveSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id)} disabled={receivingReturn} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.56">
+                                              {t('affiliateDashboard.supplierReturns.receive')}
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+                                      {/* ── Replacement (Slice 6h, D-868) ── */}
+                                      {supplierReturnDetail.replacement ? (
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.replacement.title')}</p>
+                                          <div className="text-xs text-gray-300 space-y-1">
+                                            <p>
+                                              <span className="font-semibold text-white">{supplierReturnDetail.replacement.product_name || supplierReturnDetail.replacement.kit_name || t('affiliateDashboard.supplierReturns.replacement.unknown')}</span>
+                                              {` × ${supplierReturnDetail.replacement.quantity}`}
+                                            </p>
+                                            <p>{t('affiliateDashboard.supplierReturns.replacement.status')}: {t(`affiliateDashboard.supplierReturns.replacement.statusLabels.${supplierReturnDetail.replacement.status}`)}</p>
+                                            {supplierReturnDetail.replacement.tracking_number && (
+                                              <p>{t('affiliateDashboard.supplierReturns.replacement.trackingNumber')}: {supplierReturnDetail.replacement.tracking_number}</p>
+                                            )}
+                                          </div>
+                                          {replacementShipError && (
+                                            <p className="text-xs text-red-400">{replacementShipError}</p>
+                                          )}
+                                          {supplierReturnDetail.replacement.status === 'pending' && (
+                                            <div className="flex flex-col sm:flex-row gap-2">
+                                              <input
+                                                value={(replacementShipDraft[supplierReturnDetail.return.id] || {}).trackingNumber || ''}
+                                                onChange={(e) => setReplacementShipDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { trackingNumber: e.target.value } }))}
+                                                placeholder={t('affiliateDashboard.supplierReturns.replacement.trackingPlaceholder')}
+                                                className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              />
+                                              <button onClick={() => shipSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={shippingReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.54">
+                                                {t('affiliateDashboard.supplierReturns.replacement.ship')}
+                                              </button>
+                                            </div>
+                                          )}
+                                          {supplierReturnDetail.replacement.status === 'shipped' && (
+                                            <button onClick={() => deliverSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={deliveringReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.55">
+                                              {t('affiliateDashboard.supplierReturns.replacement.deliver')}
+                                            </button>
+                                          )}
+                                        </div>
+                                      ) : supplierReturnDetail.return.status === 'received' ? (
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.replacement.title')}</p>
+                                          {replacementError && (
+                                            <p className="text-xs text-red-400">{replacementError}</p>
+                                          )}
+                                          <div className="flex flex-col sm:flex-row gap-2">
+                                            <select
+                                              value={(replacementDraft[supplierReturnDetail.return.id] || {}).type || 'product'}
+                                              onChange={(e) => setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), type: e.target.value } }))}
+                                              className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                              aria-label={t('affiliateDashboard.supplierReturns.replacement.typeLabel')}
+                                            >
+                                              <option value="product">{t('affiliateDashboard.supplierReturns.replacement.typeProduct')}</option>
+                                              <option value="kit">{t('affiliateDashboard.supplierReturns.replacement.typeKit')}</option>
+                                            </select>
+                                            <input
+                                              type="number"
+                                              min={1}
+                                              max={(supplierReturnDetail.lines || []).reduce((s, l) => s + Number(l.quantity || 0), 0) || 999}
+                                              value={(replacementDraft[supplierReturnDetail.return.id] || {}).quantity ?? ''}
+                                              onChange={(e) => setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), quantity: e.target.value } }))}
+                                              placeholder={t('affiliateDashboard.supplierReturns.replacement.quantityPlaceholder')}
+                                              className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                            />
+                                            <button onClick={() => recordSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id)} disabled={recordingReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.53">
+                                              {t('affiliateDashboard.supplierReturns.replacement.record')}
+                                            </button>
+                                          </div>
+                                          {((replacementDraft[supplierReturnDetail.return.id] || {}).type || 'product') === 'product' ? (
+                                            <>
+                                              <input
+                                                value={(replacementDraft[supplierReturnDetail.return.id] || {}).search || ''}
+                                                onChange={(e) => { setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: e.target.value } })); searchReplacementProducts(supplierReturnDetail.return.id, e.target.value); }}
+                                                placeholder={t('affiliateDashboard.supplierReturns.replacement.searchProductsPlaceholder')}
+                                                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              />
+                                              {(replacementResults[supplierReturnDetail.return.id] || []).length > 0 && (
+                                                <div className="space-y-1">
+                                                  {(replacementResults[supplierReturnDetail.return.id] || []).map((p) => (
+                                                    <button key={p.id} onClick={() => { setReplacementPicked((prev) => ({ ...prev, [supplierReturnDetail.return.id]: p })); setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: p.name } })); setReplacementResults((r) => ({ ...r, [supplierReturnDetail.return.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${replacementPicked[supplierReturnDetail.return.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.52">
+                                                      {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                    </button>
+                                                  ))}
+                                                </div>
+                                              )}
+                                            </>
+                                          ) : (
+                                            <select
+                                              value={(replacementDraft[supplierReturnDetail.return.id] || {}).kitId || ''}
+                                              onChange={(e) => setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), kitId: e.target.value } }))}
+                                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                                              aria-label={t('affiliateDashboard.supplierReturns.replacement.pickKit')}
+                                            >
+                                              <option value="">{t('affiliateDashboard.supplierReturns.replacement.pickKit')}</option>
+                                              {supplierKits.filter((k) => k.status === 'active').map((k) => (
+                                                <option key={k.id} value={k.id}>{k.name}</option>
+                                              ))}
+                                            </select>
+                                          )}
+                                        </div>
+                                      ) : null}
+                                      {supplierReturnDetail.return.status === 'requested' && (
+                                        <div className="space-y-2">
+                                          {returnDecideError && (
+                                            <p className="text-xs text-red-400">{returnDecideError}</p>
+                                          )}
+                                          {returnDeclineOpenId === String(supplierReturnDetail.return.id) ? (
+                                            <div className="space-y-2">
+                                              <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.declineNoteLabel')}</label>
+                                              <input
+                                                value={(returnDeclineDraft[supplierReturnDetail.return.id] || {}).note || ''}
+                                                onChange={(e) => setReturnDeclineDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { note: e.target.value } }))}
+                                                placeholder={t('affiliateDashboard.supplierReturns.declineNotePlaceholder')}
+                                                maxLength={1000}
+                                                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                              />
+                                              <div className="flex gap-3">
+                                                <button onClick={() => decideSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id, 'decline', (returnDeclineDraft[supplierReturnDetail.return.id] || {}).note)} disabled={decidingReturn || !((returnDeclineDraft[supplierReturnDetail.return.id] || {}).note || '').trim()} className="text-xs font-semibold text-red-400 hover:text-red-300 disabled:text-gray-600" data-track="ui.911eb77e84.50">
+                                                  {t('affiliateDashboard.supplierReturns.decline')}
+                                                </button>
+                                                <button onClick={() => { setReturnDeclineOpenId(null); setReturnDecideError(''); }} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.51">
+                                                  {t('common.cancel')}
+                                                </button>
+                                              </div>
+                                            </div>
+                                          ) : (
+                                            <div className="flex gap-3">
+                                              <button onClick={() => decideSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id, 'approve')} disabled={decidingReturn} className="text-xs font-semibold text-green-400 hover:text-green-300 disabled:text-gray-600" data-track="ui.911eb77e84.48">
+                                                {t('affiliateDashboard.supplierReturns.approve')}
+                                              </button>
+                                              <button onClick={() => { setReturnDecideError(''); setReturnDeclineOpenId(String(supplierReturnDetail.return.id)); }} disabled={decidingReturn} className="text-xs font-semibold text-red-400 hover:text-red-300 disabled:text-gray-600" data-track="ui.911eb77e84.49">
+                                                {t('affiliateDashboard.supplierReturns.decline')}
+                                              </button>
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
                                     </div>
                                   )}
                                 </td>

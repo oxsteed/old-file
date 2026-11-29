@@ -33,6 +33,69 @@ export default function MarketplaceOrderPage() {
   const [returnReason, setReturnReason] = useState('');
   const [returnError, setReturnError] = useState('');
   const [returnSaving, setReturnSaving] = useState(false);
+  // Slice 6h (786): which delivered units the buyer returns, per line.
+  // A line with nothing delivered cannot be returned.
+  const [selectedReturnLines, setSelectedReturnLines] = useState({});
+  // Slice 6h (786/789): the receipt for one return — lines, events,
+  // replacement — loaded on expand, never guessed from the list row.
+  const [expandedReturnId, setExpandedReturnId] = useState(null);
+  const [returnReceipts, setReturnReceipts] = useState({});
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  // Slice 6h (789): the buyer ships an approved return back.
+  const [shipBackTracking, setShipBackTracking] = useState('');
+  const [shipBackError, setShipBackError] = useState('');
+  const [shipBackSaving, setShipBackSaving] = useState(false);
+
+  const toggleReturnLine = (itemId, fulfilled) => {
+    setSelectedReturnLines((prev) => {
+      const next = { ...prev };
+      if (next[itemId]) delete next[itemId];
+      else next[itemId] = Math.max(1, Number(fulfilled) || 1);
+      return next;
+    });
+  };
+
+  const setReturnLineQuantity = (itemId, fulfilled, value) => {
+    const qty = Math.max(1, Math.min(Number(fulfilled) || 1, parseInt(value, 10) || 1));
+    setSelectedReturnLines((prev) => ({ ...prev, [itemId]: qty }));
+  };
+
+  const loadReturnReceipt = async (returnId) => {
+    if (expandedReturnId === String(returnId)) {
+      setExpandedReturnId(null);
+      return;
+    }
+    setExpandedReturnId(String(returnId));
+    if (returnReceipts[returnId]) return;
+    setReceiptLoading(true);
+    try {
+      const r = await api.get(`/orders/${orderId}/return/${returnId}`);
+      if (r.data?.data) setReturnReceipts((prev) => ({ ...prev, [returnId]: r.data.data }));
+    } catch {
+      // The list row still shows the status; the receipt retries on
+      // the next expand.
+    } finally {
+      setReceiptLoading(false);
+    }
+  };
+
+  async function shipBackReturn(returnId) {
+    setShipBackSaving(true);
+    setShipBackError('');
+    try {
+      await api.post(`/orders/${orderId}/return/${returnId}/ship-back`, {
+        trackingNumber: shipBackTracking.trim() || undefined,
+      });
+      setShipBackTracking('');
+      const r = await api.get(`/orders/${orderId}/return/${returnId}`);
+      if (r.data?.data) setReturnReceipts((prev) => ({ ...prev, [returnId]: r.data.data }));
+      loadReturns();
+    } catch (err) {
+      setShipBackError(err?.response?.data?.error || err?.response?.data?.message || t('lifePages.order.returnShipBackFailed'));
+    } finally {
+      setShipBackSaving(false);
+    }
+  }
 
   const loadReturns = () => {
     api.get(`/orders/${orderId}/return`)
@@ -48,8 +111,16 @@ export default function MarketplaceOrderPage() {
     setReturnSaving(true);
     setReturnError('');
     try {
-      await api.post(`/orders/${orderId}/return`, { reason: returnReason.trim() });
+      const lines = Object.entries(selectedReturnLines).map(([itemId, quantity]) => ({
+        itemId: Number(itemId),
+        quantity: Number(quantity),
+      }));
+      await api.post(`/orders/${orderId}/return`, {
+        reason: returnReason.trim(),
+        ...(lines.length ? { lines } : {}),
+      });
       setReturnReason('');
+      setSelectedReturnLines({});
       setShowReturnForm(false);
       loadReturns();
     } catch (err) {
@@ -240,29 +311,127 @@ export default function MarketplaceOrderPage() {
             </section>
 
             {/* Group 1, item 35: return requests. A request records the
-                return; it never issues a refund. */}
+                return; it never issues a refund. Slice 6h (786/789):
+                the receipt shows the stored lines, the transition
+                timeline, and the replacement; an approved return can
+                be shipped back from here. */}
             <section className="rounded-xl border border-border p-5">
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.returnsTitle')}</h2>
               {returnRequests.length > 0 && (
-                <ul className="space-y-2 mb-3">
-                  {returnRequests.map((rr) => (
-                    <li key={rr.id} className="text-sm flex items-start justify-between gap-3">
-                      <span>
-                        {t('lifePages.order.returnStatus', { status: rr.status })}
-                        {rr.reason ? ` · ${rr.reason}` : ''}
-                        {rr.admin_note ? ` · ${rr.admin_note}` : ''}
-                      </span>
-                      {rr.status === 'requested' && (
-                        <button type="button" onClick={() => cancelReturn(rr.id)} className="shrink-0 text-sm text-orange-400 underline">
-                          {t('common.cancel')}
-                        </button>
-                      )}
-                    </li>
-                  ))}
+                <ul className="space-y-3 mb-3">
+                  {returnRequests.map((rr) => {
+                    const receipt = returnReceipts[rr.id];
+                    const expanded = expandedReturnId === String(rr.id);
+                    return (
+                      <li key={rr.id} className="text-sm border border-border rounded-lg p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <span>
+                            {t('lifePages.order.returnStatus', { status: rr.status })}
+                            {rr.reason ? ` · ${rr.reason}` : ''}
+                            {rr.admin_note ? ` · ${rr.admin_note}` : ''}
+                            {rr.supplier_note ? ` · ${rr.supplier_note}` : ''}
+                          </span>
+                          <span className="flex gap-2 shrink-0">
+                            <button type="button" onClick={() => loadReturnReceipt(rr.id)} className="text-sm text-orange-400 underline">
+                              {expanded ? t('lifePages.order.returnReceiptHide') : t('lifePages.order.returnReceiptToggle')}
+                            </button>
+                            {rr.status === 'requested' && (
+                              <button type="button" onClick={() => cancelReturn(rr.id)} className="text-sm text-orange-400 underline">
+                                {t('common.cancel')}
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                        {expanded && (
+                          <div className="mt-3 space-y-3">
+                            {receiptLoading && !receipt ? (
+                              <p className="text-sm text-muted">{t('lifePages.loading')}</p>
+                            ) : receipt ? (
+                              <>
+                                <p className="text-sm text-muted">
+                                  {t('lifePages.order.returnTrackingState', { state: t(`lifePages.order.returnTrackingStates.${receipt.tracking_state}`) })}
+                                </p>
+                                {receipt.return_tracking_number && (
+                                  <p className="text-sm text-muted">
+                                    {t('lifePages.order.returnTrackingNumber', { tracking: receipt.return_tracking_number })}
+                                  </p>
+                                )}
+                                {receipt.lines.length > 0 && (
+                                  <div>
+                                    <p className="font-semibold text-sm mb-1">{t('lifePages.order.returnReceiptLines')}</p>
+                                    <ul className="space-y-1">
+                                      {receipt.lines.map((line) => (
+                                        <li key={line.id} className="text-sm">
+                                          {line.product_name} · {t('lifePages.order.returnLineQuantity', { quantity: line.quantity, fulfilled: line.fulfilled_quantity })}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {receipt.events.length > 0 && (
+                                  <div>
+                                    <p className="font-semibold text-sm mb-1">{t('lifePages.order.returnReceiptEvents')}</p>
+                                    <ul className="space-y-1">
+                                      {receipt.events.map((ev) => (
+                                        <li key={ev.id} className="text-sm text-muted">
+                                          {t(`lifePages.order.returnEventLabels.${ev.event}`)}
+                                          {' · '}
+                                          {ev.created_at ? new Date(ev.created_at).toLocaleString() : ''}
+                                          {ev.note ? ` · ${ev.note}` : ''}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {receipt.replacement && (
+                                  <div>
+                                    <p className="font-semibold text-sm mb-1">{t('lifePages.order.returnReplacementTitle')}</p>
+                                    <p className="text-sm">
+                                      {receipt.replacement.product_name || receipt.replacement.kit_name}
+                                      {' · '}
+                                      {t('lifePages.order.returnLineQuantity', { quantity: receipt.replacement.quantity, fulfilled: receipt.replacement.quantity })}
+                                      {' · '}
+                                      {t(`lifePages.order.returnReplacementStates.${receipt.replacement.status}`)}
+                                      {receipt.replacement.tracking_number ? ` · ${receipt.replacement.tracking_number}` : ''}
+                                    </p>
+                                  </div>
+                                )}
+                                {receipt.status === 'approved' && (
+                                  <div className="flex flex-col gap-2 border-t border-[var(--color-border,#1f2937)] pt-3">
+                                    <label htmlFor={`shipback-${receipt.id}`} className="text-sm font-medium">{t('lifePages.order.returnShipBackTrackingLabel')}</label>
+                                    <input
+                                      id={`shipback-${receipt.id}`}
+                                      type="text"
+                                      maxLength={255}
+                                      value={shipBackTracking}
+                                      onChange={(e) => setShipBackTracking(e.target.value)}
+                                      placeholder={t('lifePages.order.returnShipBackTrackingPlaceholder')}
+                                      className="rounded-lg border border-border p-2 text-sm bg-transparent"
+                                    />
+                                    {shipBackError && <p role="alert" className="text-sm text-red-300">{shipBackError}</p>}
+                                    <div>
+                                      <button
+                                        type="button"
+                                        onClick={() => shipBackReturn(receipt.id)}
+                                        disabled={shipBackSaving}
+                                        className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold disabled:opacity-50"
+                                      >
+                                        {t('lifePages.order.returnShipBackSubmit')}
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </>
+                            ) : null}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               {['paid', 'processing', 'completed'].includes(order.status)
-                && !returnRequests.some((rr) => ['requested', 'approved'].includes(rr.status)) && (
+                && !returnRequests.some((rr) => ['requested', 'approved', 'return_shipped', 'received'].includes(rr.status)) && (
                 <>
                   {!showReturnForm ? (
                     <button
@@ -284,6 +453,38 @@ export default function MarketplaceOrderPage() {
                         placeholder={t('lifePages.order.returnReasonPlaceholder')}
                         className="rounded-lg border border-border p-2 text-sm bg-transparent"
                       />
+                      {items.some((it) => Number(it.fulfilled_quantity || 0) > 0) && (
+                        <div>
+                          <p className="text-sm font-medium mb-1">{t('lifePages.order.returnLinesTitle')}</p>
+                          <ul className="space-y-2">
+                            {items.filter((it) => Number(it.fulfilled_quantity || 0) > 0).map((it) => (
+                              <li key={it.id} className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  id={`return-line-${it.id}`}
+                                  checked={Boolean(selectedReturnLines[it.id])}
+                                  onChange={() => toggleReturnLine(it.id, it.fulfilled_quantity)}
+                                />
+                                <label htmlFor={`return-line-${it.id}`} className="flex-1 min-w-0 truncate">
+                                  {it.product_name} · {t('lifePages.order.fulfilledLine', { fulfilled: it.fulfilled_quantity ?? 0, quantity: it.quantity })}
+                                </label>
+                                {selectedReturnLines[it.id] && (
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={Number(it.fulfilled_quantity) || 1}
+                                    value={selectedReturnLines[it.id]}
+                                    onChange={(e) => setReturnLineQuantity(it.id, it.fulfilled_quantity, e.target.value)}
+                                    aria-label={t('lifePages.order.returnLineQuantityLabel')}
+                                    className="w-16 rounded-lg border border-border p-1 text-sm bg-transparent"
+                                  />
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="text-xs text-muted mt-1">{t('lifePages.order.returnLinesHint')}</p>
+                        </div>
+                      )}
                       <p className="text-xs text-muted">
                         {t('lifePages.order.returnNoRefundNote')}
                       </p>

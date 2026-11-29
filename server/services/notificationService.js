@@ -319,12 +319,13 @@ exports.sendNotification = async ({
     // language resolves the localized template with interpolation. A raw
     // role code in params becomes the localized display name.
     let renderParams = (data && typeof data === 'object' && data.params) || null;
-    if (renderParams && (renderParams.role || renderParams.decision)) {
+    if (renderParams && (renderParams.role || renderParams.decision || renderParams.outcome)) {
       renderParams = { ...renderParams };
       try {
-        const { staffRoleName, staffDecisionName } = require('../utils/staffNotificationTemplates');
+        const { staffRoleName, staffDecisionName, returnOutcomeName } = require('../utils/staffNotificationTemplates');
         if (renderParams.role) renderParams.role = staffRoleName(renderParams.role, language);
         if (renderParams.decision) renderParams.decision = staffDecisionName(renderParams.decision, language);
+        if (renderParams.outcome) renderParams.outcome = returnOutcomeName(renderParams.outcome, language);
       } catch { /* keep the raw code */ }
     }
     const notificationText = tNotif(type, language, renderParams);
@@ -496,6 +497,10 @@ exports.sendNotification = async ({
       // Slice 6e (D-837): the operations admins learn a supplier
       // escalated a stuck order.
       'supplier_order_escalated',
+      // Slice 6h (790, D-870): a resolved return emails the buyer the
+      // same way as the order decision notices — one event, outcome
+      // named in the body, link to the order.
+      'supplier_return_resolved',
       'bid_accepted', 'payment_released', 'payment_receipt', 'food_order_ready', 'subscription_renewed',
       'subscription_cancelled', 'subscription_past_due',
       'dispute_update', 'dispute_opened', 'dispute_opened_against', 'dispute_under_review', 'dispute_resolved',

@@ -61,6 +61,16 @@ const {
   getKitInventory: getKitInventoryFromDb,
   getKitPreview: getKitPreviewFromDb,
 } = require('../services/affiliateSupplierKits');
+const {
+  RETURN_STATUSES,
+  listSupplierReturns: listSupplierReturnsFromDb,
+  getSupplierReturnDetail: getSupplierReturnDetailFromDb,
+  decideSupplierReturn: decideSupplierReturnInDb,
+  receiveSupplierReturn: receiveSupplierReturnInDb,
+  recordReplacement: recordReplacementInDb,
+  shipReplacement: shipReplacementInDb,
+  deliverReplacement: deliverReplacementInDb,
+} = require('../services/affiliateSupplierReturns');
 
 async function getAffiliateProgram(req, res) {
   try {
@@ -1733,6 +1743,222 @@ async function listAdminSupplierOrderEscalations(req, res) {
   }
 }
 
+// ── Supplier returns (Group 15 Slice 6h) ───────────────────────────────
+// Eligibility review (787, D-867) + tracking (789, D-869) + replacement
+// coordination (788, D-868) for returns on the program's orders. The
+// decide leg mirrors the 6e accept/decline pair: separate approve and
+// decline endpoints, first decision wins, the return row + its event
+// are the audit record, the order row is never touched. A decline is
+// terminal and resolves the return; the buyer hears it through the
+// 790 resolution notice (CP5), not from this handler.
+function returnServiceError(res, error, logMessage, fallbackMessage) {
+  if (error?.statusCode === 400) return sendValidationError(res, { error: error.message });
+  if (error?.statusCode === 404) return sendError(res, 404, error.message);
+  if (error?.statusCode === 409) return sendError(res, 409, error.message);
+  logger.error(logMessage, { error });
+  return sendError(res, 500, fallbackMessage);
+}
+
+async function listSupplierReturns(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { status, limit = 50, offset = 0 } = req.query;
+    if (status && !RETURN_STATUSES.has(status)) {
+      return sendValidationError(res, { status: 'Unknown status' });
+    }
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows, total } = await listSupplierReturnsFromDb(pool, program, {
+      status: status || null,
+      limit: Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200),
+      offset: Math.max(parseInt(offset, 10) || 0, 0),
+    });
+    res.json({
+      success: true,
+      data: rows,
+      pagination: { limit: Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200), offset: Math.max(parseInt(offset, 10) || 0, 0), total },
+    });
+  } catch (error) {
+    logger.error('Error listing supplier returns', { error });
+    sendError(res, 500, 'Failed to list supplier returns');
+  }
+}
+
+async function getSupplierReturnDetail(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const detail = await getSupplierReturnDetailFromDb(pool, program, returnId);
+    if (!detail) return sendError(res, 404, 'Return not found');
+    res.json({ success: true, data: detail });
+  } catch (error) {
+    logger.error('Error fetching supplier return', { error });
+    sendError(res, 500, 'Failed to fetch supplier return');
+  }
+}
+
+function decideSupplierReturnHandler(decision) {
+  return async function decideSupplierReturn(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return sendError(res, 401, 'Unauthorized');
+      const { programId, returnId } = req.params;
+      const { note } = req.body || {};
+      const program = await loadOwnedProgram(programId, userId);
+      if (!program) return sendError(res, 404, 'Program not found');
+      // CP5 (790) wires the resolution notice here from the
+      // service's buyerId/orderId; until then the decision stands
+      // alone and the buyer hears it when the notice lands.
+      const { return: decided, buyerId, orderId } = await decideSupplierReturnInDb({
+        pool, program, returnId, userId, decision, note,
+      });
+      res.json({ success: true, data: decided });
+      // Slice 6h (790, D-870): a decline resolves the return, so the
+      // buyer hears it now, after commit, through the resolution
+      // notice. An approval is not a resolution yet — the buyer hears
+      // the outcome when the return ships back and resolves, or when
+      // a refund settles. A notify failure is logged (and incidented)
+      // and never fails the decision.
+      if (decision === 'declined' && buyerId) {
+        try {
+          const result = await sendNotification({
+            userId: buyerId,
+            type: 'supplier_return_resolved',
+            data: { order_id: orderId, return_id: returnId, params: { orderId, outcome: 'declined' } },
+            action_url: `/marketplace/orders/${orderId}`,
+            idempotencyKey: `supplier-return-resolved:declined:${returnId}`,
+          });
+          if (result && result.success !== true) {
+            logger.warn('Failed to notify buyer of supplier return decision', { orderId, returnId, decision, error: result.error || 'send_failed' });
+            try {
+              await require('../services/incidentStore').recordIncident({
+                type: 'supplier_return_resolution_notice_failed',
+                severity: 'medium',
+                message: `Supplier return ${decision} notice failed for return ${returnId}`,
+                dedupeKey: `supplier-return-resolution-notify:${decision}:${returnId}`,
+                details: { orderId, returnId, decision, error: result.error || 'send_failed' },
+              });
+            } catch (incidentError) {
+              logger.warn('Supplier return resolution notice incident failed', { returnId, error: incidentError.message });
+            }
+          }
+        } catch (err) {
+          logger.warn('Failed to notify buyer of supplier return decision', { orderId, returnId, decision, error: err.message });
+        }
+      }
+    } catch (error) {
+      returnServiceError(res, error, 'Error deciding supplier return', 'Failed to decide supplier return');
+    }
+  };
+}
+
+const approveSupplierReturn = decideSupplierReturnHandler('approved');
+const declineSupplierReturn = decideSupplierReturnHandler('declined');
+
+async function receiveSupplierReturn(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId } = req.params;
+    const { note } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { return: received } = await receiveSupplierReturnInDb({
+      pool, program, returnId, userId, note,
+    });
+    res.json({ success: true, data: received });
+  } catch (error) {
+    returnServiceError(res, error, 'Error receiving supplier return', 'Failed to receive supplier return');
+  }
+}
+
+async function recordSupplierReturnReplacement(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId } = req.params;
+    const { type, productId, kitId, quantity } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { replacement } = await recordReplacementInDb({
+      pool, program, returnId, userId, type, productId, kitId, quantity,
+    });
+    res.status(201).json({ success: true, data: replacement });
+  } catch (error) {
+    returnServiceError(res, error, 'Error recording supplier return replacement', 'Failed to record replacement');
+  }
+}
+
+async function shipSupplierReturnReplacement(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId, replacementId } = req.params;
+    const { trackingNumber } = req.body || {};
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    // CP5 (790) wires the resolution notice here from the service's
+    // buyerId/orderId; until then the ship stands alone.
+    const { replacement, buyerId, orderId } = await shipReplacementInDb({
+      pool, program, returnId, replacementId, userId, trackingNumber,
+    });
+    res.json({ success: true, data: replacement });
+    // Slice 6h (790, D-870): shipping the replacement resolves the
+    // return, so the buyer hears it now, after commit. A notify
+    // failure is logged (and incidented) and never fails the ship.
+    if (buyerId) {
+      try {
+        const result = await sendNotification({
+          userId: buyerId,
+          type: 'supplier_return_resolved',
+          data: { order_id: orderId, return_id: returnId, replacement_id: replacementId, params: { orderId, outcome: 'replacement_shipped' } },
+          action_url: `/marketplace/orders/${orderId}`,
+          idempotencyKey: `supplier-return-resolved:replacement_shipped:${returnId}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of supplier return replacement shipment', { orderId, returnId, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_return_resolution_notice_failed',
+              severity: 'medium',
+              message: `Supplier return replacement_shipped notice failed for return ${returnId}`,
+              dedupeKey: `supplier-return-resolution-notify:replacement_shipped:${returnId}`,
+              details: { orderId, returnId, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier return resolution notice incident failed', { returnId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of supplier return replacement shipment', { orderId, returnId, error: err.message });
+      }
+    }
+  } catch (error) {
+    returnServiceError(res, error, 'Error shipping supplier return replacement', 'Failed to ship replacement');
+  }
+}
+
+async function deliverSupplierReturnReplacement(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, returnId, replacementId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { replacement } = await deliverReplacementInDb({
+      pool, program, returnId, replacementId, userId,
+    });
+    res.json({ success: true, data: replacement });
+  } catch (error) {
+    returnServiceError(res, error, 'Error delivering supplier return replacement', 'Failed to deliver replacement');
+  }
+}
+
 async function resolveSupplierOrderEscalation(req, res) {
   const adminId = req.user?.id;
   if (!adminId) return sendError(res, 401, 'Unauthorized');
@@ -2734,6 +2960,14 @@ module.exports = {
   listSupplierOrderEscalations,
   listAdminSupplierOrderEscalations,
   resolveSupplierOrderEscalation,
+  listSupplierReturns,
+  getSupplierReturnDetail,
+  approveSupplierReturn,
+  declineSupplierReturn,
+  receiveSupplierReturn,
+  recordSupplierReturnReplacement,
+  shipSupplierReturnReplacement,
+  deliverSupplierReturnReplacement,
   createSupplierKit,
   listSupplierKits,
   getSupplierKitDetail,

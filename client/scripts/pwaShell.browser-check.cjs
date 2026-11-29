@@ -173,39 +173,45 @@ test(
       assert.equal(await second.evaluate(() => window.keepOpen), true);
       // Leaving the guarded form (input cleared) and navigating in-app
       // applies the waiting worker silently: the tab reloads fresh.
-      // One pushState is not a guarantee: the quiet-apply is best-effort
-      // and the install/announce can still be settling under load, so a
-      // single navigation can land before the module sees the waiting
-      // worker. A user keeps browsing, so retry the navigation until the
-      // worker applies (same precedent as the installed-mode matrix
-      // fixture, D-447). CI: test 115 timed out twice in three runs
-      // (45747445213, 45765992302) on this exact step with no PWA file
-      // changed; locally the path is correct 17/17 runs and the probe
-      // shows the worker tracked, the input clean and the wrapper
-      // installed at pushState time.
+      // The apply is async end to end: pushState posts SKIP_WAITING, the
+      // worker activates, controllerchange fires, the tab reloads, and only
+      // then is the new release live. Under CI load each hop can stall, and
+      // a reload landing mid-evaluate destroys the execution context, so a
+      // load-event wait (or a single state read after it times out) can
+      // miss an apply that did happen. Poll the applied state itself,
+      // tolerating destroyed contexts, until it holds or the budget runs
+      // out. (CI: test 118 failed run 46294323110 attempts 1 and 2 on the
+      // old 6x2s load-event loop with no PWA file changed; the 9th failure
+      // of this assertion across recent runs. The earlier D-565 retry loop
+      // kept the same load-event shape, so it kept missing the same way.)
       await page.getByRole('textbox', { name: 'Order notes' }).fill('');
+      const workerApplied = async () => {
+        try {
+          return await page.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration();
+            return !registration?.waiting && !!navigator.serviceWorker.controller;
+          });
+        } catch {
+          return false;
+        }
+      };
+      const waitForApplied = async (budgetMs) => {
+        const started = Date.now();
+        while (Date.now() - started < budgetMs) {
+          if (await workerApplied()) return true;
+          await page.waitForTimeout(250);
+        }
+        return workerApplied();
+      };
       let reloaded = false;
       for (let attempt = 0; attempt < 6 && !reloaded; attempt++) {
         try {
-          await Promise.all([
-            page.waitForEvent('load', { timeout: 2000 }),
-            page.evaluate(() => history.pushState({}, '', '/discover')),
-          ]);
-          reloaded = true;
+          await page.evaluate(() => history.pushState({}, '', '/discover'));
         } catch {
-          // Either no reload fired within 2s, or the reload landed and
-          // the load event was already consumed. Check the worker state
-          // before pushing again: no waiting worker plus a controller
-          // means the new release is already live.
-          try {
-            reloaded = await page.evaluate(async () => {
-              const registration = await navigator.serviceWorker.getRegistration();
-              return !registration?.waiting && !!navigator.serviceWorker.controller;
-            });
-          } catch {
-            reloaded = false;
-          }
+          // The tab is mid-reload from an earlier push: the apply is
+          // already in flight, so skip straight to polling for it.
         }
+        reloaded = await waitForApplied(5000);
       }
       assert.ok(reloaded, 'waiting worker applies after leaving the form and navigating');
       assert.equal(
