@@ -157,6 +157,29 @@ const {
   reassignMatch,
 } = require('../controllers/learnerMentoringController');
 
+// Group 16 Slice 8d (816-820): Assess skills — assessment rubric,
+// evidence review, assessor decision, feedback appeal, assessment
+// history.
+const {
+  createRubric,
+  updateRubric,
+  deleteRubric,
+  listRubricsAdmin,
+  listRubrics,
+  getRubricBySkill,
+  requestAssessment,
+  listMyAssessments,
+  listAssessmentsAsAssessor,
+  getAssessment,
+  getAssessmentEvidence,
+  recordDecision,
+  declineAssessment,
+  withdrawAssessment,
+  createAppeal,
+  listAppeals,
+  decideAppeal,
+} = require('../controllers/learnerAssessmentController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
@@ -242,6 +265,24 @@ router.get('/learner/mentors/:mentorId/consent',           authenticate, getCons
 router.post('/learner/mentors/:mentorId/consent',          authenticate, grantConsent);
 router.post('/learner/mentors/:mentorId/consent/revoke',   authenticate, revokeConsent);
 router.get('/learner/mentors/:mentorId',    authenticate, getMentor);
+
+// ── Assess skills (Group 16 Slice 8d, 816-820) ────────────────────────
+// Assessment rubric, evidence review, assessor decision, feedback
+// appeal, and assessment history. All owner-scoped; the assessor is a
+// matched mentor and reads evidence only through a granted consent.
+// No money moves here. Static segments (rubrics, as-assessor) precede
+// :id so they are never read as an id.
+router.get('/learner/assessments/rubrics',            authenticate, listRubrics);
+router.get('/learner/assessments/rubrics/:skillName', authenticate, getRubricBySkill);
+router.get('/learner/assessments/as-assessor',        authenticate, listAssessmentsAsAssessor);
+router.post('/learner/assessments',                   authenticate, requestAssessment);
+router.get('/learner/assessments',                    authenticate, listMyAssessments);
+router.get('/learner/assessments/:id',                authenticate, getAssessment);
+router.get('/learner/assessments/:id/evidence',       authenticate, getAssessmentEvidence);
+router.post('/learner/assessments/:id/decisions',     authenticate, recordDecision);
+router.post('/learner/assessments/:id/decline',       authenticate, declineAssessment);
+router.post('/learner/assessments/:id/withdraw',      authenticate, withdrawAssessment);
+router.post('/learner/assessments/:id/appeals',       authenticate, createAppeal);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
@@ -307,6 +348,14 @@ router.get('/admin/ai-suggestions',         authenticate, requireAdmin, requireP
 router.post('/admin/ai-suggestions/:id/approve', authenticate, requireAdmin, requirePermission('moderate_content'), adminApproveSuggestion);
 router.post('/admin/ai-suggestions/:id/reject',  authenticate, requireAdmin, requirePermission('moderate_content'), adminRejectSuggestion);
 router.get('/admin/marketplace-stats',      authenticate, requireAdmin, requirePermission('moderate_content'), adminMarketplaceStats);
+
+// Assessment rubrics and appeals — admin only (Group 16 Slice 8d, 816/819)
+router.get('/admin/assessments/rubrics',        authenticate, requireAdmin, requirePermission('moderate_content'), listRubricsAdmin);
+router.post('/admin/assessments/rubrics',       authenticate, requireAdmin, requirePermission('moderate_content'), createRubric);
+router.put('/admin/assessments/rubrics/:id',    authenticate, requireAdmin, requirePermission('moderate_content'), updateRubric);
+router.delete('/admin/assessments/rubrics/:id', authenticate, requireAdmin, requirePermission('moderate_content'), deleteRubric);
+router.get('/admin/assessments/appeals',              authenticate, requireAdmin, requirePermission('moderate_content'), listAppeals);
+router.post('/admin/assessments/appeals/:appealId/decide', authenticate, requireAdmin, requirePermission('moderate_content'), decideAppeal);
 
 // Product link CRUD — admin only
 router.get('/admin/product-links',        authenticate, requireAdmin, requirePermission('moderate_content'), adminListProductLinks);
