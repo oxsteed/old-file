@@ -230,10 +230,13 @@ function sponsorshipShape(row, viewer) {
     && ((viewer.sponsorshipId && String(viewer.sponsorshipId) === String(row.id))
       || (viewer.userId && row.sponsor_user_id && String(viewer.userId) === String(row.sponsor_user_id)));
   const amountVisible = isBooker || isOwnSponsor;
+  // D-968 (R24): a sponsorship invited before the name was stored at
+  // invite time resolves the account name from the joined columns.
+  const joinedName = [row.sponsor_first_name, row.sponsor_last_name].filter(Boolean).join(' ').trim() || null;
   return {
     id: String(row.id),
     bookingId: String(row.booking_id),
-    sponsorName: row.sponsor_name || null,
+    sponsorName: row.sponsor_name || joinedName,
     sponsorEmail: isBooker || isOwnSponsor ? (row.sponsor_email || null) : null,
     amountCents: amountVisible ? Number(row.amount_cents) : null,
     currency: 'USD',
@@ -323,7 +326,9 @@ async function summaryFor(booking, party) {
   const totals = await recipientSvc.sponsorshipTotals(booking.id);
   const paidSponsored = await recipientSvc.paidSponsorshipCents(booking.id);
   const { rows: sponsorships } = await pool.query(
-    `SELECT * FROM booking_sponsorships WHERE booking_id = $1 ORDER BY created_at ASC`,
+    `SELECT s.*, u.first_name AS sponsor_first_name, u.last_name AS sponsor_last_name
+       FROM booking_sponsorships s LEFT JOIN users u ON u.id = s.sponsor_user_id
+      WHERE s.booking_id = $1 ORDER BY s.created_at ASC`,
     [booking.id]
   );
   const { rows: jobRows } = await pool.query(
@@ -837,6 +842,24 @@ async function resolveUserIdByEmail(email) {
     return rows[0] ? String(rows[0].id) : null;
   } catch (err) {
     logger.warn('Failed to resolve booking contact by email', { error: err.message });
+    return null;
+  }
+}
+
+// D-968 (R24): the display name for a sponsor account, used when the
+// booker invites by email without typing a name. The recipient sees
+// this name (never the email, never an amount).
+async function resolveDisplayName(userId) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT first_name, last_name FROM users WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+      [userId]
+    );
+    if (!rows[0]) return null;
+    const name = [rows[0].first_name, rows[0].last_name].filter(Boolean).join(' ').trim();
+    return name || null;
+  } catch (err) {
+    logger.warn('Failed to resolve sponsor display name', { error: err.message });
     return null;
   }
 }
@@ -1568,7 +1591,11 @@ exports.createSponsorship = async (req, res) => {
     if (sponsorUserId && sponsorUserId === String(booking.customer_id)) {
       return sendValidationError(res, { sponsorUserId: 'The sponsor must be someone other than the booker' });
     }
-    const sponsorName = cleanText(req.body?.sponsorName || req.body?.name, 200);
+    const sponsorName = cleanText(req.body?.sponsorName || req.body?.name, 200)
+      // D-968 (R24): an email that resolves to an account stores that
+      // account's display name, so the recipient sees who pays even
+      // when the booker invited by email alone. A booker-typed name wins.
+      || (sponsorUserId ? await resolveDisplayName(sponsorUserId) : null);
     if (!sponsorUserId && !email && !sponsorName) {
       return sendValidationError(res, { sponsorEmail: 'Invite the sponsor by email or name' });
     }
@@ -1667,7 +1694,9 @@ exports.listSponsorships = async (req, res) => {
     const loaded = await loadAccountBooking(req, res, ['booker', 'sponsor']);
     if (!loaded) return;
     const { rows } = await pool.query(
-      `SELECT * FROM booking_sponsorships WHERE booking_id = $1 ORDER BY created_at ASC`,
+      `SELECT s.*, u.first_name AS sponsor_first_name, u.last_name AS sponsor_last_name
+         FROM booking_sponsorships s LEFT JOIN users u ON u.id = s.sponsor_user_id
+        WHERE s.booking_id = $1 ORDER BY s.created_at ASC`,
       [loaded.booking.id]
     );
     const refreshed = [];

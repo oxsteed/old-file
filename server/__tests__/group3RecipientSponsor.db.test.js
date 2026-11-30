@@ -740,6 +740,23 @@ describe('Group 3 recipient and sponsor', () => {
     expect(JSON.stringify(summary.payload.data.payment)).not.toContain('5000');
     expect(summary.payload.data.authority.recipient).toContain('Accept or decline the visit');
     expect(summary.payload.data.labels.recipient).toBe('Mom');
+    // R24 (D-968): the recipient sees the sponsor's name — resolved
+    // from the sponsor's account at invite time, since the booker
+    // invited by email alone — with no amount.
+    expect(summary.payload.data.payment.sponsors).toHaveLength(1);
+    expect(summary.payload.data.payment.sponsors[0]).toMatchObject({
+      sponsorName: 'Sue Sponsor', status: 'paid', amountCents: null,
+    });
+    expect(summary.payload.data.payment.sponsors[0].sponsorEmail).toBeNull();
+    // R24: the token recipient surface (the no-account status page)
+    // gets the same names from the same summary.
+    const tokenSummary = mockRes();
+    await recipientController.getTokenParticipantSummary({ params: { token: booking.statusToken } }, tokenSummary);
+    expect(tokenSummary.statusCode).toBe(200);
+    expect(tokenSummary.payload.data.payment.sponsors).toHaveLength(1);
+    expect(tokenSummary.payload.data.payment.sponsors[0]).toMatchObject({
+      sponsorName: 'Sue Sponsor', status: 'paid', amountCents: null,
+    });
     const sponsorSummary = mockRes();
     await recipientController.getParticipantSummary({ params: { bookingId: booking.id }, user: { id: sponsor } }, sponsorSummary);
     expect(sponsorSummary.payload.data.payment.sponsors[0].amountCents).toBe(5000);
