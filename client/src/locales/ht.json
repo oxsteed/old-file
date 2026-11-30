@@ -8505,6 +8505,18 @@
     "emailVerified": "Imèl verifye",
     "identityVerified": "Idantite verifye",
     "backgroundCheckPassed": "Verifikasyon antesedan pase",
+    "inPersonVerification": "Verifikasyon an pèsòn",
+    "inPersonVerificationHint": "Tcheke yon kaz sèlman lè ou verifye moun sa a an pèsòn. Verifikasyon an anrejistre ak non ou, lè a, ak pyès idantite ou te wè a.",
+    "idDocumentTypeRequired": "Pyès idantite yo te montre *",
+    "idDocumentTypeSelect": "Chwazi kalite pyès idantite a",
+    "idDocumentTypes": {
+      "passport": "Paspò",
+      "driversLicense": "Lisans kondwi",
+      "nationalId": "Kat idantite nasyonal",
+      "other": "Lòt"
+    },
+    "verificationNote": "Nòt",
+    "verificationNotePlaceholder": "Sa ou te verifye (si ou vle)",
     "internalNotes": "Nòt entèn",
     "notesPlaceholder": "Opsyonèl. Se administratè yo sèlman ki wè li.",
     "creating": "Ap kreye…",
@@ -25637,7 +25649,14 @@
       "linkLabelTaken": "Gen yon lyen ak etikèt sa a deja pou pwogram sa a.",
       "reverseAttribution": "Li pa t posib pou anile atribisyon an.",
       "requestCorrection": "Li pa t posib pou voye demann koreksyon an.",
-      "correctionOpen": "Gen yon demann koreksyon ki deja louvri pou atribisyon sa a."
+      "correctionOpen": "Gen yon demann koreksyon ki deja louvri pou atribisyon sa a.",
+      "loadOverview": "Pa t ka chaje apèsi ou a. Total ou yo ka pa ajou.",
+      "loadLinks": "Pa t ka chaje lyen referans ou yo.",
+      "loadAttribution": "Pa t ka chaje pèfòmans referans yo.",
+      "loadStatements": "Pa t ka chaje relve ou yo.",
+      "loadStatementDetail": "Pa t ka chaje relve sa a.",
+      "loadSupplierOrders": "Pa t ka chaje kòmand founisè yo.",
+      "loadSupplierOrderDetail": "Pa t ka chaje kòmand sa a."
     },
     "toasts": {
       "programCreated": "Pwogram afilye kreye",
@@ -25724,6 +25743,8 @@
       "archiveButton": "Achive",
       "restoreButton": "Retabli",
       "archivedTitle": "Lyen achive ({count})",
+      "retiredTitle": "Lyen yo retire ({count})",
+      "retiredBadge": "Retire",
       "legacyLinkLabel": "Lyen mache a",
       "previewAttributesYes": "Lyen sa a ba ou referans yo.",
       "previewAttributesNo": "Lyen sa a pa bay referans pou kounye a.",
@@ -26198,9 +26219,11 @@
       "title": "Istwa peman",
       "emptyState": "Poko gen peman ankò. Jwenn komisyon epi mande premye peman ou.",
       "requestTitle": "Mande peye",
-      "description": "Sa ap kalkile tout komisyon anreta pou mwa aktyèl la pou pwogram ou chwazi a epi mete yo an liy pou peman.",
+      "description": "Sa ap kalkile komisyon ki poko peye yo pou peryòd ou chwazi a pou pwogram ou chwazi a epi mete yo nan fil pou peman.",
       "selectedProgram": "Pwogram ki chwazi",
       "pendingLabel": "An reta",
+      "periodMonth": "Mwa peryòd la",
+      "claimAll": "Reklame tout komisyon ki poko peye yo",
       "note": "Peman yo pase atravè Stripe. Asire fason peman ou an byen mete nan Anviwònman.",
       "calculating": "Ap kalkile…",
       "table": {
@@ -26218,14 +26241,21 @@
         "amazonAffiliate": "Afilye Amazon",
         "oxsteedReferral": "Referans OxSteed",
         "marketplaceProducts": "Pwodwi mache a",
-        "custom": "Pèsonalize"
+        "custom": "Pèsonalize",
+        "homeDepot": "Home Depot"
       },
       "affiliateIdLabel": "ID Afilye (opsyonèl)",
       "affiliateIdPlaceholder": "pa egzanp: etikèt Amazon Associates ou",
       "commissionRateLabel": "To komisyon (%)",
       "commissionRatePlaceholder": "pa egzanp: 5.0",
+"configuredRate": "To komisyon: {rate}% (OxSteed te fikse l)",
+"rateNotConfigured": "Pa gen okenn to komisyon ki fikse pou kalite pwogram sa a ankò. Mande yon administratè pou l fikse youn anvan ou enskri.",
       "creating": "K ap kreye…",
       "submit": "Kreye pwogram"
+    },
+    "earningsUnavailable": {
+      "title": "Pwogram sa a pa ka touche komisyon",
+      "body": "Kalite pwogram sa a pa peye atravè pakè komisyon an ankò. Releve ou yo rete disponib, men yo pap kreye nouvo komisyon pou li."
     },
     "enrollment": {
       "termsTitle": "Kondisyon pwogram nan",
@@ -37960,6 +37990,7 @@
     "currencyQuotes": "To chanjman lajan",
     "payments": "Peman",
     "affiliatePayouts": "Peman afilye",
+    "affiliateQueues": "Ke afilye yo",
     "paymentDisputes": "Diskisyon peman",
     "chargebacks": "Chargebacks",
     "adminSubscriptions": "Abònman",
@@ -44295,6 +44326,48 @@
       "completed": "Fini",
       "failed": "Echwe",
       "reversed": "Ranvèse"
+    }
+  },
+  "affiliateQueues": {
+    "title": "Ke afilye yo",
+    "subtitle": "Demann koreksyon, diskisyon releve, ak eskalasyon founisè nan yon sèl kote. Desizyon yo avèti moun ki te mande a.",
+    "empty": "Anyen isit la.",
+    "loadFailed": "Pa t kapab chaje ke a.",
+    "actionFailed": "Aksyon an echwe.",
+    "decidedNotice": "Desizyon an anrejistre epi moun ki te mande l la avèti.",
+    "resolvedNotice": "Rezoud epi moun ki te leve l la avèti.",
+    "notePlaceholder": "Nòt desizyon (opsyonèl, maksimòm 500 karaktè)",
+    "approve": "Apwouve",
+    "decline": "Refize",
+    "resolve": "Rezoud",
+    "confirmTitle": "Konfime desizyon an",
+    "confirmBody": "Anrejistre desizyon sa a?",
+    "tab": {
+      "corrections": "Koreksyon",
+      "disputes": "Diskisyon",
+      "escalations": "Eskalasyon"
+    },
+    "filter": {
+      "all": "Tout"
+    },
+    "status": {
+      "pending": "An atant",
+      "open": "Louvri",
+      "approved": "Apwouve",
+      "declined": "Refize",
+      "resolved": "Rezoud"
+    },
+    "field": {
+      "referred": "Moun yo te refere a",
+      "action": "Aksyon",
+      "reason": "Rezon",
+      "payout": "Peman",
+      "order": "Kòmand",
+      "raisedBy": "Moun ki te leve l"
+    },
+    "action": {
+      "reverse": "Anile",
+      "reassign": "Reasiyen"
     }
   },
   "adminMoneyDisputes": {

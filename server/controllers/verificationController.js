@@ -458,9 +458,18 @@ exports.getIdentityStatus = async (req, res, next) => {
 
 // === BADGE SYSTEM ===
 
+function isUuid(v) {
+  return typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+}
+
 exports.getUserBadges = async (req, res, next) => {
   try {
-    const userId = req.params.userId || req.user.id;
+    const userId = req.params.userId || req.user?.id;
+    // Sentry OXSTEED-BACKEND-3A: /badges/:userId is unauthenticated and the
+    // param reached the uuid-typed query unvalidated, so /badges/undefined
+    // (a client interpolating an undefined id) threw Postgres 22P02 and
+    // 500'd. Reject anything that is not a UUID before the query runs.
+    if (!isUuid(userId)) return res.status(400).json({ error: 'Invalid user id.' });
     const { rows } = await db.query(
       `SELECT type, label, earned_at, expires_at FROM badges
        WHERE user_id = $1 AND active = TRUE AND (expires_at IS NULL OR expires_at > NOW())`,

@@ -33,6 +33,7 @@ test('cancels an orphaned marketplace intent and order when transaction recordin
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [] }) // reusable pending order
       .mockResolvedValueOnce({ rows: [{ id: 77, cart_id: 'cart-1', status: 'pending' }] }) // order
+      .mockResolvedValueOnce({ rows: [] }) // buyer programs lookup (G15-A5 snapshot)
       .mockResolvedValueOnce({ rows: [] }) // order item
       .mockRejectedValueOnce(new Error('transaction insert unavailable'))
       .mockResolvedValueOnce({ rows: [] }); // cancel local order
@@ -70,6 +71,7 @@ test('fails closed and cancels the order when Stripe omits the client secret', a
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [] }) // reusable pending order
       .mockResolvedValueOnce({ rows: [{ id: 78, cart_id: 'cart-1', status: 'pending' }] }) // order
+      .mockResolvedValueOnce({ rows: [] }) // buyer programs lookup (G15-A5 snapshot)
       .mockResolvedValueOnce({ rows: [] }) // order item
       .mockResolvedValueOnce({ rows: [] }); // cancel local order
     stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-market-missing-secret', client_secret: null });
@@ -125,4 +127,66 @@ test('rejects a reusable marketplace payment row without a client secret', async
     if (previousCancel) stripeMock.paymentIntents.cancel = previousCancel;
     else delete stripeMock.paymentIntents.cancel;
   }
+});
+
+test('snapshots the buyer affiliate program onto the order line at checkout', async () => {
+  // G15-A5 (D-900): a Home Depot product in the buyer's cart resolves
+  // to the buyer's active home_depot program in the order transaction,
+  // and the order-item insert carries (helper, program) as the anchor.
+  mockQuery
+    .mockResolvedValueOnce({ rows: [{ id: 'cart-1' }] }) // cart
+    .mockResolvedValueOnce({ rows: [{
+      product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
+      is_active: true, is_available: true, source: 'homedepot',
+      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
+    }] }) // items
+    .mockResolvedValueOnce({ rows: [] }) // advisory lock
+    .mockResolvedValueOnce({ rows: [] }) // reusable pending order
+    .mockResolvedValueOnce({ rows: [{ id: 80, cart_id: 'cart-1', status: 'pending' }] }) // order
+    .mockResolvedValueOnce({ rows: [{ id: 55, program_type: 'home_depot' }] }) // buyer programs
+    .mockResolvedValueOnce({ rows: [] }) // order item
+    .mockResolvedValueOnce({ rows: [] }); // transaction record
+  stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-snap-1', client_secret: 'secret', status: 'requires_payment_method' });
+
+  const response = res();
+  await controller.createPaymentIntent({
+    user: { id: 'customer-1' },
+    body: { cartId: 'cart-1', email: 'customer@example.com' },
+  }, response);
+
+  expect(response.statusCode).toBe(200);
+  const itemInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO marketplace_order_items/.test(sql));
+  expect(itemInsert).toBeTruthy();
+  expect(itemInsert[1]).toEqual([80, 'product-1', 1, 2500, 2500, 'customer-1', 55]);
+});
+
+test('snapshots NULL when the buyer holds no program of the derived type', async () => {
+  // G15-A5 (D-900): same Home Depot line, but the buyer has no active
+  // program at all — the line snapshots NULL on both columns instead
+  // of borrowing another program or failing the checkout.
+  mockQuery
+    .mockResolvedValueOnce({ rows: [{ id: 'cart-1' }] }) // cart
+    .mockResolvedValueOnce({ rows: [{
+      product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
+      is_active: true, is_available: true, source: 'homedepot',
+      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
+    }] }) // items
+    .mockResolvedValueOnce({ rows: [] }) // advisory lock
+    .mockResolvedValueOnce({ rows: [] }) // reusable pending order
+    .mockResolvedValueOnce({ rows: [{ id: 81, cart_id: 'cart-1', status: 'pending' }] }) // order
+    .mockResolvedValueOnce({ rows: [] }) // buyer programs: none
+    .mockResolvedValueOnce({ rows: [] }) // order item
+    .mockResolvedValueOnce({ rows: [] }); // transaction record
+  stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-snap-2', client_secret: 'secret', status: 'requires_payment_method' });
+
+  const response = res();
+  await controller.createPaymentIntent({
+    user: { id: 'customer-1' },
+    body: { cartId: 'cart-1', email: 'customer@example.com' },
+  }, response);
+
+  expect(response.statusCode).toBe(200);
+  const itemInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO marketplace_order_items/.test(sql));
+  expect(itemInsert).toBeTruthy();
+  expect(itemInsert[1]).toEqual([81, 'product-1', 1, 2500, 2500, null, null]);
 });

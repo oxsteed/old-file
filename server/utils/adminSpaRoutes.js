@@ -157,6 +157,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/super/restaurant-payouts',
   '/admin/super/restaurant-pay-runs',
   '/admin/super/affiliate-payouts',
+  '/admin/super/affiliate-queues',
   '/admin/super/payment-disputes',
   '/admin/super/chargebacks',
   '/admin/super/subscriptions',

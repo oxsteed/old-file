@@ -35,6 +35,7 @@ const {
   listCorrectionRequests,
   listAdminCorrectionRequests,
   decideCorrectionRequest,
+  withdrawCorrectionRequest,
 } = require('../controllers/affiliatePayoutsController');
 const {
   convertReferralAttributions,
@@ -151,6 +152,12 @@ dbDescribe('referral correction requests and reversal against the real database'
   }
 
   beforeAll(async () => {
+    // G15-A1 (D-898): enrollment needs an admin-configured rate;
+    // seed the payable types' rates before any makeProgram runs.
+    await pool.query(
+      `INSERT INTO affiliate_program_rate_configs (program_type, commission_rate) VALUES ('custom', 5), ('home_depot', 7.5)
+       ON CONFLICT (program_type) DO UPDATE SET commission_rate = EXCLUDED.commission_rate`
+    );
     owner = await makeUser();
     stranger = await makeUser();
     admin = await makeUser('admin');
@@ -398,6 +405,19 @@ dbDescribe('referral correction requests and reversal against the real database'
     expect(decided.body.data.status).toBe('approved');
     expect(decided.body.data.decidedBy).toBe(admin.id);
     expect(decided.body.data.decidedAt).not.toBeNull();
+    // G15-A7 (D-904): the requester hears the decision with a stored,
+    // titled notice (the type proves it sends through the real path).
+    const { rows: [note] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'affiliate_correction_request_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [owner.id]
+    );
+    expect(note).toBeTruthy();
+    expect(note.title).toBeTruthy();
+    expect(note.body).toMatch(/approved/);
+    expect(note.data.decision).toBe('approved');
+    expect(note.data.params.decision).toBe('approved');
     const row = await attributionRow(attributionId);
     expect(row.status).toBe('reversed');
     expect(row.reversal_reason).toContain(`Correction #${requestId}`);
@@ -529,5 +549,87 @@ dbDescribe('referral correction requests and reversal against the real database'
     expect(res.body.data.some((row) => row.status === 'approved')).toBe(true);
     expect(res.body.data.some((row) => row.status === 'declined')).toBe(true);
     expect(res.body.data.some((row) => row.status === 'pending')).toBe(true);
+  });
+
+  // G15-A11 (D-912): the owner withdraws their own pending correction
+  // request. The row lands in the terminal 'withdrawn' status with the
+  // owner as decider, a second withdraw is 409, and the admin decide
+  // guard can never decide it afterwards — the attribution stays put.
+  test('G15-A11 (D-912): owner withdraws a pending correction request; a second withdraw is 409 and the admin can no longer decide it', async () => {
+    const referred = await makeUser();
+    const attributionId = await makeAttribution(referred.id, linkA.id);
+    const created = makeRes();
+    await createCorrectionRequest(
+      {
+        user: { id: owner.id },
+        params: { programId: program.id, attributionId },
+        body: { requestedAction: 'reverse', reason: 'Filed in error, please ignore' },
+      },
+      created
+    );
+    expect(created.statusCode).toBe(201);
+    const requestId = created.body.data.id;
+    const withdrawn = makeRes();
+    await withdrawCorrectionRequest(
+      { user: { id: owner.id }, params: { programId: program.id, requestId } },
+      withdrawn
+    );
+    expect(withdrawn.statusCode).toBe(200);
+    expect(withdrawn.body.success).toBe(true);
+    expect(withdrawn.body.data.status).toBe('withdrawn');
+    expect(withdrawn.body.data.decidedBy).toBe(owner.id);
+    expect(withdrawn.body.data.decidedAt).not.toBeNull();
+    const { rows: [row] } = await pool.query(
+      'SELECT status, decided_by, decided_at FROM affiliate_referral_correction_requests WHERE id = $1',
+      [requestId]
+    );
+    expect(row.status).toBe('withdrawn');
+    expect(row.decided_by).toBe(owner.id);
+    expect(row.decided_at).not.toBeNull();
+    // The attribution is untouched by the withdrawal.
+    expect((await attributionRow(attributionId)).status).toBe('pending');
+    const again = makeRes();
+    await withdrawCorrectionRequest(
+      { user: { id: owner.id }, params: { programId: program.id, requestId } },
+      again
+    );
+    expect(again.statusCode).toBe(409);
+    const decided = makeRes();
+    await decideCorrectionRequest(
+      { user: { id: admin.id }, params: { requestId }, body: { decision: 'approved', note: 'Too late' } },
+      decided
+    );
+    expect(decided.statusCode).toBe(409);
+    expect((await attributionRow(attributionId)).status).toBe('pending');
+  });
+
+  // G15-A11 (D-912): a stranger's withdraw is the same 404 as a
+  // missing request, never a peek at another owner's row, and the
+  // request stays pending.
+  test('G15-A11 (D-912): withdrawing another owner\'s correction request is 404 and leaves it pending', async () => {
+    const referred = await makeUser();
+    const attributionId = await makeAttribution(referred.id, linkA.id);
+    const created = makeRes();
+    await createCorrectionRequest(
+      {
+        user: { id: owner.id },
+        params: { programId: program.id, attributionId },
+        body: { requestedAction: 'reverse', reason: 'Filed in error, please ignore' },
+      },
+      created
+    );
+    expect(created.statusCode).toBe(201);
+    const requestId = created.body.data.id;
+    const strangerRes = makeRes();
+    await withdrawCorrectionRequest(
+      { user: { id: stranger.id }, params: { programId: program.id, requestId } },
+      strangerRes
+    );
+    expect(strangerRes.statusCode).toBe(404);
+    const { rows: [row] } = await pool.query(
+      'SELECT status FROM affiliate_referral_correction_requests WHERE id = $1',
+      [requestId]
+    );
+    expect(row.status).toBe('pending');
   });
 });

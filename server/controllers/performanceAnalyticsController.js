@@ -38,14 +38,14 @@ async function getAgentLeaderboard(req, res) {
     const reportDays = boundedDays(days);
     const employerId = await supportEmployerService.ensureBusinessEmployer(businessId);
 
-    let orderClause = 'adp.avg_csat_score DESC';
-    if (orderBy === 'response_time') orderClause = 'adp.avg_first_response_seconds ASC';
-    if (orderBy === 'resolution_time') orderClause = 'adp.avg_resolution_seconds ASC';
-    if (orderBy === 'volume') orderClause = 'adp.conversations_handled DESC';
+    let orderClause = 'avg_csat DESC';
+    if (orderBy === 'response_time') orderClause = 'avg_first_response_minutes ASC';
+    if (orderBy === 'resolution_time') orderClause = 'avg_resolution_hours ASC';
+    if (orderBy === 'volume') orderClause = 'total_conversations DESC';
 
     const result = await query(
       `SELECT
-        sa.id, sa.user_id, u.name, u.avatar_url,
+        sa.id, sa.user_id, u.name, u.profile_photo_url AS avatar_url,
         SUM(adp.conversations_handled) as total_conversations,
         SUM(adp.conversations_resolved) as total_resolved,
         ROUND(AVG(adp.avg_csat_score), 2) as avg_csat,
@@ -57,7 +57,7 @@ async function getAgentLeaderboard(req, res) {
       LEFT JOIN agent_daily_performance adp ON sa.id = adp.agent_id
       WHERE sa.employer_id = $1
       AND adp.performance_date > CURRENT_DATE - INTERVAL '1 day' * $2
-      GROUP BY sa.id, sa.user_id, u.name, u.avatar_url
+      GROUP BY sa.id, sa.user_id, u.name, u.profile_photo_url
       ORDER BY ${orderClause}`,
       [employerId, reportDays]
     );

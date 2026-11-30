@@ -19,6 +19,7 @@
  */
 
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 const REFERRAL_LINK_CODE_LENGTH = 12;
 const REFERRAL_LINK_CODE_ALPHABET =
@@ -126,7 +127,12 @@ async function recordReferralAttribution(pool, { linkCode, referrerId, referredU
       [link.id, link.affiliate_program_id, referrerId, referredUserId]
     );
     return rows[0] || null;
-  } catch {
+  } catch (err) {
+    // G15-A12 (D-913): the attribution must never fail signup, but a
+    // silent swallow leaves a broken attribution path invisible — a
+    // week of lost attributions with no trace. Log the failure with
+    // the link code and both ids, and still return null.
+    logger.warn('Failed to record referral attribution', { linkCode, referrerId, referredUserId, error: err.message });
     return null;
   }
 }
@@ -218,7 +224,7 @@ function serializeReferralAttribution(row) {
 // the referred helper's first name and first-commission cents. Filtered
 // by status and/or link; pending rows carry their age and never read as
 // paid or payable.
-async function listReferralAttributions(pool, { programId, linkId, status } = {}) {
+async function listReferralAttributions(pool, { programId, linkId, status, limit = 50, offset = 0 } = {}) {
   const params = [programId];
   let query = `
     SELECT a.*,
@@ -236,7 +242,13 @@ async function listReferralAttributions(pool, { programId, linkId, status } = {}
     params.push(status);
     query += ` AND a.status = $${params.length}`;
   }
-  query += ' ORDER BY a.created_at DESC';
+  // G15-A15 (D-916): the owner attributions list paginates like the
+  // other owner lists (default 50, max 200) instead of returning the
+  // whole history. Callers that omit the page take the default.
+  const pageLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+  const pageOffset = Math.max(parseInt(offset, 10) || 0, 0);
+  query += ` ORDER BY a.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+  params.push(pageLimit, pageOffset);
   const { rows } = await pool.query(query, params);
   return rows.map((row) => serializeReferralAttribution(row));
 }

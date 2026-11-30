@@ -45,6 +45,7 @@ const Payouts = lazyWithRetry(() => import('./pages/super/Payouts'));
 const RestaurantPayouts = lazyWithRetry(() => import('./pages/super/RestaurantPayouts'));
 const RestaurantPayRuns = lazyWithRetry(() => import('./pages/super/RestaurantPayRuns'));
 const AffiliatePayouts = lazyWithRetry(() => import('./pages/super/AffiliatePayouts'));
+const AffiliateQueues = lazyWithRetry(() => import('./pages/super/AffiliateQueues'));
 const PaymentDisputes = lazyWithRetry(() => import('./pages/super/PaymentDisputes'));
 const Chargebacks = lazyWithRetry(() => import('./pages/super/Chargebacks'));
 const SubscriptionsAdminPage = lazyWithRetry(() => import('./pages/super/SubscriptionsAdminPage'));
@@ -482,6 +483,9 @@ export default function AdminApp() {
           } />
           <Route path={adminRoute('affiliatePayouts').relative} element={
             <GrantGuard grant={adminRoute('affiliatePayouts').grant}><AffiliatePayouts /></GrantGuard>
+          } />
+          <Route path={adminRoute('affiliateQueues').relative} element={
+            <GrantGuard grant={adminRoute('affiliateQueues').grant}><AffiliateQueues /></GrantGuard>
           } />
           <Route path={adminRoute('paymentDisputes').relative} element={
             <GrantGuard grant={adminRoute('paymentDisputes').grant}><PaymentDisputes /></GrantGuard>

@@ -50,6 +50,7 @@ const {
   deliverSupplierReturnReplacement,
 } = require('../controllers/affiliatePayoutsController');
 const { decideReturnRequest } = require('../controllers/adminOrdersController');
+const { sweepSupplierReturnStaleApprovalNotices } = require('../jobs/supplierReturnStaleApprovalNotices');
 const {
   reserveRefund,
   settleRefund,
@@ -125,7 +126,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       customerId: customer.id, cartId: cart.id, status: 'processing', totalCents: lineQty * 1000,
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
-    const line = await addItem(o.id, lineProductId, lineQty, 1000, fulfilledQty);
+    const line = await addItem(o.id, lineProductId, lineQty, 1000, fulfilledQty, { helperId: owner.id, programId: program.id });
     await decideOrder(o.id, program.id, owner.id, 'accepted', null);
     await pool.query(
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
@@ -138,6 +139,26 @@ dbDescribe('supplier-handled returns against the real database', () => {
       get: () => undefined,
     });
     expect(confirmed.statusCode).toBe(200);
+    return { orderId: o.id, lineId: line.id };
+  }
+
+  // Same build as makeCompletedOrder but stops at 'processing': the
+  // fulfilled line already exists there, so a return can open, and
+  // processing -> cancelled is a legal transition (migration 603).
+  async function makeProcessingOrder({ lineProductId, lineQty, fulfilledQty }) {
+    const now = new Date();
+    const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+    const cart = await makeCart(owner.id);
+    const o = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'processing', totalCents: lineQty * 1000,
+      createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
+    });
+    const line = await addItem(o.id, lineProductId, lineQty, 1000, fulfilledQty, { helperId: owner.id, programId: program.id });
+    await decideOrder(o.id, program.id, owner.id, 'accepted', null);
+    await pool.query(
+      `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
+      [`RET-TRACK-${o.id}`, o.id]
+    );
     return { orderId: o.id, lineId: line.id };
   }
 
@@ -222,11 +243,14 @@ dbDescribe('supplier-handled returns against the real database', () => {
     return o;
   }
 
-  async function addItem(orderId, productId, quantity, unitPriceCents, fulfilledQuantity = 0) {
+  // G15-A5 (D-900): lines carry the checkout snapshot (helper,
+  // program); a line with no matching program snapshots NULL.
+  async function addItem(orderId, productId, quantity, unitPriceCents, fulfilledQuantity = 0, snapshot = null) {
     const { rows: [line] } = await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents, fulfilledQuantity]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents, fulfilledQuantity,
+       snapshot ? snapshot.helperId : null, snapshot ? snapshot.programId : null]
     );
     return line;
   }
@@ -274,8 +298,8 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     returnOrderId = o.id;
-    returnLineAId = (await addItem(returnOrderId, depotProductId, 3, 1000, 3)).id;
-    returnLineBId = (await addItem(returnOrderId, depotProductId, 2, 1000, 1)).id;
+    returnLineAId = (await addItem(returnOrderId, depotProductId, 3, 1000, 3, { helperId: owner.id, programId: program.id })).id;
+    returnLineBId = (await addItem(returnOrderId, depotProductId, 2, 1000, 1, { helperId: owner.id, programId: program.id })).id;
     await decideOrder(returnOrderId, program.id, owner.id, 'accepted', null);
     await pool.query(
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
@@ -296,7 +320,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     plainOrderId = op.id;
-    await addItem(plainOrderId, depotProductId, 2, 1000, 2);
+    await addItem(plainOrderId, depotProductId, 2, 1000, 2, { helperId: owner.id, programId: program.id });
     await decideOrder(plainOrderId, program.id, owner.id, 'accepted', null);
     await callWithNext(confirmDelivery, {
       user: { id: customer.id },
@@ -312,7 +336,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: now,
     });
     paidOrderId = opaid.id;
-    paidLineId = (await addItem(paidOrderId, depotProductId, 1, 1000, 0)).id;
+    paidLineId = (await addItem(paidOrderId, depotProductId, 1, 1000, 0, { helperId: owner.id, programId: program.id })).id;
     await decideOrder(paidOrderId, program.id, owner.id, 'accepted', null);
 
     // CP2 (787): review fixtures. Two depot orders with one requested
@@ -341,7 +365,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     reviewOtherOrderId = otherO.id;
-    const otherLine = await addItem(reviewOtherOrderId, customProductId, 1, 1000, 1);
+    const otherLine = await addItem(reviewOtherOrderId, customProductId, 1, 1000, 1, { helperId: otherOwner.id, programId: otherProgram.id });
     await decideOrder(reviewOtherOrderId, otherProgram.id, otherOwner.id, 'accepted', null);
     await callWithNext(confirmDelivery, {
       user: { id: customer.id },
@@ -686,6 +710,15 @@ dbDescribe('supplier-handled returns against the real database', () => {
     );
     expect(events.map((e) => e.event)).toEqual(['requested', 'approved']);
     expect(events[1].actor_id).toBe(owner.id);
+    // G15-B3 (D-906): D-870 flipped — the approval notifies the buyer
+    // too, naming the approved outcome and the next step (ship it back).
+    const approvalNotice = await latestReturnNotice(reviewReturnId);
+    expect(approvalNotice).toBeTruthy();
+    expect(approvalNotice.user_id).toBe(customer.id);
+    expect(approvalNotice.title).toBe('Your return was resolved');
+    expect(approvalNotice.body).toContain(`order #${reviewOrderId}`);
+    expect(approvalNotice.body).toContain('approved. Ship the item back');
+    expect(approvalNotice.data.params.outcome).toBe('approved');
     const again = await call(approveSupplierReturn, {
       user: { id: owner.id },
       params: { programId: String(program.id), returnId: String(reviewReturnId) },
@@ -756,6 +789,12 @@ dbDescribe('supplier-handled returns against the real database', () => {
     );
     expect(events.map((e) => e.event)).toEqual(['requested', 'approved']);
     expect(events[1].actor_id).toBe(admin.id);
+    // G15-B3 (D-906): the admin approval notifies the buyer too.
+    const adminApprovalNotice = await latestReturnNotice(adminReturnId);
+    expect(adminApprovalNotice).toBeTruthy();
+    expect(adminApprovalNotice.user_id).toBe(customer.id);
+    expect(adminApprovalNotice.body).toContain('approved. Ship the item back');
+    expect(adminApprovalNotice.data.params.outcome).toBe('approved');
     // The supplier can no longer decide it: first decision wins.
     const supplierAgain = await call(declineSupplierReturn, {
       user: { id: owner.id },
@@ -994,6 +1033,22 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(shipped.body.data.status).toBe('return_shipped');
     expect(shipped.body.data.return_tracking_number).toBe('RET-BACK-9');
     expect(shipped.body.data.tracking_state).toBe('shipped_back');
+    // G15-B3 (D-906): the ship-back notifies the supplier (the program
+    // owner, resolved from the return lines' snapshot program) with the
+    // tracking number in the data and the affiliate dashboard as the
+    // action.
+    const { rows: shipNotices } = await pool.query(
+      `SELECT user_id, type, title, body, data, action_url FROM notifications
+        WHERE type = 'supplier_return_shipped_back'
+          AND data::jsonb ->> 'return_id' = $1`,
+      [String(returnId)]
+    );
+    expect(shipNotices).toHaveLength(1);
+    expect(shipNotices[0].user_id).toBe(owner.id);
+    expect(shipNotices[0].title).toBe('Buyer shipped the return back');
+    expect(shipNotices[0].body).toContain(`order #${reviewOrder2Id}`);
+    expect(shipNotices[0].data.tracking_number).toBe('RET-BACK-9');
+    expect(shipNotices[0].action_url).toBe('/affiliate');
     // A second ship-back is 409 and the stored number is unchanged.
     expect((await shipReq(customer.id, 'RET-OTHER')).statusCode).toBe(409);
     const { rows: [stored] } = await pool.query(
@@ -1010,6 +1065,13 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(received.statusCode).toBe(200);
     expect(received.body.data.status).toBe('received');
     expect(received.body.data.tracking_state).toBe('received');
+    // G15-B3 (D-906): the receipt notifies the buyer through the
+    // resolution notice with the received outcome.
+    const receiptNotice = await latestReturnNotice(returnId);
+    expect(receiptNotice).toBeTruthy();
+    expect(receiptNotice.user_id).toBe(customer.id);
+    expect(receiptNotice.body).toContain('received. The supplier has your item');
+    expect(receiptNotice.data.params.outcome).toBe('received');
     const reRecv = await call(receiveSupplierReturn, {
       user: { id: owner.id },
       params: { programId: String(program.id), returnId: String(returnId) },
@@ -1108,14 +1170,20 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(notice.action_url).toBe(`/marketplace/orders/${overOrderId}`);
   });
 
-  test('approval alone sends no resolution notice', async () => {
+  test('approval alone sends the resolution notice with the approved outcome', async () => {
+    // G15-B3 (D-906): D-870 flipped — an approval notifies the buyer
+    // now, so the buyer learns they can ship the item back.
     const approved = await call(approveSupplierReturn, {
       user: { id: owner.id },
       params: { programId: String(program.id), returnId: String(refundReturnId) },
       body: {},
     });
     expect(approved.statusCode).toBe(200);
-    expect(await latestReturnNotice(refundReturnId)).toBeNull();
+    const notice = await latestReturnNotice(refundReturnId);
+    expect(notice).toBeTruthy();
+    expect(notice.user_id).toBe(customer.id);
+    expect(notice.body).toContain('approved. Ship the item back');
+    expect(notice.data.params.outcome).toBe('approved');
   });
 
   test('a full refund settles the return to refunded and notifies once; a replay notifies nobody', async () => {
@@ -1155,10 +1223,14 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(replay.replay).toBe(true);
     expect(replay.returnRefunded).toBeUndefined();
     await notifyReturnRefundResolved(replay);
+    // G15-B3 (D-906): the approval above already sent one resolution
+    // notice, so the replay check counts only the refunded-outcome
+    // notices — one from the settlement, none from the replay.
     const { rows: [count] } = await pool.query(
       `SELECT COUNT(*)::int AS n FROM notifications
         WHERE type = 'supplier_return_resolved'
-          AND data::jsonb ->> 'return_id' = $1`,
+          AND data::jsonb ->> 'return_id' = $1
+          AND data::jsonb -> 'params' ->> 'outcome' = 'refunded'`,
       [String(refundReturnId)]
     );
     expect(count.n).toBe(1);
@@ -1187,6 +1259,96 @@ dbDescribe('supplier-handled returns against the real database', () => {
     );
     expect(ret.status).toBe('approved');
     await notifyReturnRefundResolved(result);
-    expect(await latestReturnNotice(partialReturnId)).toBeNull();
+    // G15-B3 (D-906): the approval above sent the approved notice; the
+    // partial refund adds no refund notice, so the latest is still the
+    // approval.
+    const notice = await latestReturnNotice(partialReturnId);
+    expect(notice).toBeTruthy();
+    expect(notice.data.params.outcome).toBe('approved');
+  });
+
+  // ── G15-B3 (D-906): stale-approved-return nudge ───────────────────
+  test('the stale-approval sweep nudges a week-old approved return once and leaves fresh, declined, and received returns alone', async () => {
+    // adminReturnId was approved by the admin-decide test above and never
+    // shipped: age its approval past the 7-day threshold.
+    await pool.query(
+      `UPDATE order_return_requests
+          SET updated_at = NOW() - INTERVAL '8 days'
+        WHERE id = $1`,
+      [adminReturnId]
+    );
+    const first = await sweepSupplierReturnStaleApprovalNotices(pool);
+    expect(first.notified).toBeGreaterThanOrEqual(1);
+    const { rows: [stale] } = await pool.query(
+      'SELECT approved_nudge_sent_at FROM order_return_requests WHERE id = $1',
+      [adminReturnId]
+    );
+    expect(stale.approved_nudge_sent_at).toBeTruthy();
+    const { rows: nudges } = await pool.query(
+      `SELECT user_id, title, body, action_url FROM notifications
+        WHERE type = 'supplier_return_ship_reminder'
+          AND data::jsonb ->> 'return_id' = $1`,
+      [String(adminReturnId)]
+    );
+    expect(nudges).toHaveLength(1);
+    expect(nudges[0].user_id).toBe(customer.id);
+    expect(nudges[0].title).toBe('Your approved return is waiting to be shipped');
+    expect(nudges[0].body).toContain(`order #${adminOrderId}`);
+    expect(nudges[0].action_url).toBe(`/marketplace/orders/${adminOrderId}`);
+    // A re-run sends nothing more for the same return.
+    await sweepSupplierReturnStaleApprovalNotices(pool);
+    const { rows: nudgesAgain } = await pool.query(
+      `SELECT id FROM notifications
+        WHERE type = 'supplier_return_ship_reminder'
+          AND data::jsonb ->> 'return_id' = $1`,
+      [String(adminReturnId)]
+    );
+    expect(nudgesAgain).toHaveLength(1);
+    // Fresh approvals (reviewReturnId, approved in this run) and the
+    // declined return never get the nudge stamp.
+    const { rows: fresh } = await pool.query(
+      `SELECT approved_nudge_sent_at FROM order_return_requests WHERE id = ANY($1::uuid[])`,
+      [[reviewReturnId, declineReturnId]]
+    );
+    expect(fresh.map((r) => r.approved_nudge_sent_at)).toEqual([null, null]);
+  });
+
+  test('G15-B6 (D-920): list total matches the listed rows when a return sits on a cancelled order', async () => {
+    // createReturnRequest refuses a cancelled order outright, so the
+    // return is opened while the order is processing (fulfilled lines
+    // already exist there) and the order is then flipped to cancelled
+    // underneath it. processing -> cancelled is a legal transition
+    // under migration 603; completed -> cancelled is not.
+    const cancelled = await makeProcessingOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+    const cancelledRes = await openReturn({
+      orderId: cancelled.orderId, userId: customer.id, reason: 'Cancelled-order return',
+      lines: [{ itemId: cancelled.lineId, quantity: 1 }],
+    });
+    expect(cancelledRes.statusCode).toBe(201);
+    const cancelledReturnId = cancelledRes.body.data.id;
+    await pool.query(
+      `UPDATE marketplace_orders SET status = 'cancelled' WHERE id = $1`,
+      [cancelled.orderId]
+    );
+
+    const contrast = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+    const contrastRes = await openReturn({
+      orderId: contrast.orderId, userId: customer.id, reason: 'Contrast return on a completed order',
+      lines: [{ itemId: contrast.lineId, quantity: 1 }],
+    });
+    expect(contrastRes.statusCode).toBe(201);
+
+    const list = await call(listSupplierReturns, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: { limit: '200' },
+    });
+    expect(list.statusCode).toBe(200);
+    const ids = list.body.data.map((r) => String(r.id));
+    expect(ids).toContain(String(contrastRes.body.data.id));
+    expect(ids).not.toContain(String(cancelledReturnId));
+    // Before the fix the count query had no mo.status filter, so its
+    // total overstated the page by the cancelled-order return.
+    expect(list.body.pagination.total).toBe(list.body.data.length);
   });
 });

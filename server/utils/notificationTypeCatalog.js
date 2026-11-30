@@ -244,6 +244,11 @@ const NOTIFICATION_TYPES = [
   // the outcome (declined / replacement shipped / refunded) named in
   // the body through data.params.outcome.
   { type: 'supplier_return_resolved', group: 'orders' },
+  // G15-B3 (D-906): the supplier hears when the buyer ships an approved
+  // return back, and the buyer is nudged once when an approved return
+  // sits unshipped for a week.
+  { type: 'supplier_return_shipped_back', group: 'orders' },
+  { type: 'supplier_return_ship_reminder', group: 'orders' },
   { type: 'delivery:delivery_approaching', group: 'orders' },
   { type: 'driver_document_renewal', group: 'orders' },
   // Group 9 partials Wave 2 Batch L (451, G9-A8): the driver hears when
@@ -406,6 +411,11 @@ const NOTIFICATION_TYPES = [
   // Slice 6e (D-837): a supplier escalates a stuck order; the
   // operations admins are notified.
   { type: 'supplier_order_escalated', group: 'support' },
+  // G15-A7 (D-904): an admin decision on a correction request, a
+  // statement dispute, or a supplier escalation notifies the requester.
+  { type: 'affiliate_correction_request_decided', group: 'payments' },
+  { type: 'affiliate_statement_dispute_decided', group: 'payments' },
+  { type: 'supplier_order_escalation_resolved', group: 'support' },
   { type: 'statement_ready', group: 'credit' },
   // G14-B12 (D-857): a snapshot decision notifies the snapshot's account owner.
   { type: 'statement_snapshot_decided', group: 'credit' },

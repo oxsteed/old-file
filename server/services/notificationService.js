@@ -494,9 +494,20 @@ exports.sendNotification = async ({
       // Slice 6e (D-834): the buyer learns a supplier accepted or
       // declined their marketplace order.
       'supplier_order_accepted', 'supplier_order_declined',
+      // G15-B4 (D-905): the buyer learns by email when the supplier
+      // ships the order or flags a delay, the same way as accept/decline.
+      'supplier_order_shipped', 'supplier_order_delayed',
+      // G15-B3 (D-906): the supplier learns by email when the buyer ships
+      // an approved return back, and the buyer is nudged by email when an
+      // approved return sits unshipped for a week.
+      'supplier_return_shipped_back', 'supplier_return_ship_reminder',
       // Slice 6e (D-837): the operations admins learn a supplier
       // escalated a stuck order.
       'supplier_order_escalated',
+      // G15-A7 (D-904): the requester learns an admin decided their
+      // correction request, statement dispute, or escalation.
+      'affiliate_correction_request_decided', 'affiliate_statement_dispute_decided',
+      'supplier_order_escalation_resolved',
       // Slice 6h (790, D-870): a resolved return emails the buyer the
       // same way as the order decision notices — one event, outcome
       // named in the body, link to the order.

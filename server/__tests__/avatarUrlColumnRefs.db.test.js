@@ -1,0 +1,301 @@
+'use strict';
+
+/**
+ * Sentry OXSTEED-BACKEND-3R: `column "avatar_url" does not exist` on
+ * GET /api/admin/settings/me (05:37 EST 2026-11-30, with matching frontend
+ * 500 OXSTEED-FRONTEND-1G on /admin/dashboard the same second).
+ *
+ * The `users` table has no `avatar_url` column; the photo lives in
+ * `profile_photo_url` (initial schema + migration 157). Several controllers
+ * and one route selected `u.avatar_url` from `users`, so every call threw a
+ * 500. The fix selects `profile_photo_url AS avatar_url`, preserving the
+ * response shape the frontend already consumes.
+ *
+ * These tests run the fixed queries against minimal fixture tables that
+ * mirror the real schema (profile_photo_url present, avatar_url absent) in
+ * an isolated schema, so the old queries fail here exactly as they failed
+ * in production. Covers: admin self settings (3R), agent onboarding list +
+ * get, support conversation messages, support agent list + get, performance
+ * leaderboard, profile restore checklist, helper photo update, and the
+ * storage cleanup reference check.
+ */
+
+const crypto = require('crypto');
+
+const schema = `avt_${crypto.randomBytes(6).toString('hex')}`;
+const url = process.env.STATEMENT_TEST_DATABASE_URL;
+if (url) {
+  const target = new URL(url);
+  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || target.pathname !== '/credit_statement_test') {
+    throw new Error('fixtures require the disposable statement test database');
+  }
+  target.searchParams.set('options', `-c search_path=${schema},public`);
+  process.env.DATABASE_URL = target.toString();
+}
+jest.unmock('pg');
+jest.unmock('../db');
+jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+jest.mock('../utils/redis', () => {
+  const store = new Map();
+  return {
+    get: jest.fn(async (key) => (store.has(key) ? store.get(key) : null)),
+    set: jest.fn(async (key, value) => { store.set(key, value); return 'OK'; }),
+    del: jest.fn(async (...keys) => { let n = 0; for (const k of keys) if (store.delete(k)) n += 1; return n; }),
+    exists: jest.fn(async (key) => (store.has(key) ? 1 : 0)),
+  };
+});
+jest.mock('../services/supportEmployerService', () => ({
+  isPlatformAdmin: jest.fn(() => true),
+  userCanManageBusiness: jest.fn(async () => true),
+  userCanAdministrateBusiness: jest.fn(async () => true),
+  userIsActiveAssignedAgent: jest.fn(async () => true),
+  userCanAccessBusinessConversations: jest.fn(async () => true),
+  userCanManageEmployer: jest.fn(async () => true),
+  ensureBusinessEmployer: jest.fn(async () => 7),
+}));
+jest.mock('../middleware/scopeGates', () => ({ supportScopeSatisfies: jest.fn(() => true) }));
+jest.mock('../services/socketService', () => ({ broadcastToConversation: jest.fn() }));
+jest.mock('../utils/storage', () => ({
+  uploadFile: jest.fn(async () => 'support-conversations/attachment.png'),
+  getSignedDownloadUrl: jest.fn(async () => '/signed/attachment'),
+  deleteFile: jest.fn(async () => undefined),
+  listKeysByPrefix: jest.fn(async () => []),
+}));
+
+const USER_ID = '11111111-2222-3333-4444-555555555555';
+const PHOTO_USER_ID = '22222222-3333-4444-5555-666666666666';
+const PHOTO_URL = 'https://www.oxsteed.com/photos/p1.jpg';
+const NEW_PHOTO_URL = 'https://www.oxsteed.com/photos/p2.jpg';
+let mockAuthUserId = USER_ID;
+jest.mock('../middleware/auth', () => ({
+  authenticate: (req, _res, next) => { req.user = { id: mockAuthUserId }; next(); },
+}));
+jest.mock('../middleware/requireRole', () => () => (_req, _res, next) => next());
+jest.mock('../middleware/requireAccess', () => ({
+  requireHelperCapability: (_req, _res, next) => next(),
+  requireHelperSetupCapability: (_req, _res, next) => next(),
+}));
+jest.mock('../middleware/rateLimiter', () => ({ generalLimiter: (_req, _res, next) => next() }));
+
+const db = require('../db');
+const { getMyProfile } = require('../controllers/adminSelfSettingsController');
+const { getApplications, getApplication } = require('../controllers/agentOnboardingController');
+const { getMessages } = require('../controllers/conversationMessageController');
+const { listAgents, getAgent } = require('../controllers/supportAgentsController');
+const { getAgentLeaderboard } = require('../controllers/performanceAnalyticsController');
+const { getRestoreChecklist } = require('../controllers/profileVisibilityController');
+const { processStorageDeletionQueue } = require('../services/storageCleanupService');
+
+const express = require('express');
+const request = require('supertest');
+const helperProfileRouter = require('../routes/helperProfile');
+
+const describeDb = url ? describe : describe.skip;
+
+function response() {
+  return { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() };
+}
+
+describeDb('avatar_url column references (Sentry 3R)', () => {
+  beforeAll(async () => {
+    await db.query(`CREATE SCHEMA ${schema}`);
+    await db.query(`CREATE TABLE ${schema}.users (
+      id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, name TEXT,
+      email TEXT, phone TEXT, role TEXT, preferred_language TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      phone_verified BOOLEAN, profile_photo_url TEXT)`);
+    await db.query(`CREATE TABLE ${schema}.agent_applications (
+      id TEXT PRIMARY KEY, employer_id BIGINT, business_id BIGINT, user_id UUID,
+      job_title TEXT, experience_level TEXT, languages TEXT, availability TEXT,
+      resume_url TEXT, cover_letter TEXT, status TEXT, reviewed_by UUID,
+      review_notes TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), reviewed_at TIMESTAMPTZ)`);
+    await db.query(`CREATE TABLE ${schema}.support_conversations (
+      id TEXT PRIMARY KEY, business_id BIGINT, customer_id UUID,
+      agent_id UUID, status TEXT)`);
+    await db.query(`CREATE TABLE ${schema}.support_conversation_messages (
+      id UUID PRIMARY KEY, conversation_id TEXT, sender_id UUID,
+      body TEXT, attachment_url TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await db.query(`CREATE TABLE ${schema}.support_agents (
+      id TEXT PRIMARY KEY, employer_id BIGINT, business_id BIGINT, user_id UUID,
+      hire_date DATE, status TEXT, role TEXT, department TEXT,
+      max_concurrent_chats INT, is_available BOOLEAN,
+      total_conversations_handled INT, total_resolved_count INT,
+      avg_rating NUMERIC, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await db.query(`CREATE TABLE ${schema}.agent_skills (
+      agent_id TEXT, skill_name TEXT, proficiency_level TEXT,
+      years_of_experience INT, verified BOOLEAN)`);
+    await db.query(`CREATE TABLE ${schema}.agent_daily_performance (
+      agent_id TEXT, performance_date DATE, conversations_handled INT,
+      conversations_resolved INT, avg_csat_score NUMERIC,
+      avg_first_response_seconds NUMERIC, avg_resolution_seconds NUMERIC,
+      sla_first_response_met_count INT, sla_first_response_violated_count INT)`);
+    await db.query(`CREATE TABLE ${schema}.helper_profiles (
+      user_id UUID PRIMARY KEY, bio TEXT, hourly_rate_cents INT,
+      profile_photo_url TEXT, cover_photo_url TEXT, cover_image_url TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await db.query(`CREATE TABLE ${schema}.helper_services (
+      id UUID PRIMARY KEY, user_id UUID, sort_order INT)`);
+    await db.query(`CREATE TABLE ${schema}.businesses (
+      id UUID PRIMARY KEY, user_id UUID, is_primary BOOLEAN, is_active BOOLEAN,
+      cover_image_url TEXT, cover_photo_url TEXT, logo_url TEXT)`);
+    await db.query(`CREATE TABLE ${schema}.storage_deletion_queue (
+      id UUID PRIMARY KEY, storage_key TEXT, attempts INT NOT NULL DEFAULT 0,
+      deleted_at TIMESTAMPTZ, not_before TIMESTAMPTZ, last_error TEXT)`);
+    await db.query(`CREATE TABLE ${schema}.restaurant_staff_documents (
+      id UUID PRIMARY KEY, storage_key TEXT, deleted_at TIMESTAMPTZ)`);
+    await db.query(`CREATE TABLE ${schema}.restaurant_sop_acknowledgements (
+      id UUID PRIMARY KEY, signature_storage_key TEXT)`);
+    await db.query(`CREATE TABLE ${schema}.marketplace_products (
+      id UUID PRIMARY KEY, product_image_url TEXT)`);
+    await db.query(`CREATE TABLE ${schema}.qr_codes (
+      id UUID PRIMARY KEY, logo_url TEXT)`);
+
+    await db.query(
+      `INSERT INTO users (id, first_name, last_name, name, email, phone, role, preferred_language, phone_verified, profile_photo_url)
+       VALUES ($1, 'Ada', 'Admin', 'Ada Admin', 'ada@example.com', null, 'admin', 'en', true, $2),
+              ($3, 'Pat', 'Photo', 'Pat Photo', 'pat@example.com', null, 'helper', 'en', false, null)`,
+      [USER_ID, PHOTO_URL, PHOTO_USER_ID]);
+    await db.query(
+      `INSERT INTO agent_applications (id, employer_id, business_id, user_id, job_title, status)
+       VALUES ('app-1', 7, 42, $1, 'Support agent', 'pending')`,
+      [USER_ID]);
+    await db.query(
+      `INSERT INTO support_conversations (id, business_id, customer_id, agent_id, status)
+       VALUES ('conv-1', 42, $1, $1, 'open')`,
+      [USER_ID]);
+    await db.query(
+      `INSERT INTO support_conversation_messages (id, conversation_id, sender_id, body)
+       VALUES (gen_random_uuid(), 'conv-1', $1, 'hello')`,
+      [USER_ID]);
+    await db.query(
+      `INSERT INTO support_agents (id, employer_id, business_id, user_id, status, role)
+       VALUES ('agent-7', 7, 42, $1, 'active', 'agent')`,
+      [USER_ID]);
+    await db.query(
+      `INSERT INTO agent_daily_performance (agent_id, performance_date, conversations_handled, conversations_resolved, avg_csat_score, avg_first_response_seconds, avg_resolution_seconds, sla_first_response_met_count, sla_first_response_violated_count)
+       VALUES ('agent-7', CURRENT_DATE, 5, 4, 4.5, 60, 3600, 5, 0)`);
+    await db.query(
+      `INSERT INTO helper_profiles (user_id, bio, hourly_rate_cents, profile_photo_url)
+       VALUES ($1, 'Experienced helper with more than twenty characters of bio.', 5000, $2),
+              ($3, null, null, null)`,
+      [USER_ID, PHOTO_URL, PHOTO_USER_ID]);
+    await db.query(
+      `INSERT INTO helper_services (id, user_id, sort_order) VALUES (gen_random_uuid(), $1, 0)`,
+      [USER_ID]);
+  });
+
+  afterAll(async () => {
+    await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await db.end();
+  });
+
+  afterEach(() => { mockAuthUserId = USER_ID; });
+
+  test('3R: admin self settings returns avatar_url from profile_photo_url', async () => {
+    const res = response();
+    const next = jest.fn();
+    await getMyProfile({ user: { id: USER_ID } }, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      id: USER_ID,
+      avatar_url: PHOTO_URL,
+    }));
+  });
+
+  test('3R: admin self settings returns null avatar_url when no photo is set', async () => {
+    const res = response();
+    const next = jest.fn();
+    await getMyProfile({ user: { id: PHOTO_USER_ID } }, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      id: PHOTO_USER_ID,
+      avatar_url: null,
+    }));
+  });
+
+  test('agent onboarding list and get return avatar_url', async () => {
+    const listRes = response();
+    await getApplications({ params: { businessId: '42' }, query: {}, user: { id: USER_ID } }, listRes);
+    expect(listRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const listRows = listRes.json.mock.calls[0][0].data;
+    expect(listRows).toHaveLength(1);
+    expect(listRows[0].avatar_url).toBe(PHOTO_URL);
+
+    const getRes = response();
+    await getApplication({ params: { applicationId: 'app-1' }, user: { id: USER_ID } }, getRes);
+    expect(getRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    expect(getRes.json.mock.calls[0][0].data.avatar_url).toBe(PHOTO_URL);
+  });
+
+  test('support conversation messages return avatar_url', async () => {
+    const res = response();
+    await getMessages(
+      { params: { businessId: '42', conversationId: 'conv-1' }, query: {}, user: { id: USER_ID, role: 'admin' } },
+      res,
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const rows = res.json.mock.calls[0][0].data;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].avatar_url).toBe(PHOTO_URL);
+  });
+
+  test('support agent list and get return avatar_url', async () => {
+    const listRes = response();
+    await listAgents({ params: { businessId: '42' }, query: {}, user: { id: USER_ID, role: 'admin' } }, listRes);
+    expect(listRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const rows = listRes.json.mock.calls[0][0].data;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].avatar_url).toBe(PHOTO_URL);
+
+    const getRes = response();
+    await getAgent({ params: { businessId: '42', agentId: 'agent-7' }, user: { id: USER_ID, role: 'admin' } }, getRes);
+    expect(getRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    expect(getRes.json.mock.calls[0][0].data.avatar_url).toBe(PHOTO_URL);
+  });
+
+  test('performance leaderboard returns avatar_url', async () => {
+    const res = response();
+    await getAgentLeaderboard(
+      { params: { businessId: '42' }, query: { days: '30' }, user: { id: USER_ID, role: 'admin' } },
+      res,
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const rows = res.json.mock.calls[0][0].data;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].avatar_url).toBe(PHOTO_URL);
+  });
+
+  test('profile restore checklist reports the photo as present', async () => {
+    const res = response();
+    await getRestoreChecklist({ params: { type: 'helper', id: USER_ID }, user: { id: USER_ID } }, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ all_clear: true }));
+    const items = res.json.mock.calls[0][0].items;
+    expect(items.find((item) => item.key === 'photo')).toEqual(
+      expect.objectContaining({ present: true }),
+    );
+  });
+
+  test('helper photo update writes profile_photo_url without touching avatar_url', async () => {
+    mockAuthUserId = PHOTO_USER_ID;
+    const app = express();
+    app.use(express.json());
+    app.use('/api/helper-profile', helperProfileRouter);
+    const res = await request(app)
+      .put('/api/helper-profile/photo')
+      .send({ profile_photo_url: NEW_PHOTO_URL });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+    const { rows } = await db.query('SELECT profile_photo_url FROM users WHERE id = $1', [PHOTO_USER_ID]);
+    expect(rows[0].profile_photo_url).toBe(NEW_PHOTO_URL);
+  });
+
+  test('storage cleanup drain no longer throws on the users avatar reference', async () => {
+    await db.query(
+      `INSERT INTO storage_deletion_queue (id, storage_key, attempts, not_before)
+       VALUES (gen_random_uuid(), 'avatars/orphan-1.jpg', 0, NOW())`);
+    const result = await processStorageDeletionQueue({ limit: 10 });
+    expect(result).toEqual(expect.objectContaining({ scanned: 1, deleted: 1, failed: 0 }));
+  });
+});

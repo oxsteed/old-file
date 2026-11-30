@@ -148,6 +148,12 @@ dbDescribe('referral outcomes and pending status against the real database', () 
   }
 
   beforeAll(async () => {
+    // G15-A1 (D-898): enrollment needs an admin-configured rate;
+    // seed the payable types' rates before any makeProgram runs.
+    await pool.query(
+      `INSERT INTO affiliate_program_rate_configs (program_type, commission_rate) VALUES ('custom', 5), ('home_depot', 7.5)
+       ON CONFLICT (program_type) DO UPDATE SET commission_rate = EXCLUDED.commission_rate`
+    );
     owner = await makeUser();
     stranger = await makeUser();
     referredA = await makeUser();
@@ -328,9 +334,9 @@ dbDescribe('referral outcomes and pending status against the real database', () 
       [owner.id, cart.id]
     );
     await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
-       VALUES ($1, $2, 1, 20000, 20000)`,
-      [order.id, productId]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id, fulfilled_quantity)
+       VALUES ($1, $2, 1, 20000, 20000, $3, $4, 1)`,
+      [order.id, productId, referredC.id, referredCProgramId]
     );
     await runAffiliateCommissionBatch();
     const { rows: [comm] } = await pool.query(

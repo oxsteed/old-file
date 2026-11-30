@@ -48,6 +48,38 @@ function commissionCentsForSale(saleAmountCents, commissionRate) {
   return Number(commission);
 }
 
+// G15-B1 (D-901): the fulfilled share of a line total, in exact
+// integer cents. Half-up proportional share — total * fulfilled /
+// quantity, rounded half-up — in BigInt so no float ever touches
+// money. 0 when nothing is fulfilled; the full total when everything
+// is (fulfilled is clamped by the schema CHECK to 0..quantity, so
+// fulfilled >= quantity is the full line, never more).
+function fulfilledSaleCents(totalPriceCents, fulfilledQuantity, quantity) {
+  const parse = (value, name) => {
+    if (typeof value === 'bigint') {
+      if (value < 0n) throw new Error(`${name} must be a non-negative integer number of cents`);
+      return value;
+    }
+    if (typeof value === 'number' && Number.isInteger(value)) {
+      if (value < 0) throw new Error(`${name} must be a non-negative integer number of cents`);
+      return BigInt(value);
+    }
+    if (typeof value === 'string' && /^\d+$/.test(value.trim())) return BigInt(value.trim());
+    throw new Error(`${name} must be a non-negative integer number of cents`);
+  };
+  const total = parse(totalPriceCents, 'Line total');
+  const fulfilled = parse(fulfilledQuantity, 'Fulfilled quantity');
+  const qty = parse(quantity, 'Line quantity');
+  if (qty <= 0n) throw new Error('Line quantity must be positive');
+  if (fulfilled <= 0n) return 0;
+  if (fulfilled >= qty) return Number(total);
+  const sale = (total * fulfilled * 2n + qty) / (qty * 2n);
+  if (sale > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error('Fulfilled sale exceeds the safe integer range');
+  }
+  return Number(sale);
+}
+
 // Review P3-870: one runner at a time across restarts and replicas (the
 // post-boot run used to overlap the daily run); the unique index from
 // migration 771 is the backstop.
@@ -72,11 +104,20 @@ async function runAffiliateCommissionBatch() {
     // stay excluded by the status list, and the confirm-time guard
     // below still refuses commissions on orders refunded after
     // creation.
+    // G15-A5 (D-900): the attribution anchor is the checkout
+    // snapshot on the order line (oi.affiliate_program_id), not the
+    // cart row. A deleted cart used to orphan the commission forever;
+    // the snapshot survives it. The program still has to be active —
+    // the same rule the old LATERAL enforced — so a program closed
+    // after checkout earns nothing, and a reactivated one is picked
+    // up by a later run (the NOT EXISTS guard below).
     const commissionsToProcess = await pool.query(`
       SELECT
         oi.order_id,
         oi.product_id,
-        oi.total_price_cents as sale_amount,
+        oi.total_price_cents,
+        oi.fulfilled_quantity,
+        oi.quantity,
         mo.customer_id,
         mo.created_at as order_date,
         mp.affiliate_url,
@@ -87,27 +128,13 @@ async function runAffiliateCommissionBatch() {
       FROM marketplace_order_items oi
       JOIN marketplace_orders mo ON oi.order_id = mo.id
       JOIN marketplace_products mp ON oi.product_id = mp.id
-      LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
       LEFT JOIN affiliate_links_log al ON mp.affiliate_url = al.affiliate_url
-      LEFT JOIN LATERAL (
-        SELECT ap2.*
-        FROM affiliate_programs ap2
-        WHERE ap2.helper_id = sc.helper_id
-          AND ap2.status = 'active'
-          AND ap2.program_type = CASE
-            WHEN lower(COALESCE(mp.source, '')) LIKE '%depot%'
-              OR lower(COALESCE(mp.affiliate_url, '')) LIKE '%homedepot%'
-              OR lower(COALESCE(mp.affiliate_url, '')) LIKE '%home%depot%'
-            THEN 'home_depot'
-            ELSE 'custom'
-          END
-        LIMIT 1
-      ) ap ON true
+      JOIN affiliate_programs ap ON ap.id = oi.affiliate_program_id
       WHERE
         mo.status IN ('paid', 'processing', 'completed')
         AND mo.completed_at IS NOT NULL
         AND mp.affiliate_url IS NOT NULL
-        AND sc.helper_id IS NOT NULL
+        AND ap.status = 'active'
         AND NOT EXISTS (
           SELECT 1 FROM affiliate_commissions ac
           WHERE ac.order_id = oi.order_id AND ac.product_id = oi.product_id
@@ -123,7 +150,10 @@ async function runAffiliateCommissionBatch() {
             AND ap_flagged.commission_rate IS NULL
             AND ap_flagged.commission_rate_missing_at IS NOT NULL
         )
-      ORDER BY mo.created_at DESC
+      -- G15-A14 (D-915): oldest-first, so a backlog over the 1,000-row
+      -- cap drains in order instead of starving the oldest lines
+      -- forever while the newest keep processing.
+      ORDER BY mo.created_at ASC
       LIMIT 1000
     `);
 
@@ -168,7 +198,21 @@ async function runAffiliateCommissionBatch() {
           }
           continue;
         }
-        const commissionCents = commissionCentsForSale(row.sale_amount, row.commission_rate);
+        // G15-B1 (D-901): commission is based on the fulfilled share,
+        // not the full line total. Nothing is created while nothing is
+        // fulfilled — a later run picks the line up once fulfillment is
+        // recorded, because the NOT EXISTS guard only blocks when a
+        // non-void commission already exists for the line.
+        const fulfilledSale = fulfilledSaleCents(row.total_price_cents, row.fulfilled_quantity, row.quantity);
+        if (fulfilledSale === 0) {
+          logger.debug('Skipping commission for unfulfilled line', {
+            orderId: row.order_id,
+            productId: row.product_id,
+            affiliateProgramId: row.affiliate_program_id,
+          });
+          continue;
+        }
+        const commissionCents = commissionCentsForSale(fulfilledSale, row.commission_rate);
 
         // Create commission record
         if (row.affiliate_program_id) {
@@ -183,7 +227,7 @@ async function runAffiliateCommissionBatch() {
               row.product_id,
               commissionCents,
               row.commission_rate,
-              row.sale_amount,
+              fulfilledSale,
               'pending'
             ]
           );
@@ -338,6 +382,7 @@ function startAffiliateCommissionBatchJob() {
 module.exports = {
   JOB_NAME,
   commissionCentsForSale,
+  fulfilledSaleCents,
   processAffiliateCommissionBatch,
   runAffiliateCommissionBatch,
   startAffiliateCommissionBatchJob

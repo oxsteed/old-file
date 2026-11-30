@@ -787,4 +787,43 @@ dbDescribe('supplier catalog maintenance against the real database', () => {
       kitId: Number(kit.id),
     });
   });
+
+  test('G15-B7 (D-921): clearing an unset value on a pair with no program row writes nothing', async () => {
+    // A fresh product the program has never recorded: no
+    // affiliate_program_catalog_items row and no catalog event row.
+    const freshProduct = await makeProduct({ name: 'B7 untouched product' });
+    extraProductIds.push(freshProduct.id);
+
+    // setStock({ stockQuantity: null }) — clearing an already-unset stock.
+    const stock = await setStock(freshProduct.id, null);
+    expect(stock.statusCode).toBe(200);
+    expect(stock.body.alreadySet).toBe(true);
+    expect(stock.body.data.program.stockQuantity).toBeNull();
+
+    // setLeadTime({ leadTimeDays: null }) — clearing an already-unset lead time.
+    const lead = await setLeadTime(freshProduct.id, null);
+    expect(lead.statusCode).toBe(200);
+    expect(lead.body.alreadySet).toBe(true);
+    expect(lead.body.data.program.leadTimeDays).toBeNull();
+
+    // setItemPaused({ paused: false }) — resuming an item that was
+    // never paused; the resume controller maps to setItemPaused.
+    const resumed = await resumeItem(freshProduct.id);
+    expect(resumed.statusCode).toBe(200);
+    expect(resumed.body.alreadySet).toBe(true);
+    expect(resumed.body.data.program.paused).toBe(false);
+
+    const { rows: [rowCount] } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM affiliate_program_catalog_items
+        WHERE affiliate_program_id = $1 AND product_id = $2`,
+      [program.id, freshProduct.id]
+    );
+    expect(rowCount.n).toBe(0);
+    const { rows: [eventCount] } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM affiliate_program_catalog_item_events
+        WHERE affiliate_program_id = $1 AND product_id = $2`,
+      [program.id, freshProduct.id]
+    );
+    expect(eventCount.n).toBe(0);
+  });
 });

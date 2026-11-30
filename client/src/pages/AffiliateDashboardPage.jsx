@@ -92,6 +92,16 @@ const Badge = ({ text, color = 'orange' }) => {
   return <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${m[color] || m.gray}`}>{text}</span>;
 };
 
+// G14-B4 repeat (D-909): a failed card load renders this instead of
+// failing open to an empty state. The message names the section; Retry
+// re-runs that section's loader only.
+const LoadErrorState = ({ message, retryLabel, onRetry }) => (
+  <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2.5">
+    <p className="text-xs text-red-300">{message}</p>
+    <button type="button" onClick={onRetry} className="shrink-0 text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.73">{retryLabel}</button>
+  </div>
+);
+
 // ── Helpers ───────────────────────────────────────────────────────────────
 const fmt$ = (cents) => {
   return formatCents(cents || 0);
@@ -178,13 +188,27 @@ export default function AffiliateDashboardPage() {
   const [payouts, setPayouts]         = useState([]);
   const [sources, setSources]         = useState(null);
   const [loading, setLoading]         = useState(true);
+  // G14-B4 repeat (D-909): per-section load failures, keyed by section
+  // (overview, links, attribution, statements, statementDetail,
+  // supplierOrders, supplierOrderDetail). A failed load still clears its
+  // data so a card never shows another program's stale rows; the card
+  // renders a distinct error with a retry instead of an empty state.
+  const [loadErrors, setLoadErrors]   = useState({});
   const [analyticsLoading, setALoad]  = useState(false);
   const [days, setDays]               = useState(30);
   const [showCreateModal, setCreate]  = useState(false);
   const [showPayoutModal, setPayout]  = useState(false);
-  const [createForm, setCreateForm]   = useState({ program_type: 'amazon_affiliate', commission_rate: '' });
+  const [createForm, setCreateForm]   = useState({ program_type: 'custom' });
   const [creating, setCreating]       = useState(false);
   const [requestingPayout, setReqPayout] = useState(false);
+  // G15-A17 (D-903): the payout modal lets the owner pick the claim
+  // period (a month, default current) or claim all unclaimed commissions
+  // instead of only the current month's.
+  const [payoutMonth, setPayoutMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [payoutClaimAll, setPayoutClaimAll] = useState(false);
   const [partnerRequest, setPartnerRequest] = useState(null);
   const [partnerRequestBusy, setPartnerRequestBusy] = useState(false);
   // Slice 6a (D-812..D-816): enrollment terms + eligibility, and the
@@ -206,6 +230,9 @@ export default function AffiliateDashboardPage() {
   const [linkPreview, setLinkPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [showArchivedLinks, setShowArchivedLinks] = useState(false);
+  // G15-A18 (D-917): retired links render in their own read-only
+  // section, collapsed by default like the archived one.
+  const [showRetiredLinks, setShowRetiredLinks] = useState(false);
   // Slice 6c (D-823..D-826): referral outcomes, campaign performance,
   // reversal, and correction requests for the selected program.
   const [referralPerformance, setReferralPerformance] = useState(null);
@@ -447,6 +474,7 @@ export default function AffiliateDashboardPage() {
       setStats(statsRes.data.data);
       setPrograms(progsRes.data.data || []);
       setPayouts(payoutsRes.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, overview: false }));
       // Slice 6a (D-816): keep the selected program (and its fresh
       // provisioning steps) across reloads instead of jumping to the
       // first program after every inline checklist action.
@@ -459,7 +487,10 @@ export default function AffiliateDashboardPage() {
     } catch (err) {
       // A non-helper 403s on every affiliate read: that is the invite-only
       // state, not a load failure, so no error toast.
-      if (err?.response?.status !== 403) toast.error(t('affiliateDashboard.errors.loadAffiliateData'));
+      if (err?.response?.status !== 403) {
+        toast.error(t('affiliateDashboard.errors.loadAffiliateData'));
+        setLoadErrors((prev) => ({ ...prev, overview: true }));
+      }
     } finally {
       setLoading(false);
     }
@@ -494,8 +525,10 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/referral-links`, { params: { includeArchived: 1 } });
       setReferralLinks(r.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, links: false }));
     } catch {
       setReferralLinks([]);
+      setLoadErrors((prev) => ({ ...prev, links: true }));
     } finally {
       setLinksLoading(false);
     }
@@ -513,9 +546,11 @@ export default function AffiliateDashboardPage() {
       ]);
       setReferralPerformance(perf.data.data || null);
       setReferralAttributions(attrs.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, attribution: false }));
     } catch {
       setReferralPerformance(null);
       setReferralAttributions([]);
+      setLoadErrors((prev) => ({ ...prev, attribution: true }));
     }
   }, []);
 
@@ -528,10 +563,26 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/statements`, { params: status ? { status } : {} });
       setStatements(r.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, statements: false }));
     } catch {
       setStatements([]);
+      setLoadErrors((prev) => ({ ...prev, statements: true }));
     } finally {
       setStatementsLoading(false);
+    }
+  }, []);
+
+  const loadStatementDetail = useCallback(async (programId, payoutId) => {
+    setStatementDetailLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/statements/${payoutId}`);
+      setStatementDetail(r.data.data || null);
+      setLoadErrors((prev) => ({ ...prev, statementDetail: false }));
+    } catch {
+      setStatementDetail(null);
+      setLoadErrors((prev) => ({ ...prev, statementDetail: true }));
+    } finally {
+      setStatementDetailLoading(false);
     }
   }, []);
 
@@ -542,16 +593,8 @@ export default function AffiliateDashboardPage() {
       return;
     }
     setExpandedStatementId(String(payoutId));
-    setStatementDetailLoading(true);
-    try {
-      const r = await api.get(`/affiliate/${programId}/statements/${payoutId}`);
-      setStatementDetail(r.data.data || null);
-    } catch {
-      setStatementDetail(null);
-    } finally {
-      setStatementDetailLoading(false);
-    }
-  }, [expandedStatementId]);
+    await loadStatementDetail(programId, payoutId);
+  }, [expandedStatementId, loadStatementDetail]);
 
   // Slice 6e (D-833/D-835): supplier orders ride the same selection
   // change as the statements. A failed load clears to empty rather
@@ -562,8 +605,10 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-orders`, { params: status ? { status } : {} });
       setSupplierOrders(r.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, supplierOrders: false }));
     } catch {
       setSupplierOrders([]);
+      setLoadErrors((prev) => ({ ...prev, supplierOrders: true }));
     } finally {
       setSupplierOrdersLoading(false);
     }
@@ -574,8 +619,10 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-orders/${orderId}`);
       setSupplierOrderDetail(r.data.data || null);
+      setLoadErrors((prev) => ({ ...prev, supplierOrderDetail: false }));
     } catch {
       setSupplierOrderDetail(null);
+      setLoadErrors((prev) => ({ ...prev, supplierOrderDetail: true }));
     } finally {
       setSupplierOrderDetailLoading(false);
     }
@@ -1479,7 +1526,6 @@ export default function AffiliateDashboardPage() {
 
   // ── Create program ─────────────────────────────────────────────────────
   const handleCreate = async () => {
-    if (!createForm.commission_rate) return toast.error(t('affiliateDashboard.form.commissionRateRequired'));
     if (!termsAccepted) return toast.error(t('affiliateDashboard.enrollment.termsRequired'));
     setCreating(true);
     try {
@@ -1490,7 +1536,7 @@ export default function AffiliateDashboardPage() {
       });
       toast.success(t('affiliateDashboard.toasts.programCreated'));
       setCreate(false);
-      setCreateForm({ program_type: 'amazon_affiliate', commission_rate: '' });
+      setCreateForm({ program_type: 'custom' });
       setTermsAccepted(false);
       setEligibility(null);
       loadOverview();
@@ -1539,10 +1585,14 @@ export default function AffiliateDashboardPage() {
     setReqPayout(true);
     try {
       const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      // Claim-all reaches back to the start of the commission era so
+      // commissions earned before the picked month are claimable too.
+      const periodStart = payoutClaimAll
+        ? '2000-01-01T00:00:00.000Z'
+        : new Date(`${payoutMonth}-01T00:00:00.000Z`).toISOString();
       await api.post('/affiliate/calculate', {
         programId: selectedProgram.id,
-        periodStart: monthStart,
+        periodStart,
         periodEnd: now.toISOString(),
       });
       toast.success(t('affiliateDashboard.toasts.payoutCalculated'));
@@ -1759,6 +1809,15 @@ export default function AffiliateDashboardPage() {
           {programs.length > 0 && (
             <>
               {/* ── Overview stat tiles ──────────────────────────────── */}
+              {loadErrors.overview && (
+                <div className="mb-4">
+                  <LoadErrorState
+                    message={t('affiliateDashboard.errors.loadOverview')}
+                    retryLabel={t('common.retry')}
+                    onRetry={loadOverview}
+                  />
+                </div>
+              )}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <StatTile label={t('affiliateDashboard.stats.lifetimeEarnings')}  value={fmt$(stats?.lifetime_commission_cents)} icon={IcoDollar} color="text-orange-400" />
                 <StatTile label={t('affiliateDashboard.stats.pendingPayout')}     value={fmt$(stats?.pending_cents)} icon={IcoZap} color="text-yellow-400" sub={t('affiliateDashboard.stats.availableToRequest')} />
@@ -1790,6 +1849,15 @@ export default function AffiliateDashboardPage() {
                   ))}
                 </div>
               </div>
+
+              {/* G15-A2 (D-899): an existing program whose type the
+                  batch can never pay warns instead of looking ready. */}
+              {selectedProgram?.earningsUnavailable && (
+                <div className="bg-yellow-900/40 border border-yellow-700/60 rounded-xl px-4 py-3 mb-4">
+                  <p className="text-xs font-semibold text-yellow-300">{t('affiliateDashboard.earningsUnavailable.title')}</p>
+                  <p className="text-xs text-yellow-200/80 mt-1">{t('affiliateDashboard.earningsUnavailable.body')}</p>
+                </div>
+              )}
 
               {/* ── Partner readiness checklist (Slice 6a, D-816) ─────────── */}
               {selectedProgram?.provisioning && (
@@ -2015,6 +2083,12 @@ export default function AffiliateDashboardPage() {
                     )}
                     {linksLoading ? (
                       <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                    ) : loadErrors.links ? (
+                      <LoadErrorState
+                        message={t('affiliateDashboard.errors.loadLinks')}
+                        retryLabel={t('common.retry')}
+                        onRetry={() => loadReferralLinks(selectedProgram?.id)}
+                      />
                     ) : (
                       <div className="space-y-3">
                         {referralLinks.filter((l) => l.status === 'active').length === 0 && (
@@ -2114,6 +2188,32 @@ export default function AffiliateDashboardPage() {
                             ))}
                           </div>
                         )}
+                        {/* G15-A18 (D-917): links retired at program close
+                            are read-only history — label, URL and a Retired
+                            badge, no rename/archive/restore/copy actions.
+                            Retired is terminal and retired links attribute
+                            nothing new, so no action on them is valid. */}
+                        {referralLinks.some((l) => l.status === 'retired') && (
+                          <div>
+                            <button
+                              onClick={() => setShowRetiredLinks((v) => !v)}
+                              className="text-[11px] font-semibold text-gray-400 hover:text-gray-200" data-track="ui.911eb77e84.74"
+                            >
+                              {t('affiliateDashboard.referral.retiredTitle', { count: referralLinks.filter((l) => l.status === 'retired').length })}
+                            </button>
+                            {showRetiredLinks && referralLinks.filter((l) => l.status === 'retired').map((l) => (
+                              <div key={l.id} className="flex items-center gap-3 bg-gray-800/40 rounded-xl px-4 py-3 mt-2">
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs text-gray-400 font-medium truncate">{l.label}</p>
+                                  <p className="text-xs text-gray-600 truncate font-mono mt-0.5">{l.url}</p>
+                                </div>
+                                <span className="px-2 py-1 text-[11px] font-semibold text-gray-400 bg-gray-700/60 rounded-full shrink-0">
+                                  {t('affiliateDashboard.referral.retiredBadge')}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                     {/* Legacy derived marketplace link, kept (D-817). */}
@@ -2139,7 +2239,15 @@ export default function AffiliateDashboardPage() {
                     />
                     <p className="text-[11px] text-gray-500 mb-3">{t('affiliateDashboard.referral.earnedNote')}</p>
                     {!referralPerformance ? (
-                      <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                      loadErrors.attribution ? (
+                        <LoadErrorState
+                          message={t('affiliateDashboard.errors.loadAttribution')}
+                          retryLabel={t('common.retry')}
+                          onRetry={() => loadReferralAttributionData(selectedProgram?.id)}
+                        />
+                      ) : (
+                        <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                      )
                     ) : referralPerformance.links.length === 0 ? (
                       <p className="text-gray-600 text-xs py-2">{t('affiliateDashboard.referral.performanceEmpty')}</p>
                     ) : (
@@ -2356,6 +2464,12 @@ export default function AffiliateDashboardPage() {
                 </div>
                 {statementsLoading ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : loadErrors.statements ? (
+                  <LoadErrorState
+                    message={t('affiliateDashboard.errors.loadStatements')}
+                    retryLabel={t('common.retry')}
+                    onRetry={() => loadStatements(selectedProgram?.id, statementsStatus)}
+                  />
                 ) : statements.length === 0 ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.statements.empty')}</p>
                 ) : (
@@ -2400,6 +2514,12 @@ export default function AffiliateDashboardPage() {
                                 <td colSpan={7} className="py-3">
                                   {statementDetailLoading ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : loadErrors.statementDetail ? (
+                                    <LoadErrorState
+                                      message={t('affiliateDashboard.errors.loadStatementDetail')}
+                                      retryLabel={t('common.retry')}
+                                      onRetry={() => loadStatementDetail(selectedProgram.id, s.id)}
+                                    />
                                   ) : !statementDetail ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
                                   ) : (
@@ -2618,6 +2738,12 @@ export default function AffiliateDashboardPage() {
                 </div>
                 {supplierOrdersLoading ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : loadErrors.supplierOrders ? (
+                  <LoadErrorState
+                    message={t('affiliateDashboard.errors.loadSupplierOrders')}
+                    retryLabel={t('common.retry')}
+                    onRetry={() => loadSupplierOrders(selectedProgram?.id, supplierOrdersStatus)}
+                  />
                 ) : supplierOrders.length === 0 ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.supplierOrders.empty')}</p>
                 ) : (
@@ -2668,6 +2794,12 @@ export default function AffiliateDashboardPage() {
                                 <td colSpan={8} className="py-3">
                                   {supplierOrderDetailLoading ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : loadErrors.supplierOrderDetail ? (
+                                    <LoadErrorState
+                                      message={t('affiliateDashboard.errors.loadSupplierOrderDetail')}
+                                      retryLabel={t('common.retry')}
+                                      onRetry={() => loadSupplierOrderDetail(selectedProgram.id, o.id)}
+                                    />
                                   ) : !supplierOrderDetail ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
                                   ) : (
@@ -3911,11 +4043,22 @@ export default function AffiliateDashboardPage() {
               onChange={(e) => setCreateForm((f) => ({ ...f, program_type: e.target.value }))}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
             >
-              <option value="amazon_affiliate">{t('affiliateDashboard.create.programTypes.amazonAffiliate')}</option>
-              <option value="oxsteed_referral">{t('affiliateDashboard.create.programTypes.oxsteedReferral')}</option>
-              <option value="marketplace_products">{t('affiliateDashboard.create.programTypes.marketplaceProducts')}</option>
               <option value="custom">{t('affiliateDashboard.create.programTypes.custom')}</option>
+              <option value="home_depot">{t('affiliateDashboard.create.programTypes.homeDepot')}</option>
             </select>
+          </div>
+          {/* G15-A1 (D-898): the rate is set by OxSteed, never by the
+              enrollee. The eligibility read carries the configured rate
+              for the chosen type; nothing here takes a rate input. */}
+          <div className="bg-gray-800/60 rounded-xl px-4 py-3">
+            <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1">{t('affiliateDashboard.create.commissionRateLabel')}</p>
+            {eligibilityLoading ? (
+              <p className="text-xs text-gray-600">{t('affiliateDashboard.loading')}</p>
+            ) : eligibility?.rateConfigured ? (
+              <p className="text-xs text-gray-300">{t('affiliateDashboard.create.configuredRate', { rate: eligibility.commissionRate })}</p>
+            ) : (
+              <p className="text-xs text-yellow-400">{t('affiliateDashboard.create.rateNotConfigured')}</p>
+            )}
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">{t('affiliateDashboard.create.affiliateIdLabel')}</label>
@@ -3923,16 +4066,6 @@ export default function AffiliateDashboardPage() {
               value={createForm.affiliate_id || ''}
               onChange={(e) => setCreateForm((f) => ({ ...f, affiliate_id: e.target.value }))}
               placeholder={t('affiliateDashboard.create.affiliateIdPlaceholder')}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">{t('affiliateDashboard.create.commissionRateLabel')}</label>
-            <input
-              type="number" min="0" max="100" step="0.1"
-              value={createForm.commission_rate}
-              onChange={(e) => setCreateForm((f) => ({ ...f, commission_rate: e.target.value }))}
-              placeholder={t('affiliateDashboard.create.commissionRatePlaceholder')}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
             />
           </div>
@@ -3995,6 +4128,26 @@ export default function AffiliateDashboardPage() {
               <p className="text-xs text-yellow-400 mt-1">{`${t('affiliateDashboard.payout.pendingLabel')}: ${fmt$(selectedProgram.pending_cents)}`}</p>
             </div>
           )}
+          <div>
+            <label htmlFor="payout-month" className="block text-xs text-gray-400 mb-1">{t('affiliateDashboard.payout.periodMonth')}</label>
+            <input
+              id="payout-month"
+              type="month"
+              value={payoutMonth}
+              disabled={payoutClaimAll}
+              onChange={(e) => setPayoutMonth(e.target.value)}
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-40"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={payoutClaimAll}
+              onChange={(e) => setPayoutClaimAll(e.target.checked)}
+              className="accent-yellow-400" data-track="ui.911eb77e84.72"
+            />
+            {t('affiliateDashboard.payout.claimAll')}
+          </label>
           <p className="text-xs text-gray-600">{t('affiliateDashboard.payout.note')}</p>
           <div className="flex gap-3 pt-2">
             <Btn variant="secondary" onClick={() => setPayout(false)} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>

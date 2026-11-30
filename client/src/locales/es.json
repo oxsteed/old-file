@@ -8204,6 +8204,18 @@
     "emailVerified": "Correo verificado",
     "identityVerified": "Identidad verificada",
     "backgroundCheckPassed": "Verificación de antecedentes aprobada",
+    "inPersonVerification": "Verificación en persona",
+    "inPersonVerificationHint": "Marca una casilla solo cuando hayas verificado a esta persona en persona. La verificación se guarda con tu nombre, la hora y la identificación que viste.",
+    "idDocumentTypeRequired": "Identificación mostrada *",
+    "idDocumentTypeSelect": "Selecciona el tipo de identificación",
+    "idDocumentTypes": {
+      "passport": "Pasaporte",
+      "driversLicense": "Licencia de conducir",
+      "nationalId": "Identificación nacional",
+      "other": "Otra"
+    },
+    "verificationNote": "Nota",
+    "verificationNotePlaceholder": "Qué verificaste (opcional)",
     "internalNotes": "Notas internas",
     "notesPlaceholder": "Opcional. Visible solo para administradores.",
     "creating": "Creando…",
@@ -25637,7 +25649,14 @@
       "linkLabelTaken": "Ya existe un enlace con esta etiqueta para este programa.",
       "reverseAttribution": "No se pudo revertir la atribución.",
       "requestCorrection": "No se pudo enviar la solicitud de corrección.",
-      "correctionOpen": "Ya hay una solicitud de corrección abierta para esta atribución."
+      "correctionOpen": "Ya hay una solicitud de corrección abierta para esta atribución.",
+      "loadOverview": "No se pudo cargar tu resumen. Es posible que tus totales no estén actualizados.",
+      "loadLinks": "No se pudieron cargar tus enlaces de referencia.",
+      "loadAttribution": "No se pudo cargar el rendimiento de las referencias.",
+      "loadStatements": "No se pudieron cargar tus estados de cuenta.",
+      "loadStatementDetail": "No se pudo cargar este estado de cuenta.",
+      "loadSupplierOrders": "No se pudieron cargar los pedidos de proveedores.",
+      "loadSupplierOrderDetail": "No se pudo cargar este pedido."
     },
     "toasts": {
       "programCreated": "Programa de afiliados creado",
@@ -25724,6 +25743,8 @@
       "archiveButton": "Archivar",
       "restoreButton": "Restaurar",
       "archivedTitle": "Enlaces archivados ({count})",
+      "retiredTitle": "Enlaces retirados ({count})",
+      "retiredBadge": "Retirado",
       "legacyLinkLabel": "Enlace del marketplace",
       "previewAttributesYes": "Este enlace te atribuye las referencias.",
       "previewAttributesNo": "Este enlace no atribuye referencias en este momento.",
@@ -26198,9 +26219,11 @@
       "title": "Historial de pagos",
       "emptyState": "Aún no hay pagos. Gana comisiones y solicita tu primer pago.",
       "requestTitle": "Solicitar pago",
-      "description": "Esto calculará todas las comisiones pendientes de este mes para el programa seleccionado y las pondrá en cola para pago.",
+      "description": "Esto calculará las comisiones pendientes del período seleccionado para el programa seleccionado y las pondrá en cola para pago.",
       "selectedProgram": "Programa seleccionado",
       "pendingLabel": "Pendiente",
+      "periodMonth": "Mes del período",
+      "claimAll": "Reclamar todas las comisiones pendientes",
       "note": "Los pagos se procesan a través de Stripe. Asegúrate de configurar tu método de pago en Configuración.",
       "calculating": "Calculando…",
       "table": {
@@ -26218,14 +26241,21 @@
         "amazonAffiliate": "Afiliado de Amazon",
         "oxsteedReferral": "Referencia OxSteed",
         "marketplaceProducts": "Productos del marketplace",
-        "custom": "Personalizado"
+        "custom": "Personalizado",
+        "homeDepot": "Home Depot"
       },
       "affiliateIdLabel": "ID de afiliado (opcional)",
       "affiliateIdPlaceholder": "p. ej. tu etiqueta de Amazon Associates",
       "commissionRateLabel": "Tasa de comisión (%)",
       "commissionRatePlaceholder": "p. ej. 5.0",
+"configuredRate": "Tasa de comisión: {rate} % (fijada por OxSteed)",
+"rateNotConfigured": "Aún no hay una tasa de comisión fijada para este tipo de programa. Pide a un administrador que fije una antes de inscribirte.",
       "creating": "Creando…",
       "submit": "Crear programa"
+    },
+    "earningsUnavailable": {
+      "title": "Este programa no puede generar comisiones",
+      "body": "Este tipo de programa ya no se paga a través del lote de comisiones. Tus estados de cuenta siguen disponibles, pero no se crearán nuevas comisiones para él."
     },
     "enrollment": {
       "termsTitle": "Términos del programa",
@@ -37960,6 +37990,7 @@
     "currencyQuotes": "Cotizaciones de moneda",
     "payments": "Pagos",
     "affiliatePayouts": "Pagos de afiliados",
+    "affiliateQueues": "Colas de afiliados",
     "paymentDisputes": "Disputas de pago",
     "chargebacks": "Contracargos",
     "adminSubscriptions": "Suscripciones",
@@ -44295,6 +44326,48 @@
       "completed": "Completado",
       "failed": "Fallido",
       "reversed": "Revertido"
+    }
+  },
+  "affiliateQueues": {
+    "title": "Colas de afiliados",
+    "subtitle": "Solicitudes de corrección, disputas de estados de cuenta y escalaciones de proveedores en un solo lugar. Las decisiones notifican al solicitante.",
+    "empty": "Nada aquí.",
+    "loadFailed": "No se pudo cargar la cola.",
+    "actionFailed": "La acción falló.",
+    "decidedNotice": "Decisión registrada y solicitante notificado.",
+    "resolvedNotice": "Resuelto y notificado a quien lo planteó.",
+    "notePlaceholder": "Nota de decisión (opcional, máx. 500 caracteres)",
+    "approve": "Aprobar",
+    "decline": "Rechazar",
+    "resolve": "Resolver",
+    "confirmTitle": "Confirmar decisión",
+    "confirmBody": "¿Registrar esta decisión?",
+    "tab": {
+      "corrections": "Correcciones",
+      "disputes": "Disputas",
+      "escalations": "Escalaciones"
+    },
+    "filter": {
+      "all": "Todas"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "open": "Abierta",
+      "approved": "Aprobada",
+      "declined": "Rechazada",
+      "resolved": "Resuelta"
+    },
+    "field": {
+      "referred": "Referido",
+      "action": "Acción",
+      "reason": "Motivo",
+      "payout": "Pago",
+      "order": "Pedido",
+      "raisedBy": "Planteado por"
+    },
+    "action": {
+      "reverse": "Revertir",
+      "reassign": "Reasignar"
     }
   },
   "adminMoneyDisputes": {
