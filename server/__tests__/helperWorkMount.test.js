@@ -35,4 +35,15 @@ describe('helper work router mount (grow into ownership, 196-200)', () => {
     expect(source).toMatch(/router\.delete\('\/business-transition\/records\/:businessId'/);
     expect(source).toMatch(/router\.post\('\/business-transition\/records\/:businessId\/dismiss-intro'/);
   });
+
+  // G4-21 (D-942): endorsements ride the same mount — the client calls
+  // them under /helpers/me/endorsements, so the mount test pins them
+  // too rather than letting a future unmount silently break item 194.
+  test('helperWork.js still carries the four endorsement routes', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'routes', 'helperWork.js'), 'utf8');
+    expect(source).toMatch(/router\.get\('\/endorsements'/);
+    expect(source).toMatch(/router\.get\('\/endorsements\/jobs\/:jobId'/);
+    expect(source).toMatch(/router\.post\('\/endorsements\/jobs\/:jobId'/);
+    expect(source).toMatch(/router\.delete\('\/endorsements\/:id'/);
+  });
 });
