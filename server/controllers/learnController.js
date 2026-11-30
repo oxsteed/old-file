@@ -14,6 +14,7 @@ const { processLearnVideoReviewAlerts } = require('../services/learnVideoReviewA
 const { moderationLabels } = require('../utils/learnReviewCopy');
 const moderatedMessage = req => (moderationLabels[req.user?.preferred_language] || moderationLabels.en).videoModerated;
 const { tagGuideWithAI, tagGuideInBackground, LEARN_CATEGORIES } = require('../services/learnTagging');
+const { unmetPrerequisites } = require('../services/learnerPath');
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -371,6 +372,25 @@ exports.recordCompletion = async (req, res, next) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // Group 16 Slice 8a (804): a lesson whose prerequisites are unmet
+    // cannot be completed. An already-recorded completion stays
+    // idempotent — the gate only applies to a first completion.
+    const { rows: alreadyDone } = await client.query(
+      `SELECT 1 FROM user_guide_completions WHERE user_id = $1 AND guide_id = $2`,
+      [req.user.id, guide_id],
+    );
+    if (!alreadyDone.length) {
+      const unmet = await unmetPrerequisites(client, req.user.id, guide_id);
+      if (unmet.length) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'Complete the prerequisites first',
+          code: 'prerequisites_unmet',
+          unmetPrerequisites: unmet,
+        });
+      }
+    }
 
     // Idempotent insert — ignore on conflict
     const result = await client.query(

@@ -96,6 +96,24 @@ const {
   adminDeleteProductLink,
 } = require('../controllers/learnController');
 
+// Group 16 Slice 8a (801-805): Start learning — learner goals, path,
+// baseline, prerequisites, preferred-language content.
+const {
+  getLearnerState,
+  listLearnerGoals,
+  createLearnerGoal,
+  selectLearnerGoal,
+  archiveLearnerGoal,
+  getBaseline,
+  upsertBaseline,
+  deleteBaseline,
+  getSkillVocabulary,
+  getLearnerGuide,
+  listGuidePrerequisites,
+  addGuidePrerequisite,
+  deleteGuidePrerequisite,
+} = require('../controllers/learnerController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
@@ -132,6 +150,20 @@ router.get('/enrollments/mine',      authenticate, listMyEnrollments);
 router.get('/completions',           authenticate, getCompletions);
 router.post('/completions',          authenticate, recordCompletion);
 router.get('/badges',                authenticate, getBadges);
+
+// ── Start learning (Group 16 Slice 8a, 801-805) ───────────────────────
+// Learner goals, personalized path, skill baseline, prerequisites, and
+// preferred-language content. All owner-scoped; no money moves here.
+router.get('/learner/state',                 authenticate, getLearnerState);
+router.get('/learner/goals',                 authenticate, listLearnerGoals);
+router.post('/learner/goals',                authenticate, createLearnerGoal);
+router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
+router.post('/learner/goals/:id/archive',    authenticate, archiveLearnerGoal);
+router.get('/learner/baseline',              authenticate, getBaseline);
+router.put('/learner/baseline',              authenticate, upsertBaseline);
+router.delete('/learner/baseline/:skillName', authenticate, deleteBaseline);
+router.get('/learner/skills',                authenticate, getSkillVocabulary);
+router.get('/learner/guides/:id',            authenticate, getLearnerGuide);
 router.post('/guides/submit',        authenticate, requireLearnAuthorAccess, submitGuide);
 router.post('/submissions',          authenticate, requireLearnAuthorAccess, submitGuide);
 router.get('/submissions/mine',      authenticate, getMySubmissions);
@@ -178,6 +210,10 @@ router.get('/admin/guides',        authenticate, requireAdmin, requirePermission
 router.post('/admin/guides',       authenticate, requireAdmin, requirePermission('moderate_content'), adminCreateGuide);
 router.put('/admin/guides/:id',    authenticate, requireAdmin, requirePermission('moderate_content'), adminUpdateGuide);
 router.delete('/admin/guides/:id', authenticate, requireAdmin, requirePermission('moderate_content'), adminDeleteGuide);
+// Lesson prerequisites (Group 16 Slice 8a, 804) — admin-managed, same gate.
+router.get('/admin/guides/:id/prerequisites',                 authenticate, requireAdmin, requirePermission('moderate_content'), listGuidePrerequisites);
+router.post('/admin/guides/:id/prerequisites',               authenticate, requireAdmin, requirePermission('moderate_content'), addGuidePrerequisite);
+router.delete('/admin/guides/:id/prerequisites/:prerequisiteId', authenticate, requireAdmin, requirePermission('moderate_content'), deleteGuidePrerequisite);
 // Phase 2: AI tagging — manual re-tag, review queue, marketplace stats
 router.post('/admin/guides/:id/tag',        authenticate, requireAdmin, requirePermission('moderate_content'), adminTagGuide);
 router.get('/admin/ai-suggestions',         authenticate, requireAdmin, requirePermission('moderate_content'), adminListAiSuggestions);
