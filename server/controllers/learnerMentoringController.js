@@ -15,6 +15,7 @@ const pool = require('../db');
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
+const training = require('../services/learnerTraining');
 const mentoring = require('../services/learnerMentoring');
 
 function validationFailed(res, message) {
@@ -207,6 +208,9 @@ module.exports = {
   listMatchSessions,
   completeSession,
   cancelSession,
+  createFeedback,
+  listFeedbackInbox,
+  listSentFeedback,
 };
 
 // ── 812: Consent preview ────────────────────────────────────────────
@@ -604,5 +608,144 @@ async function cancelSession(req, res, next) {
   } catch (err) {
     logger.error('Error cancelling mentor session', { error: err });
     return next(new AppError('Failed to cancel a mentor session', 500, 'mentor_session_failed'));
+  }
+}
+
+// ── 814: Mentor feedback inbox ────────────────────────────────────────
+// D-896: feedback is a stored record from a mentor on a learner's
+// submission or session. It requires an active match, and submission
+// feedback additionally requires a granted consent whose scope
+// includes 'submissions' — the mentor reads the submission through
+// the shared read, and the same gate guards the write, so a revoked
+// consent closes both doors at once. Feedback never rewrites the
+// submission. A mentor may attach a revision request to feedback
+// (requested_by is the mentor — the D-890 extension); the learner
+// answers it through the 808 flow, which accepts requests from the
+// owner or from that matched mentor. A missing submission, a missing
+// session, or a missing gate is the same 404 either way.
+
+async function createFeedback(req, res, next) {
+  const body = req.body || {};
+  const text = typeof body.body === 'string' ? body.body.trim() : '';
+  if (text.length < 1 || text.length > 2000) {
+    return validationFailed(res, 'body must be 1-2000 characters');
+  }
+  const submissionId = body.submission_id ? String(body.submission_id) : null;
+  const sessionId = body.session_id ? String(body.session_id) : null;
+  if (!submissionId && !sessionId) {
+    return validationFailed(res, 'submission_id or session_id is required');
+  }
+  if (submissionId && !UUID_RE.test(submissionId)) {
+    return next(new AppError('Practice submission not found', 404, 'practice_submission_not_found'));
+  }
+  if (sessionId && !UUID_RE.test(sessionId)) {
+    return next(new AppError('Mentor session not found', 404, 'mentor_session_not_found'));
+  }
+  const wantRevision = body.request_revision === true;
+  let revisionReason = '';
+  if (wantRevision) {
+    if (!submissionId) {
+      return validationFailed(res, 'a revision request needs a submission');
+    }
+    revisionReason = typeof body.revision_reason === 'string' ? body.revision_reason.trim() : '';
+    if (revisionReason.length < 1 || revisionReason.length > 1000) {
+      return validationFailed(res, 'revision_reason must be 1-1000 characters');
+    }
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    let learnerId = null;
+    let submissionRow = null;
+    if (submissionId) {
+      submissionRow = await mentoring.loadPracticeSubmissionRow(client, submissionId);
+      if (!submissionRow) {
+        await client.query('ROLLBACK');
+        return next(new AppError('Practice submission not found', 404, 'practice_submission_not_found'));
+      }
+      const allowed = await mentoring.mentorMayReviewSubmission(client, req.user.id, submissionRow.user_id);
+      if (!allowed) {
+        await client.query('ROLLBACK');
+        return next(new AppError('Practice submission not found', 404, 'practice_submission_not_found'));
+      }
+      learnerId = submissionRow.user_id;
+    }
+    if (sessionId) {
+      const session = await mentoring.loadSessionRow(client, sessionId);
+      if (!session || session.mentor_id !== req.user.id) {
+        await client.query('ROLLBACK');
+        return next(new AppError('Mentor session not found', 404, 'mentor_session_not_found'));
+      }
+      const match = await mentoring.loadMatch(client, session.match_id);
+      if (!match || match.status !== 'active') {
+        await client.query('ROLLBACK');
+        return next(new AppError('Mentor session not found', 404, 'mentor_session_not_found'));
+      }
+      if (learnerId && learnerId !== session.learner_id) {
+        await client.query('ROLLBACK');
+        return validationFailed(res, 'submission and session belong to different learners');
+      }
+      learnerId = session.learner_id;
+    }
+    const { rows } = await client.query(
+      `INSERT INTO learner_mentor_feedback (mentor_id, learner_id, submission_id, session_id, body)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [req.user.id, learnerId, submissionId, sessionId, text],
+    );
+    let revisionRequest = null;
+    if (wantRevision) {
+      const rootId = submissionRow.revision_of_id || submissionRow.id;
+      const { rows: open } = await client.query(
+        `SELECT id FROM learner_practice_revision_requests
+          WHERE submission_id = $1 AND status = 'open'`,
+        [rootId],
+      );
+      if (open.length) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'A revision request is already open for this practice work',
+          code: 'revision_request_open',
+          revisionRequestId: String(open[0].id),
+        });
+      }
+      const { rows: rrRows } = await client.query(
+        `INSERT INTO learner_practice_revision_requests (submission_id, requested_by, reason)
+         VALUES ($1, $2, $3) RETURNING *`,
+        [rootId, req.user.id, revisionReason],
+      );
+      revisionRequest = training.serializeRevisionRequest(rrRows[0]);
+    }
+    await client.query('COMMIT');
+    const full = await mentoring.loadFeedbackById(pool, rows[0].id);
+    return res.status(201).json({
+      feedback: mentoring.serializeFeedback(full),
+      revisionRequest,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logger.error('Error creating mentor feedback', { error: err });
+    return next(new AppError('Failed to give mentor feedback', 500, 'mentor_feedback_failed'));
+  } finally {
+    client.release();
+  }
+}
+
+async function listFeedbackInbox(req, res, next) {
+  try {
+    const rows = await mentoring.listFeedbackForLearner(pool, req.user.id);
+    return res.json({ feedback: rows.map(mentoring.serializeFeedback) });
+  } catch (err) {
+    logger.error('Error listing mentor feedback', { error: err });
+    return next(new AppError('Failed to list mentor feedback', 500, 'mentor_feedback_failed'));
+  }
+}
+
+async function listSentFeedback(req, res, next) {
+  try {
+    const rows = await mentoring.listFeedbackSentByMentor(pool, req.user.id);
+    return res.json({ feedback: rows.map(mentoring.serializeFeedback) });
+  } catch (err) {
+    logger.error('Error listing sent mentor feedback', { error: err });
+    return next(new AppError('Failed to list sent mentor feedback', 500, 'mentor_feedback_failed'));
   }
 }

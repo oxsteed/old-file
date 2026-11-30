@@ -163,6 +163,13 @@ module.exports = {
   loadMatchForUser,
   serializeSession,
   hasOverlappingSession,
+  serializeFeedback,
+  loadPracticeSubmissionRow,
+  loadSessionRow,
+  mentorMayReviewSubmission,
+  listFeedbackForLearner,
+  listFeedbackSentByMentor,
+  loadFeedbackById,
   pool,
 };
 
@@ -366,4 +373,104 @@ async function hasOverlappingSession(client, mentorId, learnerId, start, end) {
     [mentorId, learnerId, start, end],
   );
   return rows.length > 0;
+}
+
+// ── 814: Mentor feedback inbox ──────────────────────────────────────
+// D-896: feedback is a stored record from a mentor on a learner's
+// submission or session. It requires an active match, and submission
+// feedback additionally requires a granted consent whose scope
+// includes 'submissions'. Feedback never rewrites the submission. A
+// mentor may attach a revision request to feedback (requested_by is
+// the mentor — the D-890 extension); the learner answers it through
+// the 808 flow, which accepts requests from the owner or from that
+// matched mentor. The open revision request a feedback created is
+// derived on read (same submission, same requester, still open), so
+// no extra column is needed.
+function serializeFeedback(row) {
+  return {
+    id: String(row.id),
+    mentorId: String(row.mentor_id),
+    learnerId: String(row.learner_id),
+    mentorDisplayName: displayName({ first_name: row.mentor_first_name, last_name: row.mentor_last_name }),
+    learnerDisplayName: displayName({ first_name: row.learner_first_name, last_name: row.learner_last_name }),
+    submissionId: row.submission_id ? String(row.submission_id) : null,
+    sessionId: row.session_id ? String(row.session_id) : null,
+    guideTitle: row.guide_title || null,
+    sessionScheduledAt: row.session_scheduled_at || null,
+    body: row.body,
+    openRevisionRequestId: row.revision_request_id ? String(row.revision_request_id) : null,
+    createdAt: row.created_at,
+  };
+}
+
+function feedbackSelect() {
+  return `SELECT f.*,
+            mu.first_name AS mentor_first_name, mu.last_name AS mentor_last_name,
+            lu.first_name AS learner_first_name, lu.last_name AS learner_last_name,
+            g.title AS guide_title,
+            s.scheduled_at AS session_scheduled_at,
+            rr.id AS revision_request_id
+       FROM learner_mentor_feedback f
+       JOIN users mu ON mu.id = f.mentor_id
+       JOIN users lu ON lu.id = f.learner_id
+       LEFT JOIN learner_practice_submissions sub ON sub.id = f.submission_id
+       LEFT JOIN learn_guides g ON g.id = sub.guide_id
+       LEFT JOIN learner_mentor_sessions s ON s.id = f.session_id
+       LEFT JOIN learner_practice_revision_requests rr
+         ON rr.submission_id = f.submission_id
+        AND rr.requested_by = f.mentor_id
+        AND rr.status = 'open'`;
+}
+
+async function listFeedbackForLearner(client, learnerId) {
+  const { rows } = await client.query(
+    `${feedbackSelect()} WHERE f.learner_id = $1 ORDER BY f.created_at DESC`,
+    [learnerId],
+  );
+  return rows;
+}
+
+async function listFeedbackSentByMentor(client, mentorId) {
+  const { rows } = await client.query(
+    `${feedbackSelect()} WHERE f.mentor_id = $1 ORDER BY f.created_at DESC`,
+    [mentorId],
+  );
+  return rows;
+}
+
+async function loadFeedbackById(client, feedbackId) {
+  const { rows } = await client.query(
+    `${feedbackSelect()} WHERE f.id = $1`,
+    [feedbackId],
+  );
+  return rows[0] || null;
+}
+
+async function loadPracticeSubmissionRow(client, submissionId) {
+  const { rows } = await client.query(
+    `SELECT s.*, g.title AS guide_title
+       FROM learner_practice_submissions s
+       LEFT JOIN learn_guides g ON g.id = s.guide_id
+      WHERE s.id = $1`,
+    [submissionId],
+  );
+  return rows[0] || null;
+}
+
+async function loadSessionRow(client, sessionId) {
+  const { rows } = await client.query(
+    `SELECT * FROM learner_mentor_sessions WHERE id = $1`,
+    [sessionId],
+  );
+  return rows[0] || null;
+}
+
+// The mentor may review a learner's submission only with an active
+// match and a granted consent whose scope includes 'submissions'.
+async function mentorMayReviewSubmission(client, mentorId, learnerId) {
+  const match = await loadActiveMatch(client, learnerId, mentorId);
+  if (!match) return false;
+  const consent = await loadActiveConsent(client, learnerId, mentorId);
+  if (!consent) return false;
+  return (consent.scope || []).includes('submissions');
 }

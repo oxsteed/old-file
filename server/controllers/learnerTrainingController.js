@@ -15,6 +15,7 @@ const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
 const training = require('../services/learnerTraining');
+const mentoring = require('../services/learnerMentoring');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -245,11 +246,26 @@ async function submitPracticeRevision(req, res, next) {  const submissionId = St
     const rootId = root.revision_of_id || root.id;
     const { rows: reqRows } = await client.query(
       `SELECT * FROM learner_practice_revision_requests
-        WHERE id = $1 AND submission_id = $2 AND requested_by = $3
+        WHERE id = $1 AND submission_id = $2
         FOR UPDATE`,
-      [revisionRequestId, rootId, req.user.id],
+      [revisionRequestId, rootId],
     );
-    if (!reqRows.length || reqRows[0].status !== 'open') {
+    // D-896 (814): the requester is the owner, or the matched mentor
+    // who asked for the revision through feedback (active match plus a
+    // granted consent covering 'submissions'). Anyone else — including
+    // a mentor whose match closed or whose consent was revoked — gets
+    // the same 409 as a missing open request.
+    let requesterOk = false;
+    if (reqRows.length && reqRows[0].status === 'open') {
+      if (reqRows[0].requested_by === req.user.id) {
+        requesterOk = true;
+      } else {
+        requesterOk = await mentoring.mentorMayReviewSubmission(
+          client, reqRows[0].requested_by, req.user.id,
+        );
+      }
+    }
+    if (!requesterOk) {
       await client.query('ROLLBACK');
       return res.status(409).json({
         error: 'A new version needs an open revision request for this practice work',

@@ -366,4 +366,91 @@ dbDescribe('get mentoring against the real database', () => {
     expect(done.body.session.status).toBe('completed');
     expect(done.body.session.completedAt).toBeTruthy();
   });
+
+  // ── 814: Mentor feedback inbox ──────────────────────────────────────
+  test('814: mentor feedback lands in the learner inbox, never rewrites the submission, and can ask for a revision', async () => {
+    // The learner's practice submission from the 812 test, and the
+    // active match from the 813 test, are the anchors.
+    const practice = await auth(request(app).get('/api/learn/learner/practice'), learnerUser);
+    expect(practice.body.submissions).toHaveLength(1);
+    const submission = practice.body.submissions[0];
+    const matches = await auth(request(app).get('/api/learn/learner/mentors/matches'), learnerUser);
+    const matchId = matches.body.matches[0].id;
+    const sessions = await auth(request(app).get(`/api/learn/learner/mentors/matches/${matchId}/sessions`), learnerUser);
+    const scheduled = sessions.body.sessions.find((s) => s.status === 'scheduled');
+
+    // Feedback needs an anchor; a stranger and an unmatched mentor get
+    // the same 404 as a missing submission.
+    const noAnchor = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
+      .send({ body: 'Nice work.' });
+    expect(noAnchor.status).toBe(400);
+    const strangerFeedback = await auth(request(app).post('/api/learn/learner/mentors/feedback'), stranger)
+      .send({ submission_id: submission.id, body: 'Nice work.' });
+    expect(strangerFeedback.status).toBe(404);
+    const unmatched = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser2)
+      .send({ submission_id: submission.id, body: 'Nice work.' });
+    expect(unmatched.status).toBe(404);
+
+    // Feedback on the submission, with a revision request attached.
+    const given = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
+      .send({
+        submission_id: submission.id,
+        body: 'Good first attempt — show the shutoff step and the washer size.',
+        request_revision: true,
+        revision_reason: 'Add the shutoff step and the washer size.',
+      });
+    expect(given.status).toBe(201);
+    expect(given.body.feedback.mentorDisplayName).toBe('Morgan F.');
+    expect(given.body.feedback.guideTitle).toBe(submission.guideTitle);
+    expect(given.body.revisionRequest).toBeTruthy();
+    expect(given.body.feedback.openRevisionRequestId).toBe(given.body.revisionRequest.id);
+    const requestId = given.body.revisionRequest.id;
+
+    // A second revision request while one is open is refused.
+    const second = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
+      .send({
+        submission_id: submission.id,
+        body: 'One more thing.',
+        request_revision: true,
+        revision_reason: 'One more thing.',
+      });
+    expect(second.status).toBe(409);
+    expect(second.body.code).toBe('revision_request_open');
+
+    // The learner's inbox shows the feedback; the mentor's sent list
+    // shows it too; the submission itself is untouched.
+    const inbox = await auth(request(app).get('/api/learn/learner/mentors/feedback'), learnerUser);
+    expect(inbox.body.feedback).toHaveLength(1);
+    expect(inbox.body.feedback[0].body).toMatch('Good first attempt');
+    const sent = await auth(request(app).get('/api/learn/learner/mentors/feedback/sent'), mentorUser);
+    expect(sent.body.feedback).toHaveLength(1);
+    const unchanged = await auth(request(app).get(`/api/learn/learner/practice/${submission.id}`), learnerUser);
+    expect(unchanged.body.submission.body).toBe('Replaced the washer, no more drip.');
+    expect(unchanged.body.submission.version).toBe(1);
+
+    // The learner answers the mentor's revision request through the
+    // 808 flow (D-890 extension): a new version, same thread.
+    const revised = await auth(request(app).post(`/api/learn/learner/practice/${submission.id}/revisions`), learnerUser)
+      .send({ revision_request_id: requestId, body: 'Replaced the washer, shut the valve first, washer is 1/2 inch.' });
+    expect(revised.status).toBe(201);
+    expect(revised.body.submission.version).toBe(2);
+
+    // Feedback on a session lands in the same inbox.
+    const sessionFeedback = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
+      .send({ session_id: scheduled.id, body: 'Great session — bring the wrench next time.' });
+    expect(sessionFeedback.status).toBe(201);
+    expect(sessionFeedback.body.feedback.sessionId).toBe(scheduled.id);
+    const inboxAfter = await auth(request(app).get('/api/learn/learner/mentors/feedback'), learnerUser);
+    expect(inboxAfter.body.feedback).toHaveLength(2);
+
+    // A revoked consent closes the feedback door too: the mentor
+    // reads nothing and writes nothing until consent is granted again.
+    await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent/revoke`), learnerUser);
+    const afterRevoke = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
+      .send({ submission_id: submission.id, body: 'After revoke.' });
+    expect(afterRevoke.status).toBe(404);
+    const regranted = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
+      .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
+    expect(regranted.status).toBe(201);
+  });
 });
