@@ -33,6 +33,7 @@ const {
   listStatementDisputes,
   listAdminStatementDisputes,
   decideStatementDispute,
+  withdrawStatementDispute,
 } = require('../controllers/affiliatePayoutsController');
 const { PARTNER_PROGRAM_TERMS_VERSION } = require('../services/affiliateProgramReadiness');
 
@@ -270,5 +271,72 @@ dbDescribe('statement dispute intake against the real database', () => {
       bad
     );
     expect(bad.statusCode).toBe(400);
+  });
+
+  // G15-A11 (D-912): the owner withdraws their own open statement
+  // dispute. The row lands in the terminal 'withdrawn' status with the
+  // owner as decider, a second withdraw is 409, and the admin decide
+  // guard can never decide it afterwards — the statement stays put.
+  test('G15-A11 (D-912): owner withdraws an open statement dispute; a second withdraw is 409 and the admin can no longer decide it', async () => {
+    const opened = await openDispute(owner.id, { reason: 'wrong_total', description: 'Filed in error, please ignore.' });
+    expect(opened.statusCode).toBe(201);
+    const disputeId = opened.body.data.id;
+    const withdrawn = makeRes();
+    await withdrawStatementDispute(
+      { user: { id: owner.id }, params: { programId: program.id, disputeId } },
+      withdrawn
+    );
+    expect(withdrawn.statusCode).toBe(200);
+    expect(withdrawn.body.success).toBe(true);
+    expect(withdrawn.body.data.status).toBe('withdrawn');
+    expect(withdrawn.body.data.decided_by).toBe(owner.id);
+    expect(withdrawn.body.data.decided_at).not.toBeNull();
+    const { rows: [row] } = await pool.query(
+      'SELECT status, decided_by, decided_at FROM affiliate_statement_disputes WHERE id = $1',
+      [disputeId]
+    );
+    expect(row.status).toBe('withdrawn');
+    expect(row.decided_by).toBe(owner.id);
+    expect(row.decided_at).not.toBeNull();
+    const again = makeRes();
+    await withdrawStatementDispute(
+      { user: { id: owner.id }, params: { programId: program.id, disputeId } },
+      again
+    );
+    expect(again.statusCode).toBe(409);
+    const decided = makeRes();
+    await decideStatementDispute(
+      { user: { id: admin.id }, params: { disputeId }, body: { decision: 'resolved', note: 'Too late' } },
+      decided
+    );
+    expect(decided.statusCode).toBe(409);
+    // The statement itself is untouched by the withdrawal.
+    const { rows: [payout] } = await pool.query(
+      'SELECT status, total_commission_cents FROM affiliate_payouts WHERE id = $1',
+      [payoutId]
+    );
+    expect(payout.status).toBe('completed');
+    // node-pg returns bigint columns as strings; compare numerically.
+    expect(Number(payout.total_commission_cents)).toBe(1200);
+  });
+
+  // G15-A11 (D-912): a stranger's withdraw is the same 404 as a
+  // missing dispute, never a peek at another owner's row, and the
+  // dispute stays open.
+  test('G15-A11 (D-912): withdrawing another owner\'s statement dispute is 404 and leaves it open', async () => {
+    const opened = await openDispute(owner.id, { reason: 'other', description: 'Checking the stranger guard.' });
+    expect(opened.statusCode).toBe(201);
+    const disputeId = opened.body.data.id;
+    const strangerRes = makeRes();
+    await withdrawStatementDispute(
+      { user: { id: stranger.id }, params: { programId: program.id, disputeId } },
+      strangerRes
+    );
+    expect(strangerRes.statusCode).toBe(404);
+    const { rows: [row] } = await pool.query(
+      'SELECT status FROM affiliate_statement_disputes WHERE id = $1',
+      [disputeId]
+    );
+    expect(row.status).toBe('open');
   });
 });

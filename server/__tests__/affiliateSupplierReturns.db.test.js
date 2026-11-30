@@ -142,6 +142,26 @@ dbDescribe('supplier-handled returns against the real database', () => {
     return { orderId: o.id, lineId: line.id };
   }
 
+  // Same build as makeCompletedOrder but stops at 'processing': the
+  // fulfilled line already exists there, so a return can open, and
+  // processing -> cancelled is a legal transition (migration 603).
+  async function makeProcessingOrder({ lineProductId, lineQty, fulfilledQty }) {
+    const now = new Date();
+    const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+    const cart = await makeCart(owner.id);
+    const o = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'processing', totalCents: lineQty * 1000,
+      createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
+    });
+    const line = await addItem(o.id, lineProductId, lineQty, 1000, fulfilledQty, { helperId: owner.id, programId: program.id });
+    await decideOrder(o.id, program.id, owner.id, 'accepted', null);
+    await pool.query(
+      `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
+      [`RET-TRACK-${o.id}`, o.id]
+    );
+    return { orderId: o.id, lineId: line.id };
+  }
+
   function makeRes() {
     const res = {
       statusCode: 200,
@@ -1291,5 +1311,44 @@ dbDescribe('supplier-handled returns against the real database', () => {
       [[reviewReturnId, declineReturnId]]
     );
     expect(fresh.map((r) => r.approved_nudge_sent_at)).toEqual([null, null]);
+  });
+
+  test('G15-B6 (D-920): list total matches the listed rows when a return sits on a cancelled order', async () => {
+    // createReturnRequest refuses a cancelled order outright, so the
+    // return is opened while the order is processing (fulfilled lines
+    // already exist there) and the order is then flipped to cancelled
+    // underneath it. processing -> cancelled is a legal transition
+    // under migration 603; completed -> cancelled is not.
+    const cancelled = await makeProcessingOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+    const cancelledRes = await openReturn({
+      orderId: cancelled.orderId, userId: customer.id, reason: 'Cancelled-order return',
+      lines: [{ itemId: cancelled.lineId, quantity: 1 }],
+    });
+    expect(cancelledRes.statusCode).toBe(201);
+    const cancelledReturnId = cancelledRes.body.data.id;
+    await pool.query(
+      `UPDATE marketplace_orders SET status = 'cancelled' WHERE id = $1`,
+      [cancelled.orderId]
+    );
+
+    const contrast = await makeCompletedOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
+    const contrastRes = await openReturn({
+      orderId: contrast.orderId, userId: customer.id, reason: 'Contrast return on a completed order',
+      lines: [{ itemId: contrast.lineId, quantity: 1 }],
+    });
+    expect(contrastRes.statusCode).toBe(201);
+
+    const list = await call(listSupplierReturns, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: { limit: '200' },
+    });
+    expect(list.statusCode).toBe(200);
+    const ids = list.body.data.map((r) => String(r.id));
+    expect(ids).toContain(String(contrastRes.body.data.id));
+    expect(ids).not.toContain(String(cancelledReturnId));
+    // Before the fix the count query had no mo.status filter, so its
+    // total overstated the page by the cancelled-order return.
+    expect(list.body.pagination.total).toBe(list.body.data.length);
   });
 });

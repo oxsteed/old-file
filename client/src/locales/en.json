@@ -25731,6 +25731,8 @@
       "archiveButton": "Archive",
       "restoreButton": "Restore",
       "archivedTitle": "Archived links ({count})",
+      "retiredTitle": "Retired links ({count})",
+      "retiredBadge": "Retired",
       "legacyLinkLabel": "Marketplace link",
       "previewAttributesYes": "This link attributes referrals to you.",
       "previewAttributesNo": "This link does not attribute referrals right now.",

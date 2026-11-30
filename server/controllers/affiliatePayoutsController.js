@@ -183,6 +183,13 @@ async function createAffiliateProgram(req, res) {
     );
 
     if (existing.rows.length) {
+      // G15-B10 (D-923): a closed row is not "already exists" — the
+      // closure is irreversible by design (D-882), so name the closed
+      // status and point at /affiliate, where the closure receipt and
+      // the retained statements live.
+      if (existing.rows[0].status === 'closed') {
+        return sendError(res, 409, 'This program is closed. Your closure receipt and statements are kept on the affiliate dashboard at /affiliate.', 'program_closed');
+      }
       return sendError(res, 400, 'Program already exists for this type');
     }
 
@@ -464,8 +471,13 @@ async function rejectClosedProgramWrites(req, res, next) {
   try {
     if (!['POST', 'PATCH', 'DELETE', 'PUT'].includes(req.method)) return next();
     // The close itself is the transition into 'closed', not a write
-    // on a closed program.
-    if (req.method === 'POST' && String(req.originalUrl || '').endsWith('/close')) return next();
+    // on a closed program. originalUrl carries the query string, so
+    // strip it before the suffix check: POST /:programId/close?x=1
+    // is still the close, and must not 409 against its own program.
+    // G15-A13 (D-914): the guard fails closed — a guard error answers
+    // 503 instead of letting the write proceed unverified.
+    const path = String(req.originalUrl || '').split('?')[0];
+    if (req.method === 'POST' && path.endsWith('/close')) return next();
     const userId = req.user?.id;
     if (!userId) return next();
     const { programId } = req.params || {};
@@ -477,7 +489,7 @@ async function rejectClosedProgramWrites(req, res, next) {
     return sendError(res, 409, 'This program is closed');
   } catch (error) {
     logger.error('Error checking closed program guard', { error });
-    return next();
+    return sendError(res, 503, 'Could not verify the program status; try again');
   }
 }
 
@@ -615,20 +627,31 @@ async function ownerReferralCode(userId) {
   return rows[0]?.referral_code || null;
 }
 
+// G15-A15 (D-916): the owner lists share the statements list's page
+// shape — default 50, max 200 — so no list ever returns a whole history
+// in one response.
+function parseOwnerListPage(query) {
+  const limit = Math.min(Math.max(parseInt(query?.limit ?? 50, 10) || 50, 1), 200);
+  const offset = Math.max(parseInt(query?.offset ?? 0, 10) || 0, 0);
+  return { limit, offset };
+}
+
 async function listReferralLinks(req, res) {
   try {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
     const { programId } = req.params;
     const includeArchived = req.query?.includeArchived === '1' || req.query?.includeArchived === 'true';
+    const { limit, offset } = parseOwnerListPage(req.query);
     const program = await loadOwnedProgram(programId, userId);
     if (!program) return sendError(res, 404, 'Program not found');
     const { rows } = await pool.query(
       `SELECT * FROM affiliate_referral_links
         WHERE affiliate_program_id = $1
           AND ($2 OR status = 'active')
-        ORDER BY created_at DESC`,
-      [programId, includeArchived]
+        ORDER BY created_at DESC
+        LIMIT $3 OFFSET $4`,
+      [programId, includeArchived, limit, offset]
     );
     const referralCode = await ownerReferralCode(userId);
     res.json({
@@ -878,12 +901,15 @@ async function listReferralAttributions(req, res) {
       );
       if (!link) return sendError(res, 404, 'Referral link not found');
     }
+    const { limit, offset } = parseOwnerListPage(req.query);
     res.json({
       success: true,
       data: await listReferralAttributionsFromDb(pool, {
         programId,
         linkId: linkId || null,
         status: status || null,
+        limit,
+        offset,
       }),
     });
   } catch (error) {
@@ -929,7 +955,7 @@ async function getReferralLinkOutcomes(req, res) {
 // audit log. Reversed attributions never count toward outcomes or
 // commissions: the summary only sums confirmed rows.
 const CORRECTION_ACTIONS = ['reverse', 'reassign'];
-const CORRECTION_STATUSES = ['pending', 'approved', 'declined'];
+const CORRECTION_STATUSES = ['pending', 'approved', 'declined', 'withdrawn'];
 
 function isValidCorrectionReason(value) {
   return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 500;
@@ -1101,7 +1127,9 @@ async function listCorrectionRequests(req, res) {
       params.push(status);
       query += ` AND r.status = $${params.length}`;
     }
-    query += ' ORDER BY r.created_at DESC';
+    const { limit, offset } = parseOwnerListPage(req.query);
+    query += ` ORDER BY r.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(limit, offset);
     const { rows } = await pool.query(query, params);
     res.json({ success: true, data: rows.map((row) => serializeCorrectionRequest(row)) });
   } catch (error) {
@@ -1193,7 +1221,7 @@ async function decideCorrectionRequest(req, res) {
           // Reassign: the referred user must not already have an
           // attribution on the target link, or the unique pair would
           // break. A conflict leaves the request pending for the admin
-          // to decline or the owner to withdraw by opening a new one.
+          // to decline or the owner to withdraw it (withdraw endpoint).
           const { rows: [clash] } = await client.query(
             `SELECT id FROM affiliate_referral_attributions
               WHERE referred_user_id = $1 AND referral_link_id = $2 AND id <> $3`,
@@ -1282,6 +1310,41 @@ async function decideCorrectionRequest(req, res) {
     if (error?.statusCode === 409) return sendError(res, 409, error.message);
     logger.error('Error deciding affiliate referral correction request', { error });
     sendError(res, 500, 'Failed to decide correction request');
+  }
+}
+
+// G15-A11 (D-912): the owner withdraws their own pending correction
+// request. Pending-only: a decided or already-withdrawn row answers
+// 409, a stranger's row answers 404. The row lands in the terminal
+// 'withdrawn' status, so the admin decide guard can never decide it
+// afterwards. No notice: the requester is the owner.
+async function withdrawCorrectionRequest(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, requestId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [withdrawn] } = await pool.query(
+      `UPDATE affiliate_referral_correction_requests
+          SET status = 'withdrawn', decided_by = $1, decided_at = NOW(), updated_at = NOW()
+        WHERE id = $2 AND affiliate_program_id = $3 AND requested_by = $1 AND status = 'pending'
+        RETURNING *`,
+      [userId, requestId, programId]
+    );
+    if (!withdrawn) {
+      const { rows: [row] } = await pool.query(
+        `SELECT status FROM affiliate_referral_correction_requests
+          WHERE id = $1 AND affiliate_program_id = $2 AND requested_by = $3`,
+        [requestId, programId, userId]
+      );
+      if (!row) return sendError(res, 404, 'Correction request not found');
+      return sendError(res, 409, `Correction request is already ${row.status}`);
+    }
+    res.json({ success: true, data: serializeCorrectionRequest(withdrawn) });
+  } catch (error) {
+    logger.error('Error withdrawing affiliate referral correction request', { error });
+    sendError(res, 500, 'Failed to withdraw correction request');
   }
 }
 
@@ -1467,7 +1530,7 @@ async function listAdjustments(req, res) {
 // in status confirmed|paid. Pending commissions are not approved yet,
 // void and disputed commissions never are.
 const DISPUTE_REASONS = ['wrong_total', 'missing_commission', 'wrong_period', 'other'];
-const DISPUTE_STATUSES = ['open', 'resolved', 'declined'];
+const DISPUTE_STATUSES = ['open', 'resolved', 'declined', 'withdrawn'];
 
 function isValidDisputeDescription(value) {
   return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 2000;
@@ -2610,7 +2673,9 @@ async function listStatementDisputes(req, res) {
       params.push(status);
       query += ` AND d.status = $${params.length}`;
     }
-    query += ' ORDER BY d.created_at DESC';
+    const { limit, offset } = parseOwnerListPage(req.query);
+    query += ` ORDER BY d.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(limit, offset);
     const { rows } = await pool.query(query, params);
     res.json({ success: true, data: rows.map(serializeStatementDispute) });
   } catch (error) {
@@ -2741,6 +2806,41 @@ async function decideStatementDispute(req, res) {
   }
 }
 
+// G15-A11 (D-912): the owner withdraws their own open statement
+// dispute. Open-only: a decided or already-withdrawn row answers 409,
+// a stranger's row answers 404. The row lands in the terminal
+// 'withdrawn' status, so the admin decide guard can never decide it
+// afterwards. No notice: the raiser is the owner.
+async function withdrawStatementDispute(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, disputeId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [withdrawn] } = await pool.query(
+      `UPDATE affiliate_statement_disputes
+          SET status = 'withdrawn', decided_by = $1, decided_at = NOW(), updated_at = NOW()
+        WHERE id = $2 AND affiliate_program_id = $3 AND raised_by = $1 AND status = 'open'
+        RETURNING *`,
+      [userId, disputeId, programId]
+    );
+    if (!withdrawn) {
+      const { rows: [row] } = await pool.query(
+        `SELECT status FROM affiliate_statement_disputes
+          WHERE id = $1 AND affiliate_program_id = $2 AND raised_by = $3`,
+        [disputeId, programId, userId]
+      );
+      if (!row) return sendError(res, 404, 'Statement dispute not found');
+      return sendError(res, 409, `Statement dispute is already ${row.status}`);
+    }
+    res.json({ success: true, data: serializeStatementDispute(withdrawn) });
+  } catch (error) {
+    logger.error('Error withdrawing affiliate statement dispute', { error });
+    sendError(res, 500, 'Failed to withdraw statement dispute');
+  }
+}
+
 // Approved earnings export (770): confirmed|paid commissions only.
 // Pending commissions are not approved yet; void and disputed
 // commissions never are. The export is scoped to the owner's program
@@ -2799,6 +2899,20 @@ async function getAffiliateCommissions(req, res) {
 
     if (!userId) return sendError(res, 401, 'Unauthorized');
 
+    // G15-A15 (D-916): limit/skip arrive as raw query strings — a
+    // non-numeric limit used to 500 the endpoint, and a huge limit
+    // returned everything. Validate them strictly (400 on garbage)
+    // and clamp the limit to the owner-list max of 200.
+    const parsedLimit = Number(limit);
+    const parsedSkip = Number(skip);
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1) {
+      return sendValidationError(res, { limit: 'Limit must be a whole number between 1 and 200' });
+    }
+    if (!Number.isInteger(parsedSkip) || parsedSkip < 0) {
+      return sendValidationError(res, { skip: 'Skip must be a whole number of 0 or more' });
+    }
+    const cappedLimit = Math.min(parsedLimit, 200);
+
     // Verify program belongs to user
     const program = await pool.query(
       'SELECT * FROM affiliate_programs WHERE id = $1 AND helper_id = $2',
@@ -2818,7 +2932,7 @@ async function getAffiliateCommissions(req, res) {
     }
 
     query += ` ORDER BY ac.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(limit, skip);
+    params.push(cappedLimit, parsedSkip);
 
     const commissions = await pool.query(query, params);
 
@@ -3618,6 +3732,7 @@ module.exports = {
   listCorrectionRequests,
   listAdminCorrectionRequests,
   decideCorrectionRequest,
+  withdrawCorrectionRequest,
   getReferralPerformance,
   listStatements,
   getStatementDetail,
@@ -3626,6 +3741,7 @@ module.exports = {
   listStatementDisputes,
   listAdminStatementDisputes,
   decideStatementDispute,
+  withdrawStatementDispute,
   exportApprovedEarnings,
   listSupplierOrders,
   getSupplierOrderDetail,

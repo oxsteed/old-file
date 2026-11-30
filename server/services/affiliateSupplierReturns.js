@@ -299,10 +299,13 @@ async function listSupplierReturns(pool, program, { status, limit = 50, offset =
          JOIN marketplace_order_items oi ON oi.order_id = mo.id
          JOIN marketplace_products mp ON oi.product_id = mp.id
         WHERE r.status = ANY($4::text[])
+          -- G15-B6 (D-920): the count carries the same mo.status filter
+          -- as the list above, so the total never overstates the page.
+          AND mo.status = ANY($5::text[])
         GROUP BY r.id
        HAVING COUNT(oi.id) FILTER (WHERE ${itemAttributableSql()}) > 0
      ) attributable_returns`,
-    [...params, statusList]
+    [...params, statusList, ['paid', 'processing', 'completed', 'refunded']]
   );
   return {
     rows: rows.map((row) => ({

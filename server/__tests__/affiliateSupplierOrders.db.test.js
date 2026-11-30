@@ -336,7 +336,10 @@ dbDescribe('supplier order inbox against the real database', () => {
     expect(res.body.data.lines[0].product_name).toBe('Depot Widget');
     expect(res.body.data.lines[0].quantity).toBe(1);
     expect(res.body.data.lines[0].unit_price_cents).toBe(1000);
-    expect(res.body.data.order.total_cents).toBe(9000);
+    // G15-A9 (D-910): the full-order money fields are dropped from the
+    // serialized order (the row still carries 9000 in the DB); only
+    // the program's own share is exposed.
+    expect(res.body.data.order).not.toHaveProperty('total_cents');
     expect(res.body.data.order.program_total_cents).toBe(1000);
     expect(res.body.data.commissions).toHaveLength(0);
 
@@ -689,5 +692,152 @@ dbDescribe('supplier order inbox against the real database', () => {
     expect(res.statusCode).toBe(200);
     const ids = res.body.data.map((o) => String(o.id));
     expect(ids).toContain(String(depotOrderId));
+  });
+
+  // G15-A9 (D-910): the serialized supplier order drops the full-order
+  // money fields — a mixed cart's whole-order totals would leak another
+  // program's revenue — and keeps only the program's own share. Checked
+  // on both the inbox list and the detail, where the order row in the
+  // DB still carries the full totals (9000 on the mixed order).
+  test('G15-A9 (D-910): serialized supplier orders expose program_total_cents and drop the full-order money fields', async () => {
+    const DROPPED = ['total_cents', 'subtotal_cents', 'tax_cents', 'shipping_cents', 'discount_cents'];
+    const res = await call(listSupplierOrders, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.length).toBeGreaterThan(0);
+    for (const row of res.body.data) {
+      expect(row).toHaveProperty('program_total_cents');
+      expect(typeof row.program_total_cents).toBe('number');
+      for (const field of DROPPED) expect(row).not.toHaveProperty(field);
+    }
+    const mixed = res.body.data.find((r) => String(r.id) === String(mixedOrderId));
+    expect(mixed.program_total_cents).toBe(1000);
+    const detail = await call(getSupplierOrderDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(mixedOrderId) },
+      query: {},
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.body.data.order.program_total_cents).toBe(1000);
+    for (const field of DROPPED) expect(detail.body.data.order).not.toHaveProperty(field);
+    // The stored row still has the full totals; only the serializer drops them.
+    const { rows: [stored] } = await pool.query(
+      'SELECT total_cents, subtotal_cents FROM marketplace_orders WHERE id = $1',
+      [mixedOrderId]
+    );
+    // node-pg returns bigint columns as strings; compare numerically.
+    expect(Number(stored.total_cents)).toBe(9000);
+    expect(Number(stored.subtotal_cents)).toBe(9000);
+  });
+
+  // G15-A10 (D-911): the decide path is race-safe. Two concurrent
+  // identical accepts both answer 200 with exactly one idempotent
+  // repeat (the loser's 23505 unique-violation is re-read, never a
+  // 500), exactly one decision row lands, and the opposite decision
+  // afterwards is still a 409.
+  test('G15-A10 (D-911): concurrent identical decides both 200 with one idempotent repeat, and the opposite decision is 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2500,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    const acceptReq = () => ({
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: {},
+    });
+    const [first, second] = await Promise.all([
+      call(acceptSupplierOrder, acceptReq()),
+      call(acceptSupplierOrder, acceptReq()),
+    ]);
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(first.body.data.decision).toBe('accepted');
+    expect(second.body.data.decision).toBe('accepted');
+    expect([first.body.alreadyDecided, second.body.alreadyDecided].sort()).toEqual([false, true]);
+    const { rows } = await pool.query(
+      `SELECT decision FROM affiliate_supplier_order_decisions
+        WHERE order_id = $1 AND affiliate_program_id = $2`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].decision).toBe('accepted');
+    const conflict = await call(declineSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: { reason: 'Changed my mind' },
+    });
+    expect(conflict.statusCode).toBe(409);
+    const { rows: [still] } = await pool.query(
+      'SELECT decision FROM affiliate_supplier_order_decisions WHERE order_id = $1',
+      [order.id]
+    );
+    expect(still.decision).toBe('accepted');
+  });
+
+  // G15-A10 (D-911): concurrent opposite decides also serialize to
+  // exactly one decision: one caller gets the 200, the other the 409
+  // (via the pre-check or the 23505 re-read), never a 500 or two rows.
+  test('G15-A10 (D-911): concurrent opposite decides leave exactly one decision and answer 200 + 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2500,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    const [accepted, declined] = await Promise.all([
+      call(acceptSupplierOrder, {
+        user: { id: owner.id },
+        params: { programId: String(program.id), orderId: String(order.id) },
+        body: {},
+      }),
+      call(declineSupplierOrder, {
+        user: { id: owner.id },
+        params: { programId: String(program.id), orderId: String(order.id) },
+        body: { reason: 'Out of stock' },
+      }),
+    ]);
+    expect([accepted.statusCode, declined.statusCode].sort()).toEqual([200, 409]);
+    const winner = accepted.statusCode === 200 ? accepted : declined;
+    const { rows } = await pool.query(
+      `SELECT decision FROM affiliate_supplier_order_decisions
+        WHERE order_id = $1 AND affiliate_program_id = $2`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
+    expect(winner.body.data.decision).toBe(rows[0].decision);
+  });
+
+  // G15-A10 (D-911): concurrent escalation raises serialize to one
+  // open row: one caller gets the 200, the other the 409 the pre-check
+  // returns (the 23505 catch answers the same 409 when the race
+  // collides on the partial unique index instead).
+  test('G15-A10 (D-911): concurrent escalation raises leave one open escalation and answer 200 + 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2500,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    const raiseReq = (description) => ({
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: { reason: 'unaccepted', description },
+    });
+    const [first, second] = await Promise.all([
+      call(createSupplierOrderEscalation, raiseReq('No decision after three days.')),
+      call(createSupplierOrderEscalation, raiseReq('Buyer is asking again.')),
+    ]);
+    expect([first.statusCode, second.statusCode].sort()).toEqual([200, 409]);
+    const { rows } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_escalations
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
   });
 });

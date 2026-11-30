@@ -246,6 +246,7 @@ router.get('/:programId/referral-links/:linkId/outcomes', requireAuth, requireHe
 router.get('/:programId/referral-performance', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralPerformance);
 router.post('/:programId/referral-attributions/:attributionId/reverse', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.reverseReferralAttribution);
 router.post('/:programId/referral-attributions/:attributionId/correction-requests', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createCorrectionRequest);
+router.post('/:programId/referral-correction-requests/:requestId/withdraw', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.withdrawCorrectionRequest);
 router.get('/:programId/referral-correction-requests', requireAuth, requireHelperCapability, affiliatePayoutsController.listCorrectionRequests);
 
 // ── Statements (Group 15 Slice 6d, D-828/D-829) ─────────────────────────
@@ -255,6 +256,7 @@ router.get('/:programId/earnings-adjustments', requireAuth, requireHelperCapabil
 
 // ── Statement disputes + approved earnings export (Slice 6d, D-831/D-832) ─
 router.post('/:programId/statements/:payoutId/disputes', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createStatementDispute);
+router.post('/:programId/statement-disputes/:disputeId/withdraw', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.withdrawStatementDispute);
 router.get('/:programId/statement-disputes', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatementDisputes);
 router.get('/:programId/earnings-export.csv', requireAuth, requireHelperCapability, creditExportLimiter, affiliatePayoutsController.exportApprovedEarnings);
 

@@ -76,11 +76,9 @@ function serializeSupplierOrder(row) {
     id: String(row.id),
     customer_id: row.customer_id,
     customer_first_name: row.customer_first_name || null,
-    total_cents: Number(row.total_cents || 0),
-    subtotal_cents: Number(row.subtotal_cents || 0),
-    tax_cents: Number(row.tax_cents || 0),
-    shipping_cents: Number(row.shipping_cents || 0),
-    discount_cents: Number(row.discount_cents || 0),
+    // G15-A9 (D-910): the full-order money fields are dropped — the
+    // whole order's totals leak another program's revenue when a cart
+    // mixes programs (D-833). Only the program's own share is exposed.
     program_total_cents: Number(row.program_total_cents || 0),
     status: row.status,
     payment_method: row.payment_method || null,
@@ -359,6 +357,25 @@ async function decideSupplierOrder({ pool, program, orderId, userId, decision, r
     return { decision: serializeDecision(inserted), alreadyDecided: false, buyerId: detail.order.customer_id };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
+    // G15-A10 (D-911): a concurrent first decide lost the race to the
+    // UNIQUE (order_id, affiliate_program_id) row. The decision landed,
+    // so answer idempotently instead of 500ing: re-read the winner's row
+    // and return the 200 when it matches, the 409 when it differs.
+    if (err.code === '23505') {
+      const { rows: [winner] } = await pool.query(
+        `SELECT * FROM affiliate_supplier_order_decisions
+          WHERE order_id = $1 AND affiliate_program_id = $2`,
+        [orderId, program.id]
+      );
+      if (winner) {
+        if (winner.decision === decision) {
+          return { decision: serializeDecision(winner), alreadyDecided: true, buyerId: detail.order.customer_id };
+        }
+        const conflict = new Error(`Order already ${winner.decision}`);
+        conflict.statusCode = 409;
+        throw conflict;
+      }
+    }
     throw err;
   } finally {
     client.release();
@@ -549,6 +566,14 @@ async function fulfillSupplierOrderLines({ pool, program, orderId, userId, lines
       err.statusCode = 404;
       throw err;
     }
+    // G15-B11 (D-924): lines cannot be fulfilled on a delivered order —
+    // fulfilling after the buyer confirmed delivery would move the return
+    // bound (fulfilled_quantity) on an order already closed as delivered.
+    if (order.status === 'completed') {
+      const err = new Error('Order is already delivered');
+      err.statusCode = 409;
+      throw err;
+    }
     const updatedLines = [];
     for (const [itemId, quantity] of wanted) {
       const { rows: [line] } = await client.query(
@@ -697,6 +722,13 @@ async function raiseSupplierOrderDelay({ pool, program, orderId, userId, reason,
       err.statusCode = 404;
       throw err;
     }
+    // G15-B11 (D-924): a delay cannot be raised on a delivered order —
+    // delivery already happened, so there is nothing left to delay.
+    if (order.status === 'completed') {
+      const err = new Error('Order is already delivered');
+      err.statusCode = 409;
+      throw err;
+    }
     const { rows: [open] } = await client.query(
       `SELECT id FROM affiliate_supplier_order_delays
         WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'
@@ -719,6 +751,14 @@ async function raiseSupplierOrderDelay({ pool, program, orderId, userId, reason,
     return { delay: serializeDelay(delay), buyerId: detail.order.customer_id };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
+    // G15-A10 (D-911): a concurrent raise lost the race to the partial
+    // unique index on open delays. The open row exists, so answer the
+    // 409 the pre-check returns instead of 500ing.
+    if (err.code === '23505') {
+      const conflict = new Error('A delay is already open for this order');
+      conflict.statusCode = 409;
+      throw conflict;
+    }
     throw err;
   } finally {
     client.release();
@@ -849,6 +889,14 @@ async function raiseSupplierOrderEscalation({ pool, program, orderId, userId, re
     return serializeEscalation(inserted);
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
+    // G15-A10 (D-911): a concurrent raise lost the race to the partial
+    // unique index on open escalations. The open row exists, so answer
+    // the 409 the pre-check returns instead of 500ing.
+    if (err.code === '23505') {
+      const conflict = new Error('An escalation is already open for this order');
+      conflict.statusCode = 409;
+      throw conflict;
+    }
     throw err;
   } finally {
     client.release();

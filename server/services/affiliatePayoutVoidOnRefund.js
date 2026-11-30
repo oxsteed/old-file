@@ -75,6 +75,45 @@ async function voidClaimedCommissionsForRefund(client, orderId) {
     return { voidedCount: 0, voidedCents: 0, payouts: [], orderId };
   }
 
+  // G15-A20 (D-918): a void re-derives the attribution it confirmed.
+  // An attribution is confirmed on the referred helper's first
+  // non-void commission (first_commission_id). When that commission
+  // voids, re-point at the helper's next earliest non-void commission,
+  // or revert to pending when none remains, so the outcomes table
+  // stops showing a confirmed referral with $0 earned. Runs in the
+  // same refund transaction, so it commits or rolls back with the void;
+  // a reverted attribution re-converts on the next nightly sweep if a
+  // later commission earns.
+  for (const voidedRow of voided.rows) {
+    const { rows: affected } = await client.query(
+      `SELECT id, referred_user_id FROM affiliate_referral_attributions
+        WHERE first_commission_id = $1 AND status = 'confirmed'`,
+      [voidedRow.id]
+    );
+    for (const attr of affected) {
+      const { rows: [next] } = await client.query(
+        `SELECT ac.id FROM affiliate_commissions ac
+           JOIN affiliate_programs ap ON ap.id = ac.affiliate_program_id
+          WHERE ap.helper_id = $1 AND ac.status <> 'void'
+          ORDER BY ac.created_at ASC, ac.id ASC LIMIT 1`,
+        [attr.referred_user_id]
+      );
+      if (next) {
+        await client.query(
+          `UPDATE affiliate_referral_attributions SET first_commission_id = $1 WHERE id = $2`,
+          [next.id, attr.id]
+        );
+      } else {
+        await client.query(
+          `UPDATE affiliate_referral_attributions
+              SET status = 'pending', converted_at = NULL, first_commission_id = NULL
+            WHERE id = $1`,
+          [attr.id]
+        );
+      }
+    }
+  }
+
   // Group by payout (an order's commissions can span payouts in theory).
   // The void subtracts the kept share the payout counted, not the stored
   // commission: a claim that pro-rated for an earlier partial refund

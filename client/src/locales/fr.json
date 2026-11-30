@@ -25731,6 +25731,8 @@
       "archiveButton": "Archiver",
       "restoreButton": "Restaurer",
       "archivedTitle": "Liens archivés ({count})",
+      "retiredTitle": "Liens retirés ({count})",
+      "retiredBadge": "Retiré",
       "legacyLinkLabel": "Lien de la place de marché",
       "previewAttributesYes": "Ce lien vous attribue les parrainages.",
       "previewAttributesNo": "Ce lien n’attribue pas de parrainage pour le moment.",

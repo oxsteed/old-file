@@ -49,6 +49,8 @@ const {
   supersedeSupplierKitSubstitution,
   getSupplierKitInventory,
   previewSupplierKitPublic,
+  pauseSupplierKit,
+  pauseSupplierCatalogItem,
 } = require('../controllers/affiliatePayoutsController');
 
 test('affiliate supplier kits DB suite requires explicit synthetic disposable database opt-in', () => {
@@ -788,5 +790,113 @@ dbDescribe('supplier kit builder against the real database', () => {
       params: { kitId: '999999999' },
     });
     expect(unknown.statusCode).toBe(404);
+  });
+
+  test('G15-B5 (D-919): inventory of a paused kit reads every named line as paused', async () => {
+    const kit = await makeKit({ name: 'B5 paused inventory kit' });
+    await addItemToKit(kit.id, availableProductId, 1);
+    await addItemToKit(kit.id, secondAvailableProductId, 2);
+
+    const before = await call(getSupplierKitInventory, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(before.statusCode).toBe(200);
+    expect(before.body.data.lines.map((l) => l.stockState)).toEqual(['available', 'available']);
+
+    const paused = await call(pauseSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { reason: 'Paused for the B5 audit check' },
+    });
+    expect(paused.statusCode).toBe(200);
+    expect(paused.body.data.paused).toBe(true);
+
+    const res = await call(getSupplierKitInventory, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.lines).toHaveLength(2);
+    expect(res.body.data.lines.map((l) => l.stockState)).toEqual(['paused', 'paused']);
+    expect(res.body.data.summary.pausedLines).toBe(2);
+    expect(res.body.data.summary.availableLines).toBe(0);
+  });
+
+  test('G15-B8 (D-922): preview shows a paused substitute as unavailable even though the product row is live', async () => {
+    const original = await makeProduct({ name: 'B8 original out of stock', isAvailable: false });
+    const substitute = await makeProduct({ name: 'B8 substitute live' });
+    const kit = await makeKitWithItem(original.id, 1);
+    const item = kit.items[0];
+    const recorded = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: substitute.id,
+      reason: 'Original is out; substitute covers the job',
+    });
+    expect(recorded.statusCode).toBe(201);
+
+    // The substitute product row itself is still live and available.
+    const { rows: [live] } = await pool.query(
+      'SELECT is_active, is_available FROM marketplace_products WHERE id = $1',
+      [substitute.id]
+    );
+    expect(live.is_active).toBe(true);
+    expect(live.is_available).toBe(true);
+    // The kit detail still reports the live flag on the substitution.
+    const detail = await call(getSupplierKitDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(detail.body.data.items[0].substitution.available).toBe(true);
+
+    // Pause the substitute in this program: its effective availability
+    // drops even though the marketplace row never changed.
+    const paused = await call(pauseSupplierCatalogItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), productId: String(substitute.id) },
+      body: { reason: 'Substitute paused for the B8 audit check' },
+    });
+    expect(paused.statusCode).toBe(200);
+
+    const res = await call(previewSupplierKitPublic, {
+      user: undefined,
+      params: { kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    const line = res.body.data.items[0];
+    expect(line.substitution).toMatchObject({
+      name: 'B8 substitute live',
+      available: false,
+    });
+    expect(line.effectiveAvailable).toBe(false);
+    expect(res.body.data.estimatedTotalCents).toBe(0);
+  });
+
+  test('G15-B8 (D-922): preview drops a closed fallback program', async () => {
+    // A fresh program as the fallback, so closing it touches no
+    // shared fixture program.
+    const fallbackProgram = await makeProgram(owner.id, 'amazon');
+    const kit = await makeKit({
+      name: 'B8 fallback kit',
+      fallbackLabel: 'Try our Amazon program instead',
+      fallbackProgramId: fallbackProgram.id,
+    });
+    expect(kit.fallbackProgram).toMatchObject({
+      id: Number(fallbackProgram.id),
+      programType: 'amazon',
+      status: 'active',
+    });
+
+    await pool.query(
+      `UPDATE affiliate_programs SET status = 'closed' WHERE id = $1`,
+      [fallbackProgram.id]
+    );
+
+    const res = await call(previewSupplierKitPublic, {
+      user: undefined,
+      params: { kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.fallbackLabel).toBe('Try our Amazon program instead');
+    expect(res.body.data.fallbackProgramType).toBeNull();
   });
 });

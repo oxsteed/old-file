@@ -25731,6 +25731,8 @@
       "archiveButton": "Archivar",
       "restoreButton": "Restaurar",
       "archivedTitle": "Enlaces archivados ({count})",
+      "retiredTitle": "Enlaces retirados ({count})",
+      "retiredBadge": "Retirado",
       "legacyLinkLabel": "Enlace del marketplace",
       "previewAttributesYes": "Este enlace te atribuye las referencias.",
       "previewAttributesNo": "Este enlace no atribuye referencias en este momento.",

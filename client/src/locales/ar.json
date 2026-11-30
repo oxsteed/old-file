@@ -25742,6 +25742,8 @@
       "archiveButton": "أرشفة",
       "restoreButton": "استعادة",
       "archivedTitle": "الروابط المؤرشفة ({count})",
+      "retiredTitle": "الروابط المتقاعدة ({count})",
+      "retiredBadge": "متقاعد",
       "legacyLinkLabel": "رابط السوق",
       "previewAttributesYes": "هذا الرابط ينسب الإحالات إليك.",
       "previewAttributesNo": "هذا الرابط لا ينسب الإحالات حاليًا.",

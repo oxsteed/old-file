@@ -25731,6 +25731,8 @@
       "archiveButton": "Achive",
       "restoreButton": "Retabli",
       "archivedTitle": "Lyen achive ({count})",
+      "retiredTitle": "Lyen yo retire ({count})",
+      "retiredBadge": "Retire",
       "legacyLinkLabel": "Lyen mache a",
       "previewAttributesYes": "Lyen sa a ba ou referans yo.",
       "previewAttributesNo": "Lyen sa a pa bay referans pou kounye a.",

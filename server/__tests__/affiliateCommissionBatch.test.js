@@ -227,3 +227,32 @@ describe('affiliate null-rate skip (Oct 30 item 17)', () => {
     expect(String(select[0])).toMatch(/ap_flagged\.commission_rate IS NULL/);
   });
 });
+
+describe('affiliate commission selection order (G15-A14, D-915)', () => {
+  beforeEach(() => {
+    resetMocks();
+  });
+
+  function selectionQuery() {
+    const select = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM marketplace_order_items'));
+    expect(select).toBeTruthy();
+    return String(select[0]);
+  }
+
+  test('selection orders oldest first so a backlog drains in order', async () => {
+    await runAffiliateCommissionBatch();
+    const sql = selectionQuery();
+    expect(sql).toMatch(/ORDER BY mo\.created_at ASC/);
+    expect(sql).toMatch(/LIMIT 1000/);
+  });
+
+  test('the ordering clause is ASC, not DESC', async () => {
+    await runAffiliateCommissionBatch();
+    const sql = selectionQuery();
+    const ordering = sql.match(/ORDER BY mo\.created_at \w+/);
+    expect(ordering).toBeTruthy();
+    expect(ordering[0]).toBe('ORDER BY mo.created_at ASC');
+    expect(ordering[0]).not.toContain('DESC');
+    expect(sql).not.toMatch(/ORDER BY mo\.created_at DESC/);
+  });
+});

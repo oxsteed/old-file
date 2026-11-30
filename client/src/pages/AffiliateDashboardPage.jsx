@@ -230,6 +230,9 @@ export default function AffiliateDashboardPage() {
   const [linkPreview, setLinkPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [showArchivedLinks, setShowArchivedLinks] = useState(false);
+  // G15-A18 (D-917): retired links render in their own read-only
+  // section, collapsed by default like the archived one.
+  const [showRetiredLinks, setShowRetiredLinks] = useState(false);
   // Slice 6c (D-823..D-826): referral outcomes, campaign performance,
   // reversal, and correction requests for the selected program.
   const [referralPerformance, setReferralPerformance] = useState(null);
@@ -2181,6 +2184,32 @@ export default function AffiliateDashboardPage() {
                                 >
                                   {t('affiliateDashboard.referral.restoreButton')}
                                 </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {/* G15-A18 (D-917): links retired at program close
+                            are read-only history — label, URL and a Retired
+                            badge, no rename/archive/restore/copy actions.
+                            Retired is terminal and retired links attribute
+                            nothing new, so no action on them is valid. */}
+                        {referralLinks.some((l) => l.status === 'retired') && (
+                          <div>
+                            <button
+                              onClick={() => setShowRetiredLinks((v) => !v)}
+                              className="text-[11px] font-semibold text-gray-400 hover:text-gray-200" data-track="ui.911eb77e84.74"
+                            >
+                              {t('affiliateDashboard.referral.retiredTitle', { count: referralLinks.filter((l) => l.status === 'retired').length })}
+                            </button>
+                            {showRetiredLinks && referralLinks.filter((l) => l.status === 'retired').map((l) => (
+                              <div key={l.id} className="flex items-center gap-3 bg-gray-800/40 rounded-xl px-4 py-3 mt-2">
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs text-gray-400 font-medium truncate">{l.label}</p>
+                                  <p className="text-xs text-gray-600 truncate font-mono mt-0.5">{l.url}</p>
+                                </div>
+                                <span className="px-2 py-1 text-[11px] font-semibold text-gray-400 bg-gray-700/60 rounded-full shrink-0">
+                                  {t('affiliateDashboard.referral.retiredBadge')}
+                                </span>
                               </div>
                             ))}
                           </div>

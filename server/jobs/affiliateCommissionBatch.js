@@ -150,7 +150,10 @@ async function runAffiliateCommissionBatch() {
             AND ap_flagged.commission_rate IS NULL
             AND ap_flagged.commission_rate_missing_at IS NOT NULL
         )
-      ORDER BY mo.created_at DESC
+      -- G15-A14 (D-915): oldest-first, so a backlog over the 1,000-row
+      -- cap drains in order instead of starving the oldest lines
+      -- forever while the newest keep processing.
+      ORDER BY mo.created_at ASC
       LIMIT 1000
     `);
 

@@ -852,4 +852,36 @@ dbDescribe('supplier shipment against the real database', () => {
     expect(buyer.body.data.delays[0].reason).toBe('awaiting_stock');
     expect(buyer.body.data.delays[0].message).toBe('Restock was short one unit.');
   });
+
+  // G15-A10 (D-911): concurrent delay raises serialize to one open
+  // delay: one caller gets the 200, the other the 409 the pre-check
+  // returns (the 23505 catch answers the same 409 when the race
+  // collides on the partial unique index instead). A fresh accepted
+  // order keeps this test independent of the shared delayOrderId
+  // episode above.
+  test('G15-A10 (D-911): concurrent delay raises leave one open delay and answer 200 + 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2000,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    await decide(order.id, program.id, owner.id, 'accepted', null);
+    const raise = (message) => call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: { reason: 'supplier_delay', message },
+    });
+    const [first, second] = await Promise.all([
+      raise('Running a day behind.'),
+      raise('Also delayed, second flag.'),
+    ]);
+    expect([first.statusCode, second.statusCode].sort()).toEqual([200, 409]);
+    const { rows } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
+  });
 });

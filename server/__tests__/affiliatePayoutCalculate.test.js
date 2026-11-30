@@ -19,7 +19,7 @@ jest.mock('../services/sanctionsScreeningService', () => ({ assertSanctionsClear
 // the mock suite stubs it clean by default and overrides per test.
 jest.mock('../services/affiliateAntiFraudService', () => ({ detectAffiliateeFraud: jest.fn().mockResolvedValue({ fraud_risk: 'LOW', flags: [], should_block: false }) }));
 
-const { calculateAndCreatePayout } = require('../controllers/affiliatePayoutsController');
+const { calculateAndCreatePayout, listReferralLinks, getAffiliateCommissions } = require('../controllers/affiliatePayoutsController');
 
 function route(handlers) {
   mockQuery.mockImplementation(async (sql, params) => {
@@ -208,4 +208,99 @@ test('calculate holds an unscreenable row and throws no_commissions when it was 
   expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'no_commissions' }));
   expect(mockQuery.mock.calls.some(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)))).toBe(false);
   expect(mockQuery.mock.calls.some(([s]) => /SET status = 'disputed'/.test(String(s)))).toBe(false);
+});
+
+// G15-A15 (D-916): owner lists share the statements list's page shape
+// (parseOwnerListPage: default 50, max 200), and getAffiliateCommissions
+// strictly validates limit/skip (400 on non-integer, limit < 1, or
+// skip < 0) and clamps limit to 200. The limit/offset travel as query
+// params ($3/$4 for links, $2/$3 for commissions), never interpolated.
+describe('owner list pagination (G15-A15, D-916)', () => {
+  function mockRes() {
+    const res = {};
+    res.status = jest.fn().mockReturnValue(res);
+    res.json = jest.fn().mockReturnValue(res);
+    return res;
+  }
+
+  function linkRow() {
+    return {
+      id: 5,
+      affiliate_program_id: '7',
+      label: 'Spring campaign',
+      code: 'LINKCODE1',
+      status: 'active',
+      archived_at: null,
+      created_at: '2026-11-01T00:00:00.000Z',
+      updated_at: '2026-11-01T00:00:00.000Z',
+    };
+  }
+
+  function routeLinks() {
+    route([
+      [/FROM affiliate_programs WHERE id/, { rows: [{ id: '7', helper_id: 'owner', status: 'active' }] }],
+      [/FROM affiliate_referral_links/, { rows: [linkRow()] }],
+      [/SELECT referral_code FROM users/, { rows: [{ referral_code: 'REF123' }] }],
+    ]);
+  }
+
+  function linksQueryCall() {
+    const call = mockQuery.mock.calls.find(([s]) => /FROM affiliate_referral_links/.test(String(s)));
+    expect(call).toBeDefined();
+    return call;
+  }
+
+  test('listReferralLinks with no pagination query uses LIMIT 50', async () => {
+    routeLinks();
+    const res = mockRes();
+    await listReferralLinks(
+      { user: { id: 'owner' }, params: { programId: '7' }, query: {} },
+      res
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    expect(res.json.mock.calls[0][0].data).toHaveLength(1);
+    expect(linksQueryCall()[1]).toEqual(['7', false, 50, 0]);
+  });
+
+  test('listReferralLinks with limit=1000000 caps at LIMIT 200', async () => {
+    routeLinks();
+    const res = mockRes();
+    await listReferralLinks(
+      { user: { id: 'owner' }, params: { programId: '7' }, query: { limit: '1000000' } },
+      res
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    expect(linksQueryCall()[1]).toEqual(['7', false, 200, 0]);
+  });
+
+  test('getAffiliateCommissions with limit=abc answers 400 and never queries', async () => {
+    const res = mockRes();
+    await getAffiliateCommissions(
+      { user: { id: 'owner' }, params: { programId: '7' }, query: { limit: 'abc' } },
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: 'Validation failed',
+      code: 'validation_failed',
+      fields: expect.objectContaining({ limit: expect.any(String) }),
+    }));
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('getAffiliateCommissions with limit=1000000 caps the query at 200', async () => {
+    route([
+      [/FROM affiliate_programs WHERE id/, { rows: [{ id: '7', helper_id: 'owner', status: 'active' }] }],
+      [/FROM affiliate_commissions/, { rows: [] }],
+    ]);
+    const res = mockRes();
+    await getAffiliateCommissions(
+      { user: { id: 'owner' }, params: { programId: '7' }, query: { limit: '1000000' } },
+      res
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: [] }));
+    const call = mockQuery.mock.calls.find(([s]) => /FROM affiliate_commissions/.test(String(s)));
+    expect(call).toBeDefined();
+    expect(call[1]).toEqual(['7', 200, 0]);
+  });
 });
