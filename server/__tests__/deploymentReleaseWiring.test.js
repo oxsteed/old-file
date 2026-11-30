@@ -376,7 +376,7 @@ describe('deployment release identity wiring', () => {
   test('does not duplicate the native Coolify deployment from GitHub Actions', () => {
     const workflow = fs.readFileSync(workflowPath, 'utf8');
 
-    expect(workflow).toContain('branches: [old-files-claude]');
+    expect(workflow).toContain('branches: [old-files-claude, backup]');
     // F-11: actions are pinned by commit SHA (v7.0.1).
     expect(workflow).toMatch(/uses: actions\/checkout@[0-9a-f]{40} # v7\./);
     expect(workflow).toContain('run: node --test scripts/deploy-coolify.test.cjs');
