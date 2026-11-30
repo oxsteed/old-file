@@ -218,6 +218,121 @@ function ProfileApprovals() {
   );
 }
 
+// G10-8 (D-938, D-963): admin queue for below-floor cut requests. An
+// approval applies the requested cut and records it as the approved
+// below-floor value; a denial leaves the consultant's current cut in
+// place. Every decision is written to the cut audit trail.
+function CutRequests() {
+  const { t } = useTranslation();
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [deciding, setDeciding] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        setLoading(true);
+        setError('');
+        const { data } = await axios.get('/consulting/contractor/admin/cut-requests');
+        if (!cancelled) setRequests(data?.requests || []);
+      } catch (err) {
+        if (!cancelled) setError(err.response?.data?.error || t('adminConsultingDashboard.cutRequests.loadError'));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [refresh, t]);
+
+  async function decide(requestId, action) {
+    setDeciding(`${requestId}:${action}`);
+    try {
+      await axios.post(`/consulting/contractor/admin/cut-requests/${requestId}/decision`, { action, note: note.trim() || null });
+      toast.success(t(action === 'approve' ? 'adminConsultingDashboard.cutRequests.approved' : 'adminConsultingDashboard.cutRequests.denied'));
+      setNote('');
+      setRefresh((value) => value + 1);
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('adminConsultingDashboard.cutRequests.decideFailed'));
+    } finally {
+      setDeciding(null);
+    }
+  }
+
+  return (
+    <section className="cpa-section" aria-labelledby="consultant-cut-requests-title">
+      <div className="cpa-header">
+        <h2 id="consultant-cut-requests-title" className="cpa-title">
+          {t('adminConsultingDashboard.cutRequests.title')}
+        </h2>
+      </div>
+      <p className="cpa-description">
+        {t('adminConsultingDashboard.cutRequests.description')}
+      </p>
+      {loading ? (
+        <p className="cpa-muted">{t('adminConsultingDashboard.loading')}</p>
+      ) : error ? (
+        <p role="alert" className="cpa-error">{error}</p>
+      ) : requests.length === 0 ? (
+        <p className="cpa-muted">{t('adminConsultingDashboard.cutRequests.empty')}</p>
+      ) : (
+        <div className="cpa-list">
+          {requests.map((request) => (
+            <div key={request.id} className="cpa-card">
+              <div className="cpa-card-top">
+                <div>
+                  <p className="cpa-name">{request.first_name} {request.last_name}</p>
+                  <p className="cpa-email">{request.email}</p>
+                  <p className="cpa-meta">
+                    {t('adminConsultingDashboard.cutRequests.requested', { percent: ((Number(request.requested_cut_bps) || 0) / 100).toFixed(2), currentPercent: ((Number(request.current_cut_bps) || 0) / 100).toFixed(2) })}
+                  </p>
+                  {request.reason && (
+                    <p className="cpa-meta">
+                      {t('adminConsultingDashboard.cutRequests.reason')}: {request.reason}
+                    </p>
+                  )}
+                </div>
+                <span className="cpa-badge cpa-badge--pending">
+                  {t('adminConsultingDashboard.cutRequests.pending')}
+                </span>
+              </div>
+              <div className="cpa-decide">
+                <input
+                  className="cpa-input cpa-note-input"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t('adminConsultingDashboard.cutRequests.notePlaceholder')}
+                  maxLength={1000}
+                />
+                <button
+                  type="button"
+                  disabled={Boolean(deciding)}
+                  onClick={() => decide(request.id, 'approve')}
+                  className="cpa-btn cpa-btn--approve"
+                >
+                  {t('adminConsultingDashboard.cutRequests.approve')}
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(deciding)}
+                  onClick={() => decide(request.id, 'deny')}
+                  className="cpa-btn cpa-btn--decline"
+                >
+                  {t('adminConsultingDashboard.cutRequests.deny')}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function CreateRequestModal({ consultants, onClose, onCreated }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({
@@ -624,6 +739,9 @@ export default function ConsultingDashboard() {
 
       {/* Group 10 item 504: consultant profile approvals */}
       <ProfileApprovals />
+
+      {/* G10-8 (D-938, D-963): below-floor cut requests */}
+      <CutRequests />
 
       {/* Requests Table */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>

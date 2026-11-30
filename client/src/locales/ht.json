@@ -27983,6 +27983,10 @@
       "label": "Pri ou yo",
       "minimum": "Pri minimòm pakè a: {{amount}}",
       "cut": "Komisyon referans OxSteed: {{percent}}%",
+    "cutFloor": "Komisyon minimòm OxSteed: {{percent}}% (OxSteed fikse li)",
+    "cutEffective": "Komisyon yo aplike sou nouvo referans yo: {{percent}}%",
+    "cutPending": "Demann ou pou yon komisyon {{percent}}% ap tann apwobasyon yon admin. Komisyon ou ye kounye a rete {{currentPercent}}% jouskaske yo deside.",
+    "cutFloorHint": "Komisyon OxSteed la pa ka desann anba {{percent}}% san apwobasyon yon admin. Lè ou anrejistre yon valè ki pi ba, sa voye yon demann.",
       "limit": "Limit referans aktif: {{count}}",
       "viewPublic": "Wè pwofil piblik ou"
     },
@@ -39457,6 +39461,21 @@
       "specialties": "Espesyalite",
       "experience": "{{count}} ane eksperyans",
       "note": "Nòt revizè a",
+      "notePlaceholder": "Nòt pou konsiltan an (opsyonèl)"
+    },
+    "cutRequests": {
+      "title": "Demann komisyon anba planche a",
+      "description": "Konsiltan ki mande yon komisyon OxSteed anba planche a tann isit la. Lè ou apwouve, yo aplike komisyon yo te mande a; lè ou refize, komisyon yo ye kounye a rete. Chak desizyon anrejistre nan istwa komisyon yo.",
+      "empty": "Pa gen demann komisyon anba planche a k ap tann.",
+      "loadError": "Demann komisyon yo pa t kapab chaje.",
+      "decideFailed": "Desizyon an pa t kapab anrejistre.",
+      "approved": "Demann komisyon an apwouve.",
+      "denied": "Demann komisyon an refize.",
+      "approve": "Apwouve",
+      "deny": "Refize",
+      "pending": "Ap tann",
+      "requested": "Komisyon yo mande: {{percent}}% (komisyon kounye a: {{currentPercent}}%)",
+      "reason": "Rezon",
       "notePlaceholder": "Nòt pou konsiltan an (opsyonèl)"
     },
     "areas.acquisitionPreparation": "preparasyon akizisyon",

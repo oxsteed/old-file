@@ -1538,6 +1538,11 @@ export default function ConsultantContractorDashboard() {
                   </div>
                 ))}
               </div>
+              {/* G10-8 (D-938, D-963): saving a cut below the floor sends
+                  an approval request instead of changing the cut. */}
+              {dashboard?.pricingSummary?.cut_floor_bps != null && (
+                <p className="mt-2 text-xs text-gray-500">{t('consultantContractorDashboard.pricing.cutFloorHint', { percent: ((dashboard.pricingSummary.cut_floor_bps || 0) / 100).toFixed(2) })}</p>
+              )}
 
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 {PROFILE_TOGGLES.map(([labelFallback, key, labelKey]) => (
@@ -1577,6 +1582,18 @@ export default function ConsultantContractorDashboard() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantContractorDashboard.pricing.label')}</p>
                   <p className="mt-2 text-sm text-gray-200">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents) })}</p>
                   <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.cut', { percent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
+                  {/* G10-8 (D-938, D-963): the cut floor, the effective cut
+                      on new referrals, and any pending below-floor request. */}
+                  {dashboard.pricingSummary.cut_floor_bps != null && (
+                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.cutFloor', { percent: ((dashboard.pricingSummary.cut_floor_bps || 0) / 100).toFixed(2) })}</p>
+                  )}
+                  {dashboard.pricingSummary.effective_cut_bps != null
+                    && Number(dashboard.pricingSummary.effective_cut_bps) !== Number(dashboard.pricingSummary.default_oxsteed_cut_bps || 0) && (
+                    <p className="mt-1 text-sm text-yellow-400">{t('consultantContractorDashboard.pricing.cutEffective', { percent: ((dashboard.pricingSummary.effective_cut_bps || 0) / 100).toFixed(2) })}</p>
+                  )}
+                  {dashboard.pricingSummary.pending_cut_request && (
+                    <p className="mt-1 text-sm text-yellow-400">{t('consultantContractorDashboard.pricing.cutPending', { percent: ((dashboard.pricingSummary.pending_cut_request.requested_cut_bps || 0) / 100).toFixed(2), currentPercent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
+                  )}
                   <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.limit', { count: dashboard.pricingSummary.active_referral_limit })}</p>
                   {profile.approval_status === 'approved' && user?.id && (
                     <a href={`/consultants/${user.id}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200" data-track="ui.c62ffb2364.11">

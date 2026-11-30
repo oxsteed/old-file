@@ -27983,6 +27983,10 @@
       "label": "Vos tarifs",
       "minimum": "Prix minimum du forfait : {{amount}}",
       "cut": "Commission de recommandation OxSteed : {{percent}} %",
+    "cutFloor": "Commission minimale OxSteed : {{percent}} % (définie par OxSteed)",
+    "cutEffective": "Commission appliquée aux nouvelles recommandations : {{percent}} %",
+    "cutPending": "Votre demande de commission de {{percent}} % attend l’approbation d’un administrateur. Votre commission actuelle reste de {{currentPercent}} % en attendant.",
+    "cutFloorHint": "La commission OxSteed ne peut pas descendre sous {{percent}} % sans l’approbation d’un administrateur. Enregistrer une valeur inférieure envoie une demande.",
       "limit": "Limite de recommandations actives : {{count}}",
       "viewPublic": "Voir votre profil public"
     },
@@ -39457,6 +39461,21 @@
       "specialties": "Spécialités",
       "experience": "{{count}} ans d'expérience",
       "note": "Note du réviseur",
+      "notePlaceholder": "Note pour le consultant (facultatif)"
+    },
+    "cutRequests": {
+      "title": "Demandes de commission sous le plancher",
+      "description": "Les consultants qui demandent une commission OxSteed sous le plancher attendent ici. Approuver applique la commission demandée ; refuser laisse leur commission actuelle en place. Chaque décision est consignée dans l’historique des commissions.",
+      "empty": "Aucune demande de commission sous le plancher en attente.",
+      "loadError": "Impossible de charger les demandes de commission.",
+      "decideFailed": "La décision n’a pas pu être enregistrée.",
+      "approved": "Demande de commission approuvée.",
+      "denied": "Demande de commission refusée.",
+      "approve": "Approuver",
+      "deny": "Refuser",
+      "pending": "En attente",
+      "requested": "Commission demandée : {{percent}} % (commission actuelle : {{currentPercent}} %)",
+      "reason": "Motif",
       "notePlaceholder": "Note pour le consultant (facultatif)"
     },
     "areas.acquisitionPreparation": "préparation à l'acquisition",

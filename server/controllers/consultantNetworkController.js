@@ -1,6 +1,14 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
+const { logAdminAction } = require('../services/auditService');
+const {
+  getCutFloorBps,
+  effectiveCutBps,
+  logCutChange,
+  getPendingCutRequest,
+  listPendingCutRequests: listPendingCutRequestsFromDb,
+} = require('../services/consultantCutService');
 const { consultantEnforcement, requestsEnabled } = require('../services/access/flags');
 const { checkPayingAccess } = require('../services/access/consultantGate');
 const { notifySupportStaff } = require('../services/supportNotificationService');
@@ -61,6 +69,7 @@ async function getProfileWithIdentity(userId) {
        p.specialties,
        p.years_experience,
        p.default_oxsteed_cut_bps,
+       p.cut_below_floor_approved_bps,
        p.minimum_package_price_cents,
        p.active_referral_limit,
        p.accepts_new_referrals,
@@ -138,12 +147,29 @@ exports.upsertMyConsultantProfile = async (req, res) => {
     const referralLimit = Math.max(0, parseInt(active_referral_limit ?? 12, 10) || 0);
     const years = years_experience === '' || years_experience == null ? null : Math.max(0, parseInt(years_experience, 10) || 0);
 
+    // G10-8 (D-938, D-963): the cut floor. A cut below the floor is
+    // never stored by the consultant: it opens (or refreshes) one
+    // pending approval request and the stored cut stays where it was.
+    // A cut at or above the floor applies and clears any approved
+    // below-floor marker, since the exemption no longer applies.
+    const previousProfile = await getProfileWithIdentity(req.user.id);
+    const floorBps = await getCutFloorBps();
+    const belowFloor = oxsteedCut < floorBps;
+    const previousCut = previousProfile?.default_oxsteed_cut_bps ?? 2000;
+    const cutToStore = belowFloor ? previousCut : oxsteedCut;
+    const approvedToStore = belowFloor
+      ? (previousProfile?.cut_below_floor_approved_bps ?? null)
+      : null;
+
     const normalizedCoverageCountries = splitList(coverage_countries).map(sanitizeCountry).filter(Boolean);
     const normalizedCoverageRegions = splitList(coverage_regions);
     const normalizedLanguages = splitList(languages);
     const normalizedSpecialties = splitList(specialties);
 
-    const { rows } = await db.query(
+    // The profile write, the below-floor request, and the audit row
+    // commit together: a cut change is never stored without its audit.
+    const saved = await withTransaction(db, async (client) => {
+    const { rows } = await client.query(
       `INSERT INTO consultant_contractor_profiles (
          user_id,
          headline,
@@ -157,6 +183,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          specialties,
          years_experience,
          default_oxsteed_cut_bps,
+         cut_below_floor_approved_bps,
          minimum_package_price_cents,
          active_referral_limit,
          accepts_new_referrals,
@@ -166,7 +193,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          updated_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7::text[], $8::text[], $9::text[], $10::text[],
-         $11, $12, $13, $14, $15, $16, $17, $18, NOW()
+         $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW()
        )
        ON CONFLICT (user_id) DO UPDATE SET
          headline = EXCLUDED.headline,
@@ -180,6 +207,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          specialties = EXCLUDED.specialties,
          years_experience = EXCLUDED.years_experience,
          default_oxsteed_cut_bps = EXCLUDED.default_oxsteed_cut_bps,
+         cut_below_floor_approved_bps = EXCLUDED.cut_below_floor_approved_bps,
          minimum_package_price_cents = EXCLUDED.minimum_package_price_cents,
          active_referral_limit = EXCLUDED.active_referral_limit,
          accepts_new_referrals = EXCLUDED.accepts_new_referrals,
@@ -205,7 +233,8 @@ exports.upsertMyConsultantProfile = async (req, res) => {
         normalizedLanguages,
         normalizedSpecialties,
         years,
-        oxsteedCut,
+        cutToStore,
+        approvedToStore,
         minPackage,
         referralLimit,
         accepts_new_referrals !== false,
@@ -215,7 +244,47 @@ exports.upsertMyConsultantProfile = async (req, res) => {
       ]
     );
 
-    return res.json({ profile: rows[0] });
+    if (belowFloor) {
+      // One pending request per consultant: a repeat save refreshes the
+      // open request instead of stacking a second one.
+      const { rows: [request] } = await client.query(
+        `INSERT INTO consultant_cut_requests (consultant_id, requested_cut_bps, reason, status)
+         VALUES ($1, $2, $3, 'pending')
+         ON CONFLICT (consultant_id) WHERE status = 'pending'
+         DO UPDATE SET requested_cut_bps = EXCLUDED.requested_cut_bps,
+                       reason = EXCLUDED.reason,
+                       updated_at = NOW()
+         RETURNING *`,
+        [req.user.id, oxsteedCut, req.body?.cut_request_reason == null ? null : String(req.body.cut_request_reason).trim().slice(0, 500) || null]
+      );
+      await logCutChange(client, {
+        consultantId: req.user.id,
+        actorId: req.user.id,
+        actorRole: 'consultant',
+        action: 'cut_requested',
+        previousBps: previousCut,
+        newBps: oxsteedCut,
+        note: `Requested ${oxsteedCut} bps below the ${floorBps} bps floor`,
+      });
+      return { status: 202, body: { profile: rows[0], pendingCutRequest: request } };
+    }
+
+    if (cutToStore !== previousCut) {
+      await logCutChange(client, {
+        consultantId: req.user.id,
+        actorId: req.user.id,
+        actorRole: 'consultant',
+        action: 'cut_set',
+        previousBps: previousCut,
+        newBps: cutToStore,
+        note: null,
+      });
+    }
+
+    return { status: 200, body: { profile: rows[0] } };
+    }, 'consultant_profile_upsert');
+
+    return res.status(saved.status).json(saved.body);
   } catch (err) {
     logger.error('upsertMyConsultantProfile error', { err });
     return res.status(500).json({ error: 'Failed to save consultant profile.' });
@@ -229,7 +298,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
       return res.status(404).json({ error: 'User not found.' });
     }
 
-    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts] = await Promise.all([
+    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts, cutFloorBps, pendingCutRequest] = await Promise.all([
       db.query(
         `SELECT
            COUNT(*) FILTER (WHERE consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')) AS active_referrals,
@@ -293,6 +362,8 @@ exports.getMyConsultantDashboard = async (req, res) => {
         logger.warn('getMyConsultantDashboard payouts lookup failed', { err: err.message });
         return [];
       }),
+      getCutFloorBps(),
+      getPendingCutRequest(db, req.user.id),
     ]);
 
     return res.json({
@@ -304,7 +375,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
         specialties: profile.specialties || [],
       },
       readiness,
-      pricingSummary: pricingSummaryForOwner(profile),
+      pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest),
       summary: summaryRows[0] || {},
       referrals: referralRows,
       activity: activityRows,
@@ -321,10 +392,27 @@ exports.getMyConsultantDashboard = async (req, res) => {
 // Group 10 item 510: the consultant's own pricing summary. The public
 // profile only ever sees the minimum package price; the OxSteed cut is an
 // internal split and is only returned to the owner (dashboard) and admins.
-function pricingSummaryForOwner(profile) {
+// G10-8 (D-938, D-963): the summary also carries the cut floor, the
+// effective cut the money path pays on, and any pending below-floor
+// request, so the client never computes the floor itself.
+function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = null) {
+  const stored = profile.default_oxsteed_cut_bps ?? 2000;
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
-    default_oxsteed_cut_bps: profile.default_oxsteed_cut_bps ?? 2000,
+    default_oxsteed_cut_bps: stored,
+    cut_floor_bps: floorBps,
+    cut_below_floor_approved_bps: profile.cut_below_floor_approved_bps ?? null,
+    effective_cut_bps: floorBps == null
+      ? stored
+      : effectiveCutBps(stored, floorBps, profile.cut_below_floor_approved_bps),
+    pending_cut_request: pendingCutRequest
+      ? {
+          id: String(pendingCutRequest.id),
+          requested_cut_bps: Number(pendingCutRequest.requested_cut_bps),
+          reason: pendingCutRequest.reason,
+          created_at: pendingCutRequest.created_at,
+        }
+      : null,
     active_referral_limit: profile.active_referral_limit ?? 12,
     accepts_new_referrals: profile.accepts_new_referrals !== false,
     currency: 'USD',
@@ -407,7 +495,11 @@ exports.getMyConsultantPricingSummary = async (req, res) => {
     if (!profile) {
       return res.status(404).json({ error: 'User not found.' });
     }
-    return res.json({ pricingSummary: pricingSummaryForOwner(profile) });
+    const [cutFloorBps, pendingCutRequest] = await Promise.all([
+      getCutFloorBps(),
+      getPendingCutRequest(db, req.user.id),
+    ]);
+    return res.json({ pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest) });
   } catch (err) {
     logger.error('getMyConsultantPricingSummary error', { err });
     return res.status(500).json({ error: 'Failed to load pricing summary.' });
@@ -655,6 +747,105 @@ exports.decideConsultantProfileApproval = async (req, res) => {
   } catch (err) {
     logger.error('decideConsultantProfileApproval error', { err });
     return res.status(500).json({ error: 'Failed to decide consultant profile.' });
+  }
+};
+
+// G10-8 (D-938, D-963): admin queue for below-floor cut requests.
+exports.listPendingCutRequests = async (req, res) => {
+  try {
+    const requests = await listPendingCutRequestsFromDb(db);
+    return res.json({ requests });
+  } catch (err) {
+    logger.error('listPendingCutRequests error', { err });
+    return res.status(500).json({ error: 'Failed to load cut requests.' });
+  }
+};
+
+exports.decideCutRequest = async (req, res) => {
+  try {
+    const requestId = req.params.requestId;
+    if (!/^\d+$/.test(String(requestId || ''))) {
+      return res.status(404).json({ error: 'Cut request not found.' });
+    }
+    const action = String(req.body?.action || '').trim();
+    if (!['approve', 'deny'].includes(action)) {
+      return res.status(400).json({ error: 'Action must be approve or deny.' });
+    }
+    const note = req.body?.note == null ? null : String(req.body.note).trim().slice(0, 1000) || null;
+    const status = action === 'approve' ? 'approved' : 'denied';
+
+    const result = await withTransaction(db, async (client) => {
+      const { rows: [request] } = await client.query(
+        `SELECT * FROM consultant_cut_requests WHERE id = $1 FOR UPDATE`,
+        [requestId]
+      );
+      if (!request) return { notFound: true };
+      if (request.status !== 'pending') {
+        return { conflict: true, status: request.status };
+      }
+      const { rows: [profile] } = await client.query(
+        `SELECT default_oxsteed_cut_bps, cut_below_floor_approved_bps
+           FROM consultant_contractor_profiles WHERE user_id = $1 FOR UPDATE`,
+        [request.consultant_id]
+      );
+      if (!profile) return { notFound: true };
+      const previousCut = profile.default_oxsteed_cut_bps ?? 2000;
+
+      const { rows: [decided] } = await client.query(
+        `UPDATE consultant_cut_requests
+            SET status = $2, decided_by = $3, decided_at = NOW(), decision_note = $4, updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [requestId, status, req.user.id, note]
+      );
+
+      let updatedProfile = null;
+      if (action === 'approve') {
+        // The approved cut becomes the stored cut and the approved
+        // below-floor value, so the money path pays it instead of
+        // clamping back up to the floor.
+        const { rows: [p] } = await client.query(
+          `UPDATE consultant_contractor_profiles
+              SET default_oxsteed_cut_bps = $2,
+                  cut_below_floor_approved_bps = $2,
+                  updated_at = NOW()
+            WHERE user_id = $1 RETURNING *`,
+          [request.consultant_id, request.requested_cut_bps]
+        );
+        updatedProfile = p;
+      }
+      await logCutChange(client, {
+        consultantId: request.consultant_id,
+        actorId: req.user.id,
+        actorRole: 'admin',
+        action: action === 'approve' ? 'cut_approved' : 'cut_denied',
+        previousBps: previousCut,
+        newBps: action === 'approve' ? request.requested_cut_bps : previousCut,
+        note,
+      });
+      await logAdminAction({
+        adminId: req.user.id,
+        action: action === 'approve' ? 'consultant_cut_approved' : 'consultant_cut_denied',
+        targetType: 'consultant',
+        targetId: request.consultant_id,
+        targetBigint: Number(requestId),
+        description: action === 'approve'
+          ? `Approved below-floor OxSteed cut ${request.requested_cut_bps} bps`
+          : `Denied below-floor OxSteed cut ${request.requested_cut_bps} bps`,
+        before: { cut_bps: previousCut },
+        after: action === 'approve' ? { cut_bps: request.requested_cut_bps } : { cut_bps: previousCut },
+        req,
+        client,
+        throwOnError: true,
+      });
+      return { decided, updatedProfile };
+    });
+
+    if (result.notFound) return res.status(404).json({ error: 'Cut request not found.' });
+    if (result.conflict) return res.status(409).json({ error: `Cut request already ${result.status}.` });
+    return res.json({ request: result.decided, profile: result.updatedProfile || undefined });
+  } catch (err) {
+    logger.error('decideCutRequest error', { err });
+    return res.status(500).json({ error: 'Failed to decide cut request.' });
   }
 };
 

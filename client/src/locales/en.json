@@ -27983,6 +27983,10 @@
       "label": "Your pricing",
       "minimum": "Minimum package price: {{amount}}",
       "cut": "OxSteed referral cut: {{percent}}%",
+    "cutFloor": "Minimum OxSteed cut: {{percent}}% (set by OxSteed)",
+    "cutEffective": "Cut applied to new referrals: {{percent}}%",
+    "cutPending": "Your request for a {{percent}}% cut is waiting for admin approval. Your current cut stays {{currentPercent}}% until then.",
+    "cutFloorHint": "The OxSteed cut cannot go below {{percent}}% without admin approval. Saving a lower value sends a request instead.",
       "limit": "Active referral limit: {{count}}",
       "viewPublic": "View your public profile"
     },
@@ -39457,6 +39461,21 @@
       "specialties": "Specialties",
       "experience": "{{count}} years of experience",
       "note": "Reviewer note",
+      "notePlaceholder": "Note for the consultant (optional)"
+    },
+    "cutRequests": {
+      "title": "Below-floor cut requests",
+      "description": "Consultants who ask for an OxSteed cut below the floor wait here. Approving applies the requested cut; denying leaves their current cut in place. Every decision is recorded in the cut audit trail.",
+      "empty": "No below-floor cut requests pending.",
+      "loadError": "Cut requests could not be loaded.",
+      "decideFailed": "The decision could not be saved.",
+      "approved": "Cut request approved.",
+      "denied": "Cut request denied.",
+      "approve": "Approve",
+      "deny": "Deny",
+      "pending": "Pending",
+      "requested": "Requested cut: {{percent}}% (current cut: {{currentPercent}}%)",
+      "reason": "Reason",
       "notePlaceholder": "Note for the consultant (optional)"
     },
     "areas.acquisitionPreparation": "acquisition preparation",

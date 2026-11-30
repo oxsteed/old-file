@@ -53,6 +53,7 @@ const AFFECTED_CONSUMERS = {
   escrow_release_delay_hrs: 'escrow release scheduler',
   min_helper_rating: 'matching and search eligibility',
   support_email: 'support contact surfaces (footer, help pages)',
+  consultant_oxsteed_cut_floor_bps: 'consultant cut floor: profile upsert, referral assignment, and practice earnings (G10-8)',
 };
 
 function changeError(statusCode, code, message) {
