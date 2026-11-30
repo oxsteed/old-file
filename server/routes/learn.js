@@ -205,6 +205,23 @@ const {
   getPublicPortfolio,
 } = require('../controllers/learnerPortfolioController');
 
+// Group 16 Slice 8f (826-830): Find opportunities — readiness match,
+// location filters, prerequisite gap display, opportunity shortlist,
+// apply-later reminders.
+const {
+  listOpportunities,
+  getOpportunity,
+  getOpportunityFilters,
+  putOpportunityFilters,
+  listShortlist,
+  addShortlist,
+  removeShortlist,
+  listReminders,
+  createReminder,
+  doneReminder,
+  dismissReminder,
+} = require('../controllers/learnerOpportunityController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
@@ -337,6 +354,25 @@ router.get('/learner/portfolios/shared/:portfolioId', authenticate, getSharedPor
 router.get('/learner/portfolio/links',               authenticate, listLinks);
 router.post('/learner/portfolio/links',              authenticate, createLink);
 router.post('/learner/portfolio/links/:id/revoke',   authenticate, revokeLink);
+
+// ── Find opportunities (Group 16 Slice 8f, 826-830) ───────────────────
+// Readiness match, location filters, prerequisite gap display,
+// opportunity shortlist, and apply-later reminders. All
+// owner-scoped; the match and gaps derive live from stored learner
+// facts. Static segments (filters, shortlist, reminders) precede
+// :id so they are never read as an id. No money moves here, and
+// reminders are in-app records only — nothing is sent anywhere.
+router.get('/learner/opportunities',                 authenticate, listOpportunities);
+router.get('/learner/opportunity-filters',           authenticate, getOpportunityFilters);
+router.put('/learner/opportunity-filters',           authenticate, putOpportunityFilters);
+router.get('/learner/opportunity-shortlist',         authenticate, listShortlist);
+router.post('/learner/opportunity-shortlist',        authenticate, addShortlist);
+router.delete('/learner/opportunity-shortlist/:openingId', authenticate, removeShortlist);
+router.get('/learner/opportunity-reminders',         authenticate, listReminders);
+router.post('/learner/opportunity-reminders',        authenticate, createReminder);
+router.post('/learner/opportunity-reminders/:id/done',    authenticate, doneReminder);
+router.post('/learner/opportunity-reminders/:id/dismiss', authenticate, dismissReminder);
+router.get('/learner/opportunities/:id',             authenticate, getOpportunity);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
