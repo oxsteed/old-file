@@ -4680,6 +4680,133 @@ export default function LearnModePage() {
   const [linkRevokeBusy, setLinkRevokeBusy] = useState(null);
   const [copiedLink, setCopiedLink] = useState('');
 
+  // ── 8f: Find opportunities (826-830) ───────────────────────────────
+  const [opps, setOpps] = useState(null);
+  const [oppsLoading, setOppsLoading] = useState(false);
+  const [oppsError, setOppsError] = useState('');
+  const [oppFilters, setOppFilters] = useState({ countryCode: '', region: '', city: '', workplaceTypes: [] });
+  const [oppFiltersBusy, setOppFiltersBusy] = useState(false);
+  const [oppDetail, setOppDetail] = useState(null);
+  const [oppDetailBusy, setOppDetailBusy] = useState(null);
+  const [shortlist, setShortlist] = useState([]);
+  const [shortlistBusy, setShortlistBusy] = useState(null);
+  const [reminders, setReminders] = useState([]);
+  const [remindOpening, setRemindOpening] = useState(null);
+  const [remindDate, setRemindDate] = useState('');
+  const [remindNote, setRemindNote] = useState('');
+  const [remindBusy, setRemindBusy] = useState(false);
+  const [reminderBusy, setReminderBusy] = useState(null);
+
+  const loadOpportunities = useCallback(async () => {
+    if (!user) return;
+    setOppsLoading(true);
+    try {
+      const [listRes, filtersRes, shortlistRes, remindersRes] = await Promise.all([
+        api.get('/learn/learner/opportunities'),
+        api.get('/learn/learner/opportunity-filters'),
+        api.get('/learn/learner/opportunity-shortlist'),
+        api.get('/learn/learner/opportunity-reminders'),
+      ]);
+      setOpps(listRes.data);
+      setOppFilters({
+        countryCode: filtersRes.data?.filters?.countryCode || '',
+        region: filtersRes.data?.filters?.region || '',
+        city: filtersRes.data?.filters?.city || '',
+        workplaceTypes: filtersRes.data?.filters?.workplaceTypes || [],
+      });
+      setShortlist(shortlistRes.data?.shortlist || []);
+      setReminders(remindersRes.data?.reminders || []);
+      setOppsError('');
+    } catch {
+      setOppsError(t('learn.findOpportunities.loadError'));
+    } finally {
+      setOppsLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadOpportunities(); }, [loadOpportunities]);
+
+  const handleOppFiltersSave = useCallback(async () => {
+    setOppFiltersBusy(true);
+    setOppsError('');
+    try {
+      await api.put('/learn/learner/opportunity-filters', {
+        countryCode: oppFilters.countryCode.trim() || null,
+        region: oppFilters.region.trim() || null,
+        city: oppFilters.city.trim() || null,
+        workplaceTypes: oppFilters.workplaceTypes,
+      });
+      loadOpportunities();
+    } catch (err) {
+      setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
+    } finally {
+      setOppFiltersBusy(false);
+    }
+  }, [oppFilters, loadOpportunities, t]);
+
+  const handleOppDetail = useCallback(async (openingId) => {
+    if (oppDetail?.opening?.id === String(openingId)) {
+      setOppDetail(null);
+      return;
+    }
+    setOppDetailBusy(openingId);
+    try {
+      const res = await api.get(`/learn/learner/opportunities/${openingId}`);
+      setOppDetail(res.data);
+    } catch {
+      setOppsError(t('learn.findOpportunities.loadError'));
+    } finally {
+      setOppDetailBusy(null);
+    }
+  }, [oppDetail, t]);
+
+  const handleShortlistToggle = useCallback(async (openingId) => {
+    const saved = shortlist.some((s) => Number(s.opening.id) === Number(openingId));
+    setShortlistBusy(openingId);
+    try {
+      if (saved) await api.delete(`/learn/learner/opportunity-shortlist/${openingId}`);
+      else await api.post('/learn/learner/opportunity-shortlist', { opening_id: Number(openingId) });
+      loadOpportunities();
+    } catch {
+      setOppsError(t('learn.findOpportunities.saveError'));
+    } finally {
+      setShortlistBusy(null);
+    }
+  }, [shortlist, loadOpportunities, t]);
+
+  const handleReminderCreate = useCallback(async () => {
+    if (!remindOpening || !remindDate) return;
+    setRemindBusy(true);
+    setOppsError('');
+    try {
+      await api.post('/learn/learner/opportunity-reminders', {
+        opening_id: Number(remindOpening),
+        remind_at: new Date(`${remindDate}T09:00:00`).toISOString(),
+        note: remindNote.trim() || undefined,
+      });
+      setRemindOpening(null);
+      setRemindDate('');
+      setRemindNote('');
+      loadOpportunities();
+    } catch (err) {
+      setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
+    } finally {
+      setRemindBusy(false);
+    }
+  }, [remindOpening, remindDate, remindNote, loadOpportunities, t]);
+
+  const handleReminderClose = useCallback(async (reminderId, action) => {
+    setReminderBusy(reminderId);
+    try {
+      await api.post(`/learn/learner/opportunity-reminders/${reminderId}/${action}`);
+      loadOpportunities();
+    } catch {
+      setOppsError(t('learn.findOpportunities.saveError'));
+    } finally {
+      setReminderBusy(null);
+    }
+  }, [loadOpportunities, t]);
+
   const loadRecordExperience = useCallback(async () => {
     if (!user) return;
     setRecordLoading(true);
@@ -7308,6 +7435,260 @@ export default function LearnModePage() {
               })}
             </div>
           </section>
+        )}
+
+        {/* ── 8f: Find opportunities (826-830) ───────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.findOpportunities.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.findOpportunities.title')}</p>
+          <p className="lrn-program-intro">{t('learn.findOpportunities.subtitle')}</p>
+          {oppsLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {oppsError && <p className="lrn-program-error">{oppsError}</p>}
+
+          {/* 826: Readiness */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.readinessTitle')}</p>
+            <p className="lrn-program-intro">
+              {t(`learn.findOpportunities.${{ starting: 'bandStarting', building: 'bandBuilding', ready: 'bandReady' }[opps?.readiness?.band || 'starting']}`)}
+            </p>
+            <p className="lrn-program-intro">
+              {t('learn.findOpportunities.readinessSummary', {
+                verified: (opps?.readiness?.verifiedSkills || []).length,
+                completed: opps?.readiness?.completedGuides || 0,
+              })}
+            </p>
+            <p className="lrn-program-intro">
+              {opps?.readiness?.goalCategory
+                ? t('learn.findOpportunities.goalCategory', { category: opps.readiness.goalCategory })
+                : t('learn.findOpportunities.noGoal')}
+            </p>
+          </div>
+
+          {/* 827: Location filters */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.filtersTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-opp-country">{t('learn.findOpportunities.countryLabel')}</label>
+              <input
+                id="lrn-opp-country"
+                className="lrn-learn-search"
+                value={oppFilters.countryCode}
+                maxLength={2}
+                onChange={(e) => setOppFilters((p) => ({ ...p, countryCode: e.target.value }))}
+                placeholder="US"
+              />
+              <label htmlFor="lrn-opp-region">{t('learn.findOpportunities.regionLabel')}</label>
+              <input
+                id="lrn-opp-region"
+                className="lrn-learn-search"
+                value={oppFilters.region}
+                onChange={(e) => setOppFilters((p) => ({ ...p, region: e.target.value }))}
+              />
+              <label htmlFor="lrn-opp-city">{t('learn.findOpportunities.cityLabel')}</label>
+              <input
+                id="lrn-opp-city"
+                className="lrn-learn-search"
+                value={oppFilters.city}
+                onChange={(e) => setOppFilters((p) => ({ ...p, city: e.target.value }))}
+              />
+              <p className="lrn-learn-subhead">{t('learn.findOpportunities.workplaceLabel')}</p>
+              {['onsite', 'hybrid', 'remote'].map((w) => (
+                <label key={w} style={{ display: 'block', fontSize: '0.9rem' }}>
+                  <input
+                    type="checkbox"
+                    checked={oppFilters.workplaceTypes.includes(w)}
+                    onChange={() => toggleSelection(
+                      oppFilters.workplaceTypes,
+                      (v) => setOppFilters((p) => ({ ...p, workplaceTypes: v })),
+                      w,
+                    )} data-track="ui.97d473d449.108"
+                  />
+                  {' '}
+                  {t(`learn.findOpportunities.workplace${w === 'onsite' ? 'Onsite' : w === 'hybrid' ? 'Hybrid' : 'Remote'}`)}
+                </label>
+              ))}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={oppFiltersBusy}
+                onClick={handleOppFiltersSave} data-track="ui.97d473d449.109"
+              >
+                {t('learn.findOpportunities.filtersSave')}
+              </button>
+            </div>
+          </div>
+
+          {/* 826/828: Matched openings with gaps */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.matchedTitle')}</p>
+            {(opps?.openings?.length || 0) === 0 && !oppsLoading && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.matchedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(opps?.openings || []).map(({ opening, match }) => {
+                const saved = shortlist.some((s) => Number(s.opening.id) === Number(opening.id));
+                const detailOpen = oppDetail?.opening?.id === String(opening.id);
+                return (
+                  <li key={opening.id} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{opening.title}</div>
+                    <span className="lrn-learn-item-state">
+                      {opening.employerName}
+                      {opening.city ? ` · ${opening.city}` : opening.countryCode ? ` · ${opening.countryCode}` : ''}
+                      {` · ${t('learn.findOpportunities.scoreLabel', { score: match.score })}`}
+                    </span>
+                    {(match.reasons || []).length > 0 && (
+                      <p className="lrn-program-intro">
+                        {match.reasons.map((r) => t(`learn.findOpportunities.reason.${r}`)).join(' · ')}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={oppDetailBusy === Number(opening.id)}
+                      onClick={() => handleOppDetail(opening.id)} data-track="ui.97d473d449.110"
+                    >
+                      {detailOpen ? t('learn.findOpportunities.hideGaps') : t('learn.findOpportunities.viewGaps')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={shortlistBusy === Number(opening.id)}
+                      onClick={() => handleShortlistToggle(opening.id)} data-track="ui.97d473d449.111"
+                    >
+                      {saved ? t('learn.findOpportunities.shortlistSaved') : t('learn.findOpportunities.shortlistSave')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      onClick={() => { setRemindOpening(Number(opening.id)); setRemindDate(''); setRemindNote(''); }} data-track="ui.97d473d449.112"
+                    >
+                      {t('learn.findOpportunities.remindMe')}
+                    </button>
+                    {detailOpen && oppDetail.gaps && (
+                      <div>
+                        <p className="lrn-learn-subhead">{t('learn.findOpportunities.gapsTitle')}</p>
+                        <ul className="lrn-learn-list">
+                          {oppDetail.gaps.map((gap, i) => (
+                            <li key={i} className="lrn-learn-item">
+                              <div className="lrn-learn-item-title">
+                                {gap.kind === 'guides' ? t('learn.findOpportunities.gapsTitle') : gap.code}
+                              </div>
+                              <span className="lrn-learn-item-state">
+                                {t(`learn.findOpportunities.gap${gap.status.split('_').map((s) => s[0].toUpperCase() + s.slice(1)).join('')}`)}
+                                {gap.kind === 'guides' && gap.status !== 'no_mapped_guides' && gap.remaining > 0
+                                  ? ` · ${t('learn.findOpportunities.gapGuidesRemaining', { count: gap.remaining })}`
+                                  : ''}
+                              </span>
+                              {gap.kind === 'guides' && (gap.guides || []).length > 0 && (
+                                <p className="lrn-program-intro">{gap.guides.map((g) => g.title).join(' · ')}</p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {remindOpening === Number(opening.id) && (
+                      <div className="lrn-learn-goal">
+                        <label htmlFor="lrn-remind-date">{t('learn.findOpportunities.remindDateLabel')}</label>
+                        <input
+                          id="lrn-remind-date"
+                          type="date"
+                          className="lrn-learn-search"
+                          min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+                          value={remindDate}
+                          onChange={(e) => setRemindDate(e.target.value)}
+                        />
+                        <label htmlFor="lrn-remind-note">{t('learn.findOpportunities.remindNoteLabel')}</label>
+                        <input
+                          id="lrn-remind-note"
+                          className="lrn-learn-search"
+                          value={remindNote}
+                          maxLength={500}
+                          onChange={(e) => setRemindNote(e.target.value)}
+                          placeholder={t('learn.findOpportunities.remindNotePlaceholder')}
+                        />
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={remindBusy || !remindDate}
+                          onClick={handleReminderCreate} data-track="ui.97d473d449.113"
+                        >
+                          {t('learn.findOpportunities.remindCreate')}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* 829: Shortlist */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.shortlistTitle')}</p>
+            {shortlist.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.shortlistEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {shortlist.map((s) => (
+                <li key={s.opening.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{s.opening.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {s.opening.isOpen ? '' : t('learn.findOpportunities.shortlistClosed')}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={shortlistBusy === Number(s.opening.id)}
+                    onClick={() => handleShortlistToggle(s.opening.id)} data-track="ui.97d473d449.116"
+                  >
+                    {t('learn.findOpportunities.shortlistRemove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 830: Apply-later reminders */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.remindersTitle')}</p>
+            {reminders.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.remindersEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {reminders.map((r) => (
+                <li key={r.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{r.opening.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {new Date(r.remindAt).toLocaleDateString()}
+                    {` · ${t(`learn.findOpportunities.remind${{ due: 'Due', pending: 'Pending', done: 'DoneLabel', dismissed: 'Dismissed', opening_closed: 'OpeningClosed' }[r.status]}`)}`}
+                  </span>
+                  {r.note && <p className="lrn-program-intro">{r.note}</p>}
+                  {r.storedStatus === 'pending' && (
+                    <>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reminderBusy === r.id}
+                        onClick={() => handleReminderClose(r.id, 'done')} data-track="ui.97d473d449.114"
+                      >
+                        {t('learn.findOpportunities.remindDone')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reminderBusy === r.id}
+                        onClick={() => handleReminderClose(r.id, 'dismiss')} data-track="ui.97d473d449.115"
+                      >
+                        {t('learn.findOpportunities.remindDismiss')}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
         )}
 
         {/* ── Category grid ─────────────────────────────────────────────────── */}
