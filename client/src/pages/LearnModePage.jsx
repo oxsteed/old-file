@@ -4807,6 +4807,222 @@ export default function LearnModePage() {
     }
   }, [loadOpportunities, t]);
 
+  // ── 8g: Plan growth (831-835) ───────────────────────────────────
+  const [growth, setGrowth] = useState({ goals: [], pulse: null, milestones: null, equipment: [], plan: null });
+  const [growthLoading, setGrowthLoading] = useState(false);
+  const [growthError, setGrowthError] = useState('');
+  const [growthGoalKind, setGrowthGoalKind] = useState('complete_guides');
+  const [goalCategory, setGoalCategory] = useState('');
+  const [goalSkill, setGoalSkill] = useState('');
+  const [goalProgram, setGoalProgram] = useState('');
+  const [goalTarget, setGoalTarget] = useState('3');
+  const [goalDate, setGoalDate] = useState('');
+  const [growthGoalBusy, setGrowthGoalBusy] = useState(false);
+  const [goalBusyId, setGoalBusyId] = useState(null);
+  const [equipTitle, setEquipTitle] = useState('');
+  const [equipCost, setEquipCost] = useState('');
+  const [equipSaved, setEquipSaved] = useState('');
+  const [equipDate, setEquipDate] = useState('');
+  const [equipNote, setEquipNote] = useState('');
+  const [equipBusy, setEquipBusy] = useState(false);
+  const [equipEdit, setEquipEdit] = useState(null);
+  const [equipEditSaved, setEquipEditSaved] = useState('');
+  const [equipBusyId, setEquipBusyId] = useState(null);
+  const [planName, setPlanName] = useState('');
+  const [planDate, setPlanDate] = useState('');
+  const [planBusy, setPlanBusy] = useState(false);
+  const [stepLabel, setStepLabel] = useState('');
+  const [stepBusy, setStepBusy] = useState(false);
+  const [stepBusyId, setStepBusyId] = useState(null);
+
+  const loadGrowth = useCallback(async () => {
+    if (!user) return;
+    setGrowthLoading(true);
+    try {
+      const [goalsRes, pulseRes, milestonesRes, equipRes, planRes] = await Promise.all([
+        api.get('/learn/learner/growth/goals'),
+        api.get('/learn/learner/growth/pulse-score'),
+        api.get('/learn/learner/growth/milestones'),
+        api.get('/learn/learner/growth/equipment-goals'),
+        api.get('/learn/learner/growth/business-plan'),
+      ]);
+      setGrowth({
+        goals: goalsRes.data?.goals || [],
+        pulse: pulseRes.data || null,
+        milestones: milestonesRes.data || null,
+        equipment: equipRes.data?.equipmentGoals || [],
+        plan: planRes.data || null,
+      });
+      setGrowthError('');
+    } catch {
+      setGrowthError(t('learn.planGrowth.loadError'));
+    } finally {
+      setGrowthLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadGrowth(); }, [loadGrowth]);
+
+  const handleGoalCreate = useCallback(async () => {
+    setGrowthGoalBusy(true);
+    setGrowthError('');
+    try {
+      const body = { kind: growthGoalKind };
+      if (growthGoalKind === 'complete_guides') {
+        body.category = goalCategory.trim();
+        body.target_count = parseInt(goalTarget, 10);
+      } else if (growthGoalKind === 'earn_verified_skill') {
+        body.skill_name = goalSkill.trim();
+      } else {
+        body.program_id = goalProgram;
+      }
+      if (goalDate) body.target_date = goalDate;
+      await api.post('/learn/learner/growth/goals', body);
+      setGoalCategory('');
+      setGoalSkill('');
+      setGoalTarget('3');
+      setGoalDate('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setGrowthGoalBusy(false);
+    }
+  }, [growthGoalKind, goalCategory, goalSkill, goalProgram, goalTarget, goalDate, loadGrowth, t]);
+
+  const handleGoalArchive = useCallback(async (goalId) => {
+    setGoalBusyId(goalId);
+    try {
+      await api.post(`/learn/learner/growth/goals/${goalId}/archive`);
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setGoalBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
+  const handleEquipCreate = useCallback(async () => {
+    setEquipBusy(true);
+    setGrowthError('');
+    try {
+      await api.post('/learn/learner/growth/equipment-goals', {
+        title: equipTitle.trim(),
+        note: equipNote.trim() || undefined,
+        estimated_cost: parseFloat(equipCost),
+        saved_amount: equipSaved === '' ? 0 : parseFloat(equipSaved),
+        target_date: equipDate || undefined,
+      });
+      setEquipTitle('');
+      setEquipCost('');
+      setEquipSaved('');
+      setEquipDate('');
+      setEquipNote('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setEquipBusy(false);
+    }
+  }, [equipTitle, equipNote, equipCost, equipSaved, equipDate, loadGrowth, t]);
+
+  const handleEquipSave = useCallback(async (goalId) => {
+    setEquipBusyId(goalId);
+    try {
+      await api.patch(`/learn/learner/growth/equipment-goals/${goalId}`, {
+        saved_amount: parseFloat(equipEditSaved),
+      });
+      setEquipEdit(null);
+      setEquipEditSaved('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setEquipBusyId(null);
+    }
+  }, [equipEditSaved, loadGrowth, t]);
+
+  const handleEquipArchive = useCallback(async (goalId) => {
+    setEquipBusyId(goalId);
+    try {
+      await api.post(`/learn/learner/growth/equipment-goals/${goalId}/archive`);
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setEquipBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
+  const handlePlanCreate = useCallback(async () => {
+    setPlanBusy(true);
+    setGrowthError('');
+    try {
+      await api.post('/learn/learner/growth/business-plan', {
+        business_name: planName.trim() || undefined,
+        target_date: planDate || undefined,
+      });
+      setPlanName('');
+      setPlanDate('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setPlanBusy(false);
+    }
+  }, [planName, planDate, loadGrowth, t]);
+
+  const handlePlanArchive = useCallback(async () => {
+    setPlanBusy(true);
+    try {
+      await api.post('/learn/learner/growth/business-plan/archive');
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setPlanBusy(false);
+    }
+  }, [loadGrowth, t]);
+
+  const handleStepCreate = useCallback(async () => {
+    if (!stepLabel.trim()) return;
+    setStepBusy(true);
+    setGrowthError('');
+    try {
+      await api.post('/learn/learner/growth/business-plan/steps', { label: stepLabel.trim() });
+      setStepLabel('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setStepBusy(false);
+    }
+  }, [stepLabel, loadGrowth, t]);
+
+  const handleStepToggle = useCallback(async (stepId, done) => {
+    setStepBusyId(stepId);
+    try {
+      await api.patch(`/learn/learner/growth/business-plan/steps/${stepId}`, { done: !done });
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setStepBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
+  const handleStepDelete = useCallback(async (stepId) => {
+    setStepBusyId(stepId);
+    try {
+      await api.delete(`/learn/learner/growth/business-plan/steps/${stepId}`);
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setStepBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
   const loadRecordExperience = useCallback(async () => {
     if (!user) return;
     setRecordLoading(true);
@@ -7687,6 +7903,423 @@ export default function LearnModePage() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+        )}
+
+        {/* ── 8g: Plan growth (831-835) ─────────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.planGrowth.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.planGrowth.title')}</p>
+          <p className="lrn-program-intro">{t('learn.planGrowth.subtitle')}</p>
+          {growthLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {growthError && <p className="lrn-program-error">{growthError}</p>}
+
+          {/* 831: Growth goals */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.goalsTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-goal-kind">{t('learn.planGrowth.goalKindLabel')}</label>
+              <select
+                id="lrn-goal-kind"
+                className="lrn-learn-search"
+                value={growthGoalKind}
+                onChange={(e) => setGrowthGoalKind(e.target.value)}
+              >
+                <option value="complete_guides">{t('learn.planGrowth.goalKindGuides')}</option>
+                <option value="earn_verified_skill">{t('learn.planGrowth.goalKindSkill')}</option>
+                <option value="complete_program">{t('learn.planGrowth.goalKindProgram')}</option>
+              </select>
+              {growthGoalKind === 'complete_guides' && (
+                <>
+                  <label htmlFor="lrn-goal-category">{t('learn.planGrowth.goalCategoryLabel')}</label>
+                  <input
+                    id="lrn-goal-category"
+                    className="lrn-learn-search"
+                    value={goalCategory}
+                    maxLength={100}
+                    onChange={(e) => setGoalCategory(e.target.value)}
+                    placeholder={t('learn.planGrowth.goalCategoryPlaceholder')}
+                  />
+                  <label htmlFor="lrn-goal-target">{t('learn.planGrowth.goalTargetLabel')}</label>
+                  <input
+                    id="lrn-goal-target"
+                    type="number"
+                    min="1"
+                    max="100"
+                    className="lrn-learn-search"
+                    value={goalTarget}
+                    onChange={(e) => setGoalTarget(e.target.value)}
+                  />
+                </>
+              )}
+              {growthGoalKind === 'earn_verified_skill' && (
+                <>
+                  <label htmlFor="lrn-goal-skill">{t('learn.planGrowth.goalSkillLabel')}</label>
+                  <input
+                    id="lrn-goal-skill"
+                    className="lrn-learn-search"
+                    value={goalSkill}
+                    maxLength={200}
+                    onChange={(e) => setGoalSkill(e.target.value)}
+                    placeholder={t('learn.planGrowth.goalSkillPlaceholder')}
+                  />
+                </>
+              )}
+              {growthGoalKind === 'complete_program' && (
+                <>
+                  <label htmlFor="lrn-goal-program">{t('learn.planGrowth.goalProgramLabel')}</label>
+                  <select
+                    id="lrn-goal-program"
+                    className="lrn-learn-search"
+                    value={goalProgram}
+                    onChange={(e) => setGoalProgram(e.target.value)}
+                  >
+                    <option value="">{t('learn.planGrowth.goalProgramPlaceholder')}</option>
+                    {programs.map((p) => (
+                      <option key={p.id} value={p.id}>{p.slug}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+              <label htmlFor="lrn-goal-date">{t('learn.planGrowth.goalDateLabel')}</label>
+              <input
+                id="lrn-goal-date"
+                type="date"
+                className="lrn-learn-search"
+                min={new Date().toISOString().slice(0, 10)}
+                value={goalDate}
+                onChange={(e) => setGoalDate(e.target.value)}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={growthGoalBusy}
+                onClick={handleGoalCreate} data-track="ui.97d473d449.117"
+              >
+                {t('learn.planGrowth.goalCreate')}
+              </button>
+            </div>
+            {(growth.goals || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.goalsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.goals || []).map((goal) => (
+                <li key={goal.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">
+                    {goal.kind === 'complete_guides'
+                      ? t('learn.planGrowth.goalKindGuides')
+                      : goal.kind === 'earn_verified_skill'
+                        ? t('learn.planGrowth.goalKindSkill')
+                        : t('learn.planGrowth.goalKindProgram')}
+                    {goal.category ? ` · ${goal.category}` : ''}
+                    {goal.skillName ? ` · ${goal.skillName}` : ''}
+                    {goal.programSlug ? ` · ${goal.programSlug}` : ''}
+                  </div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.goalProgress', { current: goal.current, target: goal.target })}
+                    {goal.reached ? ` · ${t('learn.planGrowth.goalReached')}` : ''}
+                    {goal.reachedAt ? ` · ${new Date(goal.reachedAt).toLocaleDateString()}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={goalBusyId === goal.id}
+                    onClick={() => handleGoalArchive(goal.id)} data-track="ui.97d473d449.118"
+                  >
+                    {t('learn.planGrowth.goalArchive')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 832: Pulse Score explanation */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.pulseTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseFormula')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseNoData')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseXpNotCounted')}</p>
+            <p className="lrn-program-intro">
+              {t('learn.planGrowth.pulseComponents', {
+                components: (growth.pulse?.components || []).map((c) => t(`learn.planGrowth.pulseComponent.${c}`)).join(' · '),
+              })}
+            </p>
+            <p className="lrn-program-intro">
+              {t('learn.planGrowth.pulseXpTotal', { total: growth.pulse?.xp?.total || 0 })}
+            </p>
+            {(growth.pulse?.xp?.events || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.pulseEventsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.pulse?.xp?.events || []).slice(0, 10).map((event, i) => (
+                <li key={i} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">
+                    {event.eventType === 'learn_guide_completion'
+                      ? t('learn.planGrowth.pulseEvent.learn_guide_completion')
+                      : event.eventType}
+                  </div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.pulseXpAwarded', { xp: event.xpAwarded })}
+                    {` · ${new Date(event.createdAt).toLocaleDateString()}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 833: Learning milestone dashboard */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.milestonesTitle')}</p>
+            {growth.milestones?.summary && (
+              <p className="lrn-program-intro">
+                {t('learn.planGrowth.milestoneSummary', {
+                  guides: growth.milestones.summary.completedGuides,
+                  verified: growth.milestones.summary.verifiedSkills,
+                  badges: growth.milestones.summary.badges,
+                  sessions: growth.milestones.summary.completedSessions,
+                  xp: growth.milestones.summary.totalXp,
+                })}
+              </p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.milestones?.milestones || []).map((milestone) => (
+                <li key={milestone.key} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{t(`learn.planGrowth.milestone.${milestone.key}`)}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.milestoneProgress', { current: milestone.current, target: milestone.target })}
+                    {milestone.achieved ? ` · ${t('learn.planGrowth.milestoneAchieved')}` : ''}
+                    {milestone.achievedAt ? ` · ${new Date(milestone.achievedAt).toLocaleDateString()}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 834: Equipment goal tracker */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.equipTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-equip-title">{t('learn.planGrowth.equipTitleLabel')}</label>
+              <input
+                id="lrn-equip-title"
+                className="lrn-learn-search"
+                value={equipTitle}
+                maxLength={200}
+                onChange={(e) => setEquipTitle(e.target.value)}
+                placeholder={t('learn.planGrowth.equipTitlePlaceholder')}
+              />
+              <label htmlFor="lrn-equip-cost">{t('learn.planGrowth.equipCostLabel')}</label>
+              <input
+                id="lrn-equip-cost"
+                type="number"
+                min="0"
+                step="0.01"
+                className="lrn-learn-search"
+                value={equipCost}
+                onChange={(e) => setEquipCost(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-saved">{t('learn.planGrowth.equipSavedLabel')}</label>
+              <input
+                id="lrn-equip-saved"
+                type="number"
+                min="0"
+                step="0.01"
+                className="lrn-learn-search"
+                value={equipSaved}
+                onChange={(e) => setEquipSaved(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-date">{t('learn.planGrowth.equipDateLabel')}</label>
+              <input
+                id="lrn-equip-date"
+                type="date"
+                className="lrn-learn-search"
+                min={new Date().toISOString().slice(0, 10)}
+                value={equipDate}
+                onChange={(e) => setEquipDate(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-note">{t('learn.planGrowth.equipNoteLabel')}</label>
+              <input
+                id="lrn-equip-note"
+                className="lrn-learn-search"
+                value={equipNote}
+                maxLength={500}
+                onChange={(e) => setEquipNote(e.target.value)}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={equipBusy || !equipTitle.trim() || !equipCost}
+                onClick={handleEquipCreate} data-track="ui.97d473d449.119"
+              >
+                {t('learn.planGrowth.equipCreate')}
+              </button>
+            </div>
+            {(growth.equipment || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.equipEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.equipment || []).map((item) => (
+                <li key={item.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{item.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.equipProgress', { saved: item.savedAmount, cost: item.estimatedCost, pct: item.progressPct })}
+                    {item.funded ? ` · ${t('learn.planGrowth.equipFunded')}` : ''}
+                  </span>
+                  {item.note && <p className="lrn-program-intro">{item.note}</p>}
+                  {equipEdit === item.id ? (
+                    <div className="lrn-learn-goal">
+                      <label htmlFor={`lrn-equip-edit-${item.id}`}>{t('learn.planGrowth.equipSavedLabel')}</label>
+                      <input
+                        id={`lrn-equip-edit-${item.id}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="lrn-learn-search"
+                        value={equipEditSaved}
+                        onChange={(e) => setEquipEditSaved(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={equipBusyId === item.id}
+                        onClick={() => handleEquipSave(item.id)} data-track="ui.97d473d449.120"
+                      >
+                        {t('learn.planGrowth.equipSave')}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      onClick={() => { setEquipEdit(item.id); setEquipEditSaved(String(item.savedAmount)); }} data-track="ui.97d473d449.120"
+                    >
+                      {t('learn.planGrowth.equipEditSaved')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={equipBusyId === item.id}
+                    onClick={() => handleEquipArchive(item.id)} data-track="ui.97d473d449.121"
+                  >
+                    {t('learn.planGrowth.equipArchive')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 835: Business readiness plan */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.planTitle')}</p>
+            {!growth.plan?.plan && !growthLoading && (
+              <>
+                <p className="lrn-program-intro">{t('learn.planGrowth.planEmpty')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-plan-name">{t('learn.planGrowth.planNameLabel')}</label>
+                  <input
+                    id="lrn-plan-name"
+                    className="lrn-learn-search"
+                    value={planName}
+                    maxLength={200}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    placeholder={t('learn.planGrowth.planNamePlaceholder')}
+                  />
+                  <label htmlFor="lrn-plan-date">{t('learn.planGrowth.planDateLabel')}</label>
+                  <input
+                    id="lrn-plan-date"
+                    type="date"
+                    className="lrn-learn-search"
+                    min={new Date().toISOString().slice(0, 10)}
+                    value={planDate}
+                    onChange={(e) => setPlanDate(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={planBusy}
+                    onClick={handlePlanCreate} data-track="ui.97d473d449.122"
+                  >
+                    {t('learn.planGrowth.planCreate')}
+                  </button>
+                </div>
+              </>
+            )}
+            {growth.plan?.plan && (
+              <>
+                <p className="lrn-program-intro">
+                  {growth.plan.plan.businessName || t('learn.planGrowth.planUnnamed')}
+                  {` · ${growth.plan.ready ? t('learn.planGrowth.planReady') : t('learn.planGrowth.planNotReady')}`}
+                </p>
+                <p className="lrn-learn-subhead">{t('learn.planGrowth.planChecksTitle')}</p>
+                <ul className="lrn-learn-list">
+                  {(growth.plan.derivedChecks || []).map((check) => (
+                    <li key={check.key} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{t(`learn.planGrowth.check.${check.key}`)}</div>
+                      <span className="lrn-learn-item-state">
+                        {check.met ? t('learn.planGrowth.checkMet') : t('learn.planGrowth.checkNotMet')}
+                        {` · ${check.current}/${check.threshold}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="lrn-learn-subhead">{t('learn.planGrowth.planStepsTitle')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-plan-step">{t('learn.planGrowth.planStepLabel')}</label>
+                  <input
+                    id="lrn-plan-step"
+                    className="lrn-learn-search"
+                    value={stepLabel}
+                    maxLength={200}
+                    onChange={(e) => setStepLabel(e.target.value)}
+                    placeholder={t('learn.planGrowth.planStepPlaceholder')}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={stepBusy || !stepLabel.trim()}
+                    onClick={handleStepCreate} data-track="ui.97d473d449.123"
+                  >
+                    {t('learn.planGrowth.planStepCreate')}
+                  </button>
+                </div>
+                <ul className="lrn-learn-list">
+                  {(growth.plan.steps || []).map((step) => (
+                    <li key={step.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{step.label}</div>
+                      <span className="lrn-learn-item-state">
+                        {step.done ? t('learn.planGrowth.planStepDone') : t('learn.planGrowth.planStepOpen')}
+                      </span>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={stepBusyId === step.id}
+                        onClick={() => handleStepToggle(step.id, step.done)} data-track="ui.97d473d449.124"
+                      >
+                        {step.done ? t('learn.planGrowth.planStepReopen') : t('learn.planGrowth.planStepDoneButton')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={stepBusyId === step.id}
+                        onClick={() => handleStepDelete(step.id)} data-track="ui.97d473d449.125"
+                      >
+                        {t('learn.planGrowth.planStepDelete')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="lrn-complete-btn"
+                  disabled={planBusy}
+                  onClick={handlePlanArchive} data-track="ui.97d473d449.126"
+                >
+                  {t('learn.planGrowth.planArchive')}
+                </button>
+              </>
+            )}
           </div>
         </section>
         )}
