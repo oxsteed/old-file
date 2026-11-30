@@ -4232,6 +4232,281 @@ export default function LearnModePage() {
     }
   }, [t]);
 
+  // ── 8c: Get mentoring (811-815) ───────────────────────────────────
+  // Mentor directory and suggestions, consent preview/grant/revoke,
+  // matches and sessions, feedback inbox, reassignment.
+  const [mentoring, setMentoring] = useState(null);
+  const [mentoringLoading, setMentoringLoading] = useState(false);
+  const [mentoringError, setMentoringError] = useState('');
+  const [profileBio, setProfileBio] = useState('');
+  const [profileSkills, setProfileSkills] = useState('');
+  const [profileCategories, setProfileCategories] = useState('');
+  const [profileActive, setProfileActive] = useState(true);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [consentPreview, setConsentPreview] = useState({});
+  const [consentScope, setConsentScope] = useState({});
+  const [consentBusy, setConsentBusy] = useState(null);
+  const [consentError, setConsentError] = useState('');
+  const [sessionDate, setSessionDate] = useState({});
+  const [sessionBusy, setSessionBusy] = useState(null);
+  const [sessionError, setSessionError] = useState('');
+  const [feedbackBody, setFeedbackBody] = useState({});
+  const [feedbackRevision, setFeedbackRevision] = useState({});
+  const [feedbackBusy, setFeedbackBusy] = useState(null);
+  const [feedbackError, setFeedbackError] = useState('');
+  const [reassignTo, setReassignTo] = useState({});
+  const [reassignReason, setReassignReason] = useState({});
+  const [reassignBusy, setReassignBusy] = useState(null);
+  const [reassignError, setReassignError] = useState('');
+  const [sharedLearner, setSharedLearner] = useState({});
+  const [sharedLoading, setSharedLoading] = useState(null);
+  const [matchSessions, setMatchSessions] = useState({});
+
+  const handleMatchSessions = useCallback(async (matchId) => {
+    if (matchSessions[matchId]) { setMatchSessions((prev) => ({ ...prev, [matchId]: null })); return; }
+    try {
+      const res = await api.get(`/learn/learner/mentors/matches/${matchId}/sessions`);
+      setMatchSessions((prev) => ({ ...prev, [matchId]: res.data?.sessions || [] }));
+    } catch {
+      setSessionError(t('learn.getMentoring.sessionError'));
+    }
+  }, [matchSessions, t]);
+
+  const loadMentoring = useCallback(async () => {
+    if (!user) return;
+    setMentoringLoading(true);
+    try {
+      const [suggestedRes, directoryRes, matchesRes, asMentorRes, inboxRes, sentRes, profileRes] = await Promise.all([
+        api.get('/learn/learner/mentors/suggested'),
+        api.get('/learn/learner/mentors'),
+        api.get('/learn/learner/mentors/matches'),
+        api.get('/learn/learner/mentors/matches/as-mentor'),
+        api.get('/learn/learner/mentors/feedback'),
+        api.get('/learn/learner/mentors/feedback/sent'),
+        api.get('/learn/learner/mentors/profile/mine').catch(() => ({ data: { mentor: null } })),
+      ]);
+      setMentoring({
+        suggested: suggestedRes.data?.mentors || [],
+        directory: directoryRes.data?.mentors || [],
+        matches: matchesRes.data?.matches || [],
+        asMentor: asMentorRes.data?.matches || [],
+        inbox: inboxRes.data?.feedback || [],
+        sent: sentRes.data?.feedback || [],
+      });
+      const profile = profileRes.data?.mentor || null;
+      if (profile) {
+        setProfileBio(profile.bio || '');
+        setProfileSkills((profile.skills || []).join(', '));
+        setProfileCategories((profile.categories || []).join(', '));
+        setProfileActive(profile.isActive !== false);
+      }
+      setMentoringError('');
+    } catch {
+      setMentoringError(t('learn.getMentoring.loadError'));
+    } finally {
+      setMentoringLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadMentoring(); }, [loadMentoring]);
+
+  const handleProfileSave = useCallback(async (e) => {
+    e.preventDefault();
+    setProfileBusy(true);
+    setProfileError('');
+    setProfileSaved(false);
+    try {
+      const splitList = (value) => value.split(',').map((s) => s.trim()).filter(Boolean);
+      const res = await api.put('/learn/learner/mentors/profile', {
+        bio: profileBio.trim() || null,
+        skills: splitList(profileSkills),
+        categories: splitList(profileCategories),
+        is_active: profileActive,
+      });
+      if (res.data?.mentor) {
+        setProfileBio(res.data.mentor.bio || '');
+        setProfileSkills((res.data.mentor.skills || []).join(', '));
+        setProfileCategories((res.data.mentor.categories || []).join(', '));
+        setProfileActive(res.data.mentor.isActive !== false);
+      }
+      setProfileSaved(true);
+      loadMentoring();
+    } catch (err) {
+      setProfileError(err?.response?.data?.error || t('learn.getMentoring.profileError'));
+    } finally {
+      setProfileBusy(false);
+    }
+  }, [profileBio, profileSkills, profileCategories, profileActive, loadMentoring, t]);
+
+  const handleConsentPreview = useCallback(async (mentorId) => {
+    setConsentError('');
+    try {
+      const res = await api.get(`/learn/learner/mentors/${mentorId}/consent/preview`);
+      setConsentPreview((prev) => ({ ...prev, [mentorId]: res.data || null }));
+      if (res.data?.consent) {
+        setConsentScope((prev) => ({ ...prev, [mentorId]: res.data.consent.scope || [] }));
+      }
+    } catch {
+      setConsentError(t('learn.getMentoring.consentError'));
+    }
+  }, []);
+
+  const toggleConsentScope = useCallback((mentorId, scope) => {
+    setConsentScope((prev) => {
+      const current = prev[mentorId] || ['goals', 'baseline', 'submissions', 'progress', 'receipts'];
+      return {
+        ...prev,
+        [mentorId]: current.includes(scope) ? current.filter((s) => s !== scope) : [...current, scope],
+      };
+    });
+  }, []);
+
+  const handleConsentGrant = useCallback(async (mentorId) => {
+    setConsentBusy(`grant-${mentorId}`);
+    setConsentError('');
+    try {
+      const scope = consentScope[mentorId] || ['goals', 'baseline', 'submissions', 'progress', 'receipts'];
+      await api.post(`/learn/learner/mentors/${mentorId}/consent`, { scope });
+      await handleConsentPreview(mentorId);
+      loadMentoring();
+    } catch (err) {
+      setConsentError(err?.response?.data?.error || t('learn.getMentoring.consentError'));
+    } finally {
+      setConsentBusy(null);
+    }
+  }, [consentScope, handleConsentPreview, loadMentoring, t]);
+
+  const handleConsentRevoke = useCallback(async (mentorId) => {
+    setConsentBusy(`revoke-${mentorId}`);
+    setConsentError('');
+    try {
+      await api.post(`/learn/learner/mentors/${mentorId}/consent/revoke`);
+      await handleConsentPreview(mentorId);
+      loadMentoring();
+    } catch (err) {
+      setConsentError(err?.response?.data?.error || t('learn.getMentoring.consentError'));
+    } finally {
+      setConsentBusy(null);
+    }
+  }, [handleConsentPreview, loadMentoring, t]);
+
+  const handleMatch = useCallback(async (mentorId) => {
+    setConsentBusy(`match-${mentorId}`);
+    setConsentError('');
+    try {
+      await api.post(`/learn/learner/mentors/${mentorId}/matches`);
+      loadMentoring();
+    } catch (err) {
+      setConsentError(err?.response?.data?.error || t('learn.getMentoring.matchError'));
+    } finally {
+      setConsentBusy(null);
+    }
+  }, [loadMentoring, t]);
+
+  const handleSessionBook = useCallback(async (matchId) => {
+    const scheduledAt = sessionDate[matchId];
+    if (!scheduledAt) return;
+    setSessionBusy(`book-${matchId}`);
+    setSessionError('');
+    try {
+      await api.post(`/learn/learner/mentors/matches/${matchId}/sessions`, {
+        scheduled_at: new Date(scheduledAt).toISOString(),
+        duration_minutes: 30,
+      });
+      loadMentoring();
+    } catch (err) {
+      setSessionError(err?.response?.data?.error || t('learn.getMentoring.sessionError'));
+    } finally {
+      setSessionBusy(null);
+    }
+  }, [sessionDate, loadMentoring, t]);
+
+  const handleSessionComplete = useCallback(async (sessionId) => {
+    setSessionBusy(`complete-${sessionId}`);
+    setSessionError('');
+    try {
+      await api.post(`/learn/learner/mentors/sessions/${sessionId}/complete`);
+      loadMentoring();
+    } catch (err) {
+      setSessionError(err?.response?.data?.error || t('learn.getMentoring.sessionError'));
+    } finally {
+      setSessionBusy(null);
+    }
+  }, [loadMentoring, t]);
+
+  const handleSessionCancel = useCallback(async (sessionId) => {
+    setSessionBusy(`cancel-${sessionId}`);
+    setSessionError('');
+    try {
+      await api.post(`/learn/learner/mentors/sessions/${sessionId}/cancel`, {
+        reason: t('learn.getMentoring.sessionCancelReason'),
+      });
+      loadMentoring();
+    } catch (err) {
+      setSessionError(err?.response?.data?.error || t('learn.getMentoring.sessionError'));
+    } finally {
+      setSessionBusy(null);
+    }
+  }, [loadMentoring, t]);
+
+  const handleFeedbackGive = useCallback(async (key, anchor) => {
+    const body = (feedbackBody[key] || '').trim();
+    if (!body) return;
+    setFeedbackBusy(key);
+    setFeedbackError('');
+    try {
+      await api.post('/learn/learner/mentors/feedback', {
+        ...anchor,
+        body,
+        request_revision: Boolean((feedbackRevision[key] || '').trim()),
+        revision_reason: (feedbackRevision[key] || '').trim() || undefined,
+      });
+      setFeedbackBody((prev) => ({ ...prev, [key]: '' }));
+      setFeedbackRevision((prev) => ({ ...prev, [key]: '' }));
+      loadMentoring();
+    } catch (err) {
+      setFeedbackError(err?.response?.data?.error || t('learn.getMentoring.feedbackError'));
+    } finally {
+      setFeedbackBusy(null);
+    }
+  }, [feedbackBody, feedbackRevision, loadMentoring, t]);
+
+  const handleSharedLoad = useCallback(async (learnerId) => {
+    if (sharedLearner[learnerId]) { setSharedLearner((prev) => ({ ...prev, [learnerId]: null })); return; }
+    setSharedLoading(learnerId);
+    try {
+      const res = await api.get(`/learn/learner/mentors/learners/${learnerId}/shared`);
+      setSharedLearner((prev) => ({ ...prev, [learnerId]: res.data || null }));
+    } catch {
+      setMentoringError(t('learn.getMentoring.loadError'));
+    } finally {
+      setSharedLoading(null);
+    }
+  }, [sharedLearner, t]);
+
+  const handleReassign = useCallback(async (matchId) => {
+    const newMentorId = reassignTo[matchId];
+    const reason = (reassignReason[matchId] || '').trim();
+    if (!newMentorId || !reason) return;
+    setReassignBusy(matchId);
+    setReassignError('');
+    try {
+      await api.post(`/learn/learner/mentors/matches/${matchId}/reassign`, {
+        new_mentor_id: newMentorId,
+        reason,
+      });
+      setReassignTo((prev) => ({ ...prev, [matchId]: '' }));
+      setReassignReason((prev) => ({ ...prev, [matchId]: '' }));
+      loadMentoring();
+    } catch (err) {
+      setReassignError(err?.response?.data?.error || t('learn.getMentoring.reassignError'));
+    } finally {
+      setReassignBusy(null);
+    }
+  }, [reassignTo, reassignReason, loadMentoring, t]);
+
   const enrollInProgram = useCallback(async (slug) => {
     if (enrollBusy || !user) return;
     setEnrollBusy(slug);
@@ -5500,6 +5775,402 @@ export default function LearnModePage() {
                   />
                 </label>
               </div>
+            )}
+          </div>
+        </section>
+        )}
+
+        {/* ── 8c: Get mentoring (811-815) ────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.getMentoring.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.getMentoring.title')}</p>
+          <p className="lrn-program-intro">{t('learn.getMentoring.subtitle')}</p>
+          {mentoringLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {mentoringError && <p className="lrn-program-error">{mentoringError}</p>}
+          {consentError && <p className="lrn-program-error">{consentError}</p>}
+          {sessionError && <p className="lrn-program-error">{sessionError}</p>}
+          {feedbackError && <p className="lrn-program-error">{feedbackError}</p>}
+          {reassignError && <p className="lrn-program-error">{reassignError}</p>}
+
+          {/* 811: Suggested mentors — derived from stored facts */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.suggestedTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.getMentoring.suggestedSubtitle')}</p>
+            {mentoring?.suggested?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.suggestedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.suggested || []).map((mentor) => (
+                <li key={mentor.mentorId} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{mentor.displayName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.getMentoring.sharedSkills', { count: mentor.sharedSkillCount })}
+                    {' · '}
+                    {t('learn.getMentoring.sharedCategories', { count: mentor.sharedCategoryCount })}
+                  </span>
+                  <p className="lrn-program-intro">{mentor.bio || ''}</p>
+                  <button type="button" className="lrn-complete-btn" onClick={() => handleConsentPreview(mentor.mentorId)} data-track="ui.97d473d449.60">
+                    {t('learn.getMentoring.previewConsent')}
+                  </button>
+                  {consentPreview[mentor.mentorId] && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-program-intro">
+                        {t('learn.getMentoring.previewSummary', {
+                          baseline: consentPreview[mentor.mentorId].wouldShare?.baseline?.length || 0,
+                          submissions: consentPreview[mentor.mentorId].wouldShare?.submissions?.length || 0,
+                          completed: consentPreview[mentor.mentorId].wouldShare?.progress?.pathSummary?.completed || 0,
+                          total: consentPreview[mentor.mentorId].wouldShare?.progress?.pathSummary?.total || 0,
+                        })}
+                      </p>
+                      {['goals', 'baseline', 'submissions', 'progress', 'receipts'].map((scope) => (
+                        <label key={scope} className="lrn-learn-item">
+                          <span className="lrn-learn-item-title">{t(`learn.getMentoring.scope.${scope}`)}</span>
+                          <input
+                            type="checkbox"
+                            checked={(consentScope[mentor.mentorId] || ['goals', 'baseline', 'submissions', 'progress', 'receipts']).includes(scope)}
+                            onChange={() => toggleConsentScope(mentor.mentorId, scope)} data-track="ui.97d473d449.61"
+                          />
+                        </label>
+                      ))}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `grant-${mentor.mentorId}`}
+                        onClick={() => handleConsentGrant(mentor.mentorId)} data-track="ui.97d473d449.62"
+                      >
+                        {t('learn.getMentoring.grantConsent')}
+                      </button>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={consentBusy === `revoke-${mentor.mentorId}`}
+                          onClick={() => handleConsentRevoke(mentor.mentorId)} data-track="ui.97d473d449.63"
+                        >
+                          {t('learn.getMentoring.revokeConsent')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `match-${mentor.mentorId}`}
+                        onClick={() => handleMatch(mentor.mentorId)} data-track="ui.97d473d449.64"
+                      >
+                        {t('learn.getMentoring.match')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 811: Mentor directory */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.directoryTitle')}</p>
+            {mentoring?.directory?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.directoryEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.directory || []).map((mentor) => (
+                <li key={mentor.mentorId} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{mentor.displayName}</div>
+                  <span className="lrn-learn-item-state">{(mentor.categories || []).join(', ')}</span>
+                  <p className="lrn-program-intro">{mentor.bio || ''}</p>
+                  <button type="button" className="lrn-complete-btn" onClick={() => handleConsentPreview(mentor.mentorId)} data-track="ui.97d473d449.65">
+                    {t('learn.getMentoring.previewConsent')}
+                  </button>
+                  {consentPreview[mentor.mentorId] && (
+                    <div className="lrn-train-detail">
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `grant-${mentor.mentorId}`}
+                        onClick={() => handleConsentGrant(mentor.mentorId)} data-track="ui.97d473d449.66"
+                      >
+                        {t('learn.getMentoring.grantConsent')}
+                      </button>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={consentBusy === `revoke-${mentor.mentorId}`}
+                          onClick={() => handleConsentRevoke(mentor.mentorId)} data-track="ui.97d473d449.67"
+                        >
+                          {t('learn.getMentoring.revokeConsent')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `match-${mentor.mentorId}`}
+                        onClick={() => handleMatch(mentor.mentorId)} data-track="ui.97d473d449.68"
+                      >
+                        {t('learn.getMentoring.match')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 811: My mentor profile */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.profileTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.getMentoring.profileSubtitle')}</p>
+            {profileError && <p className="lrn-program-error">{profileError}</p>}
+            {profileSaved && <p className="lrn-program-intro">{t('learn.getMentoring.profileSaved')}</p>}
+            <form onSubmit={handleProfileSave} data-track="ui.97d473d449.69">
+              <label className="lrn-label" htmlFor="lrn-mentor-bio">{t('learn.getMentoring.profileBio')}</label>
+              <textarea
+                id="lrn-mentor-bio"
+                className="lrn-learn-search lrn-train-textarea"
+                rows={3}
+                maxLength={1000}
+                value={profileBio}
+                onChange={(e) => setProfileBio(e.target.value)}
+                placeholder={t('learn.getMentoring.profileBioPlaceholder')}
+              />
+              <label className="lrn-label" htmlFor="lrn-mentor-skills">{t('learn.getMentoring.profileSkills')}</label>
+              <input
+                id="lrn-mentor-skills"
+                className="lrn-learn-search"
+                value={profileSkills}
+                onChange={(e) => setProfileSkills(e.target.value)}
+                placeholder={t('learn.getMentoring.profileSkillsPlaceholder')}
+              />
+              <label className="lrn-label" htmlFor="lrn-mentor-categories">{t('learn.getMentoring.profileCategories')}</label>
+              <input
+                id="lrn-mentor-categories"
+                className="lrn-learn-search"
+                value={profileCategories}
+                onChange={(e) => setProfileCategories(e.target.value)}
+                placeholder={t('learn.getMentoring.profileCategoriesPlaceholder')}
+              />
+              <label className="lrn-learn-item">
+                <span className="lrn-learn-item-title">{t('learn.getMentoring.profileActive')}</span>
+                <input type="checkbox" checked={profileActive} onChange={(e) => setProfileActive(e.target.checked)} data-track="ui.97d473d449.70" />
+              </label>
+              <button type="submit" className="lrn-complete-btn" disabled={profileBusy} data-track="ui.97d473d449.71">
+                {t('learn.getMentoring.profileSave')}
+              </button>
+            </form>
+          </div>
+
+          {/* 813/815: My matches, sessions, reassignment */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.matchesTitle')}</p>
+            {mentoring?.matches?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.matchesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.matches || []).map((match) => (
+                <li key={match.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{match.mentorDisplayName}</div>
+                  <span className="lrn-learn-item-state">{t(`learn.getMentoring.matchStatus.${match.status}`)}</span>
+                  {match.status === 'active' && (
+                    <div className="lrn-train-detail">
+                      <label className="lrn-label" htmlFor={`lrn-session-${match.id}`}>{t('learn.getMentoring.sessionBook')}</label>
+                      <input
+                        id={`lrn-session-${match.id}`}
+                        type="datetime-local"
+                        className="lrn-learn-search"
+                        value={sessionDate[match.id] || ''}
+                        onChange={(e) => setSessionDate((prev) => ({ ...prev, [match.id]: e.target.value }))}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={sessionBusy === `book-${match.id}` || !sessionDate[match.id]}
+                        onClick={() => handleSessionBook(match.id)} data-track="ui.97d473d449.72"
+                      >
+                        {t('learn.getMentoring.sessionBookButton')}
+                      </button>
+                      <button type="button" className="lrn-complete-btn" onClick={() => handleMatchSessions(match.id)} data-track="ui.97d473d449.73">
+                        {t('learn.getMentoring.viewSessions')}
+                      </button>
+                      {(matchSessions[match.id] || []).map((session) => (
+                        <p key={session.id} className="lrn-program-intro">
+                          {new Date(session.scheduledAt).toLocaleString()}
+                          {' — '}
+                          {t(`learn.getMentoring.sessionStatus.${session.status}`)}
+                          {session.status === 'scheduled' && (
+                            <>
+                              {' '}
+                              <button type="button" className="lrn-complete-btn" onClick={() => handleSessionComplete(session.id)} data-track="ui.97d473d449.74">
+                                {t('learn.getMentoring.sessionComplete')}
+                              </button>
+                              {' '}
+                              <button type="button" className="lrn-complete-btn" onClick={() => handleSessionCancel(session.id)} data-track="ui.97d473d449.75">
+                                {t('learn.getMentoring.sessionCancel')}
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      ))}
+                      <label className="lrn-label" htmlFor={`lrn-reassign-${match.id}`}>{t('learn.getMentoring.reassignTitle')}</label>
+                      <select
+                        id={`lrn-reassign-${match.id}`}
+                        className="lrn-learn-search"
+                        value={reassignTo[match.id] || ''}
+                        onChange={(e) => setReassignTo((prev) => ({ ...prev, [match.id]: e.target.value }))}
+                      >
+                        <option value="">{t('learn.getMentoring.reassignPlaceholder')}</option>
+                        {(mentoring?.directory || []).filter((m) => m.mentorId !== match.mentorId).map((m) => (
+                          <option key={m.mentorId} value={m.mentorId}>{m.displayName}</option>
+                        ))}
+                      </select>
+                      <input
+                        className="lrn-learn-search"
+                        value={reassignReason[match.id] || ''}
+                        onChange={(e) => setReassignReason((prev) => ({ ...prev, [match.id]: e.target.value }))}
+                        placeholder={t('learn.getMentoring.reassignReasonPlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reassignBusy === match.id || !reassignTo[match.id] || !(reassignReason[match.id] || '').trim()}
+                        onClick={() => handleReassign(match.id)} data-track="ui.97d473d449.76"
+                      >
+                        {t('learn.getMentoring.reassignButton')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 814: Feedback inbox */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.inboxTitle')}</p>
+            {mentoring?.inbox?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.inboxEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.inbox || []).map((item) => (
+                <li key={item.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{item.mentorDisplayName}{item.guideTitle ? ` — ${item.guideTitle}` : ''}</div>
+                  <p className="lrn-program-intro">{item.body}</p>
+                  {item.openRevisionRequestId && (
+                    <p className="lrn-program-intro">{t('learn.getMentoring.revisionRequested')}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 814: As a mentor — my learners, their shared work, my sent feedback */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.asMentorTitle')}</p>
+            {mentoring?.asMentor?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.asMentorEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.asMentor || []).map((match) => (
+                <li key={match.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{match.learnerDisplayName}</div>
+                  <span className="lrn-learn-item-state">{t(`learn.getMentoring.matchStatus.${match.status}`)}</span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={sharedLoading === match.learnerId}
+                    onClick={() => handleSharedLoad(match.learnerId)} data-track="ui.97d473d449.77"
+                  >
+                    {t('learn.getMentoring.viewShared')}
+                  </button>
+                  {sharedLearner[match.learnerId] && (
+                    <div className="lrn-train-detail">
+                      {(sharedLearner[match.learnerId].data?.submissions || []).map((submission) => (
+                        <div key={submission.id}>
+                          <p className="lrn-program-intro">{submission.guideTitle || submission.guideId} — {submission.body}</p>
+                          <label className="lrn-label" htmlFor={`lrn-feedback-${submission.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
+                          <textarea
+                            id={`lrn-feedback-${submission.id}`}
+                            className="lrn-learn-search lrn-train-textarea"
+                            rows={3}
+                            maxLength={2000}
+                            value={feedbackBody[`sub-${submission.id}`] || ''}
+                            onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sub-${submission.id}`]: e.target.value }))}
+                            placeholder={t('learn.getMentoring.feedbackPlaceholder')}
+                          />
+                          <label className="lrn-label" htmlFor={`lrn-feedback-revision-${submission.id}`}>{t('learn.getMentoring.feedbackRevisionLabel')}</label>
+                          <input
+                            id={`lrn-feedback-revision-${submission.id}`}
+                            className="lrn-learn-search"
+                            value={feedbackRevision[`sub-${submission.id}`] || ''}
+                            onChange={(e) => setFeedbackRevision((prev) => ({ ...prev, [`sub-${submission.id}`]: e.target.value }))}
+                            placeholder={t('learn.getMentoring.feedbackRevisionPlaceholder')}
+                          />
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            disabled={feedbackBusy === `sub-${submission.id}` || !(feedbackBody[`sub-${submission.id}`] || '').trim()}
+                            onClick={() => handleFeedbackGive(`sub-${submission.id}`, { submission_id: submission.id })} data-track="ui.97d473d449.78"
+                          >
+                            {t('learn.getMentoring.feedbackSend')}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <button type="button" className="lrn-complete-btn" onClick={() => handleMatchSessions(match.id)} data-track="ui.97d473d449.79">
+                    {t('learn.getMentoring.viewSessions')}
+                  </button>
+                  {(matchSessions[match.id] || []).map((session) => (
+                    <div key={session.id} className="lrn-train-detail">
+                      <p className="lrn-program-intro">
+                        {new Date(session.scheduledAt).toLocaleString()}
+                        {' — '}
+                        {t(`learn.getMentoring.sessionStatus.${session.status}`)}
+                      </p>
+                      {session.status === 'scheduled' && (
+                        <>
+                          <button type="button" className="lrn-complete-btn" onClick={() => handleSessionComplete(session.id)} data-track="ui.97d473d449.80">
+                            {t('learn.getMentoring.sessionComplete')}
+                          </button>
+                          {' '}
+                          <button type="button" className="lrn-complete-btn" onClick={() => handleSessionCancel(session.id)} data-track="ui.97d473d449.81">
+                            {t('learn.getMentoring.sessionCancel')}
+                          </button>
+                        </>
+                      )}
+                      <label className="lrn-label" htmlFor={`lrn-feedback-session-${session.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
+                      <textarea
+                        id={`lrn-feedback-session-${session.id}`}
+                        className="lrn-learn-search lrn-train-textarea"
+                        rows={2}
+                        maxLength={2000}
+                        value={feedbackBody[`sess-${session.id}`] || ''}
+                        onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sess-${session.id}`]: e.target.value }))}
+                        placeholder={t('learn.getMentoring.feedbackPlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={feedbackBusy === `sess-${session.id}` || !(feedbackBody[`sess-${session.id}`] || '').trim()}
+                        onClick={() => handleFeedbackGive(`sess-${session.id}`, { session_id: session.id })} data-track="ui.97d473d449.82"
+                      >
+                        {t('learn.getMentoring.feedbackSend')}
+                      </button>
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ul>
+            {mentoring?.sent?.length > 0 && (
+              <>
+                <p className="lrn-learn-subhead">{t('learn.getMentoring.sentTitle')}</p>
+                <ul className="lrn-learn-list">
+                  {mentoring.sent.map((item) => (
+                    <li key={item.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{item.learnerDisplayName}{item.guideTitle ? ` — ${item.guideTitle}` : ''}</div>
+                      <p className="lrn-program-intro">{item.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </div>
         </section>
