@@ -7750,6 +7750,11 @@
   "support": {
     "workspace": {
       "title": "مساحة الدعم المباشر",
+      "escalationTitle": "حالة التصعيد",
+      "escalationLoading": "جارٍ تحميل سجل التصعيد…",
+      "escalationNone": "لم يتم تصعيدها أبدًا.",
+      "escalationCurrentNoHistory": "مُصعَّدة حاليًا؛ ولم يتم تسجيل أي إدخالات في السجل.",
+      "escalationUnassigned": "غير مُسند",
       "connectionTitle": "حالة اتصال التحديثات المباشرة",
       "liveOn": "التحديثات المباشرة مفعلة",
       "liveOff": "التحديثات المباشرة متوقفة",
@@ -9045,6 +9050,8 @@
     "payPeriodYear": "في السنة",
     "fieldRole": "دور",
     "fieldRoleRequired": "دور *",
+    "openSupportConversations": "محادثات الدعم",
+    "supportConversationsHint": "محادثات دعم العملاء وحالة تصعيدها.",
     "fieldMemberType": "نوع العضو",
     "memberTypeEmployee": "موظف",
     "memberTypeSubcontractor": "مقاول من الباطن",

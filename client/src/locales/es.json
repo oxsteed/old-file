@@ -7750,6 +7750,11 @@
   "support": {
     "workspace": {
       "title": "Espacio de soporte en vivo",
+      "escalationTitle": "Estado de escalación",
+      "escalationLoading": "Cargando el historial de escalaciones…",
+      "escalationNone": "Nunca escalada.",
+      "escalationCurrentNoHistory": "Actualmente escalada; no se registraron entradas en el historial.",
+      "escalationUnassigned": "Sin asignar",
       "connectionTitle": "Estado de conexión de las actualizaciones en vivo",
       "liveOn": "Actualizaciones en vivo activas",
       "liveOff": "Actualizaciones en vivo inactivas",
@@ -9606,6 +9611,8 @@
     "payPeriodYear": "por año",
     "fieldRole": "Rol",
     "fieldRoleRequired": "Rol *",
+    "openSupportConversations": "Conversaciones de soporte",
+    "supportConversationsHint": "Conversaciones de soporte al cliente y su estado de escalación.",
     "fieldMemberType": "Tipo de miembro",
     "memberTypeEmployee": "Empleado",
     "memberTypeSubcontractor": "Subcontratista",

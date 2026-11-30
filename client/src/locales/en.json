@@ -7750,6 +7750,11 @@
   "support": {
     "workspace": {
       "title": "Live support workspace",
+      "escalationTitle": "Escalation status",
+      "escalationLoading": "Loading escalation history…",
+      "escalationNone": "Never escalated.",
+      "escalationCurrentNoHistory": "Currently escalated; no history entries were recorded.",
+      "escalationUnassigned": "Unassigned",
       "connectionTitle": "Live updates connection status",
       "liveOn": "Live updates on",
       "liveOff": "Live updates off",
@@ -9045,6 +9050,8 @@
     "payPeriodYear": "per year",
     "fieldRole": "Role",
     "fieldRoleRequired": "Role *",
+    "openSupportConversations": "Support conversations",
+    "supportConversationsHint": "Customer support conversations and their escalation status.",
     "fieldMemberType": "Member type",
     "memberTypeEmployee": "Employee",
     "memberTypeSubcontractor": "Subcontractor",

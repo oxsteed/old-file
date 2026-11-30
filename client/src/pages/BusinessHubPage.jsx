@@ -2413,6 +2413,12 @@ function BusinessHubInner() {
             {/* ── Messages tab ─────────────────────────────────────── */}
             {tab === 'messages' && bizId && canAccessMessages && (
               <TabErrorBoundary label={t('businessHub.tabMessagesLabel', { defaultValue: 'Messages' })} resetKey="messages">
+                {/* 289 (D-929): the support-conversation workspace, where the
+                    escalation status for each conversation is shown. */}
+                <div style={{ marginBottom: '1rem' }}>
+                  <Link className="bh-btn" to={`/support/agent/workspace?business=${bizId}`}>{t('businessHub.openSupportConversations')}</Link>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--muted-text)', marginTop: '0.5rem' }}>{t('businessHub.supportConversationsHint')}</p>
+                </div>
                 <MessagingWorkspace role="helper" businessId={bizId} embedded />
               </TabErrorBoundary>
             )}

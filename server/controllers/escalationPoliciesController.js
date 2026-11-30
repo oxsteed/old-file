@@ -295,8 +295,14 @@ async function getEscalationHistory(req, res) {
     );
     if (!conversation.rows.length) return sendError(res, 404, 'Conversation not found');
 
+    // 289 (D-929): users has no `name` column — the old u1.name/u2.name
+    // select threw on every call, so the endpoint always 500d and no
+    // surface could ever show history. Derive the display name from
+    // first + last name like the rest of the codebase.
     const result = await query(
-      `SELECT eh.*, u1.name as from_agent_name, u2.name as to_agent_name
+      `SELECT eh.*,
+         NULLIF(TRIM(CONCAT_WS(' ', u1.first_name, u1.last_name)), '') as from_agent_name,
+         NULLIF(TRIM(CONCAT_WS(' ', u2.first_name, u2.last_name)), '') as to_agent_name
        FROM escalation_history eh
        LEFT JOIN support_agents sa1 ON eh.from_agent_id = sa1.id
        LEFT JOIN users u1 ON sa1.user_id = u1.id

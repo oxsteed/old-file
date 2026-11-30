@@ -7750,6 +7750,11 @@
   "support": {
     "workspace": {
       "title": "Espace d’assistance en direct",
+      "escalationTitle": "Statut d’escalade",
+      "escalationLoading": "Chargement de l’historique des escalades…",
+      "escalationNone": "Jamais escaladée.",
+      "escalationCurrentNoHistory": "Actuellement escaladée ; aucune entrée d’historique n’a été enregistrée.",
+      "escalationUnassigned": "Non attribué",
       "connectionTitle": "État de connexion des mises à jour en direct",
       "liveOn": "Mises à jour en direct actives",
       "liveOff": "Mises à jour en direct désactivées",
@@ -9045,6 +9050,8 @@
     "payPeriodYear": "par an",
     "fieldRole": "Rôle",
     "fieldRoleRequired": "Rôle *",
+    "openSupportConversations": "Conversations d’assistance",
+    "supportConversationsHint": "Conversations d’assistance client et leur statut d’escalade.",
     "fieldMemberType": "Type de membre",
     "memberTypeEmployee": "Employé",
     "memberTypeSubcontractor": "Sous-traitant",

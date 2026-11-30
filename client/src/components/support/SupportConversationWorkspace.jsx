@@ -157,6 +157,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [emailRetryBusy, setEmailRetryBusy] = useState(false);
   const [channelDeliveries, setChannelDeliveries] = useState([]);
+  // 289 (D-929): escalation status for the open conversation.
+  const [escalationHistory, setEscalationHistory] = useState([]);
+  const [escalationLoading, setEscalationLoading] = useState(false);
   const [channelCapabilities, setChannelCapabilities] = useState(null);
   const [channelCapabilitiesLoading, setChannelCapabilitiesLoading] = useState(false);
   const [channelRetryBusy, setChannelRetryBusy] = useState(false);
@@ -336,6 +339,30 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     }
   }, []);
 
+  // 289 (D-929): the escalation history for the open conversation, from
+  // getEscalationHistory. Silent empty state when the conversation has
+  // no support business or the reader lacks conversations access.
+  const loadEscalationHistory = useCallback(async (conversationId, businessIdOverride) => {
+    if (!conversationId) {
+      setEscalationHistory([]);
+      return;
+    }
+    const targetBusinessId = businessIdOverride || businessId;
+    if (!targetBusinessId) {
+      setEscalationHistory([]);
+      return;
+    }
+    setEscalationLoading(true);
+    try {
+      const { data } = await api.get(`/support/${targetBusinessId}/escalations/${conversationId}`);
+      setEscalationHistory(Array.isArray(data?.data) ? data.data : []);
+    } catch {
+      setEscalationHistory([]);
+    } finally {
+      setEscalationLoading(false);
+    }
+  }, [businessId]);
+
   const loadChannelCapabilities = useCallback(async () => {
     setChannelCapabilitiesLoading(true);
     try {
@@ -419,14 +446,20 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     return () => window.clearTimeout(timer);
   }, [loadConversations, search]);
 
+  // 289 (D-929): moved above the selection effect — the effect's
+  // dependency array reads selected.business_id at render time, and a
+  // later declaration would throw a TDZ ReferenceError.
+  const selected = detail || conversations.find((row) => row.id === selectedId) || null;
+
   useEffect(() => {
     loadDetail(selectedId);
     loadCustomer360(selectedId);
     loadFollowUpReminders(selectedId);
     loadChannelDeliveries(selectedId);
+    loadEscalationHistory(selectedId, selected?.business_id);
     setAiDraft(null);
     stickToBottomRef.current = true;
-  }, [loadChannelDeliveries, loadCustomer360, loadDetail, loadFollowUpReminders, selectedId]);
+  }, [loadChannelDeliveries, loadCustomer360, loadDetail, loadEscalationHistory, loadFollowUpReminders, selected?.business_id, selectedId]);
 
   // G1-B7: load the booking linked to the open conversation, when the
   // customer filed it from a booking or job detail page. The fetch fails
@@ -609,7 +642,6 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     if (selectedId) agentSocketRef.current?.emit('agent:typing', { ticketId: selectedId, isTyping: false });
   }, [selectedId]);
 
-  const selected = detail || conversations.find((row) => row.id === selectedId) || null;
   const isAssignedToMe = selected?.agent_user_id === user?.id;
   const isClosed = ['resolved', 'closed', 'merged'].includes(selected?.status);
   const canReply = Boolean(selected) && !isClosed && (isPlatformAdmin || isAssignedToMe);
@@ -1358,6 +1390,30 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       </select>
                     )}
                   </div>
+                </div>
+
+                {/* 289 (D-929): escalation status for this conversation —
+                    the current status plus the recorded escalation history. */}
+                <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">{copy('escalationTitle')}</div>
+                    {statusBadge(selected.status, t)}
+                  </div>
+                  {escalationLoading ? (
+                    <p className="mt-2 text-xs text-slate-400">{copy('escalationLoading')}</p>
+                  ) : escalationHistory.length === 0 ? (
+                    <p className="mt-2 text-xs text-slate-400">{selected.status === 'escalated' ? copy('escalationCurrentNoHistory') : copy('escalationNone')}</p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {escalationHistory.map((entry) => (
+                        <li key={entry.id} className="text-xs text-slate-300">
+                          <span className="font-medium text-slate-100">{entry.from_agent_name || copy('escalationUnassigned')} → {entry.to_agent_name || copy('escalationUnassigned')}</span>
+                          {entry.escalation_reason && <span className="text-slate-400"> · {entry.escalation_reason}</span>}
+                          <span className="ms-2 text-slate-500">{formatWhen(entry.created_at)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 {(isPlatformAdmin || isAssignedToMe) && mergeTargets.length > 0 && !isClosed && (

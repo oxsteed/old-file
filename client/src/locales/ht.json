@@ -8051,6 +8051,11 @@
   "support": {
     "workspace": {
       "title": "Espas sipò an dirèk",
+      "escalationTitle": "Estat eskalasyon",
+      "escalationLoading": "N ap chaje istwa eskalasyon yo…",
+      "escalationNone": "Li pa t janm eskale.",
+      "escalationCurrentNoHistory": "Li eskale kounye a; pa gen okenn antre istwa ki te anrejistre.",
+      "escalationUnassigned": "Pa asiyen",
       "connectionTitle": "Estati koneksyon mizajou an dirèk",
       "liveOn": "Mizajou an dirèk aktive",
       "liveOff": "Mizajou an dirèk dezaktive",
@@ -9907,6 +9912,8 @@
     "payPeriodYear": "pa ane",
     "fieldRole": "Wòl",
     "fieldRoleRequired": "Wòl *",
+    "openSupportConversations": "Konvèsasyon sipò",
+    "supportConversationsHint": "Konvèsasyon sipò kliyan yo ak estat eskalasyon yo.",
     "fieldMemberType": "Kalite manm",
     "memberTypeEmployee": "Anplwaye",
     "memberTypeSubcontractor": "Soutretan",
