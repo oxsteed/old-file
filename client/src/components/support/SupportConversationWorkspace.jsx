@@ -160,6 +160,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   // 289 (D-929): escalation status for the open conversation.
   const [escalationHistory, setEscalationHistory] = useState([]);
   const [escalationLoading, setEscalationLoading] = useState(false);
+  // 290 (D-930): the member's own exceptions (for the reassignment
+  // categories and the open request on this conversation) plus the
+  // raise form.
+  const [exceptionKinds, setExceptionKinds] = useState(null);
+  const [myRaisedExceptions, setMyRaisedExceptions] = useState([]);
+  const [reassignForm, setReassignForm] = useState({ category: '', description: '' });
+  const [reassignBusy, setReassignBusy] = useState(false);
   const [channelCapabilities, setChannelCapabilities] = useState(null);
   const [channelCapabilitiesLoading, setChannelCapabilitiesLoading] = useState(false);
   const [channelRetryBusy, setChannelRetryBusy] = useState(false);
@@ -342,6 +349,49 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   // 289 (D-929): the escalation history for the open conversation, from
   // getEscalationHistory. Silent empty state when the conversation has
   // no support business or the reader lacks conversations access.
+  // 290 (D-930): the member's own work exceptions — the reassignment
+  // categories come from the server, and the raised list shows whether
+  // a reassignment request is already open on this conversation.
+  const loadMyExceptions = useCallback(async (businessIdOverride) => {
+    const targetBusinessId = businessIdOverride || businessId;
+    if (!targetBusinessId) {
+      setExceptionKinds(null);
+      setMyRaisedExceptions([]);
+      return;
+    }
+    try {
+      const { data } = await api.get(`/businesses/${targetBusinessId}/work/exceptions`);
+      setExceptionKinds(data?.kinds || null);
+      setMyRaisedExceptions(Array.isArray(data?.raised) ? data.raised : []);
+    } catch {
+      setExceptionKinds(null);
+      setMyRaisedExceptions([]);
+    }
+  }, [businessId]);
+
+  const raiseReassignment = async () => {
+    const targetBusinessId = selected?.business_id || businessId;
+    if (!selected?.id || !targetBusinessId || reassignBusy) return;
+    if (!reassignForm.category || reassignForm.description.trim().length < 5) return;
+    setReassignBusy(true);
+    try {
+      await api.post(`/businesses/${targetBusinessId}/work/exceptions`, {
+        kind: 'reassignment_request',
+        category: reassignForm.category,
+        description: reassignForm.description.trim(),
+        conversation_id: selected.id,
+        request_id: crypto.randomUUID(),
+      });
+      toast.success(copy('reassignRaised'));
+      setReassignForm({ category: '', description: '' });
+      await loadMyExceptions(selected?.business_id);
+    } catch (error) {
+      toast.error(error?.response?.data?.error || error?.response?.data?.message || copy('reassignFailed'));
+    } finally {
+      setReassignBusy(false);
+    }
+  };
+
   const loadEscalationHistory = useCallback(async (conversationId, businessIdOverride) => {
     if (!conversationId) {
       setEscalationHistory([]);
@@ -457,9 +507,10 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     loadFollowUpReminders(selectedId);
     loadChannelDeliveries(selectedId);
     loadEscalationHistory(selectedId, selected?.business_id);
+    loadMyExceptions(selected?.business_id);
     setAiDraft(null);
     stickToBottomRef.current = true;
-  }, [loadChannelDeliveries, loadCustomer360, loadDetail, loadEscalationHistory, loadFollowUpReminders, selected?.business_id, selectedId]);
+  }, [loadChannelDeliveries, loadCustomer360, loadDetail, loadEscalationHistory, loadFollowUpReminders, loadMyExceptions, selected?.business_id, selectedId]);
 
   // G1-B7: load the booking linked to the open conversation, when the
   // customer filed it from a booking or job detail page. The fetch fails
@@ -644,6 +695,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
 
   const isAssignedToMe = selected?.agent_user_id === user?.id;
   const isClosed = ['resolved', 'closed', 'merged'].includes(selected?.status);
+  // 290 (D-930): an open reassignment request on this conversation, if
+  // the member already raised one.
+  const openReassignRequest = myRaisedExceptions.find((e) => e.kind === 'reassignment_request' && String(e.conversation_id) === String(selected?.id) && ['open', 'acknowledged'].includes(e.status));
   const canReply = Boolean(selected) && !isClosed && (isPlatformAdmin || isAssignedToMe);
   const isExternalChannel = Boolean(selected?.channel && selected.channel !== 'web_chat');
   const channelCapability = isExternalChannel ? channelCapabilities?.[selected.channel] : null;
@@ -1415,6 +1469,31 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     </ul>
                   )}
                 </div>
+
+                {/* 290 (D-930): the assigned agent asks for this conversation
+                    to be reassigned. One open request per conversation; the
+                    move itself goes through the workspace reassign path. */}
+                {isAssignedToMe && !isClosed && (
+                  <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">{copy('reassignTitle')}</div>
+                    {openReassignRequest ? (
+                      <p className="mt-2 text-xs text-slate-300">{copy('reassignOpen')} · {copy(`reassignCat.${openReassignRequest.category}`)} · {openReassignRequest.description}</p>
+                    ) : (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+                        <label className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{copy('reassignCategory')}
+                          <select value={reassignForm.category} onChange={(event) => setReassignForm({ ...reassignForm, category: event.target.value })} disabled={reassignBusy} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-slate-200">
+                            <option value="">{copy('reassignChoose')}</option>
+                            {(exceptionKinds?.reassignment_request || []).map((cat) => <option key={cat} value={cat}>{copy(`reassignCat.${cat}`)}</option>)}
+                          </select>
+                        </label>
+                        <label className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{copy('reassignDescribe')}
+                          <input value={reassignForm.description} onChange={(event) => setReassignForm({ ...reassignForm, description: event.target.value })} maxLength={2000} disabled={reassignBusy} placeholder={copy('reassignDescribePlaceholder')} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-slate-200" />
+                        </label>
+                        <button type="button" onClick={raiseReassignment} disabled={reassignBusy || !reassignForm.category || reassignForm.description.trim().length < 5} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{reassignBusy ? copy('reassignRaising') : copy('reassignSubmit')}</button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {(isPlatformAdmin || isAssignedToMe) && mergeTargets.length > 0 && !isClosed && (
                   <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-violet-500/20 bg-violet-500/5 p-3">

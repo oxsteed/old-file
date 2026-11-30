@@ -8052,6 +8052,23 @@
     "workspace": {
       "title": "Espas sipò an dirèk",
       "escalationTitle": "Estat eskalasyon",
+      "reassignTitle": "Mande re-asignasyon",
+      "reassignCategory": "Rezon",
+      "reassignChoose": "Chwazi yon rezon",
+      "reassignDescribe": "Dekri poukisa konvèsasyon sa a dwe chanje ajan",
+      "reassignDescribePlaceholder": "Kisa pwochen ajan an dwe konnen?",
+      "reassignSubmit": "Voye demann re-asignasyon",
+      "reassignRaising": "N ap voye…",
+      "reassignOpen": "Gen yon demann re-asignasyon ki deja ouvè pou konvèsasyon sa a.",
+      "reassignRaised": "Demann re-asignasyon an voye.",
+      "reassignFailed": "Li pa t posib pou voye demann re-asignasyon an.",
+      "reassignCat": {
+        "schedule": "Orè",
+        "skills": "Konpetans",
+        "workload": "Chaj travay",
+        "personal": "Pèsonèl",
+        "other": "Lòt"
+      },
       "escalationLoading": "N ap chaje istwa eskalasyon yo…",
       "escalationNone": "Li pa t janm eskale.",
       "escalationCurrentNoHistory": "Li eskale kounye a; pa gen okenn antre istwa ki te anrejistre.",

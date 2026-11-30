@@ -7751,6 +7751,23 @@
     "workspace": {
       "title": "Espacio de soporte en vivo",
       "escalationTitle": "Estado de escalación",
+      "reassignTitle": "Solicitar reasignación",
+      "reassignCategory": "Motivo",
+      "reassignChoose": "Elige un motivo",
+      "reassignDescribe": "Describe por qué esta conversación debe pasar a otro agente",
+      "reassignDescribePlaceholder": "¿Qué debe saber el próximo agente?",
+      "reassignSubmit": "Enviar solicitud de reasignación",
+      "reassignRaising": "Enviando…",
+      "reassignOpen": "Ya hay una solicitud de reasignación abierta para esta conversación.",
+      "reassignRaised": "Solicitud de reasignación enviada.",
+      "reassignFailed": "No se pudo enviar la solicitud de reasignación.",
+      "reassignCat": {
+        "schedule": "Horario",
+        "skills": "Habilidades",
+        "workload": "Carga de trabajo",
+        "personal": "Personal",
+        "other": "Otro"
+      },
       "escalationLoading": "Cargando el historial de escalaciones…",
       "escalationNone": "Nunca escalada.",
       "escalationCurrentNoHistory": "Actualmente escalada; no se registraron entradas en el historial.",

@@ -7751,6 +7751,23 @@
     "workspace": {
       "title": "مساحة الدعم المباشر",
       "escalationTitle": "حالة التصعيد",
+      "reassignTitle": "طلب إعادة إسناد",
+      "reassignCategory": "السبب",
+      "reassignChoose": "اختر سببًا",
+      "reassignDescribe": "صِف سبب نقل هذه المحادثة إلى وكيل آخر",
+      "reassignDescribePlaceholder": "ما الذي يجب أن يعرفه الوكيل التالي؟",
+      "reassignSubmit": "إرسال طلب إعادة الإسناد",
+      "reassignRaising": "جارٍ الإرسال…",
+      "reassignOpen": "يوجد طلب إعادة إسناد مفتوح بالفعل لهذه المحادثة.",
+      "reassignRaised": "تم إرسال طلب إعادة الإسناد.",
+      "reassignFailed": "تعذّر إرسال طلب إعادة الإسناد.",
+      "reassignCat": {
+        "schedule": "الجدول",
+        "skills": "المهارات",
+        "workload": "عبء العمل",
+        "personal": "شخصي",
+        "other": "أخرى"
+      },
       "escalationLoading": "جارٍ تحميل سجل التصعيد…",
       "escalationNone": "لم يتم تصعيدها أبدًا.",
       "escalationCurrentNoHistory": "مُصعَّدة حاليًا؛ ولم يتم تسجيل أي إدخالات في السجل.",

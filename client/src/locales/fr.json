@@ -7751,6 +7751,23 @@
     "workspace": {
       "title": "Espace d’assistance en direct",
       "escalationTitle": "Statut d’escalade",
+      "reassignTitle": "Demander une réaffectation",
+      "reassignCategory": "Motif",
+      "reassignChoose": "Choisir un motif",
+      "reassignDescribe": "Expliquez pourquoi cette conversation doit changer d’agent",
+      "reassignDescribePlaceholder": "Que doit savoir le prochain agent ?",
+      "reassignSubmit": "Envoyer la demande de réaffectation",
+      "reassignRaising": "Envoi…",
+      "reassignOpen": "Une demande de réaffectation est déjà ouverte pour cette conversation.",
+      "reassignRaised": "Demande de réaffectation envoyée.",
+      "reassignFailed": "Impossible d’envoyer la demande de réaffectation.",
+      "reassignCat": {
+        "schedule": "Horaire",
+        "skills": "Compétences",
+        "workload": "Charge de travail",
+        "personal": "Personnel",
+        "other": "Autre"
+      },
       "escalationLoading": "Chargement de l’historique des escalades…",
       "escalationNone": "Jamais escaladée.",
       "escalationCurrentNoHistory": "Actuellement escaladée ; aucune entrée d’historique n’a été enregistrée.",

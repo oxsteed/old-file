@@ -7751,6 +7751,23 @@
     "workspace": {
       "title": "Live support workspace",
       "escalationTitle": "Escalation status",
+      "reassignTitle": "Request reassignment",
+      "reassignCategory": "Reason",
+      "reassignChoose": "Choose a reason",
+      "reassignDescribe": "Describe why this conversation should move",
+      "reassignDescribePlaceholder": "What should the next agent know?",
+      "reassignSubmit": "Raise reassignment request",
+      "reassignRaising": "Raising…",
+      "reassignOpen": "A reassignment request is already open for this conversation.",
+      "reassignRaised": "Reassignment request raised.",
+      "reassignFailed": "Could not raise the reassignment request.",
+      "reassignCat": {
+        "schedule": "Schedule",
+        "skills": "Skills",
+        "workload": "Workload",
+        "personal": "Personal",
+        "other": "Other"
+      },
       "escalationLoading": "Loading escalation history…",
       "escalationNone": "Never escalated.",
       "escalationCurrentNoHistory": "Currently escalated; no history entries were recorded.",

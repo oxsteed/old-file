@@ -151,7 +151,7 @@ async function raiseException(businessId, userId, ctx, body) {
   if (!['low', 'normal', 'high', 'critical'].includes(severity)) invalid('severity');
   const description = text(body.description, 2000, { min: 5 });
   const requestId = typeof body.request_id === 'string' && body.request_id.length <= 80 ? body.request_id : invalid('request_id');
-  let appointmentId = null, taskId = null, aboutUser = userId;
+  let appointmentId = null, taskId = null, conversationId = null, aboutUser = userId;
   if (body.appointment_id) {
     const { appt } = await workedAppointment(pool, businessId, body.appointment_id, userId, { allowManager: canManage(ctx.role, ctx.permissions, 'jobs.view_all') });
     appointmentId = appt.id; aboutUser = appt.staff_id || userId;
@@ -161,10 +161,24 @@ async function raiseException(businessId, userId, ctx, body) {
     if (!t) fail(404, 'not_found');
     taskId = t.id;
   }
+  // 290 (D-930): a conversation-linked request. Only the conversation's
+  // assigned agent may raise it — the agent row must resolve to the
+  // raiser, so another member (or a conversation from another business)
+  // 404s without leaking which half failed.
+  if (body.conversation_id) {
+    const convId = uuid(body.conversation_id, 'conversation_id');
+    const { rows: [c] } = await pool.query(
+      `SELECT sc.id FROM support_conversations sc
+         JOIN support_agents sa ON sa.id = sc.agent_id AND sa.user_id = $2
+        WHERE sc.id = $1 AND sc.business_id = $3`,
+      [convId, userId, businessId]);
+    if (!c) fail(404, 'not_found');
+    conversationId = c.id;
+  }
   const routed = await routeTarget(pool, businessId, aboutUser === userId ? userId : aboutUser);
-  const { rows: [row] } = await pool.query(`INSERT INTO business_work_exceptions(business_id,appointment_id,task_id,raised_by,request_id,kind,category,severity,description,routed_to)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (raised_by, request_id) DO NOTHING RETURNING *`,
-  [businessId, appointmentId, taskId, userId, requestId, kind, body.category, severity, description, String(routed) === String(userId) ? null : routed]);
+  const { rows: [row] } = await pool.query(`INSERT INTO business_work_exceptions(business_id,appointment_id,task_id,conversation_id,raised_by,request_id,kind,category,severity,description,routed_to)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (raised_by, request_id) DO NOTHING RETURNING *`,
+  [businessId, appointmentId, taskId, conversationId, userId, requestId, kind, body.category, severity, description, String(routed) === String(userId) ? null : routed]);
   if (!row) {
     const { rows: [dup] } = await pool.query('SELECT * FROM business_work_exceptions WHERE raised_by=$1 AND request_id=$2 AND business_id=$3', [userId, requestId, businessId]);
     if (!dup) fail(409, 'conflict');
@@ -178,10 +192,11 @@ async function raiseException(businessId, userId, ctx, body) {
   return row;
 }
 const EXC_SELECT = `SELECT e.*, ${overdueSql} AS overdue, TRIM(CONCAT(r.first_name,' ',r.last_name)) AS raised_by_name, TRIM(CONCAT(t.first_name,' ',t.last_name)) AS routed_to_name,
-    s.name AS service_name, a.start_time
+    s.name AS service_name, a.start_time, sc.subject AS conversation_subject
   FROM business_work_exceptions e LEFT JOIN business_operating_policies p ON p.business_id=e.business_id
   LEFT JOIN users r ON r.id=e.raised_by LEFT JOIN users t ON t.id=e.routed_to
-  LEFT JOIN business_appointments a ON a.id=e.appointment_id LEFT JOIN business_services s ON s.id=a.service_id`;
+  LEFT JOIN business_appointments a ON a.id=e.appointment_id LEFT JOIN business_services s ON s.id=a.service_id
+  LEFT JOIN support_conversations sc ON sc.id=e.conversation_id`;
 async function myExceptions(businessId, userId) {
   const { rows } = await pool.query(`${EXC_SELECT} WHERE e.business_id=$1 AND (e.raised_by=$2 OR e.routed_to=$2) ORDER BY e.created_at DESC LIMIT 100`, [businessId, userId]);
   return { raised: rows.filter(r => String(r.raised_by) === String(userId)), routed_to_me: rows.filter(r => String(r.routed_to) === String(userId) && ['open', 'acknowledged'].includes(r.status)), kinds: KINDS };
@@ -211,9 +226,16 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
     // calendar path, which enforces the service-assignment and
     // window-free guards — a target on such a request is a 400, and
     // resolving without one closes the request as before.
+    // 290 (D-930, D-960): a conversation-linked request follows the
+    // appointment leg, not the task leg. The move goes through the
+    // workspace reassign path (POST /support/:businessId/conversations/
+    // :conversationId/reassign), which enforces the employer and
+    // capacity guards; a target here is a 400, and resolving without
+    // one closes the request as before.
     let reassignedTo = null;
     if (body.status === 'resolved' && e.kind === 'reassignment_request') {
       if (e.appointment_id && reassignTo) fail(400, 'appointment_reassign_use_calendar');
+      if (e.conversation_id && reassignTo) fail(400, 'conversation_reassign_use_workspace');
       if (e.task_id && reassignTo) {
         const { rows: [t] } = await db.query("SELECT id, assignee_id FROM business_team_tasks WHERE id=$1 AND business_id=$2 AND status='open' FOR UPDATE", [e.task_id, businessId]);
         if (!t) fail(404, 'not_found');
