@@ -32,6 +32,7 @@ const {
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
 const { ADJUSTMENT_KINDS, listEarningsAdjustments } = require('../services/affiliateEarningsHistory');
+const { detectAffiliateeFraud } = require('../services/affiliateAntiFraudService');
 const { csvRow } = require('../utils/csv');
 const {
   SUPPLIER_ORDER_STATUSES,
@@ -2889,7 +2890,7 @@ async function calculateAndCreatePayout(req, res, next) {
     const idempotencyKey = String(req.body.idempotencyKey || headerKey || '').trim()
       || `affiliate-payout:${programId}:${periodStart}:${periodEnd}`;
 
-    const { payout, replayed } = await withTransaction(pool, async (client) => {
+    const { payout, replayed, fraudScreen } = await withTransaction(pool, async (client) => {
       // Row-level claim: serialize concurrent calculate calls for this program
       // so two requests cannot read the same pending commission set.
       await client.query(
@@ -2956,6 +2957,7 @@ async function calculateAndCreatePayout(req, res, next) {
       // pending-forever stranding; coercing to Number in JS closes it.
       const candidates = await client.query(
         `SELECT affiliate_commissions.id,
+           affiliate_commissions.order_id,
            (CASE
              WHEN oi.order_id IS NULL THEN (
                CASE
@@ -3022,11 +3024,46 @@ async function calculateAndCreatePayout(req, res, next) {
       // kept share cannot be computed; either way it is not claimable.
       // Number(null) is 0, so uncomputable rows fall out here too.
       const claimable = (candidates.rows || [])
-        .map((row) => ({ id: row.id, keptCents: Number(row.kept_cents) }))
+        .map((row) => ({ id: row.id, orderId: row.order_id, keptCents: Number(row.kept_cents) }))
         .filter((row) => Number.isSafeInteger(row.keptCents) && row.keptCents > 0);
-      const totalCommissionCents = claimable.reduce((sum, row) => sum + row.keptCents, 0);
 
-      if (!claimable.length || totalCommissionCents === 0) {
+      // G15-A8 (D-907): the fraud screen gates the claim. Each claimable
+      // row is screened with the transaction client (the detection reads
+      // the order, the buyer's and affiliate's last-login IPs, and the
+      // order's commissions; a fraud case opens on any flag, deduped by
+      // sourceRef). A critical flag marks the row 'disputed' in this
+      // transaction and excludes it from the payout — the row stays
+      // visible for investigation instead of vanishing. A screen that
+      // errors (null analysis) holds the row: unscreened money never
+      // moves, and a later claim retries it. Non-critical flags claim
+      // normally with the case already opened for review.
+      const fraudScreen = { blocked: [], held: [] };
+      const screenedClaimable = [];
+      for (const row of claimable) {
+        let analysis = null;
+        try {
+          analysis = await detectAffiliateeFraud(row.orderId, userId, client);
+        } catch (err) {
+          logger.warn('Affiliate fraud screen failed; holding commission', { commissionId: row.id, error: err.message });
+        }
+        if (!analysis) {
+          fraudScreen.held.push(row.id);
+          continue;
+        }
+        if (analysis.should_block) {
+          await client.query(
+            `UPDATE affiliate_commissions SET status = 'disputed'
+              WHERE id = $1::bigint AND status IN ('pending', 'confirmed') AND payout_id IS NULL`,
+            [row.id]
+          );
+          fraudScreen.blocked.push(row.id);
+          continue;
+        }
+        screenedClaimable.push(row);
+      }
+      const totalCommissionCents = screenedClaimable.reduce((sum, row) => sum + row.keptCents, 0);
+
+      if (!screenedClaimable.length || totalCommissionCents === 0) {
         throw new AppError('No commissions to payout for this period', 400, 'no_commissions');
       }
 
@@ -3036,7 +3073,7 @@ async function calculateAndCreatePayout(req, res, next) {
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
          RETURNING *`,
-        [programId, periodStart, periodEnd, totalCommissionCents, claimable.length, 'pending', idempotencyKey]
+        [programId, periodStart, periodEnd, totalCommissionCents, screenedClaimable.length, 'pending', idempotencyKey]
       );
 
       let row = payoutResult.rows[0];
@@ -3058,10 +3095,10 @@ async function calculateAndCreatePayout(req, res, next) {
       // a duplicated predicate could (money-flows audit item 42); the
       // status/payout guard plus the row-count check fail the transaction
       // closed if a concurrent void or claim moved one of the rows first.
-      const valuePlaceholders = claimable
+      const valuePlaceholders = screenedClaimable
         .map((_, i) => `($${2 + i * 2}::bigint, $${3 + i * 2}::bigint)`)
         .join(', ');
-      const valueParams = claimable.flatMap((row) => [row.id, row.keptCents]);
+      const valueParams = screenedClaimable.flatMap((row) => [row.id, row.keptCents]);
       const claimed = await client.query(
         `UPDATE affiliate_commissions ac
          SET payout_id = $1, status = 'confirmed', claimed_kept_cents = v.kept_cents
@@ -3069,7 +3106,7 @@ async function calculateAndCreatePayout(req, res, next) {
          WHERE ac.id = v.id AND ac.status IN ('pending', 'confirmed') AND ac.payout_id IS NULL`,
         [payoutId, ...valueParams]
       );
-      if (claimed.rowCount !== claimable.length) {
+      if (claimed.rowCount !== screenedClaimable.length) {
         throw new AppError('Payout claim raced with a concurrent change', 409, 'affiliate_payout_state_changed');
       }
 
@@ -3082,7 +3119,7 @@ async function calculateAndCreatePayout(req, res, next) {
         [totalCommissionCents, programId]
       );
 
-      return { payout: row, replayed: false };
+      return { payout: row, replayed: false, fraudScreen };
     });
 
     logger.info('Payout calculated', { payoutId: payout.id, total: payout.total_commission_cents, replayed });
@@ -3090,7 +3127,13 @@ async function calculateAndCreatePayout(req, res, next) {
     res.json({
       success: true,
       data: payout,
-      replayed: Boolean(replayed)
+      replayed: Boolean(replayed),
+      // G15-A8 (D-907): the claim reports what the fraud screen held
+      // back, so the affiliate sees why a row is missing from the payout
+      // instead of silently losing it.
+      ...(fraudScreen && (fraudScreen.blocked.length || fraudScreen.held.length)
+        ? { fraudScreen }
+        : {}),
     });
   } catch (error) {
     next(error);

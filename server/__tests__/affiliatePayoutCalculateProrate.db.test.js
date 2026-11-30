@@ -26,6 +26,123 @@ test('affiliate payout pro-rate DB suite requires explicit synthetic disposable 
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
 });
 
+dbDescribe('payout claim fraud screen blocks a self-purchase commission (G15-A8, D-907)', () => {
+  let customerId;
+  let helperId;
+  let programId;
+  let productId;
+  let selfOrderId;
+  let cleanOrderId;
+  let selfCommissionId;
+  let cleanCommissionId;
+
+  beforeAll(async () => {
+    const tag = crypto.randomBytes(8).toString('hex');
+    customerId = crypto.randomUUID();
+    helperId = crypto.randomUUID();
+    for (const [id, label, role] of [[customerId, 'customer', 'customer'], [helperId, 'helper', 'helper']]) {
+      await pool.query(
+        `INSERT INTO users(id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+         VALUES ($1, $2, 'synthetic-fixture', 'Synthetic', $3, $4, true, true)`,
+        [id, `${label}-${tag}@example.test`, label, role]
+      );
+    }
+    const { rows: [prod] } = await pool.query(
+      `INSERT INTO marketplace_products(name) VALUES ($1) RETURNING id`,
+      [`Synthetic product ${tag}`]
+    );
+    productId = prod.id;
+    const { rows: [prog] } = await pool.query(
+      `INSERT INTO affiliate_programs(helper_id, program_type, commission_rate, status)
+       VALUES ($1, 'custom', 10, 'active') RETURNING id`,
+      [helperId]
+    );
+    programId = prog.id;
+
+    async function makeOrder(buyerId) {
+      const { rows: [o] } = await pool.query(
+        `INSERT INTO marketplace_orders(customer_id, total_cents, subtotal_cents, status)
+         VALUES ($1, 10000, 10000, 'paid') RETURNING id`,
+        [buyerId]
+      );
+      return o.id;
+    }
+    async function makeCommission(orderId) {
+      const { rows: [c] } = await pool.query(
+        `INSERT INTO affiliate_commissions
+           (order_id, affiliate_program_id, product_id, commission_cents, commission_rate,
+            product_sale_amount_cents, status)
+         VALUES ($1, $2, $3, 1000, 10, 10000, 'pending')
+         RETURNING id`,
+        [orderId, programId, productId]
+      );
+      return c.id;
+    }
+
+    // Self-purchase: the buyer IS the program owner. No order lines, so
+    // the kept share falls back to the stored commission (1000).
+    selfOrderId = await makeOrder(helperId);
+    selfCommissionId = await makeCommission(selfOrderId);
+    // Clean: a different buyer, same shape.
+    cleanOrderId = await makeOrder(customerId);
+    cleanCommissionId = await makeCommission(cleanOrderId);
+  }, 120000);
+
+  afterAll(async () => {
+    await pool.query(`DELETE FROM affiliate_payouts WHERE affiliate_program_id = $1`, [programId]);
+    await pool.query(`DELETE FROM fraud_cases WHERE source_ref LIKE $1`, [`affiliate_fraud:${helperId}:%`]);
+    await pool.query(
+      `DELETE FROM affiliate_commissions WHERE id IN ($1, $2)`,
+      [selfCommissionId, cleanCommissionId]
+    );
+    await pool.query(
+      `DELETE FROM marketplace_orders WHERE id IN ($1, $2)`,
+      [selfOrderId, cleanOrderId]
+    );
+    await pool.query(`DELETE FROM affiliate_programs WHERE id = $1`, [programId]);
+    await pool.query(`DELETE FROM marketplace_products WHERE id = $1`, [productId]);
+    // No pool.end() here: the fulfillment describe below shares this pool
+    // and ends it in its own afterAll.
+  });
+
+  test('the claim pays the clean row, disputes the self-purchase row, and reports the screen', async () => {
+    const res = { json: jest.fn() };
+    const next = jest.fn();
+    await calculateAndCreatePayout(
+      { user: { id: helperId }, body: { programId, periodStart: '2000-01-01', periodEnd: '2100-01-01' } },
+      res,
+      next
+    );
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const body = res.json.mock.calls[0][0];
+    const payout = body.data;
+    expect(Number(payout.total_commission_cents)).toBe(1000);
+    expect(Number(payout.commission_count)).toBe(1);
+    expect(body.fraudScreen).toEqual({ blocked: [selfCommissionId], held: [] });
+
+    const { rows } = await pool.query(
+      `SELECT id, status, payout_id FROM affiliate_commissions WHERE id IN ($1, $2)`,
+      [selfCommissionId, cleanCommissionId]
+    );
+    const byId = Object.fromEntries(rows.map((r) => [String(r.id), r]));
+    expect(byId[String(selfCommissionId)].status).toBe('disputed');
+    expect(byId[String(selfCommissionId)].payout_id).toBeNull();
+    expect(byId[String(cleanCommissionId)].status).toBe('confirmed');
+    expect(String(byId[String(cleanCommissionId)].payout_id)).toBe(String(payout.id));
+
+    // The screen opened a fraud case for the self-purchase (deduped by
+    // sourceRef, so a second claim would not open another).
+    const { rows: cases } = await pool.query(
+      `SELECT id, severity, category FROM fraud_cases WHERE source_ref = $1`,
+      [`affiliate_fraud:${helperId}:${selfOrderId}`]
+    );
+    expect(cases).toHaveLength(1);
+    expect(cases[0].severity).toBe('critical');
+    expect(cases[0].category).toBe('affiliate_fraud');
+  });
+});
+
 dbDescribe('payout calculate pro-rates partially refunded orders on the kept share', () => {
   let customerId;
   let helperId;
@@ -378,3 +495,4 @@ dbDescribe('payout calculate recomputes the kept share from current fulfillment 
     expect(zero.payout_id).toBeNull();
   });
 });
+

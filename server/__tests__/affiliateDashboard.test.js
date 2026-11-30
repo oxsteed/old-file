@@ -3,6 +3,10 @@
 const express = require('express');
 const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
+// G15-A8 (D-907): the claim screens each row through the fraud service;
+// this positional-mock suite stubs it clean so the screen consumes no
+// canned responses.
+jest.mock('../services/affiliateAntiFraudService', () => ({ detectAffiliateeFraud: jest.fn().mockResolvedValue({ fraud_risk: 'LOW', flags: [], should_block: false }) }));
 const affiliatePayoutsController = require('../controllers/affiliatePayoutsController');
 const affiliateAnalyticsController = require('../controllers/AffiliateAnalyticsController');
 const { errorHandler } = require('../middleware/errorHandler');

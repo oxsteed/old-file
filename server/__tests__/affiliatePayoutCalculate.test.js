@@ -15,6 +15,9 @@ const { mockQuery, resetMocks } = require('./setup');
 jest.mock('stripe', () => () => ({ transfers: { create: jest.fn() } }));
 jest.mock('../services/auditService', () => ({ logAdminAction: jest.fn().mockResolvedValue({}) }));
 jest.mock('../services/sanctionsScreeningService', () => ({ assertSanctionsClear: jest.fn().mockResolvedValue({ cleared: false }) }));
+// G15-A8 (D-907): the claim screens each row through the fraud service;
+// the mock suite stubs it clean by default and overrides per test.
+jest.mock('../services/affiliateAntiFraudService', () => ({ detectAffiliateeFraud: jest.fn().mockResolvedValue({ fraud_risk: 'LOW', flags: [], should_block: false }) }));
 
 const { calculateAndCreatePayout } = require('../controllers/affiliatePayoutsController');
 
@@ -155,4 +158,54 @@ test('calculate throws no_commissions when every kept share is zero (G15-A4, D-9
   expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'no_commissions' }));
   expect(mockQuery.mock.calls.some(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)))).toBe(false);
   expect(mockQuery.mock.calls.some(([s]) => /UPDATE affiliate_commissions ac/.test(String(s)))).toBe(false);
+});
+
+// G15-A8 (D-907): the fraud screen gates the claim. A critical flag
+// disputes the row and excludes it from the payout; a screen error
+// holds the row instead of claiming unscreened money.
+const { detectAffiliateeFraud } = require('../services/affiliateAntiFraudService');
+
+test('calculate disputes a critically flagged row and pays only the clean rows (G15-A8, D-907)', async () => {
+  detectAffiliateeFraud.mockImplementation(async (orderId) => (
+    orderId === 42
+      ? { fraud_risk: 'HIGH', flags: [{ flag: 'self_purchase', severity: 'critical' }], should_block: true }
+      : { fraud_risk: 'LOW', flags: [], should_block: false }
+  ));
+  route([
+    [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
+    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/SELECT affiliate_commissions\.id,/, { rows: [
+      { id: 11, order_id: 42, kept_cents: '1500' },
+      { id: 12, order_id: 43, kept_cents: '600' },
+    ] }],
+    [/INSERT INTO affiliate_payouts/, { rows: [{ id: 9, affiliate_program_id: 3, total_commission_cents: 600 }] }],
+    [/UPDATE affiliate_commissions ac/, { rows: [], rowCount: 1 }],
+  ]);
+  const { res, next } = await calculate();
+  expect(next).not.toHaveBeenCalled();
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  const body = res.json.mock.calls[0][0];
+  expect(body.fraudScreen).toEqual({ blocked: [11], held: [] });
+  const insert = mockQuery.mock.calls.find(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)));
+  expect(insert[1][3]).toBe(600);
+  expect(insert[1][4]).toBe(1);
+  const dispute = mockQuery.mock.calls.find(([s]) => /SET status = 'disputed'/.test(String(s)));
+  expect(dispute).toBeDefined();
+  expect(dispute[1]).toEqual([11]);
+  const claimCall = mockQuery.mock.calls.find(([s]) => /UPDATE affiliate_commissions ac/.test(String(s)));
+  expect(claimCall[1]).toEqual([9, 12, 600]);
+});
+
+test('calculate holds an unscreenable row and throws no_commissions when it was the only row (G15-A8, D-907)', async () => {
+  detectAffiliateeFraud.mockResolvedValueOnce(null);
+  route([
+    [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
+    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/SELECT affiliate_commissions\.id,/, { rows: [{ id: 11, order_id: 42, kept_cents: '1500' }] }],
+  ]);
+  const { res, next } = await calculate();
+  expect(res.json).not.toHaveBeenCalled();
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'no_commissions' }));
+  expect(mockQuery.mock.calls.some(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)))).toBe(false);
+  expect(mockQuery.mock.calls.some(([s]) => /SET status = 'disputed'/.test(String(s)))).toBe(false);
 });
