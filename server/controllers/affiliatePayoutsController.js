@@ -2801,28 +2801,58 @@ async function calculateAndCreatePayout(req, res, next) {
       // refund subtracted from each row's base. That never overpays but
       // can underpay a multi-row partial refund; ops can adjust such a
       // payout, and the single-row case (the common one) is exact.
+      // G15-B1 (D-901): the kept commission is recomputed from the
+      // line's CURRENT fulfillment, not the sale stored at creation:
+      // kept sale = the half-up fulfilled share of the line total,
+      // minus succeeded refunds, floored at 0, times the rate with
+      // the same half-up math the batch uses. A line fulfilled
+      // further after creation pays the fuller share at claim; a line
+      // still unfulfilled contributes 0. Rows whose line is gone fall
+      // back to the old branches (refund pro-rate on the stored sale,
+      // else stored cents). A row whose rate is NULL or negative
+      // cannot be recomputed and is left unclaimed by the guard
+      // below, never guessed.
       const commissions = await client.query(
         `SELECT SUM(
            CASE
-             WHEN EXISTS (
-               SELECT 1 FROM marketplace_transaction_refunds r
-               WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
-             ) THEN (
+             WHEN oi.order_id IS NULL THEN (
+               CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM marketplace_transaction_refunds r
+                   WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
+                 ) THEN (
+                   GREATEST(
+                     affiliate_commissions.product_sale_amount_cents - (
+                       SELECT COALESCE(SUM(r2.amount_cents), 0)::bigint
+                       FROM marketplace_transaction_refunds r2
+                       WHERE r2.order_id = affiliate_commissions.order_id AND r2.status = 'succeeded'
+                     ), 0
+                   ) * (affiliate_commissions.commission_rate * 100)::bigint + 5000
+                 ) / 10000
+                 ELSE affiliate_commissions.commission_cents
+               END
+             )
+             ELSE (
                GREATEST(
-                 affiliate_commissions.product_sale_amount_cents - (
-                   SELECT COALESCE(SUM(r2.amount_cents), 0)::bigint
+                 (oi.total_price_cents::bigint * oi.fulfilled_quantity::bigint * 2 + oi.quantity::bigint)
+                   / (oi.quantity::bigint * 2)
+                 - COALESCE((
+                   SELECT SUM(r2.amount_cents)::bigint
                    FROM marketplace_transaction_refunds r2
                    WHERE r2.order_id = affiliate_commissions.order_id AND r2.status = 'succeeded'
-                 ), 0
+                 ), 0),
+                 0
                ) * (affiliate_commissions.commission_rate * 100)::bigint + 5000
              ) / 10000
-             ELSE affiliate_commissions.commission_cents
            END
          ) as total_cents, COUNT(*) as count
          FROM affiliate_commissions
-         WHERE affiliate_program_id = $1
-         AND status IN ($2, 'confirmed') AND payout_id IS NULL
-         AND created_at >= $3 AND created_at < $4
+         LEFT JOIN marketplace_order_items oi
+           ON oi.order_id = affiliate_commissions.order_id
+          AND oi.product_id = affiliate_commissions.product_id
+         WHERE affiliate_commissions.affiliate_program_id = $1
+         AND affiliate_commissions.status IN ($2, 'confirmed') AND affiliate_commissions.payout_id IS NULL
+         AND affiliate_commissions.created_at >= $3 AND affiliate_commissions.created_at < $4
          AND NOT EXISTS (
            SELECT 1 FROM marketplace_orders mo
            WHERE mo.id = affiliate_commissions.order_id AND mo.status = 'refunded'
@@ -2836,6 +2866,13 @@ async function calculateAndCreatePayout(req, res, next) {
              OR affiliate_commissions.product_sale_amount_cents IS NULL
              OR affiliate_commissions.commission_rate < 0
              OR affiliate_commissions.product_sale_amount_cents < 0)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM marketplace_order_items oi2
+           WHERE oi2.order_id = affiliate_commissions.order_id
+             AND oi2.product_id = affiliate_commissions.product_id
+             AND (affiliate_commissions.commission_rate IS NULL
+               OR affiliate_commissions.commission_rate < 0)
          )`,
         [programId, 'pending', new Date(periodStart), new Date(periodEnd)]
       );
@@ -2891,6 +2928,13 @@ async function calculateAndCreatePayout(req, res, next) {
              OR affiliate_commissions.product_sale_amount_cents IS NULL
              OR affiliate_commissions.commission_rate < 0
              OR affiliate_commissions.product_sale_amount_cents < 0)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM marketplace_order_items oi2
+           WHERE oi2.order_id = affiliate_commissions.order_id
+             AND oi2.product_id = affiliate_commissions.product_id
+             AND (affiliate_commissions.commission_rate IS NULL
+               OR affiliate_commissions.commission_rate < 0)
          )`,
         [payoutId, 'confirmed', programId, 'pending', new Date(periodStart), new Date(periodEnd)]
       );

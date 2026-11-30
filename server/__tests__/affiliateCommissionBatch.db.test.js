@@ -77,8 +77,8 @@ dbDescribe('affiliate commission creation covers shipped and delivered orders', 
         [customerId, cartId, status, completedAt]
       );
       await pool.query(
-        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
-         VALUES ($1, $2, 1, 10000, 10000, $3, $4)`,
+        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id, fulfilled_quantity)
+         VALUES ($1, $2, 1, 10000, 10000, $3, $4, 1)`,
         [o.id, productId, helperId, programId]
       );
       return o.id;
@@ -120,6 +120,78 @@ dbDescribe('affiliate commission creation covers shipped and delivered orders', 
     expect(byOrder[String(pendingOrderId)]).toBeUndefined();
   });
 
+  test('a partially fulfilled line earns commission on the fulfilled share only', async () => {
+    // G15-B1 (D-901): the audit scenario — $300 for 10 units, 1
+    // fulfilled. The commission is 10% of the $30 fulfilled share
+    // ($3.00), and the stored sale is the $30 fulfilled sale, not
+    // the $300 line total.
+    const { rows: [o] } = await pool.query(
+      `INSERT INTO marketplace_orders(customer_id, cart_id, total_cents, subtotal_cents, status, completed_at)
+       VALUES ($1, $2, 30000, 30000, 'processing', NOW()) RETURNING id`,
+      [customerId, cartId]
+    );
+    await pool.query(
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id, fulfilled_quantity)
+       VALUES ($1, $2, 10, 3000, 30000, $3, $4, 1)`,
+      [o.id, productId, helperId, programId]
+    );
+    try {
+      await runAffiliateCommissionBatch();
+      const { rows } = await pool.query(
+        `SELECT commission_cents, product_sale_amount_cents, status FROM affiliate_commissions WHERE order_id = $1`,
+        [o.id]
+      );
+      expect(rows).toHaveLength(1);
+      expect(Number(rows[0].commission_cents)).toBe(300);
+      expect(Number(rows[0].product_sale_amount_cents)).toBe(3000);
+      expect(rows[0].status).toBe('pending');
+    } finally {
+      await pool.query(`DELETE FROM affiliate_commissions WHERE order_id = $1`, [o.id]);
+      await pool.query(`DELETE FROM marketplace_order_items WHERE order_id = $1`, [o.id]);
+      await pool.query(`DELETE FROM marketplace_orders WHERE id = $1`, [o.id]);
+    }
+  });
+
+  test('an unfulfilled line creates nothing, then earns once fulfillment is recorded', async () => {
+    // G15-B1 (D-901): fulfilled share 0 creates no commission — and
+    // the NOT EXISTS guard only blocks when a non-void row exists, so
+    // the later run picks the line up once fulfillment lands.
+    const { rows: [o] } = await pool.query(
+      `INSERT INTO marketplace_orders(customer_id, cart_id, total_cents, subtotal_cents, status, completed_at)
+       VALUES ($1, $2, 30000, 30000, 'processing', NOW()) RETURNING id`,
+      [customerId, cartId]
+    );
+    await pool.query(
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id, fulfilled_quantity)
+       VALUES ($1, $2, 10, 3000, 30000, $3, $4, 0)`,
+      [o.id, productId, helperId, programId]
+    );
+    try {
+      await runAffiliateCommissionBatch();
+      let { rows } = await pool.query(
+        `SELECT id FROM affiliate_commissions WHERE order_id = $1`,
+        [o.id]
+      );
+      expect(rows).toHaveLength(0);
+      await pool.query(
+        `UPDATE marketplace_order_items SET fulfilled_quantity = 10 WHERE order_id = $1`,
+        [o.id]
+      );
+      await runAffiliateCommissionBatch();
+      ({ rows } = await pool.query(
+        `SELECT commission_cents, product_sale_amount_cents FROM affiliate_commissions WHERE order_id = $1`,
+        [o.id]
+      ));
+      expect(rows).toHaveLength(1);
+      expect(Number(rows[0].commission_cents)).toBe(3000);
+      expect(Number(rows[0].product_sale_amount_cents)).toBe(30000);
+    } finally {
+      await pool.query(`DELETE FROM affiliate_commissions WHERE order_id = $1`, [o.id]);
+      await pool.query(`DELETE FROM marketplace_order_items WHERE order_id = $1`, [o.id]);
+      await pool.query(`DELETE FROM marketplace_orders WHERE id = $1`, [o.id]);
+    }
+  });
+
   test('a deleted cart no longer orphans the commission: the snapshot is the anchor', async () => {
     // G15-A5 (D-900): the order below is created on the shared cart
     // with the checkout snapshot, then the cart is deleted before the
@@ -131,8 +203,8 @@ dbDescribe('affiliate commission creation covers shipped and delivered orders', 
       [customerId, cartId]
     );
     await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
-       VALUES ($1, $2, 1, 10000, 10000, $3, $4)`,
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id, fulfilled_quantity)
+       VALUES ($1, $2, 1, 10000, 10000, $3, $4, 1)`,
       [o.id, productId, helperId, programId]
     );
     await pool.query(`DELETE FROM shopping_carts WHERE id = $1`, [cartId]);
@@ -335,8 +407,8 @@ dbDescribe('affiliate auto-confirm never confirms refunded orders', () => {
       );
       nullOrderId = ord.id;
       await pool.query(
-        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
-         VALUES ($1, $2, 1, 10000, 10000, $3, $4)`,
+        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id, fulfilled_quantity)
+         VALUES ($1, $2, 1, 10000, 10000, $3, $4, 1)`,
         [nullOrderId, nullProductId, nullHelperId, nullProgramId]
       );
 

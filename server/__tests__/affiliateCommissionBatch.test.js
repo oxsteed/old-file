@@ -5,7 +5,7 @@
 // Math.round(sale_amount * (commission_rate / 100)) mis-rounds real
 // cases: 5000 cents at 99.99% is exactly 4999.5 (half-up 5000), but
 // float64 computes 4999.499999999999 and rounds down to 4999.
-const { commissionCentsForSale, runAffiliateCommissionBatch } = require('../jobs/affiliateCommissionBatch');
+const { commissionCentsForSale, fulfilledSaleCents, runAffiliateCommissionBatch } = require('../jobs/affiliateCommissionBatch');
 
 // Affiliate auto-confirm must never confirm a commission whose order was
 // refunded after the commission was created (Oct 29 money-flows item 4,
@@ -41,6 +41,38 @@ describe('commissionCentsForSale (item 44)', () => {
     expect(() => commissionCentsForSale(-5, 10)).toThrow();
     expect(() => commissionCentsForSale(1000, -1)).toThrow();
     expect(() => commissionCentsForSale(1000, 'abc')).toThrow();
+  });
+});
+
+describe('fulfilledSaleCents (G15-B1, D-901)', () => {
+  test('full fulfillment is the whole line total', () => {
+    expect(fulfilledSaleCents(30000, 10, 10)).toBe(30000);
+    expect(fulfilledSaleCents(10000, 1, 1)).toBe(10000);
+  });
+
+  test('partial fulfillment is the half-up proportional share', () => {
+    // The audit scenario: $300 for 10 units, 1 fulfilled -> $30.
+    expect(fulfilledSaleCents(30000, 1, 10)).toBe(3000);
+    // 10001 cents over 3 units, 1 fulfilled: 3333.67 half-up 3334.
+    expect(fulfilledSaleCents(10001, 1, 3)).toBe(3334);
+    // Exact half: 5 cents over 2 units, 1 fulfilled -> 2.5 half-up 3.
+    expect(fulfilledSaleCents(5, 1, 2)).toBe(3);
+  });
+
+  test('nothing fulfilled is zero, and over-fulfillment clamps to the total', () => {
+    expect(fulfilledSaleCents(30000, 0, 10)).toBe(0);
+    expect(fulfilledSaleCents(30000, 12, 10)).toBe(30000);
+  });
+
+  test('accepts pg string inputs', () => {
+    expect(fulfilledSaleCents('30000', '1', '10')).toBe(3000);
+  });
+
+  test('fails closed on bad inputs', () => {
+    expect(() => fulfilledSaleCents(30000, 1, 0)).toThrow();
+    expect(() => fulfilledSaleCents(30000, -1, 10)).toThrow();
+    expect(() => fulfilledSaleCents('10.5', 1, 10)).toThrow();
+    expect(() => fulfilledSaleCents(30000, 1, 'abc')).toThrow();
   });
 });
 

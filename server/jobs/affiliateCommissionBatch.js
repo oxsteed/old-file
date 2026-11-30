@@ -48,6 +48,38 @@ function commissionCentsForSale(saleAmountCents, commissionRate) {
   return Number(commission);
 }
 
+// G15-B1 (D-901): the fulfilled share of a line total, in exact
+// integer cents. Half-up proportional share — total * fulfilled /
+// quantity, rounded half-up — in BigInt so no float ever touches
+// money. 0 when nothing is fulfilled; the full total when everything
+// is (fulfilled is clamped by the schema CHECK to 0..quantity, so
+// fulfilled >= quantity is the full line, never more).
+function fulfilledSaleCents(totalPriceCents, fulfilledQuantity, quantity) {
+  const parse = (value, name) => {
+    if (typeof value === 'bigint') {
+      if (value < 0n) throw new Error(`${name} must be a non-negative integer number of cents`);
+      return value;
+    }
+    if (typeof value === 'number' && Number.isInteger(value)) {
+      if (value < 0) throw new Error(`${name} must be a non-negative integer number of cents`);
+      return BigInt(value);
+    }
+    if (typeof value === 'string' && /^\d+$/.test(value.trim())) return BigInt(value.trim());
+    throw new Error(`${name} must be a non-negative integer number of cents`);
+  };
+  const total = parse(totalPriceCents, 'Line total');
+  const fulfilled = parse(fulfilledQuantity, 'Fulfilled quantity');
+  const qty = parse(quantity, 'Line quantity');
+  if (qty <= 0n) throw new Error('Line quantity must be positive');
+  if (fulfilled <= 0n) return 0;
+  if (fulfilled >= qty) return Number(total);
+  const sale = (total * fulfilled * 2n + qty) / (qty * 2n);
+  if (sale > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error('Fulfilled sale exceeds the safe integer range');
+  }
+  return Number(sale);
+}
+
 // Review P3-870: one runner at a time across restarts and replicas (the
 // post-boot run used to overlap the daily run); the unique index from
 // migration 771 is the backstop.
@@ -83,7 +115,9 @@ async function runAffiliateCommissionBatch() {
       SELECT
         oi.order_id,
         oi.product_id,
-        oi.total_price_cents as sale_amount,
+        oi.total_price_cents,
+        oi.fulfilled_quantity,
+        oi.quantity,
         mo.customer_id,
         mo.created_at as order_date,
         mp.affiliate_url,
@@ -161,7 +195,21 @@ async function runAffiliateCommissionBatch() {
           }
           continue;
         }
-        const commissionCents = commissionCentsForSale(row.sale_amount, row.commission_rate);
+        // G15-B1 (D-901): commission is based on the fulfilled share,
+        // not the full line total. Nothing is created while nothing is
+        // fulfilled — a later run picks the line up once fulfillment is
+        // recorded, because the NOT EXISTS guard only blocks when a
+        // non-void commission already exists for the line.
+        const fulfilledSale = fulfilledSaleCents(row.total_price_cents, row.fulfilled_quantity, row.quantity);
+        if (fulfilledSale === 0) {
+          logger.debug('Skipping commission for unfulfilled line', {
+            orderId: row.order_id,
+            productId: row.product_id,
+            affiliateProgramId: row.affiliate_program_id,
+          });
+          continue;
+        }
+        const commissionCents = commissionCentsForSale(fulfilledSale, row.commission_rate);
 
         // Create commission record
         if (row.affiliate_program_id) {
@@ -176,7 +224,7 @@ async function runAffiliateCommissionBatch() {
               row.product_id,
               commissionCents,
               row.commission_rate,
-              row.sale_amount,
+              fulfilledSale,
               'pending'
             ]
           );
@@ -331,6 +379,7 @@ function startAffiliateCommissionBatchJob() {
 module.exports = {
   JOB_NAME,
   commissionCentsForSale,
+  fulfilledSaleCents,
   processAffiliateCommissionBatch,
   runAffiliateCommissionBatch,
   startAffiliateCommissionBatchJob

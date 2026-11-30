@@ -140,7 +140,8 @@ dbDescribe('payout calculate pro-rates partially refunded orders on the kept sha
     // Synthetic users are intentionally left behind: deleting users rows is
     // blocked schema-wide by the food_customer_wallet_ledger append-only
     // rewrite rule (known platform gap). Their tagged emails never collide.
-    await pool.end();
+    // No pool.end() here: the fulfillment describe below shares this pool
+    // and ends it in its own afterAll.
   });
 
   test('partial pays on kept share, clean pays in full, refunded and uncomputable stay pending', async () => {
@@ -175,5 +176,158 @@ dbDescribe('payout calculate pro-rates partially refunded orders on the kept sha
     expect(byId[String(fullCommissionId)].payout_id).toBeNull();
     expect(byId[String(nullGuardCommissionId)].status).toBe('pending');
     expect(byId[String(nullGuardCommissionId)].payout_id).toBeNull();
+  });
+});
+
+dbDescribe('payout calculate recomputes the kept share from current fulfillment (G15-B1, D-901)', () => {
+  let customerId;
+  let helperId;
+  let programId;
+  let productId;
+  let partialOrderId;
+  let grewOrderId;
+  let zeroOrderId;
+  let refundOrderId;
+  let partialCommissionId;
+  let grewCommissionId;
+  let zeroCommissionId;
+  let refundCommissionId;
+
+  beforeAll(async () => {
+    const tag = crypto.randomBytes(8).toString('hex');
+    customerId = crypto.randomUUID();
+    helperId = crypto.randomUUID();
+    for (const [id, label, role] of [[customerId, 'customer', 'customer'], [helperId, 'helper', 'helper']]) {
+      await pool.query(
+        `INSERT INTO users(id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+         VALUES ($1, $2, 'synthetic-fixture', 'Synthetic', $3, $4, true, true)`,
+        [id, `${label}-fulfillclaim-${tag}@example.test`, label, role]
+      );
+    }
+    const { rows: [prod] } = await pool.query(
+      `INSERT INTO marketplace_products(name) VALUES ($1) RETURNING id`,
+      [`Synthetic product ${tag}`]
+    );
+    productId = prod.id;
+    const { rows: [prog] } = await pool.query(
+      `INSERT INTO affiliate_programs(helper_id, program_type, commission_rate, status)
+       VALUES ($1, 'custom', 10, 'active') RETURNING id`,
+      [helperId]
+    );
+    programId = prog.id;
+
+    async function makeOrderWithLine({ quantity, total, fulfilled }) {
+      const { rows: [o] } = await pool.query(
+        `INSERT INTO marketplace_orders(customer_id, total_cents, subtotal_cents, status)
+         VALUES ($1, $2, $2, 'paid') RETURNING id`,
+        [customerId, total]
+      );
+      await pool.query(
+        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [o.id, productId, quantity, Math.round(total / quantity), total, fulfilled]
+      );
+      return o.id;
+    }
+    async function makeCommission(orderId, sale, stored) {
+      const { rows: [c] } = await pool.query(
+        `INSERT INTO affiliate_commissions
+           (order_id, affiliate_program_id, product_id, commission_cents, commission_rate,
+            product_sale_amount_cents, status)
+         VALUES ($1, $2, $3, $4, 10, $5, 'pending')
+         RETURNING id`,
+        [orderId, programId, productId, stored, sale]
+      );
+      return c.id;
+    }
+
+    // Partial at claim: 10 units, $300 line, 1 fulfilled. Stored
+    // commission 1000 is the pre-fix full-line figure; the claim pays
+    // 10% of the $30 fulfilled share = 300.
+    partialOrderId = await makeOrderWithLine({ quantity: 10, total: 30000, fulfilled: 1 });
+    partialCommissionId = await makeCommission(partialOrderId, 30000, 1000);
+
+    // Fulfillment grew after creation: stored sale 3000 / commission 300
+    // reflect 1 of 10 fulfilled at creation; the test fulfills the rest
+    // before claiming, so the claim pays the full 3000.
+    grewOrderId = await makeOrderWithLine({ quantity: 10, total: 30000, fulfilled: 1 });
+    grewCommissionId = await makeCommission(grewOrderId, 3000, 300);
+
+    // Nothing fulfilled: the kept share is 0 and contributes nothing.
+    zeroOrderId = await makeOrderWithLine({ quantity: 10, total: 30000, fulfilled: 0 });
+    zeroCommissionId = await makeCommission(zeroOrderId, 30000, 1000);
+
+    // Partial fulfillment plus a partial refund: 5 of 10 fulfilled
+    // ($150 sale), $50 refunded -> kept base $100 -> 1000 at 10%.
+    refundOrderId = await makeOrderWithLine({ quantity: 10, total: 30000, fulfilled: 5 });
+    refundCommissionId = await makeCommission(refundOrderId, 30000, 1000);
+    const { rows: [txn] } = await pool.query(
+      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, status)
+       VALUES ($1, $2, 30000, 'succeeded') RETURNING id`,
+      [refundOrderId, `pi_synth_${tag}`]
+    );
+    await pool.query(
+      `INSERT INTO marketplace_transaction_refunds
+         (order_id, transaction_id, payment_intent_id, amount_cents, reason, idempotency_key, status)
+       VALUES ($1, $2, $3, 5000, 'synthetic partial refund', $4, 'succeeded')`,
+      [refundOrderId, txn.id, `pi_synth_${tag}`, `refund-${tag}`]
+    );
+  }, 120000);
+
+  afterAll(async () => {
+    await pool.query(`DELETE FROM affiliate_payouts WHERE affiliate_program_id = $1`, [programId]);
+    await pool.query(
+      `DELETE FROM affiliate_commissions WHERE id IN ($1, $2, $3, $4)`,
+      [partialCommissionId, grewCommissionId, zeroCommissionId, refundCommissionId]
+    );
+    await pool.query(`DELETE FROM marketplace_transaction_refunds WHERE order_id = $1`, [refundOrderId]);
+    await pool.query(`DELETE FROM marketplace_transactions WHERE order_id = $1`, [refundOrderId]);
+    await pool.query(`DELETE FROM marketplace_order_items WHERE order_id IN ($1, $2, $3, $4)`,
+      [partialOrderId, grewOrderId, zeroOrderId, refundOrderId]);
+    await pool.query(
+      `DELETE FROM marketplace_orders WHERE id IN ($1, $2, $3, $4)`,
+      [partialOrderId, grewOrderId, zeroOrderId, refundOrderId]
+    );
+    await pool.query(`DELETE FROM affiliate_programs WHERE id = $1`, [programId]);
+    await pool.query(`DELETE FROM marketplace_products WHERE id = $1`, [productId]);
+    await pool.end();
+  });
+
+  test('claim pays the current fulfilled share, tops up fulfillment growth, and pays nothing for zero fulfillment', async () => {
+    await pool.query(
+      `UPDATE marketplace_order_items SET fulfilled_quantity = 10 WHERE order_id = $1`,
+      [grewOrderId]
+    );
+    const res = { json: jest.fn() };
+    const next = jest.fn();
+    await calculateAndCreatePayout(
+      { user: { id: helperId }, body: { programId, periodStart: '2000-01-01', periodEnd: '2100-01-01' } },
+      res,
+      next
+    );
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const payout = res.json.mock.calls[0][0].data;
+    // 300 (partial) + 3000 (grown to full) + 0 (zero) + 1000 (fulfilled minus refund) = 4300.
+    expect(Number(payout.total_commission_cents)).toBe(4300);
+    expect(Number(payout.commission_count)).toBe(4);
+
+    const { rows } = await pool.query(
+      `SELECT id, status, payout_id, commission_cents FROM affiliate_commissions
+       WHERE id IN ($1, $2, $3, $4)`,
+      [partialCommissionId, grewCommissionId, zeroCommissionId, refundCommissionId]
+    );
+    const byId = Object.fromEntries(rows.map((r) => [String(r.id), r]));
+    // Claimed rows keep their stored commission; the payout row carries
+    // the recomputed total actually paid.
+    expect(Number(byId[String(partialCommissionId)].commission_cents)).toBe(1000);
+    expect(Number(byId[String(grewCommissionId)].commission_cents)).toBe(300);
+    expect(byId[String(partialCommissionId)].status).toBe('confirmed');
+    expect(byId[String(grewCommissionId)].status).toBe('confirmed');
+    expect(byId[String(refundCommissionId)].status).toBe('confirmed');
+    // Zero kept in this checkpoint still flips to confirmed with the
+    // payout attached; G15-A4 (next checkpoint) excludes zero-kept rows
+    // from the claim instead.
+    expect(byId[String(zeroCommissionId)].status).toBe('confirmed');
   });
 });
