@@ -4653,6 +4653,240 @@ export default function LearnModePage() {
     }
   }, [appealReason, loadAssessments, t]);
 
+  // ── 8e: Record experience (821-825) ───────────────────────────────
+  const [record, setRecord] = useState(null);
+  const [recordLoading, setRecordLoading] = useState(false);
+  const [recordError, setRecordError] = useState('');
+  const [sampleSubmission, setSampleSubmission] = useState('');
+  const [sampleTitle, setSampleTitle] = useState('');
+  const [sampleCaption, setSampleCaption] = useState('');
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [sampleRemoveBusy, setSampleRemoveBusy] = useState(null);
+  const [portfolioTitle, setPortfolioTitle] = useState('');
+  const [portfolioSummary, setPortfolioSummary] = useState('');
+  const [portfolioBusy, setPortfolioBusy] = useState(false);
+  const [itemSample, setItemSample] = useState('');
+  const [itemSkill, setItemSkill] = useState('');
+  const [itemBusy, setItemBusy] = useState(false);
+  const [itemRemoveBusy, setItemRemoveBusy] = useState(null);
+  const [shareViewer, setShareViewer] = useState('');
+  const [shareSamples, setShareSamples] = useState([]);
+  const [shareSkills, setShareSkills] = useState([]);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareRevokeBusy, setShareRevokeBusy] = useState(null);
+  const [linkSamples, setLinkSamples] = useState([]);
+  const [linkSkills, setLinkSkills] = useState([]);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkRevokeBusy, setLinkRevokeBusy] = useState(null);
+  const [copiedLink, setCopiedLink] = useState('');
+
+  const loadRecordExperience = useCallback(async () => {
+    if (!user) return;
+    setRecordLoading(true);
+    try {
+      const [skillsRes, samplesRes, portfolioRes, sharesRes, linksRes, sharedRes] = await Promise.all([
+        api.get('/learn/learner/records/verified-skills'),
+        api.get('/learn/learner/work-samples'),
+        api.get('/learn/learner/portfolio'),
+        api.get('/learn/learner/portfolio/shares'),
+        api.get('/learn/learner/portfolio/links'),
+        api.get('/learn/learner/portfolios/shared'),
+      ]);
+      setRecord({
+        verified: skillsRes.data?.skills || [],
+        samples: samplesRes.data?.samples || [],
+        portfolio: portfolioRes.data?.portfolio || null,
+        shares: sharesRes.data?.shares || [],
+        links: linksRes.data?.links || [],
+        sharedWithMe: sharedRes.data?.portfolios || [],
+      });
+      setRecordError('');
+    } catch {
+      setRecordError(t('learn.recordExperience.loadError'));
+    } finally {
+      setRecordLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadRecordExperience(); }, [loadRecordExperience]);
+
+  const toggleSelection = (list, setList, value) => {
+    setList((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
+  };
+
+  const handleSampleAdd = useCallback(async () => {
+    if (!sampleSubmission || !sampleTitle.trim()) return;
+    setSampleBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/work-samples', {
+        submission_id: sampleSubmission,
+        title: sampleTitle.trim(),
+        caption: sampleCaption.trim() || undefined,
+      });
+      setSampleSubmission('');
+      setSampleTitle('');
+      setSampleCaption('');
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setSampleBusy(false);
+    }
+  }, [sampleSubmission, sampleTitle, sampleCaption, loadRecordExperience, t]);
+
+  const handleSampleRemove = useCallback(async (sampleId) => {
+    setSampleRemoveBusy(sampleId);
+    try {
+      await api.delete(`/learn/learner/work-samples/${sampleId}`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setSampleRemoveBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handlePortfolioCreate = useCallback(async () => {
+    if (!portfolioTitle.trim()) return;
+    setPortfolioBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/portfolio', {
+        title: portfolioTitle.trim(),
+        summary: portfolioSummary.trim() || undefined,
+      });
+      setPortfolioTitle('');
+      setPortfolioSummary('');
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setPortfolioBusy(false);
+    }
+  }, [portfolioTitle, portfolioSummary, loadRecordExperience, t]);
+
+  const handlePortfolioStatus = useCallback(async (status) => {
+    setPortfolioBusy(true);
+    try {
+      await api.patch('/learn/learner/portfolio', { status });
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setPortfolioBusy(false);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleItemAdd = useCallback(async (kind) => {
+    setItemBusy(true);
+    setRecordError('');
+    try {
+      if (kind === 'work_sample') {
+        if (!itemSample) return;
+        await api.post('/learn/learner/portfolio/items', { kind, work_sample_id: itemSample });
+        setItemSample('');
+      } else {
+        if (!itemSkill) return;
+        await api.post('/learn/learner/portfolio/items', { kind, skill_name: itemSkill });
+        setItemSkill('');
+      }
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setItemBusy(false);
+    }
+  }, [itemSample, itemSkill, loadRecordExperience, t]);
+
+  const handleItemRemove = useCallback(async (itemId) => {
+    setItemRemoveBusy(itemId);
+    try {
+      await api.delete(`/learn/learner/portfolio/items/${itemId}`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setItemRemoveBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleShareCreate = useCallback(async () => {
+    if (!shareViewer) return;
+    setShareBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/portfolio/shares', {
+        viewer_id: shareViewer,
+        items: { workSampleIds: shareSamples, skillNames: shareSkills },
+      });
+      setShareViewer('');
+      setShareSamples([]);
+      setShareSkills([]);
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setShareBusy(false);
+    }
+  }, [shareViewer, shareSamples, shareSkills, loadRecordExperience, t]);
+
+  const handleShareRevoke = useCallback(async (shareId) => {
+    setShareRevokeBusy(shareId);
+    try {
+      await api.post(`/learn/learner/portfolio/shares/${shareId}/revoke`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setShareRevokeBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleLinkCreate = useCallback(async () => {
+    setLinkBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/portfolio/links', {
+        items: { workSampleIds: linkSamples, skillNames: linkSkills },
+      });
+      setLinkSamples([]);
+      setLinkSkills([]);
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setLinkBusy(false);
+    }
+  }, [linkSamples, linkSkills, loadRecordExperience, t]);
+
+  const handleLinkRevoke = useCallback(async (linkId) => {
+    setLinkRevokeBusy(linkId);
+    try {
+      await api.post(`/learn/learner/portfolio/links/${linkId}/revoke`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setLinkRevokeBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleLinkCopy = useCallback(async (token) => {
+    const url = `${window.location.origin}/learn/portfolio/${token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const input = document.createElement('input');
+      input.value = url;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+    setCopiedLink(token);
+  }, []);
+
   const enrollInProgram = useCallback(async (slug) => {
     if (enrollBusy || !user) return;
     setEnrollBusy(slug);
@@ -6586,6 +6820,392 @@ export default function LearnModePage() {
                       )}
                     </div>
                   )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
+
+        {/* ── 8e: Record experience (821-825) ───────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.recordExperience.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.recordExperience.title')}</p>
+          <p className="lrn-program-intro">{t('learn.recordExperience.subtitle')}</p>
+          {recordLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {recordError && <p className="lrn-program-error">{recordError}</p>}
+
+          {/* 821: Verified skill record */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.verifiedTitle')}</p>
+            {(record?.verified?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.verifiedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.verified || []).map((skill) => (
+                <li key={skill.skillName} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{skill.skillName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t(`learn.assessSkills.outcome.${skill.outcome}`)}
+                    {skill.verified ? ` · ${t('learn.recordExperience.verifiedBadge')}` : ''}
+                    {` · ${skill.assessorDisplayName}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 822: Work sample library */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.samplesTitle')}</p>
+            {(record?.samples?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.samplesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.samples || []).map((sample) => (
+                <li key={sample.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{sample.title}</div>
+                  {sample.caption && <p className="lrn-program-intro">{sample.caption}</p>}
+                  {sample.submission && (
+                    <p className="lrn-program-intro">{sample.submission.guideTitle || sample.submission.guideId} — {sample.submission.body}</p>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={sampleRemoveBusy === sample.id}
+                    onClick={() => handleSampleRemove(sample.id)} data-track="ui.97d473d449.91"
+                  >
+                    {t('learn.recordExperience.sampleRemove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-sample-submission">{t('learn.recordExperience.sampleSubmissionLabel')}</label>
+              <select
+                id="lrn-sample-submission"
+                value={sampleSubmission}
+                onChange={(e) => setSampleSubmission(e.target.value)}
+              >
+                <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
+                {(training?.practice || []).map((s) => (
+                  <option key={s.id} value={s.id}>{s.guideTitle || s.guideId} — {s.body?.slice(0, 60)}</option>
+                ))}
+              </select>
+              <label htmlFor="lrn-sample-title">{t('learn.recordExperience.sampleTitleLabel')}</label>
+              <input
+                id="lrn-sample-title"
+                className="lrn-learn-search"
+                value={sampleTitle}
+                onChange={(e) => setSampleTitle(e.target.value)}
+                placeholder={t('learn.recordExperience.sampleTitlePlaceholder')}
+                maxLength={100}
+              />
+              <label htmlFor="lrn-sample-caption">{t('learn.recordExperience.sampleCaptionLabel')}</label>
+              <input
+                id="lrn-sample-caption"
+                className="lrn-learn-search"
+                value={sampleCaption}
+                onChange={(e) => setSampleCaption(e.target.value)}
+                placeholder={t('learn.recordExperience.sampleCaptionPlaceholder')}
+                maxLength={500}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!sampleSubmission || !sampleTitle.trim() || sampleBusy}
+                onClick={handleSampleAdd} data-track="ui.97d473d449.90"
+              >
+                {t('learn.recordExperience.sampleAdd')}
+              </button>
+            </div>
+          </div>
+
+          {/* 823: Private draft portfolio */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.portfolioTitle')}</p>
+            {!record?.portfolio && (
+              <>
+                <p className="lrn-program-intro">{t('learn.recordExperience.portfolioEmpty')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-portfolio-title">{t('learn.recordExperience.portfolioTitleLabel')}</label>
+                  <input
+                    id="lrn-portfolio-title"
+                    className="lrn-learn-search"
+                    value={portfolioTitle}
+                    onChange={(e) => setPortfolioTitle(e.target.value)}
+                    placeholder={t('learn.recordExperience.portfolioTitlePlaceholder')}
+                    maxLength={200}
+                  />
+                  <label htmlFor="lrn-portfolio-summary">{t('learn.recordExperience.portfolioSummaryLabel')}</label>
+                  <input
+                    id="lrn-portfolio-summary"
+                    className="lrn-learn-search"
+                    value={portfolioSummary}
+                    onChange={(e) => setPortfolioSummary(e.target.value)}
+                    placeholder={t('learn.recordExperience.portfolioSummaryPlaceholder')}
+                    maxLength={2000}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!portfolioTitle.trim() || portfolioBusy}
+                    onClick={handlePortfolioCreate} data-track="ui.97d473d449.92"
+                  >
+                    {t('learn.recordExperience.portfolioCreate')}
+                  </button>
+                </div>
+              </>
+            )}
+            {record?.portfolio && (
+              <>
+                <p className="lrn-program-intro">
+                  {record.portfolio.title}
+                  {record.portfolio.summary ? ` — ${record.portfolio.summary}` : ''}
+                  {` · ${record.portfolio.status === 'published'
+                    ? t('learn.recordExperience.portfolioPublished')
+                    : t('learn.recordExperience.portfolioDraft')}`}
+                </p>
+                {record.portfolio.status === 'draft' ? (
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={portfolioBusy}
+                    onClick={() => handlePortfolioStatus('published')} data-track="ui.97d473d449.93"
+                  >
+                    {t('learn.recordExperience.portfolioPublish')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={portfolioBusy}
+                    onClick={() => handlePortfolioStatus('draft')} data-track="ui.97d473d449.94"
+                  >
+                    {t('learn.recordExperience.portfolioUnpublish')}
+                  </button>
+                )}
+                <p className="lrn-learn-subhead">{t('learn.recordExperience.itemsTitle')}</p>
+                {(record.portfolio.items?.length || 0) === 0 && (
+                  <p className="lrn-program-intro">{t('learn.recordExperience.itemsEmpty')}</p>
+                )}
+                <ul className="lrn-learn-list">
+                  {(record.portfolio.items || []).map((item) => (
+                    <li key={item.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">
+                        {item.kind === 'work_sample' ? item.title : item.skillName}
+                      </div>
+                      <span className="lrn-learn-item-state">
+                        {item.kind === 'verified_skill' && (
+                          item.verified
+                            ? `${t(`learn.assessSkills.outcome.${item.outcome}`)} · ${t('learn.recordExperience.verifiedBadge')}`
+                            : t('learn.recordExperience.itemNotVerified')
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={itemRemoveBusy === item.id}
+                        onClick={() => handleItemRemove(item.id)} data-track="ui.97d473d449.97"
+                      >
+                        {t('learn.recordExperience.itemRemove')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-item-sample">{t('learn.recordExperience.itemAddSampleLabel')}</label>
+                  <select
+                    id="lrn-item-sample"
+                    value={itemSample}
+                    onChange={(e) => setItemSample(e.target.value)}
+                  >
+                    <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
+                    {(record?.samples || []).map((s) => (
+                      <option key={s.id} value={s.id}>{s.title}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!itemSample || itemBusy}
+                    onClick={() => handleItemAdd('work_sample')} data-track="ui.97d473d449.95"
+                  >
+                    {t('learn.recordExperience.itemAdd')}
+                  </button>
+                  <label htmlFor="lrn-item-skill">{t('learn.recordExperience.itemAddSkillLabel')}</label>
+                  <select
+                    id="lrn-item-skill"
+                    value={itemSkill}
+                    onChange={(e) => setItemSkill(e.target.value)}
+                  >
+                    <option value="">{t('learn.assessSkills.skillPlaceholder')}</option>
+                    {(record?.verified || []).filter((s) => s.verified).map((s) => (
+                      <option key={s.skillName} value={s.skillName}>{s.skillName}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!itemSkill || itemBusy}
+                    onClick={() => handleItemAdd('verified_skill')} data-track="ui.97d473d449.96"
+                  >
+                    {t('learn.recordExperience.itemAdd')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 824: Selective sharing */}
+          {record?.portfolio?.status === 'published' && (
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharesTitle')}</p>
+            {(record?.shares?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.sharesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.shares || []).filter((s) => !s.revokedAt).map((share) => (
+                <li key={share.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{share.viewerDisplayName}</div>
+                  <span className="lrn-learn-item-state">
+                    {`${share.items.workSampleIds.length + share.items.skillNames.length} · ${new Date(share.createdAt).toLocaleDateString()}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={shareRevokeBusy === share.id}
+                    onClick={() => handleShareRevoke(share.id)} data-track="ui.97d473d449.99"
+                  >
+                    {t('learn.recordExperience.shareRevoke')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-share-viewer">{t('learn.recordExperience.shareViewerLabel')}</label>
+              <select
+                id="lrn-share-viewer"
+                value={shareViewer}
+                onChange={(e) => setShareViewer(e.target.value)}
+              >
+                <option value="">{t('learn.recordExperience.shareViewerPlaceholder')}</option>
+                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
+                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                ))}
+              </select>
+              <p className="lrn-learn-subhead">{t('learn.recordExperience.shareItemsLabel')}</p>
+              {(record.portfolio.items || []).map((item) => {
+                const checked = item.kind === 'work_sample'
+                  ? shareSamples.includes(item.workSampleId)
+                  : shareSkills.includes(item.skillName);
+                return (
+                  <label key={item.id} className="lrn-label">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => (item.kind === 'work_sample'
+                        ? toggleSelection(shareSamples, setShareSamples, item.workSampleId)
+                        : toggleSelection(shareSkills, setShareSkills, item.skillName))} data-track="ui.97d473d449.103"
+                    />
+                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!shareViewer || shareBusy}
+                onClick={handleShareCreate} data-track="ui.97d473d449.98"
+              >
+                {t('learn.recordExperience.shareCreate')}
+              </button>
+            </div>
+          </div>
+          )}
+
+          {/* 825: Expiring portfolio link */}
+          {record?.portfolio?.status === 'published' && (
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.linksTitle')}</p>
+            {(record?.links?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.linksEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.links || []).map((link) => (
+                <li key={link.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{t('learn.recordExperience.linkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}</div>
+                  <span className="lrn-learn-item-state">
+                    {`${link.items.workSampleIds.length + link.items.skillNames.length} · ${link.revokedAt ? t('learn.recordExperience.linkRevoked') : ''}`}
+                  </span>
+                  {!link.revokedAt && (
+                    <>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        onClick={() => handleLinkCopy(link.token)} data-track="ui.97d473d449.101"
+                      >
+                        {copiedLink === link.token ? t('learn.recordExperience.linkCopied') : t('learn.recordExperience.linkCopy')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={linkRevokeBusy === link.id}
+                        onClick={() => handleLinkRevoke(link.id)} data-track="ui.97d473d449.102"
+                      >
+                        {t('learn.recordExperience.linkRevoke')}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <p className="lrn-learn-subhead">{t('learn.recordExperience.linkItemsLabel')}</p>
+              {(record.portfolio.items || []).map((item) => {
+                const checked = item.kind === 'work_sample'
+                  ? linkSamples.includes(item.workSampleId)
+                  : linkSkills.includes(item.skillName);
+                return (
+                  <label key={item.id} className="lrn-label">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => (item.kind === 'work_sample'
+                        ? toggleSelection(linkSamples, setLinkSamples, item.workSampleId)
+                        : toggleSelection(linkSkills, setLinkSkills, item.skillName))} data-track="ui.97d473d449.104"
+                    />
+                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={linkBusy}
+                onClick={handleLinkCreate} data-track="ui.97d473d449.100"
+              >
+                {t('learn.recordExperience.linkCreate')}
+              </button>
+            </div>
+          </div>
+          )}
+
+          {/* Portfolios shared with me */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharedWithMeTitle')}</p>
+            {(record?.sharedWithMe?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.sharedWithMeEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.sharedWithMe || []).map((p) => (
+                <li key={p.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{p.title} — {p.learnerDisplayName}</div>
+                  {(p.items || []).map((item) => (
+                    <p key={item.id} className="lrn-program-intro">
+                      {item.kind === 'work_sample' ? item.title : item.skillName}
+                    </p>
+                  ))}
                 </li>
               ))}
             </ul>
