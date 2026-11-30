@@ -31,7 +31,7 @@ if (database) {
 jest.unmock('pg');
 jest.unmock('../db');
 jest.unmock('../utils/transaction');
-jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }));
 
 const db = require('../db');
 const { createUserFull } = require('../controllers/superAdminUserController');
@@ -76,7 +76,8 @@ describeDb('createUserFull in-person verification', () => {
   afterAll(async () => {
     await db.query('DELETE FROM user_verification_records WHERE user_id = ANY($1::uuid[])', [createdUserIds]);
     await db.query('DELETE FROM helper_profiles WHERE user_id = ANY($1::uuid[])', [createdUserIds]);
-    await db.query('DELETE FROM admin_user_action_log WHERE target_user_id = ANY($1::uuid[])', [createdUserIds]);
+    // admin_user_action_log is append-only (a trigger rejects DELETEs);
+    // its rows for synthetic users stay, as with other suites.
     // Pool stays open: the backfill block below still needs it.
   });
 
