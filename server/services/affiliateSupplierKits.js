@@ -25,6 +25,7 @@
 //     money, touches payouts, or changes commission behavior.
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { getProgramItemStates } = require('./affiliateSupplierCatalog');
 
@@ -160,6 +161,12 @@ async function resolveKitItems(kitId) {
     // unavailable original, at the substitute's live price and the
     // item's stored quantity. The original fields stay intact so the
     // UI can show both the gap and the swap.
+    // G15-B12 (D-938): the effective product id rides the same rule so
+    // checkout resolves the identical line the preview priced — the
+    // substitute's id when it stands in, else the original's.
+    const effectiveProductId = substitution && substitution.effectiveAvailable
+      ? row.substitute_product_id
+      : row.product_id;
     // Slice 7a (D-874..D-876): the original stands only when it is
     // live AND not paused AND (no recorded stock, or a positive one);
     // a paused kit gates every line at once.
@@ -190,6 +197,7 @@ async function resolveKitItems(kitId) {
       stockQuantity: state.stockQuantity,
       leadTimeDays: state.leadTimeDays,
       substitution,
+      effectiveProductId,
       effectiveAvailable,
       effectiveUnitPriceCents,
       effectiveLineTotalCents: effectiveAvailable && effectiveUnitPriceCents != null
@@ -197,6 +205,75 @@ async function resolveKitItems(kitId) {
         : null,
     };
   });
+}
+
+// G15-B12 (D-938, D-962): buy a kit — resolve its lines live once and
+// write them into a fresh draft cart in one transaction, so the buyer
+// checks out through the existing cart checkout over exactly the lines
+// the preview priced. Fail closed: a paused, partial, or mixed-currency
+// kit cannot be bought as a kit, and a line with no positive effective
+// price never reaches an order (order items require unit_price > 0).
+// Attribution needs nothing special here: the confirm flow snapshots
+// each line from its product's affiliate_url/source, as for any cart.
+async function addKitToCart({ kitId, buyerId }) {
+  const { rows } = await pool.query(
+    `SELECT k.*, ap.status AS program_status
+       FROM affiliate_supplier_kits k
+       JOIN affiliate_programs ap ON ap.id = k.affiliate_program_id
+      WHERE k.id = $1`,
+    [kitId]
+  );
+  const row = rows[0];
+  if (!row || row.status !== 'active' || row.program_status === 'closed') {
+    throw new AppError('Kit not found', 404, 'kit_not_found');
+  }
+  if (row.is_paused) throw new AppError('This kit is paused', 409, 'kit_paused');
+  const lines = await resolveKitItems(kitId);
+  if (!lines.length) throw new AppError('This kit has no items', 409, 'kit_empty');
+  const unavailable = lines.filter((l) => !l.effectiveAvailable);
+  if (unavailable.length) {
+    throw new AppError('This kit is not fully available', 409, 'kit_not_fully_available');
+  }
+  const currencies = [...new Set(lines.map((l) => l.currency || 'USD'))];
+  if (currencies.length !== 1) {
+    throw new AppError('This kit mixes currencies', 409, 'kit_mixed_currency');
+  }
+  const unpriced = lines.filter((l) => l.effectiveUnitPriceCents == null || l.effectiveUnitPriceCents <= 0);
+  if (unpriced.length) {
+    throw new AppError('This kit has a line with no price', 409, 'kit_unpriced_line');
+  }
+  const currency = currencies[0];
+  const estimatedTotalCents = lines.reduce((sum, l) => sum + l.effectiveLineTotalCents, 0);
+  const cart = await withTransaction(pool, async (db) => {
+    const { rows: [c] } = await db.query(
+      `INSERT INTO shopping_carts (helper_id, name, currency, subtotal_cents, total_cents, status)
+       VALUES ($1, $2, $3, $4, $4, 'draft') RETURNING *`,
+      [buyerId, `Kit: ${row.name}`, currency, estimatedTotalCents]
+    );
+    for (const [index, line] of lines.entries()) {
+      await db.query(
+        `INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents, sort_order)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [c.id, line.effectiveProductId, line.quantity, line.effectiveUnitPriceCents, index]
+      );
+    }
+    return c;
+  }, 'kit_add_to_cart');
+  return {
+    cartId: cart.id,
+    kitId: Number(row.id),
+    kitName: row.name,
+    currency,
+    estimatedTotalCents,
+    lines: lines.map((l) => ({
+      productId: l.effectiveProductId,
+      name: l.name,
+      quantity: l.quantity,
+      unitPriceCents: l.effectiveUnitPriceCents,
+      lineTotalCents: l.effectiveLineTotalCents,
+      substituted: l.effectiveProductId !== l.productId,
+    })),
+  };
 }
 
 function kitAvailability(lines) {
@@ -896,4 +973,5 @@ module.exports = {
   getKitPreview,
   resolveKitItems,
   kitAvailability,
+  addKitToCart,
 };

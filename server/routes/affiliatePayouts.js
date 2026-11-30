@@ -197,6 +197,10 @@ router.get('/eligibility', requireAuth, requireHelperCapability, affiliatePayout
 // preview above). No auth: a buyer previews a kit the way they browse
 // products. Archived kits are 404.
 router.get('/kits/:kitId/preview', authLimiter, affiliatePayoutsController.previewSupplierKitPublic);
+// G15-B12 (D-938): buying a kit writes a draft cart, so it is an
+// authenticated write like the other kit endpoints — never beside the
+// public preview above.
+router.post('/kits/:kitId/add-to-cart', strictLimiter, requireAuth, affiliatePayoutsController.addKitToCart);
 
 // ── Programs ──────────────────────────────────────────────────────────────
 router.post('/', requireAuth, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
