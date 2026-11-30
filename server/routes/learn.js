@@ -180,12 +180,41 @@ const {
   decideAppeal,
 } = require('../controllers/learnerAssessmentController');
 
+// Group 16 Slice 8e (821-825): Record experience — verified skill
+// record, work sample library, private draft portfolio, selective
+// sharing, expiring portfolio link.
+const {
+  getVerifiedSkills,
+  listWorkSamples,
+  createWorkSample,
+  deleteWorkSample,
+  getPortfolio,
+  createPortfolio,
+  updatePortfolio,
+  listPortfolioItems,
+  addPortfolioItem,
+  deletePortfolioItem,
+  listShares,
+  createShare,
+  revokeShare,
+  listSharedPortfolios,
+  getSharedPortfolio,
+  listLinks,
+  createLink,
+  revokeLink,
+  getPublicPortfolio,
+} = require('../controllers/learnerPortfolioController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
 router.get('/stats',                 getGuideStats);
 router.post('/views',                optionalAuth, recordView); // auth optional — req.user may be null
 router.post('/track',                marketplaceTrackLimiter, trackMarketplaceClick);
+// Expiring portfolio link (Group 16 Slice 8e, 825): a token is the
+// only credential; expired, revoked, unknown, or draft-portfolio
+// links read as the same 404 as a missing link.
+router.get('/portfolio/:token',      getPublicPortfolio);
 // Product link overrides — fetched by the iOS app on every refresh.
 // Returns active rows only; fails open (empty array) if table absent.
 router.get('/product-links',         getProductLinks);
@@ -283,6 +312,31 @@ router.post('/learner/assessments/:id/decisions',     authenticate, recordDecisi
 router.post('/learner/assessments/:id/decline',       authenticate, declineAssessment);
 router.post('/learner/assessments/:id/withdraw',      authenticate, withdrawAssessment);
 router.post('/learner/assessments/:id/appeals',       authenticate, createAppeal);
+
+// ── Record experience (Group 16 Slice 8e, 821-825) ────────────────────
+// Verified skill record, work sample library, private draft
+// portfolio, selective sharing, and expiring portfolio link. All
+// owner-scoped; a draft portfolio is never visible to anyone but the
+// owner. Static segments (shared, records) precede :portfolioId /
+// :id so they are never read as an id. No money moves here.
+router.get('/learner/records/verified-skills',        authenticate, getVerifiedSkills);
+router.get('/learner/work-samples',                   authenticate, listWorkSamples);
+router.post('/learner/work-samples',                  authenticate, createWorkSample);
+router.delete('/learner/work-samples/:id',            authenticate, deleteWorkSample);
+router.get('/learner/portfolio',                      authenticate, getPortfolio);
+router.post('/learner/portfolio',                     authenticate, createPortfolio);
+router.patch('/learner/portfolio',                    authenticate, updatePortfolio);
+router.get('/learner/portfolio/items',               authenticate, listPortfolioItems);
+router.post('/learner/portfolio/items',              authenticate, addPortfolioItem);
+router.delete('/learner/portfolio/items/:id',        authenticate, deletePortfolioItem);
+router.get('/learner/portfolio/shares',              authenticate, listShares);
+router.post('/learner/portfolio/shares',             authenticate, createShare);
+router.post('/learner/portfolio/shares/:id/revoke',  authenticate, revokeShare);
+router.get('/learner/portfolios/shared',             authenticate, listSharedPortfolios);
+router.get('/learner/portfolios/shared/:portfolioId', authenticate, getSharedPortfolio);
+router.get('/learner/portfolio/links',               authenticate, listLinks);
+router.post('/learner/portfolio/links',              authenticate, createLink);
+router.post('/learner/portfolio/links/:id/revoke',   authenticate, revokeLink);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
