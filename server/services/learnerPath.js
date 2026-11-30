@@ -88,14 +88,21 @@ function comparePathGuides(a, b) {
   return String(a.title).localeCompare(String(b.title));
 }
 
-// D-884 (802): the path is derived, never invented. The goal selects the
+// D-888 (806): the path is derived, never invented. The goal selects the
 // guide set; the order is stored difficulty, then minutes, then title;
 // the state of each guide derives from stored completions, the stored
 // baseline, and stored prerequisites. Precedence: completed > known >
 // locked > ready. A guide counts as known only when it teaches at least
 // one skill and every skill it teaches is baselined 'know'.
-function buildPath({ guides, goal, completions, baseline, prerequisites }) {
-  if (!goal) return { total: 0, completed: 0, known: 0, items: [] };
+// Progress is a separate, engagement fact on the same item: completed
+// (a user_guide_completions row), started (a guide_view_events row for
+// this user + guide — an open is a stored fact), else not started. No
+// per-step percentage is invented: a guide's steps are stored, but no
+// per-step progress is stored anywhere.
+function buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes }) {
+  if (!goal) return { total: 0, completed: 0, known: 0, started: 0, items: [] };
+  const viewMap = views || new Map();
+  const completedAtMap = completionTimes || new Map();
   const scoped = guides.filter((g) => {
     if (goal.kind === 'program') return g.category === goal.category;
     if (goal.kind === 'category') return g.category === goal.category;
@@ -122,6 +129,13 @@ function buildPath({ guides, goal, completions, baseline, prerequisites }) {
       if (completed) state = 'completed';
       else if (guide.skills.length > 0 && knownSkills.length === guide.skills.length) state = 'known';
       else if (unmetPrerequisites.length > 0) state = 'locked';
+      const firstViewedAt = viewMap.get(guide.id) || null;
+      const completedAt = completedAtMap.get(guide.id) || null;
+      const progress = {
+        status: completed ? 'completed' : (firstViewedAt ? 'started' : 'not_started'),
+        firstViewedAt,
+        completedAt,
+      };
       return {
         guideId: guide.id,
         title: guide.title,
@@ -135,12 +149,14 @@ function buildPath({ guides, goal, completions, baseline, prerequisites }) {
         learningSkills,
         newSkills,
         unmetPrerequisites,
+        progress,
       };
     });
   return {
     total: items.length,
     completed: items.filter((i) => i.state === 'completed').length,
     known: items.filter((i) => i.state === 'known').length,
+    started: items.filter((i) => i.progress.status === 'started').length,
     items,
   };
 }
@@ -205,6 +221,29 @@ async function loadCompletions(client, userId) {
   return new Set(rows.map((r) => String(r.guide_id)));
 }
 
+// D-888 (806): completion timestamps for the progress read and the
+// receipt. A completion without a row here is not a completion at all.
+async function loadCompletionDetails(client, userId) {
+  const { rows } = await client.query(
+    `SELECT guide_id, completed_at FROM user_guide_completions WHERE user_id = $1`,
+    [userId],
+  );
+  return new Map(rows.map((r) => [String(r.guide_id), r.completed_at]));
+}
+
+// D-888 (806): earliest open per guide for this learner. guide_view_events
+// rows with a NULL user_id are anonymous and never count as a start.
+async function loadLessonViews(client, userId) {
+  const { rows } = await client.query(
+    `SELECT guide_id, MIN(viewed_at) AS first_viewed_at
+       FROM guide_view_events
+      WHERE user_id = $1
+      GROUP BY guide_id`,
+    [userId],
+  );
+  return new Map(rows.map((r) => [String(r.guide_id), r.first_viewed_at]));
+}
+
 async function loadPrerequisites(client, guideIds) {
   const map = new Map();
   if (!guideIds.length) return map;
@@ -244,13 +283,15 @@ async function loadPreferredLanguage(client, userId) {
 // instead of presenting English as a translation.
 async function getLearnerState(userId) {
   const guides = await loadPublishedGuides(pool);
-  const [goalRow, goalRows, baselineRows, completions, programs, preferredLanguage] = await Promise.all([
+  const [goalRow, goalRows, baselineRows, completions, programs, preferredLanguage, views, completionTimes] = await Promise.all([
     loadCurrentGoal(pool, userId),
     loadGoals(pool, userId),
     loadBaseline(pool, userId),
     loadCompletions(pool, userId),
     loadActivePrograms(pool),
     loadPreferredLanguage(pool, userId),
+    loadLessonViews(pool, userId),
+    loadCompletionDetails(pool, userId),
   ]);
   const goal = serializeGoal(goalRow);
   const guideIds = goal
@@ -262,7 +303,7 @@ async function getLearnerState(userId) {
     name,
     level: baseline.get(name) || null,
   }));
-  const path = buildPath({ guides, goal, completions, baseline, prerequisites });
+  const path = buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes });
   return {
     goal,
     goals: goalRows.map(serializeGoal),
@@ -278,6 +319,50 @@ async function getLearnerState(userId) {
       translationAvailable: preferredLanguage === CONTENT_LANGUAGE,
     },
   };
+}
+
+// D-888 (806): the full progress view for the current goal — the same
+// derivation as the path in getLearnerState, plus enrollment progress
+// (total/completed guides per enrolled program, derived from the same
+// stored completions, never self-declared).
+async function getLearnerProgress(userId) {
+  const guides = await loadPublishedGuides(pool);
+  const [goalRow, completions, views, completionTimes] = await Promise.all([
+    loadCurrentGoal(pool, userId),
+    loadCompletions(pool, userId),
+    loadLessonViews(pool, userId),
+    loadCompletionDetails(pool, userId),
+  ]);
+  const goal = serializeGoal(goalRow);
+  const guideIds = goal
+    ? guides.filter((g) => g.category === goal.category).map((g) => g.id)
+    : [];
+  const prerequisites = await loadPrerequisites(pool, guideIds);
+  const baselineRows = await loadBaseline(pool, userId);
+  const baseline = new Map(baselineRows.map((r) => [r.skill_name, r.level]));
+  const path = buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes });
+  const { rows: enrollmentRows } = await pool.query(
+    `SELECT e.status, e.enrolled_at, e.completed_at, p.slug, p.category
+       FROM learn_enrollments e
+       JOIN learn_programs p ON p.id = e.program_id
+      WHERE e.user_id = $1
+      ORDER BY e.enrolled_at DESC`,
+    [userId],
+  );
+  const enrollments = enrollmentRows.map((row) => {
+    const categoryGuides = guides.filter((g) => g.category === row.category);
+    const completedGuides = categoryGuides.filter((g) => completions.has(g.id)).length;
+    return {
+      programSlug: row.slug,
+      category: row.category,
+      status: row.status,
+      enrolledAt: row.enrolled_at,
+      completedAt: row.completed_at,
+      totalGuides: categoryGuides.length,
+      completedGuides,
+    };
+  });
+  return { goal, path, enrollments };
 }
 
 // D-886 (804): prerequisites unmet for this learner, inside the caller's
@@ -329,10 +414,13 @@ module.exports = {
   loadGoals,
   loadBaseline,
   loadCompletions,
+  loadCompletionDetails,
+  loadLessonViews,
   loadPrerequisites,
   loadActivePrograms,
   loadPreferredLanguage,
   getLearnerState,
+  getLearnerProgress,
   unmetPrerequisites,
   wouldCreateCycle,
 };

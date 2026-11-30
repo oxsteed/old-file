@@ -100,6 +100,7 @@ const {
 // baseline, prerequisites, preferred-language content.
 const {
   getLearnerState,
+  getLearnerProgress,
   listLearnerGoals,
   createLearnerGoal,
   selectLearnerGoal,
@@ -118,7 +119,7 @@ const {
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
 router.get('/stats',                 getGuideStats);
-router.post('/views',                recordView);          // auth optional — req.user may be null
+router.post('/views',                optionalAuth, recordView); // auth optional — req.user may be null
 router.post('/track',                marketplaceTrackLimiter, trackMarketplaceClick);
 // Product link overrides — fetched by the iOS app on every refresh.
 // Returns active rows only; fails open (empty array) if table absent.
@@ -155,6 +156,7 @@ router.get('/badges',                authenticate, getBadges);
 // Learner goals, personalized path, skill baseline, prerequisites, and
 // preferred-language content. All owner-scoped; no money moves here.
 router.get('/learner/state',                 authenticate, getLearnerState);
+router.get('/learner/progress',              authenticate, getLearnerProgress);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);

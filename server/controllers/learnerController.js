@@ -57,6 +57,21 @@ async function getLearnerState(req, res, next) {
   }
 }
 
+// ── 806: Lesson progress ─────────────────────────────────────────────────
+// D-888: progress is derived live from stored facts — a completion row,
+// a view event for this user + guide, else not started. The read is
+// owner-scoped by construction (every row is keyed by req.user.id).
+
+async function getLearnerProgress(req, res, next) {
+  try {
+    const progress = await learner.getLearnerProgress(req.user.id);
+    return res.json(progress);
+  } catch (err) {
+    logger.error('Error loading learner progress', { error: err });
+    return next(new AppError('Failed to load learning progress', 500, 'learner_progress_failed'));
+  }
+}
+
 async function listLearnerGoals(req, res, next) {
   try {
     const rows = await learner.loadGoals(pool, req.user.id);
@@ -480,6 +495,7 @@ async function deleteGuidePrerequisite(req, res, next) {
 
 module.exports = {
   getLearnerState,
+  getLearnerProgress,
   listLearnerGoals,
   createLearnerGoal,
   selectLearnerGoal,

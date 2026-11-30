@@ -1,0 +1,167 @@
+'use strict';
+
+// Group 16 Slice 8b (806-810, D-888..D-892): Complete training —
+// real-database execution tests.
+//
+// Verify-first: the Learn domain already has a guide catalog
+// (learn_guides, 117 published guides), per-guide completions
+// (user_guide_completions: guide_id + completed_at only), guide opens
+// (guide_view_events), XP events (pulse_score_events), category badges
+// (skill_badges), and the 8a learner foundation (learner_goals,
+// learner_skill_baseline, learn_guide_prerequisites, GET /learner/state
+// with its derived path). What does not exist: any started/in-progress
+// lesson state, any practice-task model, any revision request, any
+// completion receipt, or any learning reminder delivery. These tests pin
+// the new tables and derivation rules against real guide rows (plumbing
+// guides from the seeded catalog) — no invented guides.
+//
+// Explicit opt-in to the shared disposable synthetic database; never
+// load .env. The real learn router is mounted (supertest + real auth
+// tokens), the same pattern as learnerStartLearning.db.test.js.
+// Synthetic users are tagged and never deleted (shared-DB user deletion
+// is broken by the migration 514 no-delete RULE).
+jest.unmock('pg');
+const databaseUrl = process.env.STATEMENT_TEST_DATABASE_URL;
+const permitted = (() => {
+  try {
+    const u = new URL(databaseUrl);
+    return ['postgres:', 'postgresql:'].includes(u.protocol)
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
+      && u.pathname === '/credit_statement_test';
+  } catch { return false; }
+})();
+if (permitted) process.env.DATABASE_URL = databaseUrl;
+const dbDescribe = permitted ? describe : describe.skip;
+const crypto = require('crypto');
+const express = require('express');
+const request = require('supertest');
+
+jest.setTimeout(60000);
+
+// Real seeded plumbing guides (migration 627). fix-leaky-faucet is the
+// Easy guide the progress tests open and complete; unclog-drain stays
+// untouched so the not-started state is pinned too.
+const FAUCET = 'fix-leaky-faucet';
+const DRAIN = 'unclog-drain';
+
+test('learner complete training DB suite requires explicit synthetic disposable database opt-in', () => {
+  expect(permitted).toBe(Boolean(databaseUrl && permitted));
+});
+
+dbDescribe('complete training against the real database', () => {
+  let pool;
+  let app;
+
+  async function makeUser(role = 'customer') {
+    const id = crypto.randomUUID();
+    const email = `learn8b-${id}@example.invalid`;
+    await pool.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
+       VALUES ($1, $2, 'x', 'Test', 'Fixture', $3, TRUE, TRUE, TRUE)`,
+      [id, email, role],
+    );
+    return { id, email, role };
+  }
+
+  const tokenFor = (user) => require('../middleware/auth').generateTokens(user).accessToken;
+  const auth = (call, user) => call.set('Authorization', `Bearer ${tokenFor(user)}`);
+
+  let owner;
+  let stranger;
+
+  beforeAll(async () => {
+    pool = require('../db');
+    app = express();
+    app.use(express.json());
+    app.use('/api/learn', require('../routes/learn'));
+    app.use(require('../middleware/errorHandler').errorHandler);
+    owner = await makeUser('customer');
+    stranger = await makeUser('customer');
+    // The owner learns plumbing, so the path is real and non-empty.
+    await auth(request(app).post('/api/learn/learner/goals'), owner)
+      .send({ kind: 'category', category: 'plumbing' });
+  });
+
+  afterAll(async () => {
+    if (!pool) return;
+    // Clean only this suite's rows; the synthetic users stay (514 RULE).
+    await pool.query(`DELETE FROM guide_view_events WHERE user_id IN ($1, $2)`, [owner.id, stranger.id]);
+    await pool.query(`DELETE FROM user_guide_completions WHERE user_id IN ($1, $2)`, [owner.id, stranger.id]);
+    await pool.query(`DELETE FROM learner_practice_revision_requests WHERE requested_by IN ($1, $2)`, [owner.id, stranger.id]);
+    await pool.query(`DELETE FROM learner_practice_submissions WHERE user_id IN ($1, $2)`, [owner.id, stranger.id]);
+    await pool.query(`DELETE FROM learner_reminder_settings WHERE user_id IN ($1, $2)`, [owner.id, stranger.id]);
+    await pool.query(`DELETE FROM learner_goals WHERE user_id IN ($1, $2)`, [owner.id, stranger.id]);
+    await pool.end();
+  });
+
+  // ── 806: Lesson progress ────────────────────────────────────────────
+  test('806: progress derives from stored facts — not started, started on open, completed on completion', async () => {
+    // Fresh: nothing opened, nothing completed.
+    let progress = await auth(request(app).get('/api/learn/learner/progress'), owner);
+    expect(progress.status).toBe(200);
+    expect(progress.body.goal.category).toBe('plumbing');
+    expect(progress.body.path.total).toBeGreaterThan(0);
+    expect(progress.body.path.completed).toBe(0);
+    expect(progress.body.path.started).toBe(0);
+    const faucet = progress.body.path.items.find((i) => i.guideId === FAUCET);
+    expect(faucet.progress).toEqual({
+      status: 'not_started',
+      firstViewedAt: null,
+      completedAt: null,
+    });
+    const drain = progress.body.path.items.find((i) => i.guideId === DRAIN);
+    expect(drain.progress.status).toBe('not_started');
+
+    // The state read carries the same progress on each path item.
+    let state = await auth(request(app).get('/api/learn/learner/state'), owner);
+    expect(state.body.path.items.find((i) => i.guideId === FAUCET).progress.status)
+      .toBe('not_started');
+    expect(state.body.path.started).toBe(0);
+
+    // Opening the lesson starts it: the view event is the stored fact.
+    // recordView inserts fire-and-forget, so poll briefly for the row.
+    const viewed = await auth(request(app).post('/api/learn/views'), owner)
+      .send({ guide_id: FAUCET });
+    expect(viewed.status).toBe(200);
+    progress = null;
+    for (let attempt = 0; attempt < 10 && progress?.body?.path?.started !== 1; attempt += 1) {
+      progress = await auth(request(app).get('/api/learn/learner/progress'), owner);
+      if (progress.body.path.started !== 1) await new Promise((r) => setTimeout(r, 200));
+    }
+    expect(progress.body.path.started).toBe(1);
+    const started = progress.body.path.items.find((i) => i.guideId === FAUCET);
+    expect(started.progress.status).toBe('started');
+    expect(started.progress.firstViewedAt).toBeTruthy();
+    expect(started.progress.completedAt).toBeNull();
+    // The untouched lesson is still not started.
+    expect(progress.body.path.items.find((i) => i.guideId === DRAIN).progress.status)
+      .toBe('not_started');
+
+    // Completing the lesson completes the progress; the view stays.
+    const done = await auth(request(app).post('/api/learn/completions'), owner)
+      .send({ guide_id: FAUCET, difficulty: 'Easy' });
+    expect(done.status).toBe(200);
+    progress = await auth(request(app).get('/api/learn/learner/progress'), owner);
+    expect(progress.body.path.completed).toBe(1);
+    expect(progress.body.path.started).toBe(0);
+    const completed = progress.body.path.items.find((i) => i.guideId === FAUCET);
+    expect(completed.progress.status).toBe('completed');
+    expect(completed.progress.completedAt).toBeTruthy();
+    expect(completed.progress.firstViewedAt).toBeTruthy();
+    expect(completed.state).toBe('completed');
+  });
+
+  test('806: an anonymous open never counts as a start, and a stranger sees only their own progress', async () => {
+    // Anonymous views record a NULL user_id; the stranger has no goal and
+    // no views, so their progress is empty even after this anonymous open.
+    const anon = await request(app).post('/api/learn/views').send({ guide_id: DRAIN });
+    expect(anon.status).toBe(200);
+    const strangerProgress = await auth(request(app).get('/api/learn/learner/progress'), stranger);
+    expect(strangerProgress.status).toBe(200);
+    expect(strangerProgress.body.goal).toBeNull();
+    expect(strangerProgress.body.path.total).toBe(0);
+    expect(strangerProgress.body.enrollments).toEqual([]);
+    const unauth = await request(app).get('/api/learn/learner/progress');
+    expect(unauth.status).toBe(401);
+  });
+});
