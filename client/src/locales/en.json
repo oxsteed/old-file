@@ -48341,6 +48341,7 @@
       "byOther": "the other party",
       "from": "From {{who}}",
       "reauth": "The customer will be asked to approve the higher amount before any charge.",
+      "signAgreement": "Sign the agreement for this change",
       "status": {
         "proposed": "Waiting for an answer",
         "countered": "Countered",

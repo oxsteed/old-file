@@ -48341,6 +48341,7 @@
       "byOther": "la otra parte",
       "from": "De {{who}}",
       "reauth": "Se pedirá al cliente que apruebe el monto mayor antes de cualquier cobro.",
+      "signAgreement": "Firmar el acuerdo de este cambio",
       "status": {
         "proposed": "Esperando respuesta",
         "countered": "Contraofertada",

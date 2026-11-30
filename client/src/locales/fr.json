@@ -48341,6 +48341,7 @@
       "byOther": "l'autre partie",
       "from": "De {{who}}",
       "reauth": "Le client devra approuver le montant plus élevé avant tout prélèvement.",
+      "signAgreement": "Signer l’accord pour ce changement",
       "status": {
         "proposed": "En attente de réponse",
         "countered": "Contre-proposée",

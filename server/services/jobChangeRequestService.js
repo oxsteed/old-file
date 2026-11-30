@@ -16,6 +16,12 @@
 //     same transaction: the agreed price changes, card captures go down or
 //     ask for re-authorization, Credit holds are replaced. Nothing is ever
 //     charged automatically. A job_revisions row records it.
+//   - Accepting also generates the agreement for signature (G4-22, D-965):
+//     a work_agreements row in pending_signatures, version 1 carrying the
+//     job scope plus the agreed change at the new applied price, linked on
+//     the change request as agreement_id. The first accepted change mints
+//     the agreement; later changes go through that agreement's change
+//     orders (assertWritable 409s while it is open).
 //   - The other party is notified on every step.
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
@@ -50,7 +56,7 @@ function parseBody(body = {}) {
 async function loadJob(db, jobId, userId, lock = false) {
   if (!UUID.test(jobId || '')) throw new AppError('Invalid job', 400, 'validation_failed');
   const { rows: [job] } = await db.query(
-    `SELECT id, client_id, assigned_helper_id, status FROM jobs
+    `SELECT id, client_id, assigned_helper_id, status, title, description FROM jobs
       WHERE id = $1 AND deleted_at IS NULL${lock ? ' FOR UPDATE' : ''}`, [jobId]);
   const isClient = job && String(job.client_id) === String(userId);
   const isHelper = job && job.assigned_helper_id && String(job.assigned_helper_id) === String(userId);
@@ -72,7 +78,7 @@ function present(r) {
     id: r.id, threadId: r.thread_id, version: r.version, parentId: r.parent_id, proposedBy: r.proposed_by,
     description: r.description, lineItems: r.line_items, priceChangeCents: Number(r.price_change_cents),
     status: r.status, decidedAt: r.decided_at, appliedJobValueCents: r.applied_job_value_cents == null ? null : Number(r.applied_job_value_cents),
-    paymentAction: r.payment_adjustment?.payment_action || null, createdAt: r.created_at,
+    paymentAction: r.payment_adjustment?.payment_action || null, agreementId: r.agreement_id || null, createdAt: r.created_at,
   };
 }
 
@@ -83,6 +89,49 @@ async function notify(userId, type, jobId, rowId) {
   } catch (error) {
     logger.warn('Change request notification failed', { jobId, error: error.message });
   }
+}
+
+async function notifyAgreementToSign(userId, agreement, jobId) {
+  try {
+    await sendNotification({
+      userId, type: 'work_agreement_signature_requested',
+      data: { agreement_id: agreement.id, job_id: jobId },
+      action_url: `/agreements/${agreement.id}`,
+      idempotencyKey: `wa-sign:${agreement.id}:${agreement.updated_at ? new Date(agreement.updated_at).getTime() : Date.now()}`,
+    });
+  } catch (error) {
+    logger.warn('Change request agreement notification failed', { agreementId: agreement.id, error: error.message });
+  }
+}
+
+// D-965: mint the agreement the parties sign for the newly agreed scope.
+// Runs inside the accept transaction, after the money path. Returns the
+// agreement row, or null when no agreement can be minted (same user on
+// both sides, or a stale non-open agreement already exists for the job);
+// the accepted change still stands in that case.
+async function mintAgreementForAcceptedChange(db, job, cr, newValueCents) {
+  if (String(job.client_id) === String(job.assigned_helper_id)) {
+    logger.warn('Change request agreement skipped: job parties are the same user', { jobId: job.id });
+    return null;
+  }
+  const { rows: [existing] } = await db.query('SELECT id FROM work_agreements WHERE job_id = $1 LIMIT 1', [job.id]);
+  if (existing) {
+    logger.warn('Change request agreement skipped: job already has an agreement', { jobId: job.id, agreementId: existing.id });
+    return null;
+  }
+  const scope = [job.description || job.title || '', `Agreed change (version ${cr.version}): ${cr.description}`]
+    .filter(Boolean).join('\n\n').slice(0, 20000);
+  const content = { title: job.title || 'Job', scope, warrantyMonths: 6, changeRequestId: cr.id };
+  if (Number.isInteger(newValueCents) && newValueCents >= 0) content.priceCents = newValueCents;
+  const { rows: [agreement] } = await db.query(
+    `INSERT INTO work_agreements (job_id, helper_id, customer_id, status, warranty_months)
+     VALUES ($1::uuid, $2::uuid, $3::uuid, 'pending_signatures', 6) RETURNING *`,
+    [job.id, job.assigned_helper_id, job.client_id]);
+  await db.query(
+    `INSERT INTO work_agreement_versions (agreement_id, version_number, content, created_by)
+     VALUES ($1::uuid, 1, $2::jsonb, $3::uuid)`,
+    [agreement.id, JSON.stringify(content), job.client_id]);
+  return agreement;
 }
 
 const otherParty = (job, userId) => (String(job.client_id) === String(userId) ? job.assigned_helper_id : job.client_id);
@@ -153,7 +202,8 @@ async function respond(userId, jobId, requestId, body = {}) {
           counterInput.lineItems ? JSON.stringify(counterInput.lineItems) : null, counterInput.price, counterInput.clientRequestId]);
       return { job, row, type: 'job_change_request_countered' };
     }
-    // accept: apply through the shared change-order money path.
+    // accept: apply through the shared change-order money path, then mint
+    // the agreement for signature (D-965) in the same transaction.
     const { adjustment, newValueCents } = await applyApprovedChangeOrder(db, {
       agreement: { job_id: job.id, helper_id: job.assigned_helper_id },
       changeOrder: { id: cr.id, price_change_cents: Number(cr.price_change_cents) },
@@ -166,13 +216,15 @@ async function respond(userId, jobId, requestId, body = {}) {
          VALUES ($1, $2, $3, TRUE, 'change_order', $4, $5, $6::jsonb)`,
         [job.id, v.version, v.revision, userId, `Change request ${cr.id} accepted`, JSON.stringify({ scope: { change_request_id: cr.id } })]);
     }
+    const agreement = await mintAgreementForAcceptedChange(db, job, cr, newValueCents);
     const { rows: [row] } = await db.query(
       `UPDATE job_change_requests SET status = 'accepted', decided_by = $2, decided_at = NOW(),
-              applied_job_value_cents = $3, payment_adjustment = $4::jsonb WHERE id = $1 RETURNING *`,
-      [cr.id, userId, newValueCents ?? null, JSON.stringify(adjustment || {})]);
-    return { job, row, type: 'job_change_request_accepted' };
+              applied_job_value_cents = $3, payment_adjustment = $4::jsonb, agreement_id = $5 WHERE id = $1 RETURNING *`,
+      [cr.id, userId, newValueCents ?? null, JSON.stringify(adjustment || {}), agreement ? agreement.id : null]);
+    return { job, row, type: 'job_change_request_accepted', agreement };
   }, 'job_change_request_respond');
   if (out.type) await notify(otherParty(out.job, userId), out.type, out.job.id, out.row.id);
+  if (out.agreement) await notifyAgreementToSign(otherParty(out.job, userId), out.agreement, out.job.id);
   return present(out.row);
 }
 
