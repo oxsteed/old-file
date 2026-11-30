@@ -102,7 +102,8 @@ async function getPracticeSubmission(req, res, next) {
     if (!row) {
       return next(new AppError('Practice submission not found', 404, 'practice_submission_not_found'));
     }
-    const versions = await training.loadPracticeVersions(pool, req.user.id, row.id);
+    const rootId = row.revision_of_id || row.id;
+    const versions = await training.loadPracticeVersions(pool, req.user.id, rootId);
     const openRequests = await training.loadOpenRevisionRequests(
       pool, versions.map((v) => v.id),
     );
@@ -117,8 +118,191 @@ async function getPracticeSubmission(req, res, next) {
   }
 }
 
+// ── 808: Revision request ──────────────────────────────────────────────
+// D-890: a revision request is a stored record (reason 1-1000, status
+// open/withdrawn/superseded) that never edits the original submission.
+// The request attaches to the thread root; submitting a new version
+// creates a new submission row linked by revision_of_id and supersedes
+// the request in the same transaction. In this slice the requester is
+// the submission owner; mentor/assessor requests belong to later
+// sections (811-820).
+
+async function requestPracticeRevision(req, res, next) {
+  const submissionId = String(req.params.id || '');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (reason.length < 1 || reason.length > 1000) {
+    return validationFailed(res, 'reason must be 1-1000 characters');
+  }
+  try {
+    const row = await training.loadOwnedPracticeSubmission(pool, req.user.id, submissionId);
+    if (!row) {
+      return next(new AppError('Practice submission not found', 404, 'practice_submission_not_found'));
+    }
+    const rootId = row.revision_of_id || row.id;
+    const { rows: open } = await pool.query(
+      `SELECT id FROM learner_practice_revision_requests
+        WHERE submission_id = $1 AND status = 'open'`,
+      [rootId],
+    );
+    if (open.length) {
+      return res.status(409).json({
+        error: 'A revision request is already open for this practice work',
+        code: 'revision_request_open',
+        revisionRequestId: String(open[0].id),
+      });
+    }
+    const { rows } = await pool.query(
+      `INSERT INTO learner_practice_revision_requests (submission_id, requested_by, reason)
+       VALUES ($1, $2, $3)
+       RETURNING *`,
+      [rootId, req.user.id, reason],
+    );
+    return res.status(201).json({ revisionRequest: training.serializeRevisionRequest(rows[0]) });
+  } catch (err) {
+    logger.error('Error requesting practice revision', { error: err });
+    return next(new AppError('Failed to request a revision', 500, 'practice_revision_failed'));
+  }
+}
+
+async function listPracticeRevisionRequests(req, res, next) {
+  const submissionId = String(req.params.id || '');
+  try {
+    const row = await training.loadOwnedPracticeSubmission(pool, req.user.id, submissionId);
+    if (!row) {
+      return next(new AppError('Practice submission not found', 404, 'practice_submission_not_found'));
+    }
+    const rootId = row.revision_of_id || row.id;
+    const { rows } = await pool.query(
+      `SELECT * FROM learner_practice_revision_requests
+        WHERE submission_id = $1
+        ORDER BY created_at DESC`,
+      [rootId],
+    );
+    return res.json({ revisionRequests: rows.map(training.serializeRevisionRequest) });
+  } catch (err) {
+    logger.error('Error listing practice revision requests', { error: err });
+    return next(new AppError('Failed to list revision requests', 500, 'practice_revision_failed'));
+  }
+}
+
+async function withdrawPracticeRevisionRequest(req, res, next) {
+  const requestId = String(req.params.requestId || '');
+  try {
+    const { rows } = await pool.query(
+      `UPDATE learner_practice_revision_requests
+          SET status = 'withdrawn', resolved_at = NOW()
+        WHERE id = $1 AND requested_by = $2 AND status = 'open'
+        RETURNING *`,
+      [requestId, req.user.id],
+    );
+    if (!rows.length) {
+      const { rows: exists } = await pool.query(
+        `SELECT id FROM learner_practice_revision_requests WHERE id = $1 AND requested_by = $2`,
+        [requestId, req.user.id],
+      );
+      if (!exists.length) {
+        return next(new AppError('Revision request not found', 404, 'revision_request_not_found'));
+      }
+      return res.status(409).json({
+        error: 'Only an open revision request can be withdrawn',
+        code: 'revision_request_not_open',
+      });
+    }
+    return res.json({ revisionRequest: training.serializeRevisionRequest(rows[0]) });
+  } catch (err) {
+    logger.error('Error withdrawing practice revision request', { error: err });
+    return next(new AppError('Failed to withdraw the revision request', 500, 'practice_revision_failed'));
+  }
+}
+
+async function submitPracticeRevision(req, res, next) {
+  const submissionId = String(req.params.id || '');
+  const { revision_request_id: revisionRequestId, body, link_url: linkUrl } = req.body || {};
+  const text = typeof body === 'string' ? body.trim() : '';
+  if (text.length < 1 || text.length > 5000) {
+    return validationFailed(res, 'body must be 1-5000 characters');
+  }
+  const link = validLinkUrl(linkUrl);
+  if (link === false) {
+    return validationFailed(res, 'link_url must be an http(s) URL of 500 characters or fewer');
+  }
+  if (!revisionRequestId) {
+    return validationFailed(res, 'revision_request_id is required');
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: subRows } = await client.query(
+      `SELECT * FROM learner_practice_submissions
+        WHERE id = $1 AND user_id = $2
+        FOR UPDATE`,
+      [submissionId, req.user.id],
+    );
+    if (!subRows.length) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Practice submission not found', 404, 'practice_submission_not_found'));
+    }
+    const root = subRows[0];
+    const rootId = root.revision_of_id || root.id;
+    const { rows: reqRows } = await client.query(
+      `SELECT * FROM learner_practice_revision_requests
+        WHERE id = $1 AND submission_id = $2 AND requested_by = $3
+        FOR UPDATE`,
+      [revisionRequestId, rootId, req.user.id],
+    );
+    if (!reqRows.length || reqRows[0].status !== 'open') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'A new version needs an open revision request for this practice work',
+        code: 'revision_request_not_open',
+      });
+    }
+    const { rows: versionRows } = await client.query(
+      `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+         FROM learner_practice_submissions
+        WHERE user_id = $1 AND guide_id = $2`,
+      [req.user.id, root.guide_id],
+    );
+    const nextVersion = Number(versionRows[0].next_version);
+    const { rows } = await client.query(
+      `INSERT INTO learner_practice_submissions
+         (user_id, guide_id, body, link_url, version, revision_of_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [req.user.id, root.guide_id, text, link, nextVersion, rootId],
+    );
+    await client.query(
+      `UPDATE learner_practice_revision_requests
+          SET status = 'superseded', resolved_at = NOW()
+        WHERE id = $1`,
+      [revisionRequestId],
+    );
+    const { rows: guideRows } = await client.query(
+      `SELECT title FROM learn_guides WHERE id = $1`,
+      [root.guide_id],
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({
+      submission: training.serializePracticeSubmission({
+        ...rows[0],
+        guide_title: guideRows[0]?.title || null,
+      }),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logger.error('Error submitting practice revision', { error: err });
+    return next(new AppError('Failed to submit a revised version', 500, 'practice_revision_failed'));
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   createPracticeSubmission,
   listPracticeSubmissions,
   getPracticeSubmission,
+  requestPracticeRevision,
+  listPracticeRevisionRequests,
+  withdrawPracticeRevisionRequest,
+  submitPracticeRevision,
 };

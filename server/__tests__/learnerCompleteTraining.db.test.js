@@ -43,6 +43,7 @@ jest.setTimeout(60000);
 // untouched so the not-started state is pinned too.
 const FAUCET = 'fix-leaky-faucet';
 const DRAIN = 'unclog-drain';
+const TOILET = 'fix-running-toilet';
 
 test('learner complete training DB suite requires explicit synthetic disposable database opt-in', () => {
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
@@ -217,5 +218,93 @@ dbDescribe('complete training against the real database', () => {
     expect(strangerList.body.submissions).toEqual([]);
     const unauth = await request(app).get('/api/learn/learner/practice');
     expect(unauth.status).toBe(401);
+  });
+
+  // ── 808: Revision request ───────────────────────────────────────────
+  test('808: revision request never edits the original; a new version supersedes it in one transaction', async () => {
+    // A fresh first submission for the toilet lesson (the 807 test already
+    // owns the faucet and drain threads, so this one stays independent).
+    const created = await auth(request(app).post('/api/learn/learner/practice'), owner)
+      .send({ guide_id: TOILET, body: 'First attempt: the flapper kept sticking.' });
+    expect(created.status).toBe(201);
+    const submissionId = created.body.submission.id;
+
+    // A request needs a reason; a stranger cannot request on it.
+    const noReason = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revision-requests`), owner,
+    ).send({ reason: '  ' });
+    expect(noReason.status).toBe(400);
+    const strangerReq = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revision-requests`), stranger,
+    ).send({ reason: 'Let me fix this.' });
+    expect(strangerReq.status).toBe(404);
+
+    const requested = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revision-requests`), owner,
+    ).send({ reason: 'I used the wrong end of the snake.' });
+    expect(requested.status).toBe(201);
+    expect(requested.body.revisionRequest.status).toBe('open');
+    const requestId = requested.body.revisionRequest.id;
+
+    // A second open request on the same thread is 409 naming the open one.
+    const second = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revision-requests`), owner,
+    ).send({ reason: 'Another reason.' });
+    expect(second.status).toBe(409);
+    expect(second.body.code).toBe('revision_request_open');
+    expect(second.body.revisionRequestId).toBe(requestId);
+
+    // A new version without the open request id is 409.
+    const noRequest = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revisions`), owner,
+    ).send({ body: 'Revised attempt.' });
+    expect(noRequest.status).toBe(400);
+
+    // The new version supersedes the request; the original is untouched.
+    const revised = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revisions`), owner,
+    ).send({ revision_request_id: requestId, body: 'Second attempt: fed the snake slowly, cleared the trap.' });
+    expect(revised.status).toBe(201);
+    expect(revised.body.submission.version).toBe(2);
+    expect(revised.body.submission.revisionOfId).toBe(submissionId);
+    expect(revised.body.submission.body).toContain('Second attempt');
+
+    const detail = await auth(request(app).get(`/api/learn/learner/practice/${submissionId}`), owner);
+    expect(detail.body.versions).toHaveLength(2);
+    expect(detail.body.versions[0].body).toContain('First attempt');
+    expect(detail.body.versions[1].body).toContain('Second attempt');
+    expect(detail.body.openRevisionRequests).toEqual([]);
+    const requests = await auth(
+      request(app).get(`/api/learn/learner/practice/${submissionId}/revision-requests`), owner,
+    );
+    expect(requests.body.revisionRequests).toHaveLength(1);
+    expect(requests.body.revisionRequests[0].status).toBe('superseded');
+    expect(requests.body.revisionRequests[0].resolvedAt).toBeTruthy();
+
+    // The superseded request cannot carry another version.
+    const reuse = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revisions`), owner,
+    ).send({ revision_request_id: requestId, body: 'Third attempt.' });
+    expect(reuse.status).toBe(409);
+    expect(reuse.body.code).toBe('revision_request_not_open');
+
+    // A fresh request can be withdrawn while open; withdrawing again is 409.
+    const fresh = await auth(
+      request(app).post(`/api/learn/learner/practice/${submissionId}/revision-requests`), owner,
+    ).send({ reason: 'Actually the second version stands.' });
+    expect(fresh.status).toBe(201);
+    const withdrawn = await auth(
+      request(app).post(`/api/learn/learner/practice/revision-requests/${fresh.body.revisionRequest.id}/withdraw`), owner,
+    );
+    expect(withdrawn.status).toBe(200);
+    expect(withdrawn.body.revisionRequest.status).toBe('withdrawn');
+    const withdrawnAgain = await auth(
+      request(app).post(`/api/learn/learner/practice/revision-requests/${fresh.body.revisionRequest.id}/withdraw`), owner,
+    );
+    expect(withdrawnAgain.status).toBe(409);
+    const strangerWithdraw = await auth(
+      request(app).post(`/api/learn/learner/practice/revision-requests/${fresh.body.revisionRequest.id}/withdraw`), stranger,
+    );
+    expect(strangerWithdraw.status).toBe(404);
   });
 });
