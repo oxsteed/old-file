@@ -182,7 +182,7 @@ export default function AffiliateDashboardPage() {
   const [days, setDays]               = useState(30);
   const [showCreateModal, setCreate]  = useState(false);
   const [showPayoutModal, setPayout]  = useState(false);
-  const [createForm, setCreateForm]   = useState({ program_type: 'amazon_affiliate', commission_rate: '' });
+  const [createForm, setCreateForm]   = useState({ program_type: 'custom' });
   const [creating, setCreating]       = useState(false);
   const [requestingPayout, setReqPayout] = useState(false);
   const [partnerRequest, setPartnerRequest] = useState(null);
@@ -1479,7 +1479,6 @@ export default function AffiliateDashboardPage() {
 
   // ── Create program ─────────────────────────────────────────────────────
   const handleCreate = async () => {
-    if (!createForm.commission_rate) return toast.error(t('affiliateDashboard.form.commissionRateRequired'));
     if (!termsAccepted) return toast.error(t('affiliateDashboard.enrollment.termsRequired'));
     setCreating(true);
     try {
@@ -1490,7 +1489,7 @@ export default function AffiliateDashboardPage() {
       });
       toast.success(t('affiliateDashboard.toasts.programCreated'));
       setCreate(false);
-      setCreateForm({ program_type: 'amazon_affiliate', commission_rate: '' });
+      setCreateForm({ program_type: 'custom' });
       setTermsAccepted(false);
       setEligibility(null);
       loadOverview();
@@ -1790,6 +1789,15 @@ export default function AffiliateDashboardPage() {
                   ))}
                 </div>
               </div>
+
+              {/* G15-A2 (D-899): an existing program whose type the
+                  batch can never pay warns instead of looking ready. */}
+              {selectedProgram?.earningsUnavailable && (
+                <div className="bg-yellow-900/40 border border-yellow-700/60 rounded-xl px-4 py-3 mb-4">
+                  <p className="text-xs font-semibold text-yellow-300">{t('affiliateDashboard.earningsUnavailable.title')}</p>
+                  <p className="text-xs text-yellow-200/80 mt-1">{t('affiliateDashboard.earningsUnavailable.body')}</p>
+                </div>
+              )}
 
               {/* ── Partner readiness checklist (Slice 6a, D-816) ─────────── */}
               {selectedProgram?.provisioning && (
@@ -3911,11 +3919,22 @@ export default function AffiliateDashboardPage() {
               onChange={(e) => setCreateForm((f) => ({ ...f, program_type: e.target.value }))}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
             >
-              <option value="amazon_affiliate">{t('affiliateDashboard.create.programTypes.amazonAffiliate')}</option>
-              <option value="oxsteed_referral">{t('affiliateDashboard.create.programTypes.oxsteedReferral')}</option>
-              <option value="marketplace_products">{t('affiliateDashboard.create.programTypes.marketplaceProducts')}</option>
               <option value="custom">{t('affiliateDashboard.create.programTypes.custom')}</option>
+              <option value="home_depot">{t('affiliateDashboard.create.programTypes.homeDepot')}</option>
             </select>
+          </div>
+          {/* G15-A1 (D-898): the rate is set by OxSteed, never by the
+              enrollee. The eligibility read carries the configured rate
+              for the chosen type; nothing here takes a rate input. */}
+          <div className="bg-gray-800/60 rounded-xl px-4 py-3">
+            <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1">{t('affiliateDashboard.create.commissionRateLabel')}</p>
+            {eligibilityLoading ? (
+              <p className="text-xs text-gray-600">{t('affiliateDashboard.loading')}</p>
+            ) : eligibility?.rateConfigured ? (
+              <p className="text-xs text-gray-300">{t('affiliateDashboard.create.configuredRate', { rate: eligibility.commissionRate })}</p>
+            ) : (
+              <p className="text-xs text-yellow-400">{t('affiliateDashboard.create.rateNotConfigured')}</p>
+            )}
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">{t('affiliateDashboard.create.affiliateIdLabel')}</label>
@@ -3923,16 +3942,6 @@ export default function AffiliateDashboardPage() {
               value={createForm.affiliate_id || ''}
               onChange={(e) => setCreateForm((f) => ({ ...f, affiliate_id: e.target.value }))}
               placeholder={t('affiliateDashboard.create.affiliateIdPlaceholder')}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">{t('affiliateDashboard.create.commissionRateLabel')}</label>
-            <input
-              type="number" min="0" max="100" step="0.1"
-              value={createForm.commission_rate}
-              onChange={(e) => setCreateForm((f) => ({ ...f, commission_rate: e.target.value }))}
-              placeholder={t('affiliateDashboard.create.commissionRatePlaceholder')}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
             />
           </div>

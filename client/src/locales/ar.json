@@ -26229,14 +26229,21 @@
         "amazonAffiliate": "برنامج أمازون",
         "oxsteedReferral": "إحالة OxSteed",
         "marketplaceProducts": "منتجات السوق",
-        "custom": "مخصص"
+        "custom": "مخصص",
+        "homeDepot": "هوم ديبوت"
       },
       "affiliateIdLabel": "معرّف التسويق بالعمولة (اختياري)",
       "affiliateIdPlaceholder": "مثال: علامتك في Amazon Associates",
       "commissionRateLabel": "معدل العمولة (%)",
       "commissionRatePlaceholder": "مثال: 5.0",
+"configuredRate": "معدل العمولة: {rate}٪ (حددته OxSteed)",
+"rateNotConfigured": "لم يتم تحديد معدل عمولة لهذا النوع من البرامج بعد. اطلب من مسؤول تحديد واحد قبل التسجيل.",
       "creating": "جارٍ الإنشاء…",
       "submit": "إنشاء البرنامج"
+    },
+    "earningsUnavailable": {
+      "title": "لا يمكن لهذا البرنامج كسب عمولات",
+      "body": "لم يعد هذا النوع من البرامج يُدفع عبر دفعة العمولات. تظل كشوفات حسابك متاحة، ولكن لن يتم إنشاء عمولات جديدة له."
     },
     "enrollment": {
       "termsTitle": "شروط البرنامج",

@@ -26218,14 +26218,21 @@
         "amazonAffiliate": "Afilye Amazon",
         "oxsteedReferral": "Referans OxSteed",
         "marketplaceProducts": "Pwodwi mache a",
-        "custom": "Pèsonalize"
+        "custom": "Pèsonalize",
+        "homeDepot": "Home Depot"
       },
       "affiliateIdLabel": "ID Afilye (opsyonèl)",
       "affiliateIdPlaceholder": "pa egzanp: etikèt Amazon Associates ou",
       "commissionRateLabel": "To komisyon (%)",
       "commissionRatePlaceholder": "pa egzanp: 5.0",
+"configuredRate": "To komisyon: {rate}% (OxSteed te fikse l)",
+"rateNotConfigured": "Pa gen okenn to komisyon ki fikse pou kalite pwogram sa a ankò. Mande yon administratè pou l fikse youn anvan ou enskri.",
       "creating": "K ap kreye…",
       "submit": "Kreye pwogram"
+    },
+    "earningsUnavailable": {
+      "title": "Pwogram sa a pa ka touche komisyon",
+      "body": "Kalite pwogram sa a pa peye atravè pakè komisyon an ankò. Releve ou yo rete disponib, men yo pap kreye nouvo komisyon pou li."
     },
     "enrollment": {
       "termsTitle": "Kondisyon pwogram nan",

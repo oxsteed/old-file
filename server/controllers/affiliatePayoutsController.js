@@ -12,6 +12,7 @@ const { assertCreditRailEnabled } = require('../services/oxsteedCreditService');
 const { affiliatePayableCents } = require('../utils/affiliatePayableCents');
 const {
   PARTNER_PROGRAM_TERMS_VERSION,
+  PAYABLE_PROGRAM_TYPES,
   getCallerFacts,
   attachReadiness,
   evaluateEligibility,
@@ -140,12 +141,30 @@ async function createAffiliateProgram(req, res) {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
 
-    const { program_type, affiliate_id, commission_rate, termsAccepted, termsVersion } = req.body;
+    const { program_type, affiliate_id, termsAccepted, termsVersion } = req.body;
 
     if (!program_type) return sendValidationError(res, { program_type: 'Required' });
-    if (!commission_rate || commission_rate < 0 || commission_rate > 100) {
-      return sendValidationError(res, { commission_rate: 'Must be between 0 and 100' });
+    // G15-A2 + G15-A19 (D-899): only the types the nightly batch can
+    // pay are enrollable. Anything else is refused at enrollment
+    // instead of becoming a dead program that shows Ready and never
+    // earns. The allowlist is the payable set, not the old four-type
+    // UI list.
+    if (!PAYABLE_PROGRAM_TYPES.has(String(program_type))) {
+      return sendError(res, 400, 'Program type is not payable through the commission batch; only custom and home_depot are offered', 'program_type_not_payable');
     }
+    // G15-A1 (D-898): the enrollee never sets their own rate. A
+    // client-supplied commission_rate is ignored entirely — the rate
+    // comes from the admin-configured per-type table, and enrollment
+    // for a type with no configured rate fails closed until an admin
+    // sets one. No rate is ever invented here.
+    const rateRow = await pool.query(
+      'SELECT commission_rate FROM affiliate_program_rate_configs WHERE program_type = $1',
+      [program_type]
+    );
+    if (!rateRow.rows.length || rateRow.rows[0].commission_rate == null) {
+      return sendError(res, 400, 'No commission rate is configured for this program type yet; ask an admin to set one', 'commission_rate_not_configured');
+    }
+    const commission_rate = rateRow.rows[0].commission_rate;
 
     // Slice 6a (D-812/D-815): enrollment requires accepting the current
     // program terms; the receipt is stamped in the same insert.
@@ -206,11 +225,22 @@ async function getEligibility(req, res) {
     const programType =
       typeof req.query?.program_type === 'string' ? req.query.program_type : null;
     const facts = await getCallerFacts(pool, userId);
+    // G15-A1 (D-898): the eligibility read shows the rate the enrollee
+    // would actually get, so the create form never invents one. Null
+    // means no rate is configured and enrollment will refuse.
+    let commissionRate = null;
+    if (programType && PAYABLE_PROGRAM_TYPES.has(programType)) {
+      const { rows: [rateRow] } = await pool.query(
+        'SELECT commission_rate FROM affiliate_program_rate_configs WHERE program_type = $1',
+        [programType]
+      );
+      commissionRate = rateRow ? rateRow.commission_rate : null;
+    }
     res.json({
       success: true,
       data: {
         program_type: programType,
-        ...evaluateEligibility({ programType, facts }),
+        ...evaluateEligibility({ programType, facts, commissionRate }),
       },
     });
   } catch (error) {
@@ -301,6 +331,125 @@ async function setAffiliateId(req, res) {
   } catch (error) {
     logger.error('Error setting affiliate program ID', { error });
     sendError(res, 500, 'Failed to set affiliate ID');
+  }
+}
+
+// ── Commission rates (G15-A1, D-898) ─────────────────────────────────
+// The enrollee never sets their own rate: the rate comes from the
+// admin-configured per-type table. These are the admin legs — list,
+// set per type, and set a single program's stored rate (the override
+// an admin needs for an existing program, including a program flagged
+// commission_rate_missing_at). Every write is audit-logged. The rate
+// validator is the batch's own rule (affiliateCommissionBatch.js):
+// a non-negative percent with at most two decimals, 0 to 100.
+function isValidCommissionRate(value) {
+  const text = String(value ?? '').trim();
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) return false;
+  const numeric = Number(text);
+  return Number.isFinite(numeric) && numeric >= 0 && numeric <= 100;
+}
+
+async function listRateConfigs(req, res) {
+  try {
+    const { rows } = await pool.query(
+      'SELECT program_type, commission_rate, set_by, updated_at FROM affiliate_program_rate_configs ORDER BY program_type ASC'
+    );
+    const configured = new Map(rows.map((r) => [r.program_type, r]));
+    res.json({
+      success: true,
+      data: [...PAYABLE_PROGRAM_TYPES].sort().map((programType) => {
+        const row = configured.get(programType);
+        return {
+          program_type: programType,
+          commission_rate: row ? row.commission_rate : null,
+          set_by: row ? row.set_by : null,
+          updated_at: row ? row.updated_at : null,
+        };
+      }),
+    });
+  } catch (error) {
+    logger.error('Error listing affiliate rate configs', { error });
+    sendError(res, 500, 'Failed to list rate configs');
+  }
+}
+
+async function setRateConfig(req, res) {
+  try {
+    const adminId = req.user?.id;
+    if (!adminId) return sendError(res, 401, 'Unauthorized');
+    const { programType } = req.params;
+    const { commission_rate } = req.body || {};
+    if (!PAYABLE_PROGRAM_TYPES.has(String(programType))) {
+      return sendValidationError(res, { program_type: 'Program type must be custom or home_depot' });
+    }
+    if (!isValidCommissionRate(commission_rate)) {
+      return sendValidationError(res, { commission_rate: 'Rate must be a percent between 0 and 100 with at most two decimals' });
+    }
+    const { rows: [before] } = await pool.query(
+      'SELECT commission_rate FROM affiliate_program_rate_configs WHERE program_type = $1',
+      [programType]
+    );
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO affiliate_program_rate_configs (program_type, commission_rate, set_by, updated_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (program_type) DO UPDATE
+         SET commission_rate = EXCLUDED.commission_rate, set_by = EXCLUDED.set_by, updated_at = NOW()
+       RETURNING *`,
+      [programType, String(commission_rate).trim(), adminId]
+    );
+    await logAdminAction({
+      adminId,
+      action: 'affiliate_commission_rate_set',
+      targetType: 'affiliate_program_rate_config',
+      targetKey: programType,
+      description: `Commission rate for ${programType} set to ${commission_rate}%`,
+      before: { commission_rate: before ? before.commission_rate : null },
+      after: { commission_rate: row.commission_rate },
+      req,
+    });
+    res.json({ success: true, data: row });
+  } catch (error) {
+    logger.error('Error setting affiliate rate config', { error });
+    sendError(res, 500, 'Failed to set rate config');
+  }
+}
+
+async function setProgramRate(req, res) {
+  try {
+    const adminId = req.user?.id;
+    if (!adminId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { commission_rate } = req.body || {};
+    if (!isValidCommissionRate(commission_rate)) {
+      return sendValidationError(res, { commission_rate: 'Rate must be a percent between 0 and 100 with at most two decimals' });
+    }
+    const { rows: [program] } = await pool.query(
+      'SELECT * FROM affiliate_programs WHERE id = $1',
+      [programId]
+    );
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [updated] } = await pool.query(
+      `UPDATE affiliate_programs
+          SET commission_rate = $1, commission_rate_missing_at = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2
+        RETURNING *`,
+      [String(commission_rate).trim(), programId]
+    );
+    await logAdminAction({
+      adminId,
+      action: 'affiliate_program_rate_set',
+      targetType: 'affiliate_program',
+      targetBigint: program.id,
+      description: `Commission rate for program ${program.id} (${program.program_type}) set to ${commission_rate}%`,
+      before: { commission_rate: program.commission_rate },
+      after: { commission_rate: updated.commission_rate },
+      req,
+    });
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    logger.error('Error setting affiliate program rate', { error });
+    sendError(res, 500, 'Failed to set program rate');
   }
 }
 
@@ -3215,6 +3364,9 @@ module.exports = {
   getEligibility,
   acceptTerms,
   setAffiliateId,
+  listRateConfigs,
+  setRateConfig,
+  setProgramRate,
   rejectClosedProgramWrites,
   getOffboardingChecklist,
   closeAffiliateProgram,

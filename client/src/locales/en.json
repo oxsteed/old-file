@@ -26218,14 +26218,21 @@
         "amazonAffiliate": "Amazon Affiliate",
         "oxsteedReferral": "OxSteed Referral",
         "marketplaceProducts": "Marketplace Products",
-        "custom": "Custom"
+        "custom": "Custom",
+        "homeDepot": "Home Depot"
       },
       "affiliateIdLabel": "Affiliate ID (optional)",
       "affiliateIdPlaceholder": "e.g. your Amazon Associates tag",
       "commissionRateLabel": "Commission rate (%)",
       "commissionRatePlaceholder": "e.g. 5.0",
+"configuredRate": "Commission rate: {rate}% (set by OxSteed)",
+"rateNotConfigured": "No commission rate is set for this program type yet. Ask an admin to set one before enrolling.",
       "creating": "Creating…",
       "submit": "Create program"
+    },
+    "earningsUnavailable": {
+      "title": "This program cannot earn commissions",
+      "body": "This program type is no longer paid through the commission batch. Your statements stay available, but no new commissions will be created for it."
     },
     "enrollment": {
       "termsTitle": "Program terms",

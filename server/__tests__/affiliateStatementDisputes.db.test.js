@@ -82,6 +82,12 @@ dbDescribe('statement dispute intake against the real database', () => {
   }
 
   beforeAll(async () => {
+    // G15-A1 (D-898): enrollment needs an admin-configured rate;
+    // seed the payable types' rates before any makeProgram runs.
+    await pool.query(
+      `INSERT INTO affiliate_program_rate_configs (program_type, commission_rate) VALUES ('custom', 5), ('home_depot', 7.5)
+       ON CONFLICT (program_type) DO UPDATE SET commission_rate = EXCLUDED.commission_rate`
+    );
     owner = await makeUser();
     stranger = await makeUser();
     admin = await makeUser('admin');

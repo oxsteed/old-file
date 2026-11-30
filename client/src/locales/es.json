@@ -26218,14 +26218,21 @@
         "amazonAffiliate": "Afiliado de Amazon",
         "oxsteedReferral": "Referencia OxSteed",
         "marketplaceProducts": "Productos del marketplace",
-        "custom": "Personalizado"
+        "custom": "Personalizado",
+        "homeDepot": "Home Depot"
       },
       "affiliateIdLabel": "ID de afiliado (opcional)",
       "affiliateIdPlaceholder": "p. ej. tu etiqueta de Amazon Associates",
       "commissionRateLabel": "Tasa de comisión (%)",
       "commissionRatePlaceholder": "p. ej. 5.0",
+"configuredRate": "Tasa de comisión: {rate} % (fijada por OxSteed)",
+"rateNotConfigured": "Aún no hay una tasa de comisión fijada para este tipo de programa. Pide a un administrador que fije una antes de inscribirte.",
       "creating": "Creando…",
       "submit": "Crear programa"
+    },
+    "earningsUnavailable": {
+      "title": "Este programa no puede generar comisiones",
+      "body": "Este tipo de programa ya no se paga a través del lote de comisiones. Tus estados de cuenta siguen disponibles, pero no se crearán nuevas comisiones para él."
     },
     "enrollment": {
       "termsTitle": "Términos del programa",

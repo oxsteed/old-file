@@ -46,6 +46,15 @@ test('affiliate referral links DB suite requires explicit synthetic disposable d
 dbDescribe('partner referral links against the real database', () => {
   const tag = crypto.randomBytes(8).toString('hex');
 
+  beforeAll(async () => {
+    // G15-A1 (D-898): enrollment needs an admin-configured rate;
+    // seed the payable types' rates before any makeProgram runs.
+    await pool.query(
+      `INSERT INTO affiliate_program_rate_configs (program_type, commission_rate) VALUES ('custom', 5), ('home_depot', 7.5)
+       ON CONFLICT (program_type) DO UPDATE SET commission_rate = EXCLUDED.commission_rate`
+    );
+  });
+
   afterAll(async () => {
     await pool.query(
       `DELETE FROM affiliate_referral_links
@@ -149,7 +158,9 @@ dbDescribe('partner referral links against the real database', () => {
   test('create refuses a duplicate label on the same program but allows it on another', async () => {
     const user = await makeUser();
     const first = await makeProgram(user.id, 'custom');
-    const second = await makeProgram(user.id, 'marketplace_products');
+        // G15-A2 (D-899): marketplace_products is no longer enrollable;
+    // home_depot is the other payable type for the cross-program case.
+    const second = await makeProgram(user.id, 'home_depot');
     await makeLink(user.id, first.id, 'holiday-push');
     const dup = makeRes();
     await createReferralLink(
@@ -268,7 +279,9 @@ dbDescribe('partner referral links against the real database', () => {
     expect(readyRes.body.data.attributes).toBe(true);
     expect(readyRes.body.data.program).toMatchObject({
       programType: 'custom',
-      commissionRate: '7.50',
+      // G15-A1 (D-898): the stored rate is the admin-configured 5% for
+      // custom, not the 7.5% the enrollment body carried.
+      commissionRate: '5.00',
       provisioningStatus: 'ready',
     });
     expect(readyRes.body.data.program.termsReceipt).toMatchObject({ version: PARTNER_PROGRAM_TERMS_VERSION });

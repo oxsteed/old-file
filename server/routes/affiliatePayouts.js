@@ -93,6 +93,34 @@ router.post(
   strictLimiter,
   affiliatePayoutsController.resolveSupplierOrderEscalation
 );
+// Group 15 audit batch (G15-A1, D-898): admin legs for the
+// server-set commission rate. Read-only list keeps the view grant;
+// setting a rate (per type or per program) is a money move, so it
+// needs the manage grant. Registered here, before /:programId, so
+// "rate-configs" is never captured as a program id.
+router.get(
+  '/rate-configs',
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('view_financials'),
+  affiliatePayoutsController.listRateConfigs
+);
+router.put(
+  '/rate-configs/:programType',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.setRateConfig
+);
+router.patch(
+  '/programs/:programId/rate',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.setProgramRate
+);
 router.post('/calculate', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.calculateAndCreatePayout);
 // Review P3-787: processing moves real money, so it is an admin action with
 // the financials grant, rate-limited and audited.
