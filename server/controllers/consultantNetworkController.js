@@ -515,7 +515,7 @@ function sanitizePortfolioInput(body) {
   const description = body.description == null ? null : String(body.description).trim() || null;
   const linkUrl = body.link_url == null ? null : String(body.link_url).trim() || null;
   const imageUrl = body.image_url == null ? null : String(body.image_url).trim() || null;
-  const visibility = body.visibility == null ? 'public' : String(body.visibility).trim();
+  const visibility = body.visibility == null ? 'hidden' : String(body.visibility).trim();
   const sortOrder = body.sort_order == null ? 0 : parseInt(body.sort_order, 10);
   return { title, description, linkUrl, imageUrl, visibility, sortOrder };
 }

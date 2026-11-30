@@ -127,7 +127,7 @@ function PortfolioManager() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ title: '', description: '', link_url: '', image_url: '', visibility: 'public', sort_order: '0' });
+  const [form, setForm] = useState({ title: '', description: '', link_url: '', image_url: '', visibility: 'hidden', sort_order: '0' });
   const [editingId, setEditingId] = useState(null);
 
   async function load() {
@@ -152,14 +152,14 @@ function PortfolioManager() {
       description: item.description || '',
       link_url: item.link_url || '',
       image_url: item.image_url || '',
-      visibility: item.visibility || 'public',
+      visibility: item.visibility || 'hidden',
       sort_order: String(item.sort_order ?? 0),
     });
   }
 
   function resetForm() {
     setEditingId(null);
-    setForm({ title: '', description: '', link_url: '', image_url: '', visibility: 'public', sort_order: '0' });
+    setForm({ title: '', description: '', link_url: '', image_url: '', visibility: 'hidden', sort_order: '0' });
   }
 
   async function save(event) {
