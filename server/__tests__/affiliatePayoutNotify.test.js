@@ -101,7 +101,7 @@ test('a refund-void notifies the affiliate whose commissions were voided', async
     const t = String(sql);
     if (t.includes('FOR UPDATE OF ap')) return { rows: [{ payout_id: 7 }] };
     if (t.includes('UPDATE affiliate_commissions ac')) {
-      return { rows: [{ id: 11, commission_cents: 500, payout_id: 7, affiliate_program_id: 3 }] };
+      return { rows: [{ id: 11, commission_cents: 500, kept_cents: 500, payout_id: 7, affiliate_program_id: 3 }] };
     }
     return { rows: [], rowCount: 1 };
   });

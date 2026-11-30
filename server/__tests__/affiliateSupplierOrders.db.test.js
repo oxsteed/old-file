@@ -566,7 +566,9 @@ dbDescribe('supplier order inbox against the real database', () => {
     );
     expect(notes).toHaveLength(1);
     expect(notes[0].title).toContain(String(durableOrderId));
-    expect(notes[0].action_url).toBe('/admin/orders');
+    // G15-A6 (D-904): the notice points at the affiliate queue page,
+    // the only surface that renders the escalation queue.
+    expect(notes[0].action_url).toBe('/admin/super/affiliate-queues');
     // A second open escalation for the same order is a 409.
     const again = await call(createSupplierOrderEscalation, {
       user: { id: owner.id },
@@ -612,6 +614,18 @@ dbDescribe('supplier order inbox against the real database', () => {
     expect(res.body.data.status).toBe('resolved');
     expect(res.body.data.decided_by).toBe(admin.id);
     expect(res.body.data.decision_note).toBe('Contacted the supplier, order is shipping.');
+    // G15-A7 (D-904): the raiser hears the resolution with a stored,
+    // titled notice (the type proves it sends through the real path).
+    const { rows: [note] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'supplier_order_escalation_resolved'
+        ORDER BY created_at DESC LIMIT 1`,
+      [owner.id]
+    );
+    expect(note).toBeTruthy();
+    expect(note.title).toBeTruthy();
+    expect(note.body).toMatch(/resolved/);
+    expect(String(note.data.escalation_id)).toBe(String(escalationId));
     const { rows: [audit] } = await pool.query(
       `SELECT action, target_bigint FROM admin_audit_log
         WHERE action = 'affiliate_supplier_order_escalation_resolved'

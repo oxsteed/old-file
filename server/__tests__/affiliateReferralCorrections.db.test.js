@@ -404,6 +404,19 @@ dbDescribe('referral correction requests and reversal against the real database'
     expect(decided.body.data.status).toBe('approved');
     expect(decided.body.data.decidedBy).toBe(admin.id);
     expect(decided.body.data.decidedAt).not.toBeNull();
+    // G15-A7 (D-904): the requester hears the decision with a stored,
+    // titled notice (the type proves it sends through the real path).
+    const { rows: [note] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'affiliate_correction_request_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [owner.id]
+    );
+    expect(note).toBeTruthy();
+    expect(note.title).toBeTruthy();
+    expect(note.body).toMatch(/approved/);
+    expect(note.data.decision).toBe('approved');
+    expect(note.data.params.decision).toBe('approved');
     const row = await attributionRow(attributionId);
     expect(row.status).toBe('reversed');
     expect(row.reversal_reason).toContain(`Correction #${requestId}`);

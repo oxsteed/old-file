@@ -216,6 +216,9 @@ const staffNotifications = {
 const staffDecisionNames = {
   approved: { en: 'approved', es: 'aprobada', fr: 'approuvée', ht: 'apwouve', ar: 'تمت الموافقة عليه' },
   denied: { en: 'declined', es: 'rechazada', fr: 'refusée', ht: 'refize', ar: 'تم رفضه' },
+  // G15-A7 (D-904): dispute and escalation decisions resolve rather
+  // than approve, so the outcome word localizes through the same table.
+  resolved: { en: 'resolved', es: 'resuelta', fr: 'résolue', ht: 'rezoud', ar: 'تمت تسويتها' },
 };
 function staffDecisionName(decision, lang = 'en') {
   const entry = staffDecisionNames[String(decision || '').toLowerCase()];

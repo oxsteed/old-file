@@ -1242,6 +1242,40 @@ async function decideCorrectionRequest(req, res) {
       [decided.id]
     );
     res.json({ success: true, data: serializeCorrectionRequest(named) });
+    // G15-A7 (D-904): the requester hears the decision after commit,
+    // through the 6e decide-handler pattern; a notify failure is logged
+    // (and incidented) and never fails the decision.
+    if (decided.requested_by) {
+      try {
+        const result = await sendNotification({
+          userId: decided.requested_by,
+          type: 'affiliate_correction_request_decided',
+          data: {
+            request_id: decided.id,
+            decision,
+            params: { decision: decision === 'approved' ? 'approved' : 'denied' },
+          },
+          action_url: '/affiliate',
+          idempotencyKey: `affiliate-correction-decided:${decided.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify requester of correction decision', { requestId: decided.id, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'affiliate_correction_decision_notice_failed',
+              severity: 'medium',
+              message: `Correction request ${decided.id} decision notice failed`,
+              dedupeKey: `affiliate-correction-decision-notify:${decided.id}`,
+              details: { requestId: decided.id, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Correction decision notice incident failed', { requestId: decided.id, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify requester of correction decision', { requestId: decided.id, error: err.message });
+      }
+    }
   } catch (error) {
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
     if (error?.statusCode === 409) return sendError(res, 409, error.message);
@@ -2127,7 +2161,9 @@ async function createSupplierOrderEscalation(req, res) {
         userId: admin.id,
         type: 'supplier_order_escalated',
         data: { order_id: orderId, escalation_id: escalation.id, reason, params: { orderId } },
-        action_url: '/admin/orders',
+        // G15-A6 (D-904): the affiliate queue page renders the escalation
+        // queue; /admin/orders never had an escalation surface.
+        action_url: '/admin/super/affiliate-queues',
         idempotencyKey: `supplier-order-escalated:${escalation.id}:admin:${admin.id}`,
       })));
     } catch (err) {
@@ -2446,6 +2482,36 @@ async function resolveSupplierOrderEscalation(req, res) {
       return updated;
     }, 'affiliate_supplier_order_escalation_resolve');
     res.json({ success: true, data: serializeEscalation(resolved) });
+    // G15-A7 (D-904): the raiser hears the resolution after commit,
+    // through the 6e decide-handler pattern; a notify failure is logged
+    // (and incidented) and never fails the resolution.
+    if (resolved.raised_by) {
+      try {
+        const result = await sendNotification({
+          userId: resolved.raised_by,
+          type: 'supplier_order_escalation_resolved',
+          data: { escalation_id: resolved.id, order_id: resolved.order_id },
+          action_url: '/affiliate',
+          idempotencyKey: `supplier-escalation-resolved:${resolved.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify raiser of escalation resolution', { escalationId: resolved.id, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_escalation_resolution_notice_failed',
+              severity: 'medium',
+              message: `Supplier escalation ${resolved.id} resolution notice failed`,
+              dedupeKey: `supplier-escalation-resolution-notify:${resolved.id}`,
+              details: { escalationId: resolved.id, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Escalation resolution notice incident failed', { escalationId: resolved.id, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify raiser of escalation resolution', { escalationId: resolved.id, error: err.message });
+      }
+    }
   } catch (error) {
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
     if (error?.statusCode === 409) return sendError(res, 409, error.message);
@@ -2600,6 +2666,41 @@ async function decideStatementDispute(req, res) {
       return updated;
     }, 'affiliate_statement_dispute_decide');
     res.json({ success: true, data: serializeStatementDispute(decided) });
+    // G15-A7 (D-904): the raiser hears the decision after commit,
+    // through the 6e decide-handler pattern; a notify failure is logged
+    // (and incidented) and never fails the decision.
+    if (decided.raised_by) {
+      try {
+        const result = await sendNotification({
+          userId: decided.raised_by,
+          type: 'affiliate_statement_dispute_decided',
+          data: {
+            dispute_id: decided.id,
+            payout_id: decided.payout_id,
+            decision,
+            params: { decision: decision === 'resolved' ? 'resolved' : 'denied' },
+          },
+          action_url: '/affiliate',
+          idempotencyKey: `affiliate-dispute-decided:${decided.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify raiser of dispute decision', { disputeId: decided.id, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'affiliate_dispute_decision_notice_failed',
+              severity: 'medium',
+              message: `Statement dispute ${decided.id} decision notice failed`,
+              dedupeKey: `affiliate-dispute-decision-notify:${decided.id}`,
+              details: { disputeId: decided.id, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Dispute decision notice incident failed', { disputeId: decided.id, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify raiser of dispute decision', { disputeId: decided.id, error: err.message });
+      }
+    }
   } catch (error) {
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
     if (error?.statusCode === 409) return sendError(res, 409, error.message);

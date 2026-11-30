@@ -176,6 +176,20 @@ dbDescribe('statement dispute intake against the real database', () => {
     expect(decRes.body.data.decision_note).toBe('Recounted, total stands');
     expect(decRes.body.data.decided_by).toBe(admin.id);
 
+    // G15-A7 (D-904): the raiser hears the decision with a stored,
+    // titled notice (the type proves it sends through the real path).
+    const { rows: [note] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'affiliate_statement_dispute_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [owner.id]
+    );
+    expect(note).toBeTruthy();
+    expect(note.title).toBeTruthy();
+    expect(note.body).toMatch(/resolved/);
+    expect(note.data.decision).toBe('resolved');
+    expect(note.data.params.decision).toBe('resolved');
+
     const { rows: [audit] } = await pool.query(
       `SELECT action, target_bigint FROM admin_audit_log
         WHERE action = 'affiliate_statement_dispute_decided' AND target_bigint = $1`,
@@ -209,6 +223,18 @@ dbDescribe('statement dispute intake against the real database', () => {
     );
     expect(dec2.statusCode).toBe(200);
     expect(dec2.body.data.status).toBe('declined');
+
+    // The decline notifies too, with the denied word localized.
+    const { rows: [declinedNote] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'affiliate_statement_dispute_decided'
+        ORDER BY created_at DESC LIMIT 1`,
+      [owner.id]
+    );
+    expect(declinedNote).toBeTruthy();
+    expect(declinedNote.body).toMatch(/declined/);
+    expect(declinedNote.data.decision).toBe('declined');
+    expect(declinedNote.data.params.decision).toBe('denied');
 
     const openOnly = makeRes();
     await listStatementDisputes(

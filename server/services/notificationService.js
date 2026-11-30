@@ -497,6 +497,10 @@ exports.sendNotification = async ({
       // Slice 6e (D-837): the operations admins learn a supplier
       // escalated a stuck order.
       'supplier_order_escalated',
+      // G15-A7 (D-904): the requester learns an admin decided their
+      // correction request, statement dispute, or escalation.
+      'affiliate_correction_request_decided', 'affiliate_statement_dispute_decided',
+      'supplier_order_escalation_resolved',
       // Slice 6h (790, D-870): a resolved return emails the buyer the
       // same way as the order decision notices — one event, outcome
       // named in the body, link to the order.

@@ -37969,6 +37969,7 @@
     "currencyQuotes": "Currency quotes",
     "payments": "Payments",
     "affiliatePayouts": "Affiliate Payouts",
+    "affiliateQueues": "Affiliate Queues",
     "paymentDisputes": "Payment Disputes",
     "chargebacks": "Chargebacks",
     "adminSubscriptions": "Subscriptions",
@@ -44304,6 +44305,48 @@
       "completed": "Completed",
       "failed": "Failed",
       "reversed": "Reversed"
+    }
+  },
+  "affiliateQueues": {
+    "title": "Affiliate queues",
+    "subtitle": "Correction requests, statement disputes, and supplier escalations in one place. Decisions notify the requester.",
+    "empty": "Nothing here.",
+    "loadFailed": "Could not load the queue.",
+    "actionFailed": "The action failed.",
+    "decidedNotice": "Decision recorded and the requester notified.",
+    "resolvedNotice": "Resolved and the raiser notified.",
+    "notePlaceholder": "Decision note (optional, max 500 characters)",
+    "approve": "Approve",
+    "decline": "Decline",
+    "resolve": "Resolve",
+    "confirmTitle": "Confirm decision",
+    "confirmBody": "Record this decision?",
+    "tab": {
+      "corrections": "Corrections",
+      "disputes": "Disputes",
+      "escalations": "Escalations"
+    },
+    "filter": {
+      "all": "All"
+    },
+    "status": {
+      "pending": "Pending",
+      "open": "Open",
+      "approved": "Approved",
+      "declined": "Declined",
+      "resolved": "Resolved"
+    },
+    "field": {
+      "referred": "Referred",
+      "action": "Action",
+      "reason": "Reason",
+      "payout": "Payout",
+      "order": "Order",
+      "raisedBy": "Raised by"
+    },
+    "action": {
+      "reverse": "Reverse",
+      "reassign": "Reassign"
     }
   },
   "adminMoneyDisputes": {

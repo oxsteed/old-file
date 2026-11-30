@@ -164,11 +164,65 @@ const T = {
       ar: 'صعّد المورّد الطلب رقم {orderId}',
     },
     body: {
-      en: 'A supplier escalated an order that is stuck. Open the admin orders queue to review it.',
-      fr: 'Un fournisseur a transmis une commande bloquée. Ouvrez la file des commandes admin pour l’examiner.',
-      es: 'Un proveedor escaló un pedido atascado. Abre la cola de pedidos de administración para revisarlo.',
-      ht: 'Yon founisè voye yon kòmand ki bloke bay sipò. Louvri fil kòmand admin yo pou w revize l.',
-      ar: 'صعّد مورّد طلباً متعثراً. افتح قائمة طلبات المسؤول لمراجعته.',
+      en: 'A supplier escalated an order that is stuck. Open the affiliate queues to review it.',
+      fr: 'Un fournisseur a transmis une commande bloquée. Ouvrez les files affiliées pour l’examiner.',
+      es: 'Un proveedor escaló un pedido atascado. Abre las colas de afiliados para revisarlo.',
+      ht: 'Yon founisè voye yon kòmand ki bloke bay sipò. Louvri fil afilye yo pou w revize l.',
+      ar: 'صعّد مورّد طلباً متعثراً. افتح قوائم الشركاء لمراجعته.',
+    },
+  },
+  // G15-A7 (D-904): an admin decision on a correction request, a
+  // statement dispute, or a supplier escalation notifies the requester.
+  // The decision names its outcome through the S-19 shape
+  // (data.params.decision, approved/denied/resolved so the word
+  // localizes through staffDecisionName). The escalation has a single
+  // outcome, so its body is fixed text.
+  affiliate_correction_request_decided: {
+    title: {
+      en: 'Correction request decided',
+      fr: 'Demande de correction décidée',
+      es: 'Solicitud de corrección decidida',
+      ht: 'Demann koreksyon deside',
+      ar: 'تم البت في طلب التصحيح',
+    },
+    body: {
+      en: 'Your correction request was {{decision}}. Open your affiliate dashboard to see the decision.',
+      fr: 'Votre demande de correction a été {{decision}}. Ouvrez votre tableau de bord affilié pour voir la décision.',
+      es: 'Tu solicitud de corrección fue {{decision}}. Abre tu panel de afiliados para ver la decisión.',
+      ht: 'Demann koreksyon ou a te {{decision}}. Louvri tablodbò afilye ou pou wè desizyon an.',
+      ar: 'طلب التصحيح الخاص بك {{decision}}. افتح لوحة تحكم الشركاء لعرض القرار.',
+    },
+  },
+  affiliate_statement_dispute_decided: {
+    title: {
+      en: 'Statement dispute decided',
+      fr: 'Litige de relevé décidé',
+      es: 'Disputa de estado de cuenta decidida',
+      ht: 'Diskisyon releve deside',
+      ar: 'تم البت في نزاع كشف الحساب',
+    },
+    body: {
+      en: 'Your statement dispute was {{decision}}. Open your affiliate dashboard to see the decision.',
+      fr: 'Votre litige de relevé a été {{decision}}. Ouvrez votre tableau de bord affilié pour voir la décision.',
+      es: 'Tu disputa de estado de cuenta fue {{decision}}. Abre tu panel de afiliados para ver la decisión.',
+      ht: 'Diskisyon releve ou a te {{decision}}. Louvri tablodbò afilye ou pou wè desizyon an.',
+      ar: 'نزاع كشف الحساب الخاص بك {{decision}}. افتح لوحة تحكم الشركاء لعرض القرار.',
+    },
+  },
+  supplier_order_escalation_resolved: {
+    title: {
+      en: 'Escalation resolved',
+      fr: 'Escalade résolue',
+      es: 'Escalación resuelta',
+      ht: 'Eskalasyon rezoud',
+      ar: 'تمت تسوية التصعيد',
+    },
+    body: {
+      en: 'Your escalated order was reviewed and resolved. Open your affiliate dashboard to see the outcome.',
+      fr: 'Votre commande transmise a été examinée et résolue. Ouvrez votre tableau de bord affilié pour voir le résultat.',
+      es: 'Tu pedido escalado fue revisado y resuelto. Abre tu panel de afiliados para ver el resultado.',
+      ht: 'Kòmand ou te voye bay sipò a te revize epi rezoud. Louvri tablodbò afilye ou pou wè rezilta a.',
+      ar: 'تمت مراجعة طلبك المصعّد وتسويته. افتح لوحة تحكم الشركاء لعرض النتيجة.',
     },
   },
   media_follow: {
@@ -3776,6 +3830,28 @@ const EMAIL_TEMPLATES = {
       es: 'Ver programa',
       ht: 'Gade pwogram nan',
       ar: 'عرض البرنامج',
+    },
+    // G15-A7 (D-904): the queue-decision emails link to the affiliate dashboard.
+    affiliate_correction_request_decided: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
+    },
+    affiliate_statement_dispute_decided: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
+    },
+    supplier_order_escalation_resolved: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
     },
     audit_request_received: {
       en: 'View Audit Queue',

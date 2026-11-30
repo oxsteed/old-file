@@ -37969,6 +37969,7 @@
     "currencyQuotes": "Cotizaciones de moneda",
     "payments": "Pagos",
     "affiliatePayouts": "Pagos de afiliados",
+    "affiliateQueues": "Colas de afiliados",
     "paymentDisputes": "Disputas de pago",
     "chargebacks": "Contracargos",
     "adminSubscriptions": "Suscripciones",
@@ -44304,6 +44305,48 @@
       "completed": "Completado",
       "failed": "Fallido",
       "reversed": "Revertido"
+    }
+  },
+  "affiliateQueues": {
+    "title": "Colas de afiliados",
+    "subtitle": "Solicitudes de corrección, disputas de estados de cuenta y escalaciones de proveedores en un solo lugar. Las decisiones notifican al solicitante.",
+    "empty": "Nada aquí.",
+    "loadFailed": "No se pudo cargar la cola.",
+    "actionFailed": "La acción falló.",
+    "decidedNotice": "Decisión registrada y solicitante notificado.",
+    "resolvedNotice": "Resuelto y notificado a quien lo planteó.",
+    "notePlaceholder": "Nota de decisión (opcional, máx. 500 caracteres)",
+    "approve": "Aprobar",
+    "decline": "Rechazar",
+    "resolve": "Resolver",
+    "confirmTitle": "Confirmar decisión",
+    "confirmBody": "¿Registrar esta decisión?",
+    "tab": {
+      "corrections": "Correcciones",
+      "disputes": "Disputas",
+      "escalations": "Escalaciones"
+    },
+    "filter": {
+      "all": "Todas"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "open": "Abierta",
+      "approved": "Aprobada",
+      "declined": "Rechazada",
+      "resolved": "Resuelta"
+    },
+    "field": {
+      "referred": "Referido",
+      "action": "Acción",
+      "reason": "Motivo",
+      "payout": "Pago",
+      "order": "Pedido",
+      "raisedBy": "Planteado por"
+    },
+    "action": {
+      "reverse": "Revertir",
+      "reassign": "Reasignar"
     }
   },
   "adminMoneyDisputes": {

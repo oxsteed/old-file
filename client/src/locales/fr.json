@@ -37969,6 +37969,7 @@
     "currencyQuotes": "Cours de change",
     "payments": "Paiements",
     "affiliatePayouts": "Paiements des affiliés",
+    "affiliateQueues": "Files des affiliés",
     "paymentDisputes": "Litiges de paiement",
     "chargebacks": "Rétrofacturations",
     "adminSubscriptions": "Abonnements",
@@ -44304,6 +44305,48 @@
       "completed": "Terminé",
       "failed": "Échoué",
       "reversed": "Inversé"
+    }
+  },
+  "affiliateQueues": {
+    "title": "Files des affiliés",
+    "subtitle": "Demandes de correction, litiges de relevés et escalades fournisseurs au même endroit. Les décisions notifient le demandeur.",
+    "empty": "Rien ici.",
+    "loadFailed": "Impossible de charger la file.",
+    "actionFailed": "L’action a échoué.",
+    "decidedNotice": "Décision enregistrée et demandeur notifié.",
+    "resolvedNotice": "Résolu et auteur notifié.",
+    "notePlaceholder": "Note de décision (facultative, 500 caractères max)",
+    "approve": "Approuver",
+    "decline": "Refuser",
+    "resolve": "Résoudre",
+    "confirmTitle": "Confirmer la décision",
+    "confirmBody": "Enregistrer cette décision ?",
+    "tab": {
+      "corrections": "Corrections",
+      "disputes": "Litiges",
+      "escalations": "Escalades"
+    },
+    "filter": {
+      "all": "Toutes"
+    },
+    "status": {
+      "pending": "En attente",
+      "open": "Ouverte",
+      "approved": "Approuvée",
+      "declined": "Refusée",
+      "resolved": "Résolue"
+    },
+    "field": {
+      "referred": "Parrainé",
+      "action": "Action",
+      "reason": "Motif",
+      "payout": "Paiement",
+      "order": "Commande",
+      "raisedBy": "Signalé par"
+    },
+    "action": {
+      "reverse": "Annuler",
+      "reassign": "Réassigner"
     }
   },
   "adminMoneyDisputes": {
