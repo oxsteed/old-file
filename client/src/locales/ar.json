@@ -28513,6 +28513,41 @@
     }
   },
   "learn": {
+    "startLearning": {
+        "title": "ابدأ التعلّم",
+        "subtitle": "اختر هدفًا، واتبع مسارك، وسجّل ما تعرفه بالفعل.",
+        "loadError": "تعذّر تحميل حالة التعلّم الخاصة بك.",
+        "goalError": "تعذّر حفظ هدفك.",
+        "baselineError": "تعذّر حفظ مستواك الحالي.",
+        "completeError": "تعذّر وضع علامة مكتمل على الدرس.",
+        "onlyEnglish": "الدروس متوفرة باللغة الإنجليزية فقط في الوقت الحالي.",
+        "languageLabel": "لغة الدروس",
+        "goalLabel": "هدف التعلّم",
+        "goalKindCategory": "حرفة",
+        "goalKindProgram": "برنامج",
+        "goalPlaceholder": "اختر…",
+        "setGoal": "تعيين الهدف",
+        "currentGoal": "الهدف الحالي: {{title}}",
+        "archiveGoal": "أرشفة",
+        "loading": "جارٍ تحميل مسار التعلّم الخاص بك…",
+        "progress": "{{completed}} مكتملة · {{known}} معروفة مسبقًا · {{total}} دروس",
+        "emptyPath": "لا توجد دروس في هذا الهدف بعد.",
+        "state": {
+            "ready": "جاهز",
+            "known": "معروف مسبقًا",
+            "locked": "مقفل",
+            "completed": "مكتمل"
+        },
+        "requires": "يتطلب: {{names}}",
+        "markComplete": "وضع علامة مكتمل",
+        "prerequisitesUnmet": "أكمل أولًا: {{names}}",
+        "baselineTitle": "ما تعرفه بالفعل",
+        "baselineSubtitle": "حدّد المهارات التي تتقنها بالفعل. الدروس التي تعلّم هذه المهارات فقط تُعرض كمعروفة مسبقًا.",
+        "baselineSearch": "ابحث في المهارات…",
+        "know": "أعرف هذا",
+        "learning": "أتعلّم",
+        "clear": "مسح"
+    },
     "page": {
       "videoTitle": "فيديو: {{title}}",
       "kitHeading": "ما ستحتاج إليه",

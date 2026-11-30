@@ -28502,6 +28502,41 @@
     }
   },
   "learn": {
+    "startLearning": {
+        "title": "Empezar a aprender",
+        "subtitle": "Elige un objetivo, sigue tu ruta y registra lo que ya sabes.",
+        "loadError": "No se pudo cargar tu estado de aprendizaje.",
+        "goalError": "No se pudo guardar tu objetivo.",
+        "baselineError": "No se pudo guardar tu nivel inicial.",
+        "completeError": "No se pudo marcar la lección como completada.",
+        "onlyEnglish": "Las lecciones solo están disponibles en inglés por ahora.",
+        "languageLabel": "Idioma de las lecciones",
+        "goalLabel": "Objetivo de aprendizaje",
+        "goalKindCategory": "Oficio",
+        "goalKindProgram": "Programa",
+        "goalPlaceholder": "Elegir…",
+        "setGoal": "Fijar objetivo",
+        "currentGoal": "Objetivo actual: {{title}}",
+        "archiveGoal": "Archivar",
+        "loading": "Cargando tu ruta de aprendizaje…",
+        "progress": "{{completed}} hechas · {{known}} ya conocidas · {{total}} lecciones",
+        "emptyPath": "Aún no hay lecciones en este objetivo.",
+        "state": {
+            "ready": "Lista",
+            "known": "Ya la sabes",
+            "locked": "Bloqueada",
+            "completed": "Hecha"
+        },
+        "requires": "Requiere: {{names}}",
+        "markComplete": "Marcar completada",
+        "prerequisitesUnmet": "Completa primero: {{names}}",
+        "baselineTitle": "Lo que ya sabes",
+        "baselineSubtitle": "Marca las habilidades que ya dominas. Las lecciones que solo enseñan esas habilidades se marcan como ya conocidas.",
+        "baselineSearch": "Buscar habilidades…",
+        "know": "Ya la sé",
+        "learning": "Aprendiendo",
+        "clear": "Quitar"
+    },
     "page": {
       "videoTitle": "Video: {{title}}",
       "kitHeading": "Lo que necesitarás",

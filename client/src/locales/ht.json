@@ -28502,6 +28502,41 @@
     }
   },
   "learn": {
+    "startLearning": {
+        "title": "Kòmanse aprann",
+        "subtitle": "Chwazi yon objektif, swiv chemen ou, epi note sa ou deja konnen.",
+        "loadError": "Nou pa t kapab chaje eta aprantisaj ou.",
+        "goalError": "Nou pa t kapab anrejistre objektif ou.",
+        "baselineError": "Nou pa t kapab anrejistre nivo ou.",
+        "completeError": "Nou pa t kapab make leson an fini.",
+        "onlyEnglish": "Leson yo disponib an anglè sèlman pou kounye a.",
+        "languageLabel": "Lang leson yo",
+        "goalLabel": "Objektif aprantisaj",
+        "goalKindCategory": "Metye",
+        "goalKindProgram": "Pwogram",
+        "goalPlaceholder": "Chwazi…",
+        "setGoal": "Mete objektif",
+        "currentGoal": "Objektif aktyèl: {{title}}",
+        "archiveGoal": "Achive",
+        "loading": "N ap chaje chemen aprantisaj ou…",
+        "progress": "{{completed}} fini · {{known}} ou deja konnen · {{total}} leson",
+        "emptyPath": "Pa gen leson nan objektif sa a pou kounye a.",
+        "state": {
+            "ready": "Pare",
+            "known": "Ou deja konnen",
+            "locked": "Bloke",
+            "completed": "Fini"
+        },
+        "requires": "Li mande: {{names}}",
+        "markComplete": "Make fini",
+        "prerequisitesUnmet": "Fini sa yo anvan: {{names}}",
+        "baselineTitle": "Sa ou deja konnen",
+        "baselineSubtitle": "Make konpetans ou deja metrize yo. Leson ki anseye sèlman konpetans sa yo make kòm deja konnen.",
+        "baselineSearch": "Chèche konpetans…",
+        "know": "Mwen konnen sa",
+        "learning": "N ap aprann",
+        "clear": "Efase"
+    },
     "page": {
       "videoTitle": "Videyo: {{title}}",
       "kitHeading": "Sa w ap bezwen",
