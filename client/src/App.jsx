@@ -201,6 +201,7 @@ const VerifyEmailPage = lazyWithRetry(() => import('./pages/VerifyEmailPage'));
 const PublicInvoiceView = lazyWithRetry(() => import('./pages/PublicInvoiceView'));
 const PublicBookingStatusPage = lazyWithRetry(() => import('./pages/PublicBookingStatusPage'));
 const PublicPortfolioPage = lazyWithRetry(() => import('./pages/PublicPortfolioPage'));
+const PublicApplicationResultPage = lazyWithRetry(() => import('./pages/PublicApplicationResultPage'));
 const ToolRentalsBrowse = lazyWithRetry(() => import('./pages/ToolRentalsBrowse'));
 const DiscoverPage = lazyWithRetry(() => import('./pages/DiscoverPage'));
 const MyBookingsPage = lazyWithRetry(() => import('./pages/MyBookingsPage'));
@@ -666,6 +667,8 @@ export default function App() {
                     <Route path="/bookings/status/:token"   element={<Guarded><PublicBookingStatusPage /></Guarded>} />
                     {/* Slice 8e (D-974): public expiring portfolio link, token-gated, no sign-in. */}
                     <Route path="/learn/portfolio/:token"   element={<Guarded><PublicPortfolioPage /></Guarded>} />
+                    {/* Slice 8h (D-988): public application result link, token-gated, no sign-in. */}
+                    <Route path="/learn/application-result/:token" element={<Guarded><PublicApplicationResultPage /></Guarded>} />
 
                     {/* ── Product Marketplace ──────────────────────────────── */}
                     <Route path="/products"                element={<Guarded><ProductMarketplacePage /></Guarded>} />

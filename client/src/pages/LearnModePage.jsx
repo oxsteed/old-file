@@ -5023,6 +5023,225 @@ export default function LearnModePage() {
     }
   }, [loadGrowth, t]);
 
+  // ── 8h: Transition to work (836-840) ───────────────────────────────
+  const [handoffs, setHandoffs] = useState([]);
+  const [assignments, setAssignments] = useState({});
+  const [transitionLoading, setTransitionLoading] = useState(false);
+  const [transitionError, setTransitionError] = useState('');
+  const [handoffOpening, setHandoffOpening] = useState('');
+  const [handoffAuthorized, setHandoffAuthorized] = useState(true);
+  const [handoffSponsorship, setHandoffSponsorship] = useState(false);
+  const [handoffCover, setHandoffCover] = useState('');
+  const [handoffAttachPortfolio, setHandoffAttachPortfolio] = useState(false);
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [transitionEvidenceOpening, setTransitionEvidenceOpening] = useState('');
+  const [transitionEvidence, setTransitionEvidence] = useState(null);
+  const [transitionEvidenceBusy, setTransitionEvidenceBusy] = useState(false);
+  const [retransferBusy, setRetransferBusy] = useState(null);
+  const [resultLinkBusy, setResultLinkBusy] = useState(null);
+  const [copiedResultLink, setCopiedResultLink] = useState('');
+  const [assignmentBusy, setAssignmentBusy] = useState(null);
+  const [assignmentItemLabel, setAssignmentItemLabel] = useState('');
+  const [assignmentItemBusy, setAssignmentItemBusy] = useState(false);
+  const [assignmentItemBusyId, setAssignmentItemBusyId] = useState(null);
+  const [checkinMentor, setCheckinMentor] = useState('');
+  const [checkinNote, setCheckinNote] = useState('');
+  const [checkinBusy, setCheckinBusy] = useState(false);
+
+  const loadTransition = useCallback(async () => {
+    if (!user) return;
+    setTransitionLoading(true);
+    try {
+      const res = await api.get('/learn/learner/applications');
+      setHandoffs(res.data?.handoffs || []);
+      setTransitionError('');
+    } catch {
+      setTransitionError(t('learn.transitionToWork.loadError'));
+    } finally {
+      setTransitionLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadTransition(); }, [loadTransition]);
+
+  const handleHandoffCreate = useCallback(async () => {
+    if (!handoffOpening) return;
+    setHandoffBusy(true);
+    setTransitionError('');
+    try {
+      const body = {
+        opening_id: Number(handoffOpening),
+        authorized_to_work: handoffAuthorized,
+        needs_sponsorship: handoffSponsorship,
+      };
+      if (handoffCover.trim()) body.cover_letter = handoffCover.trim();
+      if (handoffAttachPortfolio && record?.portfolio?.id) body.portfolio_id = record.portfolio.id;
+      await api.post('/learn/learner/applications', body);
+      setHandoffOpening('');
+      setHandoffCover('');
+      setHandoffAttachPortfolio(false);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setHandoffBusy(false);
+    }
+  }, [handoffOpening, handoffAuthorized, handoffSponsorship, handoffCover, handoffAttachPortfolio, record, loadTransition, t]);
+
+  const handleTransitionEvidenceLoad = useCallback(async (openingId) => {
+    if (!openingId) {
+      setTransitionEvidenceOpening('');
+      setTransitionEvidence(null);
+      return;
+    }
+    setTransitionEvidenceOpening(openingId);
+    setTransitionEvidenceBusy(true);
+    try {
+      const res = await api.get(`/learn/learner/opportunities/${openingId}/evidence-checklist`);
+      setTransitionEvidence(res.data?.checklist || null);
+    } catch {
+      setTransitionError(t('learn.transitionToWork.loadError'));
+    } finally {
+      setTransitionEvidenceBusy(false);
+    }
+  }, [t]);
+
+  const handleRetransfer = useCallback(async (handoffId) => {
+    setRetransferBusy(handoffId);
+    try {
+      await api.post(`/learn/learner/applications/${handoffId}/retransfer`);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setRetransferBusy(null);
+    }
+  }, [loadTransition, t]);
+
+  const handleResultLinkCreate = useCallback(async (applicationId) => {
+    setResultLinkBusy(applicationId);
+    try {
+      const res = await api.post(`/learn/learner/applications/${applicationId}/result-link`);
+      const token = res.data?.link?.token;
+      if (token) {
+        const url = `${window.location.origin}/learn/application-result/${token}`;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        setCopiedResultLink(url);
+      }
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setResultLinkBusy(null);
+    }
+  }, [loadTransition, t]);
+
+  const loadAssignment = useCallback(async (applicationId) => {
+    try {
+      const res = await api.get(`/learn/learner/applications/${applicationId}/first-assignment`);
+      const assignment = res.data?.assignment || null;
+      setAssignments((prev) => ({ ...prev, [applicationId]: assignment }));
+      return assignment;
+    } catch {
+      setAssignments((prev) => ({ ...prev, [applicationId]: null }));
+      return null;
+    }
+  }, []);
+
+  const handleAssignmentOpen = useCallback(async (applicationId) => {
+    setAssignmentBusy(applicationId);
+    try {
+      await api.post(`/learn/learner/applications/${applicationId}/first-assignment`);
+      await loadAssignment(applicationId);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentBusy(null);
+    }
+  }, [loadAssignment, loadTransition, t]);
+
+  const handleAssignmentItemToggle = useCallback(async (assignmentId, itemId, done, applicationId) => {
+    setAssignmentItemBusyId(itemId);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/items/${itemId}/${done ? 'done' : 'undone'}`);
+      await loadAssignment(applicationId);
+    } catch {
+      setTransitionError(t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentItemBusyId(null);
+    }
+  }, [loadAssignment, t]);
+
+  const handleAssignmentItemAdd = useCallback(async (assignmentId, applicationId) => {
+    if (!assignmentItemLabel.trim()) return;
+    setAssignmentItemBusy(true);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/items`, { label: assignmentItemLabel.trim() });
+      setAssignmentItemLabel('');
+      await loadAssignment(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentItemBusy(false);
+    }
+  }, [assignmentItemLabel, loadAssignment, t]);
+
+  const handleAssignmentItemDelete = useCallback(async (assignmentId, itemId, applicationId) => {
+    setAssignmentItemBusyId(itemId);
+    try {
+      await api.delete(`/learn/learner/first-assignments/${assignmentId}/items/${itemId}`);
+      await loadAssignment(applicationId);
+    } catch {
+      setTransitionError(t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentItemBusyId(null);
+    }
+  }, [loadAssignment, t]);
+
+  const handleCheckinRequest = useCallback(async (assignmentId, applicationId) => {
+    if (!checkinMentor) return;
+    setCheckinBusy(true);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/mentor-checkin`, {
+        mentor_id: checkinMentor,
+        note: checkinNote.trim() || undefined,
+      });
+      setCheckinMentor('');
+      setCheckinNote('');
+      await loadAssignment(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setCheckinBusy(false);
+    }
+  }, [checkinMentor, checkinNote, loadAssignment, t]);
+
+  const handleCheckinComplete = useCallback(async (assignmentId, applicationId) => {
+    setCheckinBusy(true);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/mentor-checkin/complete`);
+      await loadAssignment(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setCheckinBusy(false);
+    }
+  }, [loadAssignment, t]);
+
+  const handleAssignmentComplete = useCallback(async (assignmentId, applicationId) => {
+    setAssignmentBusy(assignmentId);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/complete`);
+      await loadAssignment(applicationId);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentBusy(null);
+    }
+  }, [loadAssignment, loadTransition, t]);
+
   const loadRecordExperience = useCallback(async () => {
     if (!user) return;
     setRecordLoading(true);
@@ -8320,6 +8539,300 @@ export default function LearnModePage() {
                 </button>
               </>
             )}
+          </div>
+        </section>
+        )}
+
+        {/* ── 8h: Transition to work (836-840) ───────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.transitionToWork.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.transitionToWork.title')}</p>
+          <p className="lrn-program-intro">{t('learn.transitionToWork.subtitle')}</p>
+          {transitionLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {transitionError && <p className="lrn-program-error">{transitionError}</p>}
+
+          {/* 836: Application handoff */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.handoffTitle')}</p>
+            <label htmlFor="lrn-handoff-opening">{t('learn.transitionToWork.handoffOpeningLabel')}</label>
+            <select
+              id="lrn-handoff-opening"
+              className="lrn-learn-search"
+              value={handoffOpening}
+              onChange={(e) => setHandoffOpening(e.target.value)}
+            >
+              <option value="">{t('learn.transitionToWork.handoffOpeningPlaceholder')}</option>
+              {(opps?.openings || []).map((o) => (
+                <option key={o.opening.id} value={o.opening.id}>
+                  {o.opening.title} — {o.opening.employerName || ''}
+                </option>
+              ))}
+            </select>
+            <label className="lrn-opp-check">
+              <input
+                type="checkbox"
+                checked={handoffAuthorized}
+                onChange={(e) => setHandoffAuthorized(e.target.checked)} data-track="ui.97d473d449.137"
+              />
+              {t('learn.transitionToWork.authorizedLabel')}
+            </label>
+            <label className="lrn-opp-check">
+              <input
+                type="checkbox"
+                checked={handoffSponsorship}
+                onChange={(e) => setHandoffSponsorship(e.target.checked)} data-track="ui.97d473d449.138"
+              />
+              {t('learn.transitionToWork.sponsorshipLabel')}
+            </label>
+            <label htmlFor="lrn-handoff-cover">{t('learn.transitionToWork.coverLabel')}</label>
+            <textarea
+              id="lrn-handoff-cover"
+              className="lrn-learn-search"
+              value={handoffCover}
+              maxLength={5000}
+              onChange={(e) => setHandoffCover(e.target.value)}
+              placeholder={t('learn.transitionToWork.coverPlaceholder')}
+            />
+            {record?.portfolio?.status === 'published' && (
+              <label className="lrn-opp-check">
+                <input
+                  type="checkbox"
+                  checked={handoffAttachPortfolio}
+                  onChange={(e) => setHandoffAttachPortfolio(e.target.checked)} data-track="ui.97d473d449.139"
+                />
+                {t('learn.transitionToWork.attachPortfolioLabel')}
+              </label>
+            )}
+            <button
+              type="button"
+              className="lrn-learn-cta"
+              disabled={!handoffOpening || handoffBusy}
+              onClick={handleHandoffCreate} data-track="ui.97d473d449.127"
+            >
+              {t('learn.transitionToWork.handoffSubmit')}
+            </button>
+            {handoffs.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.transitionToWork.noHandoffs')}</p>
+            )}
+            {handoffs.map((h) => (
+              <div key={h.id} className="lrn-learn-item">
+                <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
+                <div className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.stageLabel', { stage: h.application?.stage || '' })}
+                  {` · ${t('learn.transitionToWork.missingLabel', { count: h.missingRequiredCount })}`}
+                </div>
+                <div className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.snapshotLabel', {
+                    skills: (h.verifiedSnapshot?.verifiedSkills || []).map((s) => s.skillName).join(', ') || t('learn.transitionToWork.snapshotNone'),
+                    guides: (h.verifiedSnapshot?.completedGuides || []).length,
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="lrn-learn-link"
+                  disabled={retransferBusy === h.id}
+                  onClick={() => handleRetransfer(h.id)} data-track="ui.97d473d449.128"
+                >
+                  {t('learn.transitionToWork.retransfer')}
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  className="lrn-learn-link"
+                  disabled={resultLinkBusy === h.applicationId}
+                  onClick={() => handleResultLinkCreate(h.applicationId)} data-track="ui.97d473d449.129"
+                >
+                  {t('learn.transitionToWork.resultLinkCreate')}
+                </button>
+                {copiedResultLink && (
+                  <div className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinkCopied')}</div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* 838: Missing evidence checklist */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.evidenceTitle')}</p>
+            <label htmlFor="lrn-evidence-opening">{t('learn.transitionToWork.evidenceOpeningLabel')}</label>
+            <select
+              id="lrn-evidence-opening"
+              className="lrn-learn-search"
+              value={transitionEvidenceOpening}
+              onChange={(e) => handleTransitionEvidenceLoad(e.target.value)}
+            >
+              <option value="">{t('learn.transitionToWork.evidenceOpeningPlaceholder')}</option>
+              {(opps?.openings || []).map((o) => (
+                <option key={o.opening.id} value={o.opening.id}>
+                  {o.opening.title} — {o.opening.employerName || ''}
+                </option>
+              ))}
+            </select>
+            {transitionEvidenceBusy && <p className="lrn-program-intro">{t('common.loading')}</p>}
+            {transitionEvidence && (
+              <>
+                <p className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.evidenceMissing', { count: transitionEvidence.missingRequired })}
+                </p>
+                {(transitionEvidence.items || []).map((item, idx) => (
+                  <div key={`${item.kind}-${item.code || 'guides'}-${idx}`} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">
+                      {item.kind === 'credential' && t('learn.transitionToWork.gapCredential', { code: item.code })}
+                      {item.kind === 'language' && t('learn.transitionToWork.gapLanguage', { code: item.code })}
+                      {item.kind === 'experience' && t('learn.transitionToWork.gapExperience', { code: item.code })}
+                      {item.kind === 'guides' && t('learn.transitionToWork.gapGuides')}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {t(`learn.transitionToWork.gapStatus_${item.status}`)}
+                      {item.required ? ` · ${t('learn.transitionToWork.gapRequired')}` : ''}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {item.nextStep?.type === 'complete_guide' && t('learn.transitionToWork.stepCompleteGuide', { title: item.nextStep.title })}
+                      {item.nextStep?.type === 'request_assessment' && t('learn.transitionToWork.stepRequestAssessment', { skill: item.nextStep.skillName })}
+                      {item.nextStep?.type === 'update_language' && t('learn.transitionToWork.stepUpdateLanguage')}
+                      {item.nextStep?.type === 'gain_experience' && t('learn.transitionToWork.stepGainExperience', { band: item.nextStep.neededBand })}
+                      {item.nextStep?.type === 'complete_guides' && t('learn.transitionToWork.stepCompleteGuides', { count: item.nextStep.remaining })}
+                      {item.nextStep?.type === 'already_shown' && t('learn.transitionToWork.stepAlreadyShown')}
+                      {item.nextStep?.type === 'no_mapped_step' && t('learn.transitionToWork.stepNoMappedStep')}
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+          {/* 840: First assignment support */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.assignmentTitle')}</p>
+            {handoffs.filter((h) => h.application?.stage === 'hired').length === 0 && (
+              <p className="lrn-program-intro">{t('learn.transitionToWork.assignmentNone')}</p>
+            )}
+            {handoffs.filter((h) => h.application?.stage === 'hired').map((h) => {
+              const assignment = assignments[h.applicationId];
+              return (
+                <div key={h.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
+                  {assignment === undefined && (
+                    <button
+                      type="button"
+                      className="lrn-learn-link"
+                      onClick={() => loadAssignment(h.applicationId)} data-track="ui.97d473d449.131"
+                    >
+                      {t('learn.transitionToWork.assignmentShow')}
+                    </button>
+                  )}
+                  {assignment === null && (
+                    <button
+                      type="button"
+                      className="lrn-learn-cta"
+                      disabled={assignmentBusy === h.applicationId}
+                      onClick={() => handleAssignmentOpen(h.applicationId)} data-track="ui.97d473d449.130"
+                    >
+                      {t('learn.transitionToWork.assignmentOpen')}
+                    </button>
+                  )}
+                  {assignment && (
+                    <>
+                      <div className="lrn-learn-item-meta">
+                        {t('learn.transitionToWork.assignmentStatus', { status: assignment.status })}
+                      </div>
+                      {(assignment.items || []).map((item) => (
+                        <div key={item.id} className="lrn-learn-item">
+                          <label className="lrn-opp-check">
+                            <input
+                              type="checkbox"
+                              checked={item.done}
+                              disabled={assignment.status !== 'active' || assignmentItemBusyId === item.id}
+                              onChange={() => handleAssignmentItemToggle(assignment.id, item.id, !item.done, h.applicationId)} data-track="ui.97d473d449.140"
+                            />
+                            {item.label}
+                          </label>
+                          {!item.isStarter && assignment.status === 'active' && (
+                            <button
+                              type="button"
+                              className="lrn-learn-link"
+                              disabled={assignmentItemBusyId === item.id}
+                              onClick={() => handleAssignmentItemDelete(assignment.id, item.id, h.applicationId)} data-track="ui.97d473d449.132"
+                            >
+                              {t('learn.transitionToWork.assignmentItemRemove')}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {assignment.status === 'active' && (
+                        <>
+                          <input
+                            className="lrn-learn-search"
+                            value={assignmentItemLabel}
+                            maxLength={200}
+                            onChange={(e) => setAssignmentItemLabel(e.target.value)}
+                            placeholder={t('learn.transitionToWork.assignmentItemPlaceholder')}
+                          />
+                          <button
+                            type="button"
+                            className="lrn-learn-link"
+                            disabled={!assignmentItemLabel.trim() || assignmentItemBusy}
+                            onClick={() => handleAssignmentItemAdd(assignment.id, h.applicationId)} data-track="ui.97d473d449.133"
+                          >
+                            {t('learn.transitionToWork.assignmentItemAdd')}
+                          </button>
+                          <div>
+                            <label htmlFor="lrn-checkin-mentor">{t('learn.transitionToWork.checkinMentorLabel')}</label>
+                            <select
+                              id="lrn-checkin-mentor"
+                              className="lrn-learn-search"
+                              value={checkinMentor}
+                              onChange={(e) => setCheckinMentor(e.target.value)}
+                            >
+                              <option value="">{t('learn.transitionToWork.checkinMentorPlaceholder')}</option>
+                              {(mentoring?.matches || []).map((m) => (
+                                <option key={m.mentorId} value={m.mentorId}>{m.mentorDisplayName}</option>
+                              ))}
+                            </select>
+                            <input
+                              className="lrn-learn-search"
+                              value={checkinNote}
+                              maxLength={500}
+                              onChange={(e) => setCheckinNote(e.target.value)}
+                              placeholder={t('learn.transitionToWork.checkinNotePlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-learn-link"
+                              disabled={!checkinMentor || checkinBusy}
+                              onClick={() => handleCheckinRequest(assignment.id, h.applicationId)} data-track="ui.97d473d449.134"
+                            >
+                              {t('learn.transitionToWork.checkinRequest')}
+                            </button>
+                            {assignment.mentorCheckinRequestedAt && !assignment.mentorCheckinCompletedAt && (
+                              <button
+                                type="button"
+                                className="lrn-learn-link"
+                                disabled={checkinBusy}
+                                onClick={() => handleCheckinComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.135"
+                              >
+                                {t('learn.transitionToWork.checkinComplete')}
+                              </button>
+                            )}
+                            {assignment.mentorCheckinCompletedAt && (
+                              <div className="lrn-learn-item-meta">{t('learn.transitionToWork.checkinDone')}</div>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="lrn-learn-cta"
+                            disabled={assignmentBusy === assignment.id}
+                            onClick={() => handleAssignmentComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.136"
+                          >
+                            {t('learn.transitionToWork.assignmentComplete')}
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
         )}
