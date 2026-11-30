@@ -222,6 +222,30 @@ const {
   dismissReminder,
 } = require('../controllers/learnerOpportunityController');
 
+// Group 16 Slice 8h (836-840): Transition to work — application
+// handoff, verified progress transfer, missing evidence checklist,
+// application result link, first assignment support.
+const {
+  createHandoff,
+  listHandoffs,
+  getHandoff,
+  retransferHandoff,
+  getEvidenceChecklist,
+  createResultLink,
+  listResultLinks,
+  revokeResultLink,
+  getPublicApplicationResult,
+  createFirstAssignment,
+  getFirstAssignment,
+  addFirstAssignmentItem,
+  doneFirstAssignmentItem,
+  undoneFirstAssignmentItem,
+  deleteFirstAssignmentItem,
+  requestMentorCheckin,
+  completeMentorCheckin,
+  completeFirstAssignment,
+} = require('../controllers/learnerTransitionController');
+
 // Group 16 Slice 8g (831-835): Plan growth — growth goals, Pulse
 // Score explanation, learning milestone dashboard, equipment goal
 // tracker, business readiness plan.
@@ -254,6 +278,11 @@ router.post('/track',                marketplaceTrackLimiter, trackMarketplaceCl
 // only credential; expired, revoked, unknown, or draft-portfolio
 // links read as the same 404 as a missing link.
 router.get('/portfolio/:token',      getPublicPortfolio);
+// Application result link (Group 16 Slice 8h, 839): a token is the
+// only credential; expired, revoked, or unknown tokens read as the
+// same 404 as a missing link. The read shows the live stage, never
+// the learner's identity.
+router.get('/application-result/:token', getPublicApplicationResult);
 // Product link overrides — fetched by the iOS app on every refresh.
 // Returns active rows only; fails open (empty array) if table absent.
 router.get('/product-links',         getProductLinks);
@@ -421,6 +450,33 @@ router.post('/learner/growth/business-plan/archive', authenticate, archiveBusine
 router.post('/learner/growth/business-plan/steps',          authenticate, createBusinessPlanStep);
 router.patch('/learner/growth/business-plan/steps/:stepId', authenticate, updateBusinessPlanStep);
 router.delete('/learner/growth/business-plan/steps/:stepId', authenticate, deleteBusinessPlanStep);
+
+// ── Transition to work (Group 16 Slice 8h, 836-840) ─────────────────
+// Application handoff, verified progress transfer, missing evidence
+// checklist, application result link, and first assignment support.
+// All owner-scoped; an id that belongs to someone else (or does not
+// exist) is the same 404 as a missing one. Static segments
+// (applications, first-assignments) precede :id so they are never
+// read as an id. No money moves here: applying, transferring
+// progress, and first-assignment support are free, and nothing is
+// sent anywhere.
+router.post('/learner/applications',                          authenticate, createHandoff);
+router.get('/learner/applications',                           authenticate, listHandoffs);
+router.get('/learner/applications/:id',                       authenticate, getHandoff);
+router.post('/learner/applications/:id/retransfer',           authenticate, retransferHandoff);
+router.get('/learner/opportunities/:id/evidence-checklist',   authenticate, getEvidenceChecklist);
+router.post('/learner/applications/:id/result-link',          authenticate, createResultLink);
+router.get('/learner/applications/:id/result-links',          authenticate, listResultLinks);
+router.post('/learner/applications/:id/result-links/:linkId/revoke', authenticate, revokeResultLink);
+router.post('/learner/applications/:id/first-assignment',     authenticate, createFirstAssignment);
+router.get('/learner/applications/:id/first-assignment',      authenticate, getFirstAssignment);
+router.post('/learner/first-assignments/:id/items',                     authenticate, addFirstAssignmentItem);
+router.post('/learner/first-assignments/:id/items/:itemId/done',       authenticate, doneFirstAssignmentItem);
+router.post('/learner/first-assignments/:id/items/:itemId/undone',     authenticate, undoneFirstAssignmentItem);
+router.delete('/learner/first-assignments/:id/items/:itemId',          authenticate, deleteFirstAssignmentItem);
+router.post('/learner/first-assignments/:id/mentor-checkin',           authenticate, requestMentorCheckin);
+router.post('/learner/first-assignments/:id/mentor-checkin/complete',  authenticate, completeMentorCheckin);
+router.post('/learner/first-assignments/:id/complete',                 authenticate, completeFirstAssignment);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
