@@ -1290,15 +1290,37 @@ async function reconfirmAmendment(userId, opportunityId, amendmentId, dbPool = p
     );
     const amendment = rows[0];
     if (!amendment) fail('Amendment not found', 'invest_amendment_not_found', 404);
-    if (amendment.status !== 'proposed') {
-      // Reconfirmation is the investor's response to a proposed
-      // amendment, inside the notice window. `effective` is never
-      // accepted here: effectiveness comes only from the reviewer
-      // decision (reviewAmendment), and once an amendment is effective
-      // the reconfirmation window is closed.
+    if (!['proposed', 'effective'].includes(amendment.status)) {
+      // Reconfirmation is the investor's response to an amendment. A
+      // `rejected` amendment (or a `draft` never proposed) takes no
+      // response. D-967: an `effective` amendment stays open for late
+      // reconfirmation — the investor who missed the window can still
+      // adopt the new version afterward, instead of their commitment
+      // sitting reserved and excluded forever.
       fail('This amendment is not open for reconfirmation', 'invest_amendment_reconfirm_invalid', 409);
     }
-    if (amendment.reconfirmation_deadline_at && new Date(amendment.reconfirmation_deadline_at) < new Date()) {
+    // D-967: the late-reconfirmation guards. A finished opportunity
+    // takes no reconfirmation (the raise is over; the commitment's exit
+    // is admin cancel/release), and an effective amendment whose version
+    // is no longer current is superseded (the investor reconfirms the
+    // newer amendment instead of adopting terms already replaced).
+    const { rows: oppRows } = await client.query(
+      `SELECT status, current_agreement_version_id FROM investment_opportunities WHERE id = $1 FOR UPDATE`,
+      [opportunityId],
+    );
+    const opportunity = oppRows[0];
+    if (!opportunity) fail('Opportunity not found', 'invest_opportunity_not_found', 404);
+    if (['closed', 'cancelled', 'withdrawn', 'unsuccessful'].includes(opportunity.status)) {
+      fail('This opportunity is finished; its commitments can no longer be reconfirmed', 'invest_amendment_reconfirm_opportunity_finished', 409);
+    }
+    if (amendment.status === 'effective'
+      && String(amendment.new_agreement_version_id) !== String(opportunity.current_agreement_version_id)) {
+      fail('A newer agreement version is current; reconfirm the newer amendment instead', 'invest_amendment_reconfirm_superseded', 409);
+    }
+    // The deadline binds only while the amendment is proposed: an
+    // effective amendment is necessarily past its deadline (or was made
+    // effective with everyone reconfirmed, in which case nobody is late).
+    if (amendment.status === 'proposed' && amendment.reconfirmation_deadline_at && new Date(amendment.reconfirmation_deadline_at) < new Date()) {
       fail('The reconfirmation deadline has passed', 'invest_amendment_deadline_passed', 409);
     }
     if (!amendment.new_agreement_version_id) {
@@ -1497,11 +1519,22 @@ async function myInvestments(userId, { suspended = false } = {}, dbPool = pool) 
   const completed = commitmentRows.filter((row) => row.status === 'completed').map(formatCommitment);
   const cancelled = commitmentRows.filter((row) => row.status === 'cancelled').map(formatCommitment);
   const reconfirmationRequired = [];
+  // D-967: an effective amendment stays open for late reconfirmation,
+  // so it surfaces the same action as a proposed one — but only while
+  // the opportunity is live and this amendment's version is still the
+  // current one, mirroring reconfirmAmendment's guards.
+  const { rows: oppRows } = opportunityIds.length ? await dbPool.query(
+    `SELECT id, current_agreement_version_id, status FROM investment_opportunities WHERE id = ANY($1::uuid[])`,
+    [opportunityIds],
+  ) : { rows: [] };
+  const oppById = new Map(oppRows.map((row) => [String(row.id), row]));
   for (const amendment of amendments) {
-    // Only a proposed amendment is open for reconfirmation: once it is
-    // effective the window is closed (reconfirmAmendment refuses it),
-    // so an effective amendment must not surface a reconfirm action.
-    if (amendment.status !== 'proposed' || !amendment.newAgreementVersionId) continue;
+    if (!['proposed', 'effective'].includes(amendment.status) || !amendment.newAgreementVersionId) continue;
+    const opp = oppById.get(String(amendment.opportunityId));
+    if (!opp) continue;
+    if (['closed', 'cancelled', 'withdrawn', 'unsuccessful'].includes(opp.status)) continue;
+    if (amendment.status === 'effective'
+      && String(amendment.newAgreementVersionId) !== String(opp.current_agreement_version_id)) continue;
     for (const commitment of pending) {
       if (String(commitment.opportunityId) === String(amendment.opportunityId)
         && String(commitment.agreementVersionId) !== String(amendment.newAgreementVersionId)) {
