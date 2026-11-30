@@ -307,4 +307,57 @@ dbDescribe('complete training against the real database', () => {
     );
     expect(strangerWithdraw.status).toBe(404);
   });
+
+  // ── 809: Completion receipt ─────────────────────────────────────────
+  test('809: receipt derives from stored facts — completion, XP, goal — and a missing XP event renders as none', async () => {
+    // The faucet was completed in the 806 test (Easy, 10 XP).
+    const receipt = await auth(request(app).get(`/api/learn/learner/receipts/${FAUCET}`), owner);
+    expect(receipt.status).toBe(200);
+    expect(receipt.body.receipt.guideId).toBe(FAUCET);
+    expect(receipt.body.receipt.title).toBeTruthy();
+    expect(receipt.body.receipt.category).toBe('plumbing');
+    expect(receipt.body.receipt.completedAt).toBeTruthy();
+    expect(receipt.body.receipt.xpAwarded).toBe(10);
+    expect(receipt.body.receipt.badge).toBeNull();
+    expect(receipt.body.receipt.countsToward.goal).not.toBeNull();
+    expect(receipt.body.receipt.countsToward.goal.category).toBe('plumbing');
+    expect(receipt.body.receipt.countsToward.enrollment).toBeNull();
+    expect(receipt.body.receipt.prerequisites).toEqual([]);
+
+    // A lesson that is not completed has no receipt; neither does an
+    // unknown guide, and a stranger gets the same 404 as a missing one.
+    const uncompleted = await auth(request(app).get(`/api/learn/learner/receipts/${DRAIN}`), owner);
+    expect(uncompleted.status).toBe(404);
+    expect(uncompleted.body.code).toBe('receipt_not_found');
+    const unknown = await auth(request(app).get('/api/learn/learner/receipts/no-such-guide'), owner);
+    expect(unknown.status).toBe(404);
+    const strangerReceipt = await auth(request(app).get(`/api/learn/learner/receipts/${FAUCET}`), stranger);
+    expect(strangerReceipt.status).toBe(404);
+
+    // The list carries the completed lesson only.
+    const listed = await auth(request(app).get('/api/learn/learner/receipts'), owner);
+    expect(listed.status).toBe(200);
+    expect(listed.body.receipts.map((r) => r.guideId)).toContain(FAUCET);
+    expect(listed.body.receipts.map((r) => r.guideId)).not.toContain(DRAIN);
+    expect(listed.body.receipts.find((r) => r.guideId === FAUCET).xpAwarded).toBe(10);
+
+    // A missing XP event renders as no XP, never a recomputed number:
+    // delete the event row, read the receipt, then restore the row.
+    await pool.query(
+      `DELETE FROM pulse_score_events
+        WHERE user_id = $1 AND event_type = 'learn_guide_completion' AND source_id = $2`,
+      [owner.id, FAUCET],
+    );
+    const noXp = await auth(request(app).get(`/api/learn/learner/receipts/${FAUCET}`), owner);
+    expect(noXp.status).toBe(200);
+    expect(noXp.body.receipt.xpAwarded).toBeNull();
+    await pool.query(
+      `INSERT INTO pulse_score_events (user_id, event_type, source, source_id, xp_awarded, metadata)
+       VALUES ($1, 'learn_guide_completion', 'learn', $2, 10, '{"guide_id":"fix-leaky-faucet","difficulty":"Easy"}')
+       ON CONFLICT DO NOTHING`,
+      [owner.id, FAUCET],
+    );
+    const restored = await auth(request(app).get(`/api/learn/learner/receipts/${FAUCET}`), owner);
+    expect(restored.body.receipt.xpAwarded).toBe(10);
+  });
 });

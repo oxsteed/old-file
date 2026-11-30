@@ -215,8 +215,7 @@ async function withdrawPracticeRevisionRequest(req, res, next) {
   }
 }
 
-async function submitPracticeRevision(req, res, next) {
-  const submissionId = String(req.params.id || '');
+async function submitPracticeRevision(req, res, next) {  const submissionId = String(req.params.id || '');
   const { revision_request_id: revisionRequestId, body, link_url: linkUrl } = req.body || {};
   const text = typeof body === 'string' ? body.trim() : '';
   if (text.length < 1 || text.length > 5000) {
@@ -297,6 +296,40 @@ async function submitPracticeRevision(req, res, next) {
   }
 }
 
+// ── 809: Completion receipt ────────────────────────────────────────────
+// D-891: a receipt is derived live from stored facts — the completion
+// row, the XP event, the category badge, and the goal / enrollment it
+// counts toward. A lesson that is not completed is the same 404 as a
+// missing one; a stranger's completion is 404 too. Nothing is stored.
+
+async function getCompletionReceipt(req, res, next) {
+  const guideId = String(req.params.guideId || '').trim();
+  if (!guideId) return validationFailed(res, 'guide_id is required');
+  try {
+    const receipt = await training.buildCompletionReceipt(pool, req.user.id, guideId);
+    if (!receipt) {
+      return next(new AppError('No completion receipt for this lesson', 404, 'receipt_not_found'));
+    }
+    if (receipt.missingGuide) {
+      return next(new AppError('Guide not found', 404, 'guide_not_found'));
+    }
+    return res.json({ receipt });
+  } catch (err) {
+    logger.error('Error loading completion receipt', { error: err });
+    return next(new AppError('Failed to load completion receipt', 500, 'completion_receipt_failed'));
+  }
+}
+
+async function listCompletionReceipts(req, res, next) {
+  try {
+    const receipts = await training.listCompletionReceipts(pool, req.user.id);
+    return res.json({ receipts });
+  } catch (err) {
+    logger.error('Error listing completion receipts', { error: err });
+    return next(new AppError('Failed to list completion receipts', 500, 'completion_receipt_failed'));
+  }
+}
+
 module.exports = {
   createPracticeSubmission,
   listPracticeSubmissions,
@@ -305,4 +338,6 @@ module.exports = {
   listPracticeRevisionRequests,
   withdrawPracticeRevisionRequest,
   submitPracticeRevision,
+  getCompletionReceipt,
+  listCompletionReceipts,
 };

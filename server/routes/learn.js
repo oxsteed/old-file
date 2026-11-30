@@ -125,6 +125,8 @@ const {
   listPracticeRevisionRequests,
   withdrawPracticeRevisionRequest,
   submitPracticeRevision,
+  getCompletionReceipt,
+  listCompletionReceipts,
 } = require('../controllers/learnerTrainingController');
 
 // ── Public routes (no auth) ────────────────────────────────────
@@ -180,6 +182,8 @@ router.post('/learner/practice/:id/revision-requests', authenticate, requestPrac
 router.get('/learner/practice/:id/revision-requests',  authenticate, listPracticeRevisionRequests);
 router.post('/learner/practice/:id/revisions',         authenticate, submitPracticeRevision);
 router.post('/learner/practice/revision-requests/:requestId/withdraw', authenticate, withdrawPracticeRevisionRequest);
+router.get('/learner/receipts',                   authenticate, listCompletionReceipts);
+router.get('/learner/receipts/:guideId',          authenticate, getCompletionReceipt);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
