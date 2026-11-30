@@ -381,14 +381,23 @@ describeDatabase('consumer protection (licence readiness §7)', () => {
       });
       destinationId = dest.id;
       await pool.query(`UPDATE credit_payout_destinations SET status = 'verified', verified_at = NOW(), cooling_off_until = NOW() - INTERVAL '1 day' WHERE id = $1`, [destinationId]);
+      // The cash-out below references a credit partner, and opening a
+      // dispute audits with that partner id (FK to oxsteed_credit_partners).
+      // Create the partner here: the suite used to assume id 1 existed
+      // because an earlier suite in the serial run had inserted the first
+      // partner, which breaks when suites run in shards.
+      const { rows: [partner] } = await pool.query(
+        `INSERT INTO oxsteed_credit_partners (status, settlement_currency_code, created_by) VALUES ('active', $2, $1) RETURNING id`,
+        [admin1, CUR]
+      );
       const { rows: [tx] } = await pool.query(`SELECT id FROM oxsteed_credit_transactions WHERE status = 'posted' ORDER BY created_at DESC LIMIT 1`);
       cashoutId = await asReplica(async (client) => {
         const { rows } = await client.query(
           `INSERT INTO credit_cashout_requests
              (user_id, credit_partner_id, country_code, partner_name, amount_minor, currency, destination_ref, status, available_at,
               journal_transaction_id, idempotency_key, partner_idempotency_key, destination_id)
-           VALUES ($1, 1, 'HT', 'oxsteed_bank_payout', 25000, $2, 'dest', 'paid', NOW(), $3, $4, $4, $5) RETURNING id`,
-          [helperId, CUR, tx.id, `m4cp-cashout-${helperId}`, destinationId]
+           VALUES ($1, $2, 'HT', 'oxsteed_bank_payout', 25000, $3, 'dest', 'paid', NOW(), $4, $5, $5, $6) RETURNING id`,
+          [helperId, partner.id, CUR, tx.id, `m4cp-cashout-${helperId}`, destinationId]
         );
         return String(rows[0].id);
       });
