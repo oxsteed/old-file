@@ -321,6 +321,24 @@ function AreasSection({ base, propertyId, areas, p }) {
 
 function AssignmentsSection({ base, propertyId, assignments, units, p }) {
   const [form, setForm] = useState({ role: 'manager', user_id: '', contact_name: '', contact_email: '', contact_phone: '', unit_id: '', starts_at: '', ends_at: '' });
+  // 306 (D-931) + 309 (D-932): invite by email. The same endpoint mints
+  // the member invite + a pending assignment; unit_contact invites are
+  // the unit-contact account leg.
+  const [invite, setInvite] = useState({ role: 'manager', email: '', contact_name: '', unit_id: '', starts_at: '', ends_at: '' });
+  const sendInvite = async (e) => {
+    e.preventDefault();
+    if (!invite.email.trim()) return;
+    const body = { role: invite.role, invite_email: invite.email.trim() };
+    if (invite.role === 'unit_contact') {
+      if (!invite.unit_id.trim()) return;
+      body.unit_id = invite.unit_id.trim();
+    }
+    if (invite.contact_name.trim()) body.contact_name = invite.contact_name.trim();
+    if (invite.starts_at) body.starts_at = invite.starts_at;
+    if (invite.ends_at) body.ends_at = invite.ends_at;
+    const created = await p.send('post', `${base}/p/${propertyId}/assignments`, body);
+    if (created) setInvite({ role: 'manager', email: '', contact_name: '', unit_id: '', starts_at: '', ends_at: '' });
+  };
   const assign = async (e) => {
     e.preventDefault();
     const body = { role: form.role };
@@ -342,11 +360,12 @@ function AssignmentsSection({ base, propertyId, assignments, units, p }) {
       <h4>{p.tr('assignments')}</h4>
       {assignments.length === 0 ? <p>{p.common('empty')}</p> : (
         <table className="g56-table">
-          <thead><tr><th scope="col">{p.common('role')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('startsAt')}</th><th scope="col">{p.tr('endsAt')}</th><th scope="col"><span className="g56-sr">{p.tr('endAssignment')}</span></th></tr></thead>
+          <thead><tr><th scope="col">{p.common('role')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('startsAt')}</th><th scope="col">{p.tr('endsAt')}</th><th scope="col">{p.tr('inviteStatus')}</th><th scope="col"><span className="g56-sr">{p.tr('endAssignment')}</span></th></tr></thead>
           <tbody>{assignments.map((a) => (
             <tr key={a.id}>
-              <td>{a.role}</td><td>{a.user_name || a.contact_name || a.contact_email || '—'}</td>
+              <td>{a.role}</td><td>{a.user_name || a.contact_name || a.contact_email || a.invite_email || '—'}</td>
               <td>{p.time(a.starts_at)}</td><td>{a.ends_at ? p.time(a.ends_at) : '—'}</td>
+              <td>{a.status === 'invited' ? p.tr('invited') : '—'}</td>
               <td>
                 <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'keep' })} data-track="ui.e96cf59a5b.13">{p.tr('keep')}</button>
                 {' '}
@@ -371,6 +390,22 @@ function AssignmentsSection({ base, propertyId, assignments, units, p }) {
           <label>{p.tr('startsAt')}<input type="date" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} /></label>
           <label>{p.tr('endsAt')}<input type="date" value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} /></label>
           <button type="submit" disabled={p.busy} data-track="ui.e96cf59a5b.16">{p.tr('assign')}</button>
+        </form>
+      )}
+      {p.data.can_manage && (
+        <form onSubmit={sendInvite} className="g56-row" data-track="ui.e96cf59a5b.89">
+          <strong>{p.tr('inviteTitle')}</strong>
+          <label>{p.common('role')}
+            <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select>
+          </label>
+          <label>{p.tr('inviteEmail')}<input type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} dir="ltr" /></label>
+          <label>{p.tr('contactName')}<input value={invite.contact_name} maxLength={160} onChange={(e) => setInvite({ ...invite, contact_name: e.target.value })} /></label>
+          {invite.role === 'unit_contact' && (
+            <label>{p.tr('unitLabel')}<select value={invite.unit_id} onChange={(e) => setInvite({ ...invite, unit_id: e.target.value })}><option value="">—</option>{units.map((u) => <option key={u.id} value={u.id}>{u.unit_label}</option>)}</select></label>
+          )}
+          <label>{p.tr('startsAt')}<input type="date" value={invite.starts_at} onChange={(e) => setInvite({ ...invite, starts_at: e.target.value })} /></label>
+          <label>{p.tr('endsAt')}<input type="date" value={invite.ends_at} onChange={(e) => setInvite({ ...invite, ends_at: e.target.value })} /></label>
+          <button type="submit" disabled={p.busy || !invite.email.trim() || (invite.role === 'unit_contact' && !invite.unit_id.trim())} data-track="ui.e96cf59a5b.90">{p.tr('invite')}</button>
         </form>
       )}
     </div>
