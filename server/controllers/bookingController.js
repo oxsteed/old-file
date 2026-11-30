@@ -1000,7 +1000,8 @@ exports.revokeStatusLink = async (req, res) => {
     );
     await logBookingAudit(bookingId, 'status_link_revoked', req.user.id, 'customer', booking.status, booking.status);
     // Group 3 (item 120): the removed account parties get a confirmation
-    // that their access ended.
+    // that their access ended. R50 (D-588): a removed named-only party
+    // gets the notice on their registered update email instead.
     const removedNotified = { recipient: false, siteContact: false };
     if (booking.recipient_user_id) {
       removedNotified.recipient = await recipientSvc.notifyAccountParty({
@@ -1011,6 +1012,8 @@ exports.revokeStatusLink = async (req, res) => {
         actionUrl: '/my-bookings',
         idempotencyKey: `booking-contact-removed:${booking.id}:recipient`,
       });
+    } else if (await recipientSvc.notifyRemovedPartyByEmail(booking, 'recipient') === 'email') {
+      removedNotified.recipient = true;
     }
     if (booking.site_contact_user_id) {
       removedNotified.siteContact = await recipientSvc.notifyAccountParty({
@@ -1021,6 +1024,8 @@ exports.revokeStatusLink = async (req, res) => {
         actionUrl: '/my-bookings',
         idempotencyKey: `booking-contact-removed:${booking.id}:site-contact`,
       });
+    } else if (await recipientSvc.notifyRemovedPartyByEmail(booking, 'site_contact') === 'email') {
+      removedNotified.siteContact = true;
     }
     const view = bookingViewForUser(updated.rows[0], req.user.id);
     view.removedNotified = removedNotified;

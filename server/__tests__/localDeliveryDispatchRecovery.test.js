@@ -116,6 +116,10 @@ function fixture(jobPatch = {}, options = {}) {
       // S-G2 (D-642): the same terminal transition ends the job's phone
       // relays. The fixture jobs hold no relays, so nothing is ended.
       if (q.startsWith('UPDATE delivery_phone_relays')) return rows([]);
+      // D-56 (D-966): checkAssignment refuses a driver with any expired
+      // driver document. The fixture drivers hold no documents, so the
+      // lookup finds nothing and the gate passes.
+      if (q.startsWith('SELECT 1 FROM driver_documents')) return rows([]);
       if (q.startsWith('SELECT captured_at, status FROM delivery_payments')) return rows([{ captured_at: new Date().toISOString(), status: 'paid' }]);
       if (q.startsWith('UPDATE delivery_jobs')) {
         const job = db().job;

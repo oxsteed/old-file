@@ -56,6 +56,7 @@ const {
   reconfirmAmendment,
   listReviewQueue,
   amendmentReconfirmationState,
+  myInvestments,
 } = require('../services/invest/investApi');
 
 jest.setTimeout(180000);
@@ -423,5 +424,95 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
     expect(notes).toHaveLength(1);
     expect(notes[0].data.commitmentId).toBe(String(commitmentBId));
     expect(notes[0].data.amountCents).toBe(4000);
+  });
+
+  test('D-967 (B-1/R-5): a non-reconfirmed investor can reconfirm late, after the amendment is effective', async () => {
+    const { userId: investorDId } = await freshInvestor('inv-d');
+    const opp2 = (await createOpportunity({
+      businessId,
+      createdBy: entityOwnerId,
+      title: 'R-5 Late Raise',
+      purpose: 'Test late reconfirmation',
+      targetCents: 5000,
+      minimumCents: 0,
+      deadlineAt: new Date('2027-06-01T00:00:00Z').toISOString(),
+      valuationRule: 'Revenue share of 5 percent of monthly revenue.',
+      useOfProceeds: 'Test use of proceeds.',
+    })).id;
+    const v1 = await createAgreementVersion({
+      opportunityId: opp2, body: 'Late test agreement version 1.', createdBy: entityOwnerId,
+    });
+    for (const status of ['submitted', 'under_review', 'approved', 'published']) {
+      await setOpportunityStatus({ opportunityId: opp2, status });
+    }
+    const { application } = await createParticipationApplication({
+      userId: investorDId, opportunityId: opp2, agreementVersionId: v1.id,
+      idempotencyKey: `r5-late-app-${crypto.randomUUID()}`,
+    });
+    await submitParticipationApplication({ applicationId: application.id, userId: investorDId });
+    await reviewParticipationApplication({
+      applicationId: application.id, reviewerUserId: reviewerId, decision: 'approved',
+      identityVerified: true, authorityVerified: true,
+    });
+    const { commitment } = await createCommitment({
+      userId: investorDId, opportunityId: opp2, applicationId: application.id,
+      amountCents: 5000, agreementVersionId: v1.id, idempotencyKey: `r5-late-commit-${crypto.randomUUID()}`,
+    });
+    const v2 = await createAgreementVersion({
+      opportunityId: opp2, body: 'Late test agreement version 2.', createdBy: entityOwnerId,
+    });
+    const amd = await createAmendment(entityOwnerId, opp2, {
+      changes: { description: 'Late test amendment.' }, newAgreementVersionId: v2.id,
+    });
+    await proposeAmendment(entityOwnerId, opp2, amd.id, '2027-01-01T00:00:00Z');
+    // Deadline escape: effective with D unreconfirmed.
+    await pool.query(
+      `UPDATE investment_amendments SET reconfirmation_deadline_at = NOW() - INTERVAL '1 day' WHERE id = $1`,
+      [amd.id],
+    );
+    const decided = await reviewAmendment({
+      amendmentId: amd.id, reviewerUserId: reviewerId, decision: 'effective', expectedVersion: null,
+    });
+    expect(decided.amendment.status).toBe('effective');
+
+    // The surface still offers the action for the effective amendment,
+    // and the late reconfirm moves the commitment to the new version.
+    const mine = await myInvestments(investorDId);
+    expect(mine.reconfirmationRequired.map((row) => String(row.amendmentId))).toContain(String(amd.id));
+    const late = await reconfirmAmendment(investorDId, opp2, amd.id);
+    expect(late.reconfirmedCommitments).toEqual([String(commitment.id)]);
+    const { rows: [moved] } = await pool.query(
+      `SELECT agreement_version_id FROM investment_commitments WHERE id = $1`, [commitment.id],
+    );
+    expect(String(moved.agreement_version_id)).toBe(String(v2.id));
+
+    // Superseded: a third version goes effective; the old amendment no
+    // longer accepts a late reconfirm.
+    const v3 = await createAgreementVersion({
+      opportunityId: opp2, body: 'Late test agreement version 3.', createdBy: entityOwnerId,
+    });
+    const amd3 = await createAmendment(entityOwnerId, opp2, {
+      changes: { description: 'Late test amendment 3.' }, newAgreementVersionId: v3.id,
+    });
+    await proposeAmendment(entityOwnerId, opp2, amd3.id, '2027-01-01T00:00:00Z');
+    await pool.query(
+      `UPDATE investment_amendments SET reconfirmation_deadline_at = NOW() - INTERVAL '1 day' WHERE id = $1`,
+      [amd3.id],
+    );
+    await reviewAmendment({
+      amendmentId: amd3.id, reviewerUserId: reviewerId, decision: 'effective', expectedVersion: null,
+    });
+    let caught = null;
+    try { await reconfirmAmendment(investorDId, opp2, amd.id); } catch (err) { caught = err; }
+    expect(caught).toBeTruthy();
+    expect(caught.code).toBe('invest_amendment_reconfirm_superseded');
+
+    // Finished: cancelling the opportunity closes late reconfirmation
+    // for the live amendment too.
+    await setOpportunityStatus({ opportunityId: opp2, status: 'cancelled' });
+    caught = null;
+    try { await reconfirmAmendment(investorDId, opp2, amd3.id); } catch (err) { caught = err; }
+    expect(caught).toBeTruthy();
+    expect(caught.code).toBe('invest_amendment_reconfirm_opportunity_finished');
   });
 });

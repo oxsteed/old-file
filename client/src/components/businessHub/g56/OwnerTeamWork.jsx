@@ -87,7 +87,7 @@ function Issues({ businessId }) {
       <h3>{p.tr('issues')}</h3>
       <label><span><input type="checkbox" checked={closed} onChange={e => setClosed(e.target.checked)} data-track="ui.234c9937d9.9" /> {p.tr('showClosed')}</span></label>
       {!p.data.exceptions.length ? <p>{p.common('none')}</p> : <ul className="g56-list">{p.data.exceptions.map(e => (
-        <li key={e.id} className={e.overdue ? 'g56-miss' : ''}><span className="g56-badge">{p.tr(`sev.${e.severity}`)}</span> {e.raised_by_name}: {e.description} · {e.service_name} · {p.time(e.created_at)}
+        <li key={e.id} className={e.overdue ? 'g56-miss' : ''}><span className="g56-badge">{p.tr(`sev.${e.severity}`)}</span> {e.raised_by_name}: {e.description} · {e.service_name}{e.conversation_subject && <> · {e.conversation_subject}</>} · {p.time(e.created_at)}
           {e.escalation_level > 0 && <span className="g56-badge">{p.tr('escalated')}</span>}
           {!closed && <div className="g56-row">
             <input aria-label={p.tr('resolution')} placeholder={p.tr('resolution')} value={res[e.id] || ''} onChange={ev => setRes({ ...res, [e.id]: ev.target.value })} maxLength={1000} />

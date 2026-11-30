@@ -185,12 +185,18 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     return job;
   }
 
+  // 468 (D-927): one ack per collected piece; the helper builds them from
+  // the confirmed count (the first piece carries the shared note, if any).
+  // A caller can override pieceConditions explicitly for negative tests.
   async function pickUp(job, driverId, confirmation = {}) {
+    const confirmed = confirmation.pickupConfirmedPieces ?? 3;
+    const { conditionNote, pieceConditions, ...rest } = confirmation;
     return call(localDelivery.updateStatus, {
       params: { id: String(job.id) },
       user: helperUser(driverId),
       headers: { 'idempotency-key': key('g9d-pickup') },
-      body: { status: 'picked_up', pickupConfirmedPieces: 3, conditionAcknowledged: true, ...confirmation },
+      body: { status: 'picked_up', ...rest, pickupConfirmedPieces: confirmed,
+        pieceConditions: pieceConditions ?? Array.from({ length: confirmed }, (_, i) => ({ pieceIndex: i + 1, acknowledged: true, ...(conditionNote && i === 0 ? { note: conditionNote } : {}) })) },
     });
   }
 
@@ -224,10 +230,35 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     const noAck = await call(localDelivery.updateStatus, {
       params: { id: String(job.id) }, user: helperUser(driverId),
       headers: { 'idempotency-key': key('g9d-pickup') },
-      body: { status: 'picked_up', pickupConfirmedPieces: 3, conditionAcknowledged: false },
+      body: { status: 'picked_up', pickupConfirmedPieces: 3,
+        pieceConditions: [
+          { pieceIndex: 1, acknowledged: true },
+          { pieceIndex: 2, acknowledged: false },
+          { pieceIndex: 3, acknowledged: true },
+        ] },
     });
     expect(noAck.next).toHaveBeenCalled();
     expect(noAck.next.error).toMatchObject({ code: 'delivery_pickup_confirmation_required', status: 400 });
+
+    const noPieceConditions = await call(localDelivery.updateStatus, {
+      params: { id: String(job.id) }, user: helperUser(driverId),
+      headers: { 'idempotency-key': key('g9d-pickup') },
+      body: { status: 'picked_up', pickupConfirmedPieces: 3 },
+    });
+    expect(noPieceConditions.next).toHaveBeenCalled();
+    expect(noPieceConditions.next.error).toMatchObject({ code: 'delivery_pickup_confirmation_required', status: 400 });
+
+    const shortPieces = await call(localDelivery.updateStatus, {
+      params: { id: String(job.id) }, user: helperUser(driverId),
+      headers: { 'idempotency-key': key('g9d-pickup') },
+      body: { status: 'picked_up', pickupConfirmedPieces: 3,
+        pieceConditions: [
+          { pieceIndex: 1, acknowledged: true },
+          { pieceIndex: 2, acknowledged: true },
+        ] },
+    });
+    expect(shortPieces.next).toHaveBeenCalled();
+    expect(shortPieces.next.error).toMatchObject({ code: 'delivery_pickup_confirmation_required', status: 400 });
 
     const stillAssigned = await pool.query('SELECT status, pickup_confirmed_pieces FROM delivery_jobs WHERE id = $1', [job.id]);
     expect(stillAssigned.rows[0].status).toBe('assigned');
@@ -284,12 +315,25 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     expect(stops.rows[0].condition_acknowledged).toBe(true);
     expect(stops.rows[0].condition_note).toBe('Boxes look good');
 
+    // 468 (D-927): one stored condition row per collected piece.
+    const pieces = await pool.query(
+      `SELECT piece_index, acknowledged, note FROM delivery_job_piece_conditions WHERE delivery_job_id = $1 ORDER BY piece_index`,
+      [job.id],
+    );
+    expect(pieces.rows).toHaveLength(3);
+    expect(pieces.rows.map((row) => row.piece_index)).toEqual([1, 2, 3]);
+    expect(pieces.rows.every((row) => row.acknowledged)).toBe(true);
+    expect(pieces.rows[0].note).toBe('Boxes look good');
+
     // The shipper sees the same confirmation on the detail read.
     const detail = await call(localDelivery.get, { params: { id: String(job.id) }, user: customerUser(customerId) });
     expect(detail.next).not.toHaveBeenCalled();
     expect(detail.res.payload.job.pickup_confirmed_pieces).toBe(3);
     expect(detail.res.payload.job.pickup_pieces_mismatch).toBe(false);
     expect(detail.res.payload.job.pickup_condition_acknowledged).toBe(true);
+    expect(detail.res.payload.pieceConditions).toHaveLength(3);
+    expect(detail.res.payload.pieceConditions.map((pc) => pc.piece_index)).toEqual([1, 2, 3]);
+    expect(detail.res.payload.pieceConditions[0].note).toBe('Boxes look good');
   });
 
   test('467: a mismatching count completes the pickup but flags it on the job and the stop', async () => {

@@ -1204,6 +1204,8 @@ function BusinessHubInner() {
       const result = await inviteMember(bizId, {
         email: form.invite_email.trim(),
         role: form.invite_role,
+        member_type: form.invite_member_type || 'staff',
+        company_name: form.invite_company_name?.trim() || undefined,
         job_role: form.invite_job_role || undefined,
         pay_rate_cents: payRateCents,
         pay_rate_period: payRateCents !== undefined ? (form.invite_pay_period || 'hour') : undefined,
@@ -2381,7 +2383,7 @@ function BusinessHubInner() {
                 onRevokeAccessCode={handleRevokeAccessCode}
                 onRotateAccessCode={handleRotateAccessCode}
                 showVortexAccess={LAUNCH_VISIBILITY.businessHubVortexAccess}
-                onInvite={() => { setForm({ invite_email: '', invite_role: 'representative' }); setFormErr(''); setModal('invite-member'); }}
+                onInvite={() => { setForm({ invite_email: '', invite_role: 'representative', invite_member_type: 'staff', invite_company_name: '' }); setFormErr(''); setModal('invite-member'); }}
                 onOpenHiring={canEditBizProfile ? () => setTab('hiring') : null}
                 businessId={bizId}
                 onRevoke={handleRevokeMember}
@@ -2411,6 +2413,12 @@ function BusinessHubInner() {
             {/* ── Messages tab ─────────────────────────────────────── */}
             {tab === 'messages' && bizId && canAccessMessages && (
               <TabErrorBoundary label={t('businessHub.tabMessagesLabel', { defaultValue: 'Messages' })} resetKey="messages">
+                {/* 289 (D-929): the support-conversation workspace, where the
+                    escalation status for each conversation is shown. */}
+                <div className="bh-support-link-block">
+                  <Link className="bh-btn" to={`/support/agent/workspace?business=${bizId}`}>{t('businessHub.openSupportConversations')}</Link>
+                  <p className="bh-support-link-hint">{t('businessHub.supportConversationsHint')}</p>
+                </div>
                 <MessagingWorkspace role="helper" businessId={bizId} embedded />
               </TabErrorBoundary>
             )}
@@ -2686,6 +2694,26 @@ function BusinessHubInner() {
                   )}
                 </select>
               </div>
+              <div className="bh-field">
+                <label>{t('businessHub.fieldMemberType')}</label>
+                <select name="invite_member_type" value={form.invite_member_type || 'staff'} onChange={fc}>
+                  <option value="staff">{t('businessHub.memberTypeEmployee')}</option>
+                  <option value="subcontractor">{t('businessHub.memberTypeSubcontractor')}</option>
+                </select>
+              </div>
+              {(form.invite_member_type === 'subcontractor') && (
+                <div className="bh-field">
+                  <label>{t('businessHub.fieldCompanyName')}</label>
+                  <input
+                    type="text"
+                    name="invite_company_name"
+                    value={form.invite_company_name || ''}
+                    onChange={fc}
+                    maxLength={120}
+                    placeholder={t('businessHub.placeholderCompanyName')}
+                  />
+                </div>
+              )}
               <div className="bh-field">
                 <label>{t('businessHub.fieldJobRole')}</label>
                 <select name="invite_job_role" value={form.invite_job_role || ''} onChange={fc}>
@@ -3979,6 +4007,9 @@ function TeamTab({
                       {m.first_name ? `${m.first_name} ${m.last_name}` : '-'}
                     </div>
                     <div className="bh-team-member-email">{m.member_email || m.invite_email}</div>
+                    {m.member_type === 'subcontractor' && (
+                      <div className="bh-team-member-email">{t('businessHub.subcontractorBadge')}{m.company_name ? ` · ${m.company_name}` : ''}</div>
+                    )}
                   </td>
                   <td>
                     {isOwner && m.status === 'active' ? (
@@ -4006,6 +4037,9 @@ function TeamTab({
                   </td>
                   <td style={{ fontSize: '0.82rem', color: 'var(--muted-text)' }}>
                     {formatDate(m.accepted_at || m.invited_at, { month: 'short', day: 'numeric', year: 'numeric' })}
+                    {m.status === 'pending' && m.expires_at && (
+                      <div>{t('businessHub.inviteExpires', { date: formatDate(m.expires_at, { month: 'short', day: 'numeric', year: 'numeric' }) })}</div>
+                    )}
                   </td>
                   <td>
                     {m.status === 'pending' && m.member_id ? (

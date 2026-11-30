@@ -71,6 +71,8 @@ const NUMERIC_SETTING_LIMITS = {
   // carries no min/max metadata of its own.
   escrow_release_delay_hrs: [0, 720],
   min_helper_rating: [0, 5],
+  // G10-8 (D-938, D-963): the consultant cut floor, in basis points.
+  consultant_oxsteed_cut_floor_bps: [0, 10000],
 };
 
 function parsePlatformSettingValue(row, rawValue) {

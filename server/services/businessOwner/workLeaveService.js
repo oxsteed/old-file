@@ -233,7 +233,7 @@ async function leave(businessId, userId, body) {
     await db.query("DELETE FROM business_appointment_crew c USING business_appointments a WHERE a.id=c.appointment_id AND c.business_id=$1 AND c.user_id=$2 AND a.status IN ('pending','confirmed')", [businessId, userId]);
     await db.query("UPDATE business_absence_delegations SET status='cancelled' WHERE business_id=$1 AND (user_id=$2 OR delegate_id=$2) AND status IN ('proposed','accepted') AND ends_at > NOW()", [businessId, userId]);
     await db.query("UPDATE business_members SET status='revoked' WHERE id=$1", [m.id]);
-    const offboarding = await applyStaffOffboarding(db, { businessId, userId, reason: reason ? `Left: ${reason}` : 'Member left the business', membershipId: m.id, removedBy: userId, reassignToUserId: to, revokeAccountSessions: false });
+    const offboarding = await applyStaffOffboarding(db, { businessId, userId, reason: reason ? `Left: ${reason}` : 'Member left the business', membershipId: m.id, removedBy: userId, reassignToUserId: to, revokeBusinessSessions: false });
     await db.query('DELETE FROM user_workspace_contexts WHERE user_id=$1 AND business_id=$2', [userId, businessId]);
     await audit(db, businessId, userId, 'business.member.left', 'business_member', m.id, { role: m.role, reassigned_to: to });
     return { to, offboarding };

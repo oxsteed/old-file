@@ -538,6 +538,18 @@ export default function PublicBookingStatusPage() {
                   ))}
                 </ul>
               )}
+              {(summary.payment?.sponsors || []).length > 0 && (
+                <>
+                  <p>{t('booking.participant.paymentTitle')}</p>
+                  <ul className="token-list">
+                    {summary.payment.sponsors.map((s) => (
+                      <li key={s.id}>
+                        {s.sponsorName || s.sponsorEmail} — {t(`booking.participant.sponsorStatus.${s.status}`)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {summary.careInstructions && <p>{t('booking.token.careTitle')}: {summary.careInstructions}</p>}
             </Section>
           )}

@@ -1118,6 +1118,7 @@ function DriverDocumentsSection({ t, onChanged }) {
                     ? `${deliveryDate(doc.expires_at, i18n.language)} · ${doc.days_until_expiry < 0 ? t('delivery.driver.documentExpired') : t('delivery.driver.documentExpiresIn', { days: doc.days_until_expiry })}`
                     : t('delivery.driver.documentNoExpiry')}
                 </span>
+                <span>{doc.verification_status === 'verified' ? t('delivery.driver.documentVerified') : doc.verification_status === 'rejected' ? t('delivery.driver.documentRejected') : t('delivery.driver.documentVerificationPending')}</span>
               </span>
               <span className="delivery-mini-actions">
                 <button type="button" className="delivery-button delivery-button--secondary" onClick={() => startEdit(doc)} disabled={busy} data-track="ui.2f5c44f3da.31">{t('delivery.driver.documentEdit')}</button>

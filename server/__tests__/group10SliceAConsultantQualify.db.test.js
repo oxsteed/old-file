@@ -392,6 +392,32 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
       .set('x-test-user', consultant).expect(200)).body.portfolio).toEqual([]);
   });
 
+  test('D-100: a portfolio item created without visibility defaults to hidden and stays off the public profile', async () => {
+    process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'enforce';
+    process.env.ACCESS_REQUESTS_ENABLED = 'true';
+    const consultant = await addUser();
+    const reviewer = await addUser('super_admin');
+    await putProfile(consultant, completeProfile).expect(200);
+
+    const { body: { item } } = await request(app).post('/api/consulting/contractor/portfolio')
+      .set('x-test-user', consultant)
+      .send({ title: 'Unlisted case', description: 'Not published yet.' })
+      .expect(201);
+    expect(item.visibility).toBe('hidden');
+
+    await approveConsultant(consultant, reviewer);
+    expect((await publicProfile(consultant).expect(200)).body.profile.portfolio).toEqual([]);
+
+    // The consultant can still publish it explicitly.
+    const published = await request(app).put(`/api/consulting/contractor/portfolio/${item.id}`)
+      .set('x-test-user', consultant)
+      .send({ title: 'Unlisted case', description: 'Not published yet.', visibility: 'public' })
+      .expect(200);
+    expect(published.body.item.visibility).toBe('public');
+    expect((await publicProfile(consultant).expect(200)).body.profile.portfolio.map(({ title }) => title))
+      .toEqual(['Unlisted case']);
+  });
+
   test('507: the chosen engagement format round-trips through book-slot; unknown formats are rejected', async () => {
     process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'enforce';
     process.env.ACCESS_REQUESTS_ENABLED = 'true';

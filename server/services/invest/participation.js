@@ -232,27 +232,21 @@ async function setOpportunityStatus(input, dbPool = pool) {
     if (status === 'published' && opportunity.status !== 'approved') {
       fail('Only an approved opportunity can publish', 'invest_opportunity_publish_requires_approval', 409);
     }
+    // One statement: the cancelled_at stamp rides with the status change.
+    // A second UPDATE after the status flip violates
+    // investment_opportunities_check2 (cancelled requires cancelled_at),
+    // so cancelling through this function could never succeed.
     const { rows: updated } = await client.query(
       `UPDATE investment_opportunities
           SET status = $2::text,
               published_at = CASE WHEN $2::text = 'published' THEN NOW() ELSE published_at END,
+              cancelled_at = CASE WHEN $2::text = 'cancelled' THEN NOW() ELSE cancelled_at END,
+              cancellation_reason = CASE WHEN $2::text = 'cancelled' THEN $3::text ELSE cancellation_reason END,
               expected_version = expected_version + 1,
               updated_at = NOW()
         WHERE id = $1 RETURNING *`,
-      [opportunityId, status],
+      [opportunityId, status, reason || null],
     );
-    if (status === 'cancelled') {
-      await client.query(
-        `UPDATE investment_opportunities
-            SET cancelled_at = NOW(), cancellation_reason = $2::text
-          WHERE id = $1`,
-        [opportunityId, reason || null],
-      );
-      const { rows: refreshed } = await client.query(
-        `SELECT * FROM investment_opportunities WHERE id = $1`, [opportunityId],
-      );
-      return formatOpportunity(refreshed[0]);
-    }
     return formatOpportunity(updated[0]);
   }, 'invest_set_opportunity_status');
 }

@@ -635,6 +635,18 @@ exports.setWorkspaceContext = async (req, res, next) => {
              last_selected_at = NOW()`,
       [req.user.id, businessId, acc.rows[0].membership_id, restaurantId]
     );
+    // G5-32 (D-926): bind the presenting session to this business, so a
+    // later removal from this business revokes only this business's
+    // sessions. req.csrfSid is the access token's sid, set globally by
+    // parseAuthIdentity; it matches sessions.csrf_sid. Without a sid
+    // (e.g. an impersonation token) the session stays account-level.
+    if (req.csrfSid) {
+      await pool.query(
+        `UPDATE sessions SET business_id = $1
+          WHERE user_id = $2 AND csrf_sid = $3 AND is_valid = TRUE`,
+        [businessId, req.user.id, req.csrfSid]
+      );
+    }
     res.json({ data: { ok: true, business_id: businessId, restaurant_id: restaurantId, role: acc.rows[0].effective_role } });
   } catch (err) {
     next(err);

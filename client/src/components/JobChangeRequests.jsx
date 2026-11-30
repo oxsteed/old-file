@@ -60,6 +60,7 @@ export default function JobChangeRequests({ jobId, userId, isHelper, canWrite, c
         <p dir="auto">{x.description}</p>
         <p><bdi>{money(x.priceChangeCents)}</bdi></p>
         {x.paymentAction === 'reauthorization_required' && <p>{c('reauth')}</p>}
+        {x.status === 'accepted' && x.agreementId && <p><a href={`/agreements/${encodeURIComponent(x.agreementId)}`} data-track="ui.0e0a006f0e.1">{c('signAgreement')}</a></p>}
         {canWrite && x.status === 'proposed' && !mine && <>
           <button type="button" className="jdp-btn-ghost" disabled={busy} onClick={() => respond(x.id, { action: 'accept' })} data-track="ui.helperG4.changes.accept">{c('accept')}</button>
           {' '}<button type="button" className="jdp-btn-ghost" disabled={busy} onClick={() => respond(x.id, { action: 'decline' })} data-track="ui.helperG4.changes.decline">{c('decline')}</button>

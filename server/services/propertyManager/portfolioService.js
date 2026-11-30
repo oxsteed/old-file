@@ -1,6 +1,7 @@
 'use strict';
 // Group 7 items 301-310 (portfolio, delegation) and 346-350 (transfer).
 const pool = require('../../db');
+const logger = require('../../utils/logger');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
 const { ACTIVE_ASSIGNMENT, cents, oneOf, property, propertyAccess } = require('./access');
@@ -71,9 +72,9 @@ async function profile(businessId, propertyId, user, role) {
   const [units, areas, assignments, history] = await Promise.all([
     pool.query(`SELECT id, unit_label, property_type, occupancy_status, contact_name, contact_phone, contact_email, access_summary, priority_tier FROM property_portfolio_units WHERE property_id=$1 ORDER BY unit_label`, [p.id]),
     pool.query('SELECT id, name, kind, access_notes, archived_at FROM property_common_areas WHERE property_id=$1 AND archived_at IS NULL ORDER BY name', [p.id]),
-    pool.query(`SELECT a.id, a.role, a.unit_id, a.user_id, a.contact_name, a.contact_email, a.contact_phone, a.starts_at, a.ends_at, a.reviewed_at,
+    pool.query(`SELECT a.id, a.role, a.unit_id, a.user_id, a.contact_name, a.contact_email, a.contact_phone, a.status, a.invite_email, a.starts_at, a.ends_at, a.reviewed_at,
         NULLIF(TRIM(CONCAT(us.first_name,' ',us.last_name)),'') AS user_name FROM property_staff_assignments a LEFT JOIN users us ON us.id=a.user_id
-        WHERE a.property_id=$1 AND ${ACTIVE_ASSIGNMENT} ORDER BY a.role, a.created_at`, [p.id]),
+        WHERE a.property_id=$1 AND ((a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())) OR (a.status='invited' AND $2::boolean)) ORDER BY a.role, a.created_at`, [p.id, admin]),
     pool.query(`SELECT id, title, status, urgency, issue_category, unit_label, created_at, status_updated_at, actual_cost FROM property_maintenance_requests WHERE property_id=$1 ORDER BY created_at DESC LIMIT 100`, [p.id]),
   ]);
   return { property: p, can_manage: admin, my_roles: roles, units: units.rows, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history: history.rows };
@@ -145,33 +146,124 @@ async function assign(businessId, propertyId, actor, body) {
   const role = oneOf(body?.role, ROLES, 'role');
   const p = await property(pool, businessId, propertyId);
   if (p.status !== 'active') fail(409, 'property_archived');
-  let userId = null; let unitId = null;
+  let userId = null; let unitId = null; let inviteEmail = null;
   if (body.user_id) {
     userId = uuid(body.user_id, 'user_id');
     const { rows } = await pool.query(`SELECT 1 FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' AND (access_valid_until IS NULL OR access_valid_until > NOW())`, [businessId, userId]);
     if (!rows.length) fail(409, 'not_a_team_member');
+  } else if (body.invite_email) {
+    // 306 (D-931) + 309 (D-932): invite by email instead of assigning a
+    // member directly. The invite mints a member invite + a pending
+    // assignment; see inviteAssignment.
+    inviteEmail = text(body.invite_email, 255);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail)) invalid('invite_email');
+    inviteEmail = inviteEmail.toLowerCase();
   } else if (role !== 'unit_contact') invalid('user_id');
   if (role === 'unit_contact') {
     unitId = uuid(body.unit_id, 'unit_id');
     const { rows } = await pool.query('SELECT 1 FROM property_portfolio_units WHERE id=$1 AND property_id=$2', [unitId, p.id]);
     if (!rows.length) fail(404, 'not_found');
   }
-  const contactName = userId ? null : text(body.contact_name, 160);
+  // An invited row needs a name or an email (widened table CHECK); a
+  // contact-only unit_contact still needs the name.
+  const contactName = userId ? null : text(body.contact_name, 160, { required: !inviteEmail });
+  const contactEmail = text(body.contact_email, 255, { required: false });
+  if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) invalid('contact_email');
+  const contactPhone = text(body.contact_phone, 40, { required: false });
   const startsAt = body.starts_at ? isoDate(body.starts_at, 'starts_at') : new Date().toISOString();
   const endsAt = body.ends_at ? isoDate(body.ends_at, 'ends_at') : null;
-  if (role === 'coverage' && !endsAt) invalid('ends_at');
+  // An invited coverage row ends with the invite itself, so no explicit
+  // ends_at is required on the invite path.
+  if (role === 'coverage' && !endsAt && !inviteEmail) invalid('ends_at');
   if (endsAt && endsAt <= startsAt) invalid('ends_at');
+  if (inviteEmail) {
+    return inviteAssignment(businessId, p, actor, { role, unitId, inviteEmail, contactName, contactEmail, contactPhone, startsAt, endsAt });
+  }
   if (userId) {
     const { rows: dup } = await pool.query(`SELECT 1 FROM property_staff_assignments a WHERE a.property_id=$1 AND a.user_id=$2 AND a.role=$3 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())`, [p.id, userId, role]);
     if (dup.length) fail(409, 'already_assigned');
   }
   const { rows: [a] } = await pool.query(`INSERT INTO property_staff_assignments(business_id, property_id, unit_id, user_id, contact_name, contact_email, contact_phone, role, starts_at, ends_at, assigned_by)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`, [businessId, p.id, unitId, userId, contactName, text(body.contact_email, 255, { required: false }), text(body.contact_phone, 40, { required: false }), role, startsAt, endsAt, actor]);
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`, [businessId, p.id, unitId, userId, contactName, contactEmail, contactPhone, role, startsAt, endsAt, actor]);
   if (userId) await notify(userId, 'property_assigned', { property: p.label }, `property_assigned:${a.id}`, url(businessId, p.id));
   return a;
 }
+
+// 306 (D-931) + 309 (D-932): invite by email. The invitee gets a
+// business-member invite (role employee, D-961) and a pending `invited`
+// assignment that activates when they accept; an existing member is
+// assigned directly and no invite is minted.
+async function inviteAssignment(businessId, p, actor, { role, unitId, inviteEmail, contactName, contactEmail, contactPhone, startsAt, endsAt }) {
+  const { row, memberInvite, inviteeId, actorName, businessName } = await withTransaction(pool, async (db) => {
+    const { rows: [found] } = await db.query(
+      `SELECT id FROM users WHERE LOWER(email)=$1 AND is_active=TRUE AND deleted_at IS NULL`, [inviteEmail]);
+    const inviteeId = found?.id || null;
+    const { rows: [biz] } = await db.query('SELECT user_id, business_name FROM businesses WHERE id=$1', [businessId]);
+    if (inviteeId) {
+      const { rows: mem } = await db.query(
+        `SELECT 1 FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW())`,
+        [businessId, inviteeId]);
+      if (mem.length) {
+        const { rows: dup } = await db.query(
+          `SELECT 1 FROM property_staff_assignments a WHERE a.property_id=$1 AND a.user_id=$2 AND a.role=$3 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())`,
+          [p.id, inviteeId, role]);
+        if (dup.length) fail(409, 'already_assigned');
+        const { rows: [a] } = await db.query(
+          `INSERT INTO property_staff_assignments(business_id, property_id, unit_id, user_id, contact_name, contact_email, contact_phone, role, starts_at, ends_at, assigned_by)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+          [businessId, p.id, unitId, inviteeId, null, contactEmail, contactPhone, role, startsAt, endsAt, actor]);
+        return { row: a, memberInvite: null, inviteeId, actorName: null, businessName: biz.business_name };
+      }
+    }
+    // Mint (or reuse) the pending member invite, then the pending
+    // assignment. The invite is the clock: the assignment ends when it
+    // expires. A reused invite past its expiry is refreshed first, so a
+    // re-invite after expiry does not mint a stillborn assignment.
+    const { rows: [inv] } = await db.query(
+      `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status, expires_at)
+       VALUES ($1,$2,$3,'employee',$4,'pending', NOW() + INTERVAL '14 days')
+       ON CONFLICT (business_id, invite_email) WHERE status='pending' DO NOTHING RETURNING *`,
+      [businessId, biz.user_id, inviteeId, inviteEmail]);
+    let memberInvite = inv || (await db.query(
+      `SELECT * FROM business_members WHERE business_id=$1 AND invite_email=$2 AND status='pending' ORDER BY invited_at DESC LIMIT 1`,
+      [businessId, inviteEmail])).rows[0];
+    if (memberInvite.expires_at && new Date(memberInvite.expires_at) <= new Date()) {
+      const { rows: [refreshed] } = await db.query(
+        `UPDATE business_members SET expires_at = NOW() + INTERVAL '14 days' WHERE id=$1 RETURNING *`, [memberInvite.id]);
+      memberInvite = refreshed;
+    }
+    const { rows: dup } = await db.query(
+      `SELECT 1 FROM property_staff_assignments a WHERE a.property_id=$1 AND a.role=$2 AND a.status='invited' AND (a.ends_at IS NULL OR a.ends_at > NOW())
+         AND ((a.user_id IS NOT NULL AND a.user_id=$3) OR LOWER(a.invite_email)=$4)`,
+      [p.id, role, inviteeId, inviteEmail]);
+    if (dup.length) fail(409, 'already_assigned');
+    const { rows: [a] } = await db.query(
+      `INSERT INTO property_staff_assignments(business_id, property_id, unit_id, user_id, contact_name, contact_email, contact_phone, role, status, invite_email, starts_at, ends_at, assigned_by)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,'invited',$9,$10,$11,$12) RETURNING *`,
+      [businessId, p.id, unitId, inviteeId, contactName, contactEmail, contactPhone, role, inviteEmail, startsAt, endsAt && new Date(endsAt) < new Date(memberInvite.expires_at) ? endsAt : memberInvite.expires_at, actor]);
+    const { rows: [actorRow] } = await db.query('SELECT first_name FROM users WHERE id=$1', [actor]);
+    return { row: a, memberInvite, inviteeId, actorName: actorRow?.first_name || null, businessName: biz.business_name };
+  }, 'property_assignment_invite');
+  if (memberInvite && inviteeId) {
+    await notify(inviteeId, 'member_invite', {
+      invite_id: memberInvite.id, business_id: businessId, business_name: businessName, role: 'employee',
+      params: { businessName: businessName, role: 'employee' },
+    }, `member-invite:${memberInvite.id}`, url(businessId, p.id));
+  } else if (memberInvite) {
+    // No account yet: email the invitation (fire-and-forget, like inviteMember).
+    const emailUtils = require('../../utils/email');
+    emailUtils.sendBusinessInviteEmail(inviteEmail, {
+      businessName, inviterName: actorName, role: 'employee', language: null,
+      inviteId: memberInvite.id, jobRole: null,
+    }).catch((err) => logger.warn('property invite email failed', { err: err?.message, inviteId: memberInvite.id, email: inviteEmail }));
+  } else if (inviteeId) {
+    await notify(inviteeId, 'property_assigned', { property: p.label }, `property_assigned:${row.id}`, url(businessId, p.id));
+  }
+  return row;
+}
 async function endAssignment(businessId, assignmentId, actor, reason = 'removed') {
-  const { rows: [a] } = await pool.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$3, end_reason=$4 WHERE id::text=$1 AND business_id=$2 AND status='active' RETURNING *`, [String(assignmentId), businessId, actor, reason]);
+  // Ending an invited row cancels the invite.
+  const { rows: [a] } = await pool.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$3, end_reason=$4 WHERE id::text=$1 AND business_id=$2 AND status IN ('active','invited') RETURNING *`, [String(assignmentId), businessId, actor, reason]);
   if (!a) fail(404, 'not_found');
   return a;
 }

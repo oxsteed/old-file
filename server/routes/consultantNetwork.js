@@ -108,5 +108,8 @@ router.get('/public/:userId', controller.getPublicConsultantProfile);
 // Admin profile approval workflow (504).
 router.get('/admin/profiles', authenticate, requireAdmin, controller.listConsultantProfilesForReview);
 router.post('/admin/profiles/:userId/decision', authenticate, requireAdmin, controller.decideConsultantProfileApproval);
+// G10-8 (D-938, D-963): admin queue for below-floor cut requests.
+router.get('/admin/cut-requests', authenticate, requireAdmin, controller.listPendingCutRequests);
+router.post('/admin/cut-requests/:requestId/decision', authenticate, requireAdmin, controller.decideCutRequest);
 
 module.exports = router;

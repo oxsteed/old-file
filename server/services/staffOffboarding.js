@@ -47,19 +47,21 @@
  *     business are deleted here, so every removal path (remove, legacy
  *     revoke, expiry, self-leave) clears them, not just self-leave.
  *
- * G5-32 forced-logout note (Batch E, 298): when revokeAccountSessions
- * is true (the remove/revoke paths; default), every refresh token for
- * the user is revoked in this transaction, so the member is signed out
- * on all devices once their access token expires (access tokens live
- * up to 15 minutes). That revocation is account-wide, not
- * business-scoped: sessions carry no business id, so there is no
- * business-scoped session to revoke. After re-login the member lands
- * on Personal Home: the workspace route redirects an unknown business
- * to `/` (G5-31) and the home route renders the workspaceUnavailable
+ * G5-32 business-scoped sessions (approved-decisions batch, D-926):
+ * sessions carry a business id, stamped when the user selects a
+ * workspace (setWorkspaceContext binds the presenting session via its
+ * sid); NULL means an account-level session. When revokeBusinessSessions
+ * is true (the remove/revoke paths; default), only the sessions bound
+ * to THIS business are revoked in this transaction, so the member keeps
+ * their personal account and their other businesses: their other
+ * sessions stay valid and refresh. After re-login the member lands on
+ * Personal Home: the workspace route redirects an unknown business to
+ * `/` (G5-31) and the home route renders the workspaceUnavailable
  * notice there. The expiry and self-leave paths pass
- * revokeAccountSessions: false, so a member whose access simply ended
- * (or who left voluntarily) is NOT force-logged-out of their personal
- * account or their other businesses.
+ * revokeBusinessSessions: false, so a member whose access simply ended
+ * (or who left voluntarily) loses no session at all. Business routes
+ * still deny without membership, so a surviving session can never mint
+ * business access on its own.
  *
  * Staff history is deliberately NOT deleted here. Schedules, time entries
  * and training records are wage-and-hour history; migrations 946 and 1202
@@ -102,7 +104,7 @@ async function applyStaffOffboarding(client, {
   membershipId = null,
   removedBy = null,
   reassignToUserId = null,
-  revokeAccountSessions = true,
+  revokeBusinessSessions = true,
 } = {}) {
   const empty = {
     pinsDeactivated: 0,
@@ -298,17 +300,21 @@ async function applyStaffOffboarding(client, {
     [userId, businessId]
   );
 
-  // Audit fix (finding 32): a refresh token is a long-lived credential, not
-  // a membership row. Revoke every refresh token for the offboarded user
-  // inside the same transaction, so a revoked member cannot silently mint
-  // new access tokens. Any failure rolls the offboarding back (fail closed).
+  // Audit fix (finding 32), business-scoped per G5-32 (D-926): a refresh
+  // token is a long-lived credential, not a membership row. Revoke only
+  // the sessions bound to THIS business inside the same transaction, so
+  // a revoked member cannot silently mint new access tokens for this
+  // business, while their personal account and other businesses keep
+  // working. Sessions with business_id NULL (never bound to a workspace)
+  // are account-level and survive. Any failure rolls the offboarding
+  // back (fail closed).
   // NOTE: refresh tokens live in the `sessions` table (migration 027 dropped
   // the legacy refresh_tokens table; authController uses sessions).
-  const refreshTokens = revokeAccountSessions ? await client.query(
+  const refreshTokens = revokeBusinessSessions ? await client.query(
     `UPDATE sessions SET is_valid = FALSE, revoked_at = NOW()
-      WHERE user_id = $1 AND is_valid = TRUE
+      WHERE user_id = $1 AND business_id = $2 AND is_valid = TRUE
       RETURNING id`,
-    [userId]
+    [userId, businessId]
   ) : {rowCount:0};
 
   const counts = {

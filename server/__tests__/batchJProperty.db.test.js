@@ -86,6 +86,35 @@ describeDb('Batch J: property case, transfer, escalation', () => {
     expect(calls('property_sla_breach', owner).length).toBe(stamped);
   });
 
+  test('D-515: manager re-alerts an already-alerted breach; the job still alerts once', async () => {
+    const past = new Date(Date.now() - 2 * 3600e3).toISOString();
+    const future = new Date(Date.now() + 4 * 3600e3).toISOString();
+    const breached = await mkReq({ title: 'Re-alert me', urgency: 'urgent', sla: past });
+    const fresh = await mkReq({ title: 'Not yet due', urgency: 'urgent', sla: future });
+    // Not breached yet: 409. Unknown request: 404. Staff cannot re-alert: 403.
+    await request(app).post(`${B()}/requests/${fresh}/re-alert`).set(as(manager)).expect(409);
+    await request(app).post(`${B()}/requests/${crypto.randomUUID()}/re-alert`).set(as(manager)).expect(404);
+    await request(app).post(`${B()}/requests/${breached}/re-alert`).set(as(staff)).expect(403);
+    // First alert via the job, then re-alert twice.
+    await runPropertySlaBreachEscalationJob();
+    const stamp = (await pool.query('SELECT sla_alerted_at, sla_realert_count FROM property_maintenance_requests WHERE id=$1', [breached])).rows[0];
+    expect(stamp.sla_alerted_at).not.toBeNull();
+    const before = calls('property_sla_breach_realert', owner).length;
+    const r1 = (await request(app).post(`${B()}/requests/${breached}/re-alert`).set(as(manager)).expect(200)).body;
+    expect(r1).toMatchObject({ id: breached, realert_count: 1 });
+    expect(calls('property_sla_breach_realert', owner).length).toBe(before + 1);
+    const r2 = (await request(app).post(`${B()}/requests/${breached}/re-alert`).set(as(manager)).expect(200)).body;
+    expect(r2).toMatchObject({ realert_count: 2 });
+    // The first-alert stamp is untouched and the job still does not re-alert.
+    const after = (await pool.query('SELECT sla_alerted_at, sla_realerted_at, sla_realert_count FROM property_maintenance_requests WHERE id=$1', [breached])).rows[0];
+    expect(after.sla_alerted_at.getTime()).toBe(stamp.sla_alerted_at.getTime());
+    expect(after.sla_realerted_at).not.toBeNull();
+    expect(after.sla_realert_count).toBe(2);
+    const firstCount = calls('property_sla_breach', owner).length;
+    await runPropertySlaBreachEscalationJob();
+    expect(calls('property_sla_breach', owner).length).toBe(firstCount);
+  });
+
   test('342+343: relocation note, follow-up recompute only on change, inspection on follow-up', async () => {
     const get = async () => (await request(app).get(`/api/maintenance-requests/${reqA}`).set(as(manager)).expect(200)).body.request;
     expect((await get()).follow_up_due_at.slice(0, 10)).toBe('2026-12-01');

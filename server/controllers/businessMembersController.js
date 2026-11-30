@@ -160,6 +160,8 @@ async function listMembers(req, res) {
          bm.pay_rate_cents,
          bm.pay_rate_period,
          bm.expires_at,
+         bm.member_type,
+         bm.company_name,
          u.id          AS user_id,
          u.first_name,
          u.last_name,
@@ -203,6 +205,13 @@ async function inviteMember(req, res) {
     // also makes changes involving a manager owner-only in practice.
     if (!canActOnRole(biz.actor_role, role)) {
       return res.status(403).json({ error: 'You can only invite members to roles below your own' });
+    }
+
+    // 268 (D-928): the member type is staff (employee) or subcontractor;
+    // anything else is rejected rather than silently treated as staff.
+    const memberType = req.body.member_type || req.body.memberType || null;
+    if (memberType !== null && !['staff', 'subcontractor'].includes(memberType)) {
+      return res.status(400).json({ error: 'Member type must be staff or subcontractor' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -267,7 +276,7 @@ async function inviteMember(req, res) {
       // overrides on the new membership (shared with the careers onboarding run).
       await teamMembership.applyJobRolePreset(client, created.id, jobRolePreset, req.user.id);
       // Groups 5-6 item 268: subcontractors only see work assigned to them.
-      if (req.body.member_type === 'subcontractor') {
+      if (memberType === 'subcontractor') {
         const company = typeof req.body.company_name === 'string' ? req.body.company_name.trim().slice(0, 120) : null;
         await require('../services/businessOwner/workJobsService').applySubcontractorScope(client, created.id, req.user.id, company);
         created.member_type = 'subcontractor'; created.company_name = company;
@@ -814,6 +823,19 @@ async function acceptInvitation(req, res) {
         // Membership and the member's access projection version commit
         // together so the new workspace appears without a stale-session gap.
         await bumpProjection(client, accepted.rows[0].member_id);
+        // 306 (D-931) + 309 (D-932): a pending property invite for this
+        // person activates with the membership, in the same transaction.
+        // The member invite itself is the clock (the accept above already
+        // required it live), so the assignment's matching expiry is live too.
+        const { rows: activated } = await client.query(
+          `UPDATE property_staff_assignments a SET status='active', user_id=$1
+             FROM properties p
+            WHERE a.property_id=p.id AND a.business_id=$2 AND a.status='invited'
+              AND (a.user_id=$1 OR LOWER(a.invite_email)=LOWER($3))
+            RETURNING a.id, a.property_id, p.label`,
+          [req.user.id, accepted.rows[0].business_id, req.user.email?.toLowerCase()]
+        );
+        accepted.rows[0].activatedAssignments = activated;
       }
       return accepted;
     }, 'business_invitation_accept');
@@ -843,6 +865,14 @@ async function acceptInvitation(req, res) {
       after_state: { status: 'active', role: record.role },
       business_id: record.business_id,
     });
+    // 306/309: tell the new member about each property assignment that
+    // just activated with their acceptance.
+    for (const a of (record.activatedAssignments || [])) {
+      try {
+        const { notify } = require('../services/businessOwner/common');
+        await notify(req.user.id, 'property_assigned', { property: a.label }, `property_assigned:${a.id}`, `/business/${record.business_id}/workspace?tab=properties&property=${a.property_id || ''}`);
+      } catch (_notifyErr) { /* activation already committed; never fail the accept */ }
+    }
     // F-12: join the new member's live sockets to the rooms their role allows.
     permissionsService.invalidateCache(record.business_id, req.user.id);
     // G-2/G-3: accepting a team invitation completes the team signup
@@ -882,6 +912,12 @@ async function declineInvitation(req, res) {
       [record.id]
     );
     if (declined) {
+      // 306/309: a declined invite ends its pending property invites too.
+      await pool.query(
+        `UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), end_reason='invite_declined'
+          WHERE business_id=$1 AND status='invited' AND (user_id=$2 OR LOWER(invite_email)=LOWER($3))`,
+        [declined.business_id, req.user.id, declined.invite_email]
+      );
       await logBusinessAction(req, {
         action: 'business.member.invite_declined',
         target_type: 'business_member',
