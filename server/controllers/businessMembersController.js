@@ -160,6 +160,8 @@ async function listMembers(req, res) {
          bm.pay_rate_cents,
          bm.pay_rate_period,
          bm.expires_at,
+         bm.member_type,
+         bm.company_name,
          u.id          AS user_id,
          u.first_name,
          u.last_name,
@@ -203,6 +205,13 @@ async function inviteMember(req, res) {
     // also makes changes involving a manager owner-only in practice.
     if (!canActOnRole(biz.actor_role, role)) {
       return res.status(403).json({ error: 'You can only invite members to roles below your own' });
+    }
+
+    // 268 (D-928): the member type is staff (employee) or subcontractor;
+    // anything else is rejected rather than silently treated as staff.
+    const memberType = req.body.member_type || req.body.memberType || null;
+    if (memberType !== null && !['staff', 'subcontractor'].includes(memberType)) {
+      return res.status(400).json({ error: 'Member type must be staff or subcontractor' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -267,7 +276,7 @@ async function inviteMember(req, res) {
       // overrides on the new membership (shared with the careers onboarding run).
       await teamMembership.applyJobRolePreset(client, created.id, jobRolePreset, req.user.id);
       // Groups 5-6 item 268: subcontractors only see work assigned to them.
-      if (req.body.member_type === 'subcontractor') {
+      if (memberType === 'subcontractor') {
         const company = typeof req.body.company_name === 'string' ? req.body.company_name.trim().slice(0, 120) : null;
         await require('../services/businessOwner/workJobsService').applySubcontractorScope(client, created.id, req.user.id, company);
         created.member_type = 'subcontractor'; created.company_name = company;
