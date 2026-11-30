@@ -935,6 +935,11 @@ exports.replaceContact = async (req, res) => {
     }
     await logBookingAudit(booking.id, `${kind}_replaced`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
+    // R50 (D-588): a removed named-only party gets the notice on their
+    // registered update email, the same channel as guest-access removal.
+    const removedChannel = oldUserId
+      ? 'account'
+      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind);
     // Deliver the fresh link to the new account party, if there is one.
     if (userId) {
       const isRecipient = kind === 'recipient';
@@ -965,6 +970,8 @@ exports.replaceContact = async (req, res) => {
         recipientToken: kind === 'recipient' ? token : undefined,
         statusToken: kind === 'site_contact' ? token : undefined,
         statusTokenExpiresAt: expiresAt,
+        removedNotified: removedChannel !== 'none',
+        removedChannel,
       },
     });
   } catch (err) {
@@ -988,13 +995,9 @@ exports.removeGuestAccess = async (req, res) => {
       return sendValidationError(res, { kind: 'Kind must be recipient or site_contact' });
     }
     const oldUserId = kind === 'recipient' ? booking.recipient_user_id : booking.site_contact_user_id;
-    // D-588 (item 120): when the removed party has a registered update
-    // email, the removal notice is emailed there; the response says
-    // which channel carried the notice, or 'none' when there is none.
-    const { rows: updateEmails } = await pool.query(
-      `SELECT email FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2`,
-      [booking.id, kind]
-    );
+    // D-588 (item 120, R50): when the removed party has a registered
+    // update email, the removal notice is emailed there; the response
+    // says which channel carried the notice, or 'none' when there is none.
     let updated;
     if (kind === 'recipient') {
       const { rows } = await pool.query(
@@ -1024,21 +1027,9 @@ exports.removeGuestAccess = async (req, res) => {
     }
     await logBookingAudit(booking.id, `${kind}_access_removed`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
-    let channel = oldUserId ? 'account' : 'none';
-    if (!oldUserId && updateEmails.length) {
-      for (const row of updateEmails) {
-        try {
-          await sendEmail({
-            to: row.email,
-            subject: 'Your access to a booking visit has ended',
-            text: `Your access to the visit for ${booking.service_name} on ${booking.requested_date} has been removed by the booker. The status link no longer works.`,
-          });
-          channel = 'email';
-        } catch (err) {
-          logger.warn('Failed to email removal notice', { bookingId: booking.id, error: err.message });
-        }
-      }
-    }
+    const channel = oldUserId
+      ? 'account'
+      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind);
     return res.json({
       success: true,
       data: {

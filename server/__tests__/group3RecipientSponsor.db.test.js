@@ -388,6 +388,63 @@ describe('Group 3 recipient and sponsor', () => {
     expect(gone.statusCode).toBe(403);
   });
 
+  test('R50 (D-588): a removed named-only party gets the removal notice by email', async () => {
+    async function createNamedOnlyBooking() {
+      const created = await createBooking({
+        overrides: {
+          recipientUserId: null, recipientName: 'Mom', recipientPhone: '555-0100',
+          siteContactUserId: siteContact, siteContactName: 'Concierge', siteContactPhone: '555-0200',
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      return created.payload.data;
+    }
+    async function registerRecipientEmail(booking) {
+      const reg = mockRes();
+      await recipientController.registerUpdateEmail(
+        { params: { token: booking.recipientToken }, body: { email: 'mom-updates@example.invalid' } },
+        reg,
+      );
+      expect(reg.statusCode).toBe(200);
+    }
+
+    // Replace: the removed named-only recipient is emailed, not silent.
+    const replaced = await createNamedOnlyBooking();
+    await registerRecipientEmail(replaced);
+    const replace = mockRes();
+    await recipientController.replaceContact(
+      { params: { bookingId: replaced.id }, user: { id: booker }, body: { kind: 'recipient', name: 'New Mom', phone: '555-0111' } },
+      replace,
+    );
+    expect(replace.statusCode).toBe(200);
+    expect(replace.payload.data.removedNotified).toBe(true);
+    expect(replace.payload.data.removedChannel).toBe('email');
+
+    // Revocation: the named-only recipient is emailed, the account site
+    // contact is notified in-app, and the response says so for both.
+    const revoked = await createNamedOnlyBooking();
+    await registerRecipientEmail(revoked);
+    const revoke = mockRes();
+    await bookingController.revokeStatusLink(
+      { params: { bookingId: revoked.id }, user: { id: booker } },
+      revoke,
+    );
+    expect(revoke.statusCode).toBe(200);
+    expect(revoke.payload.data.removedNotified).toEqual({ recipient: true, siteContact: true });
+
+    // No channel at all: the removal is silent and the response says so
+    // explicitly (notified:false, channel:'none'), never accidental.
+    const silent = await createNamedOnlyBooking();
+    const removed = mockRes();
+    await recipientController.removeGuestAccess(
+      { params: { bookingId: silent.id }, user: { id: booker }, body: { kind: 'recipient' } },
+      removed,
+    );
+    expect(removed.statusCode).toBe(200);
+    expect(removed.payload.data.notified).toBe(false);
+    expect(removed.payload.data.channel).toBe('none');
+  });
+
   test('items 116/118/146: sharing preview, update email, opt-out ends notifications', async () => {
     const booking = await createLinkedBooking();
     const preview = mockRes();

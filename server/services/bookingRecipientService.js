@@ -401,6 +401,39 @@ async function sendVisitReminders() {
   return { sent, checked: bookings.length };
 }
 
+/**
+ * D-588 (item 120, R50): when the removed party has no account, the
+ * removal notice rides their registered update email. Returns 'email'
+ * when at least one notice was attempted, else 'none'. An account party
+ * is notified in-app (notifyAccountParty), never by this helper. A
+ * removal notice is about the party's own access ending, not
+ * marketing, so it is sent even when the party opted out of updates.
+ * (sendEmail only throws on transport failure; an unconfigured
+ * provider returns a failure object, which the caller treats the same
+ * way as the inline D-588 code did: the attempt is the record.)
+ */
+async function notifyRemovedPartyByEmail(booking, kind) {
+  const { rows } = await pool.query(
+    `SELECT email FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2`,
+    [booking.id, kind]
+  );
+  if (!rows.length) return 'none';
+  let sent = false;
+  for (const row of rows) {
+    try {
+      await sendEmail({
+        to: row.email,
+        subject: 'Your access to a booking visit has ended',
+        text: `Your access to the visit for ${booking.service_name} on ${booking.requested_date} has been removed by the booker. The status link no longer works.`,
+      });
+      sent = true;
+    } catch (err) {
+      logger.warn('Failed to email removal notice', { bookingId: booking.id, error: err.message });
+    }
+  }
+  return sent ? 'email' : 'none';
+}
+
 module.exports = {
   maskPhone,
   tokenHash,
@@ -409,6 +442,7 @@ module.exports = {
   loadBooking,
   isMuted,
   notifyAccountParty,
+  notifyRemovedPartyByEmail,
   notifyBookerOfSiteAction,
   notifyVisitCompleted,
   notifyProviderArrived,
