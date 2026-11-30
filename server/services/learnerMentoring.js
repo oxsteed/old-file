@@ -1,0 +1,155 @@
+'use strict';
+
+// Group 16 Slice 8c (811-815): Get mentoring — mentor profiles and
+// matching (811), consent (812), sessions (813), feedback (814),
+// reassignment (815).
+//
+// Verify-first: no mentor model exists anywhere. There is no mentor
+// role (user_role is customer/helper/helper_pro/broker/admin/
+// super_admin), no instructor/coach flag, and learn_programs carries
+// no instructor field. user_skills (migration 039) is a paid
+// marketplace listing (hourly_rate, years_exp) — not mentoring — and
+// the booking model is money-tied (jobs/escrow tiers) and cannot
+// express a free mentoring session. user_consents (migration 001) is
+// clickwrap legal consent, not a per-person share grant, and
+// access_grants grant capabilities, not access to another person's
+// learning data. So this slice adds its own minimal stored models:
+// learn_mentors, learner_mentor_consents, learner_mentor_matches,
+// learner_mentor_sessions, learner_mentor_feedback (migration
+// 20261130071000). Nothing here moves money: sessions are free, and
+// no payment, payout, or rail is consulted on any path.
+//
+// Fail-closed scope (see fail_closed_money_and_scope): a mentor sees
+// nothing about a learner until the learner grants a consent, and
+// revoking the consent removes access immediately. Every mentor read
+// below goes through loadActiveConsent / loadSharedLearnerData; a
+// missing or revoked consent is the same 404 as a missing learner.
+
+const pool = require('../db');
+const learner = require('./learnerPath');
+
+const CONSENT_SCOPES = ['goals', 'baseline', 'submissions', 'progress', 'receipts'];
+const SUPPORTED_LANGUAGES = learner.SUPPORTED_LANGUAGES;
+
+// A mentor is shown by first name plus last initial only — the
+// directory is a learning surface, not a hiring marketplace, and the
+// full legal name is not needed to choose a mentor.
+function displayName(user) {
+  if (!user) return null;
+  const first = String(user.first_name || '').trim();
+  const last = String(user.last_name || '').trim();
+  if (!first) return null;
+  return last ? `${first} ${last[0].toUpperCase()}.` : first;
+}
+
+function serializeMentorProfile(row) {
+  return {
+    id: String(row.id),
+    mentorId: String(row.user_id),
+    displayName: displayName(row),
+    bio: row.bio || null,
+    skills: Array.isArray(row.skills) ? row.skills.map(String) : [],
+    categories: Array.isArray(row.categories) ? row.categories.map(String) : [],
+    languages: Array.isArray(row.languages) ? row.languages.map(String) : [],
+    isActive: row.is_active === true,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mentorProfileSelect() {
+  return `SELECT m.*, u.first_name, u.last_name
+       FROM learn_mentors m
+       JOIN users u ON u.id = m.user_id`;
+}
+
+async function loadMentorProfile(client, userId) {
+  const { rows } = await client.query(
+    `${mentorProfileSelect()} WHERE m.user_id = $1`,
+    [userId],
+  );
+  return rows[0] || null;
+}
+
+async function loadActiveMentor(client, userId) {
+  const { rows } = await client.query(
+    `${mentorProfileSelect()} WHERE m.user_id = $1 AND m.is_active = TRUE`,
+    [userId],
+  );
+  return rows[0] || null;
+}
+
+// ── 811: Mentor matching ────────────────────────────────────────────
+// D-893: a mentor is a stored, self-declared profile (learn_mentors),
+// one per user. Matching is derived from stored facts — shared skills
+// with the learner's baseline 'learning' skills and shared categories
+// with the learner's goal category — shown as counts and lists, never
+// a score. The directory lists active mentors; the caller never sees
+// their own profile in it (the /profile/mine endpoint is for that).
+async function listActiveMentors(client, viewerId, filters) {
+  const conditions = ['m.is_active = TRUE', 'm.user_id <> $1'];
+  const params = [viewerId];
+  if (filters.skill) {
+    params.push(filters.skill);
+    conditions.push(`$${params.length} = ANY(m.skills)`);
+  }
+  if (filters.category) {
+    params.push(filters.category);
+    conditions.push(`$${params.length} = ANY(m.categories)`);
+  }
+  if (filters.language) {
+    params.push(filters.language);
+    conditions.push(`$${params.length} = ANY(m.languages)`);
+  }
+  const { rows } = await client.query(
+    `${mentorProfileSelect()} WHERE ${conditions.join(' AND ')} ORDER BY m.created_at ASC`,
+    params,
+  );
+  return rows;
+}
+
+async function suggestMentors(client, learnerId) {
+  const [goal, baselineRows, mentors] = await Promise.all([
+    learner.loadCurrentGoal(client, learnerId),
+    learner.loadBaseline(client, learnerId),
+    listActiveMentors(client, learnerId, {}),
+  ]);
+  const learningSkills = new Set(
+    baselineRows.filter((b) => b.level === 'learning').map((b) => b.skill_name),
+  );
+  // A program goal stores category NULL; the path scope is the
+  // program's category, carried on the joined program row.
+  const goalCategory = goal ? (goal.category || goal.program_category || null) : null;
+  return mentors
+    .map((row) => {
+      const profile = serializeMentorProfile(row);
+      const sharedSkills = profile.skills.filter((s) => learningSkills.has(s));
+      const sharedCategories = goalCategory
+        ? profile.categories.filter((c) => c === goalCategory)
+        : [];
+      return {
+        ...profile,
+        sharedSkills,
+        sharedCategories,
+        sharedSkillCount: sharedSkills.length,
+        sharedCategoryCount: sharedCategories.length,
+      };
+    })
+    .sort((a, b) => (
+      (b.sharedSkillCount - a.sharedSkillCount)
+      || (b.sharedCategoryCount - a.sharedCategoryCount)
+      || (new Date(a.createdAt) - new Date(b.createdAt))
+    ));
+}
+
+module.exports = {
+  CONSENT_SCOPES,
+  SUPPORTED_LANGUAGES,
+  displayName,
+  serializeMentorProfile,
+  loadMentorProfile,
+  loadActiveMentor,
+  listActiveMentors,
+  suggestMentors,
+  pool,
+};

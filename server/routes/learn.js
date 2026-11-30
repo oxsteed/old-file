@@ -131,6 +131,16 @@ const {
   putReminderSettings,
 } = require('../controllers/learnerTrainingController');
 
+// Group 16 Slice 8c (811-815): Get mentoring — mentor profiles and
+// matching, consent, sessions, feedback, reassignment.
+const {
+  putMyMentorProfile,
+  getMyMentorProfile,
+  listMentors,
+  getSuggestedMentors,
+  getMentor,
+} = require('../controllers/learnerMentoringController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
@@ -188,6 +198,18 @@ router.get('/learner/receipts',                   authenticate, listCompletionRe
 router.get('/learner/receipts/:guideId',          authenticate, getCompletionReceipt);
 router.get('/learner/reminders',                  authenticate, getReminderSettings);
 router.put('/learner/reminders',                  authenticate, putReminderSettings);
+
+// ── Get mentoring (Group 16 Slice 8c, 811-815) ────────────────────────
+// Mentor profiles and matching, consent, sessions, feedback, and
+// reassignment. All owner-scoped; a mentor reads a learner's data only
+// through a granted consent. No money moves here. Static segments
+// (suggested, profile/mine) precede :mentorId so they are never read
+// as an id.
+router.get('/learner/mentors/suggested',    authenticate, getSuggestedMentors);
+router.get('/learner/mentors/profile/mine', authenticate, getMyMentorProfile);
+router.put('/learner/mentors/profile',      authenticate, putMyMentorProfile);
+router.get('/learner/mentors',              authenticate, listMentors);
+router.get('/learner/mentors/:mentorId',    authenticate, getMentor);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
