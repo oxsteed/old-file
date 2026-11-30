@@ -6,9 +6,12 @@ name: CI
 
 on:
   push:
-    branches: [old-files-claude]
+    branches: [old-files-claude, backup]
   pull_request:
-    branches: [old-files-claude]
+    # backup is the stage-1 merge target under the two-stage model
+    # (working -> backup, then backup -> default); PRs targeting it
+    # must run CI or stage-1 merges would land with no verification.
+    branches: [old-files-claude, backup]
   workflow_dispatch:
 
 jobs:
