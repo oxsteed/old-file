@@ -350,12 +350,12 @@ router.post('/admin/ai-suggestions/:id/reject',  authenticate, requireAdmin, req
 router.get('/admin/marketplace-stats',      authenticate, requireAdmin, requirePermission('moderate_content'), adminMarketplaceStats);
 
 // Assessment rubrics and appeals — admin only (Group 16 Slice 8d, 816/819)
-router.get('/admin/learn/assessments/rubrics',        authenticate, requireAdmin, requirePermission('moderate_content'), listRubricsAdmin);
-router.post('/admin/learn/assessments/rubrics',       authenticate, requireAdmin, requirePermission('moderate_content'), createRubric);
-router.put('/admin/learn/assessments/rubrics/:id',    authenticate, requireAdmin, requirePermission('moderate_content'), updateRubric);
-router.delete('/admin/learn/assessments/rubrics/:id', authenticate, requireAdmin, requirePermission('moderate_content'), deleteRubric);
-router.get('/admin/learn/assessments/appeals',              authenticate, requireAdmin, requirePermission('moderate_content'), listAppeals);
-router.post('/admin/learn/assessments/appeals/:appealId/decide', authenticate, requireAdmin, requirePermission('moderate_content'), decideAppeal);
+router.get('/admin/assessments/rubrics',        authenticate, requireAdmin, requirePermission('moderate_content'), listRubricsAdmin);
+router.post('/admin/assessments/rubrics',       authenticate, requireAdmin, requirePermission('moderate_content'), createRubric);
+router.put('/admin/assessments/rubrics/:id',    authenticate, requireAdmin, requirePermission('moderate_content'), updateRubric);
+router.delete('/admin/assessments/rubrics/:id', authenticate, requireAdmin, requirePermission('moderate_content'), deleteRubric);
+router.get('/admin/assessments/appeals',              authenticate, requireAdmin, requirePermission('moderate_content'), listAppeals);
+router.post('/admin/assessments/appeals/:appealId/decide', authenticate, requireAdmin, requirePermission('moderate_content'), decideAppeal);
 
 // Product link CRUD — admin only
 router.get('/admin/product-links',        authenticate, requireAdmin, requirePermission('moderate_content'), adminListProductLinks);

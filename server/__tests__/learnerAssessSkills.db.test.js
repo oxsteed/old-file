@@ -170,10 +170,10 @@ dbDescribe('assess skills against the real database', () => {
     expect(list.body.rubrics).toEqual([]);
 
     // Validation: one level is too few, eleven criteria too many.
-    let bad = await auth(request(app).post('/api/learn/admin/learn/assessments/rubrics'), adminUser)
+    let bad = await auth(request(app).post('/api/learn/admin/assessments/rubrics'), adminUser)
       .send({ skill_name: FAUCET_SKILL, criteria: [{ name: 'Only', levels: [{ label: 'Yes' }] }] });
     expect(bad.status).toBe(400);
-    bad = await auth(request(app).post('/api/learn/admin/learn/assessments/rubrics'), adminUser)
+    bad = await auth(request(app).post('/api/learn/admin/assessments/rubrics'), adminUser)
       .send({
         skill_name: FAUCET_SKILL,
         criteria: Array.from({ length: 11 }, (_, i) => ({
@@ -184,12 +184,12 @@ dbDescribe('assess skills against the real database', () => {
     expect(bad.status).toBe(400);
 
     // A non-admin cannot create a rubric.
-    let forbidden = await auth(request(app).post('/api/learn/admin/learn/assessments/rubrics'), learnerUser)
+    let forbidden = await auth(request(app).post('/api/learn/admin/assessments/rubrics'), learnerUser)
       .send({ skill_name: FAUCET_SKILL, criteria: RUBRIC_CRITERIA });
     expect([401, 403]).toContain(forbidden.status);
 
     // Create: two criteria, four levels each.
-    const created = await auth(request(app).post('/api/learn/admin/learn/assessments/rubrics'), adminUser)
+    const created = await auth(request(app).post('/api/learn/admin/assessments/rubrics'), adminUser)
       .send({ skill_name: FAUCET_SKILL, criteria: RUBRIC_CRITERIA });
     expect(created.status).toBe(201);
     expect(created.body.rubric.skillName).toBe(FAUCET_SKILL);
@@ -199,7 +199,7 @@ dbDescribe('assess skills against the real database', () => {
     criteriaIds = created.body.rubric.criteria.map((c) => c.id);
 
     // Duplicate skill is 409 naming the existing rubric.
-    const dup = await auth(request(app).post('/api/learn/admin/learn/assessments/rubrics'), adminUser)
+    const dup = await auth(request(app).post('/api/learn/admin/assessments/rubrics'), adminUser)
       .send({ skill_name: FAUCET_SKILL, criteria: RUBRIC_CRITERIA });
     expect(dup.status).toBe(409);
     expect(dup.body.rubricId).toBe(rubricId);
@@ -212,7 +212,7 @@ dbDescribe('assess skills against the real database', () => {
     expect(list.body.rubrics).toHaveLength(1);
 
     // Update replaces the criteria while no assessment references it.
-    const updated = await auth(request(app).put(`/api/learn/admin/learn/assessments/rubrics/${rubricId}`), adminUser)
+    const updated = await auth(request(app).put(`/api/learn/admin/assessments/rubrics/${rubricId}`), adminUser)
       .send({ criteria: RUBRIC_CRITERIA });
     expect(updated.status).toBe(200);
     expect(updated.body.rubric.criteria).toHaveLength(2);
@@ -261,11 +261,11 @@ dbDescribe('assess skills against the real database', () => {
     expect(dup.body.assessmentId).toBe(assessmentId);
 
     // The rubric is now in use: update and delete are both 409.
-    const inUseUpdate = await auth(request(app).put(`/api/learn/admin/learn/assessments/rubrics/${rubricId}`), adminUser)
+    const inUseUpdate = await auth(request(app).put(`/api/learn/admin/assessments/rubrics/${rubricId}`), adminUser)
       .send({ criteria: RUBRIC_CRITERIA });
     expect(inUseUpdate.status).toBe(409);
     expect(inUseUpdate.body.code).toBe('rubric_in_use');
-    const inUseDelete = await auth(request(app).delete(`/api/learn/admin/learn/assessments/rubrics/${rubricId}`), adminUser);
+    const inUseDelete = await auth(request(app).delete(`/api/learn/admin/assessments/rubrics/${rubricId}`), adminUser);
     expect(inUseDelete.status).toBe(409);
     expect(inUseDelete.body.code).toBe('rubric_in_use');
 
@@ -367,23 +367,23 @@ dbDescribe('assess skills against the real database', () => {
     expect(dup.body.code).toBe('appeal_open');
 
     // A non-admin cannot decide the appeal.
-    const forbidden = await auth(request(app).post(`/api/learn/admin/learn/assessments/appeals/${appealId}/decide`), learnerUser)
+    const forbidden = await auth(request(app).post(`/api/learn/admin/assessments/appeals/${appealId}/decide`), learnerUser)
       .send({ decision: 'upheld', note: 'I decide my own appeal.' });
     expect([401, 403]).toContain(forbidden.status);
 
     // The admin queue lists the open appeal.
-    const queue = await auth(request(app).get('/api/learn/admin/learn/assessments/appeals'), adminUser);
+    const queue = await auth(request(app).get('/api/learn/admin/assessments/appeals'), adminUser);
     expect(queue.status).toBe(200);
     expect(queue.body.appeals.some((a) => a.id === appealId)).toBe(true);
 
-    const upheld = await auth(request(app).post(`/api/learn/admin/learn/assessments/appeals/${appealId}/decide`), adminUser)
+    const upheld = await auth(request(app).post(`/api/learn/admin/assessments/appeals/${appealId}/decide`), adminUser)
       .send({ decision: 'upheld', note: 'The assessor reviewed the evidence; the note stands.' });
     expect(upheld.status).toBe(200);
     expect(upheld.body.assessment.status).toBe('decided');
     expect(upheld.body.appeal.decision).toBe('upheld');
 
     // Deciding a resolved appeal is 409.
-    const again = await auth(request(app).post(`/api/learn/admin/learn/assessments/appeals/${appealId}/decide`), adminUser)
+    const again = await auth(request(app).post(`/api/learn/admin/assessments/appeals/${appealId}/decide`), adminUser)
       .send({ decision: 'overturned', note: 'Changed my mind.' });
     expect(again.status).toBe(409);
 
@@ -392,7 +392,7 @@ dbDescribe('assess skills against the real database', () => {
       .send({ reason: 'New evidence: the retest photo shows a dry joint.' });
     expect(appeal.status).toBe(201);
     const appealId2 = appeal.body.appeal.id;
-    const overturned = await auth(request(app).post(`/api/learn/admin/learn/assessments/appeals/${appealId2}/decide`), adminUser)
+    const overturned = await auth(request(app).post(`/api/learn/admin/assessments/appeals/${appealId2}/decide`), adminUser)
       .send({ decision: 'overturned', note: 'The retest photo changes the workmanship call; decide again.' });
     expect(overturned.status).toBe(200);
     expect(overturned.body.assessment.status).toBe('requested');
