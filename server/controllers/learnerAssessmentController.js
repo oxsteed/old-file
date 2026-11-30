@@ -599,13 +599,9 @@ async function createAppeal(req, res, next) {
       await client.query('ROLLBACK');
       return next(new AppError('Skill assessment not found', 404, 'skill_assessment_not_found'));
     }
-    if (row.status !== 'decided') {
-      await client.query('ROLLBACK');
-      return res.status(409).json({
-        error: 'Only a decided assessment can be appealed',
-        code: 'assessment_not_appealable',
-      });
-    }
+    // The open-appeal check comes first: while an appeal is open the
+    // assessment is 'appealed', so a status check alone would report
+    // the wrong reason for the refusal.
     const open = await assessment.loadOpenAppeal(client, assessmentId);
     if (open) {
       await client.query('ROLLBACK');
@@ -613,6 +609,13 @@ async function createAppeal(req, res, next) {
         error: 'An appeal is already open for this assessment',
         code: 'appeal_open',
         appealId: String(open.id),
+      });
+    }
+    if (row.status !== 'decided') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only a decided assessment can be appealed',
+        code: 'assessment_not_appealable',
       });
     }
     const { rows } = await client.query(
