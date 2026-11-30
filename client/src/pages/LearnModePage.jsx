@@ -4075,6 +4075,163 @@ export default function LearnModePage() {
 
   useEffect(() => { loadLearnerState(); }, [loadLearnerState]);
 
+  // ── 8b: Complete training (806-810) ─────────────────────────────────
+  // Progress comes from learnerState.path (each item carries progress);
+  // practice, receipts, and reminder settings load here.
+  const [training, setTraining] = useState(null);
+  const [trainingLoading, setTrainingLoading] = useState(false);
+  const [trainingError, setTrainingError] = useState('');
+  const [practiceGuide, setPracticeGuide] = useState('');
+  const [practiceBody, setPracticeBody] = useState('');
+  const [practiceLink, setPracticeLink] = useState('');
+  const [practiceBusy, setPracticeBusy] = useState(false);
+  const [practiceError, setPracticeError] = useState('');
+  const [practiceOpenId, setPracticeOpenId] = useState(null);
+  const [practiceDetail, setPracticeDetail] = useState({});
+  const [revisionReason, setRevisionReason] = useState({});
+  const [revisionBody, setRevisionBody] = useState({});
+  const [revisionLink, setRevisionLink] = useState({});
+  const [revisionBusy, setRevisionBusy] = useState(null);
+  const [revisionError, setRevisionError] = useState('');
+  const [receiptOpenId, setReceiptOpenId] = useState(null);
+  const [receiptDetail, setReceiptDetail] = useState({});
+  const [receiptError, setReceiptError] = useState('');
+  const [remindersBusy, setRemindersBusy] = useState(false);
+  const [remindersError, setRemindersError] = useState('');
+  const [remindersSaved, setRemindersSaved] = useState(false);
+
+  const loadTraining = useCallback(async () => {
+    if (!user) return;
+    setTrainingLoading(true);
+    try {
+      const [practiceRes, receiptsRes, remindersRes] = await Promise.all([
+        api.get('/learn/learner/practice'),
+        api.get('/learn/learner/receipts'),
+        api.get('/learn/learner/reminders'),
+      ]);
+      setTraining({
+        practice: practiceRes.data?.submissions || [],
+        receipts: receiptsRes.data?.receipts || [],
+        reminders: remindersRes.data?.settings || null,
+      });
+      setTrainingError('');
+    } catch {
+      setTrainingError(t('learn.completeTraining.loadError'));
+    } finally {
+      setTrainingLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadTraining(); }, [loadTraining]);
+
+  const loadPracticeDetail = useCallback(async (submissionId) => {
+    try {
+      const res = await api.get(`/learn/learner/practice/${submissionId}`);
+      setPracticeDetail((prev) => ({ ...prev, [submissionId]: res.data?.submission || null }));
+    } catch {
+      setPracticeDetail((prev) => ({ ...prev, [submissionId]: null }));
+    }
+  }, []);
+
+  const handlePracticeSubmit = useCallback(async (e) => {
+    e.preventDefault();
+    if (!practiceGuide || !practiceBody.trim()) return;
+    setPracticeBusy(true);
+    setPracticeError('');
+    try {
+      await api.post('/learn/learner/practice', {
+        guide_id: practiceGuide,
+        body: practiceBody.trim(),
+        link_url: practiceLink.trim() || undefined,
+      });
+      setPracticeGuide('');
+      setPracticeBody('');
+      setPracticeLink('');
+      await loadTraining();
+    } catch (err) {
+      setPracticeError(err?.response?.data?.error || t('learn.completeTraining.practiceError'));
+    } finally {
+      setPracticeBusy(false);
+    }
+  }, [practiceGuide, practiceBody, practiceLink, loadTraining, t]);
+
+  const handleRevisionRequest = useCallback(async (submissionId) => {
+    const reason = (revisionReason[submissionId] || '').trim();
+    if (!reason) return;
+    setRevisionBusy(`request-${submissionId}`);
+    setRevisionError('');
+    try {
+      await api.post(`/learn/learner/practice/${submissionId}/revision-requests`, { reason });
+      setRevisionReason((prev) => ({ ...prev, [submissionId]: '' }));
+      await loadPracticeDetail(submissionId);
+    } catch (err) {
+      setRevisionError(err?.response?.data?.error || t('learn.completeTraining.revisionError'));
+    } finally {
+      setRevisionBusy(null);
+    }
+  }, [revisionReason, loadPracticeDetail, t]);
+
+  const handleRevisionSubmit = useCallback(async (submissionId, requestId) => {
+    const body = (revisionBody[submissionId] || '').trim();
+    if (!body) return;
+    setRevisionBusy(`version-${submissionId}`);
+    setRevisionError('');
+    try {
+      await api.post(`/learn/learner/practice/${submissionId}/revisions`, {
+        revision_request_id: requestId,
+        body,
+        link_url: (revisionLink[submissionId] || '').trim() || undefined,
+      });
+      setRevisionBody((prev) => ({ ...prev, [submissionId]: '' }));
+      setRevisionLink((prev) => ({ ...prev, [submissionId]: '' }));
+      await Promise.all([loadPracticeDetail(submissionId), loadTraining()]);
+    } catch (err) {
+      setRevisionError(err?.response?.data?.error || t('learn.completeTraining.revisionError'));
+    } finally {
+      setRevisionBusy(null);
+    }
+  }, [revisionBody, revisionLink, loadPracticeDetail, loadTraining, t]);
+
+  const handleRevisionWithdraw = useCallback(async (requestId, submissionId) => {
+    setRevisionBusy(`withdraw-${requestId}`);
+    setRevisionError('');
+    try {
+      await api.post(`/learn/learner/practice/revision-requests/${requestId}/withdraw`);
+      await loadPracticeDetail(submissionId);
+    } catch (err) {
+      setRevisionError(err?.response?.data?.error || t('learn.completeTraining.revisionError'));
+    } finally {
+      setRevisionBusy(null);
+    }
+  }, [loadPracticeDetail, t]);
+
+  const handleReceiptView = useCallback(async (guideId) => {
+    if (receiptOpenId === guideId) { setReceiptOpenId(null); return; }
+    setReceiptOpenId(guideId);
+    setReceiptError('');
+    try {
+      const res = await api.get(`/learn/learner/receipts/${guideId}`);
+      setReceiptDetail((prev) => ({ ...prev, [guideId]: res.data?.receipt || null }));
+    } catch {
+      setReceiptError(t('learn.completeTraining.receiptError'));
+    }
+  }, [receiptOpenId, t]);
+
+  const handleReminderChange = useCallback(async (patch) => {
+    setRemindersBusy(true);
+    setRemindersError('');
+    setRemindersSaved(false);
+    try {
+      const res = await api.put('/learn/learner/reminders', patch);
+      setTraining((prev) => (prev ? { ...prev, reminders: res.data?.settings || null } : prev));
+      setRemindersSaved(true);
+    } catch {
+      setRemindersError(t('learn.completeTraining.remindersError'));
+    } finally {
+      setRemindersBusy(false);
+    }
+  }, [t]);
+
   const enrollInProgram = useCallback(async (slug) => {
     if (enrollBusy || !user) return;
     setEnrollBusy(slug);
@@ -5057,6 +5214,295 @@ export default function LearnModePage() {
               </ul>
             </div>
           </section>
+        )}
+
+        {/* ── 8b: Complete training (806-810) ────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.completeTraining.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.completeTraining.title')}</p>
+          <p className="lrn-program-intro">{t('learn.completeTraining.subtitle')}</p>
+          {trainingLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {trainingError && <p className="lrn-program-error">{trainingError}</p>}
+
+          {/* 806: Lesson progress — derived live from learnerState.path */}
+          {learnerState?.path?.items?.length > 0 && (
+            <div className="lrn-learn-block">
+              <p className="lrn-learn-subhead">{t('learn.completeTraining.progressTitle')}</p>
+              <p className="lrn-program-intro">{t('learn.completeTraining.progressSummary', {
+                started: learnerState.path.started || 0,
+                completed: learnerState.path.completed || 0,
+                total: learnerState.path.total || learnerState.path.items.length,
+              })}</p>
+              <ul className="lrn-learn-list">
+                {learnerState.path.items.map((item) => (
+                  <li key={item.guideId} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{item.title}</div>
+                    <span className="lrn-learn-item-state">
+                      {t(`learn.completeTraining.progress.${item.progress?.status || 'not_started'}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* 807/808: Practice work + revision requests */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.completeTraining.practiceTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.completeTraining.practiceSubtitle')}</p>
+            {practiceError && <p className="lrn-program-error">{practiceError}</p>}
+            <form onSubmit={handlePracticeSubmit} data-track="ui.97d473d449.57">
+              <label className="lrn-label" htmlFor="lrn-practice-guide">{t('learn.completeTraining.practiceLesson')}</label>
+              <select
+                id="lrn-practice-guide"
+                className="lrn-learn-search"
+                value={practiceGuide}
+                onChange={(e) => setPracticeGuide(e.target.value)}
+              >
+                <option value="">{t('learn.completeTraining.practiceLessonPlaceholder')}</option>
+                {(learnerState?.path?.items || []).map((item) => (
+                  <option key={item.guideId} value={item.guideId}>{item.title}</option>
+                ))}
+              </select>
+              <label className="lrn-label" htmlFor="lrn-practice-body">{t('learn.completeTraining.practiceBody')}</label>
+              <textarea
+                id="lrn-practice-body"
+                className="lrn-learn-search lrn-train-textarea"
+                rows={4}
+                maxLength={5000}
+                value={practiceBody}
+                onChange={(e) => setPracticeBody(e.target.value)}
+                placeholder={t('learn.completeTraining.practiceBodyPlaceholder')}
+              />
+              <label className="lrn-label" htmlFor="lrn-practice-link">{t('learn.completeTraining.practiceLink')}</label>
+              <input
+                id="lrn-practice-link"
+                type="url"
+                className="lrn-learn-search"
+                value={practiceLink}
+                onChange={(e) => setPracticeLink(e.target.value)}
+                placeholder={t('learn.completeTraining.practiceLinkPlaceholder')}
+              />
+              <button
+                type="submit"
+                className="lrn-complete-btn"
+                data-track="ui.97d473d449.48"
+                disabled={practiceBusy || !practiceGuide || !practiceBody.trim()}
+              >
+                {t('learn.completeTraining.practiceSubmit')}
+              </button>
+            </form>
+            {training?.practice?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.completeTraining.practiceEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(training?.practice || []).map((submission) => {
+                const detail = practiceDetail[submission.id];
+                const openRequest = detail?.revisionRequests?.find((r) => r.state === 'open');
+                const isOpen = practiceOpenId === submission.id;
+                return (
+                  <li key={submission.id} className="lrn-learn-item">
+                    <button
+                      type="button"
+                      className="lrn-learn-item-title lrn-train-toggle"
+                      onClick={() => {
+                        if (!isOpen) loadPracticeDetail(submission.id);
+                        setPracticeOpenId(isOpen ? null : submission.id);
+                      }} data-track="ui.97d473d449.58"
+                    >
+                      {submission.guideTitle || submission.guideId} — {t('learn.completeTraining.practiceVersion', { version: submission.version })}
+                    </button>
+                    <span className="lrn-learn-item-state">
+                      {t('learn.completeTraining.practiceSubmitted', { date: new Date(submission.submittedAt).toLocaleDateString() })}
+                    </span>
+                    {isOpen && detail && (
+                      <div className="lrn-train-detail">
+                        {detail.versions?.map((version) => (
+                          <p key={version.id} className="lrn-program-intro">
+                            {t('learn.completeTraining.practiceVersion', { version: version.version })} — {version.body}
+                            {version.linkUrl ? (<>{' '}<a href={version.linkUrl} target="_blank" rel="noreferrer" data-track="ui.97d473d449.59">{version.linkUrl}</a></>) : null}
+                          </p>
+                        ))}
+                        {openRequest ? (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.revisionOpen')}: {openRequest.reason}</p>
+                        ) : (
+                          <div>
+                            <label className="lrn-label" htmlFor={`lrn-revision-reason-${submission.id}`}>{t('learn.completeTraining.revisionReason')}</label>
+                            <input
+                              id={`lrn-revision-reason-${submission.id}`}
+                              className="lrn-learn-search"
+                              value={revisionReason[submission.id] || ''}
+                              onChange={(e) => setRevisionReason((prev) => ({ ...prev, [submission.id]: e.target.value }))}
+                              placeholder={t('learn.completeTraining.revisionReasonPlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              data-track="ui.97d473d449.49"
+                              disabled={revisionBusy === `request-${submission.id}` || !(revisionReason[submission.id] || '').trim()}
+                              onClick={() => handleRevisionRequest(submission.id)}
+                            >
+                              {t('learn.completeTraining.requestRevision')}
+                            </button>
+                          </div>
+                        )}
+                        {openRequest && (
+                          <div>
+                            <label className="lrn-label" htmlFor={`lrn-revision-body-${submission.id}`}>{t('learn.completeTraining.revisionReason')}</label>
+                            <textarea
+                              id={`lrn-revision-body-${submission.id}`}
+                              className="lrn-learn-search lrn-train-textarea"
+                              rows={3}
+                              maxLength={5000}
+                              value={revisionBody[submission.id] || ''}
+                              onChange={(e) => setRevisionBody((prev) => ({ ...prev, [submission.id]: e.target.value }))}
+                              placeholder={t('learn.completeTraining.practiceBodyPlaceholder')}
+                            />
+                            <input
+                              className="lrn-learn-search"
+                              type="url"
+                              value={revisionLink[submission.id] || ''}
+                              onChange={(e) => setRevisionLink((prev) => ({ ...prev, [submission.id]: e.target.value }))}
+                              placeholder={t('learn.completeTraining.practiceLinkPlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              data-track="ui.97d473d449.50"
+                              disabled={revisionBusy === `version-${submission.id}` || !(revisionBody[submission.id] || '').trim()}
+                              onClick={() => handleRevisionSubmit(submission.id, openRequest.id)}
+                            >
+                              {t('learn.completeTraining.revisionSubmit')}
+                            </button>
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              data-track="ui.97d473d449.51"
+                              disabled={revisionBusy === `withdraw-${openRequest.id}`}
+                              onClick={() => handleRevisionWithdraw(openRequest.id, submission.id)}
+                            >
+                              {t('learn.completeTraining.revisionWithdraw')}
+                            </button>
+                          </div>
+                        )}
+                        {revisionError && <p className="lrn-program-error">{revisionError}</p>}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* 809: Completion receipts */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.completeTraining.receiptsTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.completeTraining.receiptsSubtitle')}</p>
+            {receiptError && <p className="lrn-program-error">{receiptError}</p>}
+            {training?.receipts?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.completeTraining.receiptsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(training?.receipts || []).map((receipt) => {
+                const open = receiptOpenId === receipt.guideId;
+                const detail = receiptDetail[receipt.guideId];
+                return (
+                  <li key={receipt.guideId} className="lrn-learn-item">
+                    <button
+                      type="button"
+                      className="lrn-learn-item-title lrn-train-toggle"
+                      data-track="ui.97d473d449.52"
+                      onClick={() => handleReceiptView(receipt.guideId)}
+                    >
+                      {receipt.title || receipt.guideId} — {t('learn.completeTraining.receiptView')}
+                    </button>
+                    <span className="lrn-learn-item-state">
+                      {t('learn.completeTraining.receiptCompleted', { date: new Date(receipt.completedAt).toLocaleDateString() })}
+                    </span>
+                    {open && detail && (
+                      <div className="lrn-train-detail">
+                        <p className="lrn-program-intro">
+                          {detail.xpAwarded != null
+                            ? t('learn.completeTraining.receiptXp', { xp: detail.xpAwarded })
+                            : t('learn.completeTraining.receiptNoXp')}
+                        </p>
+                        {detail.badge && (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptBadge', { category: detail.badge.category })}</p>
+                        )}
+                        {detail.countsToward?.goal && (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptCountsToward', { title: detail.countsToward.goal.title })}</p>
+                        )}
+                        {detail.countsToward?.enrollment && (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptCountsToward', { title: detail.countsToward.enrollment.programSlug })}</p>
+                        )}
+                        {detail.prerequisites?.length > 0 && (
+                          <p className="lrn-program-intro">
+                            {t('learn.completeTraining.receiptPrerequisites')}: {detail.prerequisites.map((p) => `${p.title} (${p.met ? t('learn.completeTraining.receiptPrerequisiteMet') : t('learn.completeTraining.progress.not_started')})`).join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* 810: Learning reminder settings */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.completeTraining.remindersTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.completeTraining.remindersSubtitle')}</p>
+            {remindersError && <p className="lrn-program-error">{remindersError}</p>}
+            {remindersSaved && <p className="lrn-program-intro">{t('learn.completeTraining.remindersSaved')}</p>}
+            {training?.reminders && (
+              <div className="lrn-learn-list">
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersEnabled')}</span>
+                  <input
+                    type="checkbox"
+                    data-track="ui.97d473d449.53"
+                    checked={training.reminders.enabled}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ enabled: e.target.checked })}
+                  />
+                </label>
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersCadence')}</span>
+                  <select
+                    className="lrn-learn-search"
+                    data-track="ui.97d473d449.54"
+                    value={training.reminders.cadence}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ cadence: e.target.value })}
+                  >
+                    <option value="daily">{t('learn.completeTraining.remindersDaily')}</option>
+                    <option value="weekly">{t('learn.completeTraining.remindersWeekly')}</option>
+                  </select>
+                </label>
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersContinue')}</span>
+                  <input
+                    type="checkbox"
+                    data-track="ui.97d473d449.55"
+                    checked={training.reminders.continueNudges}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ continue_nudges: e.target.checked })}
+                  />
+                </label>
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersMilestones')}</span>
+                  <input
+                    type="checkbox"
+                    data-track="ui.97d473d449.56"
+                    checked={training.reminders.milestoneReminders}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ milestone_reminders: e.target.checked })}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+        </section>
         )}
 
         {/* ── Workforce programs (G-24) ─────────────────────────────────────── */}

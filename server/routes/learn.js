@@ -100,6 +100,7 @@ const {
 // baseline, prerequisites, preferred-language content.
 const {
   getLearnerState,
+  getLearnerProgress,
   listLearnerGoals,
   createLearnerGoal,
   selectLearnerGoal,
@@ -114,11 +115,27 @@ const {
   deleteGuidePrerequisite,
 } = require('../controllers/learnerController');
 
+// Group 16 Slice 8b (806-810): Complete training — practice task
+// submissions, revision requests, completion receipts, reminder settings.
+const {
+  createPracticeSubmission,
+  listPracticeSubmissions,
+  getPracticeSubmission,
+  requestPracticeRevision,
+  listPracticeRevisionRequests,
+  withdrawPracticeRevisionRequest,
+  submitPracticeRevision,
+  getCompletionReceipt,
+  listCompletionReceipts,
+  getReminderSettings,
+  putReminderSettings,
+} = require('../controllers/learnerTrainingController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
 router.get('/stats',                 getGuideStats);
-router.post('/views',                recordView);          // auth optional — req.user may be null
+router.post('/views',                optionalAuth, recordView); // auth optional — req.user may be null
 router.post('/track',                marketplaceTrackLimiter, trackMarketplaceClick);
 // Product link overrides — fetched by the iOS app on every refresh.
 // Returns active rows only; fails open (empty array) if table absent.
@@ -155,6 +172,22 @@ router.get('/badges',                authenticate, getBadges);
 // Learner goals, personalized path, skill baseline, prerequisites, and
 // preferred-language content. All owner-scoped; no money moves here.
 router.get('/learner/state',                 authenticate, getLearnerState);
+router.get('/learner/progress',              authenticate, getLearnerProgress);
+
+// ── Complete training (Group 16 Slice 8b, 806-810) ─────────────────────
+// Practice submissions, revision requests, completion receipts, and
+// reminder settings. All owner-scoped; no money moves here.
+router.post('/learner/practice',             authenticate, createPracticeSubmission);
+router.get('/learner/practice',              authenticate, listPracticeSubmissions);
+router.get('/learner/practice/:id',          authenticate, getPracticeSubmission);
+router.post('/learner/practice/:id/revision-requests', authenticate, requestPracticeRevision);
+router.get('/learner/practice/:id/revision-requests',  authenticate, listPracticeRevisionRequests);
+router.post('/learner/practice/:id/revisions',         authenticate, submitPracticeRevision);
+router.post('/learner/practice/revision-requests/:requestId/withdraw', authenticate, withdrawPracticeRevisionRequest);
+router.get('/learner/receipts',                   authenticate, listCompletionReceipts);
+router.get('/learner/receipts/:guideId',          authenticate, getCompletionReceipt);
+router.get('/learner/reminders',                  authenticate, getReminderSettings);
+router.put('/learner/reminders',                  authenticate, putReminderSettings);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);

@@ -18,7 +18,7 @@ describe('progressive access Learn and personal-resource contracts', () => {
     expect(learnRoutes).toContain("router.post('/guides/submit',        authenticate, requireLearnAuthorAccess, submitGuide)");
     expect(learnRoutes).toContain("router.post('/submissions',          authenticate, requireLearnAuthorAccess, submitGuide)");
     expect(learnRoutes).toContain("router.get('/guides',                optionalAuth, getGuides)");
-    expect(learnRoutes).toContain("router.post('/views',                recordView)");
+    expect(learnRoutes).toContain("router.post('/views',                optionalAuth, recordView)");
     expect(learnRoutes).toContain("router.post('/completions',          authenticate, recordCompletion)");
     expect(accessMiddleware).toContain('function requireAnyCapability(entries = [])');
     expect(accessMiddleware).toContain("code: 'access_required'");
