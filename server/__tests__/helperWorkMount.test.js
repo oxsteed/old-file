@@ -46,4 +46,13 @@ describe('helper work router mount (grow into ownership, 196-200)', () => {
     expect(source).toMatch(/router\.post\('\/endorsements\/jobs\/:jobId'/);
     expect(source).toMatch(/router\.delete\('\/endorsements\/:id'/);
   });
+
+  // G4-33 (D-943): the per-helper travel gap is set through the capacity
+  // routes on the same mount; pin them so a future unmount cannot
+  // silently take the travel setting away from helpers.
+  test('helperWork.js still carries the capacity routes', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'routes', 'helperWork.js'), 'utf8');
+    expect(source).toMatch(/router\.get\('\/capacity'/);
+    expect(source).toMatch(/router\.put\('\/capacity'/);
+  });
 });
