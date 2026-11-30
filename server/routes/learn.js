@@ -115,6 +115,14 @@ const {
   deleteGuidePrerequisite,
 } = require('../controllers/learnerController');
 
+// Group 16 Slice 8b (806-810): Complete training — practice task
+// submissions, revision requests, completion receipts, reminder settings.
+const {
+  createPracticeSubmission,
+  listPracticeSubmissions,
+  getPracticeSubmission,
+} = require('../controllers/learnerTrainingController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
@@ -157,6 +165,13 @@ router.get('/badges',                authenticate, getBadges);
 // preferred-language content. All owner-scoped; no money moves here.
 router.get('/learner/state',                 authenticate, getLearnerState);
 router.get('/learner/progress',              authenticate, getLearnerProgress);
+
+// ── Complete training (Group 16 Slice 8b, 806-810) ─────────────────────
+// Practice submissions, revision requests, completion receipts, and
+// reminder settings. All owner-scoped; no money moves here.
+router.post('/learner/practice',             authenticate, createPracticeSubmission);
+router.get('/learner/practice',              authenticate, listPracticeSubmissions);
+router.get('/learner/practice/:id',          authenticate, getPracticeSubmission);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);

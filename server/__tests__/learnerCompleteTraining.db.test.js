@@ -164,4 +164,58 @@ dbDescribe('complete training against the real database', () => {
     const unauth = await request(app).get('/api/learn/learner/progress');
     expect(unauth.status).toBe(401);
   });
+
+  // ── 807: Practice task submission ───────────────────────────────────
+  test('807: first submission stores text work, a second first submission is 409, scope is owner-only', async () => {
+    const created = await auth(request(app).post('/api/learn/learner/practice'), owner)
+      .send({ guide_id: FAUCET, body: 'I shut off the valve, removed the handle, and swapped the washer.', link_url: 'https://example.invalid/faucet-notes' });
+    expect(created.status).toBe(201);
+    expect(created.body.submission.guideId).toBe(FAUCET);
+    expect(created.body.submission.guideTitle).toBeTruthy();
+    expect(created.body.submission.version).toBe(1);
+    expect(created.body.submission.revisionOfId).toBeNull();
+    expect(created.body.submission.status).toBe('submitted');
+    const submissionId = created.body.submission.id;
+
+    // A second first submission for the same lesson is 409 naming the row.
+    const dup = await auth(request(app).post('/api/learn/learner/practice'), owner)
+      .send({ guide_id: FAUCET, body: 'Trying again.' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.code).toBe('submission_exists');
+    expect(dup.body.submissionId).toBe(submissionId);
+
+    // A different lesson takes its own first submission.
+    const drain = await auth(request(app).post('/api/learn/learner/practice'), owner)
+      .send({ guide_id: DRAIN, body: 'Ran the snake, cleared the trap.' });
+    expect(drain.status).toBe(201);
+
+    // Validation: empty body, oversized body, bad link, unknown guide.
+    const empty = await auth(request(app).post('/api/learn/learner/practice'), owner)
+      .send({ guide_id: DRAIN, body: '   ' });
+    expect(empty.status).toBe(400);
+    const badLink = await auth(request(app).post('/api/learn/learner/practice'), owner)
+      .send({ guide_id: DRAIN, body: 'Work.', link_url: 'ftp://example.invalid/x' });
+    expect(badLink.status).toBe(400);
+    const unknown = await auth(request(app).post('/api/learn/learner/practice'), owner)
+      .send({ guide_id: 'no-such-guide', body: 'Work.' });
+    expect(unknown.status).toBe(404);
+
+    // The list is the owner's own; the detail carries versions (one so far).
+    const listed = await auth(request(app).get('/api/learn/learner/practice'), owner);
+    expect(listed.status).toBe(200);
+    expect(listed.body.submissions.map((s) => s.guideId).sort()).toEqual([DRAIN, FAUCET].sort());
+    const detail = await auth(request(app).get(`/api/learn/learner/practice/${submissionId}`), owner);
+    expect(detail.status).toBe(200);
+    expect(detail.body.submission.id).toBe(submissionId);
+    expect(detail.body.versions).toHaveLength(1);
+    expect(detail.body.openRevisionRequests).toEqual([]);
+
+    // A stranger gets the same 404 as a missing submission, and an empty list.
+    const strangerDetail = await auth(request(app).get(`/api/learn/learner/practice/${submissionId}`), stranger);
+    expect(strangerDetail.status).toBe(404);
+    const strangerList = await auth(request(app).get('/api/learn/learner/practice'), stranger);
+    expect(strangerList.body.submissions).toEqual([]);
+    const unauth = await request(app).get('/api/learn/learner/practice');
+    expect(unauth.status).toBe(401);
+  });
 });
