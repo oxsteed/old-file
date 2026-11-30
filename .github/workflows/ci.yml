@@ -216,6 +216,10 @@ jobs:
     needs: client-build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
     services:
@@ -549,9 +553,20 @@ jobs:
           MEDIA_PUBLIC_VIDEO_INTERIM: 'true'
         run: |
           # Invoke Jest directly: npm test adds --forceExit in package.json.
-          npx jest --runInBand --detectOpenHandles --json --outputFile=statement-test-results.json --testPathIgnorePatterns='statementExportJobs.millionRow|pr804Track[CE].*\.db\.test\.js'
-          node ../scripts/assert-statement-db-tests.cjs statement-test-results.json
-          node ../scripts/assert-media-db-tests.cjs statement-test-results.json
+          # Sharded across the matrix legs (strategy.matrix.shard); each leg
+          # runs its quarter serially (--runInBand) against its own Postgres
+          # service, and writes its own results file. The required-suite
+          # assertions run in server-check-results against the merged report.
+          npx jest --shard=${{ matrix.shard }}/4 --runInBand --detectOpenHandles --json --outputFile=statement-test-results-shard${{ matrix.shard }}.json --testPathIgnorePatterns='statementExportJobs.millionRow|pr804Track[CE].*\.db\.test\.js'
+
+      - name: Upload shard test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: server-test-results-shard-${{ matrix.shard }}
+          path: server/statement-test-results-shard${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Active job status checks (Jest + optional pg_enum)
         working-directory: server
@@ -570,6 +585,53 @@ jobs:
           else
             echo "Skipping live database verification (set CI_DATABASE_URL secret for active-job, Credit schema, and Direct catalog checks)."
           fi
+
+  server-check-results:
+    name: Server test results verification
+    needs: server-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Download shard test results
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: server-test-results-shard-*
+          path: shard-results
+          merge-multiple: true
+
+      - name: Merge shard results and verify required DB suites
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const dir = 'shard-results';
+          const files = fs.readdirSync(dir).filter((f) => f.startsWith('statement-test-results-shard') && f.endsWith('.json')).sort();
+          if (files.length !== 4) throw new Error(`Expected 4 shard result files, found ${files.length}: ${files.join(', ')}`);
+          const merged = { testResults: [], numTotalTests: 0, numPassedTests: 0, numFailedTests: 0, numPendingTests: 0, success: true };
+          for (const file of files) {
+            const report = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+            merged.testResults.push(...report.testResults);
+            merged.numTotalTests += report.numTotalTests || 0;
+            merged.numPassedTests += report.numPassedTests || 0;
+            merged.numFailedTests += report.numFailedTests || 0;
+            merged.numPendingTests += report.numPendingTests || 0;
+            if (!report.success) merged.success = false;
+          }
+          fs.writeFileSync('statement-test-results.json', JSON.stringify(merged));
+          console.log(`Merged ${files.length} shards: ${merged.numTotalTests} tests, ${merged.numPassedTests} passed, ${merged.numFailedTests} failed, ${merged.numPendingTests} pending`);
+          NODE
+          node scripts/assert-statement-db-tests.cjs statement-test-results.json
+          node scripts/assert-media-db-tests.cjs statement-test-results.json
 
   statement-capacity:
     name: Million-row statement export
@@ -624,7 +686,7 @@ jobs:
   install-check:
     # The release verifier requires this exact check name.
     name: Server and Client Verification
-    needs: [client-build, client-browser, server-check, statement-capacity]
+    needs: [client-build, client-browser, server-check, server-check-results, statement-capacity]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
