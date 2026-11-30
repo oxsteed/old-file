@@ -501,6 +501,9 @@ exports.sendNotification = async ({
       // same way as the order decision notices — one event, outcome
       // named in the body, link to the order.
       'supplier_return_resolved',
+      // Slice 7b (800, D-882): the closure notice emails the partner
+      // the same way — one event, link to the affiliate dashboard.
+      'affiliate_program_closed',
       'bid_accepted', 'payment_released', 'payment_receipt', 'food_order_ready', 'subscription_renewed',
       'subscription_cancelled', 'subscription_past_due',
       'dispute_update', 'dispute_opened', 'dispute_opened_against', 'dispute_under_review', 'dispute_resolved',

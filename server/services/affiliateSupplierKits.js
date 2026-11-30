@@ -637,14 +637,17 @@ async function removeKitItem(kitId, programId, itemId) {
 // the catalog, never invented.
 async function getKitPreview(kitId) {
   const { rows } = await pool.query(
-    `SELECT k.*, ap.program_type AS program_type
+    `SELECT k.*, ap.program_type AS program_type, ap.status AS program_status
        FROM affiliate_supplier_kits k
        JOIN affiliate_programs ap ON ap.id = k.affiliate_program_id
       WHERE k.id = $1`,
     [kitId]
   );
   const row = rows[0];
-  if (!row || row.status !== 'active') return null;
+  // Slice 7b (D-880/D-882): a closed program's kits stop resolving in
+  // the public preview — the program ended, so buyers see the same 404
+  // as an archived kit, never a live kit from a dead program.
+  if (!row || row.status !== 'active' || row.program_status === 'closed') return null;
   let skillName = null;
   if (row.skill_id != null) {
     const skill = await pool.query('SELECT name FROM skills_lookup WHERE id = $1', [row.skill_id]);

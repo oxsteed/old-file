@@ -134,6 +134,25 @@ const T = {
       ar: 'تمت معالجة إرجاعك للطلب رقم {orderId}: {{outcome}}',
     },
   },
+  // Slice 7b (800, D-882): the partner hears when their program closes.
+  // No parameters: the program type is not named, and the body states
+  // the one fact that matters afterward — the statements stay available.
+  affiliate_program_closed: {
+    title: {
+      en: 'Your affiliate program was closed',
+      fr: 'Votre programme affilié a été fermé',
+      es: 'Tu programa de afiliados fue cerrado',
+      ht: 'Pwogram afilye ou a te fèmen',
+      ar: 'تم إغلاق برنامج الشراكة الخاص بك',
+    },
+    body: {
+      en: 'Your affiliate program was closed. Your statements stay available.',
+      fr: 'Votre programme affilié a été fermé. Vos relevés restent disponibles.',
+      es: 'Tu programa de afiliados fue cerrado. Tus estados de cuenta siguen disponibles.',
+      ht: 'Pwogram afilye ou a te fèmen. Releve ou yo rete disponib.',
+      ar: 'تم إغلاق برنامج الشراكة الخاص بك. وستظل كشوفات حسابك متاحة.',
+    },
+  },
   // Slice 6e (D-837): the operations admins hear when a supplier
   // escalates a stuck order.
   supplier_order_escalated: {
@@ -3749,6 +3768,14 @@ const EMAIL_TEMPLATES = {
       es: 'Ver pedido',
       ht: 'Gade kòmand lan',
       ar: 'عرض الطلب',
+    },
+    // Slice 7b (800, D-882): the closure email links to the affiliate dashboard.
+    affiliate_program_closed: {
+      en: 'View Program',
+      fr: 'Voir le programme',
+      es: 'Ver programa',
+      ht: 'Gade pwogram nan',
+      ar: 'عرض البرنامج',
     },
     audit_request_received: {
       en: 'View Audit Queue',

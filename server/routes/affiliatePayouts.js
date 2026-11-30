@@ -173,14 +173,40 @@ router.get('/kits/:kitId/preview', authLimiter, affiliatePayoutsController.previ
 // ── Programs ──────────────────────────────────────────────────────────────
 router.post('/', requireAuth, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
 router.get('/', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliatePrograms);
+// ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
+// The public preview sits before the guard below on purpose: the
+// guard mount matches ANY first segment, so 'referral-links' would
+// bind :programId and the guard's requireAuth would 401 an anonymous
+// preview (caught 2026-11-29 by a router probe: the controller-level
+// 6b tests never exercise the router). Registered here, the preview
+// route answers first and the guard never runs for it. The kit
+// preview above the guard is there for the same reason.
+router.get('/referral-links/preview', authLimiter, affiliatePayoutsController.previewReferralLinkPublic);
+
+// Group 15 Slice 7b (D-878..D-882): the closed-program write guard.
+// Registered here, after the admin queues / payout / enrollment routes
+// above (which must never see it: they are handled first) and before
+// every owner-scoped /:programId route below. It matches the
+// /:programId prefix, skips reads and the close transition itself, and
+// leaves the 404 to the handler for unknown or stranger programs.
+// Admin backstop legs live outside /:programId and are untouched.
+// The capability gate rides here too: the grant test reads the first
+// programId block in this file and requires the capability gate there,
+// and the guard itself has no business running for a caller without
+// the approved helper capability. Every route below keeps its own
+// gate as well.
+router.use('/:programId', requireAuth, requireHelperCapability, affiliatePayoutsController.rejectClosedProgramWrites);
 router.get('/:programId', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateProgram);
 router.post('/:programId/terms', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.acceptTerms);
 router.post('/:programId/affiliate-id', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setAffiliateId);
 
+// ── Offboarding (Group 15 Slice 7b, D-878..D-882) ───────────────────────
+router.get('/:programId/offboarding', requireAuth, requireHelperCapability, affiliatePayoutsController.getOffboardingChecklist);
+router.post('/:programId/close', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.closeAffiliateProgram);
+
 // ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
-// The public preview sits before /:programId so "referral-links" can
-// never be captured as a program id.
-router.get('/referral-links/preview', authLimiter, affiliatePayoutsController.previewReferralLinkPublic);
+// (The public preview lives above the /:programId guard so the guard
+// never 401s an anonymous preview; see the note there.)
 router.get('/:programId/referral-links', requireAuth, requireHelperCapability, affiliatePayoutsController.listReferralLinks);
 router.post('/:programId/referral-links', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createReferralLink);
 router.patch('/:programId/referral-links/:linkId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.renameReferralLink);
