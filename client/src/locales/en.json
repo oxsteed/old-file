@@ -28502,6 +28502,41 @@
     }
   },
   "learn": {
+    "startLearning": {
+        "title": "Start learning",
+        "subtitle": "Pick a goal, follow your path, and record what you already know.",
+        "loadError": "Could not load your learning state.",
+        "goalError": "Could not save your goal.",
+        "baselineError": "Could not save your baseline.",
+        "completeError": "Could not mark the lesson complete.",
+        "onlyEnglish": "Lessons are only available in English right now.",
+        "languageLabel": "Lesson language",
+        "goalLabel": "Learning goal",
+        "goalKindCategory": "Trade",
+        "goalKindProgram": "Program",
+        "goalPlaceholder": "Choose…",
+        "setGoal": "Set goal",
+        "currentGoal": "Current goal: {{title}}",
+        "archiveGoal": "Archive",
+        "loading": "Loading your learning path…",
+        "progress": "{{completed}} done · {{known}} already known · {{total}} lessons",
+        "emptyPath": "No lessons in this goal yet.",
+        "state": {
+            "ready": "Ready",
+            "known": "Already known",
+            "locked": "Locked",
+            "completed": "Done"
+        },
+        "requires": "Requires: {{names}}",
+        "markComplete": "Mark complete",
+        "prerequisitesUnmet": "Complete these first: {{names}}",
+        "baselineTitle": "What you already know",
+        "baselineSubtitle": "Mark the skills you can already do. Lessons that teach only those skills read as already known.",
+        "baselineSearch": "Search skills…",
+        "know": "I know this",
+        "learning": "Learning",
+        "clear": "Clear"
+    },
     "page": {
       "videoTitle": "Video: {{title}}",
       "kitHeading": "What you'll need",

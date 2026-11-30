@@ -28502,6 +28502,41 @@
     }
   },
   "learn": {
+    "startLearning": {
+        "title": "Commencer à apprendre",
+        "subtitle": "Choisissez un objectif, suivez votre parcours et notez ce que vous savez déjà.",
+        "loadError": "Impossible de charger votre progression.",
+        "goalError": "Impossible d'enregistrer votre objectif.",
+        "baselineError": "Impossible d'enregistrer votre niveau initial.",
+        "completeError": "Impossible de marquer la leçon comme terminée.",
+        "onlyEnglish": "Les leçons ne sont disponibles qu'en anglais pour le moment.",
+        "languageLabel": "Langue des leçons",
+        "goalLabel": "Objectif d'apprentissage",
+        "goalKindCategory": "Métier",
+        "goalKindProgram": "Programme",
+        "goalPlaceholder": "Choisir…",
+        "setGoal": "Définir l'objectif",
+        "currentGoal": "Objectif actuel : {{title}}",
+        "archiveGoal": "Archiver",
+        "loading": "Chargement de votre parcours…",
+        "progress": "{{completed}} terminées · {{known}} déjà connues · {{total}} leçons",
+        "emptyPath": "Aucune leçon dans cet objectif pour le moment.",
+        "state": {
+            "ready": "Prête",
+            "known": "Déjà connue",
+            "locked": "Verrouillée",
+            "completed": "Terminée"
+        },
+        "requires": "Requiert : {{names}}",
+        "markComplete": "Marquer terminée",
+        "prerequisitesUnmet": "Terminez d'abord : {{names}}",
+        "baselineTitle": "Ce que vous savez déjà",
+        "baselineSubtitle": "Cochez les compétences que vous maîtrisez déjà. Les leçons qui n'enseignent que celles-ci sont marquées comme déjà connues.",
+        "baselineSearch": "Rechercher des compétences…",
+        "know": "Je sais faire",
+        "learning": "En cours",
+        "clear": "Effacer"
+    },
     "page": {
       "videoTitle": "Vidéo : {{title}}",
       "kitHeading": "Ce dont vous aurez besoin",

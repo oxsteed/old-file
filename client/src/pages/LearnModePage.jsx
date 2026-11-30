@@ -50,6 +50,7 @@ import EmptyState from '../components/EmptyState';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import api from '../api/axios';
 import { marketplaceApi } from '../api/marketplaceApi';
 import { recordView } from '../hooks/useRecentlyViewed';
@@ -3935,6 +3936,20 @@ export default function LearnModePage() {
   const [enrollBusy, setEnrollBusy]     = useState(null);
   const [enrollError, setEnrollError]   = useState('');
 
+  // Group 16 Slice 8a (801-805): Start learning — learner goal,
+  // personalized path, skill baseline, prerequisites, preferred-language
+  // content. State lives server-side; this section only renders it.
+  const { preferredLanguage, setPreferredLanguage, availableLanguages } = useLanguage();
+  const [learnerState, setLearnerState] = useState(null);
+  const [learnerLoading, setLearnerLoading] = useState(false);
+  const [learnerError, setLearnerError] = useState('');
+  const [goalKind, setGoalKind] = useState('category');
+  const [goalValue, setGoalValue] = useState('');
+  const [goalBusy, setGoalBusy] = useState(false);
+  const [baselineQuery, setBaselineQuery] = useState('');
+  const [baselineBusy, setBaselineBusy] = useState(null);
+  const [pathError, setPathError] = useState('');
+
   // Community video voting: in-flight guard + failure toast (L3)
   const [votingVideoId, setVotingVideoId] = useState(null); // video id of the vote POST in flight
   const [voteError, setVoteError]         = useState(null); // transient error toast text
@@ -3970,6 +3985,19 @@ export default function LearnModePage() {
   );
   const hero       = HERO[persona] || HERO.guest;
   const categoryMap = useMemo(() => Object.fromEntries(CATEGORIES.map((c) => [c.id, c])), []);
+
+  // Slice 8a: baseline checklist shows the learner's recorded skills first,
+  // then the unrecorded vocabulary — the first 30, or the search matches.
+  const visibleBaselineSkills = useMemo(() => {
+    const skills = learnerState?.skills || [];
+    const q = baselineQuery.trim().toLowerCase();
+    const withLevel = skills.filter((s) => s.level);
+    const rest = skills.filter((s) => !s.level);
+    const filtered = q
+      ? rest.filter((s) => s.name.toLowerCase().includes(q))
+      : rest.slice(0, 30);
+    return [...withLevel, ...filtered];
+  }, [learnerState, baselineQuery]);
 
   // ── Effects ──────────────────────────────────────────────────────────────────
 
@@ -4028,6 +4056,24 @@ export default function LearnModePage() {
       .then(({ data }) => { if (Array.isArray(data.enrollments)) setEnrollments(data.enrollments); })
       .catch(() => {});
   }, [user]);
+
+  // Group 16 Slice 8a (801-805): load the learner's goal, path, baseline,
+  // and language availability for the Start learning section.
+  const loadLearnerState = useCallback(async () => {
+    if (!user) { setLearnerState(null); return; }
+    setLearnerLoading(true);
+    try {
+      const { data } = await api.get('/learn/learner/state');
+      setLearnerState(data);
+      setLearnerError('');
+    } catch {
+      setLearnerError(t('learn.startLearning.loadError'));
+    } finally {
+      setLearnerLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadLearnerState(); }, [loadLearnerState]);
 
   const enrollInProgram = useCallback(async (slug) => {
     if (enrollBusy || !user) return;
@@ -4340,6 +4386,99 @@ export default function LearnModePage() {
 
     setCompleting(null);
   }, [completions, user, persona, fireXpToast, activeGuides, refreshRecs]);
+
+  // Slice 8a: goal, baseline, and path completion for the Start learning
+  // section. Path completion posts first and only marks the guide done on
+  // success — unlike handleComplete's optimistic update, a 409 (unmet
+  // prerequisites) must not leave the guide marked complete locally.
+  const handleSetGoal = useCallback(async () => {
+    if (!goalValue || goalBusy) return;
+    setGoalBusy(true);
+    setLearnerError('');
+    try {
+      const body = goalKind === 'program'
+        ? { kind: 'program', program_slug: goalValue }
+        : { kind: 'category', category: goalValue };
+      await api.post('/learn/learner/goals', body);
+      await loadLearnerState();
+    } catch (err) {
+      setLearnerError(err?.response?.data?.error || t('learn.startLearning.goalError'));
+    } finally {
+      setGoalBusy(false);
+    }
+  }, [goalKind, goalValue, goalBusy, loadLearnerState, t]);
+
+  const handleArchiveGoal = useCallback(async () => {
+    const goalId = learnerState?.goal?.id;
+    if (!goalId || goalBusy) return;
+    setGoalBusy(true);
+    setLearnerError('');
+    try {
+      await api.post(`/learn/learner/goals/${goalId}/archive`);
+      await loadLearnerState();
+    } catch {
+      setLearnerError(t('learn.startLearning.goalError'));
+    } finally {
+      setGoalBusy(false);
+    }
+  }, [learnerState, goalBusy, loadLearnerState, t]);
+
+  const handleBaselineSet = useCallback(async (skillName, level) => {
+    setBaselineBusy(skillName);
+    setLearnerError('');
+    try {
+      await api.put('/learn/learner/baseline', { skill_name: skillName, level });
+      await loadLearnerState();
+    } catch {
+      setLearnerError(t('learn.startLearning.baselineError'));
+    } finally {
+      setBaselineBusy(null);
+    }
+  }, [loadLearnerState, t]);
+
+  const handleBaselineClear = useCallback(async (skillName) => {
+    setBaselineBusy(skillName);
+    setLearnerError('');
+    try {
+      await api.delete(`/learn/learner/baseline/${encodeURIComponent(skillName)}`);
+      await loadLearnerState();
+    } catch {
+      setLearnerError(t('learn.startLearning.baselineError'));
+    } finally {
+      setBaselineBusy(null);
+    }
+  }, [loadLearnerState, t]);
+
+  const handlePathComplete = useCallback(async (guideId) => {
+    if (completions[guideId]) return;
+    setPathError('');
+    setCompleting(guideId);
+    try {
+      const guide = activeGuides.find((g) => g.id === guideId);
+      const { data } = await api.post('/learn/completions', {
+        guide_id: guideId,
+        difficulty: guide?.difficulty ?? 'Easy',
+      });
+      const next = { ...completions, [guideId]: Date.now() };
+      setCompletions(next);
+      localStorage.setItem(COMPLETIONS_KEY, JSON.stringify(next));
+      if (data.badge_awarded) {
+        setBadges((prev) => prev.includes(data.badge_awarded) ? prev : [...prev, data.badge_awarded]);
+      }
+      fireXpToast(DIFFICULTY_XP[guide?.difficulty] ?? 10, data.badge_awarded || null);
+      if (user) refreshRecs();
+      await loadLearnerState();
+    } catch (err) {
+      if (err?.response?.status === 409) {
+        const names = (err.response.data?.unmetPrerequisites || []).map((p) => p.title).join(', ');
+        setPathError(t('learn.startLearning.prerequisitesUnmet', { names }));
+      } else {
+        setPathError(t('learn.startLearning.completeError'));
+      }
+    } finally {
+      setCompleting(null);
+    }
+  }, [completions, activeGuides, user, fireXpToast, refreshRecs, loadLearnerState, t]);
 
   const handleCategoryClick = (id) => {
     setActiveCategory(id);
@@ -4742,6 +4881,183 @@ export default function LearnModePage() {
             </ul>
           )}
         </form>
+
+        {/* ── Start learning (Group 16 Slice 8a, 801-805) ─────────────────── */}
+        {user && (
+          <section className="lrn-section" aria-labelledby="lrn-start-title">
+            <h2 id="lrn-start-title" className="lrn-section-label">
+              <BookOpen size={14} aria-hidden="true" />
+              {t('learn.startLearning.title')}
+            </h2>
+            <p className="lrn-program-intro">{t('learn.startLearning.subtitle')}</p>
+            {learnerError && <p role="alert" className="lrn-program-error">{learnerError}</p>}
+            {pathError && <p role="alert" className="lrn-program-error">{pathError}</p>}
+            {learnerState?.language && !learnerState.language.translationAvailable && (
+              <p className="lrn-learn-lang">
+                {t('learn.startLearning.onlyEnglish')}
+                <label className="lrn-learn-lang-label">
+                  {t('learn.startLearning.languageLabel')}
+                  <select
+                    value={preferredLanguage}
+                    onChange={(e) => setPreferredLanguage(e.target.value)}
+                    aria-label={t('learn.startLearning.languageLabel')}
+                  >
+                    {availableLanguages
+                      .filter((l) => ['en', 'es', 'fr', 'ht', 'ar'].includes(l.code))
+                      .map((l) => (
+                        <option key={l.code} value={l.code}>{l.nativeName}</option>
+                      ))}
+                  </select>
+                </label>
+              </p>
+            )}
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-goal-kind">{t('learn.startLearning.goalLabel')}</label>
+              <select
+                id="lrn-goal-kind"
+                value={goalKind}
+                onChange={(e) => { setGoalKind(e.target.value); setGoalValue(''); }}
+              >
+                <option value="category">{t('learn.startLearning.goalKindCategory')}</option>
+                <option value="program">{t('learn.startLearning.goalKindProgram')}</option>
+              </select>
+              <select
+                value={goalValue}
+                onChange={(e) => setGoalValue(e.target.value)}
+                aria-label={t('learn.startLearning.goalLabel')}
+              >
+                <option value="">{t('learn.startLearning.goalPlaceholder')}</option>
+                {goalKind === 'program'
+                  ? (learnerState?.programs || []).map((p) => (
+                    <option key={p.slug} value={p.slug}>
+                      {t(`learnPrograms.${p.slug}.title`, { defaultValue: p.slug })}
+                    </option>
+                  ))
+                  : (learnerState?.categories || []).map((c) => (
+                    <option key={c} value={c}>
+                      {categoryMap[c] ? t(categoryMap[c].tKey) : c}
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!goalValue || goalBusy}
+                onClick={handleSetGoal}
+              >
+                {t('learn.startLearning.setGoal')}
+              </button>
+            </div>
+            {learnerState?.goal && (
+              <p className="lrn-learn-current">
+                {t('learn.startLearning.currentGoal', { title: learnerState.goal.title })}
+                <button
+                  type="button"
+                  className="lrn-learn-archive"
+                  onClick={handleArchiveGoal}
+                  disabled={goalBusy}
+                >
+                  {t('learn.startLearning.archiveGoal')}
+                </button>
+              </p>
+            )}
+            {learnerLoading && <p>{t('learn.startLearning.loading')}</p>}
+            {learnerState?.goal && learnerState.path && (
+              <div className="lrn-learn-path">
+                <p className="lrn-learn-progress">
+                  {t('learn.startLearning.progress', {
+                    completed: learnerState.path.completed,
+                    known: learnerState.path.known,
+                    total: learnerState.path.total,
+                  })}
+                </p>
+                {learnerState.path.total === 0 ? (
+                  <p>{t('learn.startLearning.emptyPath')}</p>
+                ) : (
+                  <ul className="lrn-learn-list">
+                    {learnerState.path.items.map((item) => (
+                      <li key={item.guideId} className={`lrn-learn-item is-${item.state}`}>
+                        <span className="lrn-learn-item-title">{item.title}</span>
+                        <span className="lrn-learn-item-meta">
+                          {t(`learn.page.difficulty.${item.difficulty}`, { defaultValue: item.difficulty })}
+                          {' · '}
+                          {item.minutes} min
+                        </span>
+                        <span className="lrn-learn-item-state">
+                          {t(`learn.startLearning.state.${item.state}`)}
+                        </span>
+                        {item.unmetPrerequisites.length > 0 && (
+                          <span className="lrn-learn-item-prereq">
+                            {t('learn.startLearning.requires', {
+                              names: item.unmetPrerequisites.map((p) => p.title).join(', '),
+                            })}
+                          </span>
+                        )}
+                        {item.state === 'ready' && (
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            disabled={completing === item.guideId}
+                            onClick={() => handlePathComplete(item.guideId)}
+                          >
+                            {t('learn.startLearning.markComplete')}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <div className="lrn-learn-baseline">
+              <h3 className="lrn-learn-subhead">{t('learn.startLearning.baselineTitle')}</h3>
+              <p className="lrn-program-intro">{t('learn.startLearning.baselineSubtitle')}</p>
+              <input
+                type="search"
+                value={baselineQuery}
+                onChange={(e) => setBaselineQuery(e.target.value)}
+                placeholder={t('learn.startLearning.baselineSearch')}
+                aria-label={t('learn.startLearning.baselineSearch')}
+                className="lrn-learn-search"
+              />
+              <ul className="lrn-learn-list">
+                {visibleBaselineSkills.map((skill) => (
+                  <li key={skill.name} className="lrn-learn-item">
+                    <span className="lrn-learn-item-title">{skill.name}</span>
+                    <button
+                      type="button"
+                      className={`lrn-learn-level${skill.level === 'know' ? ' is-active' : ''}`}
+                      aria-pressed={skill.level === 'know'}
+                      disabled={baselineBusy === skill.name}
+                      onClick={() => handleBaselineSet(skill.name, 'know')}
+                    >
+                      {t('learn.startLearning.know')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`lrn-learn-level${skill.level === 'learning' ? ' is-active' : ''}`}
+                      aria-pressed={skill.level === 'learning'}
+                      disabled={baselineBusy === skill.name}
+                      onClick={() => handleBaselineSet(skill.name, 'learning')}
+                    >
+                      {t('learn.startLearning.learning')}
+                    </button>
+                    {skill.level && (
+                      <button
+                        type="button"
+                        className="lrn-learn-clear"
+                        disabled={baselineBusy === skill.name}
+                        onClick={() => handleBaselineClear(skill.name)}
+                      >
+                        {t('learn.startLearning.clear')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
 
         {/* ── Workforce programs (G-24) ─────────────────────────────────────── */}
         {programs.length > 0 && (
