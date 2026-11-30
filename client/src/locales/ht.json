@@ -26198,9 +26198,11 @@
       "title": "Istwa peman",
       "emptyState": "Poko gen peman ankò. Jwenn komisyon epi mande premye peman ou.",
       "requestTitle": "Mande peye",
-      "description": "Sa ap kalkile tout komisyon anreta pou mwa aktyèl la pou pwogram ou chwazi a epi mete yo an liy pou peman.",
+      "description": "Sa ap kalkile komisyon ki poko peye yo pou peryòd ou chwazi a pou pwogram ou chwazi a epi mete yo nan fil pou peman.",
       "selectedProgram": "Pwogram ki chwazi",
       "pendingLabel": "An reta",
+      "periodMonth": "Mwa peryòd la",
+      "claimAll": "Reklame tout komisyon ki poko peye yo",
       "note": "Peman yo pase atravè Stripe. Asire fason peman ou an byen mete nan Anviwònman.",
       "calculating": "Ap kalkile…",
       "table": {

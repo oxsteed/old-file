@@ -3380,16 +3380,29 @@ async function getAffiliateStats(req, res) {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
 
+    // G15-A16 (D-903): program totals must be aggregated over
+    // affiliate_programs alone. The old query SUMmed them over a LEFT JOIN
+    // affiliate_commissions, so each program's lifetime/paid/pending
+    // totals were multiplied by its commission count (only the COUNTs used
+    // DISTINCT). Conversions are counted in a separate scalar subquery.
     const stats = await pool.query(
       `SELECT
-        COUNT(DISTINCT ap.id) as total_programs,
-        SUM(ap.total_commission_cents) as lifetime_commission_cents,
-        SUM(ap.total_paid_cents) as total_paid_cents,
-        SUM(ap.pending_cents) as pending_cents,
-        COUNT(DISTINCT ac.order_id) as total_conversions
-       FROM affiliate_programs ap
-       LEFT JOIN affiliate_commissions ac ON ap.id = ac.affiliate_program_id
-       WHERE ap.helper_id = $1`,
+        p.total_programs,
+        p.lifetime_commission_cents,
+        p.total_paid_cents,
+        p.pending_cents,
+        (SELECT COUNT(DISTINCT ac.order_id)
+           FROM affiliate_commissions ac
+           JOIN affiliate_programs ap2 ON ap2.id = ac.affiliate_program_id
+          WHERE ap2.helper_id = $1) as total_conversions
+       FROM (
+         SELECT COUNT(*) as total_programs,
+                COALESCE(SUM(total_commission_cents), 0) as lifetime_commission_cents,
+                COALESCE(SUM(total_paid_cents), 0) as total_paid_cents,
+                COALESCE(SUM(pending_cents), 0) as pending_cents
+           FROM affiliate_programs
+          WHERE helper_id = $1
+       ) p`,
       [userId]
     );
 

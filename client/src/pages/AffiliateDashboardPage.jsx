@@ -185,6 +185,14 @@ export default function AffiliateDashboardPage() {
   const [createForm, setCreateForm]   = useState({ program_type: 'custom' });
   const [creating, setCreating]       = useState(false);
   const [requestingPayout, setReqPayout] = useState(false);
+  // G15-A17 (D-903): the payout modal lets the owner pick the claim
+  // period (a month, default current) or claim all unclaimed commissions
+  // instead of only the current month's.
+  const [payoutMonth, setPayoutMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [payoutClaimAll, setPayoutClaimAll] = useState(false);
   const [partnerRequest, setPartnerRequest] = useState(null);
   const [partnerRequestBusy, setPartnerRequestBusy] = useState(false);
   // Slice 6a (D-812..D-816): enrollment terms + eligibility, and the
@@ -1538,10 +1546,14 @@ export default function AffiliateDashboardPage() {
     setReqPayout(true);
     try {
       const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      // Claim-all reaches back to the start of the commission era so
+      // commissions earned before the picked month are claimable too.
+      const periodStart = payoutClaimAll
+        ? '2000-01-01T00:00:00.000Z'
+        : new Date(`${payoutMonth}-01T00:00:00.000Z`).toISOString();
       await api.post('/affiliate/calculate', {
         programId: selectedProgram.id,
-        periodStart: monthStart,
+        periodStart,
         periodEnd: now.toISOString(),
       });
       toast.success(t('affiliateDashboard.toasts.payoutCalculated'));
@@ -4004,6 +4016,26 @@ export default function AffiliateDashboardPage() {
               <p className="text-xs text-yellow-400 mt-1">{`${t('affiliateDashboard.payout.pendingLabel')}: ${fmt$(selectedProgram.pending_cents)}`}</p>
             </div>
           )}
+          <div>
+            <label htmlFor="payout-month" className="block text-xs text-gray-400 mb-1">{t('affiliateDashboard.payout.periodMonth')}</label>
+            <input
+              id="payout-month"
+              type="month"
+              value={payoutMonth}
+              disabled={payoutClaimAll}
+              onChange={(e) => setPayoutMonth(e.target.value)}
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-40"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={payoutClaimAll}
+              onChange={(e) => setPayoutClaimAll(e.target.checked)}
+              className="accent-yellow-400" data-track="ui.911eb77e84.72"
+            />
+            {t('affiliateDashboard.payout.claimAll')}
+          </label>
           <p className="text-xs text-gray-600">{t('affiliateDashboard.payout.note')}</p>
           <div className="flex gap-3 pt-2">
             <Btn variant="secondary" onClick={() => setPayout(false)} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>

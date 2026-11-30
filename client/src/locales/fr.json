@@ -26198,9 +26198,11 @@
       "title": "Historique des paiements",
       "emptyState": "Aucun paiement pour le moment. Gagnez des commissions et demandez votre premier paiement.",
       "requestTitle": "Demander un paiement",
-      "description": "Cela calculera toutes les commissions en attente de ce mois pour le programme sélectionné et les mettra en file pour le paiement.",
+      "description": "Ceci calculera les commissions en attente pour la période sélectionnée pour votre programme sélectionné et les mettra en file pour le paiement.",
       "selectedProgram": "Programme sélectionné",
       "pendingLabel": "En attente",
+      "periodMonth": "Mois de la période",
+      "claimAll": "Réclamer toutes les commissions en attente",
       "note": "Les paiements sont traités via Stripe. Assurez-vous d'avoir configuré votre méthode de paiement dans Paramètres.",
       "calculating": "Calcul en cours…",
       "table": {

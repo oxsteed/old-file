@@ -26198,9 +26198,11 @@
       "title": "Historial de pagos",
       "emptyState": "Aún no hay pagos. Gana comisiones y solicita tu primer pago.",
       "requestTitle": "Solicitar pago",
-      "description": "Esto calculará todas las comisiones pendientes de este mes para el programa seleccionado y las pondrá en cola para pago.",
+      "description": "Esto calculará las comisiones pendientes del período seleccionado para el programa seleccionado y las pondrá en cola para pago.",
       "selectedProgram": "Programa seleccionado",
       "pendingLabel": "Pendiente",
+      "periodMonth": "Mes del período",
+      "claimAll": "Reclamar todas las comisiones pendientes",
       "note": "Los pagos se procesan a través de Stripe. Asegúrate de configurar tu método de pago en Configuración.",
       "calculating": "Calculando…",
       "table": {

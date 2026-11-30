@@ -26198,9 +26198,11 @@
       "title": "Payout history",
       "emptyState": "No payouts yet. Earn commissions and request your first payout.",
       "requestTitle": "Request payout",
-      "description": "This will calculate all pending commissions for the current month for your selected program and queue them for payout.",
+      "description": "This will calculate the pending commissions for the selected period for your selected program and queue them for payout.",
       "selectedProgram": "Selected program",
       "pendingLabel": "Pending",
+      "periodMonth": "Period month",
+      "claimAll": "Claim all unclaimed commissions",
       "note": "Payouts are processed via Stripe. Ensure your payout method is configured in Settings.",
       "calculating": "Calculating…",
       "table": {
