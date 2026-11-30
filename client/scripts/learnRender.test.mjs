@@ -8,6 +8,7 @@ test('Learn renders its catalog, search results, and guide deep links without in
   const mocks = {
     'react-i18next': `export const useTranslation = () => ({ t: (key) => key });`,
     '../context/AuthContext': `export const useAuth = () => ({ user: null });`,
+    '../context/LanguageContext': `export const useLanguage = () => ({ preferredLanguage: 'en', setPreferredLanguage: () => {}, availableLanguages: [{ code: 'en', nativeName: 'English' }, { code: 'es', nativeName: 'Español' }, { code: 'fr', nativeName: 'Français' }, { code: 'ht', nativeName: 'Kreyòl ayisyen' }, { code: 'ar', nativeName: 'العربية' }] });`,
     '../hooks/useRecommendations': `export default () => ({ refresh: () => {} });`,
     '../components/PageShell': `export default ({ children }) => <main>{children}</main>;`,
     '../components/PageMeta': `export default () => null;`,
