@@ -77,9 +77,9 @@ dbDescribe('affiliate commission creation covers shipped and delivered orders', 
         [customerId, cartId, status, completedAt]
       );
       await pool.query(
-        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
-         VALUES ($1, $2, 1, 10000, 10000)`,
-        [o.id, productId]
+        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+         VALUES ($1, $2, 1, 10000, 10000, $3, $4)`,
+        [o.id, productId, helperId, programId]
       );
       return o.id;
     }
@@ -118,6 +118,38 @@ dbDescribe('affiliate commission creation covers shipped and delivered orders', 
     expect(Number(byOrder[String(completedOrderId)].commission_cents)).toBe(1000);
     expect(byOrder[String(refundedOrderId)]).toBeUndefined();
     expect(byOrder[String(pendingOrderId)]).toBeUndefined();
+  });
+
+  test('a deleted cart no longer orphans the commission: the snapshot is the anchor', async () => {
+    // G15-A5 (D-900): the order below is created on the shared cart
+    // with the checkout snapshot, then the cart is deleted before the
+    // nightly run. The old cart-anchored batch would have found
+    // nothing; the snapshot-anchored batch still creates the row.
+    const { rows: [o] } = await pool.query(
+      `INSERT INTO marketplace_orders(customer_id, cart_id, total_cents, subtotal_cents, status, completed_at)
+       VALUES ($1, $2, 10000, 10000, 'processing', NOW()) RETURNING id`,
+      [customerId, cartId]
+    );
+    await pool.query(
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, 1, 10000, 10000, $3, $4)`,
+      [o.id, productId, helperId, programId]
+    );
+    await pool.query(`DELETE FROM shopping_carts WHERE id = $1`, [cartId]);
+    try {
+      await runAffiliateCommissionBatch();
+      const { rows } = await pool.query(
+        `SELECT commission_cents, status FROM affiliate_commissions WHERE order_id = $1`,
+        [o.id]
+      );
+      expect(rows).toHaveLength(1);
+      expect(Number(rows[0].commission_cents)).toBe(1000);
+      expect(rows[0].status).toBe('pending');
+    } finally {
+      await pool.query(`DELETE FROM affiliate_commissions WHERE order_id = $1`, [o.id]);
+      await pool.query(`DELETE FROM marketplace_order_items WHERE order_id = $1`, [o.id]);
+      await pool.query(`DELETE FROM marketplace_orders WHERE id = $1`, [o.id]);
+    }
   });
 });
 
@@ -303,9 +335,9 @@ dbDescribe('affiliate auto-confirm never confirms refunded orders', () => {
       );
       nullOrderId = ord.id;
       await pool.query(
-        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
-         VALUES ($1, $2, 1, 10000, 10000)`,
-        [nullOrderId, nullProductId]
+        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+         VALUES ($1, $2, 1, 10000, 10000, $3, $4)`,
+        [nullOrderId, nullProductId, nullHelperId, nullProgramId]
       );
 
       await runAffiliateCommissionBatch();

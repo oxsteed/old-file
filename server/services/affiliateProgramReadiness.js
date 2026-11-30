@@ -139,10 +139,26 @@ function evaluateEligibility({ programType, facts, commissionRate = null }) {
   };
 }
 
+// G15-A5 (D-900): the JS mirror of the batch's program-type CASE
+// (affiliateCommissionBatch.js). home_depot when the product source
+// or affiliate URL names Home Depot, custom otherwise. Checkout
+// snapshots with this; the batch and inbox read the snapshot, so
+// all three must agree. Kept as one function so a rule change lands
+// in one place for the JS side.
+function programTypeForAffiliateProduct(source, affiliateUrl) {
+  const src = String(source || '').toLowerCase();
+  const url = String(affiliateUrl || '').toLowerCase();
+  if (src.includes('depot') || url.includes('homedepot') || /home.*depot/.test(url)) {
+    return 'home_depot';
+  }
+  return 'custom';
+}
+
 module.exports = {
   PARTNER_PROGRAM_TERMS_VERSION,
   PAYABLE_PROGRAM_TYPES,
   PROGRAM_TYPES_REQUIRING_AFFILIATE_ID,
+  programTypeForAffiliateProduct,
   affiliateIdRequired,
   getCallerFacts,
   buildProgramSteps,

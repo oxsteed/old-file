@@ -40,7 +40,6 @@ const {
   declineSupplierOrder,
   createSupplierOrderEscalation,
   listSupplierOrderEscalations,
-  listAdminSupplierOrderEscalations,
   resolveSupplierOrderEscalation,
 } = require('../controllers/affiliatePayoutsController');
 
@@ -136,11 +135,16 @@ dbDescribe('supplier order inbox against the real database', () => {
     return o;
   }
 
-  async function addItem(orderId, productId, quantity, unitPriceCents) {
+  // G15-A5 (D-900): the snapshot is the attribution. A line whose
+  // buyer held an active program of the derived type at checkout
+  // carries (helper, program); anything else snapshots NULL, exactly
+  // as the checkout leg writes it.
+  async function addItem(orderId, productId, quantity, unitPriceCents, snapshot = null) {
     await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents,
+       snapshot ? snapshot.helperId : null, snapshot ? snapshot.programId : null]
     );
   }
 
@@ -173,7 +177,7 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: twoDaysAgo, completedAt: now,
     });
     depotOrderId = o1.id;
-    await addItem(depotOrderId, depotProductId, 2, 1000);
+    await addItem(depotOrderId, depotProductId, 2, 1000, { helperId: owner.id, programId: program.id });
 
     // Mixed cart: one depot line (owner's program) + one custom line
     // (another program's type). The inbox must count only the depot line.
@@ -183,7 +187,9 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: now, completedAt: null,
     });
     mixedOrderId = o2.id;
-    await addItem(mixedOrderId, depotProductId, 1, 1000);
+    await addItem(mixedOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    // The custom line's buyer holds no active custom program, so it
+    // snapshots NULL: the inbox counts only the depot line.
     await addItem(mixedOrderId, customProductId, 3, 2000);
 
     // Durable branch: commission row exists, then the cart is gone
@@ -210,7 +216,7 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: now, completedAt: null,
     });
     cancelledOrderId = o4.id;
-    await addItem(cancelledOrderId, depotProductId, 1, 1000);
+    await addItem(cancelledOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
 
     // Another program's order: custom product, cart belongs to the
     // other owner. Must never appear in the owner's inbox.
@@ -220,7 +226,7 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: now, completedAt: now,
     });
     otherProgramOrderId = o5.id;
-    await addItem(otherProgramOrderId, customProductId, 2, 2000);
+    await addItem(otherProgramOrderId, customProductId, 2, 2000, { helperId: otherOwner.id, programId: otherProgram.id });
 
     // Order with no affiliate URL at all: unattributable, excluded.
     const cart6 = await makeCart(owner.id);
@@ -232,6 +238,18 @@ dbDescribe('supplier order inbox against the real database', () => {
   });
 
   afterAll(async () => {
+    // The admin escalation list is global (no program filter), and
+    // the resolve test expects exactly the one escalation it raised
+    // itself — so this suite deletes its own escalation rows, the way
+    // the offboarding suite does for the same reason. Without this,
+    // a second run of the suite on the shared DB fails that test on
+    // the previous run's rows.
+    if (program && otherProgram) {
+      await pool.query(
+        `DELETE FROM affiliate_supplier_order_escalations WHERE affiliate_program_id IN ($1, $2)`,
+        [program.id, otherProgram.id]
+      );
+    }
     await pool.end();
   });
 
@@ -573,14 +591,18 @@ dbDescribe('supplier order inbox against the real database', () => {
   });
 
   test('escalation resolve writes the audit row, refuses a second resolve, and reopens the episode', async () => {
-    const adminList = await call(listAdminSupplierOrderEscalations, {
-      user: { id: admin.id },
-      params: {},
-      query: {},
-    });
-    expect(adminList.statusCode).toBe(200);
-    expect(adminList.body.data).toHaveLength(1);
-    const escalationId = adminList.body.data[0].id;
+    // The escalation this suite raised in the previous test, on
+    // durableOrderId. Looked up directly instead of through the
+    // global admin list: that list has no program filter, so a
+    // parallel suite's open escalation (e.g. offboarding's) made
+    // the old toHaveLength(1) fail on shared-DB timing.
+    const { rows: [esc] } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_escalations
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [durableOrderId, program.id]
+    );
+    expect(esc).toBeTruthy();
+    const escalationId = esc.id;
     const res = await call(resolveSupplierOrderEscalation, {
       user: { id: admin.id },
       params: { escalationId: String(escalationId) },
@@ -633,5 +655,25 @@ dbDescribe('supplier order inbox against the real database', () => {
       body: { reason: 'other', description: 'Nope.' },
     });
     expect(cancelledRes.statusCode).toBe(404);
+  });
+
+  test('inbox still lists a paid order after its cart is deleted: the snapshot is the anchor', async () => {
+    // G15-A5 (D-900): the depot order's cart is deleted outright.
+    // The old cart-anchored live branch would have hidden the order;
+    // the snapshot branch keeps it visible. Runs last so the earlier
+    // tests see the cart intact.
+    const { rows: [order] } = await pool.query(
+      'SELECT cart_id FROM marketplace_orders WHERE id = $1',
+      [depotOrderId]
+    );
+    await pool.query('DELETE FROM shopping_carts WHERE id = $1', [order.cart_id]);
+    const res = await call(listSupplierOrders, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(res.statusCode).toBe(200);
+    const ids = res.body.data.map((o) => String(o.id));
+    expect(ids).toContain(String(depotOrderId));
   });
 });

@@ -334,9 +334,9 @@ dbDescribe('referral outcomes and pending status against the real database', () 
       [owner.id, cart.id]
     );
     await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
-       VALUES ($1, $2, 1, 20000, 20000)`,
-      [order.id, productId]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, 1, 20000, 20000, $3, $4)`,
+      [order.id, productId, referredC.id, referredCProgramId]
     );
     await runAffiliateCommissionBatch();
     const { rows: [comm] } = await pool.query(

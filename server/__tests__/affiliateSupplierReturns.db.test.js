@@ -125,7 +125,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       customerId: customer.id, cartId: cart.id, status: 'processing', totalCents: lineQty * 1000,
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
-    const line = await addItem(o.id, lineProductId, lineQty, 1000, fulfilledQty);
+    const line = await addItem(o.id, lineProductId, lineQty, 1000, fulfilledQty, { helperId: owner.id, programId: program.id });
     await decideOrder(o.id, program.id, owner.id, 'accepted', null);
     await pool.query(
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
@@ -222,11 +222,14 @@ dbDescribe('supplier-handled returns against the real database', () => {
     return o;
   }
 
-  async function addItem(orderId, productId, quantity, unitPriceCents, fulfilledQuantity = 0) {
+  // G15-A5 (D-900): lines carry the checkout snapshot (helper,
+  // program); a line with no matching program snapshots NULL.
+  async function addItem(orderId, productId, quantity, unitPriceCents, fulfilledQuantity = 0, snapshot = null) {
     const { rows: [line] } = await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents, fulfilledQuantity]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents, fulfilledQuantity,
+       snapshot ? snapshot.helperId : null, snapshot ? snapshot.programId : null]
     );
     return line;
   }
@@ -274,8 +277,8 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     returnOrderId = o.id;
-    returnLineAId = (await addItem(returnOrderId, depotProductId, 3, 1000, 3)).id;
-    returnLineBId = (await addItem(returnOrderId, depotProductId, 2, 1000, 1)).id;
+    returnLineAId = (await addItem(returnOrderId, depotProductId, 3, 1000, 3, { helperId: owner.id, programId: program.id })).id;
+    returnLineBId = (await addItem(returnOrderId, depotProductId, 2, 1000, 1, { helperId: owner.id, programId: program.id })).id;
     await decideOrder(returnOrderId, program.id, owner.id, 'accepted', null);
     await pool.query(
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
@@ -296,7 +299,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     plainOrderId = op.id;
-    await addItem(plainOrderId, depotProductId, 2, 1000, 2);
+    await addItem(plainOrderId, depotProductId, 2, 1000, 2, { helperId: owner.id, programId: program.id });
     await decideOrder(plainOrderId, program.id, owner.id, 'accepted', null);
     await callWithNext(confirmDelivery, {
       user: { id: customer.id },
@@ -312,7 +315,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: now,
     });
     paidOrderId = opaid.id;
-    paidLineId = (await addItem(paidOrderId, depotProductId, 1, 1000, 0)).id;
+    paidLineId = (await addItem(paidOrderId, depotProductId, 1, 1000, 0, { helperId: owner.id, programId: program.id })).id;
     await decideOrder(paidOrderId, program.id, owner.id, 'accepted', null);
 
     // CP2 (787): review fixtures. Two depot orders with one requested
@@ -341,7 +344,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     reviewOtherOrderId = otherO.id;
-    const otherLine = await addItem(reviewOtherOrderId, customProductId, 1, 1000, 1);
+    const otherLine = await addItem(reviewOtherOrderId, customProductId, 1, 1000, 1, { helperId: otherOwner.id, programId: otherProgram.id });
     await decideOrder(reviewOtherOrderId, otherProgram.id, otherOwner.id, 'accepted', null);
     await callWithNext(confirmDelivery, {
       user: { id: customer.id },

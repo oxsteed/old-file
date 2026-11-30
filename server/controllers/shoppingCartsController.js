@@ -205,6 +205,22 @@ const deleteCart = async (req, res, next) => {
     const { cartId } = req.params;
     const helperId = req.user.id;
 
+    // G15-A5 (D-900): the cart is no longer the attribution anchor —
+    // the checkout snapshot on the order lines is — but a paid order
+    // still references its cart, and deleting the cart would strand
+    // the order's provenance (and the checkout resume path for a
+    // pending order is a separate concern, out of scope here). A
+    // refunded order needs no cart: its snapshot survives on the
+    // lines, so refunded/cancelled orders do not block the delete.
+    const referenced = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM marketplace_orders
+        WHERE cart_id = $1 AND status IN ('paid', 'processing', 'completed')`,
+      [cartId]
+    );
+    if (referenced.rows[0].n > 0) {
+      throw new AppError('Cart cannot be deleted while paid orders reference it', 409, 'cart_referenced_by_paid_orders');
+    }
+
     const query = `
       DELETE FROM shopping_carts
       WHERE id = $1 AND helper_id = $2

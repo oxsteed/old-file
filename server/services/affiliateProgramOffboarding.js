@@ -125,7 +125,6 @@ async function countOpenOrders(db, program) {
            FROM marketplace_orders mo
            JOIN marketplace_order_items oi ON oi.order_id = mo.id
            JOIN marketplace_products mp ON oi.product_id = mp.id
-           LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
            LEFT JOIN affiliate_supplier_order_decisions d
              ON d.order_id = mo.id AND d.affiliate_program_id = $1
           WHERE mo.status = ANY($4::text[])
@@ -161,7 +160,6 @@ async function listOpenOrders(db, program) {
        FROM marketplace_orders mo
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
-       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
        LEFT JOIN affiliate_supplier_order_decisions d
          ON d.order_id = mo.id AND d.affiliate_program_id = $1
       WHERE mo.status = ANY($5::text[])
@@ -193,7 +191,6 @@ async function getOffboardingChecklist(db, program) {
          JOIN marketplace_orders mo ON mo.id = r.order_id
          JOIN marketplace_order_items oi ON oi.order_id = mo.id
          JOIN marketplace_products mp ON oi.product_id = mp.id
-         LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
         WHERE r.status = ANY($4::text[])
         GROUP BY r.id
        HAVING COUNT(oi.id) FILTER (WHERE ${itemAttributableSql()}) > 0

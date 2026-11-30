@@ -281,7 +281,6 @@ async function listSupplierReturns(pool, program, { status, limit = 50, offset =
        JOIN marketplace_orders mo ON mo.id = r.order_id
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
-       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
        JOIN users u ON u.id = r.user_id
        LEFT JOIN order_return_request_lines l ON l.return_request_id = r.id
       WHERE mo.status = ANY($${params.length + 1}::text[])
@@ -299,7 +298,6 @@ async function listSupplierReturns(pool, program, { status, limit = 50, offset =
          JOIN marketplace_orders mo ON mo.id = r.order_id
          JOIN marketplace_order_items oi ON oi.order_id = mo.id
          JOIN marketplace_products mp ON oi.product_id = mp.id
-         LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
         WHERE r.status = ANY($4::text[])
         GROUP BY r.id
        HAVING COUNT(oi.id) FILTER (WHERE ${itemAttributableSql()}) > 0
@@ -331,7 +329,6 @@ async function getSupplierReturnDetail(pool, program, returnId) {
        JOIN marketplace_orders mo ON mo.id = r.order_id
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
-       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
        JOIN users u ON u.id = r.user_id
       WHERE r.id = $4
       GROUP BY r.id, mo.status, mo.total_cents, mo.shipped_at, mo.tracking_number,

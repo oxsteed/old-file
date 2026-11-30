@@ -168,11 +168,14 @@ dbDescribe('partner offboarding against the real database', () => {
     return o;
   }
 
-  async function addItem(orderId, productId, quantity, fulfilledQuantity = 0) {
+  // G15-A5 (D-900): lines carry the checkout snapshot (helper,
+  // program); a line with no matching program snapshots NULL.
+  async function addItem(orderId, productId, quantity, fulfilledQuantity = 0, snapshot = null) {
     const { rows: [line] } = await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity)
-       VALUES ($1, $2, $3, 1000, $4, $5) RETURNING id`,
-      [orderId, productId, quantity, quantity * 1000, fulfilledQuantity]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, $3, 1000, $4, $5, $6, $7) RETURNING id`,
+      [orderId, productId, quantity, quantity * 1000, fulfilledQuantity,
+       snapshot ? snapshot.helperId : null, snapshot ? snapshot.programId : null]
     );
     return line;
   }
@@ -243,14 +246,14 @@ dbDescribe('partner offboarding against the real database', () => {
       customerId: customer.id, cartId: cartPaid.id, status: 'paid', totalCents: 2000,
     });
     paidOrderId = oPaid.id;
-    await addItem(paidOrderId, depotProductId, 2, 0);
+    await addItem(paidOrderId, depotProductId, 2, 0, { helperId: owner.id, programId: programA.id });
     // Processing, accepted, unshipped.
     const cartAcc = await makeCart(owner.id);
     const oAcc = await makeOrder({
       customerId: customer.id, cartId: cartAcc.id, status: 'processing', totalCents: 1000,
     });
     acceptedUnshippedOrderId = oAcc.id;
-    await addItem(acceptedUnshippedOrderId, depotProductId, 1, 0);
+    await addItem(acceptedUnshippedOrderId, depotProductId, 1, 0, { helperId: owner.id, programId: programA.id });
     await decideOrder(acceptedUnshippedOrderId, programA.id, owner.id, 'accepted', null);
     // Processing, accepted, shipped, undelivered — carries the open return.
     const cartShip = await makeCart(owner.id);
@@ -259,7 +262,7 @@ dbDescribe('partner offboarding against the real database', () => {
       shippedAt: new Date(),
     });
     shippedUndeliveredOrderId = oShip.id;
-    await addItem(shippedUndeliveredOrderId, depotProductId, 3, 3);
+    await addItem(shippedUndeliveredOrderId, depotProductId, 3, 3, { helperId: owner.id, programId: programA.id });
     await decideOrder(shippedUndeliveredOrderId, programA.id, owner.id, 'accepted', null);
     await pool.query(
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
@@ -272,7 +275,7 @@ dbDescribe('partner offboarding against the real database', () => {
       shippedAt: new Date(),
     });
     completedOrderId = oDone.id;
-    await addItem(completedOrderId, depotProductId, 1, 1);
+    await addItem(completedOrderId, depotProductId, 1, 1, { helperId: owner.id, programId: programA.id });
     await decideOrder(completedOrderId, programA.id, owner.id, 'accepted', null);
     const confirmed = await callWithNext(require('../controllers/ordersController').confirmDelivery, {
       user: { id: customer.id },
@@ -287,7 +290,7 @@ dbDescribe('partner offboarding against the real database', () => {
       customerId: customer.id, cartId: cartDec.id, status: 'paid', totalCents: 1000,
     });
     declinedOrderId = oDec.id;
-    await addItem(declinedOrderId, depotProductId, 1, 0);
+    await addItem(declinedOrderId, depotProductId, 1, 0, { helperId: owner.id, programId: programA.id });
     await decideOrder(declinedOrderId, programA.id, owner.id, 'declined', 'Out of stock');
 
     // Open return (order-level) on the shipped, undelivered order.
@@ -374,7 +377,7 @@ dbDescribe('partner offboarding against the real database', () => {
       customerId: customer.id, cartId: cartEsc.id, status: 'paid', totalCents: 1000,
     });
     escOrderId = oEsc.id;
-    await addItem(escOrderId, customProductId, 1, 0);
+    await addItem(escOrderId, customProductId, 1, 0, { helperId: otherOwner.id, programId: programC.id });
     await pool.query(
       `INSERT INTO affiliate_supplier_order_escalations
          (affiliate_program_id, order_id, raised_by, reason, description, status)

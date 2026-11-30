@@ -10,14 +10,16 @@
 // ways, and the inbox uses exactly those two:
 //   1. durably, through an affiliate_commissions row for
 //      (order, program) — the commission batch's own output; and
-//   2. live, through the batch's attribution rule itself (D-823):
-//      the item's product carries an affiliate_url, the order's cart
-//      belongs to the program owner, and the product's derived type
-//      (home_depot vs custom, same CASE as the batch) equals the
-//      program's type.
-// The live branch is what shows a paid order before the nightly batch
-// has run; the durable branch is what keeps it visible after the cart
-// is gone (cart_id is nullable, ON DELETE SET NULL).
+//   2. live, through the checkout snapshot on the line itself
+//      (marketplace_order_items.affiliate_program_id, G15-A5/D-900):
+//      the program resolved at checkout from the product's derived
+//      type, stored in the same transaction as the order. The cart
+//      is no longer the anchor: a deleted cart used to hide paid
+//      orders from the inbox and orphan future commissions.
+// Rows snapshotted NULL (no active program of the derived type at
+// checkout, or a cart already gone before the backfill) stay
+// invisible on the live branch and surface only once the batch has
+// created a commission for them — the durable branch covers that.
 //
 // Inbox scope is fulfillable orders only: status paid, processing, or
 // completed. Pending orders are unpaid, cancelled/refunded orders have
@@ -27,23 +29,15 @@
 // another program's lines in their summary.
 const SUPPLIER_ORDER_STATUSES = new Set(['paid', 'processing', 'completed']);
 
-// The batch's program-type derivation (affiliateCommissionBatch.js):
-// home_depot when the product source or affiliate URL names Home
-// Depot, custom otherwise. Kept identical on purpose; if the batch
-// rule changes, this must change with it.
-function programTypeCaseSql(mpAlias) {
-  return `CASE
-    WHEN lower(COALESCE(${mpAlias}.source, '')) LIKE '%depot%'
-      OR lower(COALESCE(${mpAlias}.affiliate_url, '')) LIKE '%homedepot%'
-      OR lower(COALESCE(${mpAlias}.affiliate_url, '')) LIKE '%home%depot%'
-    THEN 'home_depot'
-    ELSE 'custom'
-  END`;
-}
-
-// $1 program id, $2 program type, $3 program helper id. oi/mp/sc/mo
-// aliases are the caller's; the predicate answers "this line belongs
-// to the program".
+// G15-A5 (D-900): the live branch is the checkout snapshot on the
+// line itself. $1 is the program id, $2 its type, $3 its helper id.
+// The snapshot must agree with all three — the line's program, the
+// line's helper, and the program row's own type — so a snapshot that
+// somehow names another program's helper or a mismatched type never
+// counts. The cart is gone from this predicate entirely: deleting it
+// cannot hide a paid order. (All three params stay bound: Postgres
+// refuses an unreferenced bound param, and every caller already
+// passes them in this order.)
 function itemAttributableSql() {
   return `(
     EXISTS (
@@ -53,9 +47,12 @@ function itemAttributableSql() {
          AND ac.product_id = oi.product_id
     )
     OR (
-      mp.affiliate_url IS NOT NULL
-      AND $2 = ${programTypeCaseSql('mp')}
-      AND sc.helper_id = $3
+      oi.affiliate_program_id = $1
+      AND oi.affiliate_helper_id = $3
+      AND EXISTS (
+        SELECT 1 FROM affiliate_programs ap
+         WHERE ap.id = $1 AND ap.program_type = $2
+      )
     )
   )`;
 }
@@ -152,7 +149,6 @@ async function listSupplierOrders(pool, program, { status, limit = 50, offset = 
        FROM marketplace_orders mo
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
-       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
        LEFT JOIN users u ON u.id = mo.customer_id
        LEFT JOIN affiliate_supplier_order_decisions d
          ON d.order_id = mo.id AND d.affiliate_program_id = $1
@@ -169,7 +165,6 @@ async function listSupplierOrders(pool, program, { status, limit = 50, offset = 
          FROM marketplace_orders mo
          JOIN marketplace_order_items oi ON oi.order_id = mo.id
          JOIN marketplace_products mp ON oi.product_id = mp.id
-         LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
         WHERE mo.status = ANY($4::text[])
         GROUP BY mo.id
        HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0
@@ -209,7 +204,6 @@ async function getSupplierOrderDetail(pool, program, orderId) {
        FROM marketplace_orders mo
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
        JOIN marketplace_products mp ON oi.product_id = mp.id
-       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
        LEFT JOIN users u ON u.id = mo.customer_id
        LEFT JOIN affiliate_supplier_order_decisions d
          ON d.order_id = mo.id AND d.affiliate_program_id = $1
@@ -228,7 +222,6 @@ async function getSupplierOrderDetail(pool, program, orderId) {
        FROM marketplace_order_items oi
        JOIN marketplace_orders mo ON mo.id = oi.order_id
        JOIN marketplace_products mp ON oi.product_id = mp.id
-       LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
       WHERE oi.order_id = $4 AND ${attributable}
       ORDER BY oi.id ASC`,
     [program.id, program.program_type, program.helper_id, orderId]
@@ -562,7 +555,6 @@ async function fulfillSupplierOrderLines({ pool, program, orderId, userId, lines
         `SELECT oi.* FROM marketplace_order_items oi
            JOIN marketplace_orders mo ON mo.id = oi.order_id
            JOIN marketplace_products mp ON oi.product_id = mp.id
-           LEFT JOIN shopping_carts sc ON mo.cart_id = sc.id
           WHERE oi.id = $4 AND oi.order_id = $5 AND ${attributable}
           FOR UPDATE OF oi`,
         [program.id, program.program_type, program.helper_id, itemId, orderId]
@@ -915,7 +907,6 @@ module.exports = {
   // Slice 6h (D-865): the attribution rule is the inbox's rule, so the
   // returns service reuses it rather than restating it.
   itemAttributableSql,
-  programTypeCaseSql,
   listSupplierOrders,
   getSupplierOrderDetail,
   decideSupplierOrder,
