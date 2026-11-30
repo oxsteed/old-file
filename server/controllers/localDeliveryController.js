@@ -800,7 +800,7 @@ exports.get = async (req,res,next) => {
     // signed URLs), just the offer itself plus their own decline.
     const participant = own || [job.helper_user_id, job.internal_driver_user_id].some((id) => id && String(id) === String(req.user.id));
     const empty = Promise.resolve({ rows: [] });
-    const [activity,proofs,extras,issues,payments,reschedules,returns,redeliveries,itemPhotoRows,myDecline]=await Promise.all([
+    const [activity,proofs,extras,issues,payments,reschedules,returns,redeliveries,itemPhotoRows,pieceConditionRows,myDecline]=await Promise.all([
       participant ? pool.query('SELECT id,event_type,payload,created_at FROM delivery_activity WHERE delivery_job_id=$1 AND customer_visible=TRUE ORDER BY created_at,id',[job.id]) : empty,
       participant ? pool.query('SELECT id,proof_type,recipient_name,verification_status,verified_at,created_at FROM delivery_proofs WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
       participant ? pool.query('SELECT id,category,amount_cents,notes,status,payment_status,approved_amount_cents,created_at FROM delivery_extras WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
@@ -814,6 +814,9 @@ exports.get = async (req,res,next) => {
       // the retry in the same requests section.
       participant ? pool.query('SELECT id,delivery_window_start,delivery_window_end,reason,status,reviewed_at,created_at FROM delivery_redelivery_requests WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
       participant ? pool.query('SELECT id,object_key,content_type,size_bytes,created_at FROM delivery_job_item_photos WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
+      // 468 (D-927): the per-piece condition rows ride the detail read
+      // so the shipper/customer can see which pieces were acknowledged.
+      participant ? pool.query('SELECT piece_index, acknowledged, note, acknowledged_by_user_id, acknowledged_at FROM delivery_job_piece_conditions WHERE delivery_job_id=$1 ORDER BY piece_index ASC',[job.id]) : empty,
       pool.query('SELECT * FROM delivery_job_declines WHERE delivery_job_id=$1 AND driver_user_id=$2', [job.id, req.user.id]),
     ]);
     // Item photos are customer-uploaded pictures of the item, visible only
@@ -834,7 +837,7 @@ exports.get = async (req,res,next) => {
     const stops = await loadJobStops(pool, job);
     const windowWarnings = computeWindowWarnings(stops);
     res.set('Cache-Control','no-store');
-    res.json({success:true,job:{...customerSafeJob(job,req.user), my_decline: myDecline.rows[0] || null},stops:await safeStopsWithRelay(pool,job,req.user,stops),windowWarnings,activity:activity.rows,proofs:proofs.rows,extras:extras.rows,issues:issues.rows,payments:payments.rows,rescheduleRequests:reschedules.rows,redeliveryRequests:redeliveries.rows,returns:returns.rows,itemPhotos});
+    res.json({success:true,job:{...customerSafeJob(job,req.user), my_decline: myDecline.rows[0] || null},stops:await safeStopsWithRelay(pool,job,req.user,stops),windowWarnings,activity:activity.rows,proofs:proofs.rows,extras:extras.rows,issues:issues.rows,payments:payments.rows,rescheduleRequests:reschedules.rows,redeliveryRequests:redeliveries.rows,returns:returns.rows,itemPhotos,pieceConditions:pieceConditionRows.rows});
   } catch(error) {next(error);}
 };
 
@@ -1258,27 +1261,44 @@ exports.reviewRedelivery = async (req, res, next) => {
 // + condition acknowledgment ──────────────────────────────────────────
 // Marking picked_up requires both: the driver confirms how many pieces
 // they actually collected (an integer >= 1) and acknowledges the item
-// condition against the customer-uploaded photos (checkbox + optional
-// note). A count that differs from the booked pieces is not an error —
-// the pickup still completes, because the driver already has custody —
-// but it is flagged on the job and the origin stop and surfaced to the
-// shipper/customer, never silently passed. There is no per-item
-// acknowledgment: the item-photo model has no per-item condition record,
-// so one acknowledgment covers the job.
+// condition against the customer-uploaded photos, one acknowledgment per
+// collected piece (468, D-927). A count that differs from the booked
+// pieces is not an error — the pickup still completes, because the driver
+// already has custody — but it is flagged on the job and the origin stop
+// and surfaced to the shipper/customer, never silently passed.
 function normalizePickupConfirmation(body, job) {
   const confirmed = Number(body.pickupConfirmedPieces);
   if (!Number.isInteger(confirmed) || confirmed < 1 || confirmed > 9999) {
     throw new AppError('Confirm how many packages were collected at pickup', 400, 'delivery_pickup_confirmation_required');
   }
-  if (body.conditionAcknowledged !== true) {
-    throw new AppError('Acknowledge the item condition before completing pickup', 400, 'delivery_pickup_confirmation_required');
+  // One ack per collected piece: the array must cover piece 1..confirmed
+  // exactly once, each acknowledged. A missing, duplicate, or unchecked
+  // piece refuses the pickup, so no piece is ever signed off unseen.
+  const pieceConditions = body.pieceConditions;
+  if (!Array.isArray(pieceConditions) || pieceConditions.length !== confirmed) {
+    throw new AppError('Acknowledge the condition of every collected piece before completing pickup', 400, 'delivery_pickup_confirmation_required');
   }
+  const seen = new Set();
+  const pieces = [];
+  for (const pc of pieceConditions) {
+    const idx = Number(pc?.pieceIndex);
+    if (!Number.isInteger(idx) || idx < 1 || idx > confirmed || seen.has(idx)) {
+      throw new AppError('Acknowledge the condition of every collected piece before completing pickup', 400, 'delivery_pickup_confirmation_required');
+    }
+    seen.add(idx);
+    if (pc.acknowledged !== true) {
+      throw new AppError('Acknowledge the condition of every collected piece before completing pickup', 400, 'delivery_pickup_confirmation_required');
+    }
+    pieces.push({ pieceIndex: idx, note: text(pc.note, 500) || null });
+  }
+  pieces.sort((a, b) => a.pieceIndex - b.pieceIndex);
   const booked = Number(job.pieces || 1);
   return {
     confirmedPieces: confirmed,
     bookedPieces: booked,
     piecesMismatch: confirmed !== booked,
-    conditionNote: text(body.conditionNote, 500) || null,
+    pieceConditions: pieces,
+    conditionNote: pieces.map((p) => p.note).find(Boolean) || null,
   };
 }
 
@@ -1364,6 +1384,15 @@ exports.updateStatus = async (req,res,next) => {
         [job.id, pickupConfirmation.confirmedPieces, pickupConfirmation.piecesMismatch, true,
           pickupConfirmation.conditionNote, req.user.id],
       );
+      // 468 (D-927): one condition row per collected piece, in the same
+      // transaction as the job and stop writes.
+      for (const pc of pickupConfirmation.pieceConditions) {
+        await client.query(
+          `INSERT INTO delivery_job_piece_conditions (delivery_job_id, piece_index, acknowledged, note, acknowledged_by_user_id)
+           VALUES ($1, $2, TRUE, $3, $4)`,
+          [job.id, pc.pieceIndex, pc.note, req.user.id],
+        );
+      }
     }
     if(requested==='in_transit') {
       // Start-of-route estimate only; stale estimates become unavailable after 15 minutes.

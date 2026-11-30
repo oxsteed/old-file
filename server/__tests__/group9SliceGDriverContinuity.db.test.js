@@ -222,7 +222,7 @@ ddescribe('Group 9 Slice G: manage continuity (496-500)', () => {
     const customerId = await makeUser('customer');
     const job = await makeJob(customerId, { driverId, status: 'assigned' });
     const replayKey = `delivery-outbox:${crypto.randomUUID()}`;
-    const body = { status: 'picked_up', pickupConfirmedPieces: 3, conditionAcknowledged: true };
+    const body = { status: 'picked_up', pickupConfirmedPieces: 3, pieceConditions: [{ pieceIndex: 1, acknowledged: true }, { pieceIndex: 2, acknowledged: true }, { pieceIndex: 3, acknowledged: true }] };
     const first = await call(localDelivery.updateStatus, {
       params: { id: String(job.id) }, user: helperUser(driverId),
       headers: { 'idempotency-key': replayKey }, body,
@@ -430,7 +430,7 @@ ddescribe('Group 9 Slice G: manage continuity (496-500)', () => {
     const picked = await call(localDelivery.updateStatus, {
       params: { id: String(job.id) }, user: helperUser(driverId),
       headers: { 'idempotency-key': key('g9q-pickup') },
-      body: { status: 'picked_up', pickupConfirmedPieces: 3, conditionAcknowledged: true },
+      body: { status: 'picked_up', pickupConfirmedPieces: 3, pieceConditions: [{ pieceIndex: 1, acknowledged: true }, { pieceIndex: 2, acknowledged: true }, { pieceIndex: 3, acknowledged: true }] },
     });
     expect(picked.next).not.toHaveBeenCalled();
     const transit = await call(localDelivery.updateStatus, {
@@ -525,7 +525,7 @@ ddescribe('Group 9 Slice G: manage continuity (496-500)', () => {
     const picked = await call(localDelivery.updateStatus, {
       params: { id: String(job.id) }, user: helperUser(driverId),
       headers: { 'idempotency-key': key('g12-sg1-pickup') },
-      body: { status: 'picked_up', pickupConfirmedPieces: 3, conditionAcknowledged: true },
+      body: { status: 'picked_up', pickupConfirmedPieces: 3, pieceConditions: [{ pieceIndex: 1, acknowledged: true }, { pieceIndex: 2, acknowledged: true }, { pieceIndex: 3, acknowledged: true }] },
     });
     expect(picked.next).not.toHaveBeenCalled();
 

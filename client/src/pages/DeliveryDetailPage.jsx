@@ -78,8 +78,9 @@ export default function DeliveryDetailPage() {
   // recipient-unavailable reason, and the reason carried into a failed
   // drop-off return.
   const [pickupPieces, setPickupPieces] = useState('');
-  const [conditionAck, setConditionAck] = useState(false);
-  const [conditionNote, setConditionNote] = useState('');
+  // 468 (D-927): one condition ack per collected piece, indexed by piece
+  // (row i is piece i + 1). The rows follow the typed confirmed count.
+  const [pieceAcks, setPieceAcks] = useState([]);
   const [wrongItemReceived, setWrongItemReceived] = useState('');
   const [wrongItemExpected, setWrongItemExpected] = useState('');
   const [unavailableReason, setUnavailableReason] = useState('no_answer');
@@ -269,12 +270,24 @@ export default function DeliveryDetailPage() {
     <Link className="delivery-button delivery-button--secondary" to="/delivery">{t('delivery.detail.back')}</Link>
   </div></PageShell>;
 
-  const { activity = [], proofs = [], extras = [], issues = [], payments = [], rescheduleRequests = [], redeliveryRequests = [], returns = [], itemPhotos = [] } = data;
+  const { activity = [], proofs = [], extras = [], issues = [], payments = [], rescheduleRequests = [], redeliveryRequests = [], returns = [], itemPhotos = [], pieceConditions = [] } = data;
   // Group 9 partials Wave 2 Batch N (467/468, G9-A5, D-542): the
   // customer photos the driver checks the items against before
   // acknowledging the condition, shown inside the pickup form as
   // well as in the photos section below it.
   const pickupPhotos = itemPhotos.filter((photo) => photo.url);
+  // 468 (D-927): the per-piece condition rows, one per collected piece
+  // as typed in the count field; empty until a valid count is typed.
+  const confirmedPieceCount = Number(pickupPieces);
+  const pickupPieceRows = useMemo(() => {
+    if (!Number.isInteger(confirmedPieceCount) || confirmedPieceCount < 1 || confirmedPieceCount > 9999) return [];
+    return Array.from({ length: confirmedPieceCount }, (_, i) => pieceAcks[i] || { acknowledged: false, note: '' });
+  }, [confirmedPieceCount, pieceAcks]);
+  const setPickupPieceAck = useCallback((index, patch) => setPieceAcks((prev) => {
+    const next = [...prev];
+    next[index] = { ...(next[index] || { acknowledged: false, note: '' }), ...patch };
+    return next;
+  }), []);
   // Group 9 Slice C (items 462/463): the stop sequence and the current
   // window warnings, both from the detail read.
   const stops = data.stops || [];
@@ -339,6 +352,7 @@ export default function DeliveryDetailPage() {
               shipper, the customer, and the driver. */}
             {job.pickup_confirmed_pieces != null && <div><dt>{t('delivery.detail.pickupConfirmedPieces')}</dt><dd>{new Intl.NumberFormat(i18n.language === 'ht' ? 'fr-HT' : i18n.language).format(job.pickup_confirmed_pieces)}</dd></div>}
             {job.pickup_condition_acknowledged && <div><dt>{t('delivery.detail.pickupConditionAcknowledged')}</dt><dd>{job.pickup_condition_note || t('delivery.detail.pickupCondition')}</dd></div>}
+            {pieceConditions.length > 0 && <div><dt>{t('delivery.detail.pickupPieceConditions')}</dt><dd>{pieceConditions.map((pc) => `${t('delivery.detail.pieceLabel', { index: pc.piece_index })}${pc.note ? `: ${pc.note}` : ''}`).join(' · ')}</dd></div>}
             <div><dt>{t('delivery.ui.eta')}</dt><dd>{eta?.available && eta.estimatedArrivalAt ? date(eta.estimatedArrivalAt) : t('delivery.ui.etaUnavailable')}
               {eta?.available && eta.updatedAt && <small>{t('delivery.ui.updated', { date: date(eta.updatedAt) })}</small>}</dd></div>
             {['pickup', 'delivery'].map((kind) => job[`${kind}_window_start`] && <div key={kind}><dt>{t(kind === 'pickup' ? 'delivery.customer.pickup' : 'delivery.customer.dropoff')}</dt><dd>{date(job[`${kind}_window_start`])} – {date(job[`${kind}_window_end`])}</dd></div>)}
@@ -391,7 +405,7 @@ export default function DeliveryDetailPage() {
             Batch N (468, D-542): the customer photos render inside the
             form when present; when none exist the form says so, and the
             checkbox covers the driver's own inspection instead. */}
-          {isAssigned && nextStatus === 'picked_up' && <form onSubmit={(event) => { event.preventDefault(); const confirmedPieces = Number(pickupPieces); if (!Number.isInteger(confirmedPieces) || confirmedPieces < 1 || confirmedPieces > 9999) { setError(t('delivery.detail.pickupPiecesRequired')); return; } act(async () => { await updateDeliveryStatus(id, 'picked_up', { pickupConfirmedPieces: confirmedPieces, conditionAcknowledged: conditionAck, conditionNote }); setPickupPieces(''); setConditionAck(false); setConditionNote(''); }, 'delivery.ui.saved', 'delivery.errors.status'); }} data-track="ui.4c1e141977.28"><fieldset className="delivery-form-fields" disabled={busy}>
+          {isAssigned && nextStatus === 'picked_up' && <form onSubmit={(event) => { event.preventDefault(); const confirmedPieces = Number(pickupPieces); if (!Number.isInteger(confirmedPieces) || confirmedPieces < 1 || confirmedPieces > 9999) { setError(t('delivery.detail.pickupPiecesRequired')); return; } if (pickupPieceRows.length !== confirmedPieces || pickupPieceRows.some((row) => !row.acknowledged)) { setError(t('delivery.detail.pickupPieceAckRequired')); return; } act(async () => { await updateDeliveryStatus(id, 'picked_up', { pickupConfirmedPieces: confirmedPieces, pieceConditions: pickupPieceRows.map((row, i) => ({ pieceIndex: i + 1, acknowledged: true, note: row.note || undefined })) }); setPickupPieces(''); setPieceAcks([]); }, 'delivery.ui.saved', 'delivery.errors.status'); }} data-track="ui.4c1e141977.28"><fieldset className="delivery-form-fields" disabled={busy}>
             <h3>{t('delivery.detail.pickupConfirmTitle')}</h3><p>{t('delivery.detail.pickupPiecesHint')}</p>
             <label className="delivery-field">{t('delivery.detail.pickupPieces')}<input className="delivery-input" type="number" min="1" max="9999" inputMode="numeric" required value={pickupPieces} onChange={(event) => setPickupPieces(event.target.value)} /></label>
             {pickupPhotos.length ? (
@@ -404,8 +418,12 @@ export default function DeliveryDetailPage() {
                 </div>
               </div>
             ) : <p>{t('delivery.detail.pickupConditionNoPhotos')}</p>}
-            <label><input type="checkbox" checked={conditionAck} onChange={(event) => setConditionAck(event.target.checked)} required data-track="ui.4c1e141977.29" /> {pickupPhotos.length ? t('delivery.detail.pickupCondition') : t('delivery.detail.pickupConditionSelfChecked')}</label>
-            <label className="delivery-field">{t('delivery.detail.pickupConditionNote')}<input className="delivery-input" value={conditionNote} onChange={(event) => setConditionNote(event.target.value)} maxLength={500} /></label>
+            {pickupPieceRows.map((row, i) => (
+              <div key={i}>
+                <label><input type="checkbox" checked={row.acknowledged} onChange={(event) => setPickupPieceAck(i, { acknowledged: event.target.checked })} required data-track="ui.4c1e141977.29" /> {pickupPhotos.length ? t('delivery.detail.pieceCondition', { index: i + 1 }) : t('delivery.detail.pieceConditionSelfChecked', { index: i + 1 })}</label>
+                <label className="delivery-field">{t('delivery.detail.pickupConditionNote')}<input className="delivery-input" value={row.note} onChange={(event) => setPickupPieceAck(i, { note: event.target.value })} maxLength={500} /></label>
+              </div>
+            ))}
             <button className="delivery-button delivery-button--primary" data-track="ui.4c1e141977.30">{t('delivery.helper.moveTo', { status: label('helper.status', nextStatus) })}</button>
           </fieldset></form>}
           {isAssigned && nextStatus === 'in_transit' && <button className="delivery-button delivery-button--primary" disabled={busy} onClick={() => act(() => updateDeliveryStatus(id, nextStatus))} data-track="ui.4c1e141977.4">{t('delivery.helper.moveTo', { status: label('helper.status', nextStatus) })}</button>}
