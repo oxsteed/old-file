@@ -2744,6 +2744,40 @@ html.dark .lrn-coming-soon-card {
   margin-bottom: .75rem;
 }
 
+/* 8b: Complete training */
+.lrn-learn-block {
+  margin-top: 1.5rem;
+}
+
+.lrn-label {
+  display: block;
+  margin-bottom: .25rem;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--app-text-muted, #475569);
+}
+
+.lrn-train-textarea {
+  max-width: 32rem;
+  resize: vertical;
+}
+
+.lrn-train-toggle {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.lrn-train-detail {
+  width: 100%;
+  margin-top: .5rem;
+}
+
 .lrn-learn-level {
   font: inherit;
   font-size: .8rem;
