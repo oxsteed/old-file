@@ -8505,6 +8505,18 @@
     "emailVerified": "Imèl verifye",
     "identityVerified": "Idantite verifye",
     "backgroundCheckPassed": "Verifikasyon antesedan pase",
+    "inPersonVerification": "Verifikasyon an pèsòn",
+    "inPersonVerificationHint": "Tcheke yon kaz sèlman lè ou verifye moun sa a an pèsòn. Verifikasyon an anrejistre ak non ou, lè a, ak pyès idantite ou te wè a.",
+    "idDocumentTypeRequired": "Pyès idantite yo te montre *",
+    "idDocumentTypeSelect": "Chwazi kalite pyès idantite a",
+    "idDocumentTypes": {
+      "passport": "Paspò",
+      "driversLicense": "Lisans kondwi",
+      "nationalId": "Kat idantite nasyonal",
+      "other": "Lòt"
+    },
+    "verificationNote": "Nòt",
+    "verificationNotePlaceholder": "Sa ou te verifye (si ou vle)",
     "internalNotes": "Nòt entèn",
     "notesPlaceholder": "Opsyonèl. Se administratè yo sèlman ki wè li.",
     "creating": "Ap kreye…",

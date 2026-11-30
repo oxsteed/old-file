@@ -159,6 +159,46 @@ function normalizeLogisticsRole(raw, fallback = null) {
   return LOGISTICS_ROLE_VALUES.includes(value) ? value : '__invalid__';
 }
 
+// ── In-person verification at creation ────────────────────────────────────
+// ADM-176: the three verification flags may be set at creation only by an
+// attested in-person check from the creating admin. Each attested type gets
+// a row in user_verification_records in the same transaction as the user
+// insert, and only then is the matching flag set true. The top-level
+// email_verified / is_verified / background_check_passed fields in the
+// request body are still ignored: ticking them does nothing.
+const IN_PERSON_VERIFICATION_TYPES = Object.freeze({
+  email: 'email_verified',
+  identity: 'is_verified',
+  background_check: 'background_check_passed',
+});
+const ID_DOCUMENT_TYPES = Object.freeze(['passport', 'drivers_license', 'national_id', 'other']);
+
+function parseInPersonVerification(raw) {
+  if (raw === undefined || raw === null) return { attestations: [], errors: null };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { attestations: [], errors: { in_person_verification: 'In-person verification must be an object.' } };
+  }
+  const attestations = [];
+  const errors = {};
+  for (const [type, column] of Object.entries(IN_PERSON_VERIFICATION_TYPES)) {
+    const entry = raw[type];
+    if (entry === undefined || entry === null) continue;
+    if (typeof entry !== 'object' || Array.isArray(entry) || entry.verified !== true) continue;
+    const idDocumentType = typeof entry.id_document_type === 'string' ? entry.id_document_type.trim() : '';
+    if (!ID_DOCUMENT_TYPES.includes(idDocumentType)) {
+      errors[`in_person_verification.${type}`] = 'Select the ID shown for this in-person check.';
+      continue;
+    }
+    const note = typeof entry.note === 'string' ? entry.note.trim() : '';
+    if (note.length > 500) {
+      errors[`in_person_verification.${type}`] = 'Note must be 500 characters or fewer.';
+      continue;
+    }
+    attestations.push({ type, column, idDocumentType, note: note === '' ? null : note });
+  }
+  return { attestations, errors: Object.keys(errors).length ? errors : null };
+}
+
 // ── C1 fix: privilege gates for edit-full ────────────────────────────────────
 // A regular or regional admin must never be able to touch an admin account,
 // nor change any user's password or role. Super-admins always pass. Other
@@ -211,8 +251,10 @@ exports.createUserFull = async (req, res) => {
       account_type,
       membership_tier = null,
       subscription_status = 'none',
-      // ADM-176: verification flags are ignored at creation. A new account
-      // is born unverified; the verification workflows set these flags.
+      // ADM-176: top-level verification flags are ignored at creation. A
+      // new account is born unverified; the verification workflows set
+      // these flags. The only exception is in_person_verification below.
+      in_person_verification: rawInPersonVerification = undefined,
       logistics_role: rawLogisticsRole = undefined,
       business_name = null,
       notes = null,
@@ -241,6 +283,14 @@ exports.createUserFull = async (req, res) => {
     if (Object.keys(errors).length) {
       return res.status(400).json({ error: 'Validation failed', fields: errors });
     }
+
+    // In-person attestations are validated like any other field: a checked
+    // type without the ID shown is a 400, not a silently dropped flag.
+    const { attestations, errors: attestationErrors } = parseInPersonVerification(rawInPersonVerification);
+    if (attestationErrors) {
+      return res.status(400).json({ error: 'Validation failed', fields: attestationErrors });
+    }
+    const verifiedColumns = new Set(attestations.map((a) => a.column));
 
     const normalizedEmail = email.trim().toLowerCase();
     const effectiveAccountType = account_type ?? role;
@@ -316,11 +366,25 @@ exports.createUserFull = async (req, res) => {
         first_name.trim(), last_name.trim(), normalizedEmail, passwordHash,
         phone || null, city || null, normalizedState, zip_code || null, country, preferredCurrency,
         resolvedDefaultMode, resolvedLogisticsRole, resolvedRole, tier, subscription_status,
-        // ADM-176: born unverified; verification workflows set these.
-        false, false, false,
+        // ADM-176: born unverified unless an in-person attestation in this
+        // request verified the type; verification workflows set these flags.
+        verifiedColumns.has('email_verified'),
+        verifiedColumns.has('is_verified'),
+        verifiedColumns.has('background_check_passed'),
       ]);
 
       const newUser = rows[0];
+
+      // In-person attestations: one verification record per verified type,
+      // in the same transaction as the user insert, so the flags and their
+      // evidence commit or roll back together.
+      for (const attestation of attestations) {
+        await client.query(`
+          INSERT INTO user_verification_records
+            (user_id, verification_type, method, verified_by, verified_at, id_document_type, note)
+          VALUES ($1, $2, 'in_person', $3, NOW(), $4, $5)
+        `, [newUser.id, attestation.type, adminId, attestation.idDocumentType, attestation.note]);
+      }
 
       // Helper-profiles row so downstream queries don't 404
       if (isHelper) {

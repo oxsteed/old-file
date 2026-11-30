@@ -8204,6 +8204,18 @@
     "emailVerified": "البريد الإلكتروني موثق",
     "identityVerified": "الهوية موثقة",
     "backgroundCheckPassed": "اجتاز فحص الخلفية",
+    "inPersonVerification": "التحقق الشخصي",
+    "inPersonVerificationHint": "حدد مربعًا فقط عندما تتحقق من هذا الشخص شخصيًا. يتم حفظ التحقق مع اسمك والوقت وبطاقة الهوية التي رأيتها.",
+    "idDocumentTypeRequired": "الهوية المعروضة *",
+    "idDocumentTypeSelect": "اختر نوع الهوية",
+    "idDocumentTypes": {
+      "passport": "جواز السفر",
+      "driversLicense": "رخصة القيادة",
+      "nationalId": "الهوية الوطنية",
+      "other": "أخرى"
+    },
+    "verificationNote": "ملاحظة",
+    "verificationNotePlaceholder": "ما تحققت منه (اختياري)",
     "internalNotes": "ملاحظات داخلية",
     "notesPlaceholder": "اختياري. يراه المسؤولون فقط.",
     "creating": "جارٍ الإنشاء…",

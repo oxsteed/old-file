@@ -63,9 +63,11 @@ const INITIAL = {
   account_type: 'customer',
   membership_tier: '',
   subscription_status: 'none',
-  email_verified: false,
-  is_verified: false,
-  background_check_passed: false,
+  in_person_verification: {
+    email: { verified: false, id_document_type: '', note: '' },
+    identity: { verified: false, id_document_type: '', note: '' },
+    background_check: { verified: false, id_document_type: '', note: '' },
+  },
   logistics_role: '',
   business_name: '',
   notes: '',
@@ -80,6 +82,27 @@ export default function CreateUserForm({ onCreated, onCancel }) {
   const [success,     setSuccess]     = useState(null);
 
   const setField = (key, value) => setForm(f => ({ ...f, [key]: value }));
+
+  // One row per verification type. The label reuses the old checkbox copy:
+  // it names the thing being verified, now in person instead of by tick.
+  const VERIFICATION_TYPES = [
+    { key: 'email', labelKey: 'emailVerified' },
+    { key: 'identity', labelKey: 'identityVerified' },
+    { key: 'background_check', labelKey: 'backgroundCheckPassed' },
+  ];
+  const ID_DOCUMENT_TYPES = [
+    { value: 'passport', labelKey: 'passport' },
+    { value: 'drivers_license', labelKey: 'driversLicense' },
+    { value: 'national_id', labelKey: 'nationalId' },
+    { value: 'other', labelKey: 'other' },
+  ];
+  const setVerification = (type, patch) => setForm(f => ({
+    ...f,
+    in_person_verification: {
+      ...f.in_person_verification,
+      [type]: { ...f.in_person_verification[type], ...patch },
+    },
+  }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -96,6 +119,20 @@ export default function CreateUserForm({ onCreated, onCancel }) {
         if (payload[k] === '') payload[k] = null;
       });
       // country always sent (backend defaults to 'US' but be explicit)
+
+      // In-person verification: send only the types the admin attested in
+      // person. Anything unchecked is absent, and the account is born
+      // unverified for that type.
+      const inPerson = {};
+      for (const [type, entry] of Object.entries(form.in_person_verification)) {
+        if (!entry.verified) continue;
+        inPerson[type] = {
+          verified: true,
+          id_document_type: entry.id_document_type === '' ? undefined : entry.id_document_type,
+          note: entry.note === '' ? undefined : entry.note,
+        };
+      }
+      payload.in_person_verification = inPerson;
 
       const { data } = await adminApi.post(
         '/admin/super/users/create-full', payload
@@ -351,34 +388,63 @@ export default function CreateUserForm({ onCreated, onCancel }) {
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <label className="inline-flex items-center gap-2 text-sm text-gray-300">
-            <input
-              type="checkbox"
-              checked={form.email_verified}
-              onChange={e => setField('email_verified', e.target.checked)}
-              className="rounded bg-gray-900 border-gray-700"
-            />
-            {t('adminCreateUser.emailVerified')}
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm text-gray-300">
-            <input
-              type="checkbox"
-              checked={form.is_verified}
-              onChange={e => setField('is_verified', e.target.checked)}
-              className="rounded bg-gray-900 border-gray-700"
-            />
-            {t('adminCreateUser.identityVerified')}
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm text-gray-300">
-            <input
-              type="checkbox"
-              checked={form.background_check_passed}
-              onChange={e => setField('background_check_passed', e.target.checked)}
-              className="rounded bg-gray-900 border-gray-700"
-            />
-            {t('adminCreateUser.backgroundCheckPassed')}
-          </label>
+        {/* In-person verification: the old checkboxes sent flags the
+            server ignored (ADM-176). A type counts only when the admin
+            attests here, with the ID shown; the record is saved with the
+            admin, the time, and the note. */}
+        <div className="mt-4">
+          <h4 className="text-sm font-medium text-gray-200 mb-1">{t('adminCreateUser.inPersonVerification')}</h4>
+          <p className="text-xs text-gray-500 mb-3">{t('adminCreateUser.inPersonVerificationHint')}</p>
+          <div className="space-y-3">
+            {VERIFICATION_TYPES.map(({ key, labelKey }) => {
+              const entry = form.in_person_verification[key];
+              return (
+                <div key={key} className="rounded-md border border-gray-800 p-3">
+                  <label className="inline-flex items-center gap-2 text-sm text-gray-300">
+                    <input
+                      type="checkbox"
+                      checked={entry.verified}
+                      onChange={e => setVerification(key, { verified: e.target.checked })}
+                      className="rounded bg-gray-900 border-gray-700"
+                    />
+                    {t(`adminCreateUser.${labelKey}`)}
+                  </label>
+                  {entry.verified && (
+                    <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className={labelCls}>{t('adminCreateUser.idDocumentTypeRequired')}</label>
+                        <select
+                          className={inputCls}
+                          value={entry.id_document_type}
+                          required
+                          onChange={e => setVerification(key, { id_document_type: e.target.value })}
+                        >
+                          <option value="">{t('adminCreateUser.idDocumentTypeSelect')}</option>
+                          {ID_DOCUMENT_TYPES.map((idType) => (
+                            <option key={idType.value} value={idType.value}>
+                              {t(`adminCreateUser.idDocumentTypes.${idType.labelKey}`)}
+                            </option>
+                          ))}
+                        </select>
+                        {fieldErr(`in_person_verification.${key}`)}
+                      </div>
+                      <div>
+                        <label className={labelCls}>{t('adminCreateUser.verificationNote')}</label>
+                        <input
+                          type="text"
+                          className={inputCls}
+                          value={entry.note}
+                          maxLength={500}
+                          placeholder={t('adminCreateUser.verificationNotePlaceholder')}
+                          onChange={e => setVerification(key, { note: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
