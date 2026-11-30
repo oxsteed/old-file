@@ -134,6 +134,43 @@ const T = {
       ar: 'تمت معالجة إرجاعك للطلب رقم {orderId}: {{outcome}}',
     },
   },
+  // G15-B3 (D-906): the supplier hears when the buyer ships an approved
+  // return back. The tracking number travels in the data, not the copy:
+  // it is empty until the buyer provides one.
+  supplier_return_shipped_back: {
+    title: {
+      en: 'Buyer shipped the return back',
+      fr: 'L’acheteur a renvoyé le retour',
+      es: 'El comprador envió la devolución',
+      ht: 'Achtè a voye retou a tounen',
+      ar: 'أعاد المشتري شحن المرتجع',
+    },
+    body: {
+      en: 'The buyer shipped the return for order #{orderId} back. Open the order to confirm receipt when it arrives.',
+      fr: 'L’acheteur a renvoyé le retour de la commande nº {orderId}. Ouvrez la commande pour confirmer la réception à son arrivée.',
+      es: 'El comprador envió de vuelta la devolución del pedido n.º {orderId}. Abre el pedido para confirmar la recepción cuando llegue.',
+      ht: 'Achtè a voye retou pou kòmand #{orderId} tounen. Louvri kòmand lan pou konfime resepsyon an lè l rive.',
+      ar: 'أعاد المشتري شحن مرتجع الطلب رقم {orderId}. افتح الطلب لتأكيد الاستلام عند وصوله.',
+    },
+  },
+  // G15-B3 (D-906): the once-only nudge for an approved return that sits
+  // unshipped for a week. One event, link to the order.
+  supplier_return_ship_reminder: {
+    title: {
+      en: 'Your approved return is waiting to be shipped',
+      fr: 'Votre retour approuvé attend d’être renvoyé',
+      es: 'Tu devolución aprobada espera ser enviada',
+      ht: 'Retou ou ki apwouve a ap tann pou yo voye l',
+      ar: 'إرجاعك المعتمد بانتظار الشحن',
+    },
+    body: {
+      en: 'Your return for order #{orderId} was approved over a week ago and is still waiting to be shipped back. Open your order to ship it.',
+      fr: 'Votre retour pour la commande nº {orderId} a été approuvé il y a plus d’une semaine et attend toujours d’être renvoyé. Ouvrez votre commande pour le renvoyer.',
+      es: 'Tu devolución del pedido n.º {orderId} fue aprobada hace más de una semana y sigue esperando ser enviada. Abre tu pedido para enviarla.',
+      ht: 'Retou ou pou kòmand #{orderId} te apwouve gen plis pase yon semèn epi l ap tann pou yo voye l tounen. Louvri kòmand ou a pou voye l.',
+      ar: 'تمت الموافقة على إرجاعك للطلب رقم {orderId} قبل أكثر من أسبوع وما زال بانتظار الشحن. افتح طلبك لشحنه.',
+    },
+  },
   // Slice 7b (800, D-882): the partner hears when their program closes.
   // No parameters: the program type is not named, and the body states
   // the one fact that matters afterward — the statements stay available.
@@ -164,11 +201,65 @@ const T = {
       ar: 'صعّد المورّد الطلب رقم {orderId}',
     },
     body: {
-      en: 'A supplier escalated an order that is stuck. Open the admin orders queue to review it.',
-      fr: 'Un fournisseur a transmis une commande bloquée. Ouvrez la file des commandes admin pour l’examiner.',
-      es: 'Un proveedor escaló un pedido atascado. Abre la cola de pedidos de administración para revisarlo.',
-      ht: 'Yon founisè voye yon kòmand ki bloke bay sipò. Louvri fil kòmand admin yo pou w revize l.',
-      ar: 'صعّد مورّد طلباً متعثراً. افتح قائمة طلبات المسؤول لمراجعته.',
+      en: 'A supplier escalated an order that is stuck. Open the affiliate queues to review it.',
+      fr: 'Un fournisseur a transmis une commande bloquée. Ouvrez les files affiliées pour l’examiner.',
+      es: 'Un proveedor escaló un pedido atascado. Abre las colas de afiliados para revisarlo.',
+      ht: 'Yon founisè voye yon kòmand ki bloke bay sipò. Louvri fil afilye yo pou w revize l.',
+      ar: 'صعّد مورّد طلباً متعثراً. افتح قوائم الشركاء لمراجعته.',
+    },
+  },
+  // G15-A7 (D-904): an admin decision on a correction request, a
+  // statement dispute, or a supplier escalation notifies the requester.
+  // The decision names its outcome through the S-19 shape
+  // (data.params.decision, approved/denied/resolved so the word
+  // localizes through staffDecisionName). The escalation has a single
+  // outcome, so its body is fixed text.
+  affiliate_correction_request_decided: {
+    title: {
+      en: 'Correction request decided',
+      fr: 'Demande de correction décidée',
+      es: 'Solicitud de corrección decidida',
+      ht: 'Demann koreksyon deside',
+      ar: 'تم البت في طلب التصحيح',
+    },
+    body: {
+      en: 'Your correction request was {{decision}}. Open your affiliate dashboard to see the decision.',
+      fr: 'Votre demande de correction a été {{decision}}. Ouvrez votre tableau de bord affilié pour voir la décision.',
+      es: 'Tu solicitud de corrección fue {{decision}}. Abre tu panel de afiliados para ver la decisión.',
+      ht: 'Demann koreksyon ou a te {{decision}}. Louvri tablodbò afilye ou pou wè desizyon an.',
+      ar: 'طلب التصحيح الخاص بك {{decision}}. افتح لوحة تحكم الشركاء لعرض القرار.',
+    },
+  },
+  affiliate_statement_dispute_decided: {
+    title: {
+      en: 'Statement dispute decided',
+      fr: 'Litige de relevé décidé',
+      es: 'Disputa de estado de cuenta decidida',
+      ht: 'Diskisyon releve deside',
+      ar: 'تم البت في نزاع كشف الحساب',
+    },
+    body: {
+      en: 'Your statement dispute was {{decision}}. Open your affiliate dashboard to see the decision.',
+      fr: 'Votre litige de relevé a été {{decision}}. Ouvrez votre tableau de bord affilié pour voir la décision.',
+      es: 'Tu disputa de estado de cuenta fue {{decision}}. Abre tu panel de afiliados para ver la decisión.',
+      ht: 'Diskisyon releve ou a te {{decision}}. Louvri tablodbò afilye ou pou wè desizyon an.',
+      ar: 'نزاع كشف الحساب الخاص بك {{decision}}. افتح لوحة تحكم الشركاء لعرض القرار.',
+    },
+  },
+  supplier_order_escalation_resolved: {
+    title: {
+      en: 'Escalation resolved',
+      fr: 'Escalade résolue',
+      es: 'Escalación resuelta',
+      ht: 'Eskalasyon rezoud',
+      ar: 'تمت تسوية التصعيد',
+    },
+    body: {
+      en: 'Your escalated order was reviewed and resolved. Open your affiliate dashboard to see the outcome.',
+      fr: 'Votre commande transmise a été examinée et résolue. Ouvrez votre tableau de bord affilié pour voir le résultat.',
+      es: 'Tu pedido escalado fue revisado y resuelto. Abre tu panel de afiliados para ver el resultado.',
+      ht: 'Kòmand ou te voye bay sipò a te revize epi rezoud. Louvri tablodbò afilye ou pou wè rezilta a.',
+      ar: 'تمت مراجعة طلبك المصعّد وتسويته. افتح لوحة تحكم الشركاء لعرض النتيجة.',
     },
   },
   media_follow: {
@@ -3769,6 +3860,38 @@ const EMAIL_TEMPLATES = {
       ht: 'Gade kòmand lan',
       ar: 'عرض الطلب',
     },
+    // G15-B4 (D-905): the shipped/delayed emails link to the order, the
+    // same way as the accept/decline and return-resolution emails.
+    supplier_order_shipped: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
+    },
+    supplier_order_delayed: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
+    },
+    // G15-B3 (D-906): the ship-back email links to the affiliate
+    // dashboard (the supplier's queue); the reminder links to the order.
+    supplier_return_shipped_back: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
+    },
+    supplier_return_ship_reminder: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
+    },
     // Slice 7b (800, D-882): the closure email links to the affiliate dashboard.
     affiliate_program_closed: {
       en: 'View Program',
@@ -3776,6 +3899,28 @@ const EMAIL_TEMPLATES = {
       es: 'Ver programa',
       ht: 'Gade pwogram nan',
       ar: 'عرض البرنامج',
+    },
+    // G15-A7 (D-904): the queue-decision emails link to the affiliate dashboard.
+    affiliate_correction_request_decided: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
+    },
+    affiliate_statement_dispute_decided: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
+    },
+    supplier_order_escalation_resolved: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
     },
     audit_request_received: {
       en: 'View Audit Queue',

@@ -216,6 +216,9 @@ const staffNotifications = {
 const staffDecisionNames = {
   approved: { en: 'approved', es: 'aprobada', fr: 'approuvée', ht: 'apwouve', ar: 'تمت الموافقة عليه' },
   denied: { en: 'declined', es: 'rechazada', fr: 'refusée', ht: 'refize', ar: 'تم رفضه' },
+  // G15-A7 (D-904): dispute and escalation decisions resolve rather
+  // than approve, so the outcome word localizes through the same table.
+  resolved: { en: 'resolved', es: 'resuelta', fr: 'résolue', ht: 'rezoud', ar: 'تمت تسويتها' },
 };
 function staffDecisionName(decision, lang = 'en') {
   const entry = staffDecisionNames[String(decision || '').toLowerCase()];
@@ -235,6 +238,22 @@ const returnOutcomeNames = {
     fr: 'refusé. Le fournisseur a indiqué un motif : ouvrez votre commande pour le voir et connaître la suite.',
     ht: 'refize. Founisè a te bay yon rezon — louvri kòmand ou a pou wè l ak sa k ap pase apre.',
     ar: 'مرفوض. ذكر المورّد سبباً — افتح طلبك لعرضه ومعرفة ما سيحدث بعد ذلك.',
+  },
+  // G15-B3 (D-906): the approval and receipt notices reuse the
+  // supplier_return_resolved type, so both outcomes need a phrase.
+  approved: {
+    en: 'approved. Ship the item back — open your order for the return address and next steps.',
+    es: 'aprobada. Envía el artículo de vuelta: abre tu pedido para ver la dirección de devolución y los próximos pasos.',
+    fr: 'approuvé. Renvoyez l’article : ouvrez votre commande pour l’adresse de retour et la suite.',
+    ht: 'apwouve. Voye atik la tounen — louvri kòmand ou a pou adrès retou a ak sa k ap pase apre.',
+    ar: 'تمت الموافقة عليه. أعد شحن المنتج — افتح طلبك لعرض عنوان الإرجاع والخطوات التالية.',
+  },
+  received: {
+    en: 'received. The supplier has your item — open your order to see what happens next.',
+    es: 'recibida. El proveedor ya tiene tu artículo: abre tu pedido para ver qué sigue.',
+    fr: 'reçu. Le fournisseur a votre article : ouvrez votre commande pour voir la suite.',
+    ht: 'resevwa. Founisè a gen atik ou a — louvri kòmand ou a pou wè sa k ap pase apre.',
+    ar: 'تم استلامها. المورّد لديه منتجك — افتح طلبك لعرض ما سيحدث بعد ذلك.',
   },
   replacement_shipped: {
     en: 'resolved with a replacement. Your replacement is on its way — open your order to track it.',

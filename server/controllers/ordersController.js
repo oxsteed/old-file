@@ -431,6 +431,12 @@ async function getReturnReceiptById(req, res, next) {
 // Return tracking (789, D-869): the buyer ships the approved return
 // back. The service enforces the state rule and stores the tracking
 // number; the order row is never touched.
+// G15-B3 (D-906): the supplier hears the ship-back after commit. The
+// supplier resolves from the return lines' snapshot program (the
+// commission rows are the pre-snapshot fallback, the same durable
+// branch the inbox uses); a mixed return notifies each distinct
+// program owner once. A notify failure is logged (and incidented) and
+// never fails the ship-back.
 async function shipBackReturn(req, res, next) {
   try {
     const { orderId, returnId } = req.params;
@@ -443,6 +449,55 @@ async function shipBackReturn(req, res, next) {
       pool, orderId, userId, returnId, trackingNumber,
     });
     res.json({ success: true, data: updated });
+    try {
+      const { rows: suppliers } = await pool.query(
+        `SELECT DISTINCT ap.helper_id
+           FROM order_return_request_lines l
+           JOIN marketplace_order_items oi ON oi.id = l.order_item_id
+           JOIN affiliate_programs ap ON ap.id = oi.affiliate_program_id
+          WHERE l.return_request_id = $1 AND oi.affiliate_program_id IS NOT NULL
+          UNION
+         SELECT DISTINCT ap.helper_id
+           FROM affiliate_commissions ac
+           JOIN affiliate_programs ap ON ap.id = ac.affiliate_program_id
+          WHERE ac.order_id = $2
+            AND NOT EXISTS (
+              SELECT 1 FROM order_return_request_lines l2
+              JOIN marketplace_order_items oi2 ON oi2.id = l2.order_item_id
+              WHERE l2.return_request_id = $1 AND oi2.affiliate_program_id IS NOT NULL
+            )`,
+        [returnId, orderId]
+      );
+      await Promise.allSettled(suppliers.map(async ({ helper_id: supplierId }) => {
+        try {
+          const result = await sendNotification({
+            userId: supplierId,
+            type: 'supplier_return_shipped_back',
+            data: { order_id: orderId, return_id: returnId, tracking_number: updated.return_tracking_number || undefined, params: { orderId } },
+            action_url: '/affiliate',
+            idempotencyKey: `supplier-return-shipped-back:${returnId}:${supplierId}`,
+          });
+          if (result && result.success !== true) {
+            logger.warn('Failed to notify supplier of return ship-back', { orderId, returnId, supplierId, error: result.error || 'send_failed' });
+            try {
+              await require('../services/incidentStore').recordIncident({
+                type: 'supplier_return_shipback_notice_failed',
+                severity: 'medium',
+                message: `Supplier return ship-back notice failed for return ${returnId}`,
+                dedupeKey: `supplier-return-shipback-notify:${returnId}:${supplierId}`,
+                details: { orderId, returnId, supplierId, error: result.error || 'send_failed' },
+              });
+            } catch (incidentError) {
+              logger.warn('Supplier return ship-back notice incident failed', { returnId, error: incidentError.message });
+            }
+          }
+        } catch (err) {
+          logger.warn('Failed to notify supplier of return ship-back', { orderId, returnId, supplierId, error: err.message });
+        }
+      }));
+    } catch (err) {
+      logger.warn('Failed to resolve suppliers for return ship-back notice', { orderId, returnId, error: err.message });
+    }
   } catch (error) {
     next(error);
   }

@@ -646,21 +646,22 @@ async function decideReturnRequest(req, res) {
 
     logger.info('Marketplace return request decided', { returnId, adminId, decision });
     res.json({ success: true, data: decided });
-    // Slice 6h (790, D-870): an admin decline is a resolution too, so
-    // the buyer hears it now, after commit, through the same notice the
-    // supplier decline sends. The idempotency key names the return and
-    // the outcome, so a supplier decline and an admin decline of the
-    // same return can never double-notify (first decision wins, and
-    // only the decider notifies). A notify failure is logged (and
-    // incidented) and never fails the decision.
-    if (decision === 'declined' && decided.user_id) {
+    // G15-B3 (D-906): D-870 is flipped — an admin approval notifies the
+    // buyer too, through the same notice with the approved outcome (the
+    // buyer must learn they can ship the item back). A decline keeps its
+    // notice. The idempotency key names the return and the outcome, so a
+    // supplier decision and an admin decision of the same return can
+    // never double-notify (first decision wins, and only the decider
+    // notifies). A notify failure is logged (and incidented) and never
+    // fails the decision.
+    if (decided.user_id) {
       try {
         const result = await sendNotification({
           userId: decided.user_id,
           type: 'supplier_return_resolved',
-          data: { order_id: decided.order_id, return_id: returnId, params: { orderId: decided.order_id, outcome: 'declined' } },
+          data: { order_id: decided.order_id, return_id: returnId, params: { orderId: decided.order_id, outcome: decision } },
           action_url: `/marketplace/orders/${decided.order_id}`,
-          idempotencyKey: `supplier-return-resolved:declined:${returnId}`,
+          idempotencyKey: `supplier-return-resolved:${decision}:${returnId}`,
         });
         if (result && result.success !== true) {
           logger.warn('Failed to notify buyer of admin return decision', { returnId, decision, error: result.error || 'send_failed' });

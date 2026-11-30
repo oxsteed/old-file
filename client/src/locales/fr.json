@@ -25637,7 +25637,14 @@
       "linkLabelTaken": "Un lien avec ce libellé existe déjà pour ce programme.",
       "reverseAttribution": "Impossible d'annuler l'attribution.",
       "requestCorrection": "Impossible d'envoyer la demande de correction.",
-      "correctionOpen": "Une demande de correction est déjà ouverte pour cette attribution."
+      "correctionOpen": "Une demande de correction est déjà ouverte pour cette attribution.",
+      "loadOverview": "Échec du chargement de votre aperçu. Vos totaux sont peut-être obsolètes.",
+      "loadLinks": "Échec du chargement de vos liens de parrainage.",
+      "loadAttribution": "Échec du chargement des performances de parrainage.",
+      "loadStatements": "Échec du chargement de vos relevés.",
+      "loadStatementDetail": "Échec du chargement de ce relevé.",
+      "loadSupplierOrders": "Échec du chargement des commandes fournisseurs.",
+      "loadSupplierOrderDetail": "Échec du chargement de cette commande."
     },
     "toasts": {
       "programCreated": "Programme d’affiliation créé",
@@ -25724,6 +25731,8 @@
       "archiveButton": "Archiver",
       "restoreButton": "Restaurer",
       "archivedTitle": "Liens archivés ({count})",
+      "retiredTitle": "Liens retirés ({count})",
+      "retiredBadge": "Retiré",
       "legacyLinkLabel": "Lien de la place de marché",
       "previewAttributesYes": "Ce lien vous attribue les parrainages.",
       "previewAttributesNo": "Ce lien n’attribue pas de parrainage pour le moment.",
@@ -26198,9 +26207,11 @@
       "title": "Historique des paiements",
       "emptyState": "Aucun paiement pour le moment. Gagnez des commissions et demandez votre premier paiement.",
       "requestTitle": "Demander un paiement",
-      "description": "Cela calculera toutes les commissions en attente de ce mois pour le programme sélectionné et les mettra en file pour le paiement.",
+      "description": "Ceci calculera les commissions en attente pour la période sélectionnée pour votre programme sélectionné et les mettra en file pour le paiement.",
       "selectedProgram": "Programme sélectionné",
       "pendingLabel": "En attente",
+      "periodMonth": "Mois de la période",
+      "claimAll": "Réclamer toutes les commissions en attente",
       "note": "Les paiements sont traités via Stripe. Assurez-vous d'avoir configuré votre méthode de paiement dans Paramètres.",
       "calculating": "Calcul en cours…",
       "table": {
@@ -26218,14 +26229,21 @@
         "amazonAffiliate": "Affiliation Amazon",
         "oxsteedReferral": "Parrainage OxSteed",
         "marketplaceProducts": "Produits du marketplace",
-        "custom": "Personnalisé"
+        "custom": "Personnalisé",
+        "homeDepot": "Home Depot"
       },
       "affiliateIdLabel": "ID affilié (facultatif)",
       "affiliateIdPlaceholder": "p.ex. votre tag Amazon Associates",
       "commissionRateLabel": "Taux de commission (%)",
       "commissionRatePlaceholder": "p.ex. 5.0",
+"configuredRate": "Taux de commission : {rate} % (fixé par OxSteed)",
+"rateNotConfigured": "Aucun taux de commission n’est encore fixé pour ce type de programme. Demandez à un administrateur d’en fixer un avant de vous inscrire.",
       "creating": "Création…",
       "submit": "Créer le programme"
+    },
+    "earningsUnavailable": {
+      "title": "Ce programme ne peut pas générer de commissions",
+      "body": "Ce type de programme n’est plus payé via le lot de commissions. Vos relevés restent disponibles, mais aucune nouvelle commission ne sera créée pour lui."
     },
     "enrollment": {
       "termsTitle": "Conditions du programme",
@@ -37960,6 +37978,7 @@
     "currencyQuotes": "Cours de change",
     "payments": "Paiements",
     "affiliatePayouts": "Paiements des affiliés",
+    "affiliateQueues": "Files des affiliés",
     "paymentDisputes": "Litiges de paiement",
     "chargebacks": "Rétrofacturations",
     "adminSubscriptions": "Abonnements",
@@ -44295,6 +44314,48 @@
       "completed": "Terminé",
       "failed": "Échoué",
       "reversed": "Inversé"
+    }
+  },
+  "affiliateQueues": {
+    "title": "Files des affiliés",
+    "subtitle": "Demandes de correction, litiges de relevés et escalades fournisseurs au même endroit. Les décisions notifient le demandeur.",
+    "empty": "Rien ici.",
+    "loadFailed": "Impossible de charger la file.",
+    "actionFailed": "L’action a échoué.",
+    "decidedNotice": "Décision enregistrée et demandeur notifié.",
+    "resolvedNotice": "Résolu et auteur notifié.",
+    "notePlaceholder": "Note de décision (facultative, 500 caractères max)",
+    "approve": "Approuver",
+    "decline": "Refuser",
+    "resolve": "Résoudre",
+    "confirmTitle": "Confirmer la décision",
+    "confirmBody": "Enregistrer cette décision ?",
+    "tab": {
+      "corrections": "Corrections",
+      "disputes": "Litiges",
+      "escalations": "Escalades"
+    },
+    "filter": {
+      "all": "Toutes"
+    },
+    "status": {
+      "pending": "En attente",
+      "open": "Ouverte",
+      "approved": "Approuvée",
+      "declined": "Refusée",
+      "resolved": "Résolue"
+    },
+    "field": {
+      "referred": "Parrainé",
+      "action": "Action",
+      "reason": "Motif",
+      "payout": "Paiement",
+      "order": "Commande",
+      "raisedBy": "Signalé par"
+    },
+    "action": {
+      "reverse": "Annuler",
+      "reassign": "Réassigner"
     }
   },
   "adminMoneyDisputes": {

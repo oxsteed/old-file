@@ -93,6 +93,34 @@ router.post(
   strictLimiter,
   affiliatePayoutsController.resolveSupplierOrderEscalation
 );
+// Group 15 audit batch (G15-A1, D-898): admin legs for the
+// server-set commission rate. Read-only list keeps the view grant;
+// setting a rate (per type or per program) is a money move, so it
+// needs the manage grant. Registered here, before /:programId, so
+// "rate-configs" is never captured as a program id.
+router.get(
+  '/rate-configs',
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('view_financials'),
+  affiliatePayoutsController.listRateConfigs
+);
+router.put(
+  '/rate-configs/:programType',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.setRateConfig
+);
+router.patch(
+  '/programs/:programId/rate',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.setProgramRate
+);
 router.post('/calculate', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.calculateAndCreatePayout);
 // Review P3-787: processing moves real money, so it is an admin action with
 // the financials grant, rate-limited and audited.
@@ -218,6 +246,7 @@ router.get('/:programId/referral-links/:linkId/outcomes', requireAuth, requireHe
 router.get('/:programId/referral-performance', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralPerformance);
 router.post('/:programId/referral-attributions/:attributionId/reverse', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.reverseReferralAttribution);
 router.post('/:programId/referral-attributions/:attributionId/correction-requests', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createCorrectionRequest);
+router.post('/:programId/referral-correction-requests/:requestId/withdraw', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.withdrawCorrectionRequest);
 router.get('/:programId/referral-correction-requests', requireAuth, requireHelperCapability, affiliatePayoutsController.listCorrectionRequests);
 
 // ── Statements (Group 15 Slice 6d, D-828/D-829) ─────────────────────────
@@ -227,6 +256,7 @@ router.get('/:programId/earnings-adjustments', requireAuth, requireHelperCapabil
 
 // ── Statement disputes + approved earnings export (Slice 6d, D-831/D-832) ─
 router.post('/:programId/statements/:payoutId/disputes', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createStatementDispute);
+router.post('/:programId/statement-disputes/:disputeId/withdraw', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.withdrawStatementDispute);
 router.get('/:programId/statement-disputes', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatementDisputes);
 router.get('/:programId/earnings-export.csv', requireAuth, requireHelperCapability, creditExportLimiter, affiliatePayoutsController.exportApprovedEarnings);
 

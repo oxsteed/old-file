@@ -47,12 +47,17 @@ const LOCK_SELECT = /FROM affiliate_payouts ap\s+JOIN affiliate_commissions/;
 const VOID_UPDATE = /UPDATE affiliate_commissions ac\s+SET status = 'void'/;
 const PAYOUT_UPDATE = /UPDATE affiliate_payouts\s+SET total_commission_cents/;
 const PROGRAM_UPDATE = /UPDATE affiliate_programs\s+SET pending_cents/;
+const REQUEUE_UPDATE = /UPDATE affiliate_commissions\s+SET status = 'pending', payout_id = NULL/;
+const ATTR_SELECT = /FROM affiliate_referral_attributions/;
+const NEXT_COMMISSION_SELECT = /FROM affiliate_commissions ac\s+JOIN affiliate_programs/;
+const REPOINT_UPDATE = /UPDATE affiliate_referral_attributions SET first_commission_id/;
+const REVERT_UPDATE = /UPDATE affiliate_referral_attributions\s+SET status = 'pending'/;
 
 describe('voidClaimedCommissionsForRefund', () => {
   test('post-calculation refund voids the claimed commission and adjusts payout + program totals', async () => {
     const client = fakeClient([
       [LOCK_SELECT, { rows: [{ payout_id: 9 }] }],
-      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '500', payout_id: 9, affiliate_program_id: 3 }] }],
+      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 }] }],
       [PAYOUT_UPDATE, { rows: [] }],
       [PROGRAM_UPDATE, { rows: [] }],
     ]);
@@ -74,8 +79,8 @@ describe('voidClaimedCommissionsForRefund', () => {
     const client = fakeClient([
       [LOCK_SELECT, { rows: [{ payout_id: 9 }] }],
       [VOID_UPDATE, { rows: [
-        { id: 4, commission_cents: '500', payout_id: 9, affiliate_program_id: 3 },
-        { id: 5, commission_cents: '250', payout_id: 9, affiliate_program_id: 3 },
+        { id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 },
+        { id: 5, commission_cents: '250', kept_cents: '250', payout_id: 9, affiliate_program_id: 3 },
       ] }],
       [PAYOUT_UPDATE, { rows: [] }],
       [PROGRAM_UPDATE, { rows: [] }],
@@ -117,7 +122,7 @@ describe('voidClaimedCommissionsForRefund', () => {
   test('a payout emptied by the void is failed, never left pending at zero', async () => {
     const client = fakeClient([
       [LOCK_SELECT, { rows: [{ payout_id: 9 }] }],
-      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '500', payout_id: 9, affiliate_program_id: 3 }] }],
+      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 }] }],
       [PAYOUT_UPDATE, { rows: [] }],
       [PROGRAM_UPDATE, { rows: [] }],
     ]);
@@ -125,6 +130,87 @@ describe('voidClaimedCommissionsForRefund', () => {
     const payoutUpdate = client.calls.find((c) => PAYOUT_UPDATE.test(c.text));
     expect(payoutUpdate.text).toMatch(/THEN 'failed' ELSE status END/);
     expect(payoutUpdate.text).toMatch(/all_commissions_voided_by_refund/);
+  });
+
+  test('void subtracts the kept share the payout counted, not the stored commission (G15-A3, D-902)', async () => {
+    // The claim pro-rated this row for an earlier partial refund: stored
+    // 1000, counted kept 600. Voiding the stored 1000 would over-subtract
+    // 400 from the payout total.
+    const client = fakeClient([
+      [LOCK_SELECT, { rows: [{ payout_id: 9 }] }],
+      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '1000', kept_cents: '600', payout_id: 9, affiliate_program_id: 3 }] }],
+      [PAYOUT_UPDATE, { rows: [{ id: 9, status: 'pending' }] }],
+      [PROGRAM_UPDATE, { rows: [] }],
+    ]);
+    const summary = await voidClaimedCommissionsForRefund(client, 77);
+    expect(summary.voidedCents).toBe('600');
+    expect(summary.payouts).toEqual([{ payoutId: 9, programId: 3, voidedCents: '600', voidedCount: 1 }]);
+    const payoutUpdate = client.calls.find((c) => PAYOUT_UPDATE.test(c.text));
+    expect(payoutUpdate.params).toEqual([9, '600', 1]);
+    const programUpdate = client.calls.find((c) => PROGRAM_UPDATE.test(c.text));
+    expect(programUpdate.params).toEqual([3, '600']);
+    // Payout survives (total not emptied): no re-queue.
+    expect(client.calls.filter((c) => REQUEUE_UPDATE.test(c.text))).toHaveLength(0);
+  });
+
+  test('a payout failed by the void re-queues its surviving commissions (G15-A3, D-902)', async () => {
+    const client = fakeClient([
+      [LOCK_SELECT, { rows: [{ payout_id: 9 }] }],
+      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 }] }],
+      [PAYOUT_UPDATE, { rows: [{ id: 9, status: 'failed' }] }],
+      [PROGRAM_UPDATE, { rows: [] }],
+      [REQUEUE_UPDATE, { rows: [], rowCount: 1 }],
+    ]);
+    await voidClaimedCommissionsForRefund(client, 77);
+    const requeues = client.calls.filter((c) => REQUEUE_UPDATE.test(c.text));
+    expect(requeues).toHaveLength(1);
+    expect(requeues[0].params).toEqual([9]);
+    expect(requeues[0].text).toMatch(/claimed_kept_cents = NULL/);
+    expect(requeues[0].text).toMatch(/payout_id = NULL/);
+  });
+
+  test('G15-A20 (D-918): voiding the only commission behind a confirmed attribution reverts it to pending', async () => {
+    const client = fakeClient([
+      [LOCK_SELECT, { rows: [{ payout_id: 9 }] }],
+      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 }] }],
+      [ATTR_SELECT, { rows: [{ id: 12, referred_user_id: 55 }] }],
+      [NEXT_COMMISSION_SELECT, { rows: [] }],
+      [REVERT_UPDATE, { rows: [] }],
+      [PAYOUT_UPDATE, { rows: [] }],
+      [PROGRAM_UPDATE, { rows: [] }],
+    ]);
+    const summary = await voidClaimedCommissionsForRefund(client, 77);
+    expect(summary.voidedCount).toBe(1);
+    expect(summary.voidedCents).toBe('500');
+    const attrSelect = client.calls.find((c) => ATTR_SELECT.test(c.text));
+    expect(attrSelect.params).toEqual([4]);
+    const nextSelect = client.calls.find((c) => NEXT_COMMISSION_SELECT.test(c.text));
+    expect(nextSelect.params).toEqual([55]);
+    const reverts = client.calls.filter((c) => REVERT_UPDATE.test(c.text));
+    expect(reverts).toHaveLength(1);
+    expect(reverts[0].params).toEqual([12]);
+    expect(reverts[0].text).toMatch(/converted_at = NULL/);
+    expect(reverts[0].text).toMatch(/first_commission_id = NULL/);
+    expect(client.calls.filter((c) => REPOINT_UPDATE.test(c.text))).toHaveLength(0);
+  });
+
+  test('G15-A20 (D-918): voiding the first commission re-points a confirmed attribution at the next non-void commission', async () => {
+    const client = fakeClient([
+      [LOCK_SELECT, { rows: [{ payout_id: 9 }] }],
+      [VOID_UPDATE, { rows: [{ id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 }] }],
+      [ATTR_SELECT, { rows: [{ id: 12, referred_user_id: 55 }] }],
+      [NEXT_COMMISSION_SELECT, { rows: [{ id: 7 }] }],
+      [REPOINT_UPDATE, { rows: [] }],
+      [PAYOUT_UPDATE, { rows: [] }],
+      [PROGRAM_UPDATE, { rows: [] }],
+    ]);
+    const summary = await voidClaimedCommissionsForRefund(client, 77);
+    expect(summary.voidedCount).toBe(1);
+    expect(summary.voidedCents).toBe('500');
+    const repoints = client.calls.filter((c) => REPOINT_UPDATE.test(c.text));
+    expect(repoints).toHaveLength(1);
+    expect(repoints[0].params).toEqual([7, 12]);
+    expect(client.calls.filter((c) => REVERT_UPDATE.test(c.text))).toHaveLength(0);
   });
 });
 
@@ -207,7 +293,7 @@ describe('settleRefund hook', () => {
       [/UPDATE marketplace_transactions/, { rows: [{ id: 21 }] }],
       [/UPDATE marketplace_orders/, { rows: [{ id: 77, status: 'refunded' }] }],
       [LOCK_SELECT, voidedCommission ? { rows: [{ payout_id: 9 }] } : { rows: [] }],
-      [VOID_UPDATE, voidedCommission ? { rows: [{ id: 4, commission_cents: '500', payout_id: 9, affiliate_program_id: 3 }] } : { rows: [] }],
+      [VOID_UPDATE, voidedCommission ? { rows: [{ id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 }] } : { rows: [] }],
       [PAYOUT_UPDATE, { rows: [] }],
       [PROGRAM_UPDATE, { rows: [] }],
     ];

@@ -33,6 +33,7 @@ const { startRestaurantScheduledMenuSweeper } = require('../jobs/restaurantSched
 const { startCalendarReminderJob } = require('../jobs/calendarReminders');
 const { startDirectCalendarReminderJob } = require('../jobs/directCalendarReminders');
 const { startAffiliateCommissionBatchJob } = require('../jobs/affiliateCommissionBatch');
+const { startSupplierReturnStaleApprovalNoticesJob } = require('../jobs/supplierReturnStaleApprovalNotices'); // G15-B3 (D-906)
 const { startTemplateExpiryJob } = require('../jobs/templateExpiryJob');
 const { startAcceptedJobExpiryJob } = require('../jobs/acceptedJobExpiryJob');
 const { startRestaurantTrainingOverdueJob } = require('../jobs/restaurantTrainingOverdueJob'); // S-12/S-14
@@ -236,6 +237,7 @@ class BackgroundWorkers {
       startChatQuoteExpiryJob();
       startQuoteDeadlineNoticesJob();
       startBidDeadlineNoticesJob();
+      startSupplierReturnStaleApprovalNoticesJob();
       startDriverDocumentRenewalNoticesJob();
       startDeliveryOfferExpiryJob();
       startDeliveryOfferDigestJob();

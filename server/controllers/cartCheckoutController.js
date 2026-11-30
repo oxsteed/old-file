@@ -121,7 +121,7 @@ async function createPaymentIntent(req, res) {
     if (!cart.rows.length) return sendError(res, 404, 'Cart not found');
 
     const items = await pool.query(
-      `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.affiliate_url,
+      `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.affiliate_url, mp.source,
               mp.quantity_available, mp.business_product_id, mp.source_business_id,
               mp.is_active, mp.is_available
        FROM shopping_cart_items sci
@@ -165,6 +165,7 @@ async function createPaymentIntent(req, res) {
         unit_price_cents: unit,
         total_price_cents: itemTotal,
         affiliate_url: item.affiliate_url,
+        source: item.source,
         pricing_applied: item.applied || [],
       });
     }
@@ -267,13 +268,32 @@ async function createPaymentIntent(req, res) {
 
       const orderId = orderResult.rows[0].id;
 
+      // G15-A5 (D-900): snapshot the attribution onto the order lines
+      // in the same transaction as the order. The buyer's active
+      // program of the derived type (same home_depot/custom rule as
+      // the batch) is resolved once; a line with no matching active
+      // program snapshots NULL on both columns, and the batch and the
+      // inbox never read the cart row again. The snapshot is the
+      // anchor from here on: deleting the cart cannot orphan it.
+      const { programTypeForAffiliateProduct, PAYABLE_PROGRAM_TYPES } = require('../services/affiliateProgramReadiness');
+      const { rows: buyerPrograms } = await client.query(
+        `SELECT id, program_type FROM affiliate_programs
+          WHERE helper_id = $1 AND status = 'active' AND program_type = ANY($2)`,
+        [userId, [...PAYABLE_PROGRAM_TYPES]]
+      );
+      const programByType = new Map(buyerPrograms.map((p) => [p.program_type, p]));
+
       // Create order items
       for (const item of lineItems) {
+        const program = item.affiliate_url
+          ? programByType.get(programTypeForAffiliateProduct(item.source, item.affiliate_url)) || null
+          : null;
         await client.query(
           `INSERT INTO marketplace_order_items
-           (order_id, product_id, quantity, unit_price_cents, total_price_cents)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [orderId, item.product_id, item.quantity, item.unit_price_cents, item.total_price_cents]
+           (order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [orderId, item.product_id, item.quantity, item.unit_price_cents, item.total_price_cents,
+           program ? userId : null, program ? program.id : null]
         );
       }
 

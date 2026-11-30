@@ -40,7 +40,6 @@ const {
   declineSupplierOrder,
   createSupplierOrderEscalation,
   listSupplierOrderEscalations,
-  listAdminSupplierOrderEscalations,
   resolveSupplierOrderEscalation,
 } = require('../controllers/affiliatePayoutsController');
 
@@ -136,11 +135,16 @@ dbDescribe('supplier order inbox against the real database', () => {
     return o;
   }
 
-  async function addItem(orderId, productId, quantity, unitPriceCents) {
+  // G15-A5 (D-900): the snapshot is the attribution. A line whose
+  // buyer held an active program of the derived type at checkout
+  // carries (helper, program); anything else snapshots NULL, exactly
+  // as the checkout leg writes it.
+  async function addItem(orderId, productId, quantity, unitPriceCents, snapshot = null) {
     await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents,
+       snapshot ? snapshot.helperId : null, snapshot ? snapshot.programId : null]
     );
   }
 
@@ -173,7 +177,7 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: twoDaysAgo, completedAt: now,
     });
     depotOrderId = o1.id;
-    await addItem(depotOrderId, depotProductId, 2, 1000);
+    await addItem(depotOrderId, depotProductId, 2, 1000, { helperId: owner.id, programId: program.id });
 
     // Mixed cart: one depot line (owner's program) + one custom line
     // (another program's type). The inbox must count only the depot line.
@@ -183,7 +187,9 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: now, completedAt: null,
     });
     mixedOrderId = o2.id;
-    await addItem(mixedOrderId, depotProductId, 1, 1000);
+    await addItem(mixedOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    // The custom line's buyer holds no active custom program, so it
+    // snapshots NULL: the inbox counts only the depot line.
     await addItem(mixedOrderId, customProductId, 3, 2000);
 
     // Durable branch: commission row exists, then the cart is gone
@@ -210,7 +216,7 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: now, completedAt: null,
     });
     cancelledOrderId = o4.id;
-    await addItem(cancelledOrderId, depotProductId, 1, 1000);
+    await addItem(cancelledOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
 
     // Another program's order: custom product, cart belongs to the
     // other owner. Must never appear in the owner's inbox.
@@ -220,7 +226,7 @@ dbDescribe('supplier order inbox against the real database', () => {
       createdAt: now, completedAt: now,
     });
     otherProgramOrderId = o5.id;
-    await addItem(otherProgramOrderId, customProductId, 2, 2000);
+    await addItem(otherProgramOrderId, customProductId, 2, 2000, { helperId: otherOwner.id, programId: otherProgram.id });
 
     // Order with no affiliate URL at all: unattributable, excluded.
     const cart6 = await makeCart(owner.id);
@@ -232,6 +238,18 @@ dbDescribe('supplier order inbox against the real database', () => {
   });
 
   afterAll(async () => {
+    // The admin escalation list is global (no program filter), and
+    // the resolve test expects exactly the one escalation it raised
+    // itself — so this suite deletes its own escalation rows, the way
+    // the offboarding suite does for the same reason. Without this,
+    // a second run of the suite on the shared DB fails that test on
+    // the previous run's rows.
+    if (program && otherProgram) {
+      await pool.query(
+        `DELETE FROM affiliate_supplier_order_escalations WHERE affiliate_program_id IN ($1, $2)`,
+        [program.id, otherProgram.id]
+      );
+    }
     await pool.end();
   });
 
@@ -318,7 +336,10 @@ dbDescribe('supplier order inbox against the real database', () => {
     expect(res.body.data.lines[0].product_name).toBe('Depot Widget');
     expect(res.body.data.lines[0].quantity).toBe(1);
     expect(res.body.data.lines[0].unit_price_cents).toBe(1000);
-    expect(res.body.data.order.total_cents).toBe(9000);
+    // G15-A9 (D-910): the full-order money fields are dropped from the
+    // serialized order (the row still carries 9000 in the DB); only
+    // the program's own share is exposed.
+    expect(res.body.data.order).not.toHaveProperty('total_cents');
     expect(res.body.data.order.program_total_cents).toBe(1000);
     expect(res.body.data.commissions).toHaveLength(0);
 
@@ -548,7 +569,9 @@ dbDescribe('supplier order inbox against the real database', () => {
     );
     expect(notes).toHaveLength(1);
     expect(notes[0].title).toContain(String(durableOrderId));
-    expect(notes[0].action_url).toBe('/admin/orders');
+    // G15-A6 (D-904): the notice points at the affiliate queue page,
+    // the only surface that renders the escalation queue.
+    expect(notes[0].action_url).toBe('/admin/super/affiliate-queues');
     // A second open escalation for the same order is a 409.
     const again = await call(createSupplierOrderEscalation, {
       user: { id: owner.id },
@@ -573,14 +596,18 @@ dbDescribe('supplier order inbox against the real database', () => {
   });
 
   test('escalation resolve writes the audit row, refuses a second resolve, and reopens the episode', async () => {
-    const adminList = await call(listAdminSupplierOrderEscalations, {
-      user: { id: admin.id },
-      params: {},
-      query: {},
-    });
-    expect(adminList.statusCode).toBe(200);
-    expect(adminList.body.data).toHaveLength(1);
-    const escalationId = adminList.body.data[0].id;
+    // The escalation this suite raised in the previous test, on
+    // durableOrderId. Looked up directly instead of through the
+    // global admin list: that list has no program filter, so a
+    // parallel suite's open escalation (e.g. offboarding's) made
+    // the old toHaveLength(1) fail on shared-DB timing.
+    const { rows: [esc] } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_escalations
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [durableOrderId, program.id]
+    );
+    expect(esc).toBeTruthy();
+    const escalationId = esc.id;
     const res = await call(resolveSupplierOrderEscalation, {
       user: { id: admin.id },
       params: { escalationId: String(escalationId) },
@@ -590,6 +617,18 @@ dbDescribe('supplier order inbox against the real database', () => {
     expect(res.body.data.status).toBe('resolved');
     expect(res.body.data.decided_by).toBe(admin.id);
     expect(res.body.data.decision_note).toBe('Contacted the supplier, order is shipping.');
+    // G15-A7 (D-904): the raiser hears the resolution with a stored,
+    // titled notice (the type proves it sends through the real path).
+    const { rows: [note] } = await pool.query(
+      `SELECT title, body, data FROM notifications
+        WHERE user_id = $1 AND type = 'supplier_order_escalation_resolved'
+        ORDER BY created_at DESC LIMIT 1`,
+      [owner.id]
+    );
+    expect(note).toBeTruthy();
+    expect(note.title).toBeTruthy();
+    expect(note.body).toMatch(/resolved/);
+    expect(String(note.data.escalation_id)).toBe(String(escalationId));
     const { rows: [audit] } = await pool.query(
       `SELECT action, target_bigint FROM admin_audit_log
         WHERE action = 'affiliate_supplier_order_escalation_resolved'
@@ -633,5 +672,172 @@ dbDescribe('supplier order inbox against the real database', () => {
       body: { reason: 'other', description: 'Nope.' },
     });
     expect(cancelledRes.statusCode).toBe(404);
+  });
+
+  test('inbox still lists a paid order after its cart is deleted: the snapshot is the anchor', async () => {
+    // G15-A5 (D-900): the depot order's cart is deleted outright.
+    // The old cart-anchored live branch would have hidden the order;
+    // the snapshot branch keeps it visible. Runs last so the earlier
+    // tests see the cart intact.
+    const { rows: [order] } = await pool.query(
+      'SELECT cart_id FROM marketplace_orders WHERE id = $1',
+      [depotOrderId]
+    );
+    await pool.query('DELETE FROM shopping_carts WHERE id = $1', [order.cart_id]);
+    const res = await call(listSupplierOrders, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(res.statusCode).toBe(200);
+    const ids = res.body.data.map((o) => String(o.id));
+    expect(ids).toContain(String(depotOrderId));
+  });
+
+  // G15-A9 (D-910): the serialized supplier order drops the full-order
+  // money fields — a mixed cart's whole-order totals would leak another
+  // program's revenue — and keeps only the program's own share. Checked
+  // on both the inbox list and the detail, where the order row in the
+  // DB still carries the full totals (9000 on the mixed order).
+  test('G15-A9 (D-910): serialized supplier orders expose program_total_cents and drop the full-order money fields', async () => {
+    const DROPPED = ['total_cents', 'subtotal_cents', 'tax_cents', 'shipping_cents', 'discount_cents'];
+    const res = await call(listSupplierOrders, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+      query: {},
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.length).toBeGreaterThan(0);
+    for (const row of res.body.data) {
+      expect(row).toHaveProperty('program_total_cents');
+      expect(typeof row.program_total_cents).toBe('number');
+      for (const field of DROPPED) expect(row).not.toHaveProperty(field);
+    }
+    const mixed = res.body.data.find((r) => String(r.id) === String(mixedOrderId));
+    expect(mixed.program_total_cents).toBe(1000);
+    const detail = await call(getSupplierOrderDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(mixedOrderId) },
+      query: {},
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.body.data.order.program_total_cents).toBe(1000);
+    for (const field of DROPPED) expect(detail.body.data.order).not.toHaveProperty(field);
+    // The stored row still has the full totals; only the serializer drops them.
+    const { rows: [stored] } = await pool.query(
+      'SELECT total_cents, subtotal_cents FROM marketplace_orders WHERE id = $1',
+      [mixedOrderId]
+    );
+    // node-pg returns bigint columns as strings; compare numerically.
+    expect(Number(stored.total_cents)).toBe(9000);
+    expect(Number(stored.subtotal_cents)).toBe(9000);
+  });
+
+  // G15-A10 (D-911): the decide path is race-safe. Two concurrent
+  // identical accepts both answer 200 with exactly one idempotent
+  // repeat (the loser's 23505 unique-violation is re-read, never a
+  // 500), exactly one decision row lands, and the opposite decision
+  // afterwards is still a 409.
+  test('G15-A10 (D-911): concurrent identical decides both 200 with one idempotent repeat, and the opposite decision is 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2500,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    const acceptReq = () => ({
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: {},
+    });
+    const [first, second] = await Promise.all([
+      call(acceptSupplierOrder, acceptReq()),
+      call(acceptSupplierOrder, acceptReq()),
+    ]);
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(first.body.data.decision).toBe('accepted');
+    expect(second.body.data.decision).toBe('accepted');
+    expect([first.body.alreadyDecided, second.body.alreadyDecided].sort()).toEqual([false, true]);
+    const { rows } = await pool.query(
+      `SELECT decision FROM affiliate_supplier_order_decisions
+        WHERE order_id = $1 AND affiliate_program_id = $2`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].decision).toBe('accepted');
+    const conflict = await call(declineSupplierOrder, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: { reason: 'Changed my mind' },
+    });
+    expect(conflict.statusCode).toBe(409);
+    const { rows: [still] } = await pool.query(
+      'SELECT decision FROM affiliate_supplier_order_decisions WHERE order_id = $1',
+      [order.id]
+    );
+    expect(still.decision).toBe('accepted');
+  });
+
+  // G15-A10 (D-911): concurrent opposite decides also serialize to
+  // exactly one decision: one caller gets the 200, the other the 409
+  // (via the pre-check or the 23505 re-read), never a 500 or two rows.
+  test('G15-A10 (D-911): concurrent opposite decides leave exactly one decision and answer 200 + 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2500,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    const [accepted, declined] = await Promise.all([
+      call(acceptSupplierOrder, {
+        user: { id: owner.id },
+        params: { programId: String(program.id), orderId: String(order.id) },
+        body: {},
+      }),
+      call(declineSupplierOrder, {
+        user: { id: owner.id },
+        params: { programId: String(program.id), orderId: String(order.id) },
+        body: { reason: 'Out of stock' },
+      }),
+    ]);
+    expect([accepted.statusCode, declined.statusCode].sort()).toEqual([200, 409]);
+    const winner = accepted.statusCode === 200 ? accepted : declined;
+    const { rows } = await pool.query(
+      `SELECT decision FROM affiliate_supplier_order_decisions
+        WHERE order_id = $1 AND affiliate_program_id = $2`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
+    expect(winner.body.data.decision).toBe(rows[0].decision);
+  });
+
+  // G15-A10 (D-911): concurrent escalation raises serialize to one
+  // open row: one caller gets the 200, the other the 409 the pre-check
+  // returns (the 23505 catch answers the same 409 when the race
+  // collides on the partial unique index instead).
+  test('G15-A10 (D-911): concurrent escalation raises leave one open escalation and answer 200 + 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2500,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    const raiseReq = (description) => ({
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: { reason: 'unaccepted', description },
+    });
+    const [first, second] = await Promise.all([
+      call(createSupplierOrderEscalation, raiseReq('No decision after three days.')),
+      call(createSupplierOrderEscalation, raiseReq('Buyer is asking again.')),
+    ]);
+    expect([first.statusCode, second.statusCode].sort()).toEqual([200, 409]);
+    const { rows } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_escalations
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
   });
 });

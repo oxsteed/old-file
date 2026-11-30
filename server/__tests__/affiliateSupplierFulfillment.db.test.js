@@ -169,11 +169,14 @@ dbDescribe('supplier shipment against the real database', () => {
     return o;
   }
 
-  async function addItem(orderId, productId, quantity, unitPriceCents) {
+  // G15-A5 (D-900): lines carry the checkout snapshot (helper,
+  // program); a line with no matching program snapshots NULL.
+  async function addItem(orderId, productId, quantity, unitPriceCents, snapshot = null) {
     const { rows: [line] } = await pool.query(
-      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents]
+      `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [orderId, productId, quantity, unitPriceCents, quantity * unitPriceCents,
+       snapshot ? snapshot.helperId : null, snapshot ? snapshot.programId : null]
     );
     return line;
   }
@@ -208,7 +211,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     shipOrderId = o1.id;
-    await addItem(shipOrderId, depotProductId, 2, 1000);
+    await addItem(shipOrderId, depotProductId, 2, 1000, { helperId: owner.id, programId: program.id });
     await decide(shipOrderId, program.id, owner.id, 'accepted', null);
 
     // Paid + undecided: ship is a 409, never a shipment.
@@ -218,7 +221,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     undecidedOrderId = o2.id;
-    await addItem(undecidedOrderId, depotProductId, 1, 1000);
+    await addItem(undecidedOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
 
     // Paid + declined: ship is a 409.
     const cart3 = await makeCart(owner.id);
@@ -227,7 +230,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     declinedOrderId = o3.id;
-    await addItem(declinedOrderId, depotProductId, 1, 1000);
+    await addItem(declinedOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
     await decide(declinedOrderId, program.id, owner.id, 'declined', 'Out of stock');
 
     // Pending + accepted: not fulfillable, so the ship leg 404s (the
@@ -238,7 +241,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: null,
     });
     pendingOrderId = o4.id;
-    await addItem(pendingOrderId, depotProductId, 1, 1000);
+    await addItem(pendingOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
     await decide(pendingOrderId, program.id, owner.id, 'accepted', null);
 
     // Processing + accepted, already shipped two days ago: re-ship only
@@ -249,7 +252,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: twoDaysAgo, completedAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     processingOrderId = o5.id;
-    await addItem(processingOrderId, depotProductId, 1, 1000);
+    await addItem(processingOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
     await decide(processingOrderId, program.id, owner.id, 'accepted', null);
     await pool.query(
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
@@ -267,7 +270,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     otherProgramOrderId = o6.id;
-    await addItem(otherProgramOrderId, customProductId, 2, 2000);
+    await addItem(otherProgramOrderId, customProductId, 2, 2000, { helperId: otherOwner.id, programId: otherProgram.id });
     await decide(otherProgramOrderId, otherProgram.id, otherOwner.id, 'accepted', null);
   });
 
@@ -282,8 +285,8 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     fulfillOrderId = o.id;
-    fulfillLineAId = (await addItem(fulfillOrderId, depotProductId, 3, 1000)).id;
-    fulfillLineBId = (await addItem(fulfillOrderId, depotProductId, 2, 1000)).id;
+    fulfillLineAId = (await addItem(fulfillOrderId, depotProductId, 3, 1000, { helperId: owner.id, programId: program.id })).id;
+    fulfillLineBId = (await addItem(fulfillOrderId, depotProductId, 2, 1000, { helperId: owner.id, programId: program.id })).id;
     await decide(fulfillOrderId, program.id, owner.id, 'accepted', null);
 
     const cartU = await makeCart(owner.id);
@@ -292,7 +295,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     fulfillUndecidedOrderId = ou.id;
-    fulfillUndecidedLineId = (await addItem(fulfillUndecidedOrderId, depotProductId, 2, 1000)).id;
+    fulfillUndecidedLineId = (await addItem(fulfillUndecidedOrderId, depotProductId, 2, 1000, { helperId: owner.id, programId: program.id })).id;
 
     const { rows: [otherLine] } = await pool.query(
       `SELECT id FROM marketplace_order_items WHERE order_id = $1 ORDER BY id ASC LIMIT 1`,
@@ -311,7 +314,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     delayOrderId = o.id;
-    await addItem(delayOrderId, depotProductId, 1, 1000);
+    await addItem(delayOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
     await decide(delayOrderId, program.id, owner.id, 'accepted', null);
 
     const cartU = await makeCart(owner.id);
@@ -320,7 +323,7 @@ dbDescribe('supplier shipment against the real database', () => {
       createdAt: now, completedAt: now,
     });
     delayUndecidedOrderId = ou.id;
-    delayUndecidedLineId = (await addItem(delayUndecidedOrderId, depotProductId, 1, 1000)).id;
+    delayUndecidedLineId = (await addItem(delayUndecidedOrderId, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id })).id;
   });
 
   afterAll(async () => {
@@ -848,5 +851,37 @@ dbDescribe('supplier shipment against the real database', () => {
     expect(buyer.body.data.delays).toHaveLength(1);
     expect(buyer.body.data.delays[0].reason).toBe('awaiting_stock');
     expect(buyer.body.data.delays[0].message).toBe('Restock was short one unit.');
+  });
+
+  // G15-A10 (D-911): concurrent delay raises serialize to one open
+  // delay: one caller gets the 200, the other the 409 the pre-check
+  // returns (the 23505 catch answers the same 409 when the race
+  // collides on the partial unique index instead). A fresh accepted
+  // order keeps this test independent of the shared delayOrderId
+  // episode above.
+  test('G15-A10 (D-911): concurrent delay raises leave one open delay and answer 200 + 409', async () => {
+    const cart = await makeCart(owner.id);
+    const order = await makeOrder({
+      customerId: customer.id, cartId: cart.id, status: 'paid', totalCents: 2000,
+      createdAt: new Date(), completedAt: new Date(),
+    });
+    await addItem(order.id, depotProductId, 1, 1000, { helperId: owner.id, programId: program.id });
+    await decide(order.id, program.id, owner.id, 'accepted', null);
+    const raise = (message) => call(raiseSupplierOrderDelay, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), orderId: String(order.id) },
+      body: { reason: 'supplier_delay', message },
+    });
+    const [first, second] = await Promise.all([
+      raise('Running a day behind.'),
+      raise('Also delayed, second flag.'),
+    ]);
+    expect([first.statusCode, second.statusCode].sort()).toEqual([200, 409]);
+    const { rows } = await pool.query(
+      `SELECT id FROM affiliate_supplier_order_delays
+        WHERE order_id = $1 AND affiliate_program_id = $2 AND status = 'open'`,
+      [order.id, program.id]
+    );
+    expect(rows).toHaveLength(1);
   });
 });

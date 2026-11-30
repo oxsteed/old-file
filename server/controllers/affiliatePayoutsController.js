@@ -12,6 +12,7 @@ const { assertCreditRailEnabled } = require('../services/oxsteedCreditService');
 const { affiliatePayableCents } = require('../utils/affiliatePayableCents');
 const {
   PARTNER_PROGRAM_TERMS_VERSION,
+  PAYABLE_PROGRAM_TYPES,
   getCallerFacts,
   attachReadiness,
   evaluateEligibility,
@@ -31,6 +32,7 @@ const {
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
 const { ADJUSTMENT_KINDS, listEarningsAdjustments } = require('../services/affiliateEarningsHistory');
+const { detectAffiliateeFraud } = require('../services/affiliateAntiFraudService');
 const { csvRow } = require('../utils/csv');
 const {
   SUPPLIER_ORDER_STATUSES,
@@ -140,12 +142,30 @@ async function createAffiliateProgram(req, res) {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
 
-    const { program_type, affiliate_id, commission_rate, termsAccepted, termsVersion } = req.body;
+    const { program_type, affiliate_id, termsAccepted, termsVersion } = req.body;
 
     if (!program_type) return sendValidationError(res, { program_type: 'Required' });
-    if (!commission_rate || commission_rate < 0 || commission_rate > 100) {
-      return sendValidationError(res, { commission_rate: 'Must be between 0 and 100' });
+    // G15-A2 + G15-A19 (D-899): only the types the nightly batch can
+    // pay are enrollable. Anything else is refused at enrollment
+    // instead of becoming a dead program that shows Ready and never
+    // earns. The allowlist is the payable set, not the old four-type
+    // UI list.
+    if (!PAYABLE_PROGRAM_TYPES.has(String(program_type))) {
+      return sendError(res, 400, 'Program type is not payable through the commission batch; only custom and home_depot are offered', 'program_type_not_payable');
     }
+    // G15-A1 (D-898): the enrollee never sets their own rate. A
+    // client-supplied commission_rate is ignored entirely — the rate
+    // comes from the admin-configured per-type table, and enrollment
+    // for a type with no configured rate fails closed until an admin
+    // sets one. No rate is ever invented here.
+    const rateRow = await pool.query(
+      'SELECT commission_rate FROM affiliate_program_rate_configs WHERE program_type = $1',
+      [program_type]
+    );
+    if (!rateRow.rows.length || rateRow.rows[0].commission_rate == null) {
+      return sendError(res, 400, 'No commission rate is configured for this program type yet; ask an admin to set one', 'commission_rate_not_configured');
+    }
+    const commission_rate = rateRow.rows[0].commission_rate;
 
     // Slice 6a (D-812/D-815): enrollment requires accepting the current
     // program terms; the receipt is stamped in the same insert.
@@ -163,6 +183,13 @@ async function createAffiliateProgram(req, res) {
     );
 
     if (existing.rows.length) {
+      // G15-B10 (D-923): a closed row is not "already exists" — the
+      // closure is irreversible by design (D-882), so name the closed
+      // status and point at /affiliate, where the closure receipt and
+      // the retained statements live.
+      if (existing.rows[0].status === 'closed') {
+        return sendError(res, 409, 'This program is closed. Your closure receipt and statements are kept on the affiliate dashboard at /affiliate.', 'program_closed');
+      }
       return sendError(res, 400, 'Program already exists for this type');
     }
 
@@ -206,11 +233,22 @@ async function getEligibility(req, res) {
     const programType =
       typeof req.query?.program_type === 'string' ? req.query.program_type : null;
     const facts = await getCallerFacts(pool, userId);
+    // G15-A1 (D-898): the eligibility read shows the rate the enrollee
+    // would actually get, so the create form never invents one. Null
+    // means no rate is configured and enrollment will refuse.
+    let commissionRate = null;
+    if (programType && PAYABLE_PROGRAM_TYPES.has(programType)) {
+      const { rows: [rateRow] } = await pool.query(
+        'SELECT commission_rate FROM affiliate_program_rate_configs WHERE program_type = $1',
+        [programType]
+      );
+      commissionRate = rateRow ? rateRow.commission_rate : null;
+    }
     res.json({
       success: true,
       data: {
         program_type: programType,
-        ...evaluateEligibility({ programType, facts }),
+        ...evaluateEligibility({ programType, facts, commissionRate }),
       },
     });
   } catch (error) {
@@ -304,6 +342,125 @@ async function setAffiliateId(req, res) {
   }
 }
 
+// ── Commission rates (G15-A1, D-898) ─────────────────────────────────
+// The enrollee never sets their own rate: the rate comes from the
+// admin-configured per-type table. These are the admin legs — list,
+// set per type, and set a single program's stored rate (the override
+// an admin needs for an existing program, including a program flagged
+// commission_rate_missing_at). Every write is audit-logged. The rate
+// validator is the batch's own rule (affiliateCommissionBatch.js):
+// a non-negative percent with at most two decimals, 0 to 100.
+function isValidCommissionRate(value) {
+  const text = String(value ?? '').trim();
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) return false;
+  const numeric = Number(text);
+  return Number.isFinite(numeric) && numeric >= 0 && numeric <= 100;
+}
+
+async function listRateConfigs(req, res) {
+  try {
+    const { rows } = await pool.query(
+      'SELECT program_type, commission_rate, set_by, updated_at FROM affiliate_program_rate_configs ORDER BY program_type ASC'
+    );
+    const configured = new Map(rows.map((r) => [r.program_type, r]));
+    res.json({
+      success: true,
+      data: [...PAYABLE_PROGRAM_TYPES].sort().map((programType) => {
+        const row = configured.get(programType);
+        return {
+          program_type: programType,
+          commission_rate: row ? row.commission_rate : null,
+          set_by: row ? row.set_by : null,
+          updated_at: row ? row.updated_at : null,
+        };
+      }),
+    });
+  } catch (error) {
+    logger.error('Error listing affiliate rate configs', { error });
+    sendError(res, 500, 'Failed to list rate configs');
+  }
+}
+
+async function setRateConfig(req, res) {
+  try {
+    const adminId = req.user?.id;
+    if (!adminId) return sendError(res, 401, 'Unauthorized');
+    const { programType } = req.params;
+    const { commission_rate } = req.body || {};
+    if (!PAYABLE_PROGRAM_TYPES.has(String(programType))) {
+      return sendValidationError(res, { program_type: 'Program type must be custom or home_depot' });
+    }
+    if (!isValidCommissionRate(commission_rate)) {
+      return sendValidationError(res, { commission_rate: 'Rate must be a percent between 0 and 100 with at most two decimals' });
+    }
+    const { rows: [before] } = await pool.query(
+      'SELECT commission_rate FROM affiliate_program_rate_configs WHERE program_type = $1',
+      [programType]
+    );
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO affiliate_program_rate_configs (program_type, commission_rate, set_by, updated_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (program_type) DO UPDATE
+         SET commission_rate = EXCLUDED.commission_rate, set_by = EXCLUDED.set_by, updated_at = NOW()
+       RETURNING *`,
+      [programType, String(commission_rate).trim(), adminId]
+    );
+    await logAdminAction({
+      adminId,
+      action: 'affiliate_commission_rate_set',
+      targetType: 'affiliate_program_rate_config',
+      targetKey: programType,
+      description: `Commission rate for ${programType} set to ${commission_rate}%`,
+      before: { commission_rate: before ? before.commission_rate : null },
+      after: { commission_rate: row.commission_rate },
+      req,
+    });
+    res.json({ success: true, data: row });
+  } catch (error) {
+    logger.error('Error setting affiliate rate config', { error });
+    sendError(res, 500, 'Failed to set rate config');
+  }
+}
+
+async function setProgramRate(req, res) {
+  try {
+    const adminId = req.user?.id;
+    if (!adminId) return sendError(res, 401, 'Unauthorized');
+    const { programId } = req.params;
+    const { commission_rate } = req.body || {};
+    if (!isValidCommissionRate(commission_rate)) {
+      return sendValidationError(res, { commission_rate: 'Rate must be a percent between 0 and 100 with at most two decimals' });
+    }
+    const { rows: [program] } = await pool.query(
+      'SELECT * FROM affiliate_programs WHERE id = $1',
+      [programId]
+    );
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [updated] } = await pool.query(
+      `UPDATE affiliate_programs
+          SET commission_rate = $1, commission_rate_missing_at = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2
+        RETURNING *`,
+      [String(commission_rate).trim(), programId]
+    );
+    await logAdminAction({
+      adminId,
+      action: 'affiliate_program_rate_set',
+      targetType: 'affiliate_program',
+      targetBigint: program.id,
+      description: `Commission rate for program ${program.id} (${program.program_type}) set to ${commission_rate}%`,
+      before: { commission_rate: program.commission_rate },
+      after: { commission_rate: updated.commission_rate },
+      req,
+    });
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    logger.error('Error setting affiliate program rate', { error });
+    sendError(res, 500, 'Failed to set program rate');
+  }
+}
+
 // ── Offboarding (Group 15 Slice 7b, D-878..D-882) ─────────────────────
 // 796: the offboarding checklist derives live on read. 800: the close
 // is an explicit, confirmed action. The write guard below is what
@@ -314,8 +471,13 @@ async function rejectClosedProgramWrites(req, res, next) {
   try {
     if (!['POST', 'PATCH', 'DELETE', 'PUT'].includes(req.method)) return next();
     // The close itself is the transition into 'closed', not a write
-    // on a closed program.
-    if (req.method === 'POST' && String(req.originalUrl || '').endsWith('/close')) return next();
+    // on a closed program. originalUrl carries the query string, so
+    // strip it before the suffix check: POST /:programId/close?x=1
+    // is still the close, and must not 409 against its own program.
+    // G15-A13 (D-914): the guard fails closed — a guard error answers
+    // 503 instead of letting the write proceed unverified.
+    const path = String(req.originalUrl || '').split('?')[0];
+    if (req.method === 'POST' && path.endsWith('/close')) return next();
     const userId = req.user?.id;
     if (!userId) return next();
     const { programId } = req.params || {};
@@ -327,7 +489,7 @@ async function rejectClosedProgramWrites(req, res, next) {
     return sendError(res, 409, 'This program is closed');
   } catch (error) {
     logger.error('Error checking closed program guard', { error });
-    return next();
+    return sendError(res, 503, 'Could not verify the program status; try again');
   }
 }
 
@@ -465,20 +627,31 @@ async function ownerReferralCode(userId) {
   return rows[0]?.referral_code || null;
 }
 
+// G15-A15 (D-916): the owner lists share the statements list's page
+// shape — default 50, max 200 — so no list ever returns a whole history
+// in one response.
+function parseOwnerListPage(query) {
+  const limit = Math.min(Math.max(parseInt(query?.limit ?? 50, 10) || 50, 1), 200);
+  const offset = Math.max(parseInt(query?.offset ?? 0, 10) || 0, 0);
+  return { limit, offset };
+}
+
 async function listReferralLinks(req, res) {
   try {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
     const { programId } = req.params;
     const includeArchived = req.query?.includeArchived === '1' || req.query?.includeArchived === 'true';
+    const { limit, offset } = parseOwnerListPage(req.query);
     const program = await loadOwnedProgram(programId, userId);
     if (!program) return sendError(res, 404, 'Program not found');
     const { rows } = await pool.query(
       `SELECT * FROM affiliate_referral_links
         WHERE affiliate_program_id = $1
           AND ($2 OR status = 'active')
-        ORDER BY created_at DESC`,
-      [programId, includeArchived]
+        ORDER BY created_at DESC
+        LIMIT $3 OFFSET $4`,
+      [programId, includeArchived, limit, offset]
     );
     const referralCode = await ownerReferralCode(userId);
     res.json({
@@ -728,12 +901,15 @@ async function listReferralAttributions(req, res) {
       );
       if (!link) return sendError(res, 404, 'Referral link not found');
     }
+    const { limit, offset } = parseOwnerListPage(req.query);
     res.json({
       success: true,
       data: await listReferralAttributionsFromDb(pool, {
         programId,
         linkId: linkId || null,
         status: status || null,
+        limit,
+        offset,
       }),
     });
   } catch (error) {
@@ -779,7 +955,7 @@ async function getReferralLinkOutcomes(req, res) {
 // audit log. Reversed attributions never count toward outcomes or
 // commissions: the summary only sums confirmed rows.
 const CORRECTION_ACTIONS = ['reverse', 'reassign'];
-const CORRECTION_STATUSES = ['pending', 'approved', 'declined'];
+const CORRECTION_STATUSES = ['pending', 'approved', 'declined', 'withdrawn'];
 
 function isValidCorrectionReason(value) {
   return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 500;
@@ -951,7 +1127,9 @@ async function listCorrectionRequests(req, res) {
       params.push(status);
       query += ` AND r.status = $${params.length}`;
     }
-    query += ' ORDER BY r.created_at DESC';
+    const { limit, offset } = parseOwnerListPage(req.query);
+    query += ` ORDER BY r.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(limit, offset);
     const { rows } = await pool.query(query, params);
     res.json({ success: true, data: rows.map((row) => serializeCorrectionRequest(row)) });
   } catch (error) {
@@ -1043,7 +1221,7 @@ async function decideCorrectionRequest(req, res) {
           // Reassign: the referred user must not already have an
           // attribution on the target link, or the unique pair would
           // break. A conflict leaves the request pending for the admin
-          // to decline or the owner to withdraw by opening a new one.
+          // to decline or the owner to withdraw it (withdraw endpoint).
           const { rows: [clash] } = await client.query(
             `SELECT id FROM affiliate_referral_attributions
               WHERE referred_user_id = $1 AND referral_link_id = $2 AND id <> $3`,
@@ -1093,11 +1271,80 @@ async function decideCorrectionRequest(req, res) {
       [decided.id]
     );
     res.json({ success: true, data: serializeCorrectionRequest(named) });
+    // G15-A7 (D-904): the requester hears the decision after commit,
+    // through the 6e decide-handler pattern; a notify failure is logged
+    // (and incidented) and never fails the decision.
+    if (decided.requested_by) {
+      try {
+        const result = await sendNotification({
+          userId: decided.requested_by,
+          type: 'affiliate_correction_request_decided',
+          data: {
+            request_id: decided.id,
+            decision,
+            params: { decision: decision === 'approved' ? 'approved' : 'denied' },
+          },
+          action_url: '/affiliate',
+          idempotencyKey: `affiliate-correction-decided:${decided.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify requester of correction decision', { requestId: decided.id, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'affiliate_correction_decision_notice_failed',
+              severity: 'medium',
+              message: `Correction request ${decided.id} decision notice failed`,
+              dedupeKey: `affiliate-correction-decision-notify:${decided.id}`,
+              details: { requestId: decided.id, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Correction decision notice incident failed', { requestId: decided.id, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify requester of correction decision', { requestId: decided.id, error: err.message });
+      }
+    }
   } catch (error) {
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
     if (error?.statusCode === 409) return sendError(res, 409, error.message);
     logger.error('Error deciding affiliate referral correction request', { error });
     sendError(res, 500, 'Failed to decide correction request');
+  }
+}
+
+// G15-A11 (D-912): the owner withdraws their own pending correction
+// request. Pending-only: a decided or already-withdrawn row answers
+// 409, a stranger's row answers 404. The row lands in the terminal
+// 'withdrawn' status, so the admin decide guard can never decide it
+// afterwards. No notice: the requester is the owner.
+async function withdrawCorrectionRequest(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, requestId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [withdrawn] } = await pool.query(
+      `UPDATE affiliate_referral_correction_requests
+          SET status = 'withdrawn', decided_by = $1, decided_at = NOW(), updated_at = NOW()
+        WHERE id = $2 AND affiliate_program_id = $3 AND requested_by = $1 AND status = 'pending'
+        RETURNING *`,
+      [userId, requestId, programId]
+    );
+    if (!withdrawn) {
+      const { rows: [row] } = await pool.query(
+        `SELECT status FROM affiliate_referral_correction_requests
+          WHERE id = $1 AND affiliate_program_id = $2 AND requested_by = $3`,
+        [requestId, programId, userId]
+      );
+      if (!row) return sendError(res, 404, 'Correction request not found');
+      return sendError(res, 409, `Correction request is already ${row.status}`);
+    }
+    res.json({ success: true, data: serializeCorrectionRequest(withdrawn) });
+  } catch (error) {
+    logger.error('Error withdrawing affiliate referral correction request', { error });
+    sendError(res, 500, 'Failed to withdraw correction request');
   }
 }
 
@@ -1283,7 +1530,7 @@ async function listAdjustments(req, res) {
 // in status confirmed|paid. Pending commissions are not approved yet,
 // void and disputed commissions never are.
 const DISPUTE_REASONS = ['wrong_total', 'missing_commission', 'wrong_period', 'other'];
-const DISPUTE_STATUSES = ['open', 'resolved', 'declined'];
+const DISPUTE_STATUSES = ['open', 'resolved', 'declined', 'withdrawn'];
 
 function isValidDisputeDescription(value) {
   return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 2000;
@@ -1978,7 +2225,9 @@ async function createSupplierOrderEscalation(req, res) {
         userId: admin.id,
         type: 'supplier_order_escalated',
         data: { order_id: orderId, escalation_id: escalation.id, reason, params: { orderId } },
-        action_url: '/admin/orders',
+        // G15-A6 (D-904): the affiliate queue page renders the escalation
+        // queue; /admin/orders never had an escalation surface.
+        action_url: '/admin/super/affiliate-queues',
         idempotencyKey: `supplier-order-escalated:${escalation.id}:admin:${admin.id}`,
       })));
     } catch (err) {
@@ -2101,27 +2350,26 @@ function decideSupplierReturnHandler(decision) {
       const { note } = req.body || {};
       const program = await loadOwnedProgram(programId, userId);
       if (!program) return sendError(res, 404, 'Program not found');
-      // CP5 (790) wires the resolution notice here from the
-      // service's buyerId/orderId; until then the decision stands
-      // alone and the buyer hears it when the notice lands.
+      // G15-B3 (D-906): the decision notice fires below for both outcomes
+      // from the service's buyerId/orderId; the buyer hears the approval
+      // (D-870 flipped) as well as the decline.
       const { return: decided, buyerId, orderId } = await decideSupplierReturnInDb({
         pool, program, returnId, userId, decision, note,
       });
       res.json({ success: true, data: decided });
-      // Slice 6h (790, D-870): a decline resolves the return, so the
-      // buyer hears it now, after commit, through the resolution
-      // notice. An approval is not a resolution yet — the buyer hears
-      // the outcome when the return ships back and resolves, or when
-      // a refund settles. A notify failure is logged (and incidented)
+      // G15-B3 (D-906): D-870 is flipped — an approval notifies the buyer
+      // too, through the same resolution notice with the approved outcome
+      // (the buyer must learn they can ship the item back). A decline
+      // keeps its notice. A notify failure is logged (and incidented)
       // and never fails the decision.
-      if (decision === 'declined' && buyerId) {
+      if (buyerId) {
         try {
           const result = await sendNotification({
             userId: buyerId,
             type: 'supplier_return_resolved',
-            data: { order_id: orderId, return_id: returnId, params: { orderId, outcome: 'declined' } },
+            data: { order_id: orderId, return_id: returnId, params: { orderId, outcome: decision } },
             action_url: `/marketplace/orders/${orderId}`,
-            idempotencyKey: `supplier-return-resolved:declined:${returnId}`,
+            idempotencyKey: `supplier-return-resolved:${decision}:${returnId}`,
           });
           if (result && result.success !== true) {
             logger.warn('Failed to notify buyer of supplier return decision', { orderId, returnId, decision, error: result.error || 'send_failed' });
@@ -2158,10 +2406,42 @@ async function receiveSupplierReturn(req, res) {
     const { note } = req.body || {};
     const program = await loadOwnedProgram(programId, userId);
     if (!program) return sendError(res, 404, 'Program not found');
-    const { return: received } = await receiveSupplierReturnInDb({
+    const { return: received, buyerId, orderId } = await receiveSupplierReturnInDb({
       pool, program, returnId, userId, note,
     });
     res.json({ success: true, data: received });
+    // G15-B3 (D-906): the buyer hears the receipt after commit, through
+    // the resolution notice with the received outcome — the receipt opens
+    // the replacement/refund finish, and the buyer must know the goods
+    // arrived. A notify failure is logged (and incidented) and never
+    // fails the receipt.
+    if (buyerId) {
+      try {
+        const result = await sendNotification({
+          userId: buyerId,
+          type: 'supplier_return_resolved',
+          data: { order_id: orderId, return_id: returnId, params: { orderId, outcome: 'received' } },
+          action_url: `/marketplace/orders/${orderId}`,
+          idempotencyKey: `supplier-return-resolved:received:${returnId}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of supplier return receipt', { orderId, returnId, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_return_resolution_notice_failed',
+              severity: 'medium',
+              message: `Supplier return received notice failed for return ${returnId}`,
+              dedupeKey: `supplier-return-resolution-notify:received:${returnId}`,
+              details: { orderId, returnId, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier return resolution notice incident failed', { returnId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of supplier return receipt', { orderId, returnId, error: err.message });
+      }
+    }
   } catch (error) {
     returnServiceError(res, error, 'Error receiving supplier return', 'Failed to receive supplier return');
   }
@@ -2297,6 +2577,36 @@ async function resolveSupplierOrderEscalation(req, res) {
       return updated;
     }, 'affiliate_supplier_order_escalation_resolve');
     res.json({ success: true, data: serializeEscalation(resolved) });
+    // G15-A7 (D-904): the raiser hears the resolution after commit,
+    // through the 6e decide-handler pattern; a notify failure is logged
+    // (and incidented) and never fails the resolution.
+    if (resolved.raised_by) {
+      try {
+        const result = await sendNotification({
+          userId: resolved.raised_by,
+          type: 'supplier_order_escalation_resolved',
+          data: { escalation_id: resolved.id, order_id: resolved.order_id },
+          action_url: '/affiliate',
+          idempotencyKey: `supplier-escalation-resolved:${resolved.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify raiser of escalation resolution', { escalationId: resolved.id, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_escalation_resolution_notice_failed',
+              severity: 'medium',
+              message: `Supplier escalation ${resolved.id} resolution notice failed`,
+              dedupeKey: `supplier-escalation-resolution-notify:${resolved.id}`,
+              details: { escalationId: resolved.id, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Escalation resolution notice incident failed', { escalationId: resolved.id, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify raiser of escalation resolution', { escalationId: resolved.id, error: err.message });
+      }
+    }
   } catch (error) {
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
     if (error?.statusCode === 409) return sendError(res, 409, error.message);
@@ -2363,7 +2673,9 @@ async function listStatementDisputes(req, res) {
       params.push(status);
       query += ` AND d.status = $${params.length}`;
     }
-    query += ' ORDER BY d.created_at DESC';
+    const { limit, offset } = parseOwnerListPage(req.query);
+    query += ` ORDER BY d.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(limit, offset);
     const { rows } = await pool.query(query, params);
     res.json({ success: true, data: rows.map(serializeStatementDispute) });
   } catch (error) {
@@ -2451,11 +2763,81 @@ async function decideStatementDispute(req, res) {
       return updated;
     }, 'affiliate_statement_dispute_decide');
     res.json({ success: true, data: serializeStatementDispute(decided) });
+    // G15-A7 (D-904): the raiser hears the decision after commit,
+    // through the 6e decide-handler pattern; a notify failure is logged
+    // (and incidented) and never fails the decision.
+    if (decided.raised_by) {
+      try {
+        const result = await sendNotification({
+          userId: decided.raised_by,
+          type: 'affiliate_statement_dispute_decided',
+          data: {
+            dispute_id: decided.id,
+            payout_id: decided.payout_id,
+            decision,
+            params: { decision: decision === 'resolved' ? 'resolved' : 'denied' },
+          },
+          action_url: '/affiliate',
+          idempotencyKey: `affiliate-dispute-decided:${decided.id}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify raiser of dispute decision', { disputeId: decided.id, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'affiliate_dispute_decision_notice_failed',
+              severity: 'medium',
+              message: `Statement dispute ${decided.id} decision notice failed`,
+              dedupeKey: `affiliate-dispute-decision-notify:${decided.id}`,
+              details: { disputeId: decided.id, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Dispute decision notice incident failed', { disputeId: decided.id, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify raiser of dispute decision', { disputeId: decided.id, error: err.message });
+      }
+    }
   } catch (error) {
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
     if (error?.statusCode === 409) return sendError(res, 409, error.message);
     logger.error('Error deciding affiliate statement dispute', { error });
     sendError(res, 500, 'Failed to decide statement dispute');
+  }
+}
+
+// G15-A11 (D-912): the owner withdraws their own open statement
+// dispute. Open-only: a decided or already-withdrawn row answers 409,
+// a stranger's row answers 404. The row lands in the terminal
+// 'withdrawn' status, so the admin decide guard can never decide it
+// afterwards. No notice: the raiser is the owner.
+async function withdrawStatementDispute(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const { programId, disputeId } = req.params;
+    const program = await loadOwnedProgram(programId, userId);
+    if (!program) return sendError(res, 404, 'Program not found');
+    const { rows: [withdrawn] } = await pool.query(
+      `UPDATE affiliate_statement_disputes
+          SET status = 'withdrawn', decided_by = $1, decided_at = NOW(), updated_at = NOW()
+        WHERE id = $2 AND affiliate_program_id = $3 AND raised_by = $1 AND status = 'open'
+        RETURNING *`,
+      [userId, disputeId, programId]
+    );
+    if (!withdrawn) {
+      const { rows: [row] } = await pool.query(
+        `SELECT status FROM affiliate_statement_disputes
+          WHERE id = $1 AND affiliate_program_id = $2 AND raised_by = $3`,
+        [disputeId, programId, userId]
+      );
+      if (!row) return sendError(res, 404, 'Statement dispute not found');
+      return sendError(res, 409, `Statement dispute is already ${row.status}`);
+    }
+    res.json({ success: true, data: serializeStatementDispute(withdrawn) });
+  } catch (error) {
+    logger.error('Error withdrawing affiliate statement dispute', { error });
+    sendError(res, 500, 'Failed to withdraw statement dispute');
   }
 }
 
@@ -2517,6 +2899,20 @@ async function getAffiliateCommissions(req, res) {
 
     if (!userId) return sendError(res, 401, 'Unauthorized');
 
+    // G15-A15 (D-916): limit/skip arrive as raw query strings — a
+    // non-numeric limit used to 500 the endpoint, and a huge limit
+    // returned everything. Validate them strictly (400 on garbage)
+    // and clamp the limit to the owner-list max of 200.
+    const parsedLimit = Number(limit);
+    const parsedSkip = Number(skip);
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1) {
+      return sendValidationError(res, { limit: 'Limit must be a whole number between 1 and 200' });
+    }
+    if (!Number.isInteger(parsedSkip) || parsedSkip < 0) {
+      return sendValidationError(res, { skip: 'Skip must be a whole number of 0 or more' });
+    }
+    const cappedLimit = Math.min(parsedLimit, 200);
+
     // Verify program belongs to user
     const program = await pool.query(
       'SELECT * FROM affiliate_programs WHERE id = $1 AND helper_id = $2',
@@ -2536,7 +2932,7 @@ async function getAffiliateCommissions(req, res) {
     }
 
     query += ` ORDER BY ac.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(limit, skip);
+    params.push(cappedLimit, parsedSkip);
 
     const commissions = await pool.query(query, params);
 
@@ -2608,7 +3004,7 @@ async function calculateAndCreatePayout(req, res, next) {
     const idempotencyKey = String(req.body.idempotencyKey || headerKey || '').trim()
       || `affiliate-payout:${programId}:${periodStart}:${periodEnd}`;
 
-    const { payout, replayed } = await withTransaction(pool, async (client) => {
+    const { payout, replayed, fraudScreen } = await withTransaction(pool, async (client) => {
       // Row-level claim: serialize concurrent calculate calls for this program
       // so two requests cannot read the same pending commission set.
       await client.query(
@@ -2629,9 +3025,10 @@ async function calculateAndCreatePayout(req, res, next) {
       // Calculate commissions for the period inside the claim, so a concurrent
       // request cannot observe the same pending rows before they are marked.
       // Money-flows audit item 42: commissions on fully refunded orders
-      // must not be claimed. The SUM and the UPDATE below share the row
-      // set predicate exactly, so a refunded order is neither totalled nor
-      // flipped to confirmed.
+      // must not be claimed. The selection below carries the refund
+      // exclusion and the uncomputable guard, and the claim update touches
+      // only the ids the selection chose, so the row set cannot drift
+      // between selection and claim the way a duplicated predicate could.
       // Decision Q2 (pro-rate): a partially refunded order contributes the
       // commission on the kept share only. Kept base = the row's product
       // sale amount minus the order's succeeded refunded amount (from
@@ -2652,28 +3049,67 @@ async function calculateAndCreatePayout(req, res, next) {
       // refund subtracted from each row's base. That never overpays but
       // can underpay a multi-row partial refund; ops can adjust such a
       // payout, and the single-row case (the common one) is exact.
-      const commissions = await client.query(
-        `SELECT SUM(
-           CASE
-             WHEN EXISTS (
-               SELECT 1 FROM marketplace_transaction_refunds r
-               WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
-             ) THEN (
+      // G15-B1 (D-901): the kept commission is recomputed from the
+      // line's CURRENT fulfillment, not the sale stored at creation:
+      // kept sale = the half-up fulfilled share of the line total,
+      // minus succeeded refunds, floored at 0, times the rate with
+      // the same half-up math the batch uses. A line fulfilled
+      // further after creation pays the fuller share at claim; a line
+      // still unfulfilled contributes 0. Rows whose line is gone fall
+      // back to the old branches (refund pro-rate on the stored sale,
+      // else stored cents). A row whose rate is NULL or negative
+      // cannot be recomputed and is left unclaimed by the guard
+      // below, never guessed.
+      // G15-A3 + G15-A4 (D-902): the claim selects each candidate row's
+      // kept commission (the same CASE as the old SUM, per row) and claims
+      // only rows with kept > 0 in JS. A zero-kept row (zero fulfillment,
+      // fully refunded) stays pending for a later claim instead of being
+      // flipped to confirmed on a zero payout, and an empty or all-zero
+      // set throws no_commissions before any payout row is written. The
+      // SUM was node-pg numeric-as-string, so the old `=== 0` guard never
+      // fired ("0" is truthy) and processPayout 422d the payout into a
+      // pending-forever stranding; coercing to Number in JS closes it.
+      const candidates = await client.query(
+        `SELECT affiliate_commissions.id,
+           affiliate_commissions.order_id,
+           (CASE
+             WHEN oi.order_id IS NULL THEN (
+               CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM marketplace_transaction_refunds r
+                   WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
+                 ) THEN (
+                   GREATEST(
+                     affiliate_commissions.product_sale_amount_cents - (
+                       SELECT COALESCE(SUM(r2.amount_cents), 0)::bigint
+                       FROM marketplace_transaction_refunds r2
+                       WHERE r2.order_id = affiliate_commissions.order_id AND r2.status = 'succeeded'
+                     ), 0
+                   ) * (affiliate_commissions.commission_rate * 100)::bigint + 5000
+                 ) / 10000
+                 ELSE affiliate_commissions.commission_cents
+               END
+             )
+             ELSE (
                GREATEST(
-                 affiliate_commissions.product_sale_amount_cents - (
-                   SELECT COALESCE(SUM(r2.amount_cents), 0)::bigint
+                 (oi.total_price_cents::bigint * oi.fulfilled_quantity::bigint * 2 + oi.quantity::bigint)
+                   / (oi.quantity::bigint * 2)
+                 - COALESCE((
+                   SELECT SUM(r2.amount_cents)::bigint
                    FROM marketplace_transaction_refunds r2
                    WHERE r2.order_id = affiliate_commissions.order_id AND r2.status = 'succeeded'
-                 ), 0
+                 ), 0),
+                 0
                ) * (affiliate_commissions.commission_rate * 100)::bigint + 5000
              ) / 10000
-             ELSE affiliate_commissions.commission_cents
-           END
-         ) as total_cents, COUNT(*) as count
+           END) as kept_cents
          FROM affiliate_commissions
-         WHERE affiliate_program_id = $1
-         AND status IN ($2, 'confirmed') AND payout_id IS NULL
-         AND created_at >= $3 AND created_at < $4
+         LEFT JOIN marketplace_order_items oi
+           ON oi.order_id = affiliate_commissions.order_id
+          AND oi.product_id = affiliate_commissions.product_id
+         WHERE affiliate_commissions.affiliate_program_id = $1
+         AND affiliate_commissions.status IN ($2, 'confirmed') AND affiliate_commissions.payout_id IS NULL
+         AND affiliate_commissions.created_at >= $3 AND affiliate_commissions.created_at < $4
          AND NOT EXISTS (
            SELECT 1 FROM marketplace_orders mo
            WHERE mo.id = affiliate_commissions.order_id AND mo.status = 'refunded'
@@ -2687,14 +3123,61 @@ async function calculateAndCreatePayout(req, res, next) {
              OR affiliate_commissions.product_sale_amount_cents IS NULL
              OR affiliate_commissions.commission_rate < 0
              OR affiliate_commissions.product_sale_amount_cents < 0)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM marketplace_order_items oi2
+           WHERE oi2.order_id = affiliate_commissions.order_id
+             AND oi2.product_id = affiliate_commissions.product_id
+             AND (affiliate_commissions.commission_rate IS NULL
+               OR affiliate_commissions.commission_rate < 0)
          )`,
         [programId, 'pending', new Date(periodStart), new Date(periodEnd)]
       );
 
-      const totalCommissionCents = commissions.rows[0]?.total_cents || 0;
-      const commissionCount = commissions.rows[0]?.count || 0;
+      // Kept can arrive as a numeric string (node-pg) or NULL when a row's
+      // kept share cannot be computed; either way it is not claimable.
+      // Number(null) is 0, so uncomputable rows fall out here too.
+      const claimable = (candidates.rows || [])
+        .map((row) => ({ id: row.id, orderId: row.order_id, keptCents: Number(row.kept_cents) }))
+        .filter((row) => Number.isSafeInteger(row.keptCents) && row.keptCents > 0);
 
-      if (totalCommissionCents === 0) {
+      // G15-A8 (D-907): the fraud screen gates the claim. Each claimable
+      // row is screened with the transaction client (the detection reads
+      // the order, the buyer's and affiliate's last-login IPs, and the
+      // order's commissions; a fraud case opens on any flag, deduped by
+      // sourceRef). A critical flag marks the row 'disputed' in this
+      // transaction and excludes it from the payout — the row stays
+      // visible for investigation instead of vanishing. A screen that
+      // errors (null analysis) holds the row: unscreened money never
+      // moves, and a later claim retries it. Non-critical flags claim
+      // normally with the case already opened for review.
+      const fraudScreen = { blocked: [], held: [] };
+      const screenedClaimable = [];
+      for (const row of claimable) {
+        let analysis = null;
+        try {
+          analysis = await detectAffiliateeFraud(row.orderId, userId, client);
+        } catch (err) {
+          logger.warn('Affiliate fraud screen failed; holding commission', { commissionId: row.id, error: err.message });
+        }
+        if (!analysis) {
+          fraudScreen.held.push(row.id);
+          continue;
+        }
+        if (analysis.should_block) {
+          await client.query(
+            `UPDATE affiliate_commissions SET status = 'disputed'
+              WHERE id = $1::bigint AND status IN ('pending', 'confirmed') AND payout_id IS NULL`,
+            [row.id]
+          );
+          fraudScreen.blocked.push(row.id);
+          continue;
+        }
+        screenedClaimable.push(row);
+      }
+      const totalCommissionCents = screenedClaimable.reduce((sum, row) => sum + row.keptCents, 0);
+
+      if (!screenedClaimable.length || totalCommissionCents === 0) {
         throw new AppError('No commissions to payout for this period', 400, 'no_commissions');
       }
 
@@ -2704,7 +3187,7 @@ async function calculateAndCreatePayout(req, res, next) {
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
          RETURNING *`,
-        [programId, periodStart, periodEnd, totalCommissionCents, commissionCount, 'pending', idempotencyKey]
+        [programId, periodStart, periodEnd, totalCommissionCents, screenedClaimable.length, 'pending', idempotencyKey]
       );
 
       let row = payoutResult.rows[0];
@@ -2719,32 +3202,27 @@ async function calculateAndCreatePayout(req, res, next) {
 
       const payoutId = row.id;
 
-      // Update commissions to reference payout. Same row set predicate as
-      // the SUM above (money-flows audit item 42 plus the Q2 pro-rate
-      // guard): a refunded order's commission is never claimed by a
-      // period payout, and a row whose kept commission cannot be computed
-      // exactly stays pending for manual handling.
-      await client.query(
-        `UPDATE affiliate_commissions
-         SET payout_id = $1, status = $2
-         WHERE affiliate_program_id = $3 AND status IN ($4, 'confirmed') AND payout_id IS NULL
-         AND created_at >= $5 AND created_at < $6
-         AND NOT EXISTS (
-           SELECT 1 FROM marketplace_orders mo
-           WHERE mo.id = affiliate_commissions.order_id AND mo.status = 'refunded'
-         )
-         AND NOT (
-           EXISTS (
-             SELECT 1 FROM marketplace_transaction_refunds r
-             WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
-           )
-           AND (affiliate_commissions.commission_rate IS NULL
-             OR affiliate_commissions.product_sale_amount_cents IS NULL
-             OR affiliate_commissions.commission_rate < 0
-             OR affiliate_commissions.product_sale_amount_cents < 0)
-         )`,
-        [payoutId, 'confirmed', programId, 'pending', new Date(periodStart), new Date(periodEnd)]
+      // Update commissions to reference payout, stamping each row's counted
+      // kept share (G15-A3, D-902) so a later refund void subtracts exactly
+      // what the payout counted. The update touches only the ids the
+      // selection above chose, so the row set cannot drift from it the way
+      // a duplicated predicate could (money-flows audit item 42); the
+      // status/payout guard plus the row-count check fail the transaction
+      // closed if a concurrent void or claim moved one of the rows first.
+      const valuePlaceholders = screenedClaimable
+        .map((_, i) => `($${2 + i * 2}::bigint, $${3 + i * 2}::bigint)`)
+        .join(', ');
+      const valueParams = screenedClaimable.flatMap((row) => [row.id, row.keptCents]);
+      const claimed = await client.query(
+        `UPDATE affiliate_commissions ac
+         SET payout_id = $1, status = 'confirmed', claimed_kept_cents = v.kept_cents
+         FROM (VALUES ${valuePlaceholders}) AS v(id, kept_cents)
+         WHERE ac.id = v.id AND ac.status IN ('pending', 'confirmed') AND ac.payout_id IS NULL`,
+        [payoutId, ...valueParams]
       );
+      if (claimed.rowCount !== screenedClaimable.length) {
+        throw new AppError('Payout claim raced with a concurrent change', 409, 'affiliate_payout_state_changed');
+      }
 
       // Update program totals
       await client.query(
@@ -2755,7 +3233,7 @@ async function calculateAndCreatePayout(req, res, next) {
         [totalCommissionCents, programId]
       );
 
-      return { payout: row, replayed: false };
+      return { payout: row, replayed: false, fraudScreen };
     });
 
     logger.info('Payout calculated', { payoutId: payout.id, total: payout.total_commission_cents, replayed });
@@ -2763,7 +3241,13 @@ async function calculateAndCreatePayout(req, res, next) {
     res.json({
       success: true,
       data: payout,
-      replayed: Boolean(replayed)
+      replayed: Boolean(replayed),
+      // G15-A8 (D-907): the claim reports what the fraud screen held
+      // back, so the affiliate sees why a row is missing from the payout
+      // instead of silently losing it.
+      ...(fraudScreen && (fraudScreen.blocked.length || fraudScreen.held.length)
+        ? { fraudScreen }
+        : {}),
     });
   } catch (error) {
     next(error);
@@ -3185,16 +3669,29 @@ async function getAffiliateStats(req, res) {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
 
+    // G15-A16 (D-903): program totals must be aggregated over
+    // affiliate_programs alone. The old query SUMmed them over a LEFT JOIN
+    // affiliate_commissions, so each program's lifetime/paid/pending
+    // totals were multiplied by its commission count (only the COUNTs used
+    // DISTINCT). Conversions are counted in a separate scalar subquery.
     const stats = await pool.query(
       `SELECT
-        COUNT(DISTINCT ap.id) as total_programs,
-        SUM(ap.total_commission_cents) as lifetime_commission_cents,
-        SUM(ap.total_paid_cents) as total_paid_cents,
-        SUM(ap.pending_cents) as pending_cents,
-        COUNT(DISTINCT ac.order_id) as total_conversions
-       FROM affiliate_programs ap
-       LEFT JOIN affiliate_commissions ac ON ap.id = ac.affiliate_program_id
-       WHERE ap.helper_id = $1`,
+        p.total_programs,
+        p.lifetime_commission_cents,
+        p.total_paid_cents,
+        p.pending_cents,
+        (SELECT COUNT(DISTINCT ac.order_id)
+           FROM affiliate_commissions ac
+           JOIN affiliate_programs ap2 ON ap2.id = ac.affiliate_program_id
+          WHERE ap2.helper_id = $1) as total_conversions
+       FROM (
+         SELECT COUNT(*) as total_programs,
+                COALESCE(SUM(total_commission_cents), 0) as lifetime_commission_cents,
+                COALESCE(SUM(total_paid_cents), 0) as total_paid_cents,
+                COALESCE(SUM(pending_cents), 0) as pending_cents
+           FROM affiliate_programs
+          WHERE helper_id = $1
+       ) p`,
       [userId]
     );
 
@@ -3215,6 +3712,9 @@ module.exports = {
   getEligibility,
   acceptTerms,
   setAffiliateId,
+  listRateConfigs,
+  setRateConfig,
+  setProgramRate,
   rejectClosedProgramWrites,
   getOffboardingChecklist,
   closeAffiliateProgram,
@@ -3232,6 +3732,7 @@ module.exports = {
   listCorrectionRequests,
   listAdminCorrectionRequests,
   decideCorrectionRequest,
+  withdrawCorrectionRequest,
   getReferralPerformance,
   listStatements,
   getStatementDetail,
@@ -3240,6 +3741,7 @@ module.exports = {
   listStatementDisputes,
   listAdminStatementDisputes,
   decideStatementDispute,
+  withdrawStatementDispute,
   exportApprovedEarnings,
   listSupplierOrders,
   getSupplierOrderDetail,

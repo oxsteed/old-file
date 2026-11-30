@@ -25637,7 +25637,14 @@
       "linkLabelTaken": "A link with this label already exists for this program.",
       "reverseAttribution": "Could not reverse the attribution.",
       "requestCorrection": "Could not send the correction request.",
-      "correctionOpen": "A correction request is already open for this attribution."
+      "correctionOpen": "A correction request is already open for this attribution.",
+      "loadOverview": "Failed to load your overview. Your totals may be out of date.",
+      "loadLinks": "Failed to load your referral links.",
+      "loadAttribution": "Failed to load referral performance.",
+      "loadStatements": "Failed to load your statements.",
+      "loadStatementDetail": "Failed to load this statement.",
+      "loadSupplierOrders": "Failed to load supplier orders.",
+      "loadSupplierOrderDetail": "Failed to load this order."
     },
     "toasts": {
       "programCreated": "Affiliate program created",
@@ -25724,6 +25731,8 @@
       "archiveButton": "Archive",
       "restoreButton": "Restore",
       "archivedTitle": "Archived links ({count})",
+      "retiredTitle": "Retired links ({count})",
+      "retiredBadge": "Retired",
       "legacyLinkLabel": "Marketplace link",
       "previewAttributesYes": "This link attributes referrals to you.",
       "previewAttributesNo": "This link does not attribute referrals right now.",
@@ -26198,9 +26207,11 @@
       "title": "Payout history",
       "emptyState": "No payouts yet. Earn commissions and request your first payout.",
       "requestTitle": "Request payout",
-      "description": "This will calculate all pending commissions for the current month for your selected program and queue them for payout.",
+      "description": "This will calculate the pending commissions for the selected period for your selected program and queue them for payout.",
       "selectedProgram": "Selected program",
       "pendingLabel": "Pending",
+      "periodMonth": "Period month",
+      "claimAll": "Claim all unclaimed commissions",
       "note": "Payouts are processed via Stripe. Ensure your payout method is configured in Settings.",
       "calculating": "Calculating…",
       "table": {
@@ -26218,14 +26229,21 @@
         "amazonAffiliate": "Amazon Affiliate",
         "oxsteedReferral": "OxSteed Referral",
         "marketplaceProducts": "Marketplace Products",
-        "custom": "Custom"
+        "custom": "Custom",
+        "homeDepot": "Home Depot"
       },
       "affiliateIdLabel": "Affiliate ID (optional)",
       "affiliateIdPlaceholder": "e.g. your Amazon Associates tag",
       "commissionRateLabel": "Commission rate (%)",
       "commissionRatePlaceholder": "e.g. 5.0",
+"configuredRate": "Commission rate: {rate}% (set by OxSteed)",
+"rateNotConfigured": "No commission rate is set for this program type yet. Ask an admin to set one before enrolling.",
       "creating": "Creating…",
       "submit": "Create program"
+    },
+    "earningsUnavailable": {
+      "title": "This program cannot earn commissions",
+      "body": "This program type is no longer paid through the commission batch. Your statements stay available, but no new commissions will be created for it."
     },
     "enrollment": {
       "termsTitle": "Program terms",
@@ -37960,6 +37978,7 @@
     "currencyQuotes": "Currency quotes",
     "payments": "Payments",
     "affiliatePayouts": "Affiliate Payouts",
+    "affiliateQueues": "Affiliate Queues",
     "paymentDisputes": "Payment Disputes",
     "chargebacks": "Chargebacks",
     "adminSubscriptions": "Subscriptions",
@@ -44295,6 +44314,48 @@
       "completed": "Completed",
       "failed": "Failed",
       "reversed": "Reversed"
+    }
+  },
+  "affiliateQueues": {
+    "title": "Affiliate queues",
+    "subtitle": "Correction requests, statement disputes, and supplier escalations in one place. Decisions notify the requester.",
+    "empty": "Nothing here.",
+    "loadFailed": "Could not load the queue.",
+    "actionFailed": "The action failed.",
+    "decidedNotice": "Decision recorded and the requester notified.",
+    "resolvedNotice": "Resolved and the raiser notified.",
+    "notePlaceholder": "Decision note (optional, max 500 characters)",
+    "approve": "Approve",
+    "decline": "Decline",
+    "resolve": "Resolve",
+    "confirmTitle": "Confirm decision",
+    "confirmBody": "Record this decision?",
+    "tab": {
+      "corrections": "Corrections",
+      "disputes": "Disputes",
+      "escalations": "Escalations"
+    },
+    "filter": {
+      "all": "All"
+    },
+    "status": {
+      "pending": "Pending",
+      "open": "Open",
+      "approved": "Approved",
+      "declined": "Declined",
+      "resolved": "Resolved"
+    },
+    "field": {
+      "referred": "Referred",
+      "action": "Action",
+      "reason": "Reason",
+      "payout": "Payout",
+      "order": "Order",
+      "raisedBy": "Raised by"
+    },
+    "action": {
+      "reverse": "Reverse",
+      "reassign": "Reassign"
     }
   },
   "adminMoneyDisputes": {

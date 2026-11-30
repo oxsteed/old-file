@@ -25648,7 +25648,14 @@
       "linkLabelTaken": "يوجد رابط بهذه التسمية بالفعل لهذا البرنامج.",
       "reverseAttribution": "تعذّر إلغاء الإسناد.",
       "requestCorrection": "تعذّر إرسال طلب التصحيح.",
-      "correctionOpen": "يوجد طلب تصحيح مفتوح بالفعل لهذا الإسناد."
+      "correctionOpen": "يوجد طلب تصحيح مفتوح بالفعل لهذا الإسناد.",
+      "loadOverview": "فشل تحميل النظرة العامة. قد تكون إجمالياتك غير محدثة.",
+      "loadLinks": "فشل تحميل روابط الإحالة الخاصة بك.",
+      "loadAttribution": "فشل تحميل أداء الإحالات.",
+      "loadStatements": "فشل تحميل كشوفاتك.",
+      "loadStatementDetail": "فشل تحميل هذا الكشف.",
+      "loadSupplierOrders": "فشل تحميل طلبات المورّدين.",
+      "loadSupplierOrderDetail": "فشل تحميل هذا الطلب."
     },
     "toasts": {
       "programCreated": "تم إنشاء برنامج التسويق بالعمولة",
@@ -25735,6 +25742,8 @@
       "archiveButton": "أرشفة",
       "restoreButton": "استعادة",
       "archivedTitle": "الروابط المؤرشفة ({count})",
+      "retiredTitle": "الروابط المتقاعدة ({count})",
+      "retiredBadge": "متقاعد",
       "legacyLinkLabel": "رابط السوق",
       "previewAttributesYes": "هذا الرابط ينسب الإحالات إليك.",
       "previewAttributesNo": "هذا الرابط لا ينسب الإحالات حاليًا.",
@@ -26209,9 +26218,11 @@
       "title": "سجل المدفوعات",
       "emptyState": "لا توجد مدفوعات بعد. اكسب عمولات واطلب أول دفعة لك.",
       "requestTitle": "طلب السحب",
-      "description": "سيتم حساب جميع العمولات المعلقة لهذا الشهر للبرنامج المختار ووضعها في قائمة الانتظار للدفع.",
+      "description": "سيتم حساب العمولات المعلقة للفترة المحددة للبرنامج المحدد ووضعها في قائمة الانتظار للدفع.",
       "selectedProgram": "البرنامج المختار",
       "pendingLabel": "معلق",
+      "periodMonth": "شهر الفترة",
+      "claimAll": "المطالبة بجميع العمولات غير المطالب بها",
       "note": "تُعالج المدفوعات عبر Stripe. تأكد من إعداد طريقة الدفع الخاصة بك في الإعدادات.",
       "calculating": "جارٍ الحساب…",
       "table": {
@@ -26229,14 +26240,21 @@
         "amazonAffiliate": "برنامج أمازون",
         "oxsteedReferral": "إحالة OxSteed",
         "marketplaceProducts": "منتجات السوق",
-        "custom": "مخصص"
+        "custom": "مخصص",
+        "homeDepot": "هوم ديبوت"
       },
       "affiliateIdLabel": "معرّف التسويق بالعمولة (اختياري)",
       "affiliateIdPlaceholder": "مثال: علامتك في Amazon Associates",
       "commissionRateLabel": "معدل العمولة (%)",
       "commissionRatePlaceholder": "مثال: 5.0",
+"configuredRate": "معدل العمولة: {rate}٪ (حددته OxSteed)",
+"rateNotConfigured": "لم يتم تحديد معدل عمولة لهذا النوع من البرامج بعد. اطلب من مسؤول تحديد واحد قبل التسجيل.",
       "creating": "جارٍ الإنشاء…",
       "submit": "إنشاء البرنامج"
+    },
+    "earningsUnavailable": {
+      "title": "لا يمكن لهذا البرنامج كسب عمولات",
+      "body": "لم يعد هذا النوع من البرامج يُدفع عبر دفعة العمولات. تظل كشوفات حسابك متاحة، ولكن لن يتم إنشاء عمولات جديدة له."
     },
     "enrollment": {
       "termsTitle": "شروط البرنامج",
@@ -38071,6 +38089,7 @@
     "currencyQuotes": "عروض أسعار العملات",
     "payments": "المدفوعات",
     "affiliatePayouts": "مدفوعات الشركاء",
+    "affiliateQueues": "قوائم الشركاء",
     "paymentDisputes": "نزاعات الدفع",
     "chargebacks": "رد المبالغ",
     "adminSubscriptions": "الاشتراكات",
@@ -44409,6 +44428,48 @@
       "completed": "مكتملة",
       "failed": "فاشلة",
       "reversed": "معكوسة"
+    }
+  },
+  "affiliateQueues": {
+    "title": "قوائم الشركاء",
+    "subtitle": "طلبات التصحيح ونزاعات كشوفات الحساب وتصعيدات المورّدين في مكان واحد. القرارات تُخطر مقدم الطلب.",
+    "empty": "لا شيء هنا.",
+    "loadFailed": "تعذّر تحميل القائمة.",
+    "actionFailed": "فشل الإجراء.",
+    "decidedNotice": "تم تسجيل القرار وإخطار مقدم الطلب.",
+    "resolvedNotice": "تمت التسوية وإخطار مقدم التصعيد.",
+    "notePlaceholder": "ملاحظة القرار (اختيارية، 500 حرف كحد أقصى)",
+    "approve": "موافقة",
+    "decline": "رفض",
+    "resolve": "تسوية",
+    "confirmTitle": "تأكيد القرار",
+    "confirmBody": "تسجيل هذا القرار؟",
+    "tab": {
+      "corrections": "التصحيحات",
+      "disputes": "النزاعات",
+      "escalations": "التصعيدات"
+    },
+    "filter": {
+      "all": "الكل"
+    },
+    "status": {
+      "pending": "معلق",
+      "open": "مفتوح",
+      "approved": "تمت الموافقة",
+      "declined": "مرفوض",
+      "resolved": "تمت التسوية"
+    },
+    "field": {
+      "referred": "المُحال",
+      "action": "الإجراء",
+      "reason": "السبب",
+      "payout": "الدفعة",
+      "order": "الطلب",
+      "raisedBy": "مقدم من"
+    },
+    "action": {
+      "reverse": "عكس",
+      "reassign": "إعادة تعيين"
     }
   },
   "adminMoneyDisputes": {

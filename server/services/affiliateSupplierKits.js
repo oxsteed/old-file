@@ -254,8 +254,12 @@ function serializeKit(row, lines, fallbackProgram) {
 async function loadFallbackProgram(fallbackProgramId, programId) {
   if (fallbackProgramId == null) return null;
   const { rows } = await pool.query(
+    // G15-B8 (D-922): a fallback program is re-checked live at preview
+    // time — a closed fallback stops resolving, so a dead program is
+    // never presented as the fallback.
     `SELECT id, program_type, status FROM affiliate_programs
-      WHERE id = $1 AND helper_id = (SELECT helper_id FROM affiliate_programs WHERE id = $2)`,
+      WHERE id = $1 AND status = 'active'
+        AND helper_id = (SELECT helper_id FROM affiliate_programs WHERE id = $2)`,
     [fallbackProgramId, programId]
   );
   return rows[0] || null;
@@ -694,7 +698,11 @@ async function getKitPreview(kitId) {
             reason: line.substitution.reason,
             quantity: line.substitution.quantity,
             unitPriceCents: line.substitution.unitPriceCents,
-            available: line.substitution.available,
+            // G15-B8 (D-922): the preview shows the substitute's
+            // effective availability (pause and stock included), not
+            // the live flag alone — the estimate prices the effective
+            // line, so the preview must agree with it.
+            available: line.substitution.effectiveAvailable,
           }
         : null,
     })),
@@ -706,6 +714,11 @@ async function getKitInventory(kitId, programId) {
   if (!row) return null;
   const lines = await resolveKitItems(kitId);
   const availability = kitAvailability(lines);
+  // G15-B5 (D-919): the kit pause gates every line at once (as in
+  // resolveKitItems and the preview), so a paused kit's lines read
+  // paused here too instead of available. A missing product still
+  // reads missing: the pause does not hide that the product is gone.
+  const kitPaused = Boolean(row.is_paused);
   const inventoryLines = lines.map((line) => {
     // Slice 7a (D-874, D-876): two new states join the 784 set. A
     // paused line whose recorded substitute stands in still reads as
@@ -717,15 +730,17 @@ async function getKitInventory(kitId, programId) {
       && !(line.stockQuantity != null && line.stockQuantity <= 0);
     const stockState = !line.name
       ? 'missing'
-      : originalOk
-        ? 'available'
-        : subStandsIn
-          ? 'substituted'
-          : line.paused
-            ? 'paused'
-            : line.available && line.stockQuantity != null && line.stockQuantity <= 0
-              ? 'out_of_stock'
-              : 'unavailable';
+      : kitPaused
+        ? 'paused'
+        : originalOk
+          ? 'available'
+          : subStandsIn
+            ? 'substituted'
+            : line.paused
+              ? 'paused'
+              : line.available && line.stockQuantity != null && line.stockQuantity <= 0
+                ? 'out_of_stock'
+                : 'unavailable';
     return {
       itemId: line.id,
       productId: line.productId,

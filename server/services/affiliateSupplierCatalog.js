@@ -348,6 +348,11 @@ async function setStock(programId, productId, { stockQuantity, actorId }) {
   if (current && (current.stock_quantity ?? null) === next) {
     return { profile: await getItemProfile(programId, productId), alreadySet: true };
   }
+  // G15-B7 (D-921): with no row, clearing an already-unset value is a
+  // no-op — no upsert, no audit event for a change that did not happen.
+  if (!current && next === null) {
+    return { profile: await getItemProfile(programId, productId), alreadySet: true };
+  }
   await withTransaction(pool, async (client) => {
     await upsertProgramItem(client, {
       programId,
@@ -387,6 +392,11 @@ async function setLeadTime(programId, productId, { leadTimeDays, actorId }) {
   }
   const current = await loadProgramItemRow(programId, productId);
   if (current && (current.lead_time_days ?? null) === next) {
+    return { profile: await getItemProfile(programId, productId), alreadySet: true };
+  }
+  // G15-B7 (D-921): with no row, clearing an already-unset value is a
+  // no-op — no upsert, no audit event for a change that did not happen.
+  if (!current && next === null) {
     return { profile: await getItemProfile(programId, productId), alreadySet: true };
   }
   await withTransaction(pool, async (client) => {
@@ -429,6 +439,11 @@ async function setItemPaused(programId, productId, { paused, reason, actorId }) 
   }
   const current = await loadProgramItemRow(programId, productId);
   if (current && Boolean(current.is_paused) === wantPaused) {
+    return { profile: await getItemProfile(programId, productId), alreadySet: true };
+  }
+  // G15-B7 (D-921): with no row, resuming an unpaused item is a no-op
+  // — no upsert, no audit event for a change that did not happen.
+  if (!current && !wantPaused) {
     return { profile: await getItemProfile(programId, productId), alreadySet: true };
   }
   await withTransaction(pool, async (client) => {
