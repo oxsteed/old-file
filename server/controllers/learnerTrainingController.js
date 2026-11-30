@@ -330,6 +330,105 @@ async function listCompletionReceipts(req, res, next) {
   }
 }
 
+// ── 810: Learning reminder settings ────────────────────────────────────
+// D-892: learning reminder settings are one stored row per user
+// (enabled, cadence daily/weekly, continue nudges, milestone reminders),
+// default ON. No notice type is registered and no delivery worker is
+// built here: no sender exists yet, and a type with no sender is dead
+// config. When a worker is built it reads this row, and the existing
+// per-type opt-out mechanism (notification_type_opt_outs) still gates
+// the actual send per type+channel. Delivery is a sibling gap.
+
+const REMINDER_DEFAULTS = {
+  enabled: true,
+  cadence: 'daily',
+  continueNudges: true,
+  milestoneReminders: true,
+};
+
+function serializeReminderSettings(row) {
+  if (!row) return { ...REMINDER_DEFAULTS, stored: false, updatedAt: null };
+  return {
+    enabled: row.enabled === true,
+    cadence: row.cadence,
+    continueNudges: row.continue_nudges === true,
+    milestoneReminders: row.milestone_reminders === true,
+    stored: true,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function getReminderSettings(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT * FROM learner_reminder_settings WHERE user_id = $1`,
+      [req.user.id],
+    );
+    return res.json({ settings: serializeReminderSettings(rows[0] || null) });
+  } catch (err) {
+    logger.error('Error loading reminder settings', { error: err });
+    return next(new AppError('Failed to load reminder settings', 500, 'reminder_settings_failed'));
+  }
+}
+
+async function putReminderSettings(req, res, next) {
+  const body = req.body || {};
+  const updates = {};
+  if (body.enabled !== undefined) {
+    if (typeof body.enabled !== 'boolean') return validationFailed(res, 'enabled must be a boolean');
+    updates.enabled = body.enabled;
+  }
+  if (body.cadence !== undefined) {
+    if (body.cadence !== 'daily' && body.cadence !== 'weekly') {
+      return validationFailed(res, "cadence must be 'daily' or 'weekly'");
+    }
+    updates.cadence = body.cadence;
+  }
+  if (body.continue_nudges !== undefined) {
+    if (typeof body.continue_nudges !== 'boolean') return validationFailed(res, 'continue_nudges must be a boolean');
+    updates.continue_nudges = body.continue_nudges;
+  }
+  if (body.milestone_reminders !== undefined) {
+    if (typeof body.milestone_reminders !== 'boolean') return validationFailed(res, 'milestone_reminders must be a boolean');
+    updates.milestone_reminders = body.milestone_reminders;
+  }
+  if (!Object.keys(updates).length) {
+    return validationFailed(res, 'No settings to update');
+  }
+  try {
+    // Merge with the stored row (or the defaults) in JS: a partial PUT
+    // must never reset an omitted field to its default.
+    const { rows: existing } = await pool.query(
+      `SELECT * FROM learner_reminder_settings WHERE user_id = $1`,
+      [req.user.id],
+    );
+    const current = existing[0] || null;
+    const merged = {
+      enabled: updates.enabled ?? (current ? current.enabled : true),
+      cadence: updates.cadence ?? (current ? current.cadence : 'daily'),
+      continue_nudges: updates.continue_nudges ?? (current ? current.continue_nudges : true),
+      milestone_reminders: updates.milestone_reminders ?? (current ? current.milestone_reminders : true),
+    };
+    const { rows } = await pool.query(
+      `INSERT INTO learner_reminder_settings
+         (user_id, enabled, cadence, continue_nudges, milestone_reminders)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_id) DO UPDATE SET
+         enabled = EXCLUDED.enabled,
+         cadence = EXCLUDED.cadence,
+         continue_nudges = EXCLUDED.continue_nudges,
+         milestone_reminders = EXCLUDED.milestone_reminders,
+         updated_at = NOW()
+       RETURNING *`,
+      [req.user.id, merged.enabled, merged.cadence, merged.continue_nudges, merged.milestone_reminders],
+    );
+    return res.json({ settings: serializeReminderSettings(rows[0]) });
+  } catch (err) {
+    logger.error('Error saving reminder settings', { error: err });
+    return next(new AppError('Failed to save reminder settings', 500, 'reminder_settings_failed'));
+  }
+}
+
 module.exports = {
   createPracticeSubmission,
   listPracticeSubmissions,
@@ -340,4 +439,6 @@ module.exports = {
   submitPracticeRevision,
   getCompletionReceipt,
   listCompletionReceipts,
+  getReminderSettings,
+  putReminderSettings,
 };

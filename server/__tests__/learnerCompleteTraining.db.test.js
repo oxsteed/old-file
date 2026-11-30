@@ -360,4 +360,59 @@ dbDescribe('complete training against the real database', () => {
     const restored = await auth(request(app).get(`/api/learn/learner/receipts/${FAUCET}`), owner);
     expect(restored.body.receipt.xpAwarded).toBe(10);
   });
+
+  // ── 810: Learning reminder settings ─────────────────────────────────
+  test('810: reminder settings default ON, partial updates never reset omitted fields, scope is owner-only', async () => {
+    // No row yet: the defaults are returned and marked unstored.
+    const fresh = await auth(request(app).get('/api/learn/learner/reminders'), owner);
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.settings).toEqual({
+      enabled: true,
+      cadence: 'daily',
+      continueNudges: true,
+      milestoneReminders: true,
+      stored: false,
+      updatedAt: null,
+    });
+
+    // A partial update stores only what it sets; the rest stays default.
+    const weekly = await auth(request(app).put('/api/learn/learner/reminders'), owner)
+      .send({ cadence: 'weekly' });
+    expect(weekly.status).toBe(200);
+    expect(weekly.body.settings.cadence).toBe('weekly');
+    expect(weekly.body.settings.enabled).toBe(true);
+    expect(weekly.body.settings.stored).toBe(true);
+
+    // Turning reminders off, then changing only the cadence, keeps them off.
+    const off = await auth(request(app).put('/api/learn/learner/reminders'), owner)
+      .send({ enabled: false, continue_nudges: false });
+    expect(off.status).toBe(200);
+    expect(off.body.settings.enabled).toBe(false);
+    expect(off.body.settings.continueNudges).toBe(false);
+    expect(off.body.settings.milestoneReminders).toBe(true);
+    const again = await auth(request(app).put('/api/learn/learner/reminders'), owner)
+      .send({ cadence: 'daily' });
+    expect(again.status).toBe(200);
+    expect(again.body.settings.enabled).toBe(false);
+    expect(again.body.settings.cadence).toBe('daily');
+    expect(again.body.settings.continueNudges).toBe(false);
+
+    // Validation: bad cadence, non-boolean, empty body.
+    const badCadence = await auth(request(app).put('/api/learn/learner/reminders'), owner)
+      .send({ cadence: 'hourly' });
+    expect(badCadence.status).toBe(400);
+    const badBool = await auth(request(app).put('/api/learn/learner/reminders'), owner)
+      .send({ enabled: 'yes' });
+    expect(badBool.status).toBe(400);
+    const empty = await auth(request(app).put('/api/learn/learner/reminders'), owner)
+      .send({});
+    expect(empty.status).toBe(400);
+
+    // A stranger's settings are their own defaults, never the owner's.
+    const strangerSettings = await auth(request(app).get('/api/learn/learner/reminders'), stranger);
+    expect(strangerSettings.body.settings.stored).toBe(false);
+    expect(strangerSettings.body.settings.enabled).toBe(true);
+    const unauth = await request(app).get('/api/learn/learner/reminders');
+    expect(unauth.status).toBe(401);
+  });
 });
