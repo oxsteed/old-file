@@ -2690,7 +2690,7 @@ function BusinessHubInner() {
               </div>
               <div className="bh-field">
                 <label>{t('businessHub.fieldMemberType')}</label>
-                <select name="invite_member_type" value={form.invite_member_type || 'staff'} onChange={fc} data-track="ui.83b215c0c9.119">
+                <select name="invite_member_type" value={form.invite_member_type || 'staff'} onChange={fc}>
                   <option value="staff">{t('businessHub.memberTypeEmployee')}</option>
                   <option value="subcontractor">{t('businessHub.memberTypeSubcontractor')}</option>
                 </select>
