@@ -209,6 +209,12 @@ export const listInternalDisputes = (status) => {
   const query = status ? `?status=${encodeURIComponent(status)}` : '';
   return api.get(`/delivery/internal/disputes${query}`).then((response) => response.data);
 };
+// D-56 (D-966): ops verification queue for driver documents.
+export const listInternalDriverDocuments = (status) => {
+  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  return api.get(`/delivery/internal/driver-documents${query}`).then((response) => response.data);
+};
+export const verifyInternalDriverDocument = (documentId, payload) => mutate('post', `/delivery/internal/driver-documents/${documentId}/verify`, payload);
 export const resolveInternalDispute = (disputeId, payload) => mutate('patch', `/delivery/internal/disputes/${disputeId}`, payload);
 export const adjustInternalDriverPayout = (payoutId, payload) => mutate('post', `/delivery/internal/driver-payouts/${payoutId}/adjust`, payload);
 export const listMyWeeklyReports = () => api.get('/delivery/weekly-report').then((response) => response.data);

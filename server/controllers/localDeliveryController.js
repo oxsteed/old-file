@@ -2030,10 +2030,12 @@ exports.activateDriverVehicle = async (req, res, next) => {
   }
 };
 
-// 453: driver documents are records with expiry dates, nothing more.
-// There is no verification workflow here by design (D-56): the driver
-// records what they hold, the profile surfaces what is expiring, and the
-// renewal-reminder job notifies them. Ops verification is an open call.
+// 453: driver documents are records with expiry dates. D-56 (D-966):
+// new uploads start pending and ops verifies or rejects them
+// (listDriverDocumentsForOps / verifyDriverDocument, behind the
+// operations workspace); documents uploaded before verification existed
+// are grandfathered verified. The renewal-reminder job notifies the
+// driver; an expired document blocks claiming at checkAssignment.
 exports.listDriverDocuments = async (req, res, next) => {
   try {
     if (!(await isAdmittedDriver(req.user))) throw new AppError('Helper access required', 403, 'delivery_helper_required');
@@ -2109,6 +2111,55 @@ exports.deleteDriverDocument = async (req, res, next) => {
     const { rowCount } = await pool.query('DELETE FROM driver_documents WHERE id = $1 AND driver_user_id = $2', [id, req.user.id]);
     if (!rowCount) throw new AppError('Document not found', 404, 'delivery_not_found');
     res.json({ success: true, documentId: id });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// D-56 (D-966): the ops verification queue. Pending first, then the
+// most recently decided; ?status= filters to one status. The driver
+// identity rides along so ops can check the person, not just the file.
+exports.listDriverDocumentsForOps = async (req, res, next) => {
+  try {
+    const status = String(req.query.status || 'pending').trim();
+    if (!['pending', 'verified', 'rejected', 'all'].includes(status)) {
+      throw new AppError('Unknown document status', 400, 'delivery_document_status_invalid');
+    }
+    const { rows } = await pool.query(
+      `SELECT d.*, u.email AS driver_email, u.first_name AS driver_first_name, u.last_name AS driver_last_name
+         FROM driver_documents d JOIN users u ON u.id = d.driver_user_id
+        WHERE ($1 = 'all' OR d.verification_status = $1)
+        ORDER BY (d.verification_status = 'pending') DESC, d.created_at ASC LIMIT 200`,
+      [status]);
+    res.json({ success: true, documents: rows });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// D-56 (D-966): decide one pending document. Verified or rejected, with
+// the deciding operator and an optional note. Re-deciding is a 409: the
+// driver re-uploads (a new pending row) instead of ops rewriting history.
+exports.verifyDriverDocument = async (req, res, next) => {
+  try {
+    const id = Number(req.params.documentId);
+    if (!Number.isInteger(id) || id <= 0) throw new AppError('Document not found', 404, 'delivery_not_found');
+    const decision = String(req.body?.decision || '').trim();
+    if (!['verified', 'rejected'].includes(decision)) {
+      throw new AppError('Decision must be verified or rejected', 400, 'delivery_document_decision_invalid');
+    }
+    const note = text(req.body?.note, 1000) || null;
+    const { rows } = await pool.query(
+      `UPDATE driver_documents
+          SET verification_status = $2, verified_by_user_id = $3, verified_at = NOW(), verification_note = $4, updated_at = NOW()
+        WHERE id = $1 AND verification_status = 'pending' RETURNING *`,
+      [id, decision, req.user.id, note]);
+    if (!rows[0]) {
+      const { rows: [existing] } = await pool.query('SELECT id FROM driver_documents WHERE id = $1', [id]);
+      if (!existing) throw new AppError('Document not found', 404, 'delivery_not_found');
+      throw new AppError('This document has already been decided', 409, 'delivery_document_already_decided');
+    }
+    res.json({ success: true, document: rows[0] });
   } catch (error) {
     next(error);
   }

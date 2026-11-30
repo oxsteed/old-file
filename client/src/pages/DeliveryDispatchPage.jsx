@@ -12,6 +12,7 @@ import {
   reviewDeliveryReschedule, reviewDeliveryReturn, resolveDeliveryIssue,
   refundDeliveryPayment, uploadDeliveryProof, deliveryDate, deliveryUnit, deliveryError, deliveryMoney,
   listInternalExceptions, listInternalDisputes, resolveInternalDispute,
+  listInternalDriverDocuments, verifyInternalDriverDocument,
   listInternalDriverPayouts, adjustInternalDriverPayout,
   listDeviceStrands, reconcileDeviceStrand,
 } from '../api/delivery';
@@ -296,6 +297,39 @@ function DisputesQueue({ t, language, busy, run }) {
   </section>;
 }
 
+// D-56 (D-966): the ops document verification queue. New uploads wait
+// here as pending; verifying or rejecting records the operator and an
+// optional note. A rejected document tells the driver to upload a new
+// one; it never rewrites the old row.
+function DocumentVerificationQueue({ t, language, busy, run }) {
+  const [documents, setDocuments] = useState(null);
+  const [form, setForm] = useState({});
+  const load = useCallback(async () => {
+    try { setDocuments(await listInternalDriverDocuments('pending')); } catch { setDocuments({ documents: [] }); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const pending = documents?.documents || [];
+  const set = (id, key, value) => setForm((previous) => ({ ...previous, [id]: { ...previous[id], [key]: value } }));
+  return <section className="delivery-panel"><h2>{t('delivery.dispatch.docVerifyTitle')}</h2><p>{t('delivery.dispatch.docVerifySubtitle')}</p>
+    {!documents && <p role="status">{t('delivery.helper.loading')}</p>}
+    {documents && pending.length === 0 && <p>{t('delivery.dispatch.docVerifyEmpty')}</p>}
+    {pending.map((doc) => {
+      const entry = form[doc.id] || {};
+      const name = [doc.driver_first_name, doc.driver_last_name].filter(Boolean).join(' ') || doc.driver_email || doc.driver_user_id;
+      return <article key={doc.id} className="delivery-review-item">
+        <h4>{doc.title} · {t(`delivery.driver.documentTypes.${doc.document_type}`)}</h4>
+        <p>{name} · {deliveryDate(doc.created_at, language)}{doc.expires_at ? ` · ${t('delivery.driver.documentExpiresIn', { days: Math.ceil((new Date(doc.expires_at).getTime() - Date.now()) / 86400000) })}` : ` · ${t('delivery.driver.documentNoExpiry')}`}</p>
+        {doc.notes && <p>{doc.notes}</p>}
+        <form onSubmit={(event) => { event.preventDefault(); run(async () => { await verifyInternalDriverDocument(doc.id, { decision: 'verified', note: entry.note || '' }); await load(); }); }} data-track="ui.49bdb74b31.30"><fieldset className="delivery-form-fields" disabled={busy}>
+          <label className="delivery-field">{t('delivery.dispatch.docVerifyNote')}<textarea className="delivery-input" maxLength={1000} value={entry.note || ''} onChange={(event) => set(doc.id, 'note', event.target.value)} /></label>
+          <button className="delivery-button delivery-button--primary" data-track="ui.49bdb74b31.31">{t('delivery.dispatch.docVerifyApprove')}</button>
+          {' '}<button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => run(async () => { await verifyInternalDriverDocument(doc.id, { decision: 'rejected', note: entry.note || '' }); await load(); })} data-track="ui.49bdb74b31.32">{t('delivery.dispatch.docVerifyReject')}</button>
+        </fieldset></form>
+      </article>;
+    })}
+  </section>;
+}
+
 // Group 9 Slice F (item 493): the ops payout adjustment form. The
 // reason is persisted with the before/after amounts, and the driver
 // sees the explanation on the payout history. Paid and voided payouts
@@ -511,6 +545,7 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
         a second issue or payout system. */}
       <ExceptionsOverview t={t} language={i18n.language} busy={busy} onReview={openReview} />
       <DisputesQueue t={t} language={i18n.language} busy={busy} run={run} />
+      <DocumentVerificationQueue t={t} language={i18n.language} busy={busy} run={run} />
       <PayoutAdjustments t={t} language={i18n.language} busy={busy} run={run} />
       <DeviceStrands t={t} language={i18n.language} busy={busy} run={run} />
       <section className="delivery-panel"><h2>{t('delivery.ui.resources')}</h2><p>{t('delivery.ui.resourceHint')}</p>

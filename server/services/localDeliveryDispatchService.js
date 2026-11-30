@@ -237,6 +237,15 @@ async function checkAssignment(client, job, assignment, window) {
   const vehicle = assignment.vehicleId ? (await client.query('SELECT * FROM delivery_vehicles WHERE id = $1 FOR SHARE', [assignment.vehicleId])).rows[0] : null;
   const reasons = capabilityFailures(driver, job, { driver: true, window });
   if (assignment.vehicleId) reasons.push(...capabilityFailures(vehicle, job, { window }).map((reason) => `vehicle_${reason}`));
+  // D-56 (D-966): an expired driver document blocks the claim/assignment,
+  // same rule as the dispatcher readiness overview (any expired document,
+  // not only the one for this job). A pending verification never blocks
+  // on its own: uploading a renewal must not strand a driver whose
+  // current document is still valid.
+  const { rows: [expired] } = await client.query(
+    `SELECT 1 FROM driver_documents WHERE driver_user_id = $1 AND expires_at IS NOT NULL AND expires_at < NOW() LIMIT 1`,
+    [assignment.driverId]);
+  if (expired) reasons.push('documents_expired');
   if (reasons.length) throw new AppError('Driver or vehicle cannot carry this delivery', 409, 'delivery_capacity_mismatch', { reasons });
 }
 

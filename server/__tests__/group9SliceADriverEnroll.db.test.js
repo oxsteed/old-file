@@ -273,6 +273,54 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     expect(sentAgain.filter((n) => n.userId === driverId)).toHaveLength(0);
   });
 
+  test('D-56 (D-966): a new upload starts pending; ops verifies or rejects with a note, and re-deciding 409s', async () => {
+    const driverId = await makeUser('helper', { defaultMode: 'helper' });
+    const opsId = await makeUser('admin');
+    const in30Days = new Date(Date.now() + 30 * 86400000).toISOString();
+    const created = await call(localDelivery.createDriverDocument, {
+      user: helperUser(driverId),
+      body: { documentType: 'license', title: 'New licence', expiresAt: in30Days },
+    });
+    expect(created.res.payload.document.verification_status).toBe('pending');
+
+    const queue = await call(localDelivery.listDriverDocumentsForOps, { user: { id: opsId }, query: {} });
+    expect(queue.next).not.toHaveBeenCalled();
+    expect(queue.res.payload.documents.map((doc) => doc.id)).toContain(created.res.payload.document.id);
+
+    const decided = await call(localDelivery.verifyDriverDocument, {
+      user: { id: opsId }, params: { documentId: String(created.res.payload.document.id) },
+      body: { decision: 'verified', note: 'Matches the licence on file.' },
+    });
+    expect(decided.next).not.toHaveBeenCalled();
+    expect(decided.res.payload.document).toMatchObject({
+      verification_status: 'verified', verified_by_user_id: opsId, verification_note: 'Matches the licence on file.',
+    });
+    expect(decided.res.payload.document.verified_at).toBeTruthy();
+
+    const again = await call(localDelivery.verifyDriverDocument, {
+      user: { id: opsId }, params: { documentId: String(created.res.payload.document.id) },
+      body: { decision: 'rejected' },
+    });
+    expect(again.next.error).toMatchObject({ code: 'delivery_document_already_decided', statusCode: 409 });
+
+    const second = await call(localDelivery.createDriverDocument, {
+      user: helperUser(driverId),
+      body: { documentType: 'insurance', title: 'Blurry scan', expiresAt: in30Days },
+    });
+    const rejected = await call(localDelivery.verifyDriverDocument, {
+      user: { id: opsId }, params: { documentId: String(second.res.payload.document.id) },
+      body: { decision: 'rejected', note: 'Unreadable; upload a clearer photo.' },
+    });
+    expect(rejected.res.payload.document).toMatchObject({
+      verification_status: 'rejected', verification_note: 'Unreadable; upload a clearer photo.',
+    });
+
+    const bad = await call(localDelivery.verifyDriverDocument, {
+      user: { id: opsId }, params: { documentId: '999999999' }, body: { decision: 'verified' },
+    });
+    expect(bad.next.error).toMatchObject({ code: 'delivery_not_found', statusCode: 404 });
+  });
+
   test('454: structured service area persists; a bare string coerces to {}; a stored string never fails the gate', async () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const structured = await call(localDelivery.selfServeDriverOnboarding, {

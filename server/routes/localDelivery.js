@@ -133,6 +133,9 @@ router.get('/internal/vehicles', requireAuth, requireOperationsWorkspace, contro
 router.post('/internal/vehicles', requireAuth, requireOperationsWorkspace, controller.createVehicle);
 router.get('/internal/drivers', requireAuth, requireOperationsWorkspace, controller.internalDrivers);
 router.post('/internal/drivers', requireAuth, requireOperationsWorkspace, controller.upsertDriver);
+// D-56 (D-966): ops verification queue for driver documents.
+router.get('/internal/driver-documents', requireAuth, requireOperationsWorkspace, controller.listDriverDocumentsForOps);
+router.post('/internal/driver-documents/:documentId/verify', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.verifyDriverDocument);
 // P2-4-F04: ops driver-payout management. Paid state requires a payment
 // reference (fails closed).
 router.get('/internal/driver-payouts', requireAuth, requireOperationsWorkspace, controller.listAllDriverPayouts);
