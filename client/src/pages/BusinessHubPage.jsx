@@ -2415,9 +2415,9 @@ function BusinessHubInner() {
               <TabErrorBoundary label={t('businessHub.tabMessagesLabel', { defaultValue: 'Messages' })} resetKey="messages">
                 {/* 289 (D-929): the support-conversation workspace, where the
                     escalation status for each conversation is shown. */}
-                <div style={{ marginBottom: '1rem' }}>
+                <div className="bh-support-link-block">
                   <Link className="bh-btn" to={`/support/agent/workspace?business=${bizId}`}>{t('businessHub.openSupportConversations')}</Link>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--muted-text)', marginTop: '0.5rem' }}>{t('businessHub.supportConversationsHint')}</p>
+                  <p className="bh-support-link-hint">{t('businessHub.supportConversationsHint')}</p>
                 </div>
                 <MessagingWorkspace role="helper" businessId={bizId} embedded />
               </TabErrorBoundary>
