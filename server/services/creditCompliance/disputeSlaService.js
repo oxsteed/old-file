@@ -545,8 +545,17 @@ async function openCashoutDispute({ user, cashoutId, description, idempotencyKey
       [cashout.id, user.id, text, String(cashout.country_code || 'US').toUpperCase(), key]
     );
     if (!rows[0]) throw new AppError('This cash-out already has an open report', 409, 'cashout_dispute_already_open');
+    // The cash-out's credit partner may not exist (legacy rows, or a
+    // partner removed after the cash-out was paid). Audit attribution
+    // must not block the report: resolve the partner and audit with a
+    // null partner when it cannot be resolved. Opening a dispute moves
+    // no money; resolution is a separate two-admin flow.
+    const { rows: [partner] } = await client.query(
+      'SELECT 1 FROM oxsteed_credit_partners WHERE id = $1',
+      [cashout.credit_partner_id]
+    );
     await insertComplianceAudit(client, {
-      actionType: 'credit.cashout_dispute.opened', actorUserId: user.id, customerId: user.id, partnerId: cashout.credit_partner_id,
+      actionType: 'credit.cashout_dispute.opened', actorUserId: user.id, customerId: user.id, partnerId: partner ? cashout.credit_partner_id : null,
       resourceType: 'credit_cashout_dispute', resourceId: String(rows[0].id), reason: 'Cash-out not received', requestIp,
       afterState: { cashoutId: String(cashout.id), amountMinor: Number(cashout.amount_minor), currency: cashout.currency },
     });
