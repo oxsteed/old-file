@@ -25637,7 +25637,14 @@
       "linkLabelTaken": "Gen yon lyen ak etikèt sa a deja pou pwogram sa a.",
       "reverseAttribution": "Li pa t posib pou anile atribisyon an.",
       "requestCorrection": "Li pa t posib pou voye demann koreksyon an.",
-      "correctionOpen": "Gen yon demann koreksyon ki deja louvri pou atribisyon sa a."
+      "correctionOpen": "Gen yon demann koreksyon ki deja louvri pou atribisyon sa a.",
+      "loadOverview": "Pa t ka chaje apèsi ou a. Total ou yo ka pa ajou.",
+      "loadLinks": "Pa t ka chaje lyen referans ou yo.",
+      "loadAttribution": "Pa t ka chaje pèfòmans referans yo.",
+      "loadStatements": "Pa t ka chaje relve ou yo.",
+      "loadStatementDetail": "Pa t ka chaje relve sa a.",
+      "loadSupplierOrders": "Pa t ka chaje kòmand founisè yo.",
+      "loadSupplierOrderDetail": "Pa t ka chaje kòmand sa a."
     },
     "toasts": {
       "programCreated": "Pwogram afilye kreye",

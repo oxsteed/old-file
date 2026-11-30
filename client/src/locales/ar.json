@@ -25648,7 +25648,14 @@
       "linkLabelTaken": "يوجد رابط بهذه التسمية بالفعل لهذا البرنامج.",
       "reverseAttribution": "تعذّر إلغاء الإسناد.",
       "requestCorrection": "تعذّر إرسال طلب التصحيح.",
-      "correctionOpen": "يوجد طلب تصحيح مفتوح بالفعل لهذا الإسناد."
+      "correctionOpen": "يوجد طلب تصحيح مفتوح بالفعل لهذا الإسناد.",
+      "loadOverview": "فشل تحميل النظرة العامة. قد تكون إجمالياتك غير محدثة.",
+      "loadLinks": "فشل تحميل روابط الإحالة الخاصة بك.",
+      "loadAttribution": "فشل تحميل أداء الإحالات.",
+      "loadStatements": "فشل تحميل كشوفاتك.",
+      "loadStatementDetail": "فشل تحميل هذا الكشف.",
+      "loadSupplierOrders": "فشل تحميل طلبات المورّدين.",
+      "loadSupplierOrderDetail": "فشل تحميل هذا الطلب."
     },
     "toasts": {
       "programCreated": "تم إنشاء برنامج التسويق بالعمولة",

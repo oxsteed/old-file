@@ -25637,7 +25637,14 @@
       "linkLabelTaken": "Ya existe un enlace con esta etiqueta para este programa.",
       "reverseAttribution": "No se pudo revertir la atribución.",
       "requestCorrection": "No se pudo enviar la solicitud de corrección.",
-      "correctionOpen": "Ya hay una solicitud de corrección abierta para esta atribución."
+      "correctionOpen": "Ya hay una solicitud de corrección abierta para esta atribución.",
+      "loadOverview": "No se pudo cargar tu resumen. Es posible que tus totales no estén actualizados.",
+      "loadLinks": "No se pudieron cargar tus enlaces de referencia.",
+      "loadAttribution": "No se pudo cargar el rendimiento de las referencias.",
+      "loadStatements": "No se pudieron cargar tus estados de cuenta.",
+      "loadStatementDetail": "No se pudo cargar este estado de cuenta.",
+      "loadSupplierOrders": "No se pudieron cargar los pedidos de proveedores.",
+      "loadSupplierOrderDetail": "No se pudo cargar este pedido."
     },
     "toasts": {
       "programCreated": "Programa de afiliados creado",

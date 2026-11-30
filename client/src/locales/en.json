@@ -25637,7 +25637,14 @@
       "linkLabelTaken": "A link with this label already exists for this program.",
       "reverseAttribution": "Could not reverse the attribution.",
       "requestCorrection": "Could not send the correction request.",
-      "correctionOpen": "A correction request is already open for this attribution."
+      "correctionOpen": "A correction request is already open for this attribution.",
+      "loadOverview": "Failed to load your overview. Your totals may be out of date.",
+      "loadLinks": "Failed to load your referral links.",
+      "loadAttribution": "Failed to load referral performance.",
+      "loadStatements": "Failed to load your statements.",
+      "loadStatementDetail": "Failed to load this statement.",
+      "loadSupplierOrders": "Failed to load supplier orders.",
+      "loadSupplierOrderDetail": "Failed to load this order."
     },
     "toasts": {
       "programCreated": "Affiliate program created",

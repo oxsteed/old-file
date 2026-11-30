@@ -25637,7 +25637,14 @@
       "linkLabelTaken": "Un lien avec ce libellé existe déjà pour ce programme.",
       "reverseAttribution": "Impossible d'annuler l'attribution.",
       "requestCorrection": "Impossible d'envoyer la demande de correction.",
-      "correctionOpen": "Une demande de correction est déjà ouverte pour cette attribution."
+      "correctionOpen": "Une demande de correction est déjà ouverte pour cette attribution.",
+      "loadOverview": "Échec du chargement de votre aperçu. Vos totaux sont peut-être obsolètes.",
+      "loadLinks": "Échec du chargement de vos liens de parrainage.",
+      "loadAttribution": "Échec du chargement des performances de parrainage.",
+      "loadStatements": "Échec du chargement de vos relevés.",
+      "loadStatementDetail": "Échec du chargement de ce relevé.",
+      "loadSupplierOrders": "Échec du chargement des commandes fournisseurs.",
+      "loadSupplierOrderDetail": "Échec du chargement de cette commande."
     },
     "toasts": {
       "programCreated": "Programme d’affiliation créé",

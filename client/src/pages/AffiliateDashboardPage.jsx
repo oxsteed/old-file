@@ -92,6 +92,16 @@ const Badge = ({ text, color = 'orange' }) => {
   return <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${m[color] || m.gray}`}>{text}</span>;
 };
 
+// G14-B4 repeat (D-909): a failed card load renders this instead of
+// failing open to an empty state. The message names the section; Retry
+// re-runs that section's loader only.
+const LoadErrorState = ({ message, retryLabel, onRetry }) => (
+  <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2.5">
+    <p className="text-xs text-red-300">{message}</p>
+    <button type="button" onClick={onRetry} className="shrink-0 text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.73">{retryLabel}</button>
+  </div>
+);
+
 // ── Helpers ───────────────────────────────────────────────────────────────
 const fmt$ = (cents) => {
   return formatCents(cents || 0);
@@ -178,6 +188,12 @@ export default function AffiliateDashboardPage() {
   const [payouts, setPayouts]         = useState([]);
   const [sources, setSources]         = useState(null);
   const [loading, setLoading]         = useState(true);
+  // G14-B4 repeat (D-909): per-section load failures, keyed by section
+  // (overview, links, attribution, statements, statementDetail,
+  // supplierOrders, supplierOrderDetail). A failed load still clears its
+  // data so a card never shows another program's stale rows; the card
+  // renders a distinct error with a retry instead of an empty state.
+  const [loadErrors, setLoadErrors]   = useState({});
   const [analyticsLoading, setALoad]  = useState(false);
   const [days, setDays]               = useState(30);
   const [showCreateModal, setCreate]  = useState(false);
@@ -455,6 +471,7 @@ export default function AffiliateDashboardPage() {
       setStats(statsRes.data.data);
       setPrograms(progsRes.data.data || []);
       setPayouts(payoutsRes.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, overview: false }));
       // Slice 6a (D-816): keep the selected program (and its fresh
       // provisioning steps) across reloads instead of jumping to the
       // first program after every inline checklist action.
@@ -467,7 +484,10 @@ export default function AffiliateDashboardPage() {
     } catch (err) {
       // A non-helper 403s on every affiliate read: that is the invite-only
       // state, not a load failure, so no error toast.
-      if (err?.response?.status !== 403) toast.error(t('affiliateDashboard.errors.loadAffiliateData'));
+      if (err?.response?.status !== 403) {
+        toast.error(t('affiliateDashboard.errors.loadAffiliateData'));
+        setLoadErrors((prev) => ({ ...prev, overview: true }));
+      }
     } finally {
       setLoading(false);
     }
@@ -502,8 +522,10 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/referral-links`, { params: { includeArchived: 1 } });
       setReferralLinks(r.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, links: false }));
     } catch {
       setReferralLinks([]);
+      setLoadErrors((prev) => ({ ...prev, links: true }));
     } finally {
       setLinksLoading(false);
     }
@@ -521,9 +543,11 @@ export default function AffiliateDashboardPage() {
       ]);
       setReferralPerformance(perf.data.data || null);
       setReferralAttributions(attrs.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, attribution: false }));
     } catch {
       setReferralPerformance(null);
       setReferralAttributions([]);
+      setLoadErrors((prev) => ({ ...prev, attribution: true }));
     }
   }, []);
 
@@ -536,10 +560,26 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/statements`, { params: status ? { status } : {} });
       setStatements(r.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, statements: false }));
     } catch {
       setStatements([]);
+      setLoadErrors((prev) => ({ ...prev, statements: true }));
     } finally {
       setStatementsLoading(false);
+    }
+  }, []);
+
+  const loadStatementDetail = useCallback(async (programId, payoutId) => {
+    setStatementDetailLoading(true);
+    try {
+      const r = await api.get(`/affiliate/${programId}/statements/${payoutId}`);
+      setStatementDetail(r.data.data || null);
+      setLoadErrors((prev) => ({ ...prev, statementDetail: false }));
+    } catch {
+      setStatementDetail(null);
+      setLoadErrors((prev) => ({ ...prev, statementDetail: true }));
+    } finally {
+      setStatementDetailLoading(false);
     }
   }, []);
 
@@ -550,16 +590,8 @@ export default function AffiliateDashboardPage() {
       return;
     }
     setExpandedStatementId(String(payoutId));
-    setStatementDetailLoading(true);
-    try {
-      const r = await api.get(`/affiliate/${programId}/statements/${payoutId}`);
-      setStatementDetail(r.data.data || null);
-    } catch {
-      setStatementDetail(null);
-    } finally {
-      setStatementDetailLoading(false);
-    }
-  }, [expandedStatementId]);
+    await loadStatementDetail(programId, payoutId);
+  }, [expandedStatementId, loadStatementDetail]);
 
   // Slice 6e (D-833/D-835): supplier orders ride the same selection
   // change as the statements. A failed load clears to empty rather
@@ -570,8 +602,10 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-orders`, { params: status ? { status } : {} });
       setSupplierOrders(r.data.data || []);
+      setLoadErrors((prev) => ({ ...prev, supplierOrders: false }));
     } catch {
       setSupplierOrders([]);
+      setLoadErrors((prev) => ({ ...prev, supplierOrders: true }));
     } finally {
       setSupplierOrdersLoading(false);
     }
@@ -582,8 +616,10 @@ export default function AffiliateDashboardPage() {
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-orders/${orderId}`);
       setSupplierOrderDetail(r.data.data || null);
+      setLoadErrors((prev) => ({ ...prev, supplierOrderDetail: false }));
     } catch {
       setSupplierOrderDetail(null);
+      setLoadErrors((prev) => ({ ...prev, supplierOrderDetail: true }));
     } finally {
       setSupplierOrderDetailLoading(false);
     }
@@ -1770,6 +1806,15 @@ export default function AffiliateDashboardPage() {
           {programs.length > 0 && (
             <>
               {/* ── Overview stat tiles ──────────────────────────────── */}
+              {loadErrors.overview && (
+                <div className="mb-4">
+                  <LoadErrorState
+                    message={t('affiliateDashboard.errors.loadOverview')}
+                    retryLabel={t('common.retry')}
+                    onRetry={loadOverview}
+                  />
+                </div>
+              )}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <StatTile label={t('affiliateDashboard.stats.lifetimeEarnings')}  value={fmt$(stats?.lifetime_commission_cents)} icon={IcoDollar} color="text-orange-400" />
                 <StatTile label={t('affiliateDashboard.stats.pendingPayout')}     value={fmt$(stats?.pending_cents)} icon={IcoZap} color="text-yellow-400" sub={t('affiliateDashboard.stats.availableToRequest')} />
@@ -2035,6 +2080,12 @@ export default function AffiliateDashboardPage() {
                     )}
                     {linksLoading ? (
                       <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                    ) : loadErrors.links ? (
+                      <LoadErrorState
+                        message={t('affiliateDashboard.errors.loadLinks')}
+                        retryLabel={t('common.retry')}
+                        onRetry={() => loadReferralLinks(selectedProgram?.id)}
+                      />
                     ) : (
                       <div className="space-y-3">
                         {referralLinks.filter((l) => l.status === 'active').length === 0 && (
@@ -2159,7 +2210,15 @@ export default function AffiliateDashboardPage() {
                     />
                     <p className="text-[11px] text-gray-500 mb-3">{t('affiliateDashboard.referral.earnedNote')}</p>
                     {!referralPerformance ? (
-                      <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                      loadErrors.attribution ? (
+                        <LoadErrorState
+                          message={t('affiliateDashboard.errors.loadAttribution')}
+                          retryLabel={t('common.retry')}
+                          onRetry={() => loadReferralAttributionData(selectedProgram?.id)}
+                        />
+                      ) : (
+                        <p className="text-gray-600 text-xs py-2">{t('common.loading')}</p>
+                      )
                     ) : referralPerformance.links.length === 0 ? (
                       <p className="text-gray-600 text-xs py-2">{t('affiliateDashboard.referral.performanceEmpty')}</p>
                     ) : (
@@ -2376,6 +2435,12 @@ export default function AffiliateDashboardPage() {
                 </div>
                 {statementsLoading ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : loadErrors.statements ? (
+                  <LoadErrorState
+                    message={t('affiliateDashboard.errors.loadStatements')}
+                    retryLabel={t('common.retry')}
+                    onRetry={() => loadStatements(selectedProgram?.id, statementsStatus)}
+                  />
                 ) : statements.length === 0 ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.statements.empty')}</p>
                 ) : (
@@ -2420,6 +2485,12 @@ export default function AffiliateDashboardPage() {
                                 <td colSpan={7} className="py-3">
                                   {statementDetailLoading ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : loadErrors.statementDetail ? (
+                                    <LoadErrorState
+                                      message={t('affiliateDashboard.errors.loadStatementDetail')}
+                                      retryLabel={t('common.retry')}
+                                      onRetry={() => loadStatementDetail(selectedProgram.id, s.id)}
+                                    />
                                   ) : !statementDetail ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
                                   ) : (
@@ -2638,6 +2709,12 @@ export default function AffiliateDashboardPage() {
                 </div>
                 {supplierOrdersLoading ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
+                ) : loadErrors.supplierOrders ? (
+                  <LoadErrorState
+                    message={t('affiliateDashboard.errors.loadSupplierOrders')}
+                    retryLabel={t('common.retry')}
+                    onRetry={() => loadSupplierOrders(selectedProgram?.id, supplierOrdersStatus)}
+                  />
                 ) : supplierOrders.length === 0 ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.supplierOrders.empty')}</p>
                 ) : (
@@ -2688,6 +2765,12 @@ export default function AffiliateDashboardPage() {
                                 <td colSpan={8} className="py-3">
                                   {supplierOrderDetailLoading ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
+                                  ) : loadErrors.supplierOrderDetail ? (
+                                    <LoadErrorState
+                                      message={t('affiliateDashboard.errors.loadSupplierOrderDetail')}
+                                      retryLabel={t('common.retry')}
+                                      onRetry={() => loadSupplierOrderDetail(selectedProgram.id, o.id)}
+                                    />
                                   ) : !supplierOrderDetail ? (
                                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
                                   ) : (
