@@ -28,7 +28,10 @@ describe('affiliate dashboard backend wiring', () => {
       .mockResolvedValueOnce({ rows: [{ id: 7, helper_id: 'user-123' }] })
       .mockResolvedValueOnce({ rows: [{ id: 7 }] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ total_cents: 2500, count: 2 }] })
+      .mockResolvedValueOnce({ rows: [
+        { id: 101, kept_cents: '1500' },
+        { id: 102, kept_cents: '1000' },
+      ] })
       .mockResolvedValueOnce({ rows: [{ id: 11, total_commission_cents: 2500, commission_count: 2 }] })
       .mockResolvedValueOnce({ rows: [], rowCount: 2 })
       .mockResolvedValueOnce({ rows: [], rowCount: 1 });

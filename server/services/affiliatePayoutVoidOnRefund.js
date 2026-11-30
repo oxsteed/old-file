@@ -13,6 +13,18 @@ const { sendNotification } = require('../services/notificationService');
  * order flips to 'refunded', so the void and the refund commit or roll
  * back together.
  *
+ * G15-A3 (D-902): the void subtracts the kept share the payout actually
+ * counted (affiliate_commissions.claimed_kept_cents, stamped at claim
+ * time), falling back to the stored commission_cents for rows claimed
+ * before this change recorded no kept share. When a void empties a payout
+ * to 'failed', the surviving confirmed commissions are re-queued to
+ * pending with payout_id and claimed_kept_cents cleared — mirroring the
+ * Stripe-failure path — so a later claim can pick them up at their
+ * then-current kept share instead of stranding them on a failed payout.
+ * No program-totals adjustment is needed on the re-queue: the survivors'
+ * kept sum is exactly the payout remainder, which is 0 when the payout
+ * fails (the void already removed the voided kept from the totals).
+ *
  * Boundaries (fail closed):
  * - Only commissions already claimed (status 'confirmed') into a payout
  *   that is still 'pending' are voided. A payout in 'processing' has a
@@ -54,7 +66,9 @@ async function voidClaimedCommissionsForRefund(client, orderId) {
         AND ac.order_id = $1
         AND ac.status = 'confirmed'
         AND ap.status = 'pending'
-      RETURNING ac.id, ac.commission_cents, ac.payout_id, ap.affiliate_program_id`,
+      RETURNING ac.id, ac.commission_cents,
+        COALESCE(ac.claimed_kept_cents, ac.commission_cents) AS kept_cents,
+        ac.payout_id, ap.affiliate_program_id`,
     [orderId]
   );
   if (!voided.rows.length) {
@@ -62,6 +76,10 @@ async function voidClaimedCommissionsForRefund(client, orderId) {
   }
 
   // Group by payout (an order's commissions can span payouts in theory).
+  // The void subtracts the kept share the payout counted, not the stored
+  // commission: a claim that pro-rated for an earlier partial refund
+  // counted only the kept share, so voiding the full stored cents would
+  // over-subtract from the payout total.
   const byPayout = new Map();
   for (const row of voided.rows) {
     const key = String(row.payout_id);
@@ -71,7 +89,7 @@ async function voidClaimedCommissionsForRefund(client, orderId) {
       cents: 0n,
       count: 0,
     };
-    entry.cents += BigInt(row.commission_cents);
+    entry.cents += BigInt(row.kept_cents);
     entry.count += 1;
     byPayout.set(key, entry);
   }
@@ -79,14 +97,15 @@ async function voidClaimedCommissionsForRefund(client, orderId) {
   const payouts = [];
   for (const entry of byPayout.values()) {
     const sum = entry.cents.toString();
-    await client.query(
+    const updated = await client.query(
       `UPDATE affiliate_payouts
           SET total_commission_cents = GREATEST(total_commission_cents - $2, 0),
               commission_count = GREATEST(commission_count - $3, 0),
               status = CASE WHEN total_commission_cents - $2 <= 0 THEN 'failed' ELSE status END,
               failed_reason = CASE WHEN total_commission_cents - $2 <= 0 THEN 'all_commissions_voided_by_refund' ELSE failed_reason END,
               updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1 AND status = 'pending'`,
+        WHERE id = $1 AND status = 'pending'
+        RETURNING id, status`,
       [entry.payoutId, sum, entry.count]
     );
     // Mirror the transfer-failure path: a voided commission is no longer
@@ -98,6 +117,19 @@ async function voidClaimedCommissionsForRefund(client, orderId) {
         WHERE id = $1`,
       [entry.programId, sum]
     );
+    // G15-A3 (D-902): a payout emptied by the void fails, and its
+    // surviving confirmed commissions must not strand on it. Re-queue
+    // them to pending (kept share cleared; the next claim recomputes it)
+    // so they can be claimed again. No totals adjustment: their kept sum
+    // is the payout remainder, which is 0 exactly when the payout fails.
+    if (updated.rows[0]?.status === 'failed') {
+      await client.query(
+        `UPDATE affiliate_commissions
+            SET status = 'pending', payout_id = NULL, claimed_kept_cents = NULL
+          WHERE payout_id = $1 AND status = 'confirmed'`,
+        [entry.payoutId]
+      );
+    }
     payouts.push({ payoutId: entry.payoutId, programId: entry.programId, voidedCents: sum, voidedCount: entry.count });
   }
 

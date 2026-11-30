@@ -309,25 +309,72 @@ dbDescribe('payout calculate recomputes the kept share from current fulfillment 
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     const payout = res.json.mock.calls[0][0].data;
     // 300 (partial) + 3000 (grown to full) + 0 (zero) + 1000 (fulfilled minus refund) = 4300.
+    // G15-A4 (D-902): the zero-kept row contributes 0 AND is excluded
+    // from the claim, so commission_count is 3 and the row stays pending
+    // for a later claim (fulfillment may still grow).
     expect(Number(payout.total_commission_cents)).toBe(4300);
-    expect(Number(payout.commission_count)).toBe(4);
+    expect(Number(payout.commission_count)).toBe(3);
 
     const { rows } = await pool.query(
-      `SELECT id, status, payout_id, commission_cents FROM affiliate_commissions
+      `SELECT id, status, payout_id, commission_cents, claimed_kept_cents FROM affiliate_commissions
        WHERE id IN ($1, $2, $3, $4)`,
       [partialCommissionId, grewCommissionId, zeroCommissionId, refundCommissionId]
     );
     const byId = Object.fromEntries(rows.map((r) => [String(r.id), r]));
     // Claimed rows keep their stored commission; the payout row carries
-    // the recomputed total actually paid.
+    // the recomputed total actually paid, and claimed_kept_cents records
+    // each row's counted share for a later refund void (G15-A3).
     expect(Number(byId[String(partialCommissionId)].commission_cents)).toBe(1000);
     expect(Number(byId[String(grewCommissionId)].commission_cents)).toBe(300);
     expect(byId[String(partialCommissionId)].status).toBe('confirmed');
+    expect(Number(byId[String(partialCommissionId)].claimed_kept_cents)).toBe(300);
     expect(byId[String(grewCommissionId)].status).toBe('confirmed');
+    expect(Number(byId[String(grewCommissionId)].claimed_kept_cents)).toBe(3000);
     expect(byId[String(refundCommissionId)].status).toBe('confirmed');
-    // Zero kept in this checkpoint still flips to confirmed with the
-    // payout attached; G15-A4 (next checkpoint) excludes zero-kept rows
-    // from the claim instead.
-    expect(byId[String(zeroCommissionId)].status).toBe('confirmed');
+    expect(Number(byId[String(refundCommissionId)].claimed_kept_cents)).toBe(1000);
+    // Zero-kept rows are excluded from the claim (G15-A4): still pending,
+    // no payout attached, no kept share stamped.
+    expect(byId[String(zeroCommissionId)].status).toBe('pending');
+    expect(byId[String(zeroCommissionId)].payout_id).toBeNull();
+    expect(byId[String(zeroCommissionId)].claimed_kept_cents).toBeNull();
+  });
+
+  test('claim with only zero-kept rows throws no_commissions and writes no payout (G15-A4, D-902)', async () => {
+    // Only the zero-fulfillment row is still unclaimed; its kept share is
+    // 0. The old code compared the node-pg numeric string "0" with === 0
+    // (truthy), so it inserted a zero payout that processPayout then 422d
+    // into a pending-forever stranding. Use a fresh period around the
+    // row's own created_at so the replay guard does not answer instead.
+    const { rows: [zeroRow] } = await pool.query(
+      `SELECT created_at FROM affiliate_commissions WHERE id = $1`,
+      [zeroCommissionId]
+    );
+    const created = new Date(zeroRow.created_at);
+    const periodStart = new Date(created.getTime() - 86400000).toISOString().slice(0, 10);
+    const periodEnd = new Date(created.getTime() + 86400000).toISOString().slice(0, 10);
+    const before = await pool.query(
+      `SELECT COUNT(*) AS n FROM affiliate_payouts WHERE affiliate_program_id = $1`,
+      [programId]
+    );
+    const res = { json: jest.fn() };
+    const next = jest.fn();
+    await calculateAndCreatePayout(
+      { user: { id: helperId }, body: { programId, periodStart, periodEnd } },
+      res,
+      next
+    );
+    expect(res.json).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'no_commissions' }));
+    const after = await pool.query(
+      `SELECT COUNT(*) AS n FROM affiliate_payouts WHERE affiliate_program_id = $1`,
+      [programId]
+    );
+    expect(Number(after.rows[0].n)).toBe(Number(before.rows[0].n));
+    const { rows: [zero] } = await pool.query(
+      `SELECT status, payout_id FROM affiliate_commissions WHERE id = $1`,
+      [zeroCommissionId]
+    );
+    expect(zero.status).toBe('pending');
+    expect(zero.payout_id).toBeNull();
   });
 });

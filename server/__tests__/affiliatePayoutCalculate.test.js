@@ -1,9 +1,15 @@
 'use strict';
 
 // Money-flows audit item 42: period payout calculation must not claim
-// commissions on fully refunded orders. The SUM and the UPDATE that flips
-// rows to confirmed must share the refund exclusion exactly; if they
-// disagree, refunded commissions are either paid or stranded.
+// commissions on fully refunded orders. The per-row selection carries the
+// refund exclusion and the uncomputable guard, and the claim update
+// touches only the ids the selection chose, so the row set cannot drift
+// between selection and claim the way a duplicated predicate could.
+// G15-A3 + G15-A4 (D-902): the claim stamps each row's kept share into
+// claimed_kept_cents, claims only rows with kept > 0, and throws
+// no_commissions (before writing any payout row) when nothing is
+// claimable — node-pg returns the kept share as a numeric string, so the
+// code coerces with Number() instead of comparing the raw string.
 const { mockQuery, resetMocks } = require('./setup');
 
 jest.mock('stripe', () => () => ({ transfers: { create: jest.fn() } }));
@@ -16,19 +22,13 @@ function route(handlers) {
   mockQuery.mockImplementation(async (sql, params) => {
     const t = String(sql);
     for (const [re, v] of handlers) if (re.test(t)) return typeof v === 'function' ? v(params) : v;
-    return { rows: [] };
+    return { rows: [], rowCount: 0 };
   });
 }
 
 beforeEach(() => { resetMocks(); });
 
-test('calculate excludes fully refunded orders from both the total and the claim', async () => {
-  route([
-    [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
-    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
-    [/SUM\(\s*CASE/, { rows: [{ total_cents: 1500, count: 2 }] }],
-    [/INSERT INTO affiliate_payouts/, { rows: [{ id: 9, affiliate_program_id: 3, total_commission_cents: 1500 }] }],
-  ]);
+async function calculate() {
   const res = { json: jest.fn() };
   const next = jest.fn();
   await calculateAndCreatePayout(
@@ -36,57 +36,123 @@ test('calculate excludes fully refunded orders from both the total and the claim
     res,
     next
   );
+  return { res, next };
+}
+
+function selectionSql() {
+  return mockQuery.mock.calls.map(([s]) => String(s)).find((s) => /SELECT affiliate_commissions\.id,/.test(s));
+}
+
+function claimSql() {
+  return mockQuery.mock.calls.map(([s]) => String(s)).find((s) => /UPDATE affiliate_commissions ac\s+SET payout_id/.test(s));
+}
+
+test('calculate excludes fully refunded orders from both the total and the claim', async () => {
+  route([
+    [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
+    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/SELECT affiliate_commissions\.id,/, { rows: [
+      { id: 11, kept_cents: '1500' },
+      { id: 12, kept_cents: '600' },
+    ] }],
+    [/INSERT INTO affiliate_payouts/, { rows: [{ id: 9, affiliate_program_id: 3, total_commission_cents: 2100 }] }],
+    [/UPDATE affiliate_commissions ac/, { rows: [], rowCount: 2 }],
+  ]);
+  const { res, next } = await calculate();
   expect(next).not.toHaveBeenCalled();
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
 
-  const sumSql = mockQuery.mock.calls.map(([s]) => String(s)).find((s) => /SUM\(\s*CASE/.test(s));
-  const claimSql = mockQuery.mock.calls.map(([s]) => String(s)).find((s) => /UPDATE affiliate_commissions\s+SET payout_id/.test(s));
-  expect(sumSql).toBeDefined();
-  expect(claimSql).toBeDefined();
-  for (const sql of [sumSql, claimSql]) {
-    expect(sql).toMatch(/FROM marketplace_orders mo/);
-    expect(sql).toMatch(/mo\.id = affiliate_commissions\.order_id AND mo\.status = 'refunded'/);
-  }
+  const select = selectionSql();
+  const claim = claimSql();
+  expect(select).toBeDefined();
+  expect(claim).toBeDefined();
+  // The selection carries the refunded-order exclusion (item 42).
+  expect(select).toMatch(/FROM marketplace_orders mo/);
+  expect(select).toMatch(/mo\.id = affiliate_commissions\.order_id AND mo\.status = 'refunded'/);
+  // The claim update touches only the selected ids and stamps the kept
+  // share; it carries no predicate of its own to drift from.
+  expect(claim).toMatch(/claimed_kept_cents/);
+  expect(claim).toMatch(/FROM \(VALUES/);
+  expect(claim).not.toMatch(/FROM marketplace_orders mo/);
+  // The payout total is the numeric sum of the kept shares, not a string.
+  const insert = mockQuery.mock.calls.find(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)));
+  expect(insert[1][3]).toBe(2100);
+  expect(insert[1][4]).toBe(2);
+  // The claim stamps each row's kept share as a param pair.
+  const claimCall = mockQuery.mock.calls.find(([s]) => /UPDATE affiliate_commissions ac/.test(String(s)));
+  expect(claimCall[1]).toEqual([9, 11, 1500, 12, 600]);
 });
 
 test('calculate pro-rates partially refunded orders on the kept share only', async () => {
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
     [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
-    [/SUM\(\s*CASE/, { rows: [{ total_cents: 1600, count: 2 }] }],
-    [/INSERT INTO affiliate_payouts/, { rows: [{ id: 9, affiliate_program_id: 3, total_commission_cents: 1600 }] }],
+    [/SELECT affiliate_commissions\.id,/, { rows: [
+      { id: 11, kept_cents: '1600' },
+      { id: 12, kept_cents: '1000' },
+    ] }],
+    [/INSERT INTO affiliate_payouts/, { rows: [{ id: 9, affiliate_program_id: 3, total_commission_cents: 2600 }] }],
+    [/UPDATE affiliate_commissions ac/, { rows: [], rowCount: 2 }],
   ]);
-  const res = { json: jest.fn() };
-  const next = jest.fn();
-  await calculateAndCreatePayout(
-    { user: { id: 'owner' }, body: { programId: 3, periodStart: '2026-10-01', periodEnd: '2026-11-01' } },
-    res,
-    next
-  );
+  const { res, next } = await calculate();
   expect(next).not.toHaveBeenCalled();
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
 
-  const sumSql = mockQuery.mock.calls.map(([s]) => String(s)).find((s) => /SUM\(\s*CASE/.test(s));
-  const claimSql = mockQuery.mock.calls.map(([s]) => String(s)).find((s) => /UPDATE affiliate_commissions\s+SET payout_id/.test(s));
-  expect(sumSql).toBeDefined();
-  expect(claimSql).toBeDefined();
+  const select = selectionSql();
+  expect(select).toBeDefined();
   // Pro-rate expression: kept base = sale minus succeeded refunds, same
   // half-up shape as the batch math (rate_bps + 5000) / 10000.
-  expect(sumSql).toMatch(/FROM marketplace_transaction_refunds r/);
-  expect(sumSql).toMatch(/r\.status = 'succeeded'/);
-  expect(sumSql).toMatch(/GREATEST\(/);
-  expect(sumSql).toMatch(/product_sale_amount_cents/);
-  expect(sumSql).toMatch(/commission_rate \* 100/);
-  expect(sumSql).toMatch(/\+ 5000\s*\) \/ 10000/);
+  expect(select).toMatch(/FROM marketplace_transaction_refunds r/);
+  expect(select).toMatch(/r\.status = 'succeeded'/);
+  expect(select).toMatch(/GREATEST\(/);
+  expect(select).toMatch(/product_sale_amount_cents/);
+  expect(select).toMatch(/commission_rate \* 100/);
+  expect(select).toMatch(/\+ 5000\s*\) \/ 10000/);
   // Rows with no succeeded refund still contribute stored commission_cents.
-  expect(sumSql).toMatch(/ELSE affiliate_commissions\.commission_cents/);
+  expect(select).toMatch(/ELSE affiliate_commissions\.commission_cents/);
   // Uncomputable rows (refunds exist but rate or sale unknown) stay
   // unclaimed in both queries, never guessed.
-  for (const sql of [sumSql, claimSql]) {
-    expect(sql).toMatch(/marketplace_transaction_refunds r/);
-    expect(sql).toMatch(/commission_rate IS NULL/);
-    expect(sql).toMatch(/product_sale_amount_cents IS NULL/);
-  }
-  // The claim flips rows only; it never rewrites stored amounts.
-  expect(claimSql).not.toMatch(/GREATEST\(/);
+  expect(select).toMatch(/marketplace_transaction_refunds r/);
+  expect(select).toMatch(/commission_rate IS NULL/);
+  expect(select).toMatch(/product_sale_amount_cents IS NULL/);
+});
+
+test('calculate excludes zero-kept rows from the claim (G15-A4, D-902)', async () => {
+  route([
+    [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
+    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/SELECT affiliate_commissions\.id,/, { rows: [
+      { id: 11, kept_cents: '1500' },
+      { id: 12, kept_cents: '0' },
+    ] }],
+    [/INSERT INTO affiliate_payouts/, { rows: [{ id: 9, affiliate_program_id: 3, total_commission_cents: 1500 }] }],
+    [/UPDATE affiliate_commissions ac/, { rows: [], rowCount: 1 }],
+  ]);
+  const { res, next } = await calculate();
+  expect(next).not.toHaveBeenCalled();
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+
+  // Only the kept row is counted and stamped; the zero row is never
+  // mentioned in the claim update.
+  const insert = mockQuery.mock.calls.find(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)));
+  expect(insert[1][3]).toBe(1500);
+  expect(insert[1][4]).toBe(1);
+  const claimCall = mockQuery.mock.calls.find(([s]) => /UPDATE affiliate_commissions ac/.test(String(s)));
+  expect(claimCall[1]).toEqual([9, 11, 1500]);
+});
+
+test('calculate throws no_commissions when every kept share is zero (G15-A4, D-902)', async () => {
+  route([
+    [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
+    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    // Numeric strings, as node-pg returns them: the old `=== 0` guard
+    // treated "0" as truthy and inserted a zero payout that processPayout
+    // then 422d into a pending-forever stranding.
+    [/SELECT affiliate_commissions\.id,/, { rows: [{ id: 11, kept_cents: '0' }] }],
+  ]);
+  const { res, next } = await calculate();
+  expect(res.json).not.toHaveBeenCalled();
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'no_commissions' }));
+  expect(mockQuery.mock.calls.some(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)))).toBe(false);
+  expect(mockQuery.mock.calls.some(([s]) => /UPDATE affiliate_commissions ac/.test(String(s)))).toBe(false);
 });

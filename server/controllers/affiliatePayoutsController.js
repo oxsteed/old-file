@@ -2778,9 +2778,10 @@ async function calculateAndCreatePayout(req, res, next) {
       // Calculate commissions for the period inside the claim, so a concurrent
       // request cannot observe the same pending rows before they are marked.
       // Money-flows audit item 42: commissions on fully refunded orders
-      // must not be claimed. The SUM and the UPDATE below share the row
-      // set predicate exactly, so a refunded order is neither totalled nor
-      // flipped to confirmed.
+      // must not be claimed. The selection below carries the refund
+      // exclusion and the uncomputable guard, and the claim update touches
+      // only the ids the selection chose, so the row set cannot drift
+      // between selection and claim the way a duplicated predicate could.
       // Decision Q2 (pro-rate): a partially refunded order contributes the
       // commission on the kept share only. Kept base = the row's product
       // sale amount minus the order's succeeded refunded amount (from
@@ -2812,9 +2813,18 @@ async function calculateAndCreatePayout(req, res, next) {
       // else stored cents). A row whose rate is NULL or negative
       // cannot be recomputed and is left unclaimed by the guard
       // below, never guessed.
-      const commissions = await client.query(
-        `SELECT SUM(
-           CASE
+      // G15-A3 + G15-A4 (D-902): the claim selects each candidate row's
+      // kept commission (the same CASE as the old SUM, per row) and claims
+      // only rows with kept > 0 in JS. A zero-kept row (zero fulfillment,
+      // fully refunded) stays pending for a later claim instead of being
+      // flipped to confirmed on a zero payout, and an empty or all-zero
+      // set throws no_commissions before any payout row is written. The
+      // SUM was node-pg numeric-as-string, so the old `=== 0` guard never
+      // fired ("0" is truthy) and processPayout 422d the payout into a
+      // pending-forever stranding; coercing to Number in JS closes it.
+      const candidates = await client.query(
+        `SELECT affiliate_commissions.id,
+           (CASE
              WHEN oi.order_id IS NULL THEN (
                CASE
                  WHEN EXISTS (
@@ -2844,8 +2854,7 @@ async function calculateAndCreatePayout(req, res, next) {
                  0
                ) * (affiliate_commissions.commission_rate * 100)::bigint + 5000
              ) / 10000
-           END
-         ) as total_cents, COUNT(*) as count
+           END) as kept_cents
          FROM affiliate_commissions
          LEFT JOIN marketplace_order_items oi
            ON oi.order_id = affiliate_commissions.order_id
@@ -2877,10 +2886,15 @@ async function calculateAndCreatePayout(req, res, next) {
         [programId, 'pending', new Date(periodStart), new Date(periodEnd)]
       );
 
-      const totalCommissionCents = commissions.rows[0]?.total_cents || 0;
-      const commissionCount = commissions.rows[0]?.count || 0;
+      // Kept can arrive as a numeric string (node-pg) or NULL when a row's
+      // kept share cannot be computed; either way it is not claimable.
+      // Number(null) is 0, so uncomputable rows fall out here too.
+      const claimable = (candidates.rows || [])
+        .map((row) => ({ id: row.id, keptCents: Number(row.kept_cents) }))
+        .filter((row) => Number.isSafeInteger(row.keptCents) && row.keptCents > 0);
+      const totalCommissionCents = claimable.reduce((sum, row) => sum + row.keptCents, 0);
 
-      if (totalCommissionCents === 0) {
+      if (!claimable.length || totalCommissionCents === 0) {
         throw new AppError('No commissions to payout for this period', 400, 'no_commissions');
       }
 
@@ -2890,7 +2904,7 @@ async function calculateAndCreatePayout(req, res, next) {
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
          RETURNING *`,
-        [programId, periodStart, periodEnd, totalCommissionCents, commissionCount, 'pending', idempotencyKey]
+        [programId, periodStart, periodEnd, totalCommissionCents, claimable.length, 'pending', idempotencyKey]
       );
 
       let row = payoutResult.rows[0];
@@ -2905,39 +2919,27 @@ async function calculateAndCreatePayout(req, res, next) {
 
       const payoutId = row.id;
 
-      // Update commissions to reference payout. Same row set predicate as
-      // the SUM above (money-flows audit item 42 plus the Q2 pro-rate
-      // guard): a refunded order's commission is never claimed by a
-      // period payout, and a row whose kept commission cannot be computed
-      // exactly stays pending for manual handling.
-      await client.query(
-        `UPDATE affiliate_commissions
-         SET payout_id = $1, status = $2
-         WHERE affiliate_program_id = $3 AND status IN ($4, 'confirmed') AND payout_id IS NULL
-         AND created_at >= $5 AND created_at < $6
-         AND NOT EXISTS (
-           SELECT 1 FROM marketplace_orders mo
-           WHERE mo.id = affiliate_commissions.order_id AND mo.status = 'refunded'
-         )
-         AND NOT (
-           EXISTS (
-             SELECT 1 FROM marketplace_transaction_refunds r
-             WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
-           )
-           AND (affiliate_commissions.commission_rate IS NULL
-             OR affiliate_commissions.product_sale_amount_cents IS NULL
-             OR affiliate_commissions.commission_rate < 0
-             OR affiliate_commissions.product_sale_amount_cents < 0)
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM marketplace_order_items oi2
-           WHERE oi2.order_id = affiliate_commissions.order_id
-             AND oi2.product_id = affiliate_commissions.product_id
-             AND (affiliate_commissions.commission_rate IS NULL
-               OR affiliate_commissions.commission_rate < 0)
-         )`,
-        [payoutId, 'confirmed', programId, 'pending', new Date(periodStart), new Date(periodEnd)]
+      // Update commissions to reference payout, stamping each row's counted
+      // kept share (G15-A3, D-902) so a later refund void subtracts exactly
+      // what the payout counted. The update touches only the ids the
+      // selection above chose, so the row set cannot drift from it the way
+      // a duplicated predicate could (money-flows audit item 42); the
+      // status/payout guard plus the row-count check fail the transaction
+      // closed if a concurrent void or claim moved one of the rows first.
+      const valuePlaceholders = claimable
+        .map((_, i) => `($${2 + i * 2}::bigint, $${3 + i * 2}::bigint)`)
+        .join(', ');
+      const valueParams = claimable.flatMap((row) => [row.id, row.keptCents]);
+      const claimed = await client.query(
+        `UPDATE affiliate_commissions ac
+         SET payout_id = $1, status = 'confirmed', claimed_kept_cents = v.kept_cents
+         FROM (VALUES ${valuePlaceholders}) AS v(id, kept_cents)
+         WHERE ac.id = v.id AND ac.status IN ('pending', 'confirmed') AND ac.payout_id IS NULL`,
+        [payoutId, ...valueParams]
       );
+      if (claimed.rowCount !== claimable.length) {
+        throw new AppError('Payout claim raced with a concurrent change', 409, 'affiliate_payout_state_changed');
+      }
 
       // Update program totals
       await client.query(
