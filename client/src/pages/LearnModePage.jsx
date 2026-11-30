@@ -4943,7 +4943,7 @@ export default function LearnModePage() {
                 type="button"
                 className="lrn-complete-btn"
                 disabled={!goalValue || goalBusy}
-                onClick={handleSetGoal}
+                onClick={handleSetGoal} data-track="ui.97d473d449.42"
               >
                 {t('learn.startLearning.setGoal')}
               </button>
@@ -4955,7 +4955,7 @@ export default function LearnModePage() {
                   type="button"
                   className="lrn-learn-archive"
                   onClick={handleArchiveGoal}
-                  disabled={goalBusy}
+                  disabled={goalBusy} data-track="ui.97d473d449.43"
                 >
                   {t('learn.startLearning.archiveGoal')}
                 </button>
@@ -4998,7 +4998,7 @@ export default function LearnModePage() {
                             type="button"
                             className="lrn-complete-btn"
                             disabled={completing === item.guideId}
-                            onClick={() => handlePathComplete(item.guideId)}
+                            onClick={() => handlePathComplete(item.guideId)} data-track="ui.97d473d449.44"
                           >
                             {t('learn.startLearning.markComplete')}
                           </button>
@@ -5029,7 +5029,7 @@ export default function LearnModePage() {
                       className={`lrn-learn-level${skill.level === 'know' ? ' is-active' : ''}`}
                       aria-pressed={skill.level === 'know'}
                       disabled={baselineBusy === skill.name}
-                      onClick={() => handleBaselineSet(skill.name, 'know')}
+                      onClick={() => handleBaselineSet(skill.name, 'know')} data-track="ui.97d473d449.45"
                     >
                       {t('learn.startLearning.know')}
                     </button>
@@ -5038,7 +5038,7 @@ export default function LearnModePage() {
                       className={`lrn-learn-level${skill.level === 'learning' ? ' is-active' : ''}`}
                       aria-pressed={skill.level === 'learning'}
                       disabled={baselineBusy === skill.name}
-                      onClick={() => handleBaselineSet(skill.name, 'learning')}
+                      onClick={() => handleBaselineSet(skill.name, 'learning')} data-track="ui.97d473d449.46"
                     >
                       {t('learn.startLearning.learning')}
                     </button>
@@ -5047,7 +5047,7 @@ export default function LearnModePage() {
                         type="button"
                         className="lrn-learn-clear"
                         disabled={baselineBusy === skill.name}
-                        onClick={() => handleBaselineClear(skill.name)}
+                        onClick={() => handleBaselineClear(skill.name)} data-track="ui.97d473d449.47"
                       >
                         {t('learn.startLearning.clear')}
                       </button>
