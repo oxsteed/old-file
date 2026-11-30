@@ -618,6 +618,7 @@ exports.sendNotification = async ({
       // missed-maintenance SLA-breach alert email like the support alerts.
       'property_request_status',
       'property_sla_breach',
+      'property_sla_breach_realert',
     ];
     // Transactional: always attempt email when we have an address (cannot opt out of
     // security-relevant account notices via marketing-style toggles).

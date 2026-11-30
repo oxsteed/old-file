@@ -259,7 +259,7 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       params: { id: String(job.id) },
       user: helperUser(driverId),
       headers: { 'idempotency-key': key('g9e-pickup') },
-      body: { status: 'picked_up', pickupConfirmedPieces: 3, conditionAcknowledged: true },
+      body: { status: 'picked_up', pickupConfirmedPieces: 3, pieceConditions: [{ pieceIndex: 1, acknowledged: true }, { pieceIndex: 2, acknowledged: true }, { pieceIndex: 3, acknowledged: true }] },
     });
   }
 

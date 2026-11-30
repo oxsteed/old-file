@@ -365,6 +365,28 @@ ddescribe('Group 9 Slice B: driver accept work (456-460)', () => {
     expect(claimed.response.job.is_assigned_operator).toBe(true);
   });
 
+  test('D-56 (D-966): an expired document blocks claiming; renewing it unblocks the same job', async () => {
+    const driverId = await makeUser('helper', { defaultMode: 'helper' });
+    const customerId = await makeUser('customer');
+    await makeApprovedProfile(driverId);
+    const job = await makeMarketplaceJob(customerId);
+    const { rows: [doc] } = await pool.query(
+      `INSERT INTO driver_documents (driver_user_id, document_type, title, expires_at)
+       VALUES ($1, 'license', 'Expired licence', NOW() - INTERVAL '1 day') RETURNING id`,
+      [driverId]);
+
+    await expect(claimAction(actionReq({ jobId: job.id, user: helperUser(driverId) })))
+      .rejects.toMatchObject({
+        code: 'delivery_capacity_mismatch',
+        fields: { reasons: expect.arrayContaining(['documents_expired']) },
+      });
+
+    await pool.query('UPDATE driver_documents SET expires_at = NOW() + INTERVAL \'30 days\' WHERE id = $1', [doc.id]);
+    const claimed = await claimAction(actionReq({ jobId: job.id, user: helperUser(driverId) }));
+    expect(claimed.response.success).toBe(true);
+    expect(claimed.response.job.status).toBe('assigned');
+  });
+
   test('460: decline records a reason + note, upserts per driver, and never blocks claiming', async () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const otherId = await makeUser('helper', { defaultMode: 'helper' });

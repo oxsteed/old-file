@@ -49,6 +49,7 @@ const {
   supersedeSupplierKitSubstitution,
   getSupplierKitInventory,
   previewSupplierKitPublic,
+  addKitToCart,
   pauseSupplierKit,
   pauseSupplierCatalogItem,
 } = require('../controllers/affiliatePayoutsController');
@@ -359,6 +360,16 @@ dbDescribe('supplier kit builder against the real database', () => {
     expect(renamed.body.data.description).toBe('Fresh description');
     expect(first.name).toBe('Rename target kit');
   });
+
+  async function makeKitWithItemFor(kit, productId, quantity = 1) {
+    const added = await call(addSupplierKitItem, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { productId, quantity },
+    });
+    expect(added.statusCode).toBe(201);
+    return added.body.data;
+  }
 
   async function makeKitWithItem(productId, quantity = 1) {
     const kit = await makeKit();
@@ -898,5 +909,135 @@ dbDescribe('supplier kit builder against the real database', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.data.fallbackLabel).toBe('Try our Amazon program instead');
     expect(res.body.data.fallbackProgramType).toBeNull();
+  });
+
+  // G15-B12 (D-938, D-962): buying a kit writes one draft cart over
+  // the live-resolved lines and hands the buyer to the existing cart
+  // checkout; a kit that is not fully available, paused, archived, or
+  // mixed-currency never becomes a cart.
+  test('G15-B12: buying a fully available kit writes a draft cart over the effective lines', async () => {
+    const kit = await makeKit({ name: `B12 buy kit ${tag}` });
+    await makeKitWithItemFor(kit, availableProductId, 2);
+    const kitWithItems = await makeKitWithItemFor(kit, unavailableProductId, 3);
+    const item = kitWithItems.items.find((i) => i.productId === unavailableProductId);
+    const sub = await recordSubstitution(kit.id, item.id, {
+      substituteProductId: secondAvailableProductId,
+      reason: 'Original out of stock',
+    });
+    expect(sub.statusCode).toBe(201);
+
+    const res = await call(addKitToCart, {
+      user: { id: stranger.id },
+      params: { kitId: String(kit.id) },
+    });
+    expect(res.statusCode).toBe(201);
+    const { cartId, estimatedTotalCents } = res.body.data;
+    // 2 x 1000 (drywall sheet) + 3 x 450 (screws, the substitute).
+    expect(estimatedTotalCents).toBe(3350);
+
+    const { rows: [cart] } = await pool.query(
+      `SELECT * FROM shopping_carts WHERE id = $1`,
+      [cartId]
+    );
+    expect(cart.helper_id).toBe(stranger.id);
+    expect(cart.name).toBe(`Kit: ${kit.name}`);
+    expect(cart.currency).toBe('USD');
+    expect(Number(cart.subtotal_cents)).toBe(3350);
+    expect(Number(cart.total_cents)).toBe(3350);
+    expect(cart.status).toBe('draft');
+
+    const { rows: items } = await pool.query(
+      `SELECT * FROM shopping_cart_items WHERE cart_id = $1 ORDER BY sort_order`,
+      [cartId]
+    );
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      product_id: availableProductId,
+      quantity: 2,
+      unit_price_cents: 1000,
+    });
+    // The unavailable original never reaches the cart: the substitute
+    // stands in, at its live price and the item's stored quantity.
+    expect(items[1]).toMatchObject({
+      product_id: secondAvailableProductId,
+      quantity: 3,
+      unit_price_cents: 450,
+    });
+    await pool.query(`DELETE FROM shopping_carts WHERE id = $1`, [cartId]);
+  });
+
+  test('G15-B12: partial, paused, archived, unpriced, and mixed-currency kits refuse with no cart written', async () => {
+    const before = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM shopping_carts WHERE helper_id = $1`,
+      [stranger.id]
+    );
+    const count = before.rows[0].n;
+
+    const partial = await makeKit({ name: `B12 partial kit ${tag}` });
+    await makeKitWithItemFor(partial, availableProductId, 1);
+    await makeKitWithItemFor(partial, secondUnavailableProductId, 1);
+    const partialRes = await call(addKitToCart, {
+      user: { id: stranger.id },
+      params: { kitId: String(partial.id) },
+    });
+    expect(partialRes.statusCode).toBe(409);
+
+    const paused = await makeKit({ name: `B12 paused kit ${tag}` });
+    await makeKitWithItemFor(paused, availableProductId, 1);
+    const pauseRes = await call(pauseSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(paused.id) },
+      body: { reason: 'Supplier pause for the test' },
+    });
+    expect(pauseRes.statusCode).toBe(200);
+    const pausedRes = await call(addKitToCart, {
+      user: { id: stranger.id },
+      params: { kitId: String(paused.id) },
+    });
+    expect(pausedRes.statusCode).toBe(409);
+
+    const archived = await makeKit({ name: `B12 archived kit ${tag}` });
+    await makeKitWithItemFor(archived, availableProductId, 1);
+    const archiveRes = await call(archiveSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(archived.id) },
+    });
+    expect(archiveRes.statusCode).toBe(200);
+    const archivedRes = await call(addKitToCart, {
+      user: { id: stranger.id },
+      params: { kitId: String(archived.id) },
+    });
+    expect(archivedRes.statusCode).toBe(404);
+
+    const unpriced = await makeKit({ name: `B12 unpriced kit ${tag}` });
+    await makeKitWithItemFor(unpriced, unpricedProductId, 1);
+    const unpricedRes = await call(addKitToCart, {
+      user: { id: stranger.id },
+      params: { kitId: String(unpriced.id) },
+    });
+    expect(unpricedRes.statusCode).toBe(409);
+
+    const eurId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO marketplace_products(id, source, name, price_cents, currency, is_active, is_available)
+       VALUES ($1, 'internal', 'Euro widget', 500, 'EUR', true, true)`,
+      [eurId]
+    );
+    const mixed = await makeKit({ name: `B12 mixed kit ${tag}` });
+    await makeKitWithItemFor(mixed, availableProductId, 1);
+    await makeKitWithItemFor(mixed, eurId, 1);
+    const mixedRes = await call(addKitToCart, {
+      user: { id: stranger.id },
+      params: { kitId: String(mixed.id) },
+    });
+    expect(mixedRes.statusCode).toBe(409);
+    await pool.query(`DELETE FROM affiliate_supplier_kits WHERE id = $1`, [mixed.id]);
+    await pool.query(`DELETE FROM marketplace_products WHERE id = $1`, [eurId]);
+
+    const after = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM shopping_carts WHERE helper_id = $1`,
+      [stranger.id]
+    );
+    expect(after.rows[0].n).toBe(count);
   });
 });

@@ -1,0 +1,105 @@
+'use strict';
+
+// G10-8 (D-938, D-963): the OxSteed consultant cut floor.
+//
+// The floor is a platform_settings value so an admin can adjust it
+// through the existing settings change-request flow (audited there):
+//   consultant_oxsteed_cut_floor_bps, basis points, default 1000 (10%).
+//
+// Rules:
+//   - A consultant saving a cut below the floor does not change their
+//     stored cut; it opens (or refreshes) one pending
+//     consultant_cut_requests row for an admin to approve or deny.
+//   - An admin approval applies the requested cut and records it as the
+//     profile's cut_below_floor_approved_bps.
+//   - At money time the effective cut is max(floor, stored) UNLESS the
+//     stored cut equals the admin-approved below-floor value, so a
+//     grandfathered 0 cut pays the floor and an approved exception pays
+//     what was approved. An explicit admin-assigned cut on a referral is
+//     an audited admin action (referral log) and stands as written.
+
+const { readSettingRaw } = require('./platformSettingsCache');
+
+const CUT_FLOOR_SETTING_KEY = 'consultant_oxsteed_cut_floor_bps';
+const DEFAULT_CUT_FLOOR_BPS = 1000;
+
+function clampCutBps(value) {
+  const parsed = parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.max(0, Math.min(10000, parsed));
+}
+
+async function getCutFloorBps() {
+  const raw = await readSettingRaw(CUT_FLOOR_SETTING_KEY);
+  const parsed = clampCutBps(raw);
+  return parsed == null ? DEFAULT_CUT_FLOOR_BPS : parsed;
+}
+
+// The cut the money path actually pays on. storedBps is the profile's
+// default_oxsteed_cut_bps (or a referral's assigned cut already floored
+// at assignment); approvedBelowFloorBps is the profile's
+// cut_below_floor_approved_bps, honoured only while the stored cut still
+// equals it — a later self-service change to a different cut loses the
+// exemption by construction.
+function effectiveCutBps(storedBps, floorBps, approvedBelowFloorBps) {
+  const stored = clampCutBps(storedBps) ?? 0;
+  const floor = clampCutBps(floorBps) ?? DEFAULT_CUT_FLOOR_BPS;
+  const approved = clampCutBps(approvedBelowFloorBps);
+  if (approved != null && stored === approved) return stored;
+  return Math.max(floor, stored);
+}
+
+// Every cut change is appended here: consultant self-service sets,
+// below-floor requests, and admin approvals/denials. The settings
+// change-request flow audits floor changes separately.
+async function logCutChange(client, { consultantId, actorId, actorRole, action, previousBps, newBps, note }) {
+  await client.query(
+    `INSERT INTO consultant_cut_audit (consultant_id, actor_id, actor_role, action, previous_bps, new_bps, note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      consultantId,
+      actorId || null,
+      actorRole,
+      action,
+      previousBps == null ? null : clampCutBps(previousBps),
+      newBps == null ? null : clampCutBps(newBps),
+      note == null ? null : String(note).slice(0, 1000),
+    ]
+  );
+}
+
+async function getPendingCutRequest(client, consultantId) {
+  const { rows } = await client.query(
+    `SELECT r.*, u.first_name, u.last_name, u.email
+       FROM consultant_cut_requests r
+       JOIN users u ON u.id = r.consultant_id
+      WHERE r.consultant_id = $1 AND r.status = 'pending'
+      ORDER BY r.created_at DESC LIMIT 1`,
+    [consultantId]
+  );
+  return rows[0] || null;
+}
+
+async function listPendingCutRequests(client) {
+  const { rows } = await client.query(
+    `SELECT r.*, u.first_name, u.last_name, u.email,
+            p.default_oxsteed_cut_bps AS current_cut_bps
+       FROM consultant_cut_requests r
+       JOIN users u ON u.id = r.consultant_id
+       LEFT JOIN consultant_contractor_profiles p ON p.user_id = r.consultant_id
+      WHERE r.status = 'pending'
+      ORDER BY r.created_at ASC`
+  );
+  return rows;
+}
+
+module.exports = {
+  CUT_FLOOR_SETTING_KEY,
+  DEFAULT_CUT_FLOOR_BPS,
+  clampCutBps,
+  getCutFloorBps,
+  effectiveCutBps,
+  logCutChange,
+  getPendingCutRequest,
+  listPendingCutRequests,
+};

@@ -7,6 +7,7 @@ const { logAdminAction } = require('../services/auditService');
 const { csvCell } = require('../utils/csv');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess } = require('../services/access/consultantGate');
+const { getCutFloorBps, effectiveCutBps, clampCutBps } = require('../services/consultantCutService');
 const {
   createPayoutForCompletedRequest,
   attemptPayout,
@@ -90,7 +91,7 @@ async function submitBusinessLaunchRequest(req, res) {
       let assignedCut = null;
       if (consultant_id !== undefined && consultant_id !== null && consultant_id !== '') {
         const { rows: [profile] } = await client.query(
-          `SELECT user_id, default_oxsteed_cut_bps FROM consultant_contractor_profiles
+          `SELECT user_id, default_oxsteed_cut_bps, cut_below_floor_approved_bps FROM consultant_contractor_profiles
             WHERE user_id = $1 AND approval_status = 'approved' AND is_active = TRUE`,
           [consultant_id],
         );
@@ -99,7 +100,11 @@ async function submitBusinessLaunchRequest(req, res) {
           return res.status(400).json({ error: 'The selected consultant is not available.' });
         }
         addressedConsultantId = profile.user_id;
-        const oxsteedCutBps = Math.max(0, Math.min(10000, parseInt(profile.default_oxsteed_cut_bps ?? 0, 10) || 0));
+        // G10-8 (D-938, D-963): the intake prices from the consultant's
+        // default cut, floored — a grandfathered below-floor cut pays
+        // the floor unless an admin approved that exact value.
+        const floorBps = await getCutFloorBps();
+        const oxsteedCutBps = effectiveCutBps(profile.default_oxsteed_cut_bps ?? 0, floorBps, profile.cut_below_floor_approved_bps);
         const totalPriceCents = Math.round(Number(package_price || 0) * 100);
         assignedCut = {
           oxsteed_cut_bps: oxsteedCutBps,
@@ -625,13 +630,15 @@ async function assignConsultant(req, res) {
         return res.status(409).json({ error: 'Consultant minimum package requirement is higher than this launch package.' });
       }
 
-      const oxsteedCutBps = Math.max(
-        0,
-        Math.min(
-          10000,
-          parseInt(assigned_oxsteed_cut_bps ?? consultant.default_oxsteed_cut_bps ?? 0, 10) || 0
-        )
-      );
+      // G10-8 (D-938, D-963): an explicit admin-assigned cut is an
+      // audited admin action (referral log below) and stands as written;
+      // the fallback to the consultant's default is floored unless an
+      // admin approved that exact below-floor value.
+      const explicitCut = assigned_oxsteed_cut_bps == null ? null : clampCutBps(assigned_oxsteed_cut_bps);
+      const floorBps = await getCutFloorBps();
+      const oxsteedCutBps = explicitCut != null
+        ? explicitCut
+        : effectiveCutBps(consultant.default_oxsteed_cut_bps ?? 0, floorBps, consultant.cut_below_floor_approved_bps);
       const oxsteedShareCents = Math.round(totalPriceCents * (oxsteedCutBps / 10000));
       const consultantShareCents = Math.max(0, totalPriceCents - oxsteedShareCents);
 

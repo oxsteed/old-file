@@ -33,7 +33,7 @@ async function expireForUser(userId){
    const {rows}=await db.query("SELECT m.id,m.business_id,m.member_id,m.role,m.access_valid_until,b.business_name FROM business_members m JOIN businesses b ON b.id=m.business_id WHERE m.member_id=$1 AND m.status='active' AND m.access_valid_until<=NOW() ORDER BY m.id FOR UPDATE",[userId]);
    for(const member of rows){
     await db.query("UPDATE business_members SET status='revoked' WHERE id=$1",[member.id]);
-    await applyStaffOffboarding(db,{businessId:member.business_id,userId,membershipId:member.id,reason:'Membership access period ended',revokeAccountSessions:false});
+    await applyStaffOffboarding(db,{businessId:member.business_id,userId,membershipId:member.id,reason:'Membership access period ended',revokeBusinessSessions:false});
     await bumpProjection(db,userId);
     await db.query("INSERT INTO business_membership_expiry_history(membership_id,business_id,event,expires_at) VALUES($1,$2,'expired',$3)",[member.id,member.business_id,member.access_valid_until]);
    }

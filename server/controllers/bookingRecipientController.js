@@ -230,10 +230,13 @@ function sponsorshipShape(row, viewer) {
     && ((viewer.sponsorshipId && String(viewer.sponsorshipId) === String(row.id))
       || (viewer.userId && row.sponsor_user_id && String(viewer.userId) === String(row.sponsor_user_id)));
   const amountVisible = isBooker || isOwnSponsor;
+  // D-968 (R24): a sponsorship invited before the name was stored at
+  // invite time resolves the account name from the joined columns.
+  const joinedName = [row.sponsor_first_name, row.sponsor_last_name].filter(Boolean).join(' ').trim() || null;
   return {
     id: String(row.id),
     bookingId: String(row.booking_id),
-    sponsorName: row.sponsor_name || null,
+    sponsorName: row.sponsor_name || joinedName,
     sponsorEmail: isBooker || isOwnSponsor ? (row.sponsor_email || null) : null,
     amountCents: amountVisible ? Number(row.amount_cents) : null,
     currency: 'USD',
@@ -323,7 +326,9 @@ async function summaryFor(booking, party) {
   const totals = await recipientSvc.sponsorshipTotals(booking.id);
   const paidSponsored = await recipientSvc.paidSponsorshipCents(booking.id);
   const { rows: sponsorships } = await pool.query(
-    `SELECT * FROM booking_sponsorships WHERE booking_id = $1 ORDER BY created_at ASC`,
+    `SELECT s.*, u.first_name AS sponsor_first_name, u.last_name AS sponsor_last_name
+       FROM booking_sponsorships s LEFT JOIN users u ON u.id = s.sponsor_user_id
+      WHERE s.booking_id = $1 ORDER BY s.created_at ASC`,
     [booking.id]
   );
   const { rows: jobRows } = await pool.query(
@@ -841,6 +846,24 @@ async function resolveUserIdByEmail(email) {
   }
 }
 
+// D-968 (R24): the display name for a sponsor account, used when the
+// booker invites by email without typing a name. The recipient sees
+// this name (never the email, never an amount).
+async function resolveDisplayName(userId) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT first_name, last_name FROM users WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+      [userId]
+    );
+    if (!rows[0]) return null;
+    const name = [rows[0].first_name, rows[0].last_name].filter(Boolean).join(' ').trim();
+    return name || null;
+  } catch (err) {
+    logger.warn('Failed to resolve sponsor display name', { error: err.message });
+    return null;
+  }
+}
+
 /** Notify a removed account party that their access ended (item 120). */
 async function notifyRemovedParty(booking, userId) {
   if (!userId) return;
@@ -912,6 +935,11 @@ exports.replaceContact = async (req, res) => {
     }
     await logBookingAudit(booking.id, `${kind}_replaced`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
+    // R50 (D-588): a removed named-only party gets the notice on their
+    // registered update email, the same channel as guest-access removal.
+    const removedChannel = oldUserId
+      ? 'account'
+      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind);
     // Deliver the fresh link to the new account party, if there is one.
     if (userId) {
       const isRecipient = kind === 'recipient';
@@ -942,6 +970,8 @@ exports.replaceContact = async (req, res) => {
         recipientToken: kind === 'recipient' ? token : undefined,
         statusToken: kind === 'site_contact' ? token : undefined,
         statusTokenExpiresAt: expiresAt,
+        removedNotified: removedChannel !== 'none',
+        removedChannel,
       },
     });
   } catch (err) {
@@ -965,13 +995,9 @@ exports.removeGuestAccess = async (req, res) => {
       return sendValidationError(res, { kind: 'Kind must be recipient or site_contact' });
     }
     const oldUserId = kind === 'recipient' ? booking.recipient_user_id : booking.site_contact_user_id;
-    // D-588 (item 120): when the removed party has a registered update
-    // email, the removal notice is emailed there; the response says
-    // which channel carried the notice, or 'none' when there is none.
-    const { rows: updateEmails } = await pool.query(
-      `SELECT email FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2`,
-      [booking.id, kind]
-    );
+    // D-588 (item 120, R50): when the removed party has a registered
+    // update email, the removal notice is emailed there; the response
+    // says which channel carried the notice, or 'none' when there is none.
     let updated;
     if (kind === 'recipient') {
       const { rows } = await pool.query(
@@ -1001,21 +1027,9 @@ exports.removeGuestAccess = async (req, res) => {
     }
     await logBookingAudit(booking.id, `${kind}_access_removed`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
-    let channel = oldUserId ? 'account' : 'none';
-    if (!oldUserId && updateEmails.length) {
-      for (const row of updateEmails) {
-        try {
-          await sendEmail({
-            to: row.email,
-            subject: 'Your access to a booking visit has ended',
-            text: `Your access to the visit for ${booking.service_name} on ${booking.requested_date} has been removed by the booker. The status link no longer works.`,
-          });
-          channel = 'email';
-        } catch (err) {
-          logger.warn('Failed to email removal notice', { bookingId: booking.id, error: err.message });
-        }
-      }
-    }
+    const channel = oldUserId
+      ? 'account'
+      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind);
     return res.json({
       success: true,
       data: {
@@ -1568,7 +1582,11 @@ exports.createSponsorship = async (req, res) => {
     if (sponsorUserId && sponsorUserId === String(booking.customer_id)) {
       return sendValidationError(res, { sponsorUserId: 'The sponsor must be someone other than the booker' });
     }
-    const sponsorName = cleanText(req.body?.sponsorName || req.body?.name, 200);
+    const sponsorName = cleanText(req.body?.sponsorName || req.body?.name, 200)
+      // D-968 (R24): an email that resolves to an account stores that
+      // account's display name, so the recipient sees who pays even
+      // when the booker invited by email alone. A booker-typed name wins.
+      || (sponsorUserId ? await resolveDisplayName(sponsorUserId) : null);
     if (!sponsorUserId && !email && !sponsorName) {
       return sendValidationError(res, { sponsorEmail: 'Invite the sponsor by email or name' });
     }
@@ -1667,7 +1685,9 @@ exports.listSponsorships = async (req, res) => {
     const loaded = await loadAccountBooking(req, res, ['booker', 'sponsor']);
     if (!loaded) return;
     const { rows } = await pool.query(
-      `SELECT * FROM booking_sponsorships WHERE booking_id = $1 ORDER BY created_at ASC`,
+      `SELECT s.*, u.first_name AS sponsor_first_name, u.last_name AS sponsor_last_name
+         FROM booking_sponsorships s LEFT JOIN users u ON u.id = s.sponsor_user_id
+        WHERE s.booking_id = $1 ORDER BY s.created_at ASC`,
       [loaded.booking.id]
     );
     const refreshed = [];

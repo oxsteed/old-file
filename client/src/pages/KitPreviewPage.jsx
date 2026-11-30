@@ -7,25 +7,35 @@
  *
  * Render stored lines only (D-835): names, quantities, live prices,
  * substitutions, and the fallback label all come from the kit and the
- * catalog. Nothing here is invented, and nothing here sells anything:
- * there is no purchase flow in this slice, so the page links back to
- * the marketplace instead of a checkout that does not exist.
+ * catalog. Nothing here is invented.
+ *
+ * G15-B12 (D-938): the page sells the kit through POST
+ * /affiliate/kits/:kitId/add-to-cart, which resolves the lines live
+ * once and writes a draft cart; the buyer then checks out through the
+ * existing cart checkout. A kit that is not fully available cannot be
+ * bought as a kit, so the button stays disabled with the availability
+ * badge explaining why.
  */
 import { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
 import { formatCents } from '../lib/format';
 
 export default function KitPreviewPage() {
   const { t } = useTranslation();
   const { kitId } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [buyBusy, setBuyBusy] = useState(false);
+  const [buyError, setBuyError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +69,25 @@ export default function KitPreviewPage() {
           ? t('kitPreview.availabilityPartial')
           : t('kitPreview.availabilityNone')
     : '';
+
+  // G15-B12 (D-938): buy the kit as one draft cart, then land on the
+  // cart page where the existing checkout takes over.
+  const canBuy = Boolean(preview && !preview.paused && preview.availability === 'full' && preview.items.length > 0);
+  const buyKit = async () => {
+    if (!canBuy || buyBusy) return;
+    setBuyBusy(true);
+    setBuyError('');
+    try {
+      const r = await api.post(`/affiliate/kits/${kitId}/add-to-cart`);
+      const cartId = r.data?.data?.cartId;
+      if (!cartId) throw new Error('no cart');
+      navigate(`/cart/${cartId}`);
+    } catch (e) {
+      setBuyError(e?.response?.data?.error || t('kitPreview.buyFailed'));
+    } finally {
+      setBuyBusy(false);
+    }
+  };
 
   return (
     <PageShell>
@@ -165,7 +194,27 @@ export default function KitPreviewPage() {
                   : preview.fallbackLabel}
               </p>
             )}
-            <div>
+            <div className="flex flex-wrap items-center gap-3">
+              {buyError && (
+                <p className="w-full text-sm text-red-400">{buyError}</p>
+              )}
+              {user ? (
+                <button
+                  type="button"
+                  onClick={buyKit}
+                  disabled={!canBuy || buyBusy}
+                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50"
+                >
+                  {buyBusy ? t('kitPreview.addingKit') : t('kitPreview.buyKit')}
+                </button>
+              ) : (
+                <Link
+                  to={`/login?next=${encodeURIComponent(`/kits/${kitId}`)}`}
+                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500"
+                >
+                  {t('kitPreview.signInToBuy')}
+                </Link>
+              )}
               <Link to="/products" className="inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
                 {t('kitPreview.browseProducts')}
               </Link>

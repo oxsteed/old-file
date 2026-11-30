@@ -57,6 +57,16 @@ describeDb('Group 4 rest: change requests without a work agreement (183)', () =>
     expect(Number(job.job_value_cents)).toBe(24000);
     const { rows: pays } = await pool.query('SELECT 1 FROM payments WHERE job_id=$1', [jobId]);
     expect(pays).toHaveLength(0);
+    // D-965: accepting mints the agreement for signature and links it.
+    expect(done.agreementId).toMatch(/^[0-9a-f-]{36}$/i);
+    const { rows: [ag] } = await pool.query('SELECT * FROM work_agreements WHERE id=$1', [done.agreementId]);
+    expect(ag).toMatchObject({ job_id: jobId, status: 'pending_signatures' });
+    const { rows: [ver] } = await pool.query('SELECT content FROM work_agreement_versions WHERE agreement_id=$1 ORDER BY version_number DESC LIMIT 1', [done.agreementId]);
+    expect(ver.content.priceCents).toBe(24000);
+    expect(ver.content.scope).toContain('one sheet only');
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: client, type: 'work_agreement_signature_requested' }));
+    // The minted agreement now owns later changes: a new request 409s to its change orders.
+    await expect(svc.propose(helper, jobId, { description: scope, priceChangeCents: 100 })).rejects.toMatchObject({ code: 'use_work_agreement_change_order' });
     const history = await svc.list(client, jobId);
     expect(history.map((h) => [h.version, h.status]).sort()).toEqual([[1, 'countered'], [2, 'accepted']]);
     const { rows: revs } = await pool.query("SELECT 1 FROM job_revisions WHERE job_id=$1 AND source='change_order'", [jobId]);

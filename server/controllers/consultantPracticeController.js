@@ -4,6 +4,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { notifySupportStaff } = require('../services/supportNotificationService');
+const { getCutFloorBps, effectiveCutBps } = require('../services/consultantCutService');
 
 // Group 10 Slice I (items 546-550): operate the practice.
 // The consultant's own practice reports (546-549) are read-only
@@ -92,7 +93,7 @@ function timeToMinutes(value) {
 
 async function loadPracticeProfile(userId) {
   const { rows } = await db.query(
-    `SELECT timezone, default_oxsteed_cut_bps
+    `SELECT timezone, default_oxsteed_cut_bps, cut_below_floor_approved_bps
        FROM consultant_contractor_profiles WHERE user_id = $1`,
     [userId],
   );
@@ -352,7 +353,17 @@ function splitPayment(amountCents, oxsteedBps) {
 async function getEarnings(req, res) {
   try {
     const profile = await loadPracticeProfile(req.user.id);
-    const defaultCutBps = profile?.default_oxsteed_cut_bps ?? 2000;
+    // G10-8 (D-938, D-963): the earnings report prices the fallback
+    // split (no assigned cut on the referral) at the effective cut —
+    // the floor, unless an admin approved the stored below-floor value.
+    // A stored assigned cut was floored at assignment time (or set
+    // explicitly by an admin) and is used as written.
+    const floorBps = await getCutFloorBps();
+    const defaultCutBps = effectiveCutBps(
+      profile?.default_oxsteed_cut_bps ?? 2000,
+      floorBps,
+      profile?.cut_below_floor_approved_bps
+    );
     // Totals, monthly breakdown, and status counts are unlimited
     // aggregates: the per-payment row list is capped at MAX_ROWS, and
     // totals computed from it would silently under-report a consultant

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   checklistItems,
@@ -46,8 +46,19 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [pickupPieces, setPickupPieces] = useState('');
-  const [conditionAck, setConditionAck] = useState(false);
-  const [conditionNote, setConditionNote] = useState('');
+  // 468 (D-927): one condition ack per collected piece, indexed by piece
+  // (row i is piece i + 1). The rows follow the typed confirmed count.
+  const [pieceAcks, setPieceAcks] = useState([]);
+  const confirmedPieceCount = Number(pickupPieces);
+  const pickupPieceRows = useMemo(() => {
+    if (!Number.isInteger(confirmedPieceCount) || confirmedPieceCount < 1 || confirmedPieceCount > 9999) return [];
+    return Array.from({ length: confirmedPieceCount }, (_, i) => pieceAcks[i] || { acknowledged: false, note: '' });
+  }, [confirmedPieceCount, pieceAcks]);
+  const setPickupPieceAck = useCallback((index, patch) => setPieceAcks((prev) => {
+    const next = [...prev];
+    next[index] = { ...(next[index] || { acknowledged: false, note: '' }), ...patch };
+    return next;
+  }), []);
   const [issueCode, setIssueCode] = useState('delay');
   const [issueDescription, setIssueDescription] = useState('');
   const [proofValue, setProofValue] = useState('');
@@ -110,14 +121,18 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
       setError(t('delivery.detail.pickupPiecesRequired'));
       return;
     }
+    if (pickupPieceRows.length !== pieces || pickupPieceRows.some((row) => !row.acknowledged)) {
+      setError(t('delivery.detail.pickupPieceAckRequired'));
+      return;
+    }
+    const pieceConditions = pickupPieceRows.map((row, i) => ({ pieceIndex: i + 1, acknowledged: true, note: row.note || undefined }));
     const payload = {
       status: 'picked_up',
       pickupConfirmedPieces: pieces,
-      conditionAcknowledged: conditionAck,
-      conditionNote,
+      pieceConditions,
     };
     queueOrRun('status', payload, () => updateDeliveryStatus(jobId, 'picked_up', {
-      pickupConfirmedPieces: pieces, conditionAcknowledged: conditionAck, conditionNote,
+      pickupConfirmedPieces: pieces, pieceConditions,
     }));
   };
 
@@ -235,11 +250,15 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
               </div>
             </div>
           ) : <p>{t('delivery.detail.pickupConditionNoPhotos')}</p>}
-          <label><input type="checkbox" checked={conditionAck} onChange={(event) => setConditionAck(event.target.checked)} data-track="ui.53919f0dd7.1" /> {pickupPhotos.length ? t('delivery.detail.pickupCondition') : t('delivery.detail.pickupConditionSelfChecked')}</label>
-          <label className="delivery-field">{t('delivery.detail.pickupConditionNote')}
-            <input className="delivery-input" value={conditionNote} onChange={(event) => setConditionNote(event.target.value)} maxLength={500} />
-          </label>
-          <button type="button" className="delivery-button delivery-button--primary" disabled={!conditionAck} onClick={handlePickup} data-track="ui.53919f0dd7.2">
+          {pickupPieceRows.map((row, i) => (
+            <div key={i}>
+              <label><input type="checkbox" checked={row.acknowledged} onChange={(event) => setPickupPieceAck(i, { acknowledged: event.target.checked })} data-track="ui.53919f0dd7.1" /> {pickupPhotos.length ? t('delivery.detail.pieceCondition', { index: i + 1 }) : t('delivery.detail.pieceConditionSelfChecked', { index: i + 1 })}</label>
+              <label className="delivery-field">{t('delivery.detail.pickupConditionNote')}
+                <input className="delivery-input" value={row.note} onChange={(event) => setPickupPieceAck(i, { note: event.target.value })} maxLength={500} />
+              </label>
+            </div>
+          ))}
+          <button type="button" className="delivery-button delivery-button--primary" disabled={pickupPieceRows.length === 0 || pickupPieceRows.some((row) => !row.acknowledged)} onClick={handlePickup} data-track="ui.53919f0dd7.2">
             {t('delivery.offline.confirmPickup')}
           </button>
         </fieldset>

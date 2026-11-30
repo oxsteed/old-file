@@ -389,4 +389,37 @@ suite('S-11 offboarding records, reassignment, rehire (DB)', () => {
     );
     expect(avail.user_id).toBeNull();
   });
+
+  test('G5-32: removal revokes only this business sessions; other business and account sessions survive', async () => {
+    const { rows: [bizB] } = await db.query(
+      `INSERT INTO businesses (user_id, business_name) VALUES ($1, $2) RETURNING id`,
+      [OWNER, `Offboard Biz B ${stamp}`]
+    );
+    const mkSession = (businessId) => db.query(
+      `INSERT INTO sessions (user_id, refresh_token, is_valid, expires_at, remember_me, business_id)
+       VALUES ($1, $2, TRUE, NOW() + INTERVAL '7 days', FALSE, $3) RETURNING id`,
+      [EMPLOYEE2, `g532-${businessId || 'null'}-${Date.now()}-${Math.random()}`, businessId]
+    ).then((r) => r.rows[0].id);
+    const here = await mkSession(bizId);
+    const other = await mkSession(bizB.id);
+    const account = await mkSession(null);
+    const result = await withTransaction(db, (client) =>
+      applyStaffOffboarding(client, {
+        businessId: bizId,
+        userId: EMPLOYEE2,
+        reason: 'G5-32 scope check',
+        membershipId: employee2MembershipId,
+        removedBy: OWNER,
+      })
+    );
+    expect(result.refreshTokensRevoked).toBe(1);
+    const { rows } = await db.query(
+      `SELECT id, is_valid FROM sessions WHERE id = ANY($1::bigint[]) ORDER BY id`,
+      [[here, other, account]]
+    );
+    const byId = Object.fromEntries(rows.map((r) => [String(r.id), r.is_valid]));
+    expect(byId[String(here)]).toBe(false);
+    expect(byId[String(other)]).toBe(true);
+    expect(byId[String(account)]).toBe(true);
+  });
 });

@@ -4507,6 +4507,152 @@ export default function LearnModePage() {
     }
   }, [reassignTo, reassignReason, loadMentoring, t]);
 
+  // ── 8d: Assess skills (816-820) ───────────────────────────────────
+  const [assessments, setAssessments] = useState(null);
+  const [assessmentsLoading, setAssessmentsLoading] = useState(false);
+  const [assessmentsError, setAssessmentsError] = useState('');
+  const [rubrics, setRubrics] = useState([]);
+  const [requestSkill, setRequestSkill] = useState('');
+  const [requestAssessor, setRequestAssessor] = useState('');
+  const [requestBusy, setRequestBusy] = useState(false);
+  const [requestError, setRequestError] = useState('');
+  const [evidence, setEvidence] = useState({});
+  const [evidenceLoading, setEvidenceLoading] = useState(null);
+  const [decisionLevels, setDecisionLevels] = useState({});
+  const [decisionOutcome, setDecisionOutcome] = useState({});
+  const [decisionNote, setDecisionNote] = useState({});
+  const [decisionBusy, setDecisionBusy] = useState(null);
+  const [decisionError, setDecisionError] = useState('');
+  const [declineReason, setDeclineReason] = useState({});
+  const [appealReason, setAppealReason] = useState({});
+  const [appealBusy, setAppealBusy] = useState(null);
+  const [appealError, setAppealError] = useState('');
+  const [assessActionBusy, setAssessActionBusy] = useState(null);
+
+  const loadAssessments = useCallback(async () => {
+    if (!user) return;
+    setAssessmentsLoading(true);
+    try {
+      const [mineRes, asAssessorRes, rubricsRes] = await Promise.all([
+        api.get('/learn/learner/assessments'),
+        api.get('/learn/learner/assessments/as-assessor'),
+        api.get('/learn/learner/assessments/rubrics'),
+      ]);
+      setAssessments({
+        mine: mineRes.data?.assessments || [],
+        asAssessor: asAssessorRes.data?.assessments || [],
+      });
+      setRubrics(rubricsRes.data?.rubrics || []);
+      setAssessmentsError('');
+    } catch {
+      setAssessmentsError(t('learn.assessSkills.loadError'));
+    } finally {
+      setAssessmentsLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadAssessments(); }, [loadAssessments]);
+
+  const handleAssessmentRequest = useCallback(async () => {
+    if (!requestSkill || !requestAssessor) return;
+    setRequestBusy(true);
+    setRequestError('');
+    try {
+      await api.post('/learn/learner/assessments', {
+        skill_name: requestSkill,
+        assessor_id: requestAssessor,
+      });
+      setRequestSkill('');
+      setRequestAssessor('');
+      loadAssessments();
+    } catch (err) {
+      setRequestError(err?.response?.data?.error || t('learn.assessSkills.requestError'));
+    } finally {
+      setRequestBusy(false);
+    }
+  }, [requestSkill, requestAssessor, loadAssessments, t]);
+
+  const handleEvidenceLoad = useCallback(async (assessmentId) => {
+    if (evidence[assessmentId]) { setEvidence((prev) => ({ ...prev, [assessmentId]: null })); return; }
+    setEvidenceLoading(assessmentId);
+    try {
+      const res = await api.get(`/learn/learner/assessments/${assessmentId}/evidence`);
+      setEvidence((prev) => ({ ...prev, [assessmentId]: res.data || null }));
+    } catch {
+      setAssessmentsError(t('learn.assessSkills.loadError'));
+    } finally {
+      setEvidenceLoading(null);
+    }
+  }, [evidence, t]);
+
+  const handleDecision = useCallback(async (assessmentId) => {
+    const levels = decisionLevels[assessmentId] || {};
+    const outcome = decisionOutcome[assessmentId] || '';
+    const note = (decisionNote[assessmentId] || '').trim();
+    if (!outcome || !note) return;
+    setDecisionBusy(assessmentId);
+    setDecisionError('');
+    try {
+      await api.post(`/learn/learner/assessments/${assessmentId}/decisions`, {
+        levels,
+        outcome,
+        note,
+      });
+      setDecisionLevels((prev) => ({ ...prev, [assessmentId]: {} }));
+      setDecisionOutcome((prev) => ({ ...prev, [assessmentId]: '' }));
+      setDecisionNote((prev) => ({ ...prev, [assessmentId]: '' }));
+      loadAssessments();
+    } catch (err) {
+      setDecisionError(err?.response?.data?.error || t('learn.assessSkills.decisionError'));
+    } finally {
+      setDecisionBusy(null);
+    }
+  }, [decisionLevels, decisionOutcome, decisionNote, loadAssessments, t]);
+
+  const handleDecline = useCallback(async (assessmentId) => {
+    const reason = (declineReason[assessmentId] || '').trim();
+    if (!reason) return;
+    setAssessActionBusy(assessmentId);
+    setDecisionError('');
+    try {
+      await api.post(`/learn/learner/assessments/${assessmentId}/decline`, { reason });
+      setDeclineReason((prev) => ({ ...prev, [assessmentId]: '' }));
+      loadAssessments();
+    } catch (err) {
+      setDecisionError(err?.response?.data?.error || t('learn.assessSkills.decisionError'));
+    } finally {
+      setAssessActionBusy(null);
+    }
+  }, [declineReason, loadAssessments, t]);
+
+  const handleWithdraw = useCallback(async (assessmentId) => {
+    setAssessActionBusy(assessmentId);
+    try {
+      await api.post(`/learn/learner/assessments/${assessmentId}/withdraw`);
+      loadAssessments();
+    } catch {
+      setAssessmentsError(t('learn.assessSkills.loadError'));
+    } finally {
+      setAssessActionBusy(null);
+    }
+  }, [loadAssessments, t]);
+
+  const handleAppeal = useCallback(async (assessmentId) => {
+    const reason = (appealReason[assessmentId] || '').trim();
+    if (!reason) return;
+    setAppealBusy(assessmentId);
+    setAppealError('');
+    try {
+      await api.post(`/learn/learner/assessments/${assessmentId}/appeals`, { reason });
+      setAppealReason((prev) => ({ ...prev, [assessmentId]: '' }));
+      loadAssessments();
+    } catch (err) {
+      setAppealError(err?.response?.data?.error || t('learn.assessSkills.appealError'));
+    } finally {
+      setAppealBusy(null);
+    }
+  }, [appealReason, loadAssessments, t]);
+
   const enrollInProgram = useCallback(async (slug) => {
     if (enrollBusy || !user) return;
     setEnrollBusy(slug);
@@ -6172,6 +6318,277 @@ export default function LearnModePage() {
                 </ul>
               </>
             )}
+          </div>
+        </section>
+        )}
+
+        {/* ── 8d: Assess skills (816-820) ────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.assessSkills.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.assessSkills.title')}</p>
+          <p className="lrn-program-intro">{t('learn.assessSkills.subtitle')}</p>
+          {assessmentsLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {assessmentsError && <p className="lrn-program-error">{assessmentsError}</p>}
+          {requestError && <p className="lrn-program-error">{requestError}</p>}
+          {decisionError && <p className="lrn-program-error">{decisionError}</p>}
+          {appealError && <p className="lrn-program-error">{appealError}</p>}
+
+          {/* 816: Request an assessment */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.assessSkills.requestTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.assessSkills.requestSubtitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-assess-skill">{t('learn.assessSkills.skillLabel')}</label>
+              <select
+                id="lrn-assess-skill"
+                value={requestSkill}
+                onChange={(e) => setRequestSkill(e.target.value)}
+              >
+                <option value="">{t('learn.assessSkills.skillPlaceholder')}</option>
+                {rubrics.map((rubric) => (
+                  <option key={rubric.id} value={rubric.skillName}>{rubric.skillName}</option>
+                ))}
+              </select>
+              <label htmlFor="lrn-assess-mentor">{t('learn.assessSkills.assessorLabel')}</label>
+              <select
+                id="lrn-assess-mentor"
+                value={requestAssessor}
+                onChange={(e) => setRequestAssessor(e.target.value)}
+              >
+                <option value="">{t('learn.assessSkills.assessorPlaceholder')}</option>
+                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
+                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!requestSkill || !requestAssessor || requestBusy}
+                onClick={handleAssessmentRequest} data-track="ui.97d473d449.83"
+              >
+                {t('learn.assessSkills.request')}
+              </button>
+            </div>
+          </div>
+
+          {/* 820: My assessments and their history */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.assessSkills.myTitle')}</p>
+            {assessments?.mine?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.assessSkills.myEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(assessments?.mine || []).map((a) => (
+                <li key={a.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{a.skillName} — {a.assessorDisplayName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t(`learn.assessSkills.status.${a.status}`)}
+                    {a.latestDecision ? ` · ${t(`learn.assessSkills.outcome.${a.latestDecision.outcome}`)}` : ''}
+                  </span>
+                  {a.latestDecision && a.latestDecision.note && (
+                    <p className="lrn-program-intro">{a.latestDecision.note}</p>
+                  )}
+                  {a.openAppealId && (
+                    <p className="lrn-program-intro">{t('learn.assessSkills.appealPending')}</p>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={evidenceLoading === a.id}
+                    onClick={() => handleEvidenceLoad(a.id)} data-track="ui.97d473d449.84"
+                  >
+                    {evidence[a.id] ? t('learn.assessSkills.hideEvidence') : t('learn.assessSkills.reviewEvidence')}
+                  </button>
+                  {evidence[a.id] && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-learn-subhead">{t('learn.assessSkills.evidenceTitle')}</p>
+                      {(evidence[a.id].evidence?.submissions?.length || 0) === 0
+                        && (evidence[a.id].evidence?.receipts?.length || 0) === 0
+                        && (evidence[a.id].evidence?.feedback?.length || 0) === 0
+                        && (evidence[a.id].evidence?.sessions?.length || 0) === 0 && (
+                        <p className="lrn-program-intro">{t('learn.assessSkills.evidenceEmpty')}</p>
+                      )}
+                      {(evidence[a.id].evidence?.submissions || []).map((s) => (
+                        <p key={`sub-${s.id}`} className="lrn-program-intro">{s.guideTitle || s.guideId} — {s.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.receipts || []).map((r) => (
+                        <p key={`rec-${r.guideId}`} className="lrn-program-intro">{r.guideTitle || r.guideId}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.feedback || []).map((f) => (
+                        <p key={`fb-${f.id}`} className="lrn-program-intro">{f.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.sessions || []).map((s) => (
+                        <p key={`sess-${s.id}`} className="lrn-program-intro">
+                          {new Date(s.scheduledAt).toLocaleString()} — {t(`learn.getMentoring.sessionStatus.${s.status}`)}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {a.status === 'requested' && (
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={assessActionBusy === a.id}
+                      onClick={() => handleWithdraw(a.id)} data-track="ui.97d473d449.85"
+                    >
+                      {t('learn.assessSkills.withdraw')}
+                    </button>
+                  )}
+                  {a.status === 'decided' && !a.openAppealId && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-learn-subhead">{t('learn.assessSkills.appealTitle')}</p>
+                      <label className="lrn-label" htmlFor={`lrn-appeal-${a.id}`}>{t('learn.assessSkills.appealLabel')}</label>
+                      <textarea
+                        id={`lrn-appeal-${a.id}`}
+                        className="lrn-learn-search lrn-train-textarea"
+                        rows={2}
+                        maxLength={1000}
+                        value={appealReason[a.id] || ''}
+                        onChange={(e) => setAppealReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                        placeholder={t('learn.assessSkills.appealPlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={appealBusy === a.id || !(appealReason[a.id] || '').trim()}
+                        onClick={() => handleAppeal(a.id)} data-track="ui.97d473d449.86"
+                      >
+                        {t('learn.assessSkills.appeal')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 817/818: Assessments I decide, with the evidence I may read */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.assessSkills.asAssessorTitle')}</p>
+            {assessments?.asAssessor?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.assessSkills.asAssessorEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(assessments?.asAssessor || []).map((a) => (
+                <li key={a.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{a.learnerDisplayName} — {a.skillName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t(`learn.assessSkills.status.${a.status}`)}
+                    {a.latestDecision ? ` · ${t(`learn.assessSkills.outcome.${a.latestDecision.outcome}`)}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={evidenceLoading === a.id}
+                    onClick={() => handleEvidenceLoad(a.id)} data-track="ui.97d473d449.87"
+                  >
+                    {evidence[a.id] ? t('learn.assessSkills.hideEvidence') : t('learn.assessSkills.reviewEvidence')}
+                  </button>
+                  {evidence[a.id] && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-learn-subhead">{t('learn.assessSkills.evidenceTitle')}</p>
+                      {(evidence[a.id].evidence?.submissions?.length || 0) === 0
+                        && (evidence[a.id].evidence?.receipts?.length || 0) === 0
+                        && (evidence[a.id].evidence?.feedback?.length || 0) === 0
+                        && (evidence[a.id].evidence?.sessions?.length || 0) === 0 && (
+                        <p className="lrn-program-intro">{t('learn.assessSkills.evidenceEmpty')}</p>
+                      )}
+                      {(evidence[a.id].evidence?.submissions || []).map((s) => (
+                        <p key={`sub-${s.id}`} className="lrn-program-intro">{s.guideTitle || s.guideId} — {s.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.receipts || []).map((r) => (
+                        <p key={`rec-${r.guideId}`} className="lrn-program-intro">{r.guideTitle || r.guideId}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.feedback || []).map((f) => (
+                        <p key={`fb-${f.id}`} className="lrn-program-intro">{f.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.sessions || []).map((s) => (
+                        <p key={`sess-${s.id}`} className="lrn-program-intro">
+                          {new Date(s.scheduledAt).toLocaleString()} — {t(`learn.getMentoring.sessionStatus.${s.status}`)}
+                        </p>
+                      ))}
+                      {a.status === 'requested' && (
+                        <>
+                          <p className="lrn-learn-subhead">{t('learn.assessSkills.decisionTitle')}</p>
+                          {(evidence[a.id].rubric?.criteria || []).map((c) => (
+                            <div key={c.id} className="lrn-learn-goal">
+                              <label htmlFor={`lrn-decide-${a.id}-${c.id}`}>{c.name}</label>
+                              <select
+                                id={`lrn-decide-${a.id}-${c.id}`}
+                                value={(decisionLevels[a.id] || {})[c.id] || ''}
+                                onChange={(e) => setDecisionLevels((prev) => ({
+                                  ...prev,
+                                  [a.id]: { ...(prev[a.id] || {}), [c.id]: e.target.value },
+                                }))}
+                              >
+                                <option value="">{t('learn.assessSkills.levelLabel')}</option>
+                                {(c.levels || []).map((level) => (
+                                  <option key={level.label} value={level.label}>{level.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                          ))}
+                          <div className="lrn-learn-goal">
+                            <label htmlFor={`lrn-outcome-${a.id}`}>{t('learn.assessSkills.outcomeLabel')}</label>
+                            <select
+                              id={`lrn-outcome-${a.id}`}
+                              value={decisionOutcome[a.id] || ''}
+                              onChange={(e) => setDecisionOutcome((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                            >
+                              <option value="">{t('learn.assessSkills.outcomeLabel')}</option>
+                              {['not_yet', 'developing', 'proficient', 'exemplary'].map((o) => (
+                                <option key={o} value={o}>{t(`learn.assessSkills.outcome.${o}`)}</option>
+                              ))}
+                            </select>
+                            <label htmlFor={`lrn-note-${a.id}`}>{t('learn.assessSkills.noteLabel')}</label>
+                            <textarea
+                              id={`lrn-note-${a.id}`}
+                              className="lrn-learn-search lrn-train-textarea"
+                              rows={2}
+                              maxLength={1000}
+                              value={decisionNote[a.id] || ''}
+                              onChange={(e) => setDecisionNote((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                              placeholder={t('learn.assessSkills.notePlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              disabled={
+                                decisionBusy === a.id
+                                || !decisionOutcome[a.id]
+                                || !(decisionNote[a.id] || '').trim()
+                                || (evidence[a.id].rubric?.criteria || []).some((c) => !((decisionLevels[a.id] || {})[c.id]))
+                              }
+                              onClick={() => handleDecision(a.id)} data-track="ui.97d473d449.88"
+                            >
+                              {t('learn.assessSkills.decide')}
+                            </button>
+                          </div>
+                          <div className="lrn-learn-goal">
+                            <label htmlFor={`lrn-decline-${a.id}`}>{t('learn.assessSkills.declineLabel')}</label>
+                            <input
+                              id={`lrn-decline-${a.id}`}
+                              className="lrn-learn-search"
+                              value={declineReason[a.id] || ''}
+                              onChange={(e) => setDeclineReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                              placeholder={t('learn.assessSkills.declinePlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              disabled={assessActionBusy === a.id || !(declineReason[a.id] || '').trim()}
+                              onClick={() => handleDecline(a.id)} data-track="ui.97d473d449.89"
+                            >
+                              {t('learn.assessSkills.decline')}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
         )}

@@ -183,6 +183,10 @@ const businessTeamNotifications = {
     title: t('Maintenance deadline missed', 'Se venció el plazo de mantenimiento', 'Délai d’entretien dépassé', 'Dat limit antretyen an pase', 'تم تجاوز الموعد النهائي للصيانة'),
     body: t('{title} missed its maintenance deadline.', '{title} no cumplió su plazo de mantenimiento.', '{title} a dépassé son délai d’entretien.', '{title} rate dat limit antretyen li.', 'تجاوز {title} الموعد النهائي للصيانة.'),
   },
+  property_sla_breach_realert: {
+    title: t('Reminder: maintenance deadline missed', 'Recordatorio: se venció el plazo de mantenimiento', 'Rappel : délai d’entretien dépassé', 'Rapèl: dat limit antretyen an pase', 'تذكير: تم تجاوز الموعد النهائي للصيانة'),
+    body: t('{title} is still past its maintenance deadline.', '{title} sigue vencido.', '{title} est toujours en retard.', '{title} toujou an reta.', 'ما زال {title} متجاوزاً الموعد النهائي للصيانة.'),
+  },
   property_budget_over: {
     title: t('Over budget', 'Presupuesto excedido', 'Budget dépassé', 'Bidjè depase', 'تجاوز الميزانية'),
     body: t('{property} is over its monthly maintenance budget.', '{property} superó su presupuesto mensual de mantenimiento.', '{property} dépasse son budget d’entretien mensuel.', '{property} depase bidjè antretyen chak mwa li.', 'تجاوز {property} ميزانية الصيانة الشهرية.'),

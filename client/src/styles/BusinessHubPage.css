@@ -1306,3 +1306,5 @@ html:not(.dark) .bh-status-pending {
 .bh-invpay-error { color: #f87171; }
 .bh-invpay-notice { color: #4ade80; }
 .bh-invpay-toggle { margin-left: 0.3rem; }
+.bh-support-link-block { margin-bottom: 1rem; }
+.bh-support-link-hint { font-size: 0.85rem; color: var(--muted-text); margin-top: 0.5rem; }

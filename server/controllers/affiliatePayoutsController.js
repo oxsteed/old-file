@@ -63,6 +63,7 @@ const {
   supersedeSubstitution: supersedeSubstitutionInDb,
   getKitInventory: getKitInventoryFromDb,
   getKitPreview: getKitPreviewFromDb,
+  addKitToCart: addKitToCartInDb,
 } = require('../services/affiliateSupplierKits');
 const {
   getItemProfile: getCatalogItemProfileFromDb,
@@ -1800,6 +1801,19 @@ async function previewSupplierKitPublic(req, res) {
     res.json({ success: true, data: preview });
   } catch (error) {
     kitServiceError(res, error, 'Error previewing supplier kit', 'Failed to preview kit');
+  }
+}
+
+// G15-B12 (D-938): buy a kit — resolve its live lines into a draft cart
+// the buyer checks out through the existing cart checkout.
+async function addKitToCart(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const result = await addKitToCartInDb({ kitId: req.params.kitId, buyerId: userId });
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    kitServiceError(res, error, 'Error adding kit to cart', 'Failed to add kit to cart');
   }
 }
 
@@ -3776,6 +3790,7 @@ module.exports = {
   supersedeSupplierKitSubstitution,
   getSupplierKitInventory,
   previewSupplierKitPublic,
+  addKitToCart,
   listSupplierCatalogItems,
   getSupplierCatalogItemProfile,
   setSupplierCatalogItemStock,
