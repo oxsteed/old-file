@@ -453,4 +453,71 @@ dbDescribe('get mentoring against the real database', () => {
       .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
     expect(regranted.status).toBe(201);
   });
+
+  // ── 815: Mentor reassignment ────────────────────────────────────────
+  test('815: reassignment closes the old match as a stored state and opens a new one; the new mentor needs their own consent', async () => {
+    const matches = await auth(request(app).get('/api/learn/learner/mentors/matches'), learnerUser);
+    expect(matches.body.matches).toHaveLength(1);
+    const oldMatch = matches.body.matches[0];
+    expect(oldMatch.status).toBe('active');
+    expect(oldMatch.mentorId).toBe(mentorUser.id);
+    const sessions = await auth(request(app).get(`/api/learn/learner/mentors/matches/${oldMatch.id}/sessions`), learnerUser);
+    const scheduled = sessions.body.sessions.find((s) => s.status === 'scheduled');
+    expect(scheduled).toBeTruthy();
+
+    // Reassigning to the second mentor without consent for them is
+    // refused: consent is never inherited from the old mentor.
+    const noConsent = await auth(request(app).post(`/api/learn/learner/mentors/matches/${oldMatch.id}/reassign`), learnerUser)
+      .send({ new_mentor_id: mentorUser2.id, reason: 'Want a second opinion.' });
+    expect(noConsent.status).toBe(409);
+    expect(noConsent.body.code).toBe('consent_required');
+
+    // Grant the new mentor consent, then reassign.
+    const granted = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser2.id}/consent`), learnerUser)
+      .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
+    expect(granted.status).toBe(201);
+    const reassigned = await auth(request(app).post(`/api/learn/learner/mentors/matches/${oldMatch.id}/reassign`), learnerUser)
+      .send({ new_mentor_id: mentorUser2.id, reason: 'Want a second opinion.' });
+    expect(reassigned.status).toBe(201);
+    expect(reassigned.body.closedMatch.id).toBe(oldMatch.id);
+    expect(reassigned.body.closedMatch.status).toBe('closed');
+    expect(reassigned.body.closedMatch.closedReason).toBe('Want a second opinion.');
+    expect(reassigned.body.match.mentorId).toBe(mentorUser2.id);
+    expect(reassigned.body.match.status).toBe('active');
+    const newMatchId = reassigned.body.match.id;
+
+    // Both matches are listed, old closed and new active; the old
+    // mentor's consent is untouched (still granted, revocable
+    // separately).
+    const listed = await auth(request(app).get('/api/learn/learner/mentors/matches'), learnerUser);
+    expect(listed.body.matches).toHaveLength(2);
+    expect(listed.body.matches.find((m) => m.id === oldMatch.id).status).toBe('closed');
+    const consentStill = await auth(request(app).get(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser);
+    expect(consentStill.body.consent.status).toBe('granted');
+
+    // Session history stays on the old match: its sessions still list,
+    // but no new session can be booked there, and the old mentor cannot
+    // give new session feedback after the close.
+    const oldSessions = await auth(request(app).get(`/api/learn/learner/mentors/matches/${oldMatch.id}/sessions`), learnerUser);
+    expect(oldSessions.body.sessions.map((s) => s.id)).toContain(scheduled.id);
+    const bookClosed = await auth(request(app).post(`/api/learn/learner/mentors/matches/${oldMatch.id}/sessions`), learnerUser)
+      .send({ scheduled_at: new Date(Date.now() + 6 * 3600 * 1000).toISOString(), duration_minutes: 30 });
+    expect(bookClosed.status).toBe(409);
+    expect(bookClosed.body.code).toBe('match_not_active');
+    const feedbackClosed = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
+      .send({ session_id: scheduled.id, body: 'After the close.' });
+    expect(feedbackClosed.status).toBe(404);
+
+    // Reassigning the closed match, reassigning to the same mentor, and
+    // a stranger reassigning are all refused.
+    const reassignClosed = await auth(request(app).post(`/api/learn/learner/mentors/matches/${oldMatch.id}/reassign`), learnerUser)
+      .send({ new_mentor_id: mentorUser.id, reason: 'Back again.' });
+    expect(reassignClosed.status).toBe(409);
+    const sameMentor = await auth(request(app).post(`/api/learn/learner/mentors/matches/${newMatchId}/reassign`), learnerUser)
+      .send({ new_mentor_id: mentorUser2.id, reason: 'Same mentor.' });
+    expect(sameMentor.status).toBe(400);
+    const strangerReassign = await auth(request(app).post(`/api/learn/learner/mentors/matches/${newMatchId}/reassign`), stranger)
+      .send({ new_mentor_id: mentorUser.id, reason: 'Not mine.' });
+    expect(strangerReassign.status).toBe(404);
+  });
 });

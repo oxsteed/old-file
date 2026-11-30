@@ -154,6 +154,7 @@ const {
   createFeedback,
   listFeedbackInbox,
   listSentFeedback,
+  reassignMatch,
 } = require('../controllers/learnerMentoringController');
 
 // ── Public routes (no auth) ────────────────────────────────────
@@ -232,6 +233,7 @@ router.get('/learner/mentors/feedback/sent',           authenticate, listSentFee
 router.post('/learner/mentors/feedback',               authenticate, createFeedback);
 router.get('/learner/mentors/matches/:matchId/sessions', authenticate, listMatchSessions);
 router.post('/learner/mentors/matches/:matchId/sessions', authenticate, bookSession);
+router.post('/learner/mentors/matches/:matchId/reassign', authenticate, reassignMatch);
 router.post('/learner/mentors/sessions/:sessionId/complete', authenticate, completeSession);
 router.post('/learner/mentors/sessions/:sessionId/cancel',   authenticate, cancelSession);
 router.post('/learner/mentors/:mentorId/matches',           authenticate, createMatch);

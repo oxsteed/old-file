@@ -211,6 +211,7 @@ module.exports = {
   createFeedback,
   listFeedbackInbox,
   listSentFeedback,
+  reassignMatch,
 };
 
 // ── 812: Consent preview ────────────────────────────────────────────
@@ -747,5 +748,113 @@ async function listSentFeedback(req, res, next) {
   } catch (err) {
     logger.error('Error listing sent mentor feedback', { error: err });
     return next(new AppError('Failed to list sent mentor feedback', 500, 'mentor_feedback_failed'));
+  }
+}
+
+// ── 815: Mentor reassignment ──────────────────────────────────────────
+// D-897: reassignment closes the old match as a stored state (status
+// closed + reason + timestamp, never deleted) and opens a new match in
+// the same transaction. The new mentor needs their own granted consent
+// — consent is never inherited from the old mentor — and the old
+// mentor's consent is left untouched (the learner revokes it
+// separately if they want it gone). Session history stays on the old
+// match: its sessions remain listed and completable, but no new
+// session can be booked on a closed match, and session feedback
+// needs an active match, so the old mentor cannot give new feedback
+// after the close.
+async function reassignMatch(req, res, next) {
+  const matchId = String(req.params.matchId || '');
+  if (!UUID_RE.test(matchId)) {
+    return next(new AppError('Mentor match not found', 404, 'mentor_match_not_found'));
+  }
+  const newMentorId = String(req.body?.new_mentor_id || '');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (reason.length < 1 || reason.length > 500) {
+    return validationFailed(res, 'reason must be 1-500 characters');
+  }
+  if (!UUID_RE.test(newMentorId)) {
+    return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: matchRows } = await client.query(
+      `SELECT * FROM learner_mentor_matches WHERE id = $1 FOR UPDATE`,
+      [matchId],
+    );
+    const match = matchRows[0];
+    if (!match || match.learner_id !== req.user.id) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Mentor match not found', 404, 'mentor_match_not_found'));
+    }
+    if (match.status !== 'active') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only an active mentor match can be reassigned',
+        code: 'match_not_active',
+      });
+    }
+    if (newMentorId === match.mentor_id) {
+      await client.query('ROLLBACK');
+      return validationFailed(res, 'the new mentor must be different from the current mentor');
+    }
+    const newMentor = await mentoring.loadActiveMentor(client, newMentorId);
+    if (!newMentor) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    const consent = await mentoring.loadActiveConsent(client, req.user.id, newMentorId);
+    if (!consent) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Grant the new mentor consent to share your learning data before reassigning',
+        code: 'consent_required',
+      });
+    }
+    const { rows: closedRows } = await client.query(
+      `UPDATE learner_mentor_matches
+          SET status = 'closed', closed_reason = $2, closed_at = NOW(), updated_at = NOW()
+        WHERE id = $1 RETURNING id`,
+      [matchId, reason],
+    );
+    const existing = await mentoring.loadActiveMatch(client, req.user.id, newMentorId);
+    let newMatch;
+    let status = 201;
+    if (existing) {
+      newMatch = existing;
+      status = 200;
+    } else {
+      const { rows } = await client.query(
+        `INSERT INTO learner_mentor_matches (learner_id, mentor_id)
+         VALUES ($1, $2) RETURNING id`,
+        [req.user.id, newMentorId],
+      );
+      newMatch = await mentoring.loadMatch(client, rows[0].id);
+    }
+    await client.query('COMMIT');
+    const closed = await mentoring.loadMatch(pool, closedRows[0].id);
+    return res.status(status).json({
+      closedMatch: mentoring.serializeMatch(closed),
+      match: mentoring.serializeMatch(newMatch),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23505') {
+      const existing = await mentoring.loadActiveMatch(pool, req.user.id, newMentorId)
+        .catch(() => null);
+      if (existing) {
+        const closed = await mentoring.loadMatch(pool, matchId).catch(() => null);
+        if (closed && closed.status === 'closed') {
+          return res.status(200).json({
+            closedMatch: mentoring.serializeMatch(closed),
+            match: mentoring.serializeMatch(existing),
+          });
+        }
+      }
+    }
+    logger.error('Error reassigning mentor match', { error: err });
+    return next(new AppError('Failed to reassign mentor', 500, 'mentor_match_failed'));
+  } finally {
+    client.release();
   }
 }
