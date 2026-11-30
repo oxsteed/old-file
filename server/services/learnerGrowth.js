@@ -138,8 +138,10 @@ function goalProgress(row, facts) {
   // complete_program: progress is completed guides in the program's
   // category over the category total; reached when the enrollment
   // reads completed, or when every guide in the category is done.
+  // The category comes from the enrollment when one exists, else
+  // from the program row joined onto the goal.
   const enrollment = facts.enrollments.find((e) => String(e.program_id) === String(row.program_id));
-  const category = enrollment ? enrollment.program_category : null;
+  const category = enrollment ? enrollment.program_category : (row.program_category || null);
   const categoryGuides = category ? facts.guides.filter((g) => g.category === category) : [];
   const doneTimes = categoryGuides
     .filter((g) => facts.completions.has(g.id))
