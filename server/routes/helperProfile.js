@@ -379,7 +379,7 @@ router.put('/photo', helperOnly, generalLimiter, async (req, res) => {
     // Keep users table in sync for avatar
     if (validProfileUrl) {
       await pool.query(
-        'UPDATE users SET profile_photo_url = $1, avatar_url = $1 WHERE id = $2',
+        'UPDATE users SET profile_photo_url = $1 WHERE id = $2',
         [validProfileUrl, uid],
       );
     }

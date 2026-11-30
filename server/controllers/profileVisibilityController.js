@@ -1347,7 +1347,7 @@ exports.getRestoreChecklist = async (req, res) => {
     const items = [];
     if (profileType === 'helper') {
       const { rows: [r] } = await db.query(
-        `SELECT u.avatar_url, u.phone_verified, hp.bio, hp.hourly_rate_cents,
+        `SELECT u.profile_photo_url AS avatar_url, u.phone_verified, hp.bio, hp.hourly_rate_cents,
                 (SELECT COUNT(*)::int FROM helper_services WHERE user_id = u.id) AS service_count
            FROM users u JOIN helper_profiles hp ON hp.user_id = u.id
           WHERE u.id = $1::uuid LIMIT 1`, [profileId]);

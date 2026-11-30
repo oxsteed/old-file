@@ -18,7 +18,7 @@ const { validateRuleInput, ALERTABLE_METRICS } = require('../analytics/metricAle
 async function getMyProfile(req, res, next) {
   try {
     const { rows } = await db.query(
-      `SELECT id, first_name, last_name, email, phone, avatar_url, role,
+      `SELECT id, first_name, last_name, email, phone, profile_photo_url AS avatar_url, role,
               preferred_language, created_at
        FROM users WHERE id = $1`,
       [req.user.id]
