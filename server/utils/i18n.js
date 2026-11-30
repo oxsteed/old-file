@@ -3823,6 +3823,22 @@ const EMAIL_TEMPLATES = {
       ht: 'Gade kòmand lan',
       ar: 'عرض الطلب',
     },
+    // G15-B4 (D-905): the shipped/delayed emails link to the order, the
+    // same way as the accept/decline and return-resolution emails.
+    supplier_order_shipped: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
+    },
+    supplier_order_delayed: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
+    },
     // Slice 7b (800, D-882): the closure email links to the affiliate dashboard.
     affiliate_program_closed: {
       en: 'View Program',

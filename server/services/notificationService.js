@@ -494,6 +494,9 @@ exports.sendNotification = async ({
       // Slice 6e (D-834): the buyer learns a supplier accepted or
       // declined their marketplace order.
       'supplier_order_accepted', 'supplier_order_declined',
+      // G15-B4 (D-905): the buyer learns by email when the supplier
+      // ships the order or flags a delay, the same way as accept/decline.
+      'supplier_order_shipped', 'supplier_order_delayed',
       // Slice 6e (D-837): the operations admins learn a supplier
       // escalated a stuck order.
       'supplier_order_escalated',
