@@ -184,6 +184,12 @@ test(
       // old 6x2s load-event loop with no PWA file changed; the 9th failure
       // of this assertion across recent runs. The earlier D-565 retry loop
       // kept the same load-event shape, so it kept missing the same way.)
+      // S-H2 (D-908), accepted as a known flake: the D-871 poll above
+      // reduced but did NOT eliminate it (PR #845 run 46354475389 attempt
+      // 1 failed this assertion identically with no PWA file changed;
+      // attempt 2 passed). Emile accepted the flake as a known cost on
+      // 2026-11-30: no investigation, no further hardening. A failure
+      // here is re-run once per the CI re-run rule, then reported.
       await page.getByRole('textbox', { name: 'Order notes' }).fill('');
       const workerApplied = async () => {
         try {
