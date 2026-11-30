@@ -64,6 +64,7 @@ dbDescribe('get mentoring against the real database', () => {
 
   let learnerUser;
   let mentorUser;
+  let mentorUser2;
   let stranger;
   const users = [];
 
@@ -75,8 +76,9 @@ dbDescribe('get mentoring against the real database', () => {
     app.use(require('../middleware/errorHandler').errorHandler);
     learnerUser = await makeUser('Learner');
     mentorUser = await makeUser('Morgan');
+    mentorUser2 = await makeUser('Maya');
     stranger = await makeUser('Stranger');
-    users.push(learnerUser.id, mentorUser.id, stranger.id);
+    users.push(learnerUser.id, mentorUser.id, mentorUser2.id, stranger.id);
     // The learner learns plumbing and is learning the faucet skill, so
     // matching has real stored facts to derive from.
     await auth(request(app).post('/api/learn/learner/goals'), learnerUser)
@@ -267,5 +269,101 @@ dbDescribe('get mentoring against the real database', () => {
     const regranted = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
       .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
     expect(regranted.status).toBe(201);
+  });
+
+  // ── 813: Session booking ────────────────────────────────────────────
+  test('813: a match needs a granted consent, and sessions refuse overlaps, past times, and closed matches', async () => {
+    // A second mentor with the same skill, but no consent yet.
+    const profile2 = await auth(request(app).put('/api/learn/learner/mentors/profile'), mentorUser2)
+      .send({ skills: [FAUCET_SKILL], categories: ['plumbing'], languages: ['en'] });
+    expect(profile2.status).toBe(200);
+
+    // Matching without consent is refused, naming the missing consent.
+    const noConsent = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser2.id}/matches`), learnerUser);
+    expect(noConsent.status).toBe(409);
+    expect(noConsent.body.code).toBe('consent_required');
+
+    // Matching with a granted consent creates the match; repeating it
+    // returns the same row instead of a duplicate.
+    const created = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/matches`), learnerUser);
+    expect(created.status).toBe(201);
+    expect(created.body.match.status).toBe('active');
+    expect(created.body.match.mentorDisplayName).toBe('Morgan F.');
+    expect(created.body.match.learnerDisplayName).toBe('Learner F.');
+    const again = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/matches`), learnerUser);
+    expect(again.status).toBe(200);
+    expect(again.body.match.id).toBe(created.body.match.id);
+    const matchId = created.body.match.id;
+
+    // Both sides list the match; a stranger lists none.
+    const mine = await auth(request(app).get('/api/learn/learner/mentors/matches'), learnerUser);
+    expect(mine.body.matches.map((m) => m.id)).toEqual([matchId]);
+    const asMentor = await auth(request(app).get('/api/learn/learner/mentors/matches/as-mentor'), mentorUser);
+    expect(asMentor.body.matches.map((m) => m.id)).toEqual([matchId]);
+    const strangerMatches = await auth(request(app).get('/api/learn/learner/mentors/matches'), stranger);
+    expect(strangerMatches.body.matches).toEqual([]);
+
+    // Booking: a past time and a too-short duration fail.
+    const past = await auth(request(app).post(`/api/learn/learner/mentors/matches/${matchId}/sessions`), learnerUser)
+      .send({ scheduled_at: new Date(Date.now() - 3600 * 1000).toISOString(), duration_minutes: 30 });
+    expect(past.status).toBe(400);
+    const short = await auth(request(app).post(`/api/learn/learner/mentors/matches/${matchId}/sessions`), learnerUser)
+      .send({ scheduled_at: new Date(Date.now() + 2 * 3600 * 1000).toISOString(), duration_minutes: 5 });
+    expect(short.status).toBe(400);
+
+    // Only the learner books: the mentor gets the same 404 as a
+    // stranger on someone else's match.
+    const mentorBooks = await auth(request(app).post(`/api/learn/learner/mentors/matches/${matchId}/sessions`), mentorUser)
+      .send({ scheduled_at: new Date(Date.now() + 2 * 3600 * 1000).toISOString(), duration_minutes: 30 });
+    expect(mentorBooks.status).toBe(404);
+
+    const start = new Date(Date.now() + 2 * 3600 * 1000);
+    const booked = await auth(request(app).post(`/api/learn/learner/mentors/matches/${matchId}/sessions`), learnerUser)
+      .send({ scheduled_at: start.toISOString(), duration_minutes: 30 });
+    expect(booked.status).toBe(201);
+    expect(booked.body.session.status).toBe('scheduled');
+
+    // An overlapping window for the same mentor is refused; a clear
+    // window books fine.
+    const overlap = await auth(request(app).post(`/api/learn/learner/mentors/matches/${matchId}/sessions`), learnerUser)
+      .send({ scheduled_at: new Date(start.getTime() + 15 * 60000).toISOString(), duration_minutes: 30 });
+    expect(overlap.status).toBe(409);
+    expect(overlap.body.code).toBe('session_conflict');
+    const later = await auth(request(app).post(`/api/learn/learner/mentors/matches/${matchId}/sessions`), learnerUser)
+      .send({ scheduled_at: new Date(start.getTime() + 2 * 3600 * 1000).toISOString(), duration_minutes: 30 });
+    expect(later.status).toBe(201);
+
+    // Sessions list for both parties; a stranger gets 404.
+    const listed = await auth(request(app).get(`/api/learn/learner/mentors/matches/${matchId}/sessions`), mentorUser);
+    expect(listed.body.sessions).toHaveLength(2);
+    const strangerList = await auth(request(app).get(`/api/learn/learner/mentors/matches/${matchId}/sessions`), stranger);
+    expect(strangerList.status).toBe(404);
+
+    // A session cannot complete before its time; cancelling works, and
+    // a cancelled session cannot complete or cancel again.
+    const tooEarly = await auth(request(app).post(`/api/learn/learner/mentors/sessions/${booked.body.session.id}/complete`), mentorUser);
+    expect(tooEarly.status).toBe(409);
+    expect(tooEarly.body.code).toBe('session_not_yet_due');
+    const cancelled = await auth(request(app).post(`/api/learn/learner/mentors/sessions/${booked.body.session.id}/cancel`), learnerUser)
+      .send({ reason: 'Something came up.' });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.session.status).toBe('cancelled');
+    const cancelAgain = await auth(request(app).post(`/api/learn/learner/mentors/sessions/${booked.body.session.id}/cancel`), learnerUser)
+      .send({ reason: 'Again.' });
+    expect(cancelAgain.status).toBe(409);
+    const completeCancelled = await auth(request(app).post(`/api/learn/learner/mentors/sessions/${booked.body.session.id}/complete`), learnerUser);
+    expect(completeCancelled.status).toBe(409);
+
+    // A session whose time has passed completes (seeded directly: the
+    // API refuses to book the past, so the row is the only way in).
+    const { rows } = await pool.query(
+      `INSERT INTO learner_mentor_sessions (match_id, learner_id, mentor_id, scheduled_at, duration_minutes)
+       VALUES ($1, $2, $3, NOW() - interval '2 hours', 30) RETURNING id`,
+      [matchId, learnerUser.id, mentorUser.id],
+    );
+    const done = await auth(request(app).post(`/api/learn/learner/mentors/sessions/${rows[0].id}/complete`), mentorUser);
+    expect(done.status).toBe(200);
+    expect(done.body.session.status).toBe('completed');
+    expect(done.body.session.completedAt).toBeTruthy();
   });
 });

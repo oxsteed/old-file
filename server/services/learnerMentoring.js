@@ -157,6 +157,12 @@ module.exports = {
   loadLatestConsent,
   buildShareableData,
   loadSharedLearnerData,
+  serializeMatch,
+  loadMatch,
+  loadActiveMatch,
+  loadMatchForUser,
+  serializeSession,
+  hasOverlappingSession,
   pool,
 };
 
@@ -273,4 +279,91 @@ async function loadSharedLearnerData(client, learnerId, mentorId) {
     consent: serializeConsent(consent),
     data,
   };
+}
+
+// ── 813: Session booking ────────────────────────────────────────────
+// D-895: a session is a stored record on an active match (learner,
+// mentor, scheduled_at, duration, status scheduled/completed/
+// cancelled). The booking model is money-tied (jobs/escrow tiers)
+// and cannot express a free mentoring session, so sessions are their
+// own table with the same state discipline: overlap for the mentor or
+// the learner is refused, a past time is refused, and a closed match
+// takes no new sessions. Session history stays on the match that held
+// it, so reassignment (815) never rewrites the past.
+function serializeMatch(row) {
+  return {
+    id: String(row.id),
+    learnerId: String(row.learner_id),
+    mentorId: String(row.mentor_id),
+    learnerDisplayName: displayName({ first_name: row.learner_first_name, last_name: row.learner_last_name }),
+    mentorDisplayName: displayName({ first_name: row.mentor_first_name, last_name: row.mentor_last_name }),
+    status: row.status,
+    closedReason: row.closed_reason || null,
+    createdAt: row.created_at,
+    closedAt: row.closed_at || null,
+    updatedAt: row.updated_at,
+  };
+}
+
+function matchSelect() {
+  return `SELECT m.*,
+            mu.first_name AS mentor_first_name, mu.last_name AS mentor_last_name,
+            lu.first_name AS learner_first_name, lu.last_name AS learner_last_name
+       FROM learner_mentor_matches m
+       JOIN users mu ON mu.id = m.mentor_id
+       JOIN users lu ON lu.id = m.learner_id`;
+}
+
+async function loadMatch(client, matchId) {
+  const { rows } = await client.query(`${matchSelect()} WHERE m.id = $1`, [matchId]);
+  return rows[0] || null;
+}
+
+async function loadActiveMatch(client, learnerId, mentorId) {
+  const { rows } = await client.query(
+    `${matchSelect()} WHERE m.learner_id = $1 AND m.mentor_id = $2 AND m.status = 'active'`,
+    [learnerId, mentorId],
+  );
+  return rows[0] || null;
+}
+
+async function loadMatchForUser(client, matchId, userId) {
+  const { rows } = await client.query(
+    `${matchSelect()} WHERE m.id = $1 AND (m.learner_id = $2 OR m.mentor_id = $2)`,
+    [matchId, userId],
+  );
+  return rows[0] || null;
+}
+
+function serializeSession(row) {
+  return {
+    id: String(row.id),
+    matchId: String(row.match_id),
+    learnerId: String(row.learner_id),
+    mentorId: String(row.mentor_id),
+    scheduledAt: row.scheduled_at,
+    durationMinutes: Number(row.duration_minutes),
+    status: row.status,
+    cancelledReason: row.cancelled_reason || null,
+    completedAt: row.completed_at || null,
+    cancelledAt: row.cancelled_at || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// A scheduled session for the mentor or the learner overlapping
+// [start, end). Runs inside the booking transaction with advisory
+// locks held for both parties, so concurrent bookings serialize.
+async function hasOverlappingSession(client, mentorId, learnerId, start, end) {
+  const { rows } = await client.query(
+    `SELECT id FROM learner_mentor_sessions
+      WHERE status = 'scheduled'
+        AND (mentor_id = $1 OR learner_id = $2)
+        AND scheduled_at < $4
+        AND scheduled_at + (duration_minutes || ' minutes')::interval > $3
+      LIMIT 1`,
+    [mentorId, learnerId, start, end],
+  );
+  return rows.length > 0;
 }

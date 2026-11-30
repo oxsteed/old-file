@@ -200,6 +200,13 @@ module.exports = {
   grantConsent,
   revokeConsent,
   getSharedLearner,
+  createMatch,
+  listMyMatches,
+  listMatchesAsMentor,
+  bookSession,
+  listMatchSessions,
+  completeSession,
+  cancelSession,
 };
 
 // ── 812: Consent preview ────────────────────────────────────────────
@@ -338,5 +345,264 @@ async function getSharedLearner(req, res, next) {
   } catch (err) {
     logger.error('Error loading shared learner', { error: err });
     return next(new AppError('Failed to load shared learner', 500, 'mentor_consent_failed'));
+  }
+}
+
+// ── 813: Session booking ────────────────────────────────────────────
+// D-895: a match is a stored record between a learner and a mentor,
+// created only when the learner holds a granted consent for that
+// mentor — consent is the gate, not an afterthought. A session is a
+// stored record on an active match. The booking model is money-tied
+// (jobs/escrow tiers) and cannot express a free mentoring session.
+// Overlap for the mentor or the learner is 409, a past time is 400,
+// and a closed match takes no new sessions. Only the learner books;
+// either party may complete (after the scheduled time) or cancel.
+
+async function createMatch(req, res, next) {
+  const mentorId = String(req.params.mentorId || '');
+  try {
+    const mentor = await loadActiveMentorRow(mentorId);
+    if (!mentor) {
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    if (mentorId === req.user.id) {
+      return validationFailed(res, 'you cannot match with yourself');
+    }
+    const consent = await mentoring.loadActiveConsent(pool, req.user.id, mentorId);
+    if (!consent) {
+      return res.status(409).json({
+        error: 'Grant this mentor consent to share your learning data before matching',
+        code: 'consent_required',
+      });
+    }
+    const existing = await mentoring.loadActiveMatch(pool, req.user.id, mentorId);
+    if (existing) {
+      return res.json({ match: mentoring.serializeMatch(existing) });
+    }
+    const { rows } = await pool.query(
+      `INSERT INTO learner_mentor_matches (learner_id, mentor_id)
+       VALUES ($1, $2) RETURNING id`,
+      [req.user.id, mentorId],
+    );
+    const created = await mentoring.loadMatch(pool, rows[0].id);
+    return res.status(201).json({ match: mentoring.serializeMatch(created) });
+  } catch (err) {
+    if (err?.code === '23505') {
+      // The partial unique index is the race backstop; re-read the row.
+      const existing = await mentoring.loadActiveMatch(pool, req.user.id, mentorId)
+        .catch(() => null);
+      if (existing) return res.json({ match: mentoring.serializeMatch(existing) });
+    }
+    logger.error('Error creating mentor match', { error: err });
+    return next(new AppError('Failed to create mentor match', 500, 'mentor_match_failed'));
+  }
+}
+
+async function listMyMatches(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT m.*,
+              mu.first_name AS mentor_first_name, mu.last_name AS mentor_last_name,
+              lu.first_name AS learner_first_name, lu.last_name AS learner_last_name
+         FROM learner_mentor_matches m
+         JOIN users mu ON mu.id = m.mentor_id
+         JOIN users lu ON lu.id = m.learner_id
+        WHERE m.learner_id = $1
+        ORDER BY m.created_at DESC`,
+      [req.user.id],
+    );
+    return res.json({ matches: rows.map(mentoring.serializeMatch) });
+  } catch (err) {
+    logger.error('Error listing mentor matches', { error: err });
+    return next(new AppError('Failed to list mentor matches', 500, 'mentor_match_failed'));
+  }
+}
+
+async function listMatchesAsMentor(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT m.*,
+              mu.first_name AS mentor_first_name, mu.last_name AS mentor_last_name,
+              lu.first_name AS learner_first_name, lu.last_name AS learner_last_name
+         FROM learner_mentor_matches m
+         JOIN users mu ON mu.id = m.mentor_id
+         JOIN users lu ON lu.id = m.learner_id
+        WHERE m.mentor_id = $1
+        ORDER BY m.created_at DESC`,
+      [req.user.id],
+    );
+    return res.json({ matches: rows.map(mentoring.serializeMatch) });
+  } catch (err) {
+    logger.error('Error listing mentor matches', { error: err });
+    return next(new AppError('Failed to list mentor matches', 500, 'mentor_match_failed'));
+  }
+}
+
+async function bookSession(req, res, next) {
+  const matchId = String(req.params.matchId || '');
+  if (!UUID_RE.test(matchId)) {
+    return next(new AppError('Mentor match not found', 404, 'mentor_match_not_found'));
+  }
+  const duration = req.body?.duration_minutes === undefined
+    ? 30
+    : Number(req.body.duration_minutes);
+  if (!Number.isInteger(duration) || duration < 15 || duration > 180) {
+    return validationFailed(res, 'duration_minutes must be an integer between 15 and 180');
+  }
+  const scheduledAt = new Date(req.body?.scheduled_at || '');
+  if (Number.isNaN(scheduledAt.getTime())) {
+    return validationFailed(res, 'scheduled_at must be a valid date and time');
+  }
+  if (scheduledAt.getTime() <= Date.now()) {
+    return validationFailed(res, 'scheduled_at must be in the future');
+  }
+  const end = new Date(scheduledAt.getTime() + duration * 60000);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: matchRows } = await client.query(
+      `SELECT * FROM learner_mentor_matches WHERE id = $1 FOR UPDATE`,
+      [matchId],
+    );
+    const match = matchRows[0];
+    if (!match || match.learner_id !== req.user.id) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Mentor match not found', 404, 'mentor_match_not_found'));
+    }
+    if (match.status !== 'active') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'This mentor match is closed; start a new match to book sessions',
+        code: 'match_not_active',
+      });
+    }
+    // Advisory locks serialize concurrent bookings for both parties.
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext('learner-mentor-session:' || $1)),
+              pg_advisory_xact_lock(hashtext('learner-mentor-session:' || $2))`,
+      [match.mentor_id, match.learner_id],
+    );
+    const overlap = await mentoring.hasOverlappingSession(
+      client, match.mentor_id, match.learner_id, scheduledAt.toISOString(), end.toISOString(),
+    );
+    if (overlap) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'That time overlaps an already scheduled session',
+        code: 'session_conflict',
+      });
+    }
+    const { rows } = await client.query(
+      `INSERT INTO learner_mentor_sessions (match_id, learner_id, mentor_id, scheduled_at, duration_minutes)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [matchId, match.learner_id, match.mentor_id, scheduledAt.toISOString(), duration],
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({ session: mentoring.serializeSession(rows[0]) });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logger.error('Error booking mentor session', { error: err });
+    return next(new AppError('Failed to book a mentor session', 500, 'mentor_session_failed'));
+  } finally {
+    client.release();
+  }
+}
+
+async function listMatchSessions(req, res, next) {
+  const matchId = String(req.params.matchId || '');
+  if (!UUID_RE.test(matchId)) {
+    return next(new AppError('Mentor match not found', 404, 'mentor_match_not_found'));
+  }
+  try {
+    const match = await mentoring.loadMatchForUser(pool, matchId, req.user.id);
+    if (!match) {
+      return next(new AppError('Mentor match not found', 404, 'mentor_match_not_found'));
+    }
+    const { rows } = await pool.query(
+      `SELECT * FROM learner_mentor_sessions
+        WHERE match_id = $1 ORDER BY scheduled_at ASC`,
+      [matchId],
+    );
+    return res.json({
+      match: mentoring.serializeMatch(match),
+      sessions: rows.map(mentoring.serializeSession),
+    });
+  } catch (err) {
+    logger.error('Error listing mentor sessions', { error: err });
+    return next(new AppError('Failed to list mentor sessions', 500, 'mentor_session_failed'));
+  }
+}
+
+async function loadSessionForUser(sessionId, userId) {
+  if (!UUID_RE.test(sessionId)) return null;
+  const { rows } = await pool.query(
+    `SELECT * FROM learner_mentor_sessions WHERE id = $1`,
+    [sessionId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  if (row.learner_id !== userId && row.mentor_id !== userId) return null;
+  return row;
+}
+
+async function completeSession(req, res, next) {
+  const sessionId = String(req.params.sessionId || '');
+  try {
+    const session = await loadSessionForUser(sessionId, req.user.id);
+    if (!session) {
+      return next(new AppError('Mentor session not found', 404, 'mentor_session_not_found'));
+    }
+    if (session.status !== 'scheduled') {
+      return res.status(409).json({
+        error: 'Only a scheduled session can be completed',
+        code: 'session_not_scheduled',
+      });
+    }
+    if (new Date(session.scheduled_at).getTime() > Date.now()) {
+      return res.status(409).json({
+        error: 'A session can only be completed after its scheduled time',
+        code: 'session_not_yet_due',
+      });
+    }
+    const { rows } = await pool.query(
+      `UPDATE learner_mentor_sessions
+          SET status = 'completed', completed_at = NOW(), updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [sessionId],
+    );
+    return res.json({ session: mentoring.serializeSession(rows[0]) });
+  } catch (err) {
+    logger.error('Error completing mentor session', { error: err });
+    return next(new AppError('Failed to complete a mentor session', 500, 'mentor_session_failed'));
+  }
+}
+
+async function cancelSession(req, res, next) {
+  const sessionId = String(req.params.sessionId || '');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (reason.length < 1 || reason.length > 500) {
+    return validationFailed(res, 'reason must be 1-500 characters');
+  }
+  try {
+    const session = await loadSessionForUser(sessionId, req.user.id);
+    if (!session) {
+      return next(new AppError('Mentor session not found', 404, 'mentor_session_not_found'));
+    }
+    if (session.status !== 'scheduled') {
+      return res.status(409).json({
+        error: 'Only a scheduled session can be cancelled',
+        code: 'session_not_scheduled',
+      });
+    }
+    const { rows } = await pool.query(
+      `UPDATE learner_mentor_sessions
+          SET status = 'cancelled', cancelled_reason = $2, cancelled_at = NOW(), updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [sessionId, reason],
+    );
+    return res.json({ session: mentoring.serializeSession(rows[0]) });
+  } catch (err) {
+    logger.error('Error cancelling mentor session', { error: err });
+    return next(new AppError('Failed to cancel a mentor session', 500, 'mentor_session_failed'));
   }
 }

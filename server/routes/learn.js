@@ -144,6 +144,13 @@ const {
   grantConsent,
   revokeConsent,
   getSharedLearner,
+  createMatch,
+  listMyMatches,
+  listMatchesAsMentor,
+  bookSession,
+  listMatchSessions,
+  completeSession,
+  cancelSession,
 } = require('../controllers/learnerMentoringController');
 
 // ── Public routes (no auth) ────────────────────────────────────
@@ -215,6 +222,13 @@ router.get('/learner/mentors/profile/mine', authenticate, getMyMentorProfile);
 router.put('/learner/mentors/profile',      authenticate, putMyMentorProfile);
 router.get('/learner/mentors',              authenticate, listMentors);
 router.get('/learner/mentors/learners/:learnerId/shared', authenticate, getSharedLearner);
+router.get('/learner/mentors/matches',                 authenticate, listMyMatches);
+router.get('/learner/mentors/matches/as-mentor',       authenticate, listMatchesAsMentor);
+router.get('/learner/mentors/matches/:matchId/sessions', authenticate, listMatchSessions);
+router.post('/learner/mentors/matches/:matchId/sessions', authenticate, bookSession);
+router.post('/learner/mentors/sessions/:sessionId/complete', authenticate, completeSession);
+router.post('/learner/mentors/sessions/:sessionId/cancel',   authenticate, cancelSession);
+router.post('/learner/mentors/:mentorId/matches',           authenticate, createMatch);
 router.get('/learner/mentors/:mentorId/consent/preview',   authenticate, getConsentPreview);
 router.get('/learner/mentors/:mentorId/consent',           authenticate, getConsent);
 router.post('/learner/mentors/:mentorId/consent',          authenticate, grantConsent);
