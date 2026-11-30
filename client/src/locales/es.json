@@ -8204,6 +8204,18 @@
     "emailVerified": "Correo verificado",
     "identityVerified": "Identidad verificada",
     "backgroundCheckPassed": "Verificación de antecedentes aprobada",
+    "inPersonVerification": "Verificación en persona",
+    "inPersonVerificationHint": "Marca una casilla solo cuando hayas verificado a esta persona en persona. La verificación se guarda con tu nombre, la hora y la identificación que viste.",
+    "idDocumentTypeRequired": "Identificación mostrada *",
+    "idDocumentTypeSelect": "Selecciona el tipo de identificación",
+    "idDocumentTypes": {
+      "passport": "Pasaporte",
+      "driversLicense": "Licencia de conducir",
+      "nationalId": "Identificación nacional",
+      "other": "Otra"
+    },
+    "verificationNote": "Nota",
+    "verificationNotePlaceholder": "Qué verificaste (opcional)",
     "internalNotes": "Notas internas",
     "notesPlaceholder": "Opcional. Visible solo para administradores.",
     "creating": "Creando…",

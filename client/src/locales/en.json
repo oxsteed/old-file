@@ -8204,6 +8204,18 @@
     "emailVerified": "Email verified",
     "identityVerified": "Identity verified",
     "backgroundCheckPassed": "Background check passed",
+    "inPersonVerification": "In-person verification",
+    "inPersonVerificationHint": "Only check a box when you verified this person in person. The check is saved with your name, the time, and the ID you saw.",
+    "idDocumentTypeRequired": "ID shown *",
+    "idDocumentTypeSelect": "Select ID type",
+    "idDocumentTypes": {
+      "passport": "Passport",
+      "driversLicense": "Driver's license",
+      "nationalId": "National ID",
+      "other": "Other"
+    },
+    "verificationNote": "Note",
+    "verificationNotePlaceholder": "What you checked (optional)",
     "internalNotes": "Internal notes",
     "notesPlaceholder": "Optional. Visible to admins only.",
     "creating": "Creating…",

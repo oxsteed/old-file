@@ -8204,6 +8204,18 @@
     "emailVerified": "E-mail vérifié",
     "identityVerified": "Identité vérifiée",
     "backgroundCheckPassed": "Vérification des antécédents réussie",
+    "inPersonVerification": "Vérification en personne",
+    "inPersonVerificationHint": "Cochez une case uniquement si vous avez vérifié cette personne en personne. La vérification est enregistrée avec votre nom, l'heure et la pièce d'identité vue.",
+    "idDocumentTypeRequired": "Pièce d'identité présentée *",
+    "idDocumentTypeSelect": "Sélectionnez le type de pièce",
+    "idDocumentTypes": {
+      "passport": "Passeport",
+      "driversLicense": "Permis de conduire",
+      "nationalId": "Carte d'identité nationale",
+      "other": "Autre"
+    },
+    "verificationNote": "Note",
+    "verificationNotePlaceholder": "Ce que vous avez vérifié (facultatif)",
     "internalNotes": "Notes internes",
     "notesPlaceholder": "Facultatif. Visible uniquement par les administrateurs.",
     "creating": "Création…",
