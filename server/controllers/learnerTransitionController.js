@@ -48,7 +48,9 @@ function idParam(req, name) {
 }
 
 function applicationIdParam(req) {
-  const raw = String(req.params.applicationId || '');
+  // The routes name the application segment :id (like :id on handoffs
+  // and links); the numeric application id lives there.
+  const raw = String(req.params.id || '');
   if (!/^\d+$/.test(raw)) return null;
   return Number(raw);
 }
