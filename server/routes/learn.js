@@ -222,6 +222,28 @@ const {
   dismissReminder,
 } = require('../controllers/learnerOpportunityController');
 
+// Group 16 Slice 8g (831-835): Plan growth — growth goals, Pulse
+// Score explanation, learning milestone dashboard, equipment goal
+// tracker, business readiness plan.
+const {
+  listGrowthGoals,
+  createGrowthGoal,
+  archiveGrowthGoal,
+  getPulseExplanation,
+  listMilestones,
+  listEquipmentGoals,
+  createEquipmentGoal,
+  updateEquipmentGoal,
+  archiveEquipmentGoal,
+  getBusinessPlan,
+  createBusinessPlan,
+  updateBusinessPlan,
+  archiveBusinessPlan,
+  createBusinessPlanStep,
+  updateBusinessPlanStep,
+  deleteBusinessPlanStep,
+} = require('../controllers/learnerGrowthController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
@@ -373,6 +395,32 @@ router.post('/learner/opportunity-reminders',        authenticate, createReminde
 router.post('/learner/opportunity-reminders/:id/done',    authenticate, doneReminder);
 router.post('/learner/opportunity-reminders/:id/dismiss', authenticate, dismissReminder);
 router.get('/learner/opportunities/:id',             authenticate, getOpportunity);
+
+// ── Plan growth (Group 16 Slice 8g, 831-835) ────────────────────────
+// Growth goals, Pulse Score explanation, learning milestone
+// dashboard, equipment goal tracker, and business readiness plan.
+// All owner-scoped; progress, milestones, and readiness checks
+// derive live from stored learner facts. Static segments (goals,
+// pulse-score, milestones, equipment-goals, business-plan) precede
+// :id so they are never read as an id. No money moves here:
+// equipment amounts are learner-entered numbers only, and nothing
+// is sent anywhere.
+router.get('/learner/growth/goals',              authenticate, listGrowthGoals);
+router.post('/learner/growth/goals',             authenticate, createGrowthGoal);
+router.post('/learner/growth/goals/:id/archive', authenticate, archiveGrowthGoal);
+router.get('/learner/growth/pulse-score',        authenticate, getPulseExplanation);
+router.get('/learner/growth/milestones',         authenticate, listMilestones);
+router.get('/learner/growth/equipment-goals',    authenticate, listEquipmentGoals);
+router.post('/learner/growth/equipment-goals',   authenticate, createEquipmentGoal);
+router.patch('/learner/growth/equipment-goals/:id',         authenticate, updateEquipmentGoal);
+router.post('/learner/growth/equipment-goals/:id/archive',  authenticate, archiveEquipmentGoal);
+router.get('/learner/growth/business-plan',      authenticate, getBusinessPlan);
+router.post('/learner/growth/business-plan',     authenticate, createBusinessPlan);
+router.patch('/learner/growth/business-plan',    authenticate, updateBusinessPlan);
+router.post('/learner/growth/business-plan/archive', authenticate, archiveBusinessPlan);
+router.post('/learner/growth/business-plan/steps',          authenticate, createBusinessPlanStep);
+router.patch('/learner/growth/business-plan/steps/:stepId', authenticate, updateBusinessPlanStep);
+router.delete('/learner/growth/business-plan/steps/:stepId', authenticate, deleteBusinessPlanStep);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
