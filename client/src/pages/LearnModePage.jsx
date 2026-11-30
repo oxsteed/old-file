@@ -7493,7 +7493,7 @@ export default function LearnModePage() {
               />
               <p className="lrn-learn-subhead">{t('learn.findOpportunities.workplaceLabel')}</p>
               {['onsite', 'hybrid', 'remote'].map((w) => (
-                <label key={w} style={{ display: 'block', fontSize: '0.9rem' }}>
+                <label key={w} className="lrn-opp-check">
                   <input
                     type="checkbox"
                     checked={oppFilters.workplaceTypes.includes(w)}
