@@ -1339,6 +1339,24 @@ async function reconfirmAmendment(userId, opportunityId, amendmentId, dbPool = p
       `SELECT version_number FROM investment_agreement_versions WHERE id = $1`,
       [amendment.new_agreement_version_id],
     );
+    // D-967 follow-up: a reconfirmation that has nothing left to move
+    // is a duplicate, not a second adoption. The application is already
+    // on the new version and no reserved commitment sits on another one,
+    // so refuse with the same code the pre-D-967 status check produced
+    // (and do not bump expected_version a second time). A new reserved
+    // commitment created on the old version after an earlier reconfirm
+    // still has something to move, so it reconfirms normally.
+    if (String(application.agreement_version_id) === String(amendment.new_agreement_version_id)) {
+      const { rows: staleCommitments } = await client.query(
+        `SELECT id FROM investment_commitments
+          WHERE user_id = $1 AND opportunity_id = $2 AND status = 'reserved'
+            AND agreement_version_id IS DISTINCT FROM $3 LIMIT 1`,
+        [userId, opportunityId, amendment.new_agreement_version_id],
+      );
+      if (!staleCommitments.length) {
+        fail('This amendment has already been reconfirmed', 'invest_amendment_reconfirm_invalid', 409);
+      }
+    }
     const { rows: updatedApps } = await client.query(
       `UPDATE investment_participation_applications
           SET agreement_version_id = $2, agreement_accepted_at = NOW(),

@@ -288,6 +288,9 @@ describe('claiming is gated on availability (item 1, D-536)', () => {
         if (sql.includes('FROM delivery_returns') || sql.includes('FROM delivery_issues')) return { rows: [] };
         if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
         if (sql.includes('FROM delivery_assignment_reservations WHERE status')) return { rows: [] };
+        // D-56 (D-966): checkAssignment refuses a driver with any expired
+        // driver document. The fixture driver holds none, so the gate passes.
+        if (sql.includes('FROM driver_documents')) return { rows: [] };
         if (sql.includes('FROM delivery_jobs j WHERE')) return { rows: [] };
         if (sql.includes('UPDATE delivery_assignment_reservations') || sql.includes('INSERT INTO delivery_assignment_reservations')) return { rows: [] };
         if (sql.includes('UPDATE delivery_jobs SET helper_user_id')) { client.captured.updateArgs = args; return { rows: [{ ...jobRow, status: 'assigned', helper_user_id: USER_ID }] }; }

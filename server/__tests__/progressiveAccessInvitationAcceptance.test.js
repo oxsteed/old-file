@@ -60,10 +60,14 @@ describe('invitation acceptance account binding', () => {
     expect(pool.query.mock.calls[1][0]).toContain('expires_at IS NOT NULL AND expires_at <= NOW()');
   });
 
-  test('the state transition is a single conditional update, so revoke/expiry races cannot double-accept', async () => {
-    pool.query.mockResolvedValueOnce({
-      rows: [{ id: 42, business_id: 7, member_id: 'invitee', role: 'representative' }],
-    });
+  test('the membership transition is one conditional update in one transaction, so revoke/expiry races cannot double-accept', async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [{ id: 42, business_id: 7, member_id: 'invitee', role: 'representative' }],
+      })
+      // 306/309 (D-961): the same transaction activates any pending
+      // property invite for the accepter. None is pending here.
+      .mockResolvedValueOnce({ rows: [] });
     const res = response();
 
     await acceptInvitation({
@@ -72,11 +76,13 @@ describe('invitation acceptance account binding', () => {
     }, res, jest.fn());
 
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ok: true }));
-    // Acceptance uses one transactional UPDATE; the projection bump is part of
-    // the same transaction, not an extra pool-level query.
-    expect(pool.query).toHaveBeenCalledTimes(1);
+    // Acceptance runs in one transaction: the membership transition is a
+    // single conditional UPDATE, and the property activation is a second
+    // statement in the same transaction, not a pool-level query outside it.
+    expect(pool.query).toHaveBeenCalledTimes(2);
     expect(pool.query.mock.calls[0][0]).toContain("SET status      = 'active'");
     expect(pool.query.mock.calls[0][0]).toContain("status    = 'pending'");
+    expect(pool.query.mock.calls[1][0]).toContain('UPDATE property_staff_assignments');
     expect(bumpProjection).toHaveBeenCalledWith(expect.objectContaining({ query: pool.query }), 'invitee');
   });
 });
