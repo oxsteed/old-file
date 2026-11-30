@@ -16,6 +16,13 @@ const learner = require('../services/learnerPath');
 
 const VALID_LEVELS = new Set(['know', 'learning']);
 
+// created_by is a UUID column; a non-UUID caller id (a stubbed admin id
+// in tests) must not reach the insert as a value.
+function asUuidOrNull(value) {
+  const text = String(value || '');
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text) ? text : null;
+}
+
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
 }
@@ -143,17 +150,29 @@ async function selectLearnerGoal(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // No LEFT JOIN here: Postgres forbids FOR UPDATE on the nullable side
+    // of an outer join (0A000). Lock the goal row, then read the program
+    // labels in a second query.
     const { rows } = await client.query(
-      `SELECT g.*, p.slug AS program_slug, p.category AS program_category
-         FROM learner_goals g
-         LEFT JOIN learn_programs p ON p.id = g.program_id
-        WHERE g.id = $1 AND g.user_id = $2 AND g.status = 'active'
+      `SELECT * FROM learner_goals
+        WHERE id = $1 AND user_id = $2 AND status = 'active'
         FOR UPDATE`,
       [goalId, req.user.id],
     );
     if (!rows.length) {
       await client.query('ROLLBACK');
       return next(new AppError('Learning goal not found', 404, 'learner_goal_not_found'));
+    }
+    const goalRow = rows[0];
+    let programSlug = null;
+    let programCategory = null;
+    if (goalRow.program_id) {
+      const { rows: programRows } = await client.query(
+        `SELECT slug, category FROM learn_programs WHERE id = $1`,
+        [goalRow.program_id],
+      );
+      programSlug = programRows[0]?.slug || null;
+      programCategory = programRows[0]?.category || null;
     }
     await client.query(
       `UPDATE learner_goals SET is_current = FALSE, updated_at = NOW()
@@ -166,7 +185,14 @@ async function selectLearnerGoal(req, res, next) {
       [goalId],
     );
     await client.query('COMMIT');
-    return res.json({ goal: learner.serializeGoal({ ...rows[0], is_current: true }) });
+    return res.json({
+      goal: learner.serializeGoal({
+        ...goalRow,
+        program_slug: programSlug,
+        program_category: programCategory,
+        is_current: true,
+      }),
+    });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('Error selecting learner goal', { error: err });
@@ -403,7 +429,7 @@ async function addGuidePrerequisite(req, res, next) {
        VALUES ($1, $2, $3)
        ON CONFLICT (guide_id, prerequisite_guide_id) DO NOTHING
        RETURNING guide_id, prerequisite_guide_id, created_at`,
-      [guideId, prerequisiteId, req.user?.id || null],
+      [guideId, prerequisiteId, asUuidOrNull(req.user?.id)],
     );
     await client.query('COMMIT');
     if (!rows.length) {
