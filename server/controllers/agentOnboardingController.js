@@ -126,7 +126,7 @@ async function getApplications(req, res) {
     let sql = `
       SELECT
         aa.id, aa.employer_id, aa.business_id, aa.user_id,
-        u.name, u.email, u.avatar_url,
+        u.name, u.email, u.profile_photo_url AS avatar_url,
         aa.job_title, aa.experience_level, aa.languages, aa.availability,
         aa.resume_url, aa.cover_letter,
         aa.status, aa.reviewed_by, aa.review_notes,
@@ -162,7 +162,7 @@ async function getApplication(req, res) {
     const result = await query(
       `SELECT
         aa.*,
-        u.name, u.email, u.avatar_url
+        u.name, u.email, u.profile_photo_url AS avatar_url
       FROM agent_applications aa
       LEFT JOIN users u ON aa.user_id = u.id
       WHERE aa.id = $1`,

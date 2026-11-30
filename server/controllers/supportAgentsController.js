@@ -44,7 +44,7 @@ async function listAgents(req, res) {
           NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
           u.email
         ) AS name,
-        u.email, u.avatar_url,
+        u.email, u.profile_photo_url AS avatar_url,
         sa.hire_date, sa.status, sa.role, sa.department,
         sa.max_concurrent_chats, sa.is_available,
         sa.total_conversations_handled, sa.total_resolved_count,
@@ -89,7 +89,7 @@ async function getAgent(req, res) {
           NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
           u.email
         ) AS name,
-        u.email, u.avatar_url,
+        u.email, u.profile_photo_url AS avatar_url,
         sa.hire_date, sa.status, sa.role, sa.department,
         sa.max_concurrent_chats, sa.is_available,
         sa.total_conversations_handled, sa.total_resolved_count,
@@ -97,7 +97,7 @@ async function getAgent(req, res) {
       FROM support_agents sa
       JOIN users u ON sa.user_id = u.id
       WHERE sa.id = $1
-        AND ($2 IS NULL OR sa.business_id = $2)`,
+        AND ($2::bigint IS NULL OR sa.business_id = $2)`,
       [agentId, req.params.businessId || null]
     );
 
