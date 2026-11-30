@@ -27,6 +27,7 @@
 
 const pool = require('../db');
 const learner = require('./learnerPath');
+const training = require('./learnerTraining');
 
 const CONSENT_SCOPES = ['goals', 'baseline', 'submissions', 'progress', 'receipts'];
 const SUPPORTED_LANGUAGES = learner.SUPPORTED_LANGUAGES;
@@ -151,5 +152,125 @@ module.exports = {
   loadActiveMentor,
   listActiveMentors,
   suggestMentors,
+  serializeConsent,
+  loadActiveConsent,
+  loadLatestConsent,
+  buildShareableData,
+  loadSharedLearnerData,
   pool,
 };
+
+// ── 812: Consent preview ────────────────────────────────────────────
+// D-894: consent is a stored per-(learner, mentor) record with an
+// explicit scope list, granted/revoked states, and history preserved.
+// The preview shows the exact data that would be shared — the same
+// buildShareableData the mentor's read returns — so what the learner
+// approves is what the mentor sees, nothing more. A mentor reads
+// only the scopes in the granted consent; revoking removes access
+// immediately, and a missing or revoked consent is the same 404 as a
+// missing learner.
+function serializeConsent(row) {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    learnerId: String(row.learner_id),
+    mentorId: String(row.mentor_id),
+    scope: Array.isArray(row.scope) ? row.scope.map(String) : [],
+    status: row.status,
+    grantedAt: row.granted_at,
+    revokedAt: row.revoked_at || null,
+    createdAt: row.created_at,
+  };
+}
+
+async function loadActiveConsent(client, learnerId, mentorId) {
+  const { rows } = await client.query(
+    `SELECT * FROM learner_mentor_consents
+      WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'
+      ORDER BY granted_at DESC LIMIT 1`,
+    [learnerId, mentorId],
+  );
+  return rows[0] || null;
+}
+
+async function loadLatestConsent(client, learnerId, mentorId) {
+  const { rows } = await client.query(
+    `SELECT * FROM learner_mentor_consents
+      WHERE learner_id = $1 AND mentor_id = $2
+      ORDER BY created_at DESC LIMIT 1`,
+    [learnerId, mentorId],
+  );
+  return rows[0] || null;
+}
+
+// The exact learner data a consent would share, per scope. The
+// preview and the mentor's read return this same object, so the
+// learner approves exactly what the mentor can see.
+async function buildShareableData(client, learnerId) {
+  const [goalRow, baselineRows, submissionRows, receipts, progress] = await Promise.all([
+    learner.loadCurrentGoal(client, learnerId),
+    learner.loadBaseline(client, learnerId),
+    training.listOwnedPracticeSubmissions(client, learnerId),
+    training.listCompletionReceipts(client, learnerId),
+    learner.getLearnerProgress(learnerId),
+  ]);
+  const pathSummary = progress.path
+    ? {
+        total: progress.path.total,
+        completed: progress.path.completed,
+        started: progress.path.started,
+        known: progress.path.known,
+      }
+    : null;
+  return {
+    goals: {
+      goal: learner.serializeGoal(goalRow),
+      enrollments: progress.enrollments || [],
+    },
+    baseline: baselineRows.map((r) => ({ skillName: r.skill_name, level: r.level })),
+    submissions: submissionRows.map((r) => ({
+      id: String(r.id),
+      guideId: String(r.guide_id),
+      guideTitle: r.guide_title || null,
+      body: r.body,
+      linkUrl: r.link_url || null,
+      version: Number(r.version),
+      submittedAt: r.submitted_at,
+    })),
+    progress: {
+      goal: learner.serializeGoal(goalRow),
+      pathSummary,
+      items: (progress.path?.items || []).map((item) => ({
+        guideId: item.guideId,
+        title: item.title,
+        state: item.state,
+        progress: item.progress,
+      })),
+    },
+    receipts,
+  };
+}
+
+// Returns null when there is no granted consent — the caller turns
+// that into the same 404 as a missing learner. When a consent exists,
+// returns only the scopes it grants.
+async function loadSharedLearnerData(client, learnerId, mentorId) {
+  const consent = await loadActiveConsent(client, learnerId, mentorId);
+  if (!consent) return null;
+  const { rows: userRows } = await client.query(
+    `SELECT first_name, last_name FROM users WHERE id = $1`,
+    [learnerId],
+  );
+  if (!userRows.length) return null;
+  const all = await buildShareableData(client, learnerId);
+  const scope = new Set(consent.scope);
+  const data = {};
+  for (const key of CONSENT_SCOPES) {
+    if (scope.has(key)) data[key] = all[key];
+  }
+  return {
+    learner: { learnerId: String(learnerId), displayName: displayName(userRows[0]) },
+    consent: serializeConsent(consent),
+    data,
+  };
+}

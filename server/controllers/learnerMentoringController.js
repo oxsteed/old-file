@@ -195,4 +195,148 @@ module.exports = {
   listMentors,
   getSuggestedMentors,
   getMentor,
+  getConsentPreview,
+  getConsent,
+  grantConsent,
+  revokeConsent,
+  getSharedLearner,
 };
+
+// ── 812: Consent preview ────────────────────────────────────────────
+// D-894: consent is a stored per-(learner, mentor) record with an
+// explicit scope list, granted/revoked states, and history preserved.
+// The preview shows the exact data that would be shared — the same
+// buildShareableData the mentor's read returns — so what the learner
+// approves is what the mentor sees. Nothing is shared without a
+// granted consent, and revoking removes access immediately. Granting
+// replaces the previous granted row (revoked in the same transaction)
+// so the history stays readable; revoking never deletes.
+
+async function loadActiveMentorRow(mentorId) {
+  if (!UUID_RE.test(mentorId)) return null;
+  return mentoring.loadActiveMentor(pool, mentorId);
+}
+
+async function getConsentPreview(req, res, next) {
+  const mentorId = String(req.params.mentorId || '');
+  try {
+    const mentor = await loadActiveMentorRow(mentorId);
+    if (!mentor) {
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    const [data, consent] = await Promise.all([
+      mentoring.buildShareableData(pool, req.user.id),
+      mentoring.loadLatestConsent(pool, req.user.id, mentorId),
+    ]);
+    return res.json({
+      mentor: mentoring.serializeMentorProfile(mentor),
+      consent: mentoring.serializeConsent(consent),
+      scopes: mentoring.CONSENT_SCOPES,
+      wouldShare: data,
+    });
+  } catch (err) {
+    logger.error('Error loading consent preview', { error: err });
+    return next(new AppError('Failed to load consent preview', 500, 'mentor_consent_failed'));
+  }
+}
+
+async function getConsent(req, res, next) {
+  const mentorId = String(req.params.mentorId || '');
+  try {
+    const mentor = await loadActiveMentorRow(mentorId);
+    if (!mentor) {
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    const consent = await mentoring.loadLatestConsent(pool, req.user.id, mentorId);
+    return res.json({ consent: mentoring.serializeConsent(consent) });
+  } catch (err) {
+    logger.error('Error loading consent', { error: err });
+    return next(new AppError('Failed to load consent', 500, 'mentor_consent_failed'));
+  }
+}
+
+async function grantConsent(req, res, next) {
+  const mentorId = String(req.params.mentorId || '');
+  const rawScope = req.body?.scope;
+  if (!Array.isArray(rawScope) || rawScope.length < 1) {
+    return validationFailed(res, 'scope must be a non-empty list');
+  }
+  const scope = [...new Set(rawScope.map((s) => String(s).trim()))];
+  if (scope.some((s) => !mentoring.CONSENT_SCOPES.includes(s))) {
+    return validationFailed(res, `scope must only contain: ${mentoring.CONSENT_SCOPES.join(', ')}`);
+  }
+  if (mentorId === req.user.id) {
+    return validationFailed(res, 'you cannot grant consent to yourself');
+  }
+  const client = await pool.connect();
+  try {
+    const mentor = await loadActiveMentorRow(mentorId);
+    if (!mentor) {
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    await client.query('BEGIN');
+    await client.query(
+      `UPDATE learner_mentor_consents
+          SET status = 'revoked', revoked_at = NOW(), updated_at = NOW()
+        WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'`,
+      [req.user.id, mentorId],
+    );
+    const { rows } = await client.query(
+      `INSERT INTO learner_mentor_consents (learner_id, mentor_id, scope)
+       VALUES ($1, $2, $3) RETURNING *`,
+      [req.user.id, mentorId, scope],
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({ consent: mentoring.serializeConsent(rows[0]) });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logger.error('Error granting consent', { error: err });
+    return next(new AppError('Failed to grant consent', 500, 'mentor_consent_failed'));
+  } finally {
+    client.release();
+  }
+}
+
+async function revokeConsent(req, res, next) {
+  const mentorId = String(req.params.mentorId || '');
+  try {
+    const mentor = await loadActiveMentorRow(mentorId);
+    if (!mentor) {
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    const { rows } = await pool.query(
+      `UPDATE learner_mentor_consents
+          SET status = 'revoked', revoked_at = NOW(), updated_at = NOW()
+        WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'
+        RETURNING *`,
+      [req.user.id, mentorId],
+    );
+    if (!rows.length) {
+      return next(new AppError('No granted consent for this mentor', 404, 'mentor_consent_not_found'));
+    }
+    return res.json({ consent: mentoring.serializeConsent(rows[0]) });
+  } catch (err) {
+    logger.error('Error revoking consent', { error: err });
+    return next(new AppError('Failed to revoke consent', 500, 'mentor_consent_failed'));
+  }
+}
+
+// The mentor's read of a learner who consented to share with them.
+// No granted consent is the same 404 as a missing learner, and only
+// the granted scopes are returned.
+async function getSharedLearner(req, res, next) {
+  const learnerId = String(req.params.learnerId || '');
+  if (!UUID_RE.test(learnerId)) {
+    return next(new AppError('Learner not found', 404, 'shared_learner_not_found'));
+  }
+  try {
+    const shared = await mentoring.loadSharedLearnerData(pool, learnerId, req.user.id);
+    if (!shared) {
+      return next(new AppError('Learner not found', 404, 'shared_learner_not_found'));
+    }
+    return res.json(shared);
+  } catch (err) {
+    logger.error('Error loading shared learner', { error: err });
+    return next(new AppError('Failed to load shared learner', 500, 'mentor_consent_failed'));
+  }
+}

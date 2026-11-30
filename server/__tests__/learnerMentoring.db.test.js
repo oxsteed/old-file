@@ -93,6 +93,8 @@ dbDescribe('get mentoring against the real database', () => {
     await pool.query(`DELETE FROM learner_mentor_matches WHERE learner_id = ANY($1) OR mentor_id = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_mentor_consents WHERE learner_id = ANY($1) OR mentor_id = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learn_mentors WHERE user_id = ANY($1)`, [users]);
+    await pool.query(`DELETE FROM learner_practice_revision_requests WHERE requested_by = ANY($1)`, [users]);
+    await pool.query(`DELETE FROM learner_practice_submissions WHERE user_id = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_skill_baseline WHERE user_id = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_goals WHERE user_id = ANY($1)`, [users]);
     await pool.end();
@@ -173,5 +175,97 @@ dbDescribe('get mentoring against the real database', () => {
     expect(suggested.sharedSkillCount).toBe(1);
     expect(suggested.sharedCategoryCount).toBe(1);
     expect(suggested).not.toHaveProperty('score');
+  });
+
+  // ── 812: Consent preview ────────────────────────────────────────────
+  test('812: the preview shows the exact data that would be shared, and nothing is shared without a granted consent', async () => {
+    // The learner submits real practice work so the preview has a
+    // submission to show.
+    const submitted = await auth(request(app).post('/api/learn/learner/practice'), learnerUser)
+      .send({ guide_id: 'fix-leaky-faucet', body: 'Replaced the washer, no more drip.' });
+    expect(submitted.status).toBe(201);
+
+    const preview = await auth(
+      request(app).get(`/api/learn/learner/mentors/${mentorUser.id}/consent/preview`), learnerUser,
+    );
+    expect(preview.status).toBe(200);
+    expect(preview.body.mentor.mentorId).toBe(mentorUser.id);
+    expect(preview.body.consent).toBeNull();
+    expect(preview.body.scopes).toEqual(['goals', 'baseline', 'submissions', 'progress', 'receipts']);
+    expect(preview.body.wouldShare.goals.goal.category).toBe('plumbing');
+    expect(preview.body.wouldShare.baseline).toEqual(
+      [{ skillName: FAUCET_SKILL, level: 'learning' }],
+    );
+    expect(preview.body.wouldShare.submissions).toHaveLength(1);
+    expect(preview.body.wouldShare.submissions[0].body).toBe('Replaced the washer, no more drip.');
+    expect(preview.body.wouldShare.progress.pathSummary.total).toBeGreaterThan(0);
+    expect(preview.body.wouldShare.receipts).toEqual([]);
+
+    // Before any consent the mentor reads nothing: the same 404 as a
+    // missing learner, for the mentor and for a stranger alike.
+    const denied = await auth(
+      request(app).get(`/api/learn/learner/mentors/learners/${learnerUser.id}/shared`), mentorUser,
+    );
+    expect(denied.status).toBe(404);
+    const strangerDenied = await auth(
+      request(app).get(`/api/learn/learner/mentors/learners/${learnerUser.id}/shared`), stranger,
+    );
+    expect(strangerDenied.status).toBe(404);
+
+    // Validation: an unknown scope and an empty scope fail.
+    let bad = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
+      .send({ scope: ['goals', 'everything'] });
+    expect(bad.status).toBe(400);
+    bad = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
+      .send({ scope: [] });
+    expect(bad.status).toBe(400);
+
+    // A partial grant shares only the granted scopes.
+    const granted = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
+      .send({ scope: ['goals', 'baseline'] });
+    expect(granted.status).toBe(201);
+    expect(granted.body.consent.scope).toEqual(['goals', 'baseline']);
+    expect(granted.body.consent.status).toBe('granted');
+    let shared = await auth(
+      request(app).get(`/api/learn/learner/mentors/learners/${learnerUser.id}/shared`), mentorUser,
+    );
+    expect(shared.status).toBe(200);
+    expect(shared.body.learner.displayName).toBe('Learner F.');
+    expect(Object.keys(shared.body.data).sort()).toEqual(['baseline', 'goals']);
+    expect(shared.body.data.baseline).toEqual([{ skillName: FAUCET_SKILL, level: 'learning' }]);
+
+    // Granting again replaces the scope (the old row is revoked in the
+    // same transaction); the mentor now sees everything.
+    const widened = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
+      .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
+    expect(widened.status).toBe(201);
+    expect(widened.body.consent.id).not.toBe(granted.body.consent.id);
+    shared = await auth(
+      request(app).get(`/api/learn/learner/mentors/learners/${learnerUser.id}/shared`), mentorUser,
+    );
+    expect(Object.keys(shared.body.data).sort()).toEqual(
+      ['baseline', 'goals', 'progress', 'receipts', 'submissions'],
+    );
+    expect(shared.body.data.submissions).toHaveLength(1);
+
+    // Revoking removes access immediately; a second revoke is 404.
+    const revoked = await auth(
+      request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent/revoke`), learnerUser,
+    );
+    expect(revoked.status).toBe(200);
+    expect(revoked.body.consent.status).toBe('revoked');
+    const afterRevoke = await auth(
+      request(app).get(`/api/learn/learner/mentors/learners/${learnerUser.id}/shared`), mentorUser,
+    );
+    expect(afterRevoke.status).toBe(404);
+    const revokeAgain = await auth(
+      request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent/revoke`), learnerUser,
+    );
+    expect(revokeAgain.status).toBe(404);
+
+    // Re-grant so later checkpoints have a consent to build on.
+    const regranted = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
+      .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
+    expect(regranted.status).toBe(201);
   });
 });

@@ -139,6 +139,11 @@ const {
   listMentors,
   getSuggestedMentors,
   getMentor,
+  getConsentPreview,
+  getConsent,
+  grantConsent,
+  revokeConsent,
+  getSharedLearner,
 } = require('../controllers/learnerMentoringController');
 
 // ── Public routes (no auth) ────────────────────────────────────
@@ -209,6 +214,11 @@ router.get('/learner/mentors/suggested',    authenticate, getSuggestedMentors);
 router.get('/learner/mentors/profile/mine', authenticate, getMyMentorProfile);
 router.put('/learner/mentors/profile',      authenticate, putMyMentorProfile);
 router.get('/learner/mentors',              authenticate, listMentors);
+router.get('/learner/mentors/learners/:learnerId/shared', authenticate, getSharedLearner);
+router.get('/learner/mentors/:mentorId/consent/preview',   authenticate, getConsentPreview);
+router.get('/learner/mentors/:mentorId/consent',           authenticate, getConsent);
+router.post('/learner/mentors/:mentorId/consent',          authenticate, grantConsent);
+router.post('/learner/mentors/:mentorId/consent/revoke',   authenticate, revokeConsent);
 router.get('/learner/mentors/:mentorId',    authenticate, getMentor);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
