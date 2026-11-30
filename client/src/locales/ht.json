@@ -49319,6 +49319,8 @@
       "entryInstructions": "Enstriksyon antre",
       "notifyOccupant": "Avèti okipan",
       "routeEmergency": "Make ijans",
+      "realert": "Voye alèt ankò",
+      "realerted": "Alèt voye ankò {{count}} fwa",
       "incidentsTitle": "Ensidan",
       "createIncident": "Rapòte ensidan",
       "severity": "Gravite",

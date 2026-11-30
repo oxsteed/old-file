@@ -188,6 +188,11 @@ function EmergencySection({ base }) {
             {row.breached ? ` · ${e.tr('breached')}${row.hours_overdue != null ? ` (${Math.round(Number(row.hours_overdue))} ${e.tr('hoursOverdue')})` : ''}` : ''}
             {' '}
             <button type="button" disabled={e.busy} onClick={() => e.send('post', `${base}/requests/${row.id}/emergency`, {})} data-track="ui.e96cf59a5b.77">{e.tr('routeEmergency')}</button>
+            {row.breached ? (<>
+              {' '}
+              <button type="button" disabled={e.busy} onClick={() => e.send('post', `${base}/requests/${row.id}/re-alert`, {})} data-track="ui.e96cf59a5b.87">{e.tr('realert')}</button>
+              {row.sla_realert_count > 0 ? ` · ${e.tr('realerted', { count: row.sla_realert_count })}` : ''}
+            </>) : ''}
           </li>
         ))}</ul>
       )}
@@ -842,7 +847,7 @@ function UpkeepSection({ base }) {
           {al.data.sla_breaches?.length > 0 && (
             <>
               <p className="g56-muted">{al.tr('slaBreaches')}: {al.data.sla_breaches.length}</p>
-              <ul className="g56-list">{al.data.sla_breaches.map((row, idx) => <li key={row.id || idx}>{row.title}{row.property ? ` · ${row.property}` : ''}{row.sla_target_at ? ` · ${al.time(row.sla_target_at)}` : ''}</li>)}</ul>
+              <ul className="g56-list">{al.data.sla_breaches.map((row, idx) => <li key={row.id || idx}>{row.title}{row.property ? ` · ${row.property}` : ''}{row.sla_target_at ? ` · ${al.time(row.sla_target_at)}` : ''}{row.sla_realert_count > 0 ? ` · ${al.tr('realerted', { count: row.sla_realert_count })}` : ''}{' '}<button type="button" disabled={al.busy} onClick={() => al.send('post', `${base}/requests/${row.id}/re-alert`, {})} data-track="ui.e96cf59a5b.88">{al.tr('realert')}</button></li>)}</ul>
             </>
           )}
           <button type="button" disabled={al.busy} onClick={() => al.send('post', `${base}/alerts/notify`, {})} data-track="ui.e96cf59a5b.47">{al.tr('notifyNow')}</button>

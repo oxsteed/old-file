@@ -49433,6 +49433,8 @@
       "entryInstructions": "تعليمات الدخول",
       "notifyOccupant": "إشعار الشاغل",
       "routeEmergency": "توجيه كطارئ",
+      "realert": "إعادة التنبيه",
+      "realerted": "أعيد التنبيه {{count}} مرات",
       "incidentsTitle": "الحوادث",
       "createIncident": "الإبلاغ عن حادث",
       "severity": "الخطورة",

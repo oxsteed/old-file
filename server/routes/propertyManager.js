@@ -68,6 +68,8 @@ router.get(`${P}/alerts`, ...member, h(req => upkeep.alerts(B(req), U(req), R(re
 router.post(`${P}/alerts/notify`, ...adminW, h(req => upkeep.alerts(B(req), U(req), R(req), { notifyNow: true })));
 // 341 emergency triage: open emergency/urgent requests, emergencies first.
 router.get(`${P}/emergencies`, ...member, h(req => upkeep.emergencies(B(req), U(req), R(req))));
+// D-515: manager re-alerts one already-alerted SLA breach (never auto).
+router.post(`${P}/requests/:requestId/re-alert`, ...adminW, h(req => upkeep.realertSlaBreach(B(req), req.params.requestId, U(req), R(req))));
 // 331-335 turnover
 router.get(`${P}/turnovers`, ...member, h(req => upkeep.turnoverBoard(B(req), U(req), R(req))));
 router.post(`${P}/p/:propertyId/turnovers`, ...adminW, h(made(req => upkeep.startTurnover(B(req), req.params.propertyId, U(req), req.body))));

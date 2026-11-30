@@ -109,7 +109,7 @@ async function calendar(businessId, user, role, { from, to, property_id: propert
 // is what notifies on it.
 async function emergencies(businessId, user, role) {
   const admin = ['owner', 'manager'].includes(role);
-  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, p.id AS property_id, p.label AS property,
+  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, r.sla_realerted_at, r.sla_realert_count, p.id AS property_id, p.label AS property,
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.urgency IN ('emergency','urgent') AND r.status NOT IN ('completed','cancelled','rejected')
@@ -139,7 +139,7 @@ async function alerts(businessId, user, role, { notifyNow = false } = {}) {
 // sla_target_at is set once at intake and never recomputed, so a request has
 // one breach episode; sla_alerted_at stamps it once alerted.
 async function slaBreachRows(businessId) {
-  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, p.id AS property_id, p.label AS property,
+  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, r.sla_realerted_at, r.sla_realert_count, p.id AS property_id, p.label AS property,
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.sla_target_at IS NOT NULL AND r.sla_target_at < NOW() AND r.status NOT IN ('completed','cancelled','rejected')
@@ -151,7 +151,7 @@ async function slaBreachRows(businessId) {
 async function slaBreaches(businessId, user, role) {
   const admin = ['owner', 'manager'].includes(role);
   if (admin) return slaBreachRows(businessId);
-  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, p.id AS property_id, p.label AS property,
+  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, r.sla_realerted_at, r.sla_realert_count, p.id AS property_id, p.label AS property,
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.sla_target_at IS NOT NULL AND r.sla_target_at < NOW() AND r.status NOT IN ('completed','cancelled','rejected')
@@ -176,6 +176,28 @@ async function sendSlaBreachAlerts(businessId) {
     await pool.query('UPDATE property_maintenance_requests SET sla_alerted_at=NOW() WHERE id=$1', [b.id]);
   }
   return { breaches: breaches.length, notified };
+}
+// D-515 (approved-decisions batch): manual re-alert for one breached request.
+// The once-per-breach job rule stays intact: this never clears
+// sla_alerted_at, and the delivery key is unique per re-alert count, so the
+// manual action is never swallowed by the first-alert dedupe. The stamp and
+// counter record that a manager re-alerted, for the console to show.
+async function realertSlaBreach(businessId, requestId, user, role) {
+  const { rows: [req] } = await pool.query(`SELECT id, title, property_id, status, sla_target_at, sla_alerted_at, sla_realert_count
+    FROM property_maintenance_requests WHERE id=$1 AND business_id=$2`, [requestId, businessId]);
+  if (!req) fail(404, 'not_found');
+  if (['completed', 'cancelled', 'rejected'].includes(req.status)) fail(409, 'request_closed');
+  if (!req.sla_target_at || new Date(req.sla_target_at) >= new Date()) fail(409, 'not_breached');
+  const owner = (await ownerOf(pool, businessId)).user_id;
+  const people = req.property_id ? await propertyPeople(pool, req.property_id, ['manager', 'coverage']) : [];
+  const count = (req.sla_realert_count || 0) + 1;
+  let notified = 0;
+  for (const t of people.length ? people : [owner]) {
+    await notify(t, 'property_sla_breach_realert', { title: req.title }, `property_sla_breach_realert:${req.id}:${count}`, `/business/${businessId}/workspace?tab=properties&request=${req.id}`);
+    notified++;
+  }
+  await pool.query('UPDATE property_maintenance_requests SET sla_realerted_at=NOW(), sla_realert_count=$2 WHERE id=$1', [req.id, count]);
+  return { id: req.id, notified, realert_count: count };
 }
 // 331-335 turnover
 const stepState = steps => Object.fromEntries(steps.map(s => [s.key, s]));
@@ -337,4 +359,4 @@ async function invoices(businessId, { status } = {}) {
   [businessId, ['unmatched', 'matched', 'over', 'approved', 'rejected'].includes(status) ? status : null]);
   return { invoices: rows };
 }
-module.exports = { STEPS, createSchedule, completeSchedule, updateSchedule, bookOccurrence, calendar, alerts, slaBreaches, sendSlaBreachAlerts, emergencies, startTurnover, updateStep, closeTurnover, turnoverBoard, costs, unitSpend, budgetAlerts, addInvoice, decideInvoice, invoices, nextSeasonal };
+module.exports = { STEPS, createSchedule, completeSchedule, updateSchedule, bookOccurrence, calendar, alerts, slaBreaches, sendSlaBreachAlerts, realertSlaBreach, emergencies, startTurnover, updateStep, closeTurnover, turnoverBoard, costs, unitSpend, budgetAlerts, addInvoice, decideInvoice, invoices, nextSeasonal };

@@ -49319,6 +49319,8 @@
       "entryInstructions": "Instructions d’entrée",
       "notifyOccupant": "Prévenir l’occupant",
       "routeEmergency": "Marquer urgence",
+      "realert": "Relancer l’alerte",
+      "realerted": "Alerte relancée {{count}} fois",
       "incidentsTitle": "Incidents",
       "createIncident": "Signaler un incident",
       "severity": "Gravité",
