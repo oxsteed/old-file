@@ -134,6 +134,43 @@ const T = {
       ar: 'تمت معالجة إرجاعك للطلب رقم {orderId}: {{outcome}}',
     },
   },
+  // G15-B3 (D-906): the supplier hears when the buyer ships an approved
+  // return back. The tracking number travels in the data, not the copy:
+  // it is empty until the buyer provides one.
+  supplier_return_shipped_back: {
+    title: {
+      en: 'Buyer shipped the return back',
+      fr: 'L’acheteur a renvoyé le retour',
+      es: 'El comprador envió la devolución',
+      ht: 'Achtè a voye retou a tounen',
+      ar: 'أعاد المشتري شحن المرتجع',
+    },
+    body: {
+      en: 'The buyer shipped the return for order #{orderId} back. Open the order to confirm receipt when it arrives.',
+      fr: 'L’acheteur a renvoyé le retour de la commande nº {orderId}. Ouvrez la commande pour confirmer la réception à son arrivée.',
+      es: 'El comprador envió de vuelta la devolución del pedido n.º {orderId}. Abre el pedido para confirmar la recepción cuando llegue.',
+      ht: 'Achtè a voye retou pou kòmand #{orderId} tounen. Louvri kòmand lan pou konfime resepsyon an lè l rive.',
+      ar: 'أعاد المشتري شحن مرتجع الطلب رقم {orderId}. افتح الطلب لتأكيد الاستلام عند وصوله.',
+    },
+  },
+  // G15-B3 (D-906): the once-only nudge for an approved return that sits
+  // unshipped for a week. One event, link to the order.
+  supplier_return_ship_reminder: {
+    title: {
+      en: 'Your approved return is waiting to be shipped',
+      fr: 'Votre retour approuvé attend d’être renvoyé',
+      es: 'Tu devolución aprobada espera ser enviada',
+      ht: 'Retou ou ki apwouve a ap tann pou yo voye l',
+      ar: 'إرجاعك المعتمد بانتظار الشحن',
+    },
+    body: {
+      en: 'Your return for order #{orderId} was approved over a week ago and is still waiting to be shipped back. Open your order to ship it.',
+      fr: 'Votre retour pour la commande nº {orderId} a été approuvé il y a plus d’une semaine et attend toujours d’être renvoyé. Ouvrez votre commande pour le renvoyer.',
+      es: 'Tu devolución del pedido n.º {orderId} fue aprobada hace más de una semana y sigue esperando ser enviada. Abre tu pedido para enviarla.',
+      ht: 'Retou ou pou kòmand #{orderId} te apwouve gen plis pase yon semèn epi l ap tann pou yo voye l tounen. Louvri kòmand ou a pou voye l.',
+      ar: 'تمت الموافقة على إرجاعك للطلب رقم {orderId} قبل أكثر من أسبوع وما زال بانتظار الشحن. افتح طلبك لشحنه.',
+    },
+  },
   // Slice 7b (800, D-882): the partner hears when their program closes.
   // No parameters: the program type is not named, and the body states
   // the one fact that matters afterward — the statements stay available.
@@ -3833,6 +3870,22 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض الطلب',
     },
     supplier_order_delayed: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
+    },
+    // G15-B3 (D-906): the ship-back email links to the affiliate
+    // dashboard (the supplier's queue); the reminder links to the order.
+    supplier_return_shipped_back: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
+    },
+    supplier_return_ship_reminder: {
       en: 'View Order',
       fr: 'Voir la commande',
       es: 'Ver pedido',

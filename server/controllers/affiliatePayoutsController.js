@@ -2286,27 +2286,26 @@ function decideSupplierReturnHandler(decision) {
       const { note } = req.body || {};
       const program = await loadOwnedProgram(programId, userId);
       if (!program) return sendError(res, 404, 'Program not found');
-      // CP5 (790) wires the resolution notice here from the
-      // service's buyerId/orderId; until then the decision stands
-      // alone and the buyer hears it when the notice lands.
+      // G15-B3 (D-906): the decision notice fires below for both outcomes
+      // from the service's buyerId/orderId; the buyer hears the approval
+      // (D-870 flipped) as well as the decline.
       const { return: decided, buyerId, orderId } = await decideSupplierReturnInDb({
         pool, program, returnId, userId, decision, note,
       });
       res.json({ success: true, data: decided });
-      // Slice 6h (790, D-870): a decline resolves the return, so the
-      // buyer hears it now, after commit, through the resolution
-      // notice. An approval is not a resolution yet — the buyer hears
-      // the outcome when the return ships back and resolves, or when
-      // a refund settles. A notify failure is logged (and incidented)
+      // G15-B3 (D-906): D-870 is flipped — an approval notifies the buyer
+      // too, through the same resolution notice with the approved outcome
+      // (the buyer must learn they can ship the item back). A decline
+      // keeps its notice. A notify failure is logged (and incidented)
       // and never fails the decision.
-      if (decision === 'declined' && buyerId) {
+      if (buyerId) {
         try {
           const result = await sendNotification({
             userId: buyerId,
             type: 'supplier_return_resolved',
-            data: { order_id: orderId, return_id: returnId, params: { orderId, outcome: 'declined' } },
+            data: { order_id: orderId, return_id: returnId, params: { orderId, outcome: decision } },
             action_url: `/marketplace/orders/${orderId}`,
-            idempotencyKey: `supplier-return-resolved:declined:${returnId}`,
+            idempotencyKey: `supplier-return-resolved:${decision}:${returnId}`,
           });
           if (result && result.success !== true) {
             logger.warn('Failed to notify buyer of supplier return decision', { orderId, returnId, decision, error: result.error || 'send_failed' });
@@ -2343,10 +2342,42 @@ async function receiveSupplierReturn(req, res) {
     const { note } = req.body || {};
     const program = await loadOwnedProgram(programId, userId);
     if (!program) return sendError(res, 404, 'Program not found');
-    const { return: received } = await receiveSupplierReturnInDb({
+    const { return: received, buyerId, orderId } = await receiveSupplierReturnInDb({
       pool, program, returnId, userId, note,
     });
     res.json({ success: true, data: received });
+    // G15-B3 (D-906): the buyer hears the receipt after commit, through
+    // the resolution notice with the received outcome — the receipt opens
+    // the replacement/refund finish, and the buyer must know the goods
+    // arrived. A notify failure is logged (and incidented) and never
+    // fails the receipt.
+    if (buyerId) {
+      try {
+        const result = await sendNotification({
+          userId: buyerId,
+          type: 'supplier_return_resolved',
+          data: { order_id: orderId, return_id: returnId, params: { orderId, outcome: 'received' } },
+          action_url: `/marketplace/orders/${orderId}`,
+          idempotencyKey: `supplier-return-resolved:received:${returnId}`,
+        });
+        if (result && result.success !== true) {
+          logger.warn('Failed to notify buyer of supplier return receipt', { orderId, returnId, error: result.error || 'send_failed' });
+          try {
+            await require('../services/incidentStore').recordIncident({
+              type: 'supplier_return_resolution_notice_failed',
+              severity: 'medium',
+              message: `Supplier return received notice failed for return ${returnId}`,
+              dedupeKey: `supplier-return-resolution-notify:received:${returnId}`,
+              details: { orderId, returnId, error: result.error || 'send_failed' },
+            });
+          } catch (incidentError) {
+            logger.warn('Supplier return resolution notice incident failed', { returnId, error: incidentError.message });
+          }
+        }
+      } catch (err) {
+        logger.warn('Failed to notify buyer of supplier return receipt', { orderId, returnId, error: err.message });
+      }
+    }
   } catch (error) {
     returnServiceError(res, error, 'Error receiving supplier return', 'Failed to receive supplier return');
   }

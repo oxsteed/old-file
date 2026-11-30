@@ -250,3 +250,37 @@ describe('G15-B4 supplier shipped/delayed email delivery', () => {
     }
   );
 });
+
+// G15-B3 (D-906): the ship-back notice emails the supplier (dashboard
+// button) and the stale-approval reminder emails the buyer (View Order
+// button), through the same allow-list the B4 types joined.
+describe('G15-B3 return ship-back and reminder email delivery', () => {
+  test.each([
+    ['supplier_return_shipped_back', 'supplier', '/affiliate', 'View Affiliate Dashboard'],
+    ['supplier_return_ship_reminder', 'customer', '/marketplace/orders/42', 'View Order'],
+  ])(
+    '%s emails with the localized title and %s button',
+    async (type, userId, actionUrl, buttonText) => {
+      db.query.mockImplementation(async (sql) => {
+        if (/SELECT np\.\*/.test(sql)) return { rows: [{ ...prefs, email: 'synthetic@example.invalid', preferred_language: 'en' }] };
+        if (/INSERT INTO notifications/.test(sql)) return { rows: [{ id: 'b3-notice' }] };
+        return { rows: [] };
+      });
+      const key = `synthetic:b3:${type}`;
+      const result = await sendNotification({
+        userId,
+        type,
+        data: { order_id: 42, params: { orderId: 42 } },
+        action_url: actionUrl,
+        idempotencyKey: key,
+      });
+      expect(result).toMatchObject({ success: true });
+      const { tNotif, tNotifEmail } = require('../utils/i18n');
+      const copy = tNotif(type, 'en', { orderId: 42 });
+      expect(copy.title).toBeTruthy();
+      expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: copy.title, idempotencyKey: key }));
+      expect(sendEmail.mock.calls[0][0].html).toContain(buttonText);
+      expect(tNotifEmail(type, 'en').buttonText).toBe(buttonText);
+    }
+  );
+});

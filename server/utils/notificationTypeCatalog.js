@@ -244,6 +244,11 @@ const NOTIFICATION_TYPES = [
   // the outcome (declined / replacement shipped / refunded) named in
   // the body through data.params.outcome.
   { type: 'supplier_return_resolved', group: 'orders' },
+  // G15-B3 (D-906): the supplier hears when the buyer ships an approved
+  // return back, and the buyer is nudged once when an approved return
+  // sits unshipped for a week.
+  { type: 'supplier_return_shipped_back', group: 'orders' },
+  { type: 'supplier_return_ship_reminder', group: 'orders' },
   { type: 'delivery:delivery_approaching', group: 'orders' },
   { type: 'driver_document_renewal', group: 'orders' },
   // Group 9 partials Wave 2 Batch L (451, G9-A8): the driver hears when
