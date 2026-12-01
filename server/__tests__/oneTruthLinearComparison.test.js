@@ -37,21 +37,38 @@ describe('decision 10: One Truth linear comparison', () => {
     expect(comparisonMode('anything')).toBe('linear');
   });
 
-  test('signals are linked per group and duplicates within a signal are dropped', () => {
+  // Email-audit batch B1 (D-1008): all signals for one pair merge into a
+  // single scored card instead of one card per signal.
+  test('signals for one pair merge into a single scored card', () => {
     const { pairs } = linkSignalGroups([group(['a', 'b', 'b']), group(['a', 'b'], 'same_phone'), group(['z'])]);
-    expect(pairs.map((p) => `${p.userA.id}-${p.userB.id}-${p.signals[0].type}`)).toEqual(['a-b-same_ip', 'a-b-same_phone']);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].userA.id).toBe('a');
+    expect(pairs[0].userB.id).toBe('b');
+    expect(pairs[0].signals.map((sig) => sig.type)).toEqual(['same_ip', 'same_phone']);
+    expect(pairs[0].score).toBe(4);
+  });
+
+  test('a duplicate group of the same signal does not double-count', () => {
+    const { pairs } = linkSignalGroups([group(['a', 'b']), group(['a', 'b'])]);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].signals).toHaveLength(1);
+    expect(pairs[0].score).toBe(2);
   });
 
   test('the earliest account is the reference (SQL orders members by created_at)', async () => {
-    const client = { query: jest.fn()
-      .mockResolvedValueOnce({ rows: [{ phone: '1', user_ids: ['old', 'mid', 'new'] }] })
-      .mockResolvedValueOnce({ rows: [] }) };
+    // B1 runs eight discovery queries; only the phone query returns a
+    // group here, the rest return nothing.
+    const client = { query: jest.fn().mockImplementation(async (sql, params) => {
+      if (/regexp_replace\(COALESCE\(u\.phone_number/.test(sql) && params?.[0]?.includes('old')) {
+        return { rows: [{ digits: '15551112222', user_ids: ['old', 'mid', 'new'] }] };
+      }
+      return { rows: [] };
+    }) };
     const { pairs, groups } = await _buildSuspectPairsIndexed(client, ['old', 'mid', 'new'], { withGroups: true });
-    expect(client.query.mock.calls[0][0]).toMatch(/array_agg\(id ORDER BY created_at ASC NULLS LAST, id\)/);
+    expect(client.query.mock.calls[0][0]).toMatch(/array_agg\(u\.id ORDER BY u\.created_at ASC NULLS LAST, u\.id\)/);
     expect(groups[0].referenceUserId).toBe('old');
     expect(pairs.map((p) => [p.userA.id, p.userB.id])).toEqual([['old', 'mid'], ['old', 'new']]);
     // Default return stays an array of pairs for existing callers.
-    client.query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
     expect(await _buildSuspectPairsIndexed(client, ['x'])).toEqual([]);
   });
 });

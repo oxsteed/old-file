@@ -709,31 +709,117 @@ async function enrichUsers(client, users) {
  * group of k users yields k-1 links. `mode: 'pairwise'` keeps the deprecated
  * k(k-1)/2 shape for one release. See services/oneTruthPairing.js.
  */
+/**
+ * Email-audit batch B1 (D-1008) + B2 (D-1009): discover every declared
+ * duplicate signal, not just phone and IP.
+ *
+ * - same_phone: digits only, on COALESCE(phone_number, phone) (B2), so
+ *   '+1 555-123-4567' and '15551234567' group together; fewer than 7
+ *   digits is not a phone.
+ * - same_ip: last login IP, as before.
+ * - same_ip_hash: last_known_ip_hash.
+ * - same_name: lowercased, trimmed first + last name.
+ * - same_device_terms: the terms-acceptance user agent string.
+ * - same_didit_hash: the verified Didit person behind the account,
+ *   from identity_verifications rows (provider 'didit'), per decision 8.
+ *   The group key is person_public_id: two accounts whose Didit checks
+ *   resolved to the same person share it. The hash columns cannot group:
+ *   users.didit_identity_hash and identity_verifications
+ *   .provider_identity_hash both carry unique partial indexes, so two
+ *   users can never share either value.
+ * - same_referral: the same referrer (referred_by).
+ * - close_created: accounts created on the same calendar day.
+ * Staff accounts never reach here: both callers scope to non-admin
+ * users (decision 8). Pairing merges all signals for one pair into a
+ * single scored card (services/oneTruthPairing.js).
+ */
+async function discoverSignalGroups(client, whereFragment, params) {
+  const groups = [];
+  const pushGroups = (rows, signalType, label) => {
+    for (const g of rows) {
+      groups.push({ signalType, label, weight: SIGNAL_WEIGHTS[signalType], userIds: g.user_ids });
+    }
+  };
+
+  const { rows: phoneGroups } = await client.query(
+    `SELECT regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g') AS digits,
+            array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment}
+       AND COALESCE(u.phone_number, u.phone) IS NOT NULL
+       AND regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g') != ''
+     GROUP BY digits HAVING COUNT(*) > 1 AND LENGTH(regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g')) >= 7`,
+    params
+  );
+  pushGroups(phoneGroups, 'same_phone', 'Same phone number');
+
+  const { rows: ipGroups } = await client.query(
+    `SELECT u.last_login_ip, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.last_login_ip IS NOT NULL
+     GROUP BY u.last_login_ip HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(ipGroups, 'same_ip', 'Same last login IP');
+
+  const { rows: ipHashGroups } = await client.query(
+    `SELECT u.last_known_ip_hash, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.last_known_ip_hash IS NOT NULL AND u.last_known_ip_hash != ''
+     GROUP BY u.last_known_ip_hash HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(ipHashGroups, 'same_ip_hash', 'Same IP hash');
+
+  const { rows: nameGroups } = await client.query(
+    `SELECT LOWER(TRIM(u.first_name)) || '|' || LOWER(TRIM(u.last_name)) AS name_key,
+            array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment}
+       AND u.first_name IS NOT NULL AND TRIM(u.first_name) != ''
+       AND u.last_name IS NOT NULL AND TRIM(u.last_name) != ''
+     GROUP BY name_key HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(nameGroups, 'same_name', 'Same name');
+
+  const { rows: deviceGroups } = await client.query(
+    `SELECT u.terms_acceptance_ua, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.terms_acceptance_ua IS NOT NULL AND u.terms_acceptance_ua != ''
+     GROUP BY u.terms_acceptance_ua HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(deviceGroups, 'same_device_terms', 'Same device terms');
+
+  const { rows: diditGroups } = await client.query(
+    `SELECT person_public_id, array_agg(user_id ORDER BY created_at ASC NULLS LAST, user_id) AS user_ids
+     FROM (SELECT DISTINCT iv.person_public_id, u.id AS user_id, u.created_at
+           FROM users u JOIN identity_verifications iv ON iv.user_id = u.id
+           WHERE ${whereFragment} AND iv.provider = 'didit'
+             AND iv.person_public_id IS NOT NULL AND iv.person_public_id != '') sub
+     GROUP BY person_public_id HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(diditGroups, 'same_didit_hash', 'Same Didit identity');
+
+  const { rows: referralGroups } = await client.query(
+    `SELECT u.referred_by, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.referred_by IS NOT NULL
+     GROUP BY u.referred_by HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(referralGroups, 'same_referral', 'Same referrer');
+
+  const { rows: createdGroups } = await client.query(
+    `SELECT DATE(u.created_at) AS created_day, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.created_at IS NOT NULL
+     GROUP BY created_day HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(createdGroups, 'close_created', 'Created the same day');
+
+  return groups;
+}
+
 async function buildSuspectPairsIndexed(client, userIds, { mode = 'linear', withGroups = false } = {}) {
   if (!userIds.length) return withGroups ? { pairs: [], groups: [] } : [];
-  const groups = [];
-
-  // Same phone
-  const { rows: phoneGroups } = await client.query(
-    `SELECT phone, array_agg(id ORDER BY created_at ASC NULLS LAST, id) AS user_ids
-     FROM users WHERE id = ANY($1) AND phone IS NOT NULL AND phone != ''
-     GROUP BY phone HAVING COUNT(*) > 1`,
-    [userIds]
-  );
-  for (const g of phoneGroups) {
-    groups.push({ signalType: 'same_phone', label: 'Same phone number', weight: SIGNAL_WEIGHTS.same_phone, userIds: g.user_ids });
-  }
-
-  // Same last login IP
-  const { rows: ipGroups } = await client.query(
-    `SELECT last_login_ip, array_agg(id ORDER BY created_at ASC NULLS LAST, id) AS user_ids
-     FROM users WHERE id = ANY($1) AND last_login_ip IS NOT NULL
-     GROUP BY last_login_ip HAVING COUNT(*) > 1`,
-    [userIds]
-  );
-  for (const g of ipGroups) {
-    groups.push({ signalType: 'same_ip', label: 'Same last login IP', weight: SIGNAL_WEIGHTS.same_ip, userIds: g.user_ids });
-  }
+  const groups = await discoverSignalGroups(client, 'u.id = ANY($1)', [userIds]);
 
   // Same bound as the scoped suspect-list path below: without maxPairs,
   // pairs across many small groups are unbounded even in linear mode,
@@ -786,29 +872,7 @@ function buildSuspectScopeWhere(scope, analystIds) {
 
 async function buildSuspectPairsScoped(client, scope, analystIds, { mode = 'linear', withGroups = false } = {}) {
   const { where, params } = buildSuspectScopeWhere(scope, analystIds);
-  const groups = [];
-
-  // Same phone
-  const { rows: phoneGroups } = await client.query(
-    `SELECT phone, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
-     FROM users u WHERE ${where} AND u.phone IS NOT NULL AND u.phone != ''
-     GROUP BY phone HAVING COUNT(*) > 1`,
-    params
-  );
-  for (const g of phoneGroups) {
-    groups.push({ signalType: 'same_phone', label: 'Same phone number', weight: SIGNAL_WEIGHTS.same_phone, userIds: g.user_ids });
-  }
-
-  // Same last login IP
-  const { rows: ipGroups } = await client.query(
-    `SELECT last_login_ip, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
-     FROM users u WHERE ${where} AND u.last_login_ip IS NOT NULL
-     GROUP BY last_login_ip HAVING COUNT(*) > 1`,
-    params
-  );
-  for (const g of ipGroups) {
-    groups.push({ signalType: 'same_ip', label: 'Same last login IP', weight: SIGNAL_WEIGHTS.same_ip, userIds: g.user_ids });
-  }
+  const groups = await discoverSignalGroups(client, where, params);
 
   const linked = linkSignalGroups(groups, mode, { maxPairs: oneTruthMaxPairs() });
   return withGroups ? linked : linked.pairs;
