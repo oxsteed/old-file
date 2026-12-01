@@ -40346,6 +40346,7 @@
     "impersonate.purposePrompt": "Pourquoi usurpez-vous l’identité de cet utilisateur ? (obligatoire, consigné dans le journal d’audit)",
     "impersonate.ticketPrompt": "Référence du ticket de support (facultatif, laisser vide si aucun)",
     "impersonate.purposeRequired": "Un motif est requis pour démarrer une session d’usurpation d’identité.",
+    "piiMaskedNotice": "Les identifiants de contact sont masqués. L’e-mail, le téléphone, l’IP et le code postal complets ne s’affichent qu’avec une autorisation d’enquête active pour cet utilisateur.",
     "password.stepupTitle": "Vérifiez que c'est vous",
     "password.stepupBody": "Définir le mot de passe de cet utilisateur exige une authentification récente. Saisissez votre code d'authentification actuel. La vérification reste valable peu de temps.",
     "password.stepupCode": "Code d'authentification",

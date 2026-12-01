@@ -40346,6 +40346,7 @@
     "impersonate.purposePrompt": "Poukisa w ap pran plas itilizatè sa a? (obligatwa, yo anrejistre l nan jounal odit la)",
     "impersonate.ticketPrompt": "Referans tikè sipò a (si ou genyen, sinon kite vid)",
     "impersonate.purposeRequired": "Ou dwe bay yon rezon pou kòmanse yon sesyon pran plas.",
+    "piiMaskedNotice": "Enfòmasyon kontak yo kache. Imèl, telefòn, IP ak kòd postal konplè yo parèt sèlman ak yon otorizasyon ankèt aktif pou itilizatè sa a.",
     "password.stepupTitle": "Verifye se ou menm",
     "password.stepupBody": "Mete modpas itilizatè sa a mande otantifikasyon resan. Antre kòd otantifikatè ou ye kounye a. Verifikasyon an rete valab pou yon ti tan.",
     "password.stepupCode": "Kòd otantifikatè",

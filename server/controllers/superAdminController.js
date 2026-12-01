@@ -1,6 +1,7 @@
 const db = require('../db');
 const { tableExists, columnExists, probeSchema, userIdEq, ACTIVE_JOB_STATUS_SQL_IN } = require('../utils/schemaProbe');
 const { logAdminAction, logUserAction } = require('../services/auditService');
+const { checkInvestigationAccess } = require('../services/investigationAccessService');
 const { processPaymentRefund } = require('../services/paymentRefundService');
 const { sendNotification } = require('../services/notificationService');
 const logger = require('../utils/logger');
@@ -762,6 +763,40 @@ exports.getUsers = async (req, res) => {
   }
 };
 
+// Email-audit batch A8 (D-1007): masking standard for the admin user
+// detail view. Delegated admins see masked identifiers by default; only
+// an active investigation grant covering this exact user reveals the
+// full values (and that reveal is audited). Names, city/state, roles,
+// flags, and Stripe account identifiers stay visible: they are what the
+// admin needs to route and act on the account, and they do not identify
+// the person on their own.
+function maskDetailEmail(email) {
+  const value = String(email || '');
+  const at = value.indexOf('@');
+  if (at <= 0) return value ? '[redacted]' : null;
+  return `${value[0]}***@${value.slice(at + 1)}`;
+}
+function maskDetailPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return null;
+  return `***${digits.slice(-4)}`;
+}
+function maskDetailZip(zip) {
+  const value = String(zip || '');
+  if (!value) return null;
+  return value.length >= 3 ? `${value.slice(0, 3)}**` : '***';
+}
+function maskUserDetailPII(user) {
+  return {
+    ...user,
+    email: maskDetailEmail(user.email),
+    phone: maskDetailPhone(user.phone),
+    phone_number: maskDetailPhone(user.phone_number),
+    last_login_ip: user.last_login_ip ? '***.***.***.***' : null,
+    zip_code: maskDetailZip(user.zip_code),
+  };
+}
+
 exports.getUserDetail = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -860,6 +895,30 @@ exports.getUserDetail = async (req, res) => {
       completed_jobs:      raw.completed_jobs_count,
     };
 
+    // A8: mask PII by default for delegated admins. Super-admins see
+    // the full detail as before. A delegated admin holding an active,
+    // unexpired, unrevoked investigation grant covering this exact user
+    // sees the full identifiers, and that reveal is written to the audit
+    // log with the grant's purpose and approver.
+    let piiMasked = false;
+    let detailUser = user;
+    if (req.user?.role !== 'super_admin') {
+      const check = await checkInvestigationAccess(req.user.id, userId);
+      if (check.granted) {
+        await logAdminAction({
+          adminId: req.user.id,
+          action: 'user_detail_pii_revealed',
+          targetType: 'user',
+          targetId: userId,
+          description: `Admin viewed full identifiers for ${user.first_name} ${user.last_name} under investigation grant ${check.grant.id} (purpose: ${check.grant.purpose || 'unspecified'}; approver: ${check.grant.approver_admin_id})`,
+          req,
+        });
+      } else {
+        detailUser = maskUserDetailPII(user);
+        piiMasked = true;
+      }
+    }
+
     let recentJobs = [], recentReviews = [], recentPayouts = [];
     if (await tableExists('jobs')) {
       const r = await db.query(
@@ -884,7 +943,7 @@ exports.getUserDetail = async (req, res) => {
          ORDER BY p.created_at DESC LIMIT 10`, [String(userId)]);
       recentPayouts = r.rows;
     }
-    res.json({ user, recentJobs, recentPayouts, recentReviews, billing: [] });
+    res.json({ user: detailUser, recentJobs, recentPayouts, recentReviews, billing: [], piiMasked });
   } catch (err) { logger.error('getUserDetail error', { err }); res.status(500).json({ error: 'Failed to fetch user detail.' }); }
 };
 

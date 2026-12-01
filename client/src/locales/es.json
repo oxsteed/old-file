@@ -40346,6 +40346,7 @@
     "impersonate.purposePrompt": "¿Por qué suplantas a este usuario? (obligatorio, se registra en el registro de auditoría)",
     "impersonate.ticketPrompt": "Referencia del ticket de soporte (opcional, deja en blanco si no hay)",
     "impersonate.purposeRequired": "Se requiere un motivo para iniciar una sesión de suplantación.",
+    "piiMaskedNotice": "Los identificadores de contacto están ocultos. El correo, el teléfono, la IP y el código postal completos solo se muestran con una concesión de investigación activa para este usuario.",
     "password.stepupTitle": "Verifica que eres tú",
     "password.stepupBody": "Establecer la contraseña de este usuario requiere autenticación reciente. Ingresa tu código actual del autenticador. La verificación sigue siendo válida por poco tiempo.",
     "password.stepupCode": "Código del autenticador",

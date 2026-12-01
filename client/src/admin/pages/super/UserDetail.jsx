@@ -938,6 +938,14 @@ export default function UserDetail() {
 
             <p className="text-gray-600 dark:text-gray-400 text-sm">{user.email}</p>
 
+            {/* A8 (D-1007): identifiers are masked by default for delegated
+                admins; full identifiers need an active investigation grant. */}
+            {data?.piiMasked && (
+              <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+                {t('adminUserDetail.piiMaskedNotice')}
+              </p>
+            )}
+
             {/* Contact + metadata row */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-gray-500">
               {user.phone && (

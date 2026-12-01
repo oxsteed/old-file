@@ -40346,6 +40346,7 @@
     "impersonate.purposePrompt": "Why are you impersonating this user? (required, recorded in the audit trail)",
     "impersonate.ticketPrompt": "Support ticket reference (optional, leave blank if none)",
     "impersonate.purposeRequired": "A purpose is required to start an impersonation session.",
+    "piiMaskedNotice": "Contact identifiers are masked. Full email, phone, IP, and postal code are shown only under an active investigation grant for this user.",
     "password.stepupTitle": "Verify it's you",
     "password.stepupBody": "Setting this user's password requires fresh authentication. Enter your current authenticator code. The verification stays valid for a short time.",
     "password.stepupCode": "Authenticator code",
