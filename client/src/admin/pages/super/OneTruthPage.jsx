@@ -671,7 +671,13 @@ function SuspectFilters({ meta, values, onChange, onClear }) {
 
 // ── P1 item 12.3: side-by-side evidence / counterevidence drawer ────────────
 
-function evidenceRows(userA, userB, t) {
+// A6 (D-1005): when the server sends raw-value match flags
+// (pair.evidenceMatches), the drawer renders those instead of comparing
+// the displayed strings. Analysts see masked placeholders ('[redacted]',
+// '***.***.***.***', 'Present'), and comparing those would flag every
+// masked pair as a match. Without server flags (older payloads), the local
+// string comparison stands.
+function evidenceRows(userA, userB, t, matches) {
   const name = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || '—';
   const location = (u) => [u.city, u.state, u.country].filter(Boolean).join(', ') || '—';
   const yesNo = (v) => (v ? t('common.yes') : t('common.no'));
@@ -691,7 +697,9 @@ function evidenceRows(userA, userB, t) {
   ];
   return rows.map((row) => ({
     ...row,
-    match: row.a !== '—' && row.b !== '—' && String(row.a).toLowerCase() === String(row.b).toLowerCase(),
+    match: matches && row.labelKey in matches
+      ? matches[row.labelKey]
+      : row.a !== '—' && row.b !== '—' && String(row.a).toLowerCase() === String(row.b).toLowerCase(),
   }));
 }
 
@@ -702,7 +710,7 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
   const [saveError, setSaveError] = useState('');
   if (!pair) return null;
 
-  const rows = evidenceRows(pair.userA, pair.userB, t);
+  const rows = evidenceRows(pair.userA, pair.userB, t, pair.evidenceMatches);
   const handoffs = [
     { labelKey: 'adminOneTruthHandoffModeration', to: '/admin/moderation' },
     { labelKey: 'adminOneTruthHandoffEnforcement', to: '/admin/enforcement' },

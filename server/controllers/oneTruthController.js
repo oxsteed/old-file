@@ -221,13 +221,28 @@ function combineClauses(parts) {
 // audit entry; masked for delegated analysts (super-admins keep full values,
 // matching pre-existing behavior).
 const SENSITIVE_LIST_FIELDS = [
-  'phone', 'phone_number', 'last_login_ip', 'last_known_ip_hash',
+  'email', 'phone', 'phone_number', 'last_login_ip', 'last_known_ip_hash',
   'didit_identity_hash', 'terms_acceptance_ua',
 ];
 
+// Email-audit batch A6 (D-1005): analysts see masked emails too (first
+// character + domain; the local part stays hidden).
+function maskEmailAddress(email) {
+  const value = String(email || '');
+  const at = value.indexOf('@');
+  if (at <= 0) return value ? '[redacted]' : null;
+  return `${value[0]}***@${value.slice(at + 1)}`;
+}
+
+// A6: every masked field collapses distinct raw values onto one identical
+// placeholder string ('***.***.***.***', '[redacted]'). Those placeholders
+// must NEVER be compared for equality: two different IPs, user agents, or
+// Didit hashes all read as a "match". Match flags come from
+// evidenceMatchesFor below, which compares raw values server-side.
 function maskPII(users) {
   return users.map((u) => ({
     ...u,
+    email: u.email ? maskEmailAddress(u.email) : null,
     phone: u.phone ? `***${String(u.phone).slice(-4)}` : null,
     phone_number: u.phone_number ? `***${String(u.phone_number).slice(-4)}` : null,
     last_login_ip: u.last_login_ip ? '***.***.***.***' : null,
@@ -235,6 +250,57 @@ function maskPII(users) {
     didit_identity_hash: u.didit_identity_hash ? '[redacted]' : null,
     terms_acceptance_ua: u.terms_acceptance_ua ? '[redacted]' : null,
   }));
+}
+
+// A6: per-row evidence match flags computed from RAW values, before any
+// masking. The drawer renders these flags instead of comparing the
+// displayed (possibly masked) strings. Didit matches only when both
+// hashes are present AND equal: two users who merely both completed Didit
+// are not a match. Identity matches only when both are verified: two
+// unverified users are not evidence of duplication. The rest keep the
+// drawer's equal-display semantics, now on raw values.
+function evidenceMatchesFor(userA, userB) {
+  const nameOf = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+  const locationOf = (u) => [u.city, u.state, u.country].filter(Boolean).join(', ').trim();
+  const digitsOf = (v) => String(v || '').replace(/\D/g, '');
+  const dayOf = (v) => {
+    const d = v ? new Date(v) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+  };
+  const nameA = nameOf(userA);
+  const nameB = nameOf(userB);
+  const emailA = String(userA.email || '').toLowerCase();
+  const emailB = String(userB.email || '').toLowerCase();
+  const phoneA = digitsOf(userA.phone || userA.phone_number);
+  const phoneB = digitsOf(userB.phone || userB.phone_number);
+  const ipA = userA.last_login_ip || null;
+  const ipB = userB.last_login_ip || null;
+  const uaA = userA.terms_acceptance_ua || null;
+  const uaB = userB.terms_acceptance_ua || null;
+  const diditA = userA.didit_identity_hash || null;
+  const diditB = userB.didit_identity_hash || null;
+  const referralA = userA.referral_code || userA.referred_by || null;
+  const referralB = userB.referral_code || userB.referred_by || null;
+  const locationA = locationOf(userA);
+  const locationB = locationOf(userB);
+  const businessesA = Number(userA.businesses?.length ?? userA.business_count ?? 0);
+  const businessesB = Number(userB.businesses?.length ?? userB.business_count ?? 0);
+  const jobsA = `${userA.ops?.jobsPosted || 0} / ${userA.ops?.jobsWorked || 0}`;
+  const jobsB = `${userB.ops?.jobsPosted || 0} / ${userB.ops?.jobsWorked || 0}`;
+  return {
+    adminOneTruthEvidenceName: Boolean(nameA && nameB && nameA.toLowerCase() === nameB.toLowerCase()),
+    adminOneTruthEvidenceEmail: Boolean(emailA && emailB && emailA === emailB),
+    adminOneTruthEvidencePhone: Boolean(phoneA && phoneB && phoneA === phoneB),
+    adminOneTruthEvidenceLastIp: Boolean(ipA && ipB && ipA === ipB),
+    adminOneTruthEvidenceDevice: Boolean(uaA && uaB && uaA === uaB),
+    adminOneTruthEvidenceIdentity: Boolean(userA.identity_verified && userB.identity_verified),
+    adminOneTruthEvidenceDidit: Boolean(diditA && diditB && diditA === diditB),
+    adminOneTruthEvidenceReferral: Boolean(referralA && referralB && String(referralA).toLowerCase() === String(referralB).toLowerCase()),
+    adminOneTruthEvidenceCreated: Boolean(dayOf(userA.created_at) && dayOf(userA.created_at) === dayOf(userB.created_at)),
+    adminOneTruthEvidenceLocation: Boolean(locationA && locationB && locationA.toLowerCase() === locationB.toLowerCase()),
+    adminOneTruthEvidenceBusinesses: businessesA === businessesB,
+    adminOneTruthEvidenceJobs: jobsA === jobsB,
+  };
 }
 
 // Delegated analysts only ever see rows for user ids inside their active
@@ -968,8 +1034,13 @@ exports.listSuspects = async (req, res) => {
     const pagedPairs = paged.map((pair) => {
       const userA = userMap.get(pair.userA.id) || pair.userA;
       const userB = userMap.get(pair.userB.id) || pair.userB;
+      // A6: match flags from raw values, computed before masking, so the
+      // drawer never compares two identical placeholders (or two
+      // "Present" labels) and calls them a match.
+      const evidenceMatches = evidenceMatchesFor(userA, userB);
       return {
         ...pair,
+        evidenceMatches,
         userA: isAnalyst ? maskPII([userA])[0] : userA,
         userB: isAnalyst ? maskPII([userB])[0] : userB,
       };
@@ -1506,6 +1577,10 @@ exports.getUserDetail = async (req, res) => {
     client.release();
   }
 };
+
+// Test-only exports (no DB): the evidence-match and masking helpers are
+// pure functions; the unit suite pins the A6 false-match fixes here.
+exports._test = { maskPII, maskEmailAddress, evidenceMatchesFor };
 
 /**
  * POST /admin/one-truth/access-request
