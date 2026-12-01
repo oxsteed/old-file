@@ -19,6 +19,8 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/skills',
   '/admin/support',
   '/admin/support/bookings/:bookingId',
+  '/admin/support/tickets/:id',
+  '/admin/reviews/reports/:id',
   '/admin/support/chat',
   '/admin/quote-requests',
   '/admin/direct-service-areas',

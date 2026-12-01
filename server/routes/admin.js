@@ -106,6 +106,7 @@ router.get('/operations/fleet-worker-heartbeats', requireAdmin, requirePermissio
 
 // Content moderation
 router.get('/reports',           requireAdmin, requirePermission('manage_operations'), adminCtrl.getReports);
+router.get('/reports/:reportId', requireAdmin, requirePermission('manage_operations'), adminCtrl.getReport);
 router.put('/reports/:reportId', requireAdmin, requirePermission('manage_operations'), adminCtrl.reviewReport);
 router.get('/moderation-queue',  requireAdmin, requirePermission('moderate_content'), adminCtrl.getModerationQueue);
 // ADM-023: reader for the moderation_queue table where mobile content flags
@@ -265,6 +266,7 @@ router.get('/investigations/access',                  requireAdmin, requirePermi
 router.get('/investigations/users/:userId/profile',   requireAdmin, requirePermission('manage_users'), investigationCtrl.readInvestigationProfile);
 router.put('/users/:userId/name',  requireAdmin, requirePermission('manage_users'), superCtrl.updateUserName);
 router.put('/users/:userId/didit-enforcement', requireAdmin, requirePermission('verify_users'), superCtrl.setUserDiditEnforcement);
+router.post('/users/bulk-ban',    requireAdmin, requirePermission('manage_users'), superCtrl.bulkToggleUserBan);
 router.post('/users/:userId/ban',  requireAdmin, requirePermission('manage_users'), superCtrl.toggleUserBan);
 router.post(
   '/users/:userId/phone-verification-code',

@@ -16880,6 +16880,10 @@
   "adminReports": {
     "detailLoadFailed": "Impossible de charger le signalement complet. Affichage des données de la liste.",
     "detailLoading": "Chargement des détails du signalement…",
+    "viewDetails": "Voir les détails",
+    "reviewedBy": "Examiné par",
+    "detailBack": "Retour aux signalements",
+    "detailNotFound": "Ce signalement n’existe plus.",
     "title": "Signalements d'Utilisateurs",
     "totalReports": "Total des Signalements : {{count}}",
     "viewDashboard": "Voir le tableau de bord",
@@ -38428,6 +38432,23 @@
   "adminLegalAcceptances": {
     "confirmRevokeMessage": "Révoquer cette acceptation ? L'utilisateur devra accepter à nouveau le document.",
     "confirmRevokeTitle": "Révoquer l'acceptation"
+  },
+  "adminNotFound": {
+    "title": "Page introuvable",
+    "message": "Cette page d’administration n’existe pas ou a été déplacée. Vérifiez l’adresse ou revenez au tableau de bord.",
+    "backToDashboard": "Retour au tableau de bord"
+  },
+  "adminNavGroups": {
+    "overview": "Aperçu",
+    "people": "Personnes",
+    "work": "Travail",
+    "support": "Assistance",
+    "trust": "Confiance et sécurité",
+    "money": "Argent",
+    "growth": "Croissance",
+    "operations": "Opérations",
+    "learn": "Apprendre",
+    "platform": "Plateforme"
   },
   "adminNav": {
     "investReviewQueue": "Révisions des investissements",

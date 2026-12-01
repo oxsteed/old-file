@@ -16880,6 +16880,10 @@
   "adminReports": {
     "detailLoadFailed": "Nou pa t kapab chaje tout rapò a. N ap montre done lis la.",
     "detailLoading": "N ap chaje detay rapò a…",
+    "viewDetails": "Wè detay",
+    "reviewedBy": "Revize pa",
+    "detailBack": "Retounen nan rapò yo",
+    "detailNotFound": "Rapò sa a pa egziste ankò.",
     "title": "Rapò Itilizatè",
     "totalReports": "Total Rapò: {{count}}",
     "viewDashboard": "Wè tablodbò",
@@ -38428,6 +38432,23 @@
   "adminLegalAcceptances": {
     "confirmRevokeMessage": "Anile akseptasyon sa a? Yo ap mande itilizatè a aksepte dokiman an ankò.",
     "confirmRevokeTitle": "Anile akseptasyon"
+  },
+  "adminNotFound": {
+    "title": "Paj la pa jwenn",
+    "message": "Paj admin sa a pa egziste oswa li te deplase. Tcheke adrès la oswa retounen nan tablodbò a.",
+    "backToDashboard": "Retounen nan tablodbò"
+  },
+  "adminNavGroups": {
+    "overview": "Apèsi",
+    "people": "Moun",
+    "work": "Travay",
+    "support": "Sipò",
+    "trust": "Konfyans ak sekirite",
+    "money": "Lajan",
+    "growth": "Kwasans",
+    "operations": "Operasyon",
+    "learn": "Aprann",
+    "platform": "Platfòm"
   },
   "adminNav": {
     "investReviewQueue": "Revizyon envestisman",

@@ -16880,6 +16880,10 @@
   "adminReports": {
     "detailLoadFailed": "No se pudo cargar el informe completo. Se muestran los datos de la lista.",
     "detailLoading": "Cargando los detalles del informe…",
+    "viewDetails": "Ver detalles",
+    "reviewedBy": "Revisado por",
+    "detailBack": "Volver a los informes",
+    "detailNotFound": "Este informe ya no existe.",
     "title": "Reportes de Usuarios",
     "totalReports": "Total de Reportes: {{count}}",
     "viewDashboard": "Ver panel",
@@ -38428,6 +38432,23 @@
   "adminLegalAcceptances": {
     "confirmRevokeMessage": "¿Revocar esta aceptación? Se pedirá al usuario que acepte el documento nuevamente.",
     "confirmRevokeTitle": "Revocar aceptación"
+  },
+  "adminNotFound": {
+    "title": "Página no encontrada",
+    "message": "Esta página de administración no existe o se movió. Revisa la dirección o vuelve al panel.",
+    "backToDashboard": "Volver al panel"
+  },
+  "adminNavGroups": {
+    "overview": "Resumen",
+    "people": "Personas",
+    "work": "Trabajo",
+    "support": "Soporte",
+    "trust": "Confianza y seguridad",
+    "money": "Dinero",
+    "growth": "Crecimiento",
+    "operations": "Operaciones",
+    "learn": "Aprender",
+    "platform": "Plataforma"
   },
   "adminNav": {
     "investReviewQueue": "Revisiones de inversión",

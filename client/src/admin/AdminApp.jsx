@@ -25,6 +25,9 @@ const adminQueryClient = new QueryClient({
 const SuperDashboard = lazyWithRetry(() => import('./pages/super/Dashboard'));
 const UserDetail = lazyWithRetry(() => import('./pages/super/UserDetail'));
 const Customer360 = lazyWithRetry(() => import('./pages/Customer360'));
+const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
+const ReportDetailPage = lazyWithRetry(() => import('./pages/ReportDetailPage'));
+const AdminNotFound = lazyWithRetry(() => import('./pages/AdminNotFound'));
 const Customer360Ops = lazyWithRetry(() => import('./pages/customer360/OpsPage'));
 const ConversationsAdmin = lazyWithRetry(() => import('./pages/super/ConversationsAdmin'));
 const Financials = lazyWithRetry(() => import('./pages/super/Financials'));
@@ -291,6 +294,7 @@ export default function AdminApp() {
           <Route path={adminRoute('jobs').relative} element={<GrantGuard grant={adminRoute('jobs').grant}><JobsList /></GrantGuard>} />
           <Route path={adminRoute('jobDetail').relative} element={<GrantGuard grant={adminRoute('jobDetail').grant}><JobDetail /></GrantGuard>} />
           <Route path={adminRoute('reports').relative} element={<GrantGuard grant={adminRoute('reports').grant}><ReportsList /></GrantGuard>} />
+          <Route path={adminRoute('reportDetail').relative} element={<GrantGuard grant={adminRoute('reportDetail').grant}><ReportDetailPage /></GrantGuard>} />
           <Route path={adminRoute('moderation').relative} element={<GrantGuard grant={adminRoute('moderation').grant}><Moderation /></GrantGuard>} />
           <Route path={adminRoute('disputeList').relative} element={<GrantGuard grant={adminRoute('disputeList').grant}><Disputes /></GrantGuard>} />
           <Route path={adminRoute('disputeDetail').relative} element={<GrantGuard grant={adminRoute('disputeDetail').grant}><DisputeResolve /></GrantGuard>} />
@@ -316,6 +320,7 @@ export default function AdminApp() {
           <Route path={adminRoute('foodOrders').relative} element={<GrantGuard grant={adminRoute('foodOrders').grant}><AdminFoodOrders /></GrantGuard>} />
           <Route path={adminRoute('foodOrderDetail').relative} element={<GrantGuard grant={adminRoute('foodOrderDetail').grant}><AdminFoodOrderDetail /></GrantGuard>} />
           <Route path={adminRoute('support').relative} element={<GrantGuard grant={adminRoute('support').grant}><SupportTickets /></GrantGuard>} />
+          <Route path={adminRoute('supportTicketDetail').relative} element={<GrantGuard grant={adminRoute('supportTicketDetail').grant}><SupportTicketDetailPage /></GrantGuard>} />
           <Route path={adminRoute('supportBooking').relative} element={<GrantGuard grant={adminRoute('supportBooking').grant}><SupportBookingDetail /></GrantGuard>} />
           <Route path={adminRoute('supportChat').relative} element={<GrantGuard grant={adminRoute('supportChat').grant}><SupportAgentChat /></GrantGuard>} />
           <Route path={adminRoute('quoteRequests').relative} element={<GrantGuard grant={adminRoute('quoteRequests').grant}><QuoteRequestsInbox /></GrantGuard>} />
@@ -622,7 +627,7 @@ export default function AdminApp() {
         </Route>
 
         {/* Catch-all */}
-        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="*" element={<AdminNotFound />} />
       </Routes>
       </Suspense>
     </BrowserRouter>

@@ -17853,6 +17853,10 @@
   "adminReports": {
     "detailLoadFailed": "تعذّر تحميل البلاغ الكامل. يتم عرض بيانات القائمة.",
     "detailLoading": "جارٍ تحميل تفاصيل البلاغ…",
+    "viewDetails": "عرض التفاصيل",
+    "reviewedBy": "راجعه",
+    "detailBack": "العودة إلى البلاغات",
+    "detailNotFound": "هذا البلاغ لم يعد موجوداً.",
     "title": "تقارير المستخدم",
     "totalReports": "إجمالي التقارير: {{count}}",
     "viewDashboard": "عرض لوحة التحكم",
@@ -38539,6 +38543,23 @@
   "adminLegalAcceptances": {
     "confirmRevokeMessage": "هل تريد إلغاء هذا القبول؟ سيُطلب من المستخدم قبول المستند مرة أخرى.",
     "confirmRevokeTitle": "إلغاء القبول"
+  },
+  "adminNotFound": {
+    "title": "الصفحة غير موجودة",
+    "message": "صفحة الإدارة هذه غير موجودة أو تم نقلها. تحقق من العنوان أو عد إلى لوحة التحكم.",
+    "backToDashboard": "العودة إلى لوحة التحكم"
+  },
+  "adminNavGroups": {
+    "overview": "نظرة عامة",
+    "people": "الأشخاص",
+    "work": "العمل",
+    "support": "الدعم",
+    "trust": "الثقة والسلامة",
+    "money": "المال",
+    "growth": "النمو",
+    "operations": "العمليات",
+    "learn": "التعلّم",
+    "platform": "المنصة"
   },
   "adminNav": {
     "investReviewQueue": "مراجعات الاستثمار",

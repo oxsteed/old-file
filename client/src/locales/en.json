@@ -17846,6 +17846,10 @@
   "adminReports": {
     "detailLoadFailed": "Could not load the full report. Showing list data.",
     "detailLoading": "Loading report details…",
+    "viewDetails": "View details",
+    "reviewedBy": "Reviewed by",
+    "detailBack": "Back to reports",
+    "detailNotFound": "This report no longer exists.",
     "title": "User Reports",
     "totalReports": "Total Reports: {{count}}",
     "viewDashboard": "View dashboard",
@@ -38428,6 +38432,23 @@
   "adminLegalAcceptances": {
     "confirmRevokeMessage": "Revoke this acceptance? The user will be asked to accept the document again.",
     "confirmRevokeTitle": "Revoke Acceptance"
+  },
+  "adminNotFound": {
+    "title": "Page not found",
+    "message": "This admin page does not exist or was moved. Check the address or return to the dashboard.",
+    "backToDashboard": "Back to dashboard"
+  },
+  "adminNavGroups": {
+    "overview": "Overview",
+    "people": "People",
+    "work": "Work",
+    "support": "Support",
+    "trust": "Trust and Safety",
+    "money": "Money",
+    "growth": "Growth",
+    "operations": "Operations",
+    "learn": "Learn",
+    "platform": "Platform"
   },
   "adminNav": {
     "investReviewQueue": "Invest reviews",

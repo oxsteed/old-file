@@ -49,6 +49,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   users: defineRoute('/admin/users', { grant: 'manage_users' }),
   jobs: defineRoute('/admin/jobs', { grant: 'manage_operations' }),
   reports: defineRoute('/admin/reports', { grant: 'manage_operations' }),
+  reportDetail: defineRoute('/admin/reviews/reports/:id', { grant: 'manage_operations' }),
   moderation: defineRoute('/admin/moderation', { grant: 'moderate_content' }),
   enforcement: defineRoute('/admin/enforcement', { grant: 'manage_users' }),
   contentRemovals: defineRoute('/admin/content-removals', { grant: 'moderate_content' }),
@@ -77,6 +78,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   restaurantAnalytics: defineRoute('/admin/super/restaurant-analytics', { grant: 'view_financials' }),
   skills: defineRoute('/admin/skills', { grant: 'manage_operations' }),
   support: defineRoute('/admin/support', { grant: 'manage_support' }),
+  supportTicketDetail: defineRoute('/admin/support/tickets/:id', { grant: 'manage_support' }),
   // G-36: read-only booking detail for support staff.
   supportBooking: defineRoute('/admin/support/bookings/:bookingId', { grant: 'manage_support' }),
   supportChat: defineRoute('/admin/support/chat', { grant: 'manage_support' }),

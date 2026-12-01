@@ -1024,6 +1024,61 @@ exports.setUserDiditEnforcement = async (req, res) => {
   }
 };
 
+// C10 (D-1025, P2-11): the per-user ban core shared by the single and
+// bulk endpoints. Returns a result object instead of writing the response
+// so the bulk endpoint can report per-user outcomes. A ban revokes existing
+// tokens before the state change; if revocation is unavailable the throw
+// propagates and the caller fails closed instead of committing a ban that
+// still has live sessions.
+async function applyUserBanState({ userId, newStatus, adminId, reason, req }) {
+  const { rows: before } = await db.query(
+    `SELECT is_active, role FROM users WHERE id::text = $1`,
+    [String(userId)],
+  );
+  if (!before.length) return { ok: false, status: 404, error: 'User not found.' };
+  if (['admin', 'super_admin'].includes(before[0].role)) return { ok: false, status: 403, error: 'Cannot ban admin accounts.' };
+  if (!newStatus) {
+    await tokenRevocationService.revokeAllUserTokens(String(userId));
+  }
+  const { rows: updateRows } = await withTransaction(db, async (client) => {
+    const result = await client.query(
+      `UPDATE users SET is_active = $1, updated_at = NOW()
+       WHERE id::text = $3 AND is_active = $2 RETURNING id`,
+      [newStatus, before[0].is_active, String(userId)],
+    );
+    if (result.rows.length === 0) return result;
+    if (newStatus) {
+      await reinstateAfterPendingAdminDeletion(userId, client);
+    }
+    await logAdminAction({
+      client,
+      adminId,
+      action: newStatus ? 'user_unbanned' : 'user_banned',
+      targetType: 'user',
+      targetId: userId,
+      description: reason || null,
+      before: { is_active: before[0].is_active },
+      after: { is_active: newStatus },
+      req,
+    });
+    return result;
+  }, newStatus ? 'admin_unban_user' : 'admin_ban_user');
+  if (updateRows.length === 0) {
+    return { ok: false, status: 409, error: 'User status changed during ban operation - concurrent modification detected.' };
+  }
+  try {
+    await sendNotification({
+      userId,
+      type: newStatus ? 'account_restored' : 'account_banned',
+      action_url: newStatus ? '/login' : null,
+      data: { reason: reason || null },
+    });
+  } catch (e) {}
+  // Kick any live WebSocket session immediately so the user can't keep browsing
+  if (!newStatus) socketService.broadcastToUser(userId, 'force_logout', { reason: 'account_banned' });
+  return { ok: true, isActive: newStatus };
+}
+
 exports.toggleUserBan = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -1038,52 +1093,49 @@ exports.toggleUserBan = async (req, res) => {
       [String(userId)],
     );
     if (!before.length) return res.status(404).json({ error: 'User not found.' });
-    if (['admin','super_admin'].includes(before[0].role)) return res.status(403).json({ error: 'Cannot ban admin accounts.' });
     const newStatus = requestedActive === null ? !before[0].is_active : requestedActive;
-
-    // A ban must revoke existing tokens before the state change. If revocation
-    // is unavailable, fail closed instead of committing a ban that still has
-    // live sessions and returning a misleading success response.
-    if (!newStatus) {
-      await tokenRevocationService.revokeAllUserTokens(String(userId));
-    }
-
-    const { rows: updateRows } = await withTransaction(db, async (client) => {
-      const result = await client.query(
-        `UPDATE users SET is_active = $1, updated_at = NOW()
-         WHERE id::text = $3 AND is_active = $2 RETURNING id`,
-        [newStatus, before[0].is_active, String(userId)],
-      );
-      if (result.rows.length === 0) return result;
-      if (newStatus) {
-        await reinstateAfterPendingAdminDeletion(userId, client);
-      }
-      await logAdminAction({
-        client,
-        adminId,
-        action: newStatus ? 'user_unbanned' : 'user_banned',
-        targetType: 'user',
-        targetId: userId,
-        description: reason || null,
-        before: { is_active: before[0].is_active },
-        after: { is_active: newStatus },
-        req,
-      });
-      return result;
-    }, newStatus ? 'admin_unban_user' : 'admin_ban_user');
-    if (updateRows.length === 0) {
-      return res.status(409).json({ error: 'User status changed during ban operation - concurrent modification detected.' });
-    }
-    try { await sendNotification({
-      userId,
-      type: newStatus ? 'account_restored' : 'account_banned',
-      action_url: newStatus ? '/login' : null,
-      data: { reason: reason || null },
-    }); } catch (e) {}
-    // Kick any live WebSocket session immediately so the user can't keep browsing
-    if (!newStatus) socketService.broadcastToUser(userId, 'force_logout', { reason: 'account_banned' });
+    const result = await applyUserBanState({ userId, newStatus, adminId, reason, req });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json({ message: `User ${newStatus ? 'unbanned' : 'banned'} successfully.`, is_active: newStatus });
   } catch (err) { logger.error('toggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user status.' }); }
+};
+
+// C10 (D-1025, P2-11): server bulk ban/unban. The client used to loop the
+// single endpoint; a loop over a stale list could reverse another
+// operator's newer decision, and the loop passed is_active backwards
+// (suspend sent is_active true, so the Suspend button unbanned). One call
+// with an explicit desired state, capped at 50 ids like the Credit
+// entitlement bulk upsert, per-user outcomes so a partial failure is
+// visible instead of silent.
+const MAX_BULK_BAN_USERS = 50;
+exports.bulkToggleUserBan = async (req, res) => {
+  try {
+    const { userIds, reason } = req.body || {};
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return res.status(400).json({ error: 'userIds must be a non-empty array.', code: 'bulk_ban_user_ids_required' });
+    }
+    if (userIds.length > MAX_BULK_BAN_USERS) {
+      return res.status(400).json({ error: `At most ${MAX_BULK_BAN_USERS} users per bulk ban request.`, code: 'bulk_ban_too_many' });
+    }
+    if (typeof req.body?.is_active !== 'boolean') {
+      return res.status(400).json({ error: 'is_active must be an explicit boolean: false to suspend, true to reactivate.', code: 'bulk_ban_state_required' });
+    }
+    const newStatus = req.body.is_active;
+    const adminId = req.user.id;
+    const succeeded = [];
+    const failed = [];
+    for (const userId of userIds) {
+      try {
+        const result = await applyUserBanState({ userId: String(userId), newStatus, adminId, reason, req });
+        if (result.ok) succeeded.push(String(userId));
+        else failed.push({ userId: String(userId), error: result.error });
+      } catch (err) {
+        logger.error('bulkToggleUserBan per-user error', { err, userId: String(userId) });
+        failed.push({ userId: String(userId), error: 'Failed to update user status.' });
+      }
+    }
+    res.json({ succeeded, failed });
+  } catch (err) { logger.error('bulkToggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user statuses.' }); }
 };
 
 /**

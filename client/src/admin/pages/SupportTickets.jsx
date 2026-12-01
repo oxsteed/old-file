@@ -6,7 +6,7 @@ import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../lib/suggestDropdownAdmin.css';
 import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useAdminSupportAvailability from '../hooks/useAdminSupportAvailability';
 import {
@@ -256,7 +256,7 @@ function TicketRow({ ticket, selected, onClick }) {
   );
 }
 
-function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated }) {
+export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, detailHref }) {
   const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -369,7 +369,7 @@ function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated }) {
             </div>
             <h2 className="mt-3 text-xl font-semibold text-gray-900 dark:text-white">{ticket.subject}</h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              #{ticket.ticket_number} · {ticket.name} &lt;{ticket.email}&gt;
+              {detailHref ? <Link to={detailHref} className="text-orange-400 hover:text-orange-300">#{ticket.ticket_number}</Link> : <>#{ticket.ticket_number}</>} · {ticket.name} &lt;{ticket.email}&gt;
               {ticket.user_first && <> · {t('adminSupportTickets.detail.registeredAs', { first: ticket.user_first, last: ticket.user_last })}</>}
             </p>
             <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
@@ -985,6 +985,7 @@ export default function SupportTickets() {
                   currentUserId={user?.id}
                   isSuper={isSuper}
                   onUpdated={loadTickets}
+                  detailHref={adminRoute('supportTicketDetail').path.replace(':id', selected)}
                 />
               </>
             ) : (
