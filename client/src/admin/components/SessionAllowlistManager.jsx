@@ -8,9 +8,11 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import adminApi from '../../../lib/adminApi';
+import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 
 export default function SessionAllowlistManager({ targetId }) {
   const { t } = useTranslation();
+  const { confirmDestructive, dialog } = useDestructiveConfirm();
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -60,7 +62,14 @@ export default function SessionAllowlistManager({ targetId }) {
   };
 
   const remove = async (entryId) => {
-    if (!window.confirm(t('adminSessionAllowlist.confirmRemove'))) return;
+    // B6 gate fix: the admin UI forbids ad-hoc window.confirm; removals go
+    // through the shared destructive-confirm dialog.
+    const confirmed = await confirmDestructive({
+      title: t('adminSessionAllowlist.removeAriaLabel'),
+      description: t('adminSessionAllowlist.confirmRemove'),
+      confirmLabel: t('adminSessionAllowlist.removeAriaLabel'),
+    });
+    if (!confirmed) return;
     try {
       await adminApi.delete(`${base}/${entryId}`);
       setEntries((prev) => prev.filter((entry) => entry.id !== entryId));
@@ -71,6 +80,7 @@ export default function SessionAllowlistManager({ targetId }) {
 
   return (
     <div>
+      {dialog}
       <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
         {t('adminSessionAllowlist.hint')}
       </p>
