@@ -1131,13 +1131,24 @@ async function countUsersWithMultipleBusinesses(client, scope, scopeIds) {
   return rows[0]?.count || 0;
 }
 
-exports.getFilters = async (_req, res) => {
+exports.getFilters = async (req, res) => {
   const client = await pool.connect();
   try {
     const [countries, regions] = await Promise.all([
       getCountryOptions(client),
       getRegionOptions(client),
     ]);
+    // C5 (D-1021, P2-10): the filters read is audit-logged like every
+    // other One Truth read (aggregate-level; no per-user PII here).
+    await logOneTruthRead({
+      readerAdminId: req.user.id,
+      grants: req.oneTruthGrants,
+      endpoint: 'one_truth_filters',
+      resultCount: countries.length + regions.length,
+      sensitiveFields: [],
+      piiMasked: false,
+      req,
+    });
     res.json({ countries, regions });
   } catch (err) {
     logger.error('oneTruth.getFilters error', { message: err.message, stack: err.stack });
@@ -2037,6 +2048,9 @@ exports.requestOneTruthAccess = async (req, res, next) => {
       investigationRef,
       expiresAt,
       grantScope: 'fraud_analyst',
+      // C5 (D-1021, P2-9): thread req so an impersonated access request is
+      // stamped with the impersonator, not attributed to the victim.
+      req,
     });
     return res.status(201).json({ grant });
   } catch (err) {
