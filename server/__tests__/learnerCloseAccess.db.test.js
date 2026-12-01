@@ -116,6 +116,11 @@ dbDescribe('close access against the real database', () => {
     await pool.query(`DELETE FROM learner_mentor_sessions WHERE learner_id = ANY($1) OR mentor_id = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_mentor_matches WHERE learner_id = ANY($1) OR mentor_id = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_mentor_consents WHERE learner_id = ANY($1) OR mentor_id = ANY($1)`, [users]);
+    // The mentor profile (learn_mentors) and the baseline are this
+    // suite's rows too: the 8c suite asserts its directory starts
+    // empty, so a leaked profile breaks it in a shared-DB full run.
+    await pool.query(`DELETE FROM learn_mentors WHERE user_id = ANY($1)`, [users]);
+    await pool.query(`DELETE FROM learner_skill_baseline WHERE user_id = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_portfolio_links WHERE created_by = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_portfolio_shares WHERE created_by = ANY($1)`, [users]);
     await pool.query(`DELETE FROM learner_portfolio_items WHERE portfolio_id IN (SELECT id FROM learner_portfolios WHERE learner_id = ANY($1))`, [users]);

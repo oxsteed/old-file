@@ -5533,6 +5533,9 @@ export default function LearnModePage() {
     setPortfolioBusy(true);
     try {
       await api.patch('/learn/learner/portfolio', { status });
+      // A status change supersedes the last withdrawal confirmation:
+      // the portfolio is published (or a plain draft) again, not withdrawn.
+      setWithdrawResult(null);
       loadRecordExperience();
     } catch {
       setRecordError(t('learn.recordExperience.saveError'));
@@ -8144,7 +8147,7 @@ export default function LearnModePage() {
                             <button
                               type="button"
                               className="lrn-complete-btn"
-                              onClick={() => { setExitArmed(''); setExitReason(''); }}
+                              onClick={() => { setExitArmed(''); setExitReason(''); }} data-track="ui.97d473d449.155"
                             >
                               {t('common.cancel')}
                             </button>
@@ -9415,7 +9418,7 @@ export default function LearnModePage() {
                         <button
                           type="button"
                           className="lrn-complete-btn"
-                          onClick={() => setCorrectionArmed('')}
+                          onClick={() => setCorrectionArmed('')} data-track="ui.97d473d449.156"
                         >
                           {t('common.cancel')}
                         </button>
