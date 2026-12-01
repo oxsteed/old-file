@@ -362,7 +362,20 @@ async function approveRequest({ requestId, approverId, freshAuth, req }) {
     });
     return rows[0];
   }, 'admin_account_request_approve');
-  return serialize(row);
+  // Email-audit batch notifications addition (D-1028): every other active
+  // super-admin is notified (in-app + email) of the lifecycle change. The
+  // notify call runs after the transaction commits and is best-effort, so
+  // a delivery failure can never roll back the approval.
+  const decided = serialize(row);
+  if (decided.result_user_id) {
+    const { notifyForApprovedRequest } = require('./superAdminLifecycleNotifications');
+    await notifyForApprovedRequest({
+      actionType: decided.action_type,
+      targetUserId: decided.result_user_id,
+      actorId: approverId,
+    });
+  }
+  return decided;
 }
 
 async function rejectRequest({ requestId, approverId, reason, req }) {

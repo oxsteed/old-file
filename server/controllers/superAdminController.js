@@ -1358,6 +1358,20 @@ exports.updateUserRole = async (req, res) => {
       }
       throw err;
     }
+    // Email-audit batch notifications addition (D-1028): a demotion of an
+    // admin or super-admin (to a non-admin role, or super_admin to admin)
+    // notifies every other active super-admin, in-app + email. Promotions
+    // do not notify here: they go through the A2 request flow and notify
+    // when the second super-admin approves.
+    if (['admin', 'super_admin'].includes(before[0].role) && role !== before[0].role) {
+      const { notifyOtherSuperAdmins } = require('../services/superAdminLifecycleNotifications');
+      await notifyOtherSuperAdmins({
+        event: 'demoted',
+        targetUserId: userId,
+        actorId: adminId,
+        extra: { fromRole: before[0].role, toRole: role },
+      });
+    }
     res.json({ message: `User role updated to ${role}.` });
   } catch (err) {
     if (err.code === 'admin_account_request_duplicate') {
@@ -3881,6 +3895,16 @@ exports.toggleAdminAccountStatus = async (req, res) => {
       throw err;
     }
     if (!newStatus) socketService.broadcastToUser(id, 'force_logout', { reason: 'account_disabled' });
+    // Email-audit batch notifications addition (D-1028): disabling (or
+    // enabling, if this path ever fires it) an admin account notifies every
+    // other active super-admin, in-app + email. The actor is not notified
+    // of their own action. Best-effort: delivery never fails the toggle.
+    const { notifyOtherSuperAdmins } = require('../services/superAdminLifecycleNotifications');
+    await notifyOtherSuperAdmins({
+      event: newStatus ? 'admin_enabled' : 'admin_disabled',
+      targetUserId: id,
+      actorId: req.user.id,
+    });
     res.json({ message: `Admin account ${newStatus ? 'enabled' : 'disabled'}.`, is_active: newStatus });
   } catch (err) {
     logger.error('toggleAdminAccountStatus error', { err });
