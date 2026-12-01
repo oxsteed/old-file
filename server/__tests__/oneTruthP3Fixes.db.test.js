@@ -40,6 +40,11 @@ dbDescribe('one truth P3 fixes', () => {
   let u1;
   let u2;
   let regionId;
+  // Random per run: the shared DB keeps fixture users from earlier runs
+  // (user deletion is broken by the migration 514 no-delete RULE), so a
+  // fixed phone would group this run's pair with stale users and the
+  // linear link would never form (u1, u2) — the C3 lesson.
+  let phoneDigits;
   const pairKey = () => [u1.id, u2.id].sort().join(':');
 
   const tokenFor = (user) => require('../middleware/auth').generateTokens(user).accessToken;
@@ -70,14 +75,21 @@ dbDescribe('one truth P3 fixes', () => {
     await pool.query("UPDATE users SET role = 'super_admin' WHERE id = $1", [caller.id]);
     // u1 created in January, u2 in March; both share the same phone digits.
     // u1 carries a 20-digit zip (the varchar(20) max; overflows 32-bit
-    // INTEGER and even BIGINT) and a Didit row.
-    u1 = await makeUser('CSeven', {
-      phone: '+1 555-111-2222',
+    // INTEGER and even BIGINT) and a Didit row. The phone digits must be
+    // IDENTICAL strings: the same_phone signal groups raw digits, so a
+    // '+1 ...' number (11 digits) never groups with the bare 10-digit
+    // form. The names are unique per run for the same reason: stale
+    // 'CSeven Fixture' users from earlier runs would own the same_name
+    // group and the linear link would never form (u1, u2).
+    phoneDigits = `555${Math.floor(1000000 + Math.random() * 9000000)}`;
+    const nameTag = crypto.randomBytes(3).toString('hex');
+    u1 = await makeUser(`CSeven${nameTag}`, {
+      phone: `${phoneDigits.slice(0, 3)}-${phoneDigits.slice(3, 6)}-${phoneDigits.slice(6)}`,
       zip_code: '12345678901234567890',
       created_at: '2026-01-15T12:00:00Z',
     });
-    u2 = await makeUser('CSeven', {
-      phone_number: '15551112222',
+    u2 = await makeUser(`CSeven${nameTag}`, {
+      phone_number: phoneDigits,
       zip_code: '12345',
       created_at: '2026-03-20T12:00:00Z',
     });
@@ -107,7 +119,7 @@ dbDescribe('one truth P3 fixes', () => {
 
   test('user search matches phone digits', async () => {
     const res = await auth(request(app).get('/api/admin/one-truth/users'), caller)
-      .query({ search: '5551112222', limit: 50 });
+      .query({ search: phoneDigits, limit: 50 });
     expect(res.status).toBe(200);
     const ids = (res.body.users || []).map((u) => u.id);
     expect(ids).toContain(u1.id);
@@ -144,7 +156,10 @@ dbDescribe('one truth P3 fixes', () => {
 
   test('pair cohort is the earlier of both users creation months', async () => {
     const res = await auth(request(app).get('/api/admin/one-truth/suspects'), caller)
-      .query({ limit: 100 });
+      // The shared DB holds ~11k pairs; the cohort filter narrows to the
+      // January-2026 pairs (this run's plus prior C7 runs') so the pair
+      // is on the first page (limit caps at 100).
+      .query({ limit: 100, cohort: '2026-01' });
     expect(res.status).toBe(200);
     const pair = (res.body.pairs || []).find((p) => p.pairKey === pairKey());
     expect(pair).toBeDefined();
@@ -156,7 +171,7 @@ dbDescribe('one truth P3 fixes', () => {
       .send({ userAId: u1.id.toUpperCase(), userBId: u2.id.toUpperCase(), status: 'reviewed' });
     expect(reviewRes.status).toBe(200);
     const res = await auth(request(app).get('/api/admin/one-truth/suspects'), caller)
-      .query({ limit: 100 });
+      .query({ limit: 100, cohort: '2026-01' });
     expect(res.status).toBe(200);
     const pair = (res.body.pairs || []).find((p) => p.pairKey === pairKey());
     expect(pair).toBeDefined();

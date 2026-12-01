@@ -224,13 +224,16 @@ dbDescribe('admin account requests against the real database', () => {
     const approved = await approve(filed.body.request.id, super2);
     expect(approved.status).toBe(200);
     const targetId = approved.body.request.result_user_id;
-    // Disable directly (single-admin disable is unchanged).
+    // Disable directly (single-admin disable is unchanged). B6 (D-1013):
+    // the toggle requires a fresh step-up event, consumed per call.
+    await freshAuth(super1.id, 'admin_account_change');
     const disabled = await auth(
       request(app).put(`/api/admin/super/admin-accounts/${targetId}/status`),
       super1,
     ).send({ reason: 'test disable' });
     expect(disabled.status).toBe(200);
     // The toggle refuses to enable.
+    await freshAuth(super1.id, 'admin_account_change');
     const refused = await auth(
       request(app).put(`/api/admin/super/admin-accounts/${targetId}/status`),
       super1,
