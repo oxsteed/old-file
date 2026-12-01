@@ -370,6 +370,7 @@ export default function AdminUserSettingsPage() {
         )}
 
         {activeTab === 'sessions' && (
+          <>
           <div className="admin-settings-section">
             <h2>{t('adminSettings.sessions.title', 'Active Sessions')}</h2>
             <p className="admin-settings-hint">
@@ -399,6 +400,7 @@ export default function AdminUserSettingsPage() {
             <h2>{t('adminSettings.allowlist.title')}</h2>
             <SessionAllowlistManager targetId={null} />
           </div>
+          </>
         )}
 
         {activeTab === 'notifications' && notifPrefs && (
