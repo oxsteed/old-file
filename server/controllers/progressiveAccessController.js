@@ -8,6 +8,7 @@
 const logger = require('../utils/logger');
 const access = require('../services/access/accessService');
 const review = require('../services/access/reviewService');
+const requestAttachments = require('../services/access/requestAttachments');
 const registry = require('../services/access/policyRegistry');
 const flags = require('../services/access/flags');
 const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended } = require('../services/invest/investNotifications');
@@ -106,6 +107,26 @@ const transition = (action) => wrap(`me.requests.${action}`, async (req, res) =>
   }));
 });
 
+// D-1040 (Group 17 slice 3, 862): applicant-side attachment endpoints.
+// Thin like the rest of this controller; the service owns authority and
+// validation, including the draft/needs-information state check.
+const addAttachment = wrap('me.requests.attachments.add', async (req, res) => {
+  const file = req.file ? {
+    originalname: req.file.originalname, buffer: req.file.buffer,
+    size: req.file.size, mimetype: req.file.mimetype,
+  } : null;
+  return send(res, await requestAttachments.addAttachment(req.user.id, req.params.id, file));
+});
+
+const listMyAttachments = wrap('me.requests.attachments.list', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json({ attachments: await requestAttachments.listForApplicant(req.user.id, req.params.id) });
+});
+
+const deleteMyAttachment = wrap('me.requests.attachments.delete', async (req, res) => {
+  return send(res, await requestAttachments.deleteForApplicant(req.user.id, req.params.id, req.params.attachmentId));
+});
+
 // ── reviewer ───────────────────────────────────────────────────────────────
 const reviewList = wrap('admin.access.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
@@ -142,6 +163,29 @@ const reviewTransfer = wrap('admin.access.transfer', async (req, res) => {
 const reviewGet = wrap('admin.access.get', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   return res.json(await review.getForReview(req.user, req.params.id));
+});
+
+// D-1043 (Group 17 slice 3, 865): link / unlink a duplicate case.
+const reviewLinkDuplicate = wrap('admin.access.link-duplicate', async (req, res) => {
+  const b = req.body || {};
+  return send(res, await review.linkDuplicate(req.user, req.params.id, {
+    duplicateOfId: b.duplicateOfId, expectedVersion: b.expectedVersion, note: b.note ?? null,
+  }, { idemKey: idemKey(req) }));
+});
+
+const reviewUnlinkDuplicate = wrap('admin.access.unlink-duplicate', async (req, res) => {
+  const b = req.body || {};
+  return send(res, await review.unlinkDuplicate(req.user, req.params.id, {
+    expectedVersion: b.expectedVersion,
+  }, { idemKey: idemKey(req) }));
+});
+
+// D-1040 (Group 17 slice 3, 862): mint a signed download URL for one
+// supporting file. The URL is short-lived and single-file; the storage
+// key never reaches the client.
+const reviewAttachmentDownload = wrap('admin.access.attachment.download', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await review.attachmentDownload(req.user, req.params.id, req.params.attachmentId));
 });
 
 const reviewDecide = wrap('admin.access.decide', async (req, res) => {
@@ -202,6 +246,7 @@ const userGrants = wrap('admin.access.userGrants', async (req, res) => {
 module.exports = {
   requireRequestsFlag, requireProjectionFlag,
   getAccess, getPolicy, listPolicies, listMine, getMine, create, transition,
+  addAttachment, listMyAttachments, deleteMyAttachment,
   listMyGrants, listAccessHistory,
-  reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, grantChange, userGrants,
+  reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, reviewLinkDuplicate, reviewUnlinkDuplicate, reviewAttachmentDownload, grantChange, userGrants,
 };

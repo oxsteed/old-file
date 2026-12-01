@@ -81,6 +81,101 @@ function RequestHistory({ t, language, history }) {
   );
 }
 
+function RequestAttachments({ t, language, request, onChanged }) {
+  const [attachments, setAttachments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(null);
+  const loadAttachments = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const d = await accessAPI.listMyAttachments(request.id);
+      setAttachments(d.attachments || []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [request.id]);
+  useEffect(() => { loadAttachments(); }, [loadAttachments]);
+  const upload = async () => {
+    if (!file || busy) return;
+    setBusy(true);
+    try {
+      await accessAPI.addMyAttachment(request.id, file);
+      toast.success(t('progressiveAccess.attachments.uploaded', { ns: NS }));
+      setFile(null);
+      await loadAttachments();
+      await onChanged();
+    } catch (err) {
+      const code = errorCode(err);
+      const key = code === 'attachments_full' ? 'attachments.tooMany'
+        : code === 'validation_failed' ? 'attachments.typeNotAllowed'
+          : code === 'invalid_transition' ? 'attachments.notEditable'
+            : 'errors.generic';
+      toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (attachmentId) => {
+    if (removing) return;
+    setRemoving(attachmentId);
+    try {
+      await accessAPI.deleteMyAttachment(request.id, attachmentId);
+      toast.success(t('progressiveAccess.attachments.removed', { ns: NS }));
+      await loadAttachments();
+      await onChanged();
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setRemoving(null);
+    }
+  };
+  return (
+    <div className="mt-3 rounded-xl border border-border bg-surface p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.attachments.title', { ns: NS })}</p>
+      <p className="mt-1 text-xs text-muted">{t('progressiveAccess.attachments.help', { ns: NS })}</p>
+      {loading ? (
+        <p className="mt-2 text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+      ) : failed ? (
+        <p className="mt-2 text-sm text-muted" role="alert">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+      ) : attachments.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">{t('progressiveAccess.attachments.empty', { ns: NS })}</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {attachments.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="min-w-0 break-words text-content" dir="auto">
+                {a.fileName}
+                <span className="ml-2 text-xs text-muted">
+                  {Math.max(1, Math.round((a.sizeBytes || 0) / 1024))} KB
+                  {a.createdAt ? ` · ${formatDate(a.createdAt, language)}` : ''}
+                </span>
+              </span>
+              <button type="button" disabled={removing === a.id} onClick={() => remove(a.id)} className="ox-text-error text-sm hover:underline disabled:opacity-50" data-track="ui.access.applications.attachment_remove">
+                {t('progressiveAccess.attachments.remove', { ns: NS })}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="text-sm text-muted">
+          {t('progressiveAccess.attachments.choose', { ns: NS })}
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx" onChange={(e) => setFile(e.target.files?.[0] || null)} className="mt-1 block text-sm text-content" />
+        </label>
+        <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.attachment_upload">
+          {t('progressiveAccess.attachments.upload', { ns: NS })}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function StatusBadge({ t, status }) {
   const tone = status === 'approved' ? 'bg-emerald-500/15 text-emerald-600'
     : status === 'declined' ? 'bg-red-500/15 text-red-600'
@@ -630,6 +725,9 @@ function AccountApplications({ accountId, epoch }) {
                           {openId === r.id && detail?.request && (
                             <>
                               <RequestHistory t={t} language={language} history={detail.history} />
+                              {EDITABLE.includes(detail.request.status) && (
+                                <RequestAttachments t={t} language={language} request={detail.request} onChanged={onChanged} />
+                              )}
                               {EDITABLE.includes(detail.request.status) && (
                                 <RequestEditor
                                   key={detail.request.id}

@@ -38,6 +38,17 @@ export const adminEscalateProvisioningRequest = (id, reason) =>
 export const adminListProvisioningReviewers = (id) =>
   api.get(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/reviewers`).then((r) => r.data);
 
+// D-1042/D-1043 (Group 17 slice 3): the provisioning detail with its
+// timeline and duplicates, and duplicate linking on the row.
+export const adminGetProvisioningRequest = (id) =>
+  api.get(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}`).then((r) => r.data);
+
+export const adminLinkProvisioningDuplicate = (id, duplicateOfId) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/link-duplicate`, { duplicateOfId }).then((r) => r.data);
+
+export const adminUnlinkProvisioningDuplicate = (id) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/unlink-duplicate`, {}).then((r) => r.data);
+
 export default {
   listMyProvisioningRequests,
   createPartnerApplicationRequest,
@@ -47,4 +58,7 @@ export default {
   adminTransferProvisioningRequest,
   adminEscalateProvisioningRequest,
   adminListProvisioningReviewers,
+  adminGetProvisioningRequest,
+  adminLinkProvisioningDuplicate,
+  adminUnlinkProvisioningDuplicate,
 };

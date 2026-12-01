@@ -47,6 +47,20 @@ export const accessAPI = {
   // eligible reviewer; the new owner is notified server-side.
   reviewTransfer: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/transfer`, body, withKey(key)).then((r) => r.data),
   reviewReviewers: (id) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/reviewers`).then((r) => r.data),
+  // D-1040/D-1043 (Group 17 slice 3): reviewer attachment download and
+  // duplicate linking on an access case.
+  reviewLinkDuplicate: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/link-duplicate`, body, withKey(key)).then((r) => r.data),
+  reviewUnlinkDuplicate: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/unlink-duplicate`, body, withKey(key)).then((r) => r.data),
+  reviewAttachmentDownload: (id, attachmentId) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/download`).then((r) => r.data),
+  // D-1040 (Group 17 slice 3): the applicant's own supporting files on a
+  // draft or needs-information application.
+  listMyAttachments: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}/attachments`).then((r) => r.data),
+  addMyAttachment: (id, file, key) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/me/access-requests/${encodeURIComponent(id)}/attachments`, form, withKey(key)).then((r) => r.data);
+  },
+  deleteMyAttachment: (id, attachmentId) => api.delete(`/me/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`).then((r) => r.data),
 };
 
 export const APPLICANT_ACTIONS = Object.freeze(['submit', 'resubmit', 'withdraw']);

@@ -67,6 +67,22 @@ adminRouter.get('/:id/reviewers', wrap('admin.provisioning.reviewers', async (re
   return res.json(await service.listEligibleReviewers({ reviewerId: req.user.id, id: req.params.id }));
 }));
 
+// D-1042/D-1043 (Group 17 slice 3, 864/865): one request with its
+// timeline, duplicates, and linked duplicate, if any.
+adminRouter.get('/:id', wrap('admin.provisioning.get', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getForReview({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
+// D-1043: link / unlink a duplicate request.
+adminRouter.post('/:id/link-duplicate', rejectImpersonated, wrap('admin.provisioning.link-duplicate', async (req, res) => {
+  return res.json(await service.linkDuplicate({ reviewerId: req.user.id, id: req.params.id, duplicateOfId: req.body?.duplicateOfId }));
+}));
+
+adminRouter.post('/:id/unlink-duplicate', rejectImpersonated, wrap('admin.provisioning.unlink-duplicate', async (req, res) => {
+  return res.json(await service.unlinkDuplicate({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
 // D-1034 (Group 17 slice 2, 856): claim a pending request.
 adminRouter.post('/:id/claim', rejectImpersonated, wrap('admin.provisioning.claim', async (req, res) => {
   const result = await service.claim({ reviewerId: req.user.id, id: req.params.id });
