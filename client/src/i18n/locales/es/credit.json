@@ -221,7 +221,7 @@
     "from": "Desde",
     "to": "Hasta",
     "apply": "Aplicar",
-    "periodHelp": "Las fechas usan UTC. Los meses cerrados crean documentos mensuales inmutables a petición. Los períodos actuales o personalizados son provisionales.",
+    "periodHelp": "Las fechas se muestran en UTC y los meses de los estados de cuenta son meses naturales en UTC. Los meses cerrados crean documentos mensuales inmutables a petición. Los períodos actuales o personalizados son provisionales.",
     "invalidPeriod": "Elige fechas válidas; el final debe ser igual o posterior al inicio y no posterior a hoy.",
     "loadingAccounts": "Cargando cuentas de crédito…",
     "accountsError": "No se pudieron cargar tus cuentas. Inténtalo de nuevo.",
@@ -2632,7 +2632,7 @@
     "noConversionTargets": "No hay otra moneda disponible para convertir por ahora.",
     "adminQuoteTitle": "¿Tienes una cotización emitida por un administrador?",
     "adminQuoteCopy": "Introduce el ID de cotización que te dio un administrador. El importe debe coincidir con la cotización.",
-    "transferRecipientPlaceholder": "ID de cliente, número de cuenta o número de tarjeta",
+    "transferRecipientPlaceholder": "Código de miembro, número de cuenta, número de tarjeta o ID de cliente",
     "transferRecipientHint": "Pide al destinatario su código de miembro, número de cuenta o número de tarjeta. Las transferencias solo van a cuentas de clientes."
   },
   "restaurantWallet": {

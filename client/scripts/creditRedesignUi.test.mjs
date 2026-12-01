@@ -70,6 +70,12 @@ test('classifyRecipientInput tells UUID, account number, and card number apart',
   assert.equal(classifyRecipientInput(''), 'unknown');
   assert.equal(classifyRecipientInput('12345'), 'unknown');
   assert.equal(classifyRecipientInput('not-an-id'), 'unknown');
+  // C9 (D-1024, P3-5): the reject direction for member codes. Seven digits
+  // is not a code, nine digits is a routing-number length and must never
+  // classify as a member code, and a letter breaks the digit run.
+  assert.equal(classifyRecipientInput('1234567'), 'unknown');
+  assert.equal(classifyRecipientInput('123456789'), 'unknown');
+  assert.equal(classifyRecipientInput('1234567a'), 'unknown');
 });
 
 test('formatMaskedCardNumber never shows more than the last four', () => {

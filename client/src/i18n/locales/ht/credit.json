@@ -221,7 +221,7 @@
     "from": "Soti",
     "to": "Rive",
     "apply": "Aplike",
-    "periodHelp": "Dat yo sèvi ak UTC. Mwa ki fini yo kreye dokiman chak mwa ki pa chanje sou demann. Peryòd aktyèl oswa pèsonalize yo pwovizwa.",
+    "periodHelp": "Dat yo parèt nan UTC, epi mwa deklarasyon yo se mwa kalandriye UTC. Mwa ki fini yo kreye dokiman chak mwa ki pa chanje sou demann. Peryòd aktyèl oswa pèsonalize yo pwovizwa.",
     "invalidPeriod": "Chwazi dat ki valab; dat fen an dwe apre oswa menm ak kòmansman an, epi pa depase jodi a.",
     "loadingAccounts": "N ap chaje kont kredi yo…",
     "accountsError": "Nou pa t ka chaje kont ou yo. Eseye ankò.",
@@ -2632,7 +2632,7 @@
     "noConversionTargets": "Pa gen okenn lòt lajan disponib pou konvèti pou kounye a.",
     "adminQuoteTitle": "Ou gen yon pri yon administratè te bay?",
     "adminQuoteCopy": "Antre ID pri yon administratè te ba ou a. Kantite a dwe koresponn ak pri a.",
-    "transferRecipientPlaceholder": "ID kliyan, nimewo kont, oswa nimewo kat",
+    "transferRecipientPlaceholder": "Kòd manm, nimewo kont, nimewo kat, oswa ID kliyan",
     "transferRecipientHint": "Mande moun k ap resevwa a kòd manm li, nimewo kont li, oswa nimewo kat li. Transfè yo ale nan kont kliyan sèlman."
   },
   "restaurantWallet": {

@@ -221,7 +221,7 @@
     "from": "Du",
     "to": "Au",
     "apply": "Appliquer",
-    "periodHelp": "Les dates utilisent UTC. Les mois clos créent des documents mensuels immuables à la demande. Les périodes actuelles ou personnalisées sont provisoires.",
+    "periodHelp": "Les dates sont affichées en UTC et les mois de relevé sont des mois calendaires UTC. Les mois clos créent des documents mensuels immuables à la demande. Les périodes actuelles ou personnalisées sont provisoires.",
     "invalidPeriod": "Choisissez des dates valides ; la fin doit suivre le début ou être identique, sans dépasser aujourd’hui.",
     "loadingAccounts": "Chargement des comptes de crédit…",
     "accountsError": "Impossible de charger vos comptes. Réessayez.",
@@ -2632,7 +2632,7 @@
     "noConversionTargets": "Aucune autre devise n'est disponible pour la conversion pour le moment.",
     "adminQuoteTitle": "Vous avez un devis émis par un administrateur ?",
     "adminQuoteCopy": "Saisissez l'identifiant du devis fourni par un administrateur. Le montant doit correspondre au devis.",
-    "transferRecipientPlaceholder": "Identifiant client, numéro de compte ou numéro de carte",
+    "transferRecipientPlaceholder": "Code membre, numéro de compte, numéro de carte ou identifiant client",
     "transferRecipientHint": "Demandez au destinataire son code membre, son numéro de compte ou son numéro de carte. Les virements vont uniquement vers des comptes clients."
   },
   "restaurantWallet": {
