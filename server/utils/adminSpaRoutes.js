@@ -50,6 +50,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/learn/ai-suggestions',
   '/admin/learn/assessments',
   '/admin/learn/cohorts',
+  '/admin/learn/corrections',
   '/admin/template-preview',
   '/admin/2fa-setup',
   '/admin/users/:userId',

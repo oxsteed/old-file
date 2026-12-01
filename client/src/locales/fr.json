@@ -126,6 +126,12 @@
     "enroll": "S’inscrire",
     "enrollFailed": "Impossible de s’inscrire. Veuillez réessayer.",
     "enrolled": "Inscrit",
+    "exited": "Quitté",
+    "reEnroll": "Se réinscrire",
+    "exit": "Quitter le programme",
+    "exitReasonPlaceholder": "Pourquoi quittez-vous ce programme ?",
+    "exitConfirm": "Confirmer le départ",
+    "exitFailed": "Impossible de quitter le programme. Veuillez réessayer.",
     "helper-foundations": {
       "description": "Les bases de l’offre de services : sécurité, communication et travail bien fait.",
       "title": "Bases pour les aides"
@@ -28690,6 +28696,11 @@
         "previewConsent": "Aperçu de ce que je partagerais",
         "previewSummary": "{{baseline}} compétences de base · {{submissions}} travaux pratiques · {{completed}} leçons terminées sur {{total}}",
         "grantConsent": "Partager avec ce mentor",
+        "consentDurationLabel": "Combien de temps ce mentor peut-il voir vos données d’apprentissage ?",
+        "consentDurationDays": "{{count}} jours",
+        "consentExpires": "L’accès du mentor se termine le {{date}}.",
+        "consentExpired": "L’accès du mentor a expiré le {{date}}. Accordez l’accès à nouveau pour le renouveler.",
+        "consentNeverExpires": "L’accès du mentor n’a pas de date d’expiration.",
         "revokeConsent": "Arrêter le partage",
         "match": "Se jumeler avec ce mentor",
         "scope": {
@@ -28828,6 +28839,8 @@
       "portfolioCreate": "Créer le portfolio",
       "portfolioPublish": "Publier le portfolio",
       "portfolioUnpublish": "Repasser en brouillon",
+      "portfolioWithdraw": "Retirer le portfolio",
+      "portfolioWithdrawn": "Portfolio retiré. {{shares}} partage(s) et {{links}} lien(s) ont été révoqués.",
       "portfolioDraft": "Brouillon",
       "portfolioPublished": "Publié",
       "itemsTitle": "Éléments du portfolio",
@@ -29139,6 +29152,40 @@
       "rosterAttendanceNone": "Aucune séance avec présence relevée pour le moment.",
       "rosterCompleted": "Programme terminé",
       "rosterInProgress": "Programme en cours"
+    },
+    "closeAccess": {
+      "title": "Fermer l’accès",
+      "subtitle": "Emportez vos données d’apprentissage, corrigez un dossier de formation ou quittez un programme proprement.",
+      "loadError": "Impossible de charger vos dossiers de fermeture d’accès.",
+      "downloadTitle": "Télécharger mes données d’apprentissage",
+      "downloadSubtitle": "Un fichier JSON avec votre base, vos objectifs, inscriptions, complétions, évaluations, portfolio, historique de mentorat, cohortes et plans. Les jetons de lien ne sont jamais inclus.",
+      "downloadButton": "Télécharger mes données d’apprentissage",
+      "downloadSaved": "Votre téléchargement a commencé.",
+      "downloadError": "Impossible de créer votre téléchargement. Veuillez réessayer.",
+      "correctionsTitle": "Corrections des dossiers de formation",
+      "correctionsSubtitle": "Si la complétion d’un guide a été enregistrée par erreur, demandez à un administrateur de l’annuler.",
+      "correctionsEmpty": "Vous n’avez pas encore de guides terminés.",
+      "correctionOpen": "Correction demandée",
+      "correctionRequest": "Demander une correction",
+      "correctionReasonPlaceholder": "Qu’est-ce qui a été enregistré par erreur ?",
+      "correctionSubmit": "Envoyer la demande de correction",
+      "correctionWithdraw": "Retirer la demande",
+      "correctionError": "Impossible d’enregistrer votre demande de correction. Veuillez réessayer.",
+      "correctionStatus": {
+        "open": "Ouverte",
+        "approved": "Approuvée",
+        "rejected": "Rejetée",
+        "withdrawn": "Retirée"
+      },
+      "exitsTitle": "Départs de programme",
+      "exitsSubtitle": "Les programmes que vous avez quittés et ce que chaque départ a fermé et conservé.",
+      "exitsEmpty": "Vous n’avez quitté aucun programme.",
+      "exitOn": "Quitté le {{date}}",
+      "exitPlan": "Voir le plan de départ",
+      "exitPlanCohorts": "{{count}} inscription(s) de cohorte fermée(s)",
+      "exitPlanGoalArchived": "Votre objectif de programme a été archivé.",
+      "exitPlanGoalKept": "Aucun objectif de programme n’était ouvert au départ.",
+      "exitPlanOpen": "{{assessments}} évaluation(s) ouverte(s), {{sessions}} session(s) de mentorat planifiée(s), {{completions}} complétion(s) conservée(s)"
     },
     "page": {
       "videoTitle": "Vidéo : {{title}}",
@@ -42300,6 +42347,25 @@
     "rosterAttendanceNone": "Aucune séance avec présence relevée pour le moment",
     "rosterCompleted": "Programme terminé",
     "rosterInProgress": "Programme en cours"
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Corrections des dossiers de formation",
+    "subtitle": "Examinez les demandes des apprenants visant à annuler une complétion de guide enregistrée par erreur. Approuver supprime la complétion ; les dossiers dérivés se corrigent d’eux-mêmes.",
+    "refresh": "Actualiser",
+    "empty": "Aucune demande de correction ne correspond à ce filtre.",
+    "noteRequired": "Une note est requise pour rejeter une correction.",
+    "decideError": "Impossible d’enregistrer la décision. Veuillez réessayer.",
+    "approve": "Approuver",
+    "reject": "Rejeter",
+    "notePlaceholder": "Note pour l’apprenant (obligatoire en cas de rejet)",
+    "decisionNote": "Note de décision : {{note}}",
+    "status": {
+      "all": "Toutes",
+      "open": "Ouverte",
+      "approved": "Approuvée",
+      "rejected": "Rejetée",
+      "withdrawn": "Retirée"
+    }
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Vidéos soumises",

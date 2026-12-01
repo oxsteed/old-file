@@ -222,13 +222,27 @@ function publicProgram(row, progress) {
 async function listPrograms(req, res, next) {
   try {
     const { rows } = await pool.query(
-      `SELECT slug, category, is_active FROM learn_programs WHERE is_active = TRUE ORDER BY slug`,
+      `SELECT id, slug, category, is_active FROM learn_programs WHERE is_active = TRUE ORDER BY slug`,
     );
     const userId = req.user?.id || null;
+    // D-999 (850): the learner's enrollment state rides on the program
+    // list so the UI can show an exited program and offer re-enroll.
+    // A program with no enrollment carries enrollmentStatus null.
+    let enrollmentByProgram = new Map();
+    if (userId) {
+      const { rows: enrollments } = await pool.query(
+        `SELECT program_id, status FROM learn_enrollments WHERE user_id = $1`,
+        [userId],
+      );
+      enrollmentByProgram = new Map(enrollments.map((e) => [String(e.program_id), e.status]));
+    }
     const programs = [];
     for (const row of rows) {
       const progress = userId ? await programProgress(pool, userId, row) : { total: (GUIDES_BY_CATEGORY[row.category] || []).length, completed: 0 };
-      programs.push(publicProgram(row, progress));
+      programs.push({
+        ...publicProgram(row, progress),
+        enrollmentStatus: enrollmentByProgram.get(String(row.id)) || null,
+      });
     }
     return res.json({ programs });
   } catch (err) {
@@ -260,6 +274,19 @@ async function enrollInProgram(req, res, next) {
       );
       enrollment = existing.rows[0];
     }
+    // D-999 (850): re-enrolling after a program exit flips the same
+    // row back to enrolled with a fresh enrolled_at and clears the
+    // exit stamp; the exit history stays in learner_program_exits.
+    // A completed enrollment is untouched: completion is one-way.
+    if (enrollment && enrollment.status === 'exited') {
+      const { rows: reopened } = await pool.query(
+        `UPDATE learn_enrollments
+            SET status = 'enrolled', enrolled_at = NOW(), exited_at = NULL, updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [enrollment.id],
+      );
+      enrollment = reopened[0];
+    }
     const progress = await programProgress(pool, req.user.id, program);
     // The workforce intent is consumed when the enrollment exists: the
     // handoff from signup to a program is complete.
@@ -275,6 +302,9 @@ async function enrollInProgram(req, res, next) {
         status: enrollment.status,
         enrolledAt: enrollment.enrolled_at,
         completedAt: enrollment.completed_at,
+        // D-999 (850): the exit stamp rides the enrollment so the UI
+        // can show when a program was exited (null while enrolled).
+        exitedAt: enrollment.exited_at || null,
         totalGuides: progress.total,
         completedGuides: progress.completed,
       },
@@ -304,6 +334,7 @@ async function listMyEnrollments(req, res, next) {
         status: row.status,
         enrolledAt: row.enrolled_at,
         completedAt: row.completed_at,
+        exitedAt: row.exited_at || null,
         totalGuides: progress.total,
         completedGuides: progress.completed,
       });
