@@ -6832,6 +6832,8 @@
       "nav": "Access applications",
       "provisioning": {
         "empty": "No provisioning requests.",
+        "kind": "Kind",
+        "outOfScope": "Provisioning requests outside your review scope are hidden.",
         "subtitle": "Staff, device, service-account, and partner requests from signup. A decision records who decided; it grants nothing by itself.",
         "title": "Signup provisioning requests"
       },
@@ -6839,6 +6841,16 @@
       "subtitle": "Review applications for helper, business and other access.",
       "status": "Status",
       "capability": "Access type",
+      "program": "Program",
+      "triage": {
+        "total": "Total: {{count}}",
+        "priority": {
+          "urgent": "Urgent",
+          "high": "High priority",
+          "standard": "Standard",
+          "waiting": "Waiting on applicant"
+        }
+      },
       "all": "All",
       "empty": "No applications match these filters.",
       "loadMore": "Load more",
