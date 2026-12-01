@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
-import adminApi from '../../../lib/adminApi';
+import adminApi from '../../lib/adminApi';
 import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 
 export default function SessionAllowlistManager({ targetId }) {
