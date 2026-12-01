@@ -588,6 +588,9 @@ ddescribe('Track C preference toggles (DB)', () => {
         // the single type covers every lifecycle event (the event rides
         // in data), sent to every other active super-admin.
         { file: 'services/superAdminLifecycleNotifications.js', name: 'TYPE', expansions: ['super_admin_lifecycle'] },
+        // Group 17 slice 2 (D-1037): review-case assignment notifier;
+        // the single type covers every transfer (the case rides in data).
+        { file: 'services/reviewCaseAssignmentNotifications.js', name: 'TYPE', expansions: ['review_case_assigned'] },
         { file: 'jobs/acceptedJobExpiryJob.js', name: 'type', expansions: ['job_auto_cancel_warning', 'job_auto_cancelled'] },
         // Outbox replay: the stored rows were enqueued by the literal
         // call sites, so their types are already covered above.
