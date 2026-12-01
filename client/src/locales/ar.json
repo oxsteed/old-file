@@ -38270,6 +38270,7 @@
   "adminOneTruthUnknownUser": "غير معروف",
   "adminOneTruthUserSearchPlaceholder": "ابحث بالاسم أو البريد…",
   "adminOneTruthUsersFailed": "تعذّر تحميل المستخدمين.",
+  "adminOneTruthFiltersFailed": "تعذّر تحميل عوامل التصفية.",
   "adminOneTruthVerified": "موثَّق",
   "adminOneTruthViewProfile": "عرض الملف",
   "adminPermissionGrantsActive": "نشط",

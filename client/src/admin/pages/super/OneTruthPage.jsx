@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -809,16 +809,16 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
                   <ExternalLink className="h-3 w-3" />
                 </button>
               ))}
-              {[pair.userA, pair.userB].map((user, index) => (user.businesses?.[0] ? (
+              {[pair.userA, pair.userB].flatMap((user, index) => (user.businesses || []).map((business) => (
                 <button
-                  key={`biz-${user.id || index}`}
-                  onClick={() => navigate(`/admin/businesses/${user.businesses[0].id}/360`)}
+                  key={`biz-${user.id || index}-${business.id}`}
+                  onClick={() => navigate(`/admin/businesses/${business.id}/360`)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-300 transition hover:border-violet-500/50"
                 >
-                  {t('adminOneTruthHandoffBusiness')} {index === 0 ? 'A' : 'B'}
+                  {t('adminOneTruthHandoffBusiness')} {index === 0 ? 'A' : 'B'}{business.business_name ? ` · ${business.business_name}` : ''}
                   <ExternalLink className="h-3 w-3" />
                 </button>
-              ) : null))}
+              )))}
               {handoffs.map((handoff) => (
                 <button
                   key={handoff.to}
@@ -972,6 +972,11 @@ export default function OneTruthPage() {
 
   const [filtersData, setFiltersData] = useState({ countries: [], regions: [] });
   const [filtersLoading, setFiltersLoading] = useState(true);
+  const [filtersError, setFiltersError] = useState('');
+  // C7 (D-1017, P3-1): request sequencing. Each list load captures a
+  // sequence number; a slower older response that lands after a newer
+  // request started is dropped instead of overwriting the newer page.
+  const requestSeqRef = useRef(0);
 
   const [country, setCountry] = useState('');
   const [regionId, setRegionId] = useState('');
@@ -1031,16 +1036,19 @@ export default function OneTruthPage() {
 
   const loadFilters = useCallback(async () => {
     setFiltersLoading(true);
+    setFiltersError('');
     try {
       const { data } = await adminApi.get('/admin/one-truth/filters');
       setFiltersData({
         countries: data.countries || [],
         regions: data.regions || [],
       });
+    } catch (err) {
+      setFiltersError(err.response?.data?.error || err.message || t('adminOneTruthFiltersFailed'));
     } finally {
       setFiltersLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // P1 item 11: a 403 with code investigation_access_required means the
   // analyst holds no active grant; the page switches to the request flow.
@@ -1053,24 +1061,28 @@ export default function OneTruthPage() {
   }, []);
 
   const loadStats = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setStatsLoading(true);
     setStatsError('');
     try {
       const { data } = await adminApi.get('/admin/one-truth/stats', {
         params: activeScope,
       });
+      if (seq !== requestSeqRef.current) return;
       setStats(data);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       if (!handleReadError(err)) {
         setStatsError(err.response?.data?.error || err.message || t('adminOneTruthStatsFailed'));
       }
       setStats(null);
     } finally {
-      setStatsLoading(false);
+      if (seq === requestSeqRef.current) setStatsLoading(false);
     }
   }, [activeScope.country, activeScope.regionId, t, handleReadError]);
 
   const loadSuspects = useCallback(async (page = 1, filters = suspectFilters) => {
+    const seq = ++requestSeqRef.current;
     setSuspectLoading(true);
     setSuspectError('');
     try {
@@ -1086,21 +1098,24 @@ export default function OneTruthPage() {
           ...(filters.cohort ? { cohort: filters.cohort } : {}),
         },
       });
+      if (seq !== requestSeqRef.current) return;
       setSuspects(data.pairs || []);
       setSuspectTotal(data.total || 0);
       setSuspectPage(data.page || 1);
       setSuspectPages(data.totalPages || 1);
       setSuspectFilterMeta(data.filterMeta || { signalTypes: [], cohorts: [], reviewStatuses: [] });
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       if (!handleReadError(err)) {
         setSuspectError(err.response?.data?.error || err.message || t('adminOneTruthDetectionFailed'));
       }
     } finally {
-      setSuspectLoading(false);
+      if (seq === requestSeqRef.current) setSuspectLoading(false);
     }
   }, [activeScope.country, activeScope.regionId, t, suspectFilters, handleReadError]);
 
   const loadUsers = useCallback(async (page = 1, search = '') => {
+    const seq = ++requestSeqRef.current;
     setUsersLoading(true);
     setUsersError('');
     try {
@@ -1112,16 +1127,18 @@ export default function OneTruthPage() {
           ...activeScope,
         },
       });
+      if (seq !== requestSeqRef.current) return;
       setUsers(data.users || []);
       setUserTotal(data.total || 0);
       setUserPage(data.page || 1);
       setUserPages(data.totalPages || 1);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       if (!handleReadError(err)) {
         setUsersError(err.response?.data?.error || err.message || t('adminOneTruthUsersFailed'));
       }
     } finally {
-      setUsersLoading(false);
+      if (seq === requestSeqRef.current) setUsersLoading(false);
     }
   }, [activeScope.country, activeScope.regionId, t, handleReadError]);
 
@@ -1298,6 +1315,19 @@ export default function OneTruthPage() {
                     ))}
                   </select>
                 </label>
+
+                {filtersError ? (
+                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+                    <p>{filtersError}</p>
+                    <button
+                      type="button"
+                      onClick={loadFilters}
+                      className="mt-2 font-medium underline underline-offset-2 hover:text-red-200"
+                    >
+                      {t('common.retry')}
+                    </button>
+                  </div>
+                ) : null}
 
                 <button
                   onClick={clearFilters}

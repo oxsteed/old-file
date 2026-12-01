@@ -184,8 +184,11 @@ function buildBoundaryClause(def, fields, startIndex) {
     else if (Array.isArray(def.ranges) && def.ranges.length) {
       for (const range of def.ranges) {
         if (!Number.isFinite(range?.start) || !Number.isFinite(range?.end)) continue;
+        // C7 (D-1017, P3-5): compare the digit string as BIGINT with a
+        // length guard. A long digit string overflows 32-bit INTEGER and
+        // errors the whole query; zip digits are at most a handful long.
         fragments.push(
-          `(NULLIF(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g'), '') IS NOT NULL AND CAST(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g') AS INTEGER) BETWEEN $${idx} AND $${idx + 1})`
+          `(NULLIF(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g'), '') IS NOT NULL AND LENGTH(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g')) BETWEEN 1 AND 18 AND CAST(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g') AS BIGINT) BETWEEN $${idx} AND $${idx + 1})`
         );
         params.push(range.start, range.end);
         idx += 2;
@@ -325,10 +328,30 @@ const PAIR_REVIEW_STATUSES = ['reviewed', 'confirmed', 'dismissed'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Deterministic pair key: the two user ids sorted, joined with ':'.
-// Matches the one_truth_pair_reviews primary key (migration 716).
+// Matches the one_truth_pair_reviews primary key (migration 722).
 function pairKeyFor(idA, idB) {
-  const [a, b] = [String(idA), String(idB)].sort();
+  // C7 (D-1017, P3-2): lowercase before sorting. Postgres UUIDs are
+  // normally lowercase, but the UUID regex accepts mixed case, and a
+  // case-sensitive sort would order the same two ids differently from the
+  // user_a_id < user_b_id check on the UUID-typed columns.
+  const [a, b] = [String(idA).toLowerCase(), String(idB).toLowerCase()].sort();
   return `${a}:${b}`;
+}
+
+// C7 (D-1017, P3-8): 'reviewed' is a triage mark, not a verdict. A pair
+// is undecided (still open work) while it has no review or its review is
+// 'reviewed'; only 'confirmed' and 'dismissed' decide it.
+function isUndecidedReview(review) {
+  return !review || review.status === 'reviewed';
+}
+
+function earliestOf(a, b) {
+  const da = a ? new Date(a) : null;
+  const db = b ? new Date(b) : null;
+  if (da && !Number.isNaN(da.getTime()) && db && !Number.isNaN(db.getTime())) {
+    return da <= db ? a : b;
+  }
+  return a || b || null;
 }
 
 // Account-creation cohort for the suspect queue cohort filter (YYYY-MM).
@@ -969,14 +992,36 @@ exports.listUsers = async (req, res) => {
     let idx = 1;
 
     if (search) {
-      conditions.push(`(
-        u.email ILIKE $${idx}
-        OR u.first_name ILIKE $${idx}
-        OR u.last_name ILIKE $${idx}
-        OR (u.first_name || ' ' || u.last_name) ILIKE $${idx}
-      )`);
+      // C7 (D-1017, P3-4): search also matches phone (display text or
+      // digits), the exact user id, and the Didit identity hash
+      // (users.didit_identity_hash or an identity_verifications row).
+      const searchClauses = [
+        `u.email ILIKE $${idx}`,
+        `u.first_name ILIKE $${idx}`,
+        `u.last_name ILIKE $${idx}`,
+        `(u.first_name || ' ' || u.last_name) ILIKE $${idx}`,
+        `u.phone ILIKE $${idx}`,
+        `u.phone_number ILIKE $${idx}`,
+      ];
       params.push(`%${search}%`);
       idx += 1;
+      const searchDigits = search.replace(/\D/g, '');
+      if (searchDigits.length >= 7) {
+        searchClauses.push(`regexp_replace(COALESCE(u.phone, ''), '\\D', '', 'g') LIKE $${idx}`);
+        searchClauses.push(`regexp_replace(COALESCE(u.phone_number, ''), '\\D', '', 'g') LIKE $${idx}`);
+        params.push(`%${searchDigits}%`);
+        idx += 1;
+      }
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search)) {
+        searchClauses.push(`u.id = $${idx}`);
+        params.push(search.toLowerCase());
+        idx += 1;
+      }
+      searchClauses.push(`u.didit_identity_hash ILIKE $${idx}`);
+      searchClauses.push(`EXISTS (SELECT 1 FROM identity_verifications iv WHERE iv.user_id = u.id AND (iv.provider_identity_hash ILIKE $${idx} OR iv.person_public_id ILIKE $${idx}))`);
+      params.push(`%${search}%`);
+      idx += 1;
+      conditions.push(`(${searchClauses.join('\n        OR ')})`);
     }
 
     const scopeClause = buildUserScopeClause(scope, idx);
@@ -1076,7 +1121,9 @@ exports.listSuspects = async (req, res) => {
         id: pairKey,
         pairKey,
         review: reviews.get(pairKey) || null,
-        cohort: cohortOf(createdAtById.get(pair.userA.id)),
+        // C7 (D-1017, P3-7): the pair's cohort is the earlier of the two
+        // accounts' creation months, not user A alone.
+        cohort: cohortOf(earliestOf(createdAtById.get(pair.userA.id), createdAtById.get(pair.userB.id))),
       };
     });
 
@@ -1097,7 +1144,7 @@ exports.listSuspects = async (req, res) => {
       ? Number(req.query.maxScore) : null;
     const reviewedFilter = String(req.query.reviewed || 'all').trim().toLowerCase();
     const cohortFilter = String(req.query.cohort || '').trim();
-    const isOpenPair = (p) => !p.review || p.review.status === 'reviewed';
+    const isOpenPair = (p) => isUndecidedReview(p.review);
 
     pairs = pairs.filter((pair) => {
       if (signalFilter.length && !pair.signals.some((s) => signalFilter.includes(s.type))) return false;
@@ -1521,7 +1568,7 @@ exports.getStats = async (req, res) => {
     const pairReviews = await getPairReviews(client, pairKeys);
     const openPairs = rawPairs.filter((p) => {
       const review = pairReviews.get(pairKeyFor(p.userA.id, p.userB.id));
-      return !review || review.status === 'reviewed';
+      return isUndecidedReview(review);
     }).length;
     const pairReviewCounts = { reviewed: 0, confirmed: 0, dismissed: 0, total: 0 };
     {
@@ -1781,7 +1828,7 @@ exports.reviewSuspectPair = async (req, res) => {
         code: 'invalid_pair',
       });
     }
-    const [a, b] = [aRaw, bRaw].sort();
+    const [a, b] = [aRaw.toLowerCase(), bRaw.toLowerCase()].sort();
     if (
       req.oneTruthScopeIds &&
       (!req.oneTruthScopeIds.includes(a) || !req.oneTruthScopeIds.includes(b))

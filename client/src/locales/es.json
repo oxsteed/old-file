@@ -38159,6 +38159,7 @@
   "adminOneTruthUnknownUser": "Desconocido",
   "adminOneTruthUserSearchPlaceholder": "Buscar por nombre o correo…",
   "adminOneTruthUsersFailed": "No se pudieron cargar los usuarios.",
+  "adminOneTruthFiltersFailed": "No se pudieron cargar los filtros.",
   "adminOneTruthVerified": "Verificado",
   "adminOneTruthViewProfile": "Ver perfil",
   "adminPermissionGrantsActive": "Activo",
