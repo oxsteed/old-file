@@ -58,7 +58,7 @@ adminRouter.use(authenticate, requireAdmin);
 
 adminRouter.get('/', wrap('admin.provisioning.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return res.json({ requests: await service.listQueue({ status: req.query.status || 'pending', kind: req.query.kind || null, limit: req.query.limit }) });
+  return res.json(await service.listQueue({ status: req.query.status || 'pending', kind: req.query.kind || null, limit: req.query.limit, after: req.query.after || null, reviewer: req.user }));
 }));
 
 adminRouter.post('/:id/approve', rejectImpersonated, wrap('admin.provisioning.approve', async (req, res) => {

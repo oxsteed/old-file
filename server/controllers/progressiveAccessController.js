@@ -108,7 +108,7 @@ const transition = (action) => wrap(`me.requests.${action}`, async (req, res) =>
 // ── reviewer ───────────────────────────────────────────────────────────────
 const reviewList = wrap('admin.access.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return res.json(await review.listQueue(req.user, { status: req.query.status || 'submitted', capability: req.query.capability || null, limit: req.query.limit, after: req.query.after }));
+  return res.json(await review.listQueue(req.user, { status: req.query.status || 'submitted', capability: req.query.capability || null, program: req.query.program || null, limit: req.query.limit, after: req.query.after }));
 });
 
 const reviewGet = wrap('admin.access.get', async (req, res) => {
