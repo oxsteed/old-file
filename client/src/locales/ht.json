@@ -126,6 +126,12 @@
     "enroll": "Enskri",
     "enrollFailed": "Pa t kapab enskri. Tanpri eseye ankò.",
     "enrolled": "Enskri",
+    "exited": "Soti",
+    "reEnroll": "Enskri ankò",
+    "exit": "Soti nan pwogram nan",
+    "exitReasonPlaceholder": "Poukisa w ap kite pwogram sa a?",
+    "exitConfirm": "Konfime soti a",
+    "exitFailed": "Pa t kapab soti nan pwogram nan. Tanpri eseye ankò.",
     "helper-foundations": {
       "description": "Baz pou ofri sèvis: sekirite, kominikasyon, ak bon travay.",
       "title": "Baz pou edè yo"
@@ -28690,6 +28696,11 @@
         "previewConsent": "Wè sa m ta pataje",
         "previewSummary": "{{baseline}} konpetans de baz · {{submissions}} travay pratik · {{completed}} leson sou {{total}} fini",
         "grantConsent": "Pataje ak mantò sa a",
+        "consentDurationLabel": "Pou konbyen tan mantò sa a ka wè done aprantisaj ou yo?",
+        "consentDurationDays": "{{count}} jou",
+        "consentExpires": "Aksè mantò a fini {{date}}.",
+        "consentExpired": "Aksè mantò a te ekspire {{date}}. Bay aksè ankò pou renouvle li.",
+        "consentNeverExpires": "Aksè mantò a pa gen dat ekspirasyon.",
         "revokeConsent": "Sispann pataje",
         "match": "Konekte ak mantò sa a",
         "scope": {
@@ -28828,6 +28839,8 @@
       "portfolioCreate": "Kreye pòtfèy",
       "portfolioPublish": "Pibliye pòtfèy",
       "portfolioUnpublish": "Retounen an bouyon",
+      "portfolioWithdraw": "Retire pòtfolyo a",
+      "portfolioWithdrawn": "Pòtfolyo a retire. {{shares}} pataj ak {{links}} lyen yo te revoke.",
       "portfolioDraft": "Bouyon",
       "portfolioPublished": "Pibliye",
       "itemsTitle": "Atik pòtfèy yo",
@@ -29139,6 +29152,40 @@
       "rosterAttendanceNone": "Poko gen sesyon kote yo te pran prezans.",
       "rosterCompleted": "Pwogram konplete",
       "rosterInProgress": "Pwogram an kou"
+    },
+    "closeAccess": {
+      "title": "Fèmen aksè",
+      "subtitle": "Pran done aprantisaj ou yo avè ou, korije yon dosye fòmasyon, oswa kite yon pwogram pwòp.",
+      "loadError": "Pa t kapab chaje dosye fèmti aksè ou yo.",
+      "downloadTitle": "Telechaje done aprantisaj mwen yo",
+      "downloadSubtitle": "Yon fichye JSON ak baz ou, objektif ou, enskripsyon ou, konplesyon ou, evalyasyon ou, pòtfolyo ou, istwa mantora ou, kowòt ou, ak plan ou yo. Token lyen yo pa janm enkli.",
+      "downloadButton": "Telechaje done aprantisaj mwen yo",
+      "downloadSaved": "Telechajman ou an kòmanse.",
+      "downloadError": "Pa t kapab kreye telechajman ou an. Tanpri eseye ankò.",
+      "correctionsTitle": "Koreksyon dosye fòmasyon",
+      "correctionsSubtitle": "Si konplesyon yon gid te anrejistre pa erè, mande yon administratè pou anile li.",
+      "correctionsEmpty": "Ou poko gen gid ou fini.",
+      "correctionOpen": "Koreksyon mande",
+      "correctionRequest": "Mande koreksyon",
+      "correctionReasonPlaceholder": "Kisa ki te anrejistre mal?",
+      "correctionSubmit": "Voye demann koreksyon an",
+      "correctionWithdraw": "Retire demann lan",
+      "correctionError": "Pa t kapab anrejistre demann koreksyon ou an. Tanpri eseye ankò.",
+      "correctionStatus": {
+        "open": "Louvri",
+        "approved": "Apwouve",
+        "rejected": "Rejte",
+        "withdrawn": "Retire"
+      },
+      "exitsTitle": "Soti nan pwogram",
+      "exitsSubtitle": "Pwogram ou te kite yo, ak sa chak soti te fèmen ak konsève.",
+      "exitsEmpty": "Ou pa t soti nan okenn pwogram.",
+      "exitOn": "Te soti {{date}}",
+      "exitPlan": "Wè plan soti a",
+      "exitPlanCohorts": "{{count}} enskripsyon kowòt fèmen",
+      "exitPlanGoalArchived": "Objektif pwogram ou an te achive.",
+      "exitPlanGoalKept": "Pa t gen okenn objektif pwogram louvri lè ou te soti.",
+      "exitPlanOpen": "{{assessments}} evalyasyon louvri, {{sessions}} sesyon mantora pwograme, {{completions}} konplesyon konsève"
     },
     "page": {
       "videoTitle": "Videyo: {{title}}",
@@ -42300,6 +42347,25 @@
     "rosterAttendanceNone": "Poko gen sesyon kote yo te pran prezans",
     "rosterCompleted": "Pwogram konplete",
     "rosterInProgress": "Pwogram an kou"
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Koreksyon dosye fòmasyon",
+    "subtitle": "Revize demann aprenan yo pou anile yon konplesyon gid ki te anrejistre pa erè. Apwouve efase konplesyon an; dosye ki sòti nan li yo korije tèt yo.",
+    "refresh": "Aktyalize",
+    "empty": "Okenn demann koreksyon pa koresponn ak filtè sa a.",
+    "noteRequired": "Yon nòt obligatwa lè w ap rejte yon koreksyon.",
+    "decideError": "Pa t kapab anrejistre desizyon an. Tanpri eseye ankò.",
+    "approve": "Apwouve",
+    "reject": "Rejte",
+    "notePlaceholder": "Nòt pou aprenan an (obligatwa lè w ap rejte)",
+    "decisionNote": "Nòt desizyon: {{note}}",
+    "status": {
+      "all": "Tout",
+      "open": "Louvri",
+      "approved": "Apwouve",
+      "rejected": "Rejte",
+      "withdrawn": "Retire"
+    }
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Videyo yo voye",

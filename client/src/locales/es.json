@@ -126,6 +126,12 @@
     "enroll": "Inscribirse",
     "enrollFailed": "No se pudo completar la inscripción. Inténtalo de nuevo.",
     "enrolled": "Inscrito",
+    "exited": "Salido",
+    "reEnroll": "Volver a inscribirse",
+    "exit": "Salir del programa",
+    "exitReasonPlaceholder": "¿Por qué dejas este programa?",
+    "exitConfirm": "Confirmar salida",
+    "exitFailed": "No se pudo salir del programa. Inténtalo de nuevo.",
     "helper-foundations": {
       "description": "Lo básico para ofrecer servicios: seguridad, comunicación y trabajo bien hecho.",
       "title": "Fundamentos para ayudantes"
@@ -28690,6 +28696,11 @@
         "previewConsent": "Ver lo que compartiría",
         "previewSummary": "{{baseline}} habilidades de base · {{submissions}} trabajos de práctica · {{completed}} de {{total}} lecciones terminadas",
         "grantConsent": "Compartir con este mentor",
+        "consentDurationLabel": "¿Cuánto tiempo puede ver este mentor tus datos de aprendizaje?",
+        "consentDurationDays": "{{count}} días",
+        "consentExpires": "El acceso del mentor termina el {{date}}.",
+        "consentExpired": "El acceso del mentor venció el {{date}}. Concede el acceso de nuevo para renovarlo.",
+        "consentNeverExpires": "El acceso del mentor no tiene fecha de vencimiento.",
         "revokeConsent": "Dejar de compartir",
         "match": "Emparejar con este mentor",
         "scope": {
@@ -28828,6 +28839,8 @@
       "portfolioCreate": "Crear portafolio",
       "portfolioPublish": "Publicar portafolio",
       "portfolioUnpublish": "Volver a borrador",
+      "portfolioWithdraw": "Retirar portafolio",
+      "portfolioWithdrawn": "Portafolio retirado. Se revocaron {{shares}} recurso(s) compartido(s) y {{links}} enlace(s).",
       "portfolioDraft": "Borrador",
       "portfolioPublished": "Publicado",
       "itemsTitle": "Elementos del portafolio",
@@ -29139,6 +29152,40 @@
       "rosterAttendanceNone": "Aún no hay sesiones con asistencia registrada.",
       "rosterCompleted": "Programa completado",
       "rosterInProgress": "Programa en curso"
+    },
+    "closeAccess": {
+      "title": "Cerrar acceso",
+      "subtitle": "Lleva tus datos de aprendizaje contigo, corrige un registro de formación o sal de un programa de forma limpia.",
+      "loadError": "No se pudieron cargar tus registros de cierre de acceso.",
+      "downloadTitle": "Descargar mis datos de aprendizaje",
+      "downloadSubtitle": "Un archivo JSON con tu base, metas, inscripciones, finalizaciones, evaluaciones, portafolio, historial de mentoría, cohortes y planes. Los tokens de enlace nunca se incluyen.",
+      "downloadButton": "Descargar mis datos de aprendizaje",
+      "downloadSaved": "Tu descarga ha comenzado.",
+      "downloadError": "No se pudo crear tu descarga. Inténtalo de nuevo.",
+      "correctionsTitle": "Correcciones de registros de formación",
+      "correctionsSubtitle": "Si la finalización de una guía se registró por error, pide a un administrador que la anule.",
+      "correctionsEmpty": "Aún no tienes guías completadas.",
+      "correctionOpen": "Corrección solicitada",
+      "correctionRequest": "Solicitar corrección",
+      "correctionReasonPlaceholder": "¿Qué se registró mal?",
+      "correctionSubmit": "Enviar solicitud de corrección",
+      "correctionWithdraw": "Retirar solicitud",
+      "correctionError": "No se pudo guardar tu solicitud de corrección. Inténtalo de nuevo.",
+      "correctionStatus": {
+        "open": "Abierta",
+        "approved": "Aprobada",
+        "rejected": "Rechazada",
+        "withdrawn": "Retirada"
+      },
+      "exitsTitle": "Salidas de programa",
+      "exitsSubtitle": "Programas que dejaste y lo que cada salida cerró y conservó.",
+      "exitsEmpty": "No has salido de ningún programa.",
+      "exitOn": "Saliste el {{date}}",
+      "exitPlan": "Ver plan de salida",
+      "exitPlanCohorts": "{{count}} inscripción(es) de cohorte cerrada(s)",
+      "exitPlanGoalArchived": "Tu meta del programa fue archivada.",
+      "exitPlanGoalKept": "No había ninguna meta del programa abierta al salir.",
+      "exitPlanOpen": "{{assessments}} evaluación(es) abierta(s), {{sessions}} sesión(es) de mentoría programada(s), {{completions}} finalización(es) conservada(s)"
     },
     "page": {
       "videoTitle": "Video: {{title}}",
@@ -42300,6 +42347,25 @@
     "rosterAttendanceNone": "Aún no hay sesiones con asistencia registrada",
     "rosterCompleted": "Programa completado",
     "rosterInProgress": "Programa en curso"
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Correcciones de registros de formación",
+    "subtitle": "Revisa las solicitudes de estudiantes para anular una finalización de guía registrada por error. Aprobar elimina la finalización; los registros derivados se corrigen solos.",
+    "refresh": "Actualizar",
+    "empty": "Ninguna solicitud de corrección coincide con este filtro.",
+    "noteRequired": "Se requiere una nota al rechazar una corrección.",
+    "decideError": "No se pudo guardar la decisión. Inténtalo de nuevo.",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "notePlaceholder": "Nota para el estudiante (obligatoria al rechazar)",
+    "decisionNote": "Nota de decisión: {{note}}",
+    "status": {
+      "all": "Todas",
+      "open": "Abierta",
+      "approved": "Aprobada",
+      "rejected": "Rechazada",
+      "withdrawn": "Retirada"
+    }
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Videos enviados",

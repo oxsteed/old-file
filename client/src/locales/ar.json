@@ -126,6 +126,12 @@
     "enroll": "التسجيل",
     "enrollFailed": "تعذّر التسجيل. يرجى المحاولة مرة أخرى.",
     "enrolled": "مسجَّل",
+    "exited": "غادرت",
+    "reEnroll": "إعادة التسجيل",
+    "exit": "مغادرة البرنامج",
+    "exitReasonPlaceholder": "لماذا تغادر هذا البرنامج؟",
+    "exitConfirm": "تأكيد المغادرة",
+    "exitFailed": "تعذّرت مغادرة البرنامج. حاول مرة أخرى.",
     "helper-foundations": {
       "description": "أساسيات تقديم الخدمات: السلامة والتواصل والعمل الجيد.",
       "title": "أساسيات المساعد"
@@ -28701,6 +28707,11 @@
         "previewConsent": "معاينة ما سأشاركه",
         "previewSummary": "{{baseline}} مهارات أساسية · {{submissions}} أعمال تدريبية · {{completed}} من {{total}} دروس مكتملة",
         "grantConsent": "المشاركة مع هذا المرشد",
+        "consentDurationLabel": "كم من الوقت يمكن لهذا المرشد رؤية بيانات تعلّمك؟",
+        "consentDurationDays": "{{count}} يوم",
+        "consentExpires": "ينتهي وصول المرشد في {{date}}.",
+        "consentExpired": "انتهى وصول المرشد في {{date}}. امنح الوصول مجددًا لتجديده.",
+        "consentNeverExpires": "وصول المرشد ليس له تاريخ انتهاء.",
         "revokeConsent": "إيقاف المشاركة",
         "match": "الاقتران بهذا المرشد",
         "scope": {
@@ -28839,6 +28850,8 @@
       "portfolioCreate": "إنشاء ملف الأعمال",
       "portfolioPublish": "نشر ملف الأعمال",
       "portfolioUnpublish": "إعادة إلى المسودة",
+      "portfolioWithdraw": "سحب المحفظة",
+      "portfolioWithdrawn": "تم سحب المحفظة. تم إلغاء {{shares}} مشاركة و{{links}} رابط.",
       "portfolioDraft": "مسودة",
       "portfolioPublished": "منشور",
       "itemsTitle": "عناصر ملف الأعمال",
@@ -29150,6 +29163,40 @@
       "rosterAttendanceNone": "لا توجد جلسات تم فيها تسجيل الحضور بعد.",
       "rosterCompleted": "اكتمل البرنامج",
       "rosterInProgress": "البرنامج قيد التقدّم"
+    },
+    "closeAccess": {
+      "title": "إغلاق الوصول",
+      "subtitle": "خذ بيانات تعلّمك معك، أو صحّح سجلًا تدريبيًا، أو غادر برنامجًا بشكل نظيف.",
+      "loadError": "تعذّر تحميل سجلات إغلاق الوصول الخاصة بك.",
+      "downloadTitle": "تنزيل بيانات تعلّمي",
+      "downloadSubtitle": "ملف JSON يحتوي على الأساس والأهداف والتسجيلات والإكمالات والتقييمات والمحفظة وسجل الإرشاد والمجموعات والخطط. لا تُدرج رموز الروابط أبدًا.",
+      "downloadButton": "تنزيل بيانات تعلّمي",
+      "downloadSaved": "بدأ التنزيل الخاص بك.",
+      "downloadError": "تعذّر إنشاء التنزيل. حاول مرة أخرى.",
+      "correctionsTitle": "تصحيحات السجلات التدريبية",
+      "correctionsSubtitle": "إذا تم تسجيل إكمال دليل عن طريق الخطأ، اطلب من مسؤول إلغاءه.",
+      "correctionsEmpty": "ليس لديك أدلة مكتملة بعد.",
+      "correctionOpen": "تم طلب التصحيح",
+      "correctionRequest": "طلب تصحيح",
+      "correctionReasonPlaceholder": "ما الذي تم تسجيله بشكل خاطئ؟",
+      "correctionSubmit": "إرسال طلب التصحيح",
+      "correctionWithdraw": "سحب الطلب",
+      "correctionError": "تعذّر حفظ طلب التصحيح. حاول مرة أخرى.",
+      "correctionStatus": {
+        "open": "مفتوح",
+        "approved": "معتمد",
+        "rejected": "مرفوض",
+        "withdrawn": "مسحوب"
+      },
+      "exitsTitle": "مغادرات البرامج",
+      "exitsSubtitle": "البرامج التي غادرتها، وما أغلقته كل مغادرة وما احتفظت به.",
+      "exitsEmpty": "لم تغادر أي برنامج.",
+      "exitOn": "غادرت في {{date}}",
+      "exitPlan": "عرض خطة المغادرة",
+      "exitPlanCohorts": "تم إغلاق {{count}} تسجيل مجموعة",
+      "exitPlanGoalArchived": "تمت أرشفة هدف برنامجك.",
+      "exitPlanGoalKept": "لم يكن هناك هدف برنامج مفتوح عند المغادرة.",
+      "exitPlanOpen": "{{assessments}} تقييم مفتوح، و{{sessions}} جلسة إرشاد مجدولة، و{{completions}} إكمال محفوظ"
     },
     "page": {
       "videoTitle": "فيديو: {{title}}",
@@ -42414,6 +42461,25 @@
     "rosterAttendanceNone": "لا توجد جلسات تم فيها تسجيل الحضور بعد",
     "rosterCompleted": "اكتمل البرنامج",
     "rosterInProgress": "البرنامج قيد التقدّم"
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "تصحيحات السجلات التدريبية",
+    "subtitle": "راجع طلبات المتعلمين لإلغاء إكمال دليل تم تسجيله عن طريق الخطأ. الموافقة تحذف الإكمال؛ والسجلات المشتقة تصحح نفسها.",
+    "refresh": "تحديث",
+    "empty": "لا توجد طلبات تصحيح تطابق هذا المرشح.",
+    "noteRequired": "الملاحظة مطلوبة عند رفض التصحيح.",
+    "decideError": "تعذّر حفظ القرار. حاول مرة أخرى.",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "notePlaceholder": "ملاحظة للمتعلم (مطلوبة عند الرفض)",
+    "decisionNote": "ملاحظة القرار: {{note}}",
+    "status": {
+      "all": "الكل",
+      "open": "مفتوح",
+      "approved": "معتمد",
+      "rejected": "مرفوض",
+      "withdrawn": "مسحوب"
+    }
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "مقاطع الفيديو المُرسلة",

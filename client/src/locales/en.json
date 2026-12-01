@@ -126,6 +126,12 @@
     "enroll": "Enroll",
     "enrollFailed": "Could not enroll. Please try again.",
     "enrolled": "Enrolled",
+    "exited": "Exited",
+    "reEnroll": "Re-enroll",
+    "exit": "Exit program",
+    "exitReasonPlaceholder": "Why are you leaving this program?",
+    "exitConfirm": "Confirm exit",
+    "exitFailed": "Could not exit the program. Please try again.",
     "helper-foundations": {
       "description": "The basics of offering services: safety, communication, and doing great work.",
       "title": "Helper foundations"
@@ -28690,6 +28696,11 @@
         "previewConsent": "Preview what I would share",
         "previewSummary": "{{baseline}} baseline skills · {{submissions}} practice submissions · {{completed}} of {{total}} lessons done",
         "grantConsent": "Share with this mentor",
+        "consentDurationLabel": "How long can this mentor see your learning data?",
+        "consentDurationDays": "{{count}} days",
+        "consentExpires": "Mentor access ends {{date}}.",
+        "consentExpired": "Mentor access expired {{date}}. Grant access again to renew it.",
+        "consentNeverExpires": "Mentor access has no expiry date.",
         "revokeConsent": "Stop sharing",
         "match": "Match with this mentor",
         "scope": {
@@ -28828,6 +28839,8 @@
       "portfolioCreate": "Create portfolio",
       "portfolioPublish": "Publish portfolio",
       "portfolioUnpublish": "Move back to draft",
+      "portfolioWithdraw": "Withdraw portfolio",
+      "portfolioWithdrawn": "Portfolio withdrawn. {{shares}} share(s) and {{links}} link(s) were revoked.",
       "portfolioDraft": "Draft",
       "portfolioPublished": "Published",
       "itemsTitle": "Portfolio items",
@@ -29139,6 +29152,40 @@
       "rosterAttendanceNone": "No sessions with attendance taken yet.",
       "rosterCompleted": "Program complete",
       "rosterInProgress": "Program in progress"
+    },
+    "closeAccess": {
+      "title": "Close access",
+      "subtitle": "Take your learning data with you, fix a training record, or leave a program cleanly.",
+      "loadError": "Could not load your close access records.",
+      "downloadTitle": "Download my learning data",
+      "downloadSubtitle": "A JSON file with your baseline, goals, enrollments, completions, assessments, portfolio, mentor history, cohorts, and plans. Link tokens are never included.",
+      "downloadButton": "Download my learning data",
+      "downloadSaved": "Your download has started.",
+      "downloadError": "Could not build your download. Please try again.",
+      "correctionsTitle": "Training record corrections",
+      "correctionsSubtitle": "If a guide completion was recorded by mistake, ask an admin to void it.",
+      "correctionsEmpty": "You have no completed guides yet.",
+      "correctionOpen": "Correction requested",
+      "correctionRequest": "Request correction",
+      "correctionReasonPlaceholder": "What was recorded wrong?",
+      "correctionSubmit": "Send correction request",
+      "correctionWithdraw": "Withdraw request",
+      "correctionError": "Could not save your correction request. Please try again.",
+      "correctionStatus": {
+        "open": "Open",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "withdrawn": "Withdrawn"
+      },
+      "exitsTitle": "Program exits",
+      "exitsSubtitle": "Programs you left, and what each exit closed and kept.",
+      "exitsEmpty": "You have not exited any program.",
+      "exitOn": "Exited {{date}}",
+      "exitPlan": "View exit plan",
+      "exitPlanCohorts": "{{count}} cohort enrollment(s) closed",
+      "exitPlanGoalArchived": "Your program goal was archived.",
+      "exitPlanGoalKept": "No program goal was open at exit.",
+      "exitPlanOpen": "{{assessments}} open assessment(s), {{sessions}} scheduled mentor session(s), {{completions}} completion(s) kept"
     },
     "page": {
       "videoTitle": "Video: {{title}}",
@@ -42300,6 +42347,25 @@
     "rosterAttendanceNone": "No sessions with attendance taken yet",
     "rosterCompleted": "Program complete",
     "rosterInProgress": "Program in progress"
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Training record corrections",
+    "subtitle": "Review learner requests to void a guide completion recorded in error. Approving deletes the completion; derived records self-correct.",
+    "refresh": "Refresh",
+    "empty": "No correction requests match this filter.",
+    "noteRequired": "A note is required when rejecting a correction.",
+    "decideError": "Could not save the decision. Please try again.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "notePlaceholder": "Note for the learner (required when rejecting)",
+    "decisionNote": "Decision note: {{note}}",
+    "status": {
+      "all": "All",
+      "open": "Open",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn"
+    }
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Video submissions",

@@ -3935,6 +3935,13 @@ export default function LearnModePage() {
   const [enrollments, setEnrollments]   = useState([]);
   const [enrollBusy, setEnrollBusy]     = useState(null);
   const [enrollError, setEnrollError]   = useState('');
+  // D-999 (850): exiting a program needs a reason and closes the
+  // enrollment, the cohort enrollments in that program, and the
+  // current program goal. Only one exit form is armed at a time.
+  const [exitArmed, setExitArmed]       = useState('');
+  const [exitReason, setExitReason]     = useState('');
+  const [exitBusy, setExitBusy]         = useState(null);
+  const [exitError, setExitError]       = useState('');
 
   // Group 16 Slice 8a (801-805): Start learning — learner goal,
   // personalized path, skill baseline, prerequisites, preferred-language
@@ -4247,6 +4254,9 @@ export default function LearnModePage() {
   const [profileSaved, setProfileSaved] = useState(false);
   const [consentPreview, setConsentPreview] = useState({});
   const [consentScope, setConsentScope] = useState({});
+  // D-995 (846): a consent grant expires. The learner picks how long
+  // the grant lasts at grant time (30/90/180 days, default 90).
+  const [consentDuration, setConsentDuration] = useState({});
   const [consentBusy, setConsentBusy] = useState(null);
   const [consentError, setConsentError] = useState('');
   const [sessionDate, setSessionDate] = useState({});
@@ -4368,7 +4378,8 @@ export default function LearnModePage() {
     setConsentError('');
     try {
       const scope = consentScope[mentorId] || ['goals', 'baseline', 'submissions', 'progress', 'receipts'];
-      await api.post(`/learn/learner/mentors/${mentorId}/consent`, { scope });
+      const durationDays = consentDuration[mentorId] || 90;
+      await api.post(`/learn/learner/mentors/${mentorId}/consent`, { scope, duration_days: durationDays });
       await handleConsentPreview(mentorId);
       loadMentoring();
     } catch (err) {
@@ -4376,7 +4387,7 @@ export default function LearnModePage() {
     } finally {
       setConsentBusy(null);
     }
-  }, [consentScope, handleConsentPreview, loadMentoring, t]);
+  }, [consentScope, consentDuration, handleConsentPreview, loadMentoring, t]);
 
   const handleConsentRevoke = useCallback(async (mentorId) => {
     setConsentBusy(`revoke-${mentorId}`);
@@ -4665,6 +4676,9 @@ export default function LearnModePage() {
   const [portfolioTitle, setPortfolioTitle] = useState('');
   const [portfolioSummary, setPortfolioSummary] = useState('');
   const [portfolioBusy, setPortfolioBusy] = useState(false);
+  // D-997 (848): the last withdrawal's revoked counts, shown once as
+  // confirmation that every open share and link was closed.
+  const [withdrawResult, setWithdrawResult] = useState(null);
   const [itemSample, setItemSample] = useState('');
   const [itemSkill, setItemSkill] = useState('');
   const [itemBusy, setItemBusy] = useState(false);
@@ -5337,6 +5351,98 @@ export default function LearnModePage() {
     }
   }, [cohortDetailId, loadCohorts, t]);
 
+  // ── 8j: Close access (846-850) ────────────────────────────────────
+  // Learner data download (847), training record corrections (849),
+  // and program exit history (850). The consent expiry picker (846)
+  // lives with the consent form above, and portfolio withdrawal (848)
+  // with the portfolio block; this section holds the download, the
+  // correction requests, and the exit plans.
+  const [closeAccess, setCloseAccess] = useState({ corrections: [], exits: [] });
+  const [closeAccessLoading, setCloseAccessLoading] = useState(false);
+  const [closeAccessError, setCloseAccessError] = useState('');
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const [downloadSaved, setDownloadSaved] = useState(false);
+  const [correctionArmed, setCorrectionArmed] = useState('');
+  const [correctionReason, setCorrectionReason] = useState({});
+  const [correctionBusy, setCorrectionBusy] = useState(null);
+  const [correctionError, setCorrectionError] = useState('');
+  const [exitDetailId, setExitDetailId] = useState('');
+
+  const loadCloseAccess = useCallback(async () => {
+    if (!user) return;
+    setCloseAccessLoading(true);
+    try {
+      const [correctionsRes, exitsRes] = await Promise.all([
+        api.get('/learn/learner/training-corrections'),
+        api.get('/learn/learner/program-exits'),
+      ]);
+      setCloseAccess({
+        corrections: correctionsRes.data?.corrections || [],
+        exits: exitsRes.data?.exits || [],
+      });
+      setCloseAccessError('');
+    } catch {
+      setCloseAccessError(t('learn.closeAccess.loadError'));
+    } finally {
+      setCloseAccessLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadCloseAccess(); }, [loadCloseAccess]);
+
+  const handleDataDownload = useCallback(async () => {
+    if (downloadBusy || !user) return;
+    setDownloadBusy(true);
+    setDownloadError('');
+    setDownloadSaved(false);
+    try {
+      const res = await api.get('/learn/learner/data/download', { responseType: 'blob' });
+      const url = window.URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `oxsteed-learning-data-${new Date().toISOString().split('T')[0]}.json`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+      setDownloadSaved(true);
+    } catch (err) {
+      setDownloadError(err?.response?.data?.error || t('learn.closeAccess.downloadError'));
+    } finally {
+      setDownloadBusy(false);
+    }
+  }, [downloadBusy, user, t]);
+
+  const handleCorrectionRequest = useCallback(async (guideId) => {
+    const reason = (correctionReason[guideId] || '').trim();
+    if (!reason) return;
+    setCorrectionBusy(guideId);
+    setCorrectionError('');
+    try {
+      await api.post('/learn/learner/training-corrections', { guide_id: guideId, reason });
+      setCorrectionReason((prev) => ({ ...prev, [guideId]: '' }));
+      setCorrectionArmed('');
+      loadCloseAccess();
+      loadTraining();
+    } catch (err) {
+      setCorrectionError(err?.response?.data?.error || t('learn.closeAccess.correctionError'));
+    } finally {
+      setCorrectionBusy(null);
+    }
+  }, [correctionReason, loadCloseAccess, loadTraining, t]);
+
+  const handleCorrectionWithdraw = useCallback(async (correctionId) => {
+    setCorrectionBusy(correctionId);
+    setCorrectionError('');
+    try {
+      await api.post(`/learn/learner/training-corrections/${correctionId}/withdraw`);
+      loadCloseAccess();
+    } catch (err) {
+      setCorrectionError(err?.response?.data?.error || t('learn.closeAccess.correctionError'));
+    } finally {
+      setCorrectionBusy(null);
+    }
+  }, [loadCloseAccess, t]);
+
   const loadRecordExperience = useCallback(async () => {
     if (!user) return;
     setRecordLoading(true);
@@ -5430,6 +5536,27 @@ export default function LearnModePage() {
       loadRecordExperience();
     } catch {
       setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setPortfolioBusy(false);
+    }
+  }, [loadRecordExperience, t]);
+
+  // ── 848: Portfolio withdrawal (D-997) ──────────────────────────
+  // Withdrawing returns the portfolio to draft AND revokes every open
+  // share and link in the same transaction. Unlike unpublishing, it
+  // does not leave shares that come back to life on re-publish.
+  const handlePortfolioWithdraw = useCallback(async () => {
+    setPortfolioBusy(true);
+    setRecordError('');
+    try {
+      const { data } = await api.post('/learn/learner/portfolio/withdraw');
+      setWithdrawResult({
+        sharesRevoked: data?.sharesRevoked || 0,
+        linksRevoked: data?.linksRevoked || 0,
+      });
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
     } finally {
       setPortfolioBusy(false);
     }
@@ -5559,6 +5686,29 @@ export default function LearnModePage() {
       setEnrollBusy(null);
     }
   }, [enrollBusy, user, t]);
+
+  // D-999 (850): exit a program with a reason. On success the
+  // enrollment flips to exited (the programs list refreshes from
+  // the server so the cohort list and exit history stay in sync).
+  const handleProgramExit = useCallback(async (slug) => {
+    const reason = exitReason.trim();
+    if (!reason || exitBusy || !user) return;
+    setExitBusy(slug);
+    setExitError('');
+    try {
+      await api.post(`/learn/programs/${slug}/exit`, { reason });
+      const { data } = await api.get('/learn/enrollments/mine');
+      if (Array.isArray(data.enrollments)) setEnrollments(data.enrollments);
+      setExitArmed('');
+      setExitReason('');
+      loadCloseAccess();
+      loadCohorts();
+    } catch (err) {
+      setExitError(err?.response?.data?.error || t('learnPrograms.exitFailed'));
+    } finally {
+      setExitBusy(null);
+    }
+  }, [exitReason, exitBusy, user, t, loadCloseAccess, loadCohorts]);
 
   // Cleanup toast timers on unmount
   useEffect(() => () => {
@@ -6869,6 +7019,27 @@ export default function LearnModePage() {
                           />
                         </label>
                       ))}
+                      <label className="lrn-learn-item">
+                        <span className="lrn-learn-item-title">{t('learn.getMentoring.consentDurationLabel')}</span>
+                        <select
+                          value={consentDuration[mentor.mentorId] || 90}
+                          onChange={(e) => setConsentDuration((prev) => ({ ...prev, [mentor.mentorId]: Number(e.target.value) }))}
+                          data-track="ui.97d473d449.144"
+                        >
+                          {[30, 90, 180].map((days) => (
+                            <option key={days} value={days}>{t('learn.getMentoring.consentDurationDays', { count: days })}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <p className="lrn-program-intro">
+                          {consentPreview[mentor.mentorId].consent.expired
+                            ? t('learn.getMentoring.consentExpired', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                            : consentPreview[mentor.mentorId].consent.expiresAt
+                              ? t('learn.getMentoring.consentExpires', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                              : t('learn.getMentoring.consentNeverExpires')}
+                        </p>
+                      )}
                       <button
                         type="button"
                         className="lrn-complete-btn"
@@ -6919,6 +7090,27 @@ export default function LearnModePage() {
                   </button>
                   {consentPreview[mentor.mentorId] && (
                     <div className="lrn-train-detail">
+                      <label className="lrn-learn-item">
+                        <span className="lrn-learn-item-title">{t('learn.getMentoring.consentDurationLabel')}</span>
+                        <select
+                          value={consentDuration[mentor.mentorId] || 90}
+                          onChange={(e) => setConsentDuration((prev) => ({ ...prev, [mentor.mentorId]: Number(e.target.value) }))}
+                          data-track="ui.97d473d449.145"
+                        >
+                          {[30, 90, 180].map((days) => (
+                            <option key={days} value={days}>{t('learn.getMentoring.consentDurationDays', { count: days })}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <p className="lrn-program-intro">
+                          {consentPreview[mentor.mentorId].consent.expired
+                            ? t('learn.getMentoring.consentExpired', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                            : consentPreview[mentor.mentorId].consent.expiresAt
+                              ? t('learn.getMentoring.consentExpires', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                              : t('learn.getMentoring.consentNeverExpires')}
+                        </p>
+                      )}
                       <button
                         type="button"
                         className="lrn-complete-btn"
@@ -7633,14 +7825,32 @@ export default function LearnModePage() {
                     {t('learn.recordExperience.portfolioPublish')}
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={portfolioBusy}
-                    onClick={() => handlePortfolioStatus('draft')} data-track="ui.97d473d449.94"
-                  >
-                    {t('learn.recordExperience.portfolioUnpublish')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={portfolioBusy}
+                      onClick={() => handlePortfolioStatus('draft')} data-track="ui.97d473d449.94"
+                    >
+                      {t('learn.recordExperience.portfolioUnpublish')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={portfolioBusy}
+                      onClick={handlePortfolioWithdraw} data-track="ui.97d473d449.146"
+                    >
+                      {t('learn.recordExperience.portfolioWithdraw')}
+                    </button>
+                  </>
+                )}
+                {withdrawResult && (
+                  <p className="lrn-program-intro">
+                    {t('learn.recordExperience.portfolioWithdrawn', {
+                      shares: withdrawResult.sharesRevoked,
+                      links: withdrawResult.linksRevoked,
+                    })}
+                  </p>
                 )}
                 <p className="lrn-learn-subhead">{t('learn.recordExperience.itemsTitle')}</p>
                 {(record.portfolio.items?.length || 0) === 0 && (
@@ -7878,10 +8088,12 @@ export default function LearnModePage() {
             </h2>
             <p className="lrn-program-intro">{t('learnPrograms.subtitle')}</p>
             {enrollError && <p role="alert" className="lrn-program-error">{enrollError}</p>}
+            {exitError && <p role="alert" className="lrn-program-error">{exitError}</p>}
             <div className="lrn-featured-grid">
               {programs.map((program) => {
                 const enrollment = enrollments.find((e) => e.programSlug === program.slug);
                 const completed = enrollment?.status === 'completed';
+                const exited = enrollment?.status === 'exited';
                 return (
                   <article key={program.slug} className={`lrn-featured-card${completed ? ' is-done' : ''}`}>
                     <h3 className="lrn-featured-name">{t(`learnPrograms.${program.slug}.title`)}</h3>
@@ -7893,8 +8105,61 @@ export default function LearnModePage() {
                     )}
                     {completed ? (
                       <span className="lrn-completed-badge">{t('learnPrograms.completed')}</span>
+                    ) : exited ? (
+                      <>
+                        <span className="lrn-done-chip">{t('learnPrograms.exited')}</span>
+                        {user && (
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            disabled={enrollBusy === program.slug}
+                            onClick={() => enrollInProgram(program.slug)}
+                            data-track="ui.97d473d449.148"
+                          >
+                            {t('learnPrograms.reEnroll')}
+                          </button>
+                        )}
+                      </>
                     ) : enrollment ? (
-                      <span className="lrn-done-chip">{t('learnPrograms.enrolled')}</span>
+                      <>
+                        <span className="lrn-done-chip">{t('learnPrograms.enrolled')}</span>
+                        {user && exitArmed === program.slug ? (
+                          <div className="lrn-train-detail">
+                            <input
+                              className="lrn-learn-search"
+                              value={exitReason}
+                              onChange={(e) => setExitReason(e.target.value)}
+                              placeholder={t('learnPrograms.exitReasonPlaceholder')}
+                              maxLength={500}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              disabled={!exitReason.trim() || exitBusy === program.slug}
+                              onClick={() => handleProgramExit(program.slug)}
+                              data-track="ui.97d473d449.149"
+                            >
+                              {t('learnPrograms.exitConfirm')}
+                            </button>
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              onClick={() => { setExitArmed(''); setExitReason(''); }}
+                            >
+                              {t('common.cancel')}
+                            </button>
+                          </div>
+                        ) : user ? (
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            onClick={() => { setExitArmed(program.slug); setExitReason(''); }}
+                            data-track="ui.97d473d449.147"
+                          >
+                            {t('learnPrograms.exit')}
+                          </button>
+                        ) : null}
+                      </>
                     ) : user ? (
                       <button
                         type="button"
@@ -9082,6 +9347,168 @@ export default function LearnModePage() {
             <p className="lrn-program-intro">{t('learn.runCohorts.noMyCohorts')}</p>
           )}
         </section>
+
+        {/* ── 8j: Close access (846-850) ─────────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.closeAccess.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.closeAccess.title')}</p>
+          <p className="lrn-program-intro">{t('learn.closeAccess.subtitle')}</p>
+          {closeAccessLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {closeAccessError && <p className="lrn-program-error">{closeAccessError}</p>}
+          {downloadError && <p className="lrn-program-error">{downloadError}</p>}
+          {correctionError && <p className="lrn-program-error">{correctionError}</p>}
+
+          {/* 847: Learner data download */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.closeAccess.downloadTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.closeAccess.downloadSubtitle')}</p>
+            <button
+              type="button"
+              className="lrn-complete-btn"
+              disabled={downloadBusy}
+              onClick={handleDataDownload}
+              data-track="ui.97d473d449.150"
+            >
+              {t('learn.closeAccess.downloadButton')}
+            </button>
+            {downloadSaved && <p className="lrn-program-intro">{t('learn.closeAccess.downloadSaved')}</p>}
+          </div>
+
+          {/* 849: Training record correction */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.closeAccess.correctionsTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.closeAccess.correctionsSubtitle')}</p>
+            {(training?.receipts?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.closeAccess.correctionsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(training?.receipts || []).map((receipt) => {
+                const openCorrection = (closeAccess.corrections || []).find(
+                  (c) => c.guideId === receipt.guideId && c.status === 'open',
+                );
+                return (
+                  <li key={receipt.guideId} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{receipt.title || receipt.guideId}</div>
+                    <span className="lrn-learn-item-state">
+                      {t('learn.completeTraining.receiptCompleted', { date: new Date(receipt.completedAt).toLocaleDateString() })}
+                    </span>
+                    {openCorrection ? (
+                      <span className="lrn-learn-item-state">{t('learn.closeAccess.correctionOpen')}</span>
+                    ) : correctionArmed === receipt.guideId ? (
+                      <div className="lrn-train-detail">
+                        <input
+                          className="lrn-learn-search"
+                          value={correctionReason[receipt.guideId] || ''}
+                          onChange={(e) => setCorrectionReason((prev) => ({ ...prev, [receipt.guideId]: e.target.value }))}
+                          placeholder={t('learn.closeAccess.correctionReasonPlaceholder')}
+                          maxLength={500}
+                        />
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={!(correctionReason[receipt.guideId] || '').trim() || correctionBusy === receipt.guideId}
+                          onClick={() => handleCorrectionRequest(receipt.guideId)}
+                          data-track="ui.97d473d449.151"
+                        >
+                          {t('learn.closeAccess.correctionSubmit')}
+                        </button>
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          onClick={() => setCorrectionArmed('')}
+                        >
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        onClick={() => setCorrectionArmed(receipt.guideId)}
+                        data-track="ui.97d473d449.152"
+                      >
+                        {t('learn.closeAccess.correctionRequest')}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {(closeAccess.corrections || []).length > 0 && (
+              <ul className="lrn-learn-list">
+                {closeAccess.corrections.map((correction) => (
+                  <li key={correction.id} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{correction.guideTitle}</div>
+                    <span className="lrn-learn-item-state">
+                      {t(`learn.closeAccess.correctionStatus.${correction.status}`)}
+                      {correction.decisionNote ? ` — ${correction.decisionNote}` : ''}
+                    </span>
+                    <p className="lrn-program-intro">{correction.reason}</p>
+                    {correction.status === 'open' && (
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={correctionBusy === correction.id}
+                        onClick={() => handleCorrectionWithdraw(correction.id)}
+                        data-track="ui.97d473d449.153"
+                      >
+                        {t('learn.closeAccess.correctionWithdraw')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* 850: Program exit plans */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.closeAccess.exitsTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.closeAccess.exitsSubtitle')}</p>
+            {(closeAccess.exits || []).length === 0 && (
+              <p className="lrn-program-intro">{t('learn.closeAccess.exitsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(closeAccess.exits || []).map((exit) => (
+                <li key={exit.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{exit.programSlug}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.closeAccess.exitOn', { date: new Date(exit.exitedAt).toLocaleDateString() })}
+                  </span>
+                  <p className="lrn-program-intro">{exit.reason}</p>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    onClick={() => setExitDetailId((prev) => (prev === exit.id ? '' : exit.id))}
+                    data-track="ui.97d473d449.154"
+                  >
+                    {t('learn.closeAccess.exitPlan')}
+                  </button>
+                  {exitDetailId === exit.id && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-program-intro">
+                        {t('learn.closeAccess.exitPlanCohorts', { count: (exit.plan?.cohortsClosed || []).length })}
+                      </p>
+                      <p className="lrn-program-intro">
+                        {exit.plan?.goalArchived
+                          ? t('learn.closeAccess.exitPlanGoalArchived')
+                          : t('learn.closeAccess.exitPlanGoalKept')}
+                      </p>
+                      <p className="lrn-program-intro">
+                        {t('learn.closeAccess.exitPlanOpen', {
+                          assessments: exit.plan?.openAssessments || 0,
+                          sessions: exit.plan?.scheduledMentorSessions || 0,
+                          completions: exit.plan?.completionsKept || 0,
+                        })}
+                      </p>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
 
         {/* ── Category grid ─────────────────────────────────────────────────── */}
         <section className="lrn-section">
