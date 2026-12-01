@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, AlertTriangle, Clock, Loader2, XCircle } from 'lucide-react';
 import { getCsrfToken } from '../api/csrfToken';
@@ -107,6 +108,11 @@ function ActivationChecklist({ participant }) {
                   <span className={stateClass}>{t(CHECKLIST_STATE_KEY[step.state] || 'creditApplyChecklistPending')}</span>
                 </p>
                 <p className="mt-0.5 text-sm text-gray-400">{t(CHECKLIST_DETAIL_KEY[step.detail] || 'creditApplyChecklistDetailAwaitingReview')}</p>
+                {step.id === 'identity' && step.state !== 'done' && (
+                  <Link to="/verify-identity" className="mt-2 inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+                    {t('creditApplyVerifyIdentityLink')}
+                  </Link>
+                )}
               </div>
             </li>
           );

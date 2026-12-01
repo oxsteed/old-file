@@ -161,8 +161,45 @@ const diditProvider = {
     }
     const diditRow = diditRows[0];
     if (!diditRow) {
-      // No usable Didit verification: open (or reuse) a manual review request.
-      return manualReviewProvider.createVerificationRequest(client, { customerId, requestedTier });
+      // B8 (D-1015): manual review is the LAST resort, not the default.
+      // Didit is the in-flow path: only fall through to the manual queue
+      // once Didit is unavailable (provider unconfigured) or has already
+      // failed for this customer. Otherwise point the customer at
+      // /verify-identity to start (or finish) Didit and return a didit
+      // pending result with no manual-review row opened.
+      const { rows: diditStateRows } = await client.query(
+        `SELECT iv.status AS iv_status, u.didit_status
+           FROM users u
+           LEFT JOIN LATERAL (
+             SELECT status FROM identity_verifications
+              WHERE provider = 'didit' AND user_id = $1
+              ORDER BY COALESCE(updated_at, created_at) DESC LIMIT 1
+           ) iv ON TRUE
+          WHERE u.id = $1`,
+        [customerId]
+      );
+      const state = diditStateRows[0] || {};
+      const ivStatus = String(state.iv_status || '').toLowerCase();
+      const userDiditStatus = String(state.didit_status || '').toLowerCase();
+      const DIDIT_PENDING_STATUSES = new Set(['pending', 'processing', 'requires_input', 'created']);
+      const DIDIT_FAILED_STATUSES = new Set(['failed', 'declined', 'expired', 'abandoned', 'canceled', 'cancelled', 'duplicate']);
+      const diditInFlight = DIDIT_PENDING_STATUSES.has(ivStatus) || userDiditStatus === 'pending';
+      const diditFailed = DIDIT_FAILED_STATUSES.has(ivStatus)
+        || ['failed', 'declined', 'expired', 'duplicate'].includes(userDiditStatus);
+      if (diditFailed || !process.env.DIDIT_API_KEY) {
+        // Didit already failed for this customer, or the provider is not
+        // configured at all: manual review is the only remaining path.
+        return manualReviewProvider.createVerificationRequest(client, { customerId, requestedTier });
+      }
+      return {
+        provider: 'didit',
+        providerReference: `didit:${customerId}:${diditInFlight ? 'in-progress' : 'required'}`,
+        status: 'pending',
+        verificationId: null,
+        replayed: false,
+        nextStep: '/verify-identity',
+        reason: diditInFlight ? 'didit_in_progress' : 'didit_required',
+      };
     }
 
     const grantedTier = VERIFIED_TIER_FOR_REQUEST[Number(requestedTier)] || 2;

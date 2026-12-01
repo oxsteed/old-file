@@ -79,6 +79,7 @@ import {
 import CreditWindDownBanner from '../../components/paymentLayers/CreditWindDownBanner';
 import CreditDisclosuresPanel from '../../components/paymentLayers/CreditDisclosuresPanel';
 import CreditDomainRecoveryLinks from '../../components/credit/CreditDomainRecoveryLinks';
+import IdentityVerificationPanel from '../../components/credit/IdentityVerificationPanel';
 import CreditDrawer from '../../components/credit/CreditDrawer';
 import CreditCardsDrawer from '../../components/credit/CreditCardsDrawer';
 import OxsteedCreditTopupPanel from '../../components/credit/OxsteedCreditTopupPanel';
@@ -1439,6 +1440,11 @@ export default function OxsteedCreditPage() {
                 </div>
               </section>
             )}
+
+            {/* B8 (D-1015): identity verification lives on the Credit page
+                now, not only on /wallet. The panel links to /verify-identity
+                so Didit starts in-flow; manual review is the fallback. */}
+            <IdentityVerificationPanel currency={currency} />
 
             <div className="ox-credit-sections">
               <section className="ox-credit-panel" id="credit-activity">
