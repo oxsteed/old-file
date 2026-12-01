@@ -4250,6 +4250,28 @@ async function resolveTransferRecipientByAccountNumber(accountNumber) {
   return { customerId: String(rows[0].id), displayName: displayName || null };
 }
 
+// Email-audit batch A4 (D-1003): resolve a transfer recipient by 8-digit
+// member code, the identifier the Send hint already tells users to ask
+// for. Same shape as the account/card resolvers: display name only, only
+// for active customer accounts; an unresolvable code reads as the same
+// 404 as any other identifier, never a guessed recipient.
+async function resolveTransferRecipientByMemberCode(memberCode) {
+  const normalized = String(memberCode || '').replace(/[\s-]/g, '');
+  if (!/^\d{8}$/.test(normalized)) return null;
+  const { rows } = await pool.query(
+    `SELECT u.id, u.first_name, u.last_name
+       FROM oxsteed_credit_member_codes m
+       JOIN users u ON u.id = m.customer_id
+      WHERE m.member_code = $1
+        AND u.role = 'customer' AND u.is_active = TRUE AND u.deleted_at IS NULL
+      LIMIT 1`,
+    [normalized],
+  );
+  if (!rows[0]) return null;
+  const displayName = [rows[0].first_name, rows[0].last_name].filter(Boolean).join(' ').trim();
+  return { customerId: String(rows[0].id), displayName: displayName || null };
+}
+
 async function resolveTransferRecipientByCardNumber(cardNumber) {
   const normalized = String(cardNumber || '').replace(/[\s-]/g, '');
   if (!/^\d{16}$/.test(normalized)) return null;
@@ -4999,6 +5021,7 @@ module.exports = {
   issueAccountLetter,
   resolveTransferRecipientByAccountNumber,
   resolveTransferRecipientByCardNumber,
+  resolveTransferRecipientByMemberCode,
   customerCreditStatementCsv,
   getCustomerCreditTransaction,
   // Group 13 Slice 4b (659): pure reversal derivation, unit-tested without a DB.

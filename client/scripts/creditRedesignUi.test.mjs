@@ -60,6 +60,10 @@ test('classifyRecipientInput tells UUID, account number, and card number apart',
   assert.equal(classifyRecipientInput('123e4567-e89b-12d3-a456-426614174000'), 'customerId');
   assert.equal(classifyRecipientInput('8123456789'), 'accountNumber');
   assert.equal(classifyRecipientInput('9700123456789012'), 'cardNumber');
+  // A4 (D-1003): the 8-digit member code resolves in Send.
+  assert.equal(classifyRecipientInput('12345678'), 'memberCode');
+  assert.equal(classifyRecipientInput('1234 5678'), 'memberCode');
+  assert.equal(classifyRecipientInput('1234-5678'), 'memberCode');
   // A scanned card number may carry spaces or dashes.
   assert.equal(classifyRecipientInput('9700 1234 5678 9012'), 'cardNumber');
   assert.equal(classifyRecipientInput('9700-1234-5678-9012'), 'cardNumber');

@@ -227,6 +227,31 @@ describeDb('Credit redesign checkpoint 2: account identity, recipient resolve, a
     expect(response.body.recipient.displayName).toBe('Bo Receiver');
   });
 
+  test('the Send drawer resolves a recipient by member code (A4)', async () => {
+    const details = await request(app)
+      .get('/api/oxsteed-credit/account-details')
+      .set(authAs(recipientToken))
+      .expect(200);
+    expect(details.body.details.memberCode).toMatch(/^[1-9]\d{7}$/);
+    const response = await request(app)
+      .post('/api/oxsteed-credit/transfer-recipients/resolve')
+      .set(authAs(customerToken))
+      .send({ memberCode: details.body.details.memberCode })
+      .expect(200);
+
+    expect(response.body.recipient.customerId).toBe(String(recipient.id));
+    expect(response.body.recipient.displayName).toBe('Bo Receiver');
+  });
+
+  test('resolving by an unknown member code is a 404, never a guess', async () => {
+    const response = await request(app)
+      .post('/api/oxsteed-credit/transfer-recipients/resolve')
+      .set(authAs(customerToken))
+      .send({ memberCode: '12345678' })
+      .expect(404);
+    expect(response.body.code).toBe('credit_recipient_not_found');
+  });
+
   test('resolving by an unknown account number is a 404, never a guess', async () => {
     const response = await request(app)
       .post('/api/oxsteed-credit/transfer-recipients/resolve')
@@ -246,6 +271,11 @@ describeDb('Credit redesign checkpoint 2: account identity, recipient resolve, a
       .post('/api/oxsteed-credit/transfer-recipients/resolve')
       .set(authAs(customerToken))
       .send({ accountNumber: '8123456789', cardNumber: '9700123456789012' })
+      .expect(400);
+    await request(app)
+      .post('/api/oxsteed-credit/transfer-recipients/resolve')
+      .set(authAs(customerToken))
+      .send({ memberCode: '12345678', accountNumber: '8123456789' })
       .expect(400);
   });
 

@@ -1033,9 +1033,10 @@ export default function OxsteedCreditPage() {
 
 
   // Credit redesign (D-798): the recipient is resolved by customer UUID,
-  // by 10-digit account number, or by 16-digit card number (typed or
-  // scanned). An account/card resolution stamps the exact input it
-  // resolved (resolvedFor) so the review gate only unlocks that input.
+  // by 10-digit account number, by 16-digit card number (typed or
+  // scanned), or by 8-digit member code (A4, D-1003). An account/card/code
+  // resolution stamps the exact input it resolved (resolvedFor) so the
+  // review gate only unlocks that input.
   const scheduleTransferRecipientLookup = (rawId) => {
     if (recipientLookupTimerRef.current) clearTimeout(recipientLookupTimerRef.current);
     const id = String(rawId || '').trim();
@@ -1054,7 +1055,9 @@ export default function OxsteedCreditPage() {
           : await resolveOxsteedCreditTransferRecipient(
             kind === 'accountNumber'
               ? { accountNumber: id.replace(/[\s-]/g, '') }
-              : { cardNumber: id.replace(/[\s-]/g, '') },
+              : kind === 'memberCode'
+                ? { memberCode: id.replace(/[\s-]/g, '') }
+                : { cardNumber: id.replace(/[\s-]/g, '') },
           );
         if (recipient && recipient.displayName && (kind !== 'customerId' || String(recipient.customerId) === id)) {
           setTransferRecipient(kind === 'customerId' ? recipient : { ...recipient, resolvedFor: id });
