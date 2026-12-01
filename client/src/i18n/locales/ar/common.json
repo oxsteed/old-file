@@ -6852,6 +6852,27 @@
         }
       },
       "all": "الكل",
+      "owner": "المسؤول",
+      "ownerFilter": {
+        "all": "الجميع",
+        "mine": "قضاياي",
+        "unassigned": "غير مُسندة"
+      },
+      "unassigned": "غير مُسندة",
+      "assignedTo": "المسؤول: {{name}}",
+      "escalated": "تم التصعيد: {{reason}}",
+      "transfer": {
+        "title": "نقل القضية",
+        "toReviewer": "المسؤول الجديد",
+        "chooseReviewer": "اختر مراجعًا",
+        "note": "ملاحظة للمسؤول الجديد",
+        "submit": "نقل",
+        "transferred": "تم نقل القضية"
+      },
+      "escalateReason": "سبب التصعيد",
+      "escalatedToast": "تم تصعيد القضية",
+      "claim": "تولّي",
+      "claimed": "تم التولّي",
       "empty": "لا توجد طلبات تطابق عوامل التصفية هذه.",
       "loadMore": "تحميل المزيد",
       "select": "اختر طلبًا لمراجعته.",
@@ -6879,12 +6900,16 @@
         "claim": "بدء المراجعة",
         "request_information": "طلب معلومات",
         "approve": "قبول",
-        "decline": "رفض"
+        "decline": "رفض",
+        "escalate": "تصعيد"
       },
       "decided": "تم حفظ القرار",
       "errors": {
         "selfReview": "لا يمكنك مراجعة طلبك بنفسك.",
-        "notPermitted": "ليس لديك إذن للبت في هذا الطلب."
+        "notPermitted": "ليس لديك إذن للبت في هذا الطلب.",
+        "notOwner": "يمكن فقط لمسؤول القضية أو مشرف عام تنفيذ ذلك.",
+        "alreadyClaimed": "هذه القضية يتولاها مراجع آخر بالفعل.",
+        "caseUnassigned": "هذه القضية ليس لها مسؤول بعد. تولَّها أولًا."
       }
     },
     "accessRequired": "يتطلب هذا الحصول على وصول معتمد أولًا.",

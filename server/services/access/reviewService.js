@@ -204,10 +204,13 @@ async function getForReview(user, id) {
   }
   return {
     request: toReviewerView(row),
-    // D-1035/D-1038 (Group 17 slice 2): transfer and escalation are the
-    // owner's acts (or a super_admin's); anyone in scope may escalate an
-    // unclaimed case. The client renders the controls only when true;
-    // the server re-checks on every call.
+    // D-1034/D-1035/D-1038 (Group 17 slice 2): transfer and escalation are
+    // the owner's acts (or a super_admin's); anyone in scope may escalate
+    // an unclaimed case. Claim takes a submitted case, or picks up an
+    // escalated case that sits in_review with no owner; an owned in_review
+    // case cannot be claimed away. The client renders the controls only
+    // when true; the server re-checks on every call.
+    canClaim: row.status === 'submitted' || (row.status === 'in_review' && !row.assigned_reviewer_id),
     canTransfer: !!row.assigned_reviewer_id
       && (String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper),
     canEscalate: !row.assigned_reviewer_id
@@ -266,6 +269,12 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     assertVersion(row, expectedVersion);
     const toStatus = lifecycle.reviewerNext(action, row.status);
     if (!toStatus) throw err(409, 'invalid_transition', 'This application cannot do that right now.', { current: access._internal.toApplicantSummary(row) });
+    // D-1038: claim from in_review exists only for an escalated case
+    // (no owner). Claiming a case someone else owns is a 409, never a
+    // steal; the owner transfers it or decides it.
+    if (action === 'claim' && row.status === 'in_review' && row.assigned_reviewer_id) {
+      throw err(409, 'invalid_transition', 'This case is already claimed by another reviewer.');
+    }
     // D-1038: escalation releases the claim, so only the owner (or a
     // super_admin, or anyone when the case is unclaimed) may escalate.
     // Otherwise a reviewer could push someone else's case back to the
@@ -414,7 +423,11 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
       });
     }
     await access.bumpProjection(client, row.applicant_id);
-    return { status: 200, body: { request: toReviewerView(updated[0]), grantId: grantId ? String(grantId) : null, audienceChange } };
+    // The UPDATE ... RETURNING row carries no joined names (assignee,
+    // applicant); re-read through REVIEW_SELECT so the response view
+    // matches what GET returns.
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0] || updated[0]), grantId: grantId ? String(grantId) : null, audienceChange } };
   });
 }
 
@@ -480,7 +493,11 @@ async function transferCase(user, id, { toReviewerId, expectedVersion, note = nu
         WHERE id = $1 RETURNING *`,
       [row.id, toReviewerId],
     );
-    return { status: 200, body: { request: toReviewerView(updated[0]), decisionId } };
+    // Same joined re-read as decide(): the UPDATE row carries no
+    // assigned_reviewer_name, and the controller notifies the new owner
+    // from this view.
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0] || updated[0]), decisionId } };
   });
 }
 

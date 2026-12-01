@@ -6852,6 +6852,27 @@
         }
       },
       "all": "Tout",
+      "owner": "Moun ki an chaj",
+      "ownerFilter": {
+        "all": "Tout moun",
+        "mine": "Pa m yo",
+        "unassigned": "Pa asiyen"
+      },
+      "unassigned": "Pa asiyen",
+      "assignedTo": "Moun ki an chaj: {{name}}",
+      "escalated": "Eskalade: {{reason}}",
+      "transfer": {
+        "title": "Transfere ka a",
+        "toReviewer": "Nouvo moun ki an chaj",
+        "chooseReviewer": "Chwazi yon revizè",
+        "note": "Nòt pou nouvo moun ki an chaj la",
+        "submit": "Transfere",
+        "transferred": "Ka a transfere"
+      },
+      "escalateReason": "Rezon eskalasyon an",
+      "escalatedToast": "Ka a eskalade",
+      "claim": "Pran ka a",
+      "claimed": "Ka a pran",
       "empty": "Pa gen aplikasyon ki koresponn ak filtè sa yo.",
       "loadMore": "Chaje plis",
       "select": "Chwazi yon aplikasyon pou revize l.",
@@ -6879,12 +6900,16 @@
         "claim": "Kòmanse revizyon",
         "request_information": "Mande enfòmasyon",
         "approve": "Apwouve",
-        "decline": "Refize"
+        "decline": "Refize",
+        "escalate": "Eskalade"
       },
       "decided": "Desizyon an sove",
       "errors": {
         "selfReview": "Ou pa ka revize pwòp aplikasyon ou.",
-        "notPermitted": "Ou pa gen pèmisyon pou deside aplikasyon sa a."
+        "notPermitted": "Ou pa gen pèmisyon pou deside aplikasyon sa a.",
+        "notOwner": "Se sèlman moun ki an chaj ka a oswa yon super administratè ki ka fè sa.",
+        "alreadyClaimed": "Yon lòt revizè deja pran ka sa a.",
+        "caseUnassigned": "Ka sa a poko gen moun ki an chaj li. Pran li anvan."
       }
     },
     "accessRequired": "Sa a mande yon aksè apwouve anvan.",

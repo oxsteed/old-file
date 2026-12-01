@@ -6852,6 +6852,27 @@
         }
       },
       "all": "Tous",
+      "owner": "Responsable",
+      "ownerFilter": {
+        "all": "Tous",
+        "mine": "Les miens",
+        "unassigned": "Non assigné"
+      },
+      "unassigned": "Non assigné",
+      "assignedTo": "Responsable : {{name}}",
+      "escalated": "Escaladé : {{reason}}",
+      "transfer": {
+        "title": "Transférer le dossier",
+        "toReviewer": "Nouveau responsable",
+        "chooseReviewer": "Choisir un examinateur",
+        "note": "Note pour le nouveau responsable",
+        "submit": "Transférer",
+        "transferred": "Dossier transféré"
+      },
+      "escalateReason": "Motif de l'escalade",
+      "escalatedToast": "Dossier escaladé",
+      "claim": "Prendre en charge",
+      "claimed": "Pris en charge",
       "empty": "Aucune demande ne correspond à ces filtres.",
       "loadMore": "Charger plus",
       "select": "Sélectionnez une demande pour l’examiner.",
@@ -6879,12 +6900,16 @@
         "claim": "Commencer l'examen",
         "request_information": "Demander des informations",
         "approve": "Approuver",
-        "decline": "Refuser"
+        "decline": "Refuser",
+        "escalate": "Escalader"
       },
       "decided": "Décision enregistrée",
       "errors": {
         "selfReview": "Vous ne pouvez pas examiner votre propre demande.",
-        "notPermitted": "Vous n'avez pas l'autorisation de statuer sur cette demande."
+        "notPermitted": "Vous n'avez pas l'autorisation de statuer sur cette demande.",
+        "notOwner": "Seul le responsable du dossier ou un super-administrateur peut faire cela.",
+        "alreadyClaimed": "Ce dossier est déjà pris en charge par un autre examinateur.",
+        "caseUnassigned": "Ce dossier n'a pas encore de responsable. Prenez-le d'abord en charge."
       }
     },
     "accessRequired": "Cela nécessite d'abord un accès approuvé.",

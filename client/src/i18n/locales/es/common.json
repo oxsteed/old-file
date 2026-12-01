@@ -6852,6 +6852,27 @@
         }
       },
       "all": "Todos",
+      "owner": "Responsable",
+      "ownerFilter": {
+        "all": "Todos",
+        "mine": "Míos",
+        "unassigned": "Sin asignar"
+      },
+      "unassigned": "Sin asignar",
+      "assignedTo": "Responsable: {{name}}",
+      "escalated": "Escalado: {{reason}}",
+      "transfer": {
+        "title": "Transferir caso",
+        "toReviewer": "Nuevo responsable",
+        "chooseReviewer": "Elige un revisor",
+        "note": "Nota para el nuevo responsable",
+        "submit": "Transferir",
+        "transferred": "Caso transferido"
+      },
+      "escalateReason": "Motivo de la escalación",
+      "escalatedToast": "Caso escalado",
+      "claim": "Reclamar",
+      "claimed": "Reclamado",
       "empty": "Ninguna solicitud coincide con estos filtros.",
       "loadMore": "Cargar más",
       "select": "Selecciona una solicitud para revisarla.",
@@ -6879,12 +6900,16 @@
         "claim": "Iniciar revisión",
         "request_information": "Pedir información",
         "approve": "Aprobar",
-        "decline": "Rechazar"
+        "decline": "Rechazar",
+        "escalate": "Escalar"
       },
       "decided": "Decisión guardada",
       "errors": {
         "selfReview": "No puedes revisar tu propia solicitud.",
-        "notPermitted": "No tienes permiso para decidir esta solicitud."
+        "notPermitted": "No tienes permiso para decidir esta solicitud.",
+        "notOwner": "Solo el responsable del caso o un superadministrador puede hacer eso.",
+        "alreadyClaimed": "Este caso ya lo reclamó otro revisor.",
+        "caseUnassigned": "Este caso aún no tiene responsable. Reclámalo primero."
       }
     },
     "accessRequired": "Primero necesitas un acceso aprobado.",

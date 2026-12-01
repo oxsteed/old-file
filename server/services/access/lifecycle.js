@@ -16,7 +16,12 @@ const APPLICANT_TRANSITIONS = Object.freeze({
 });
 
 const REVIEWER_TRANSITIONS = Object.freeze({
-  claim: Object.freeze({ submitted: 'in_review' }),
+  // D-1034/D-1038 (Group 17 slice 2, 856/860): claim takes a submitted
+  // case into review, and picks up an escalated case that sits in_review
+  // with no owner (escalation releases the claim but leaves the status).
+  // The in_review leg is NOT a steal: decide() refuses a claim on an
+  // in_review case that already has an owner.
+  claim: Object.freeze({ submitted: 'in_review', in_review: 'in_review' }),
   // D-1038 (Group 17 slice 2, 860): escalation records a reason and
   // releases the claim; the case stays where it is, so the transition
   // maps to the same status. Needs-information cannot escalate: the
