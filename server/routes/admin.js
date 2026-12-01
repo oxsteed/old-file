@@ -543,11 +543,28 @@ router.post('/super/conversations/:id/status', requireSuperAdmin, convAdminCtrl.
 router.get('/super/guest-inquiries/:id',        requireSuperAdmin, convAdminCtrl.getGuestInquiry);
 
 // Admin account management - delegatable via manage_admin_accounts grant
+// Email-audit batch A2 (D-1001): creating, enabling, restoring, or
+// promoting an admin / super-admin account is a two-person action. The
+// maker files a request with fresh step-up; a second super-admin approves
+// it with their own fresh step-up. While only one active super-admin
+// exists, the lone super-admin may self-approve, audit-marked.
+const requireAdminAccountRequestStepUp = requireFreshAuth('admin_account_request');
+const requireAdminAccountApproveStepUp = requireFreshAuth('admin_account_approve');
 router.get('/super/admin-accounts',             requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminAccounts);
 router.get('/super/internal-staff',             requireSuperAdmin, superCtrl.getInternalStaffAccounts);
-router.post('/super/admin-accounts',            requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.createAdminAccount);
+router.post('/super/admin-accounts',            requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountCreate);
+router.post('/super/admin-accounts/:id/enable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountEnable);
 router.put('/super/admin-accounts/:id/status',  requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.toggleAdminAccountStatus);
 router.get('/super/admin-activity/:adminId',    requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminActivity);
+router.get('/super/admin-accounts/requests',    requireSuperAdmin, superCtrl.listAdminAccountRequests);
+router.post('/super/admin-accounts/requests/:id/approve', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.approveAdminAccountRequest);
+router.post('/super/admin-accounts/requests/:id/reject',  requireSuperAdmin, superCtrl.rejectAdminAccountRequest);
+router.post('/super/admin-accounts/requests/:id/cancel',  requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.cancelAdminAccountRequest);
+// Step-up verify for makers who are not super-admins: the shared
+// /super/stepup/verify route is requireSuperAdmin, but an admin with the
+// manage_admin_accounts grant may file a create/enable request, so they
+// need a step-up path too. Same handler, same TOTP check.
+router.post('/super/admin-accounts/stepup/verify', requireAdmin, requirePermission('manage_admin_accounts'), rejectImpersonated, strictLimiter, refundsCtrl.verifyStepUp);
 
 // Logistics internal access bootstrap (super-admin self-setup)
 router.get('/super/logistics-internal-access/me', requireSuperAdmin, logisticsInternalAccessCtrl.getMyInternalAccess);

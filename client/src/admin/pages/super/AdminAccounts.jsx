@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../hooks/useAuth';
 import { UserPlus, Power, PowerOff, Activity, X, CheckCircle2 } from 'lucide-react';
@@ -8,7 +8,7 @@ import AdminErrorState from '../../lib/AdminErrorState';
 import useDestructiveConfirm from '../../hooks/useDestructiveConfirm';
 
 // ─── Create Admin Modal ──────────────────────────────────────
-function CreateAdminModal({ onCreated, onClose }) {
+function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
   const { t } = useTranslation();
   const { user: me } = useAuth();
   const [form, setForm] = useState({
@@ -17,7 +17,7 @@ function CreateAdminModal({ onCreated, onClose }) {
   });
   const [saving, setSaving]   = useState(false);
   const [err, setErr]         = useState('');
-  const [created, setCreated] = useState(null);
+  const [pendingRequest, setPendingRequest] = useState(null);
 
   function setF(k, v) { setForm(f => ({ ...f, [k]: v })); }
 
@@ -27,10 +27,14 @@ function CreateAdminModal({ onCreated, onClose }) {
       setErr(t('adminAdminAccounts.tempPasswordTooShort'));
       return;
     }
+    // A2 (D-1001): creating an admin account needs fresh step-up from the
+    // maker, then a second super-admin approves the filed request.
+    const code = await promptStepUp('admin_account_request', '/admin/super/admin-accounts/stepup/verify');
+    if (!code) return;
     setSaving(true); setErr('');
     try {
       const { data } = await adminApi.post('/admin/super/admin-accounts', form);
-      setCreated(data?.admin ?? null);
+      setPendingRequest(data?.request ?? null);
       onCreated();
     } catch (e) {
       setErr(e?.response?.data?.error || t('adminAdminAccounts.createFailed'));
@@ -47,11 +51,11 @@ function CreateAdminModal({ onCreated, onClose }) {
           <button onClick={onClose} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
         </div>
 
-        {created ? (
+        {pendingRequest ? (
           <div className="text-center py-4">
             <div className="flex justify-center mb-3"><CheckCircle2 size={40} className="text-green-400" /></div>
-            <p className="text-gray-900 dark:text-white font-medium mb-1">{t('adminAdminAccounts.accountCreatedTitle')}</p>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{created.email}</p>
+            <p className="text-gray-900 dark:text-white font-medium mb-1">{t('adminAdminAccounts.requestPendingTitle')}</p>
+            <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{t('adminAdminAccounts.requestPendingBody')}</p>
             <p className="text-yellow-400 text-xs bg-yellow-500/10 border border-yellow-500/30 rounded-lg px-3 py-2">
               {t('adminAdminAccounts.tempPasswordWarning')}
             </p>
@@ -188,6 +192,54 @@ function ActivityDrawer({ admin, onClose }) {
   );
 }
 
+// ─── TOTP step-up dialog ──────────────────────────────────────────────
+// A2 (D-1001): filing or approving an admin-account request needs a fresh
+// TOTP proof. The dialog resolves with the entered code, or null when
+// cancelled. The caller verifies the code against the given endpoint and
+// purpose, then runs the guarded action.
+function StepUpDialog({ open, verifying, error, onSubmit, onCancel }) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState('');
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (open) {
+      setCode('');
+      const id = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(id);
+    }
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+      <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl p-6 w-full max-w-sm shadow-2xl">
+        <h2 className="text-gray-900 dark:text-white font-semibold text-lg mb-1">{t('adminAdminAccounts.stepUpTitle')}</h2>
+        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{t('adminAdminAccounts.stepUpBody')}</p>
+        <form onSubmit={(e) => { e.preventDefault(); onSubmit(code); }} className="space-y-4">
+          <div>
+            <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{t('adminAdminAccounts.stepUpCodeLabel')}</label>
+            <input ref={inputRef} value={code} inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6}
+              onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm tracking-widest focus:border-orange-500 focus:outline-none" />
+          </div>
+          {error && <p className="text-red-400 text-sm">{error}</p>}
+          <div className="flex gap-3 pt-1">
+            <button type="submit" disabled={verifying || code.length !== 6}
+              className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-medium">
+              {verifying ? t('adminAdminAccounts.loadingText') : t('adminAdminAccounts.stepUpVerifyButton')}
+            </button>
+            <button type="button" onClick={onCancel}
+              className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium">
+              {t('adminAdminAccounts.cancelButton')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────
 export default function AdminAccounts() {
   const { t } = useTranslation();
@@ -202,13 +254,99 @@ export default function AdminAccounts() {
     return data.admins || [];
   }, []);
 
+  const isSuper = me?.role === 'super_admin';
+  const { data: requestsData, loading: requestsLoading, reload: reloadRequests } = useAbortableFetch(async (signal) => {
+    if (!isSuper) return { requests: [], active_super_admin_count: 0 };
+    const { data } = await adminApi.get('/admin/super/admin-accounts/requests', { signal });
+    return data;
+  }, [isSuper]);
+  const pendingRequests = (requestsData?.requests || []).filter(r => r.status === 'pending');
+
+  // Step-up plumbing (A2): promptStepUp resolves with the verified code,
+  // or null when cancelled. Makers verify against the admin-accounts
+  // step-up route; approvers against the shared super step-up route.
+  const stepUpResolverRef = useRef(null);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepUpVerifying, setStepUpVerifying] = useState(false);
+  const [stepUpError, setStepUpError] = useState('');
+  const [stepUpConfig, setStepUpConfig] = useState({ purpose: 'admin_account_request', verifyUrl: '/admin/super/admin-accounts/stepup/verify' });
+
+  const promptStepUp = (purpose, verifyUrl) => new Promise((resolve) => {
+    stepUpResolverRef.current = resolve;
+    setStepUpError('');
+    setStepUpConfig({ purpose, verifyUrl });
+    setStepUpOpen(true);
+  });
+  const closeStepUp = (result) => {
+    setStepUpOpen(false);
+    const resolve = stepUpResolverRef.current;
+    stepUpResolverRef.current = null;
+    if (resolve) resolve(result);
+  };
+  const submitStepUpCode = async (code) => {
+    setStepUpVerifying(true); setStepUpError('');
+    try {
+      await adminApi.post(stepUpConfig.verifyUrl, { code, purpose: stepUpConfig.purpose });
+      closeStepUp(code);
+    } catch (err) {
+      setStepUpError(err?.response?.data?.error || t('adminAdminAccounts.stepUpFailed'));
+    } finally { setStepUpVerifying(false); }
+  };
+
   function showToast(msg) { setToast(msg); setTimeout(() => setToast(''), 3500); }
 
+  async function approveRequest(request) {
+    const code = await promptStepUp('admin_account_approve', '/admin/super/stepup/verify');
+    if (!code) return;
+    try {
+      await adminApi.post(`/admin/super/admin-accounts/requests/${request.id}/approve`, {});
+      showToast(t('adminAdminAccounts.requestApprovedToast'));
+      reloadRequests(); reload();
+    } catch (e) {
+      showToast(e?.response?.data?.error || t('adminAdminAccounts.requestActionFailed'));
+    }
+  }
+
+  async function rejectRequest(request) {
+    const reason = window.prompt(t('adminAdminAccounts.rejectReasonPrompt'));
+    if (reason === null) return;
+    if (!reason.trim()) { showToast(t('adminAdminAccounts.rejectReasonRequired')); return; }
+    try {
+      await adminApi.post(`/admin/super/admin-accounts/requests/${request.id}/reject`, { reason: reason.trim() });
+      showToast(t('adminAdminAccounts.requestRejectedToast'));
+      reloadRequests();
+    } catch (e) {
+      showToast(e?.response?.data?.error || t('adminAdminAccounts.requestActionFailed'));
+    }
+  }
+
+  async function cancelRequest(request) {
+    try {
+      await adminApi.post(`/admin/super/admin-accounts/requests/${request.id}/cancel`, {});
+      showToast(t('adminAdminAccounts.requestCancelledToast'));
+      reloadRequests();
+    } catch (e) {
+      showToast(e?.response?.data?.error || t('adminAdminAccounts.requestActionFailed'));
+    }
+  }
+
   async function toggleStatus(admin) {
-    const reason = admin.is_active
-      ? window.prompt(t('adminAdminAccounts.disableReasonPrompt', { email: admin.email }))
-      : null;
-    if (admin.is_active && reason === null) return; // cancelled
+    // A2 (D-1001): enabling needs fresh step-up plus a second super-admin
+    // approval, so it files an enable request instead of toggling.
+    if (!admin.is_active) {
+      const code = await promptStepUp('admin_account_request', '/admin/super/admin-accounts/stepup/verify');
+      if (!code) return;
+      try {
+        await adminApi.post(`/admin/super/admin-accounts/${admin.id}/enable`, {});
+        showToast(t('adminAdminAccounts.enableRequestFiled'));
+        reloadRequests();
+      } catch (e) {
+        showToast(e?.response?.data?.error || t('adminAdminAccounts.updateStatusFailed'));
+      }
+      return;
+    }
+    const reason = window.prompt(t('adminAdminAccounts.disableReasonPrompt', { email: admin.email }));
+    if (reason === null) return; // cancelled
     try {
       await adminApi.put(`/admin/super/admin-accounts/${admin.id}/status`, { reason: reason || undefined });
       const actionLabel = admin.is_active
@@ -349,12 +487,72 @@ export default function AdminAccounts() {
         )}
       </div>
 
+      {isSuper && (
+        <div className="mt-6 bg-gray-100/50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-700 rounded-xl p-5">
+          <h2 className="text-gray-900 dark:text-white font-semibold">{t('adminAdminAccounts.pendingRequestsTitle')}</h2>
+          {requestsData?.active_super_admin_count === 1 && (
+            <p className="text-yellow-400 text-xs mt-1">{t('adminAdminAccounts.loneSuperAdminHint')}</p>
+          )}
+          {requestsLoading ? (
+            <p className="text-gray-600 dark:text-gray-400 text-sm mt-3">{t('adminAdminAccounts.loadingText')}</p>
+          ) : pendingRequests.length === 0 ? (
+            <p className="text-gray-600 dark:text-gray-400 text-sm mt-3">{t('adminAdminAccounts.pendingRequestsEmpty')}</p>
+          ) : (
+            <div className="space-y-2 mt-3">
+              {pendingRequests.map(request => (
+                <div key={request.id} className="bg-gray-100/60 dark:bg-gray-800/60 border border-gray-700/50 rounded-lg px-4 py-3">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <p className="text-gray-900 dark:text-white text-sm font-medium">
+                        {t(`adminAdminAccounts.requestAction_${request.action_type}`)}: {request.payload?.email || request.payload?.user_id}
+                      </p>
+                      <p className="text-gray-600 dark:text-gray-400 text-xs mt-0.5">
+                        {t('adminAdminAccounts.requestedByLabel', { email: request.requested_by_email })} · {new Date(request.requested_at).toLocaleString()} · {t('adminAdminAccounts.expiresLabel', { date: new Date(request.expires_at).toLocaleDateString() })}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {(request.requested_by !== me?.id || requestsData?.active_super_admin_count === 1) && (
+                        <button onClick={() => approveRequest(request)}
+                          className="text-green-400 hover:text-green-300 text-xs font-medium">
+                          {t('adminAdminAccounts.approveButton')}
+                        </button>
+                      )}
+                      {request.requested_by !== me?.id && (
+                        <button onClick={() => rejectRequest(request)}
+                          className="text-red-400 hover:text-red-300 text-xs font-medium">
+                          {t('adminAdminAccounts.rejectButton')}
+                        </button>
+                      )}
+                      {request.requested_by === me?.id && (
+                        <button onClick={() => cancelRequest(request)}
+                          className="text-gray-600 dark:text-gray-400 hover:text-gray-300 text-xs font-medium">
+                          {t('adminAdminAccounts.cancelButton')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {showCreate && (
         <CreateAdminModal
-          onCreated={() => { reload(); }}
+          onCreated={() => { reload(); reloadRequests(); }}
           onClose={() => setShowCreate(false)}
+          promptStepUp={promptStepUp}
         />
       )}
+
+      <StepUpDialog
+        open={stepUpOpen}
+        verifying={stepUpVerifying}
+        error={stepUpError}
+        onSubmit={submitStepUpCode}
+        onCancel={() => closeStepUp(null)}
+      />
 
       {activity && (
         <ActivityDrawer admin={activity} onClose={() => setActivity(null)} />

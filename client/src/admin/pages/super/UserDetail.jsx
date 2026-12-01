@@ -358,7 +358,10 @@ export default function UserDetail() {
       await adminApi.post('/admin/super/stepup/verify', { code, purpose: stepUpPurpose });
       closeStepUp(code);
     } catch (err) {
-      setStepUpError(parseApiError(err, t(stepUpPurpose === 'super_admin_password_set' ? 'adminUserDetail.password.stepupFailed' : 'adminUserDetail.impersonate.stepupFailed')));
+      setStepUpError(parseApiError(err, t(
+        stepUpPurpose === 'super_admin_password_set' ? 'adminUserDetail.password.stepupFailed'
+        : stepUpPurpose === 'admin_account_request' ? 'adminUserDetail.adminAccountRequest.stepupFailed'
+        : 'adminUserDetail.impersonate.stepupFailed')));
     } finally { setStepUpVerifying(false); }
   };
   // Copy for the password-set prompt; the impersonation copy stays the default.
@@ -369,6 +372,14 @@ export default function UserDetail() {
       codeLabel: t('adminUserDetail.password.stepupCode'),
       cancelLabel: t('adminUserDetail.password.stepupCancel'),
       verifyLabel: t('adminUserDetail.password.stepupVerify'),
+    }
+    : stepUpPurpose === 'admin_account_request'
+    ? {
+      title: t('adminUserDetail.adminAccountRequest.stepupTitle'),
+      body: t('adminUserDetail.adminAccountRequest.stepupBody'),
+      codeLabel: t('adminUserDetail.adminAccountRequest.stepupCode'),
+      cancelLabel: t('adminUserDetail.adminAccountRequest.stepupCancel'),
+      verifyLabel: t('adminUserDetail.adminAccountRequest.stepupVerify'),
     }
     : {};
 
@@ -567,6 +578,13 @@ export default function UserDetail() {
       confirmLabel: t(`adminUserDetail.${ROLE_I18N_KEYS[role] || 'role.unknown'}`),
     });
     if (!ok) return;
+    // A2 (D-1001): promoting an account to admin is a two-person action.
+    // The maker presents fresh step-up first; the server files the request
+    // and a second super-admin approves it. Other role changes stay direct.
+    if (role === 'admin' && !['admin', 'super_admin'].includes(data?.user?.role)) {
+      const code = await promptStepUpCode('admin_account_request');
+      if (!code) return;
+    }
     setWorking(true);
     try {
       const { data: res } = await adminApi.put(`/admin/users/${userId}/role`, { role });
@@ -774,6 +792,13 @@ export default function UserDetail() {
     if (!user) return;
     const reason = window.prompt(t('adminUserDetail.restore.reasonPrompt', { email: user.email }), '') ?? '';
     if (!reason.trim()) { flash('error', { title: t('adminUserDetail.restore.reasonRequired') }); return; }
+    // A2 (D-1001): restoring an admin or super-admin account is a
+    // two-person action; the maker presents fresh step-up first and the
+    // server files the request. Other restores stay direct.
+    if (['admin', 'super_admin'].includes(user.role)) {
+      const code = await promptStepUpCode('admin_account_request');
+      if (!code) return;
+    }
     setWorking(true);
     try {
       const { data: res } = await adminApi.post(`/admin/users/${userId}/restore`, { reason: reason.trim() });

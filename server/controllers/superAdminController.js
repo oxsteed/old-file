@@ -15,6 +15,8 @@ const AppError = require('../utils/appError');
 const { issueStepupChallenge, verifyStepupChallenge } = require('../services/stepupChallengeService');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
+const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/requireFreshAuth');
+const adminAccountRequestService = require('../services/adminAccountRequestService');
 const metricsRegistry = require('../analytics/metricsRegistry');
 
 const UUID_RE =
@@ -185,6 +187,10 @@ async function reinstateAfterPendingAdminDeletion(userId, queryRunner = db) {
     [String(userId)],
   );
 }
+
+// Exported for the admin-account approval queue (A2): the restore executor
+// in adminAccountRequestService reinstates through this same helper.
+exports.reinstateAfterPendingAdminDeletion = reinstateAfterPendingAdminDeletion;
 
 /** Best-effort email + in-app for material account / admin actions (never throws). */
 async function notifyUserAccountEvent(userId, { type, title, body, action_url = null, data = {} }) {
@@ -1126,6 +1132,27 @@ exports.updateUserRole = async (req, res) => {
     if (role === 'admin' && !req.isSuper) return res.status(403).json({ error: 'Super Admin required.' });
     const { rows: before } = await db.query('SELECT role FROM users WHERE id = $1', [userId]);
     if (!before.length) return res.status(404).json({ error: 'User not found.' });
+    // Email-audit batch A2 (D-1001): promoting an account to admin is a
+    // two-person action (it creates an admin account in effect). The maker
+    // presents fresh step-up (checked inline; this route also handles
+    // demotions and non-admin role changes directly). Demoting stays
+    // direct: the two-person rule for demote was proposed, not decided.
+    if (role === 'admin' && !['admin', 'super_admin'].includes(before[0].role)) {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+      const request = await adminAccountRequestService.createRequest({
+        actionType: 'promote_to_admin',
+        payload: { user_id: userId, role: 'admin' },
+        requestedBy: adminId,
+        req,
+      });
+      return res.status(202).json({ request, message: 'Promotion request filed. A second super-admin must approve it before the account becomes an admin.' });
+    }
     let updateRows;
     try {
       ({ rows: updateRows } = await withTransaction(db, async (client) => {
@@ -1221,7 +1248,12 @@ exports.updateUserRole = async (req, res) => {
       throw err;
     }
     res.json({ message: `User role updated to ${role}.` });
-  } catch (err) { logger.error('updateUserRole error', { err }); res.status(500).json({ error: 'Failed to update role.' }); }
+  } catch (err) {
+    if (err.code === 'admin_account_request_duplicate') {
+      return res.status(409).json({ error: err.message, code: err.code });
+    }
+    logger.error('updateUserRole error', { err }); res.status(500).json({ error: 'Failed to update role.' });
+  }
 };
 
 exports.updateUserName = async (req, res) => {
@@ -3355,6 +3387,28 @@ exports.restoreUser = async (req, res) => {
       }
     }
 
+    // Email-audit batch A2 (D-1001): restoring an admin or super-admin
+    // account is a two-person action. The maker presents fresh step-up
+    // (checked inline here because this route also restores non-admin
+    // accounts directly, with no step-up); the restore executes only when
+    // a second super-admin approves the request.
+    if (['admin', 'super_admin'].includes(user.role)) {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+      const request = await adminAccountRequestService.createRequest({
+        actionType: 'restore_admin_account',
+        payload: { user_id: userId, reason: reason || null },
+        requestedBy: adminId,
+        req,
+      });
+      return res.status(202).json({ request, message: 'Admin account restore request filed. A second super-admin must approve it before the account is restored.' });
+    }
+
     await reinstateAfterPendingAdminDeletion(userId);
 
     try {
@@ -3380,6 +3434,9 @@ exports.restoreUser = async (req, res) => {
     });
   } catch (err) {
     logger.error('restoreUser error', { err });
+    if (err.code === 'admin_account_request_duplicate') {
+      return res.status(409).json({ error: err.message, code: err.code });
+    }
     const pgCode = err.code;
     let userMessage = 'Failed to restore user account.';
     let detail = null;
@@ -3493,10 +3550,16 @@ exports.getInternalStaffAccounts = async (req, res) => {
   }
 };
 
-// POST /admin/super/admin-accounts  - create a new admin account
-exports.createAdminAccount = async (req, res) => {
+// POST /admin/super/admin-accounts  - request creation of an admin account
+// (email-audit batch A2, D-1001): creating an admin or super-admin account
+// is a two-person action. This route files the request (the maker presents
+// fresh step-up; requireFreshAuth('admin_account_request') on the route
+// enforces it); the account is created only when a second, distinct
+// super-admin approves the request. While only one active super-admin
+// exists, the lone super-admin may approve their own request, audit-marked
+// self-approved.
+exports.requestAdminAccountCreate = async (req, res) => {
   try {
-    const bcrypt = require('bcrypt');
     const { email, first_name, last_name, role = 'admin', temporary_password } = req.body;
     if (!email || !first_name || !last_name || !temporary_password) {
       return res.status(400).json({ error: 'email, first_name, last_name, and temporary_password are required.' });
@@ -3512,28 +3575,129 @@ exports.createAdminAccount = async (req, res) => {
     }
     const existing = await db.query('SELECT id FROM users WHERE email = $1', [email.toLowerCase()]);
     if (existing.rows.length) return res.status(409).json({ error: 'Email already in use.' });
-
-    const passwordHash = await bcrypt.hash(temporary_password, 12);
-    const { rows } = await db.query(`
-      INSERT INTO users (email, password_hash, first_name, last_name, role, is_active, email_verified)
-      VALUES ($1, $2, $3, $4, $5, true, true)
-      RETURNING id, email, first_name, last_name, role, is_active, created_at
-    `, [email.toLowerCase(), passwordHash, first_name.trim(), last_name.trim(), role]);
-
-    await logAdminAction({
-      adminId: req.user.id,
-      action: 'admin_account_created',
-      targetType: 'user',
-      targetId: rows[0].id,
-      description: `Created ${role} account for ${email}`,
-      after: { email, role },
+    // The temporary password is stored as a bcrypt hash in the request
+    // payload, never plaintext; the maker communicates the plaintext to
+    // the new admin out of band.
+    const passwordHash = await adminAccountRequestService.hashTemporaryPassword(temporary_password);
+    const request = await adminAccountRequestService.createRequest({
+      actionType: 'create_admin_account',
+      payload: {
+        email: email.toLowerCase(),
+        first_name: first_name.trim(),
+        last_name: last_name.trim(),
+        role,
+        password_hash: passwordHash,
+      },
+      requestedBy: req.user.id,
       req,
     });
-
-    res.status(201).json({ admin: rows[0], message: 'Admin account created. They must change their password on first login.' });
+    res.status(202).json({ request, message: 'Admin account request filed. A second super-admin must approve it before the account is created.' });
   } catch (err) {
-    logger.error('createAdminAccount error', { err });
-    res.status(500).json({ error: 'Failed to create admin account.' });
+    if (err.code === 'admin_account_request_duplicate') {
+      return res.status(409).json({ error: err.message, code: err.code });
+    }
+    logger.error('requestAdminAccountCreate error', { err });
+    res.status(500).json({ error: 'Failed to file admin account request.' });
+  }
+};
+
+// POST /admin/super/admin-accounts/:id/enable  - request re-enabling a disabled admin
+// The PUT /status toggle refuses to enable (see toggleAdminAccountStatus):
+// enabling goes through the same two-person queue as creation.
+exports.requestAdminAccountEnable = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { rows } = await db.query("SELECT id, role, is_active, email FROM users WHERE id = $1 AND role IN ('admin','super_admin')", [id]);
+    if (!rows.length) return res.status(404).json({ error: 'Admin account not found.' });
+    if (rows[0].is_active) return res.status(409).json({ error: 'Admin account is already enabled.' });
+    const request = await adminAccountRequestService.createRequest({
+      actionType: 'enable_admin_account',
+      payload: { user_id: id },
+      requestedBy: req.user.id,
+      req,
+    });
+    res.status(202).json({ request, message: 'Admin account enable request filed. A second super-admin must approve it before the account is enabled.' });
+  } catch (err) {
+    if (err.code === 'admin_account_request_duplicate') {
+      return res.status(409).json({ error: err.message, code: err.code });
+    }
+    logger.error('requestAdminAccountEnable error', { err });
+    res.status(500).json({ error: 'Failed to file admin account enable request.' });
+  }
+};
+
+// GET /admin/super/admin-accounts/requests  - pending + recently decided requests
+exports.listAdminAccountRequests = async (req, res) => {
+  try {
+    const { requests, active_super_admin_count } = await adminAccountRequestService.listRequests({
+      limit: req.query.limit,
+    });
+    res.json({ requests, active_super_admin_count });
+  } catch (err) {
+    logger.error('listAdminAccountRequests error', { err });
+    res.status(500).json({ error: 'Failed to fetch admin account requests.' });
+  }
+};
+
+// POST /admin/super/admin-accounts/requests/:id/approve  - second super-admin approval
+// requireFreshAuth('admin_account_approve') on the route enforces the
+// approver's fresh step-up; the service executes the action in the same
+// transaction that marks the request approved.
+exports.approveAdminAccountRequest = async (req, res) => {
+  try {
+    const request = await adminAccountRequestService.approveRequest({
+      requestId: req.params.id,
+      approverId: req.user.id,
+      freshAuth: req.freshAuth,
+      req,
+    });
+    res.json({ request, message: 'Admin account request approved and executed.' });
+  } catch (err) {
+    if (err.code) {
+      const status = err.status || (err.code === 'admin_account_request_not_found' ? 404 : 400);
+      return res.status(status).json({ error: err.message, code: err.code });
+    }
+    logger.error('approveAdminAccountRequest error', { err });
+    res.status(500).json({ error: 'Failed to approve admin account request.' });
+  }
+};
+
+// POST /admin/super/admin-accounts/requests/:id/reject
+exports.rejectAdminAccountRequest = async (req, res) => {
+  try {
+    const request = await adminAccountRequestService.rejectRequest({
+      requestId: req.params.id,
+      approverId: req.user.id,
+      reason: req.body?.reason,
+      req,
+    });
+    res.json({ request, message: 'Admin account request rejected.' });
+  } catch (err) {
+    if (err.code) {
+      const status = err.status || (err.code === 'admin_account_request_not_found' ? 404 : 400);
+      return res.status(status).json({ error: err.message, code: err.code });
+    }
+    logger.error('rejectAdminAccountRequest error', { err });
+    res.status(500).json({ error: 'Failed to reject admin account request.' });
+  }
+};
+
+// POST /admin/super/admin-accounts/requests/:id/cancel  - the maker withdraws it
+exports.cancelAdminAccountRequest = async (req, res) => {
+  try {
+    const request = await adminAccountRequestService.cancelRequest({
+      requestId: req.params.id,
+      requesterId: req.user.id,
+      req,
+    });
+    res.json({ request, message: 'Admin account request cancelled.' });
+  } catch (err) {
+    if (err.code) {
+      const status = err.status || (err.code === 'admin_account_request_not_found' ? 404 : 400);
+      return res.status(status).json({ error: err.message, code: err.code });
+    }
+    logger.error('cancelAdminAccountRequest error', { err });
+    res.status(500).json({ error: 'Failed to cancel admin account request.' });
   }
 };
 
@@ -3549,6 +3713,17 @@ exports.toggleAdminAccountStatus = async (req, res) => {
     // Only super_admin can disable another super_admin
     if (rows[0].role === 'super_admin' && req.user.role !== 'super_admin') {
       return res.status(403).json({ error: 'Cannot change status of a super_admin account.' });
+    }
+    // Email-audit batch A2 (D-1001): enabling an admin account is a
+    // two-person action. This toggle only disables; enabling goes through
+    // POST /super/admin-accounts/:id/enable, which files an approval
+    // request. (Disabling is NOT two-person: the safeguard extension for
+    // disable/demote was proposed, not decided.)
+    if (!rows[0].is_active) {
+      return res.status(409).json({
+        error: 'Enabling an admin account needs a second super-admin approval. File an enable request instead.',
+        code: 'admin_account_enable_requires_approval',
+      });
     }
     const newStatus = !rows[0].is_active;
     try {
