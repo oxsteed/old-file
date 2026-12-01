@@ -8,8 +8,6 @@ const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { logAdminAction } = require('../services/auditService');
 const {
-  checkInvestigationAccess,
-  logInvestigationRead,
   logOneTruthRead,
   requestInvestigationAccess,
   InvestigationAccessError,
@@ -1958,72 +1956,6 @@ exports.getStats = async (req, res) => {
     res.json(response);
   } catch (err) {
     sendOneTruthError(res, err, 'Failed to load stats');
-  } finally {
-    client.release();
-  }
-};
-
-exports.getUserDetail = async (req, res) => {
-  const { userId } = req.params;
-  const client = await pool.connect();
-  try {
-    // P1 item 11: super-admins pass by role; delegated analysts need an
-    // active investigation grant covering this exact user id (mirrors the
-    // E13 investigation profile endpoint). Fail closed otherwise.
-    let grant = null;
-    if (!req.isSuper) {
-      const check = await checkInvestigationAccess(req.user.id, userId);
-      if (!check.granted) {
-        return res.status(403).json({
-          error: 'Investigation access required: request a purpose-limited grant approved by an authorized approver.',
-          code: 'investigation_access_required',
-        });
-      }
-      grant = check.grant;
-    }
-
-    const userSelect = await buildUserSelect(client);
-
-    const { rows: userRows } = await client.query(
-      `SELECT ${userSelect} FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL`,
-      [userId]
-    );
-    if (!userRows.length) return res.status(404).json({ error: 'User not found' });
-
-    const user = userRows[0];
-
-    const { rows: businesses } = await client.query(
-      `SELECT b.*,
-              (SELECT COUNT(*) FROM jobs j WHERE j.business_id = b.id) AS job_count
-       FROM businesses b
-       WHERE b.user_id = $1
-       ORDER BY b.created_at ASC`,
-      [userId]
-    );
-
-    let loginHistory = [];
-    const { rows: hasHistory } = await client.query(tableExistsQuery('user_login_history'), ['user_login_history']);
-    if (hasHistory[0]?.exists) {
-      const { rows } = await client.query(
-        `SELECT * FROM user_login_history WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10`,
-        [userId]
-      );
-      loginHistory = rows;
-    }
-
-    // P1 item 11: every elevated detail read is audit-logged with purpose +
-    // approver (+ expiry + scoped ids inside the grant payload).
-    await logInvestigationRead({
-      readerAdminId: req.user.id,
-      targetUserId: userId,
-      grant,
-      endpoint: 'one_truth_user_detail',
-      req,
-    });
-
-    res.json({ user, businesses, loginHistory });
-  } catch (err) {
-    sendOneTruthError(res, err, 'Failed to load user detail');
   } finally {
     client.release();
   }

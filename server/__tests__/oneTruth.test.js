@@ -355,47 +355,7 @@ describe('oneTruth analyst scoping + audit (item 11)', () => {
     expect(String(auditCall[1][5])).toContain('one_truth_list_users');
   });
 
-  test('detail without a covering grant -> 403, no user data', async () => {
-    mockQuery.mockImplementation(async (sql) => {
-      if (sql.includes('FROM investigation_access_grants')) return { rows: [], rowCount: 0 };
-      return baseDispatcher(sql);
-    });
-    const req = analystReq({ params: { userId: 'user-9' } });
-    const res = mockRes();
-    await oneTruthController.getUserDetail(req, res);
 
-    expect(res.status).toHaveBeenCalledWith(403);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'investigation_access_required' })
-    );
-    expect(
-      mockQuery.mock.calls.some(([sql]) => String(sql).includes('FROM users u WHERE u.id'))
-    ).toBe(false);
-  });
-
-  test('detail with a covering grant -> 200 and audit-logged with purpose', async () => {
-    const grant = grantRow({ scope_user_ids: ['user-1'] });
-    mockQuery.mockImplementation(async (sql) => {
-      if (sql.includes('FROM investigation_access_grants')) return { rows: [grant], rowCount: 1 };
-      if (sql.includes('FROM users u WHERE u.id')) {
-        return { rows: [{ id: 'user-1', email: 'a@example.com' }], rowCount: 1 };
-      }
-      if (sql.includes('FROM businesses b')) return { rows: [], rowCount: 0 };
-      return baseDispatcher(sql);
-    });
-    const req = analystReq({ params: { userId: 'user-1' } });
-    const res = mockRes();
-    await oneTruthController.getUserDetail(req, res);
-
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ user: expect.objectContaining({ id: 'user-1' }) })
-    );
-    const auditCall = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('INSERT INTO admin_audit_log')
-    );
-    expect(auditCall).toBeDefined();
-    expect(String(auditCall[1][5])).toContain('one_truth_user_detail');
-  });
 });
 
 describe('oneTruth pair reviews (item 12.4)', () => {

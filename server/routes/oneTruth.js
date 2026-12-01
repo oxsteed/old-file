@@ -15,10 +15,6 @@ router.get('/filters',         ...readAccess, ctrl.getFilters);
 router.get('/stats',           ...readAccess, ctrl.getStats);
 router.get('/users',           ...readAccess, ctrl.listUsers);
 router.get('/suspects',        ...readAccess, ctrl.listSuspects);
-// Detail exposes full PII: super-admin passes; analysts need a grant that
-// covers the target user id (checked inside the controller, mirroring the
-// E13 investigation profile endpoint).
-router.get('/user/:userId',    ...readAccess, ctrl.getUserDetail);
 // Any admin may request a fraud_analyst grant; the named approver (super-admin
 // or manage_users holder, never the requester) activates it.
 router.post('/access-request', requireAdmin, ctrl.requestOneTruthAccess);
