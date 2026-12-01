@@ -6832,6 +6832,8 @@
       "nav": "Solicitudes de acceso",
       "provisioning": {
         "empty": "No hay solicitudes de aprovisionamiento.",
+        "kind": "Tipo",
+        "outOfScope": "Las solicitudes de aprovisionamiento fuera de su ámbito de revisión están ocultas.",
         "subtitle": "Solicitudes de personal, dispositivo, cuenta de servicio y socio desde el registro. Una decisión registra quién decidió; no otorga nada por sí misma.",
         "title": "Solicitudes de aprovisionamiento de registro"
       },
@@ -6839,6 +6841,16 @@
       "subtitle": "Revisa solicitudes de acceso como ayudante, negocio y más.",
       "status": "Estado",
       "capability": "Tipo de acceso",
+      "program": "Programa",
+      "triage": {
+        "total": "Total: {{count}}",
+        "priority": {
+          "urgent": "Urgente",
+          "high": "Prioridad alta",
+          "standard": "Estándar",
+          "waiting": "Esperando al solicitante"
+        }
+      },
       "all": "Todos",
       "empty": "Ninguna solicitud coincide con estos filtros.",
       "loadMore": "Cargar más",

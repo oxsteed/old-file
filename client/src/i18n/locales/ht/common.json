@@ -6832,6 +6832,8 @@
       "nav": "Aplikasyon pou aksè",
       "provisioning": {
         "empty": "Pa gen demann pwovizyon.",
+        "kind": "Kalite",
+        "outOfScope": "Demann pwovizyonman ki deyò domèn revizyon ou an kache.",
         "subtitle": "Demann anplwaye, aparèy, kont sèvis, ak patnè ki soti nan enskripsyon. Yon desizyon anrejistre ki moun ki deside; li pa bay anyen poukont li.",
         "title": "Demann pwovizyon enskripsyon"
       },
@@ -6839,6 +6841,16 @@
       "subtitle": "Revize aplikasyon pou aksè èd, biznis ak lòt aksè.",
       "status": "Estati",
       "capability": "Kalite aksè",
+      "program": "Pwogram",
+      "triage": {
+        "total": "Total: {{count}}",
+        "priority": {
+          "urgent": "Ijan",
+          "high": "Priyorite wo",
+          "standard": "Standad",
+          "waiting": "Ap tann aplikan an"
+        }
+      },
       "all": "Tout",
       "empty": "Pa gen aplikasyon ki koresponn ak filtè sa yo.",
       "loadMore": "Chaje plis",

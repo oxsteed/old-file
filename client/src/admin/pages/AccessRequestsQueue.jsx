@@ -11,9 +11,40 @@ import { adminListProvisioningRequests, adminDecideProvisioningRequest } from '.
 
 const NS = 'common';
 const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
+// D-1030: provisioning program filter. Kinds are the provisioning half's
+// program dimension, localized via progressiveAccess.provisioning.kinds.*.
+const PROV_KINDS = ['staff_reviewer', 'staff_support', 'staff_operations', 'device', 'service_account', 'partner_application'];
 const REASONS = ['review_complete', 'service_area_required', 'service_categories_required', 'identity_verification_required',
   'business_details_required', 'ownership_not_verified', 'duplicate_request', 'not_eligible_in_market', 'policy_not_met', 'other_contact_support'];
 const errorCode = (err) => err?.response?.data?.code || null;
+
+// D-1033: waiting time rendered in the reviewer's locale from the
+// read-time ageSeconds the server returns. Largest whole unit wins.
+function formatWait(ageSeconds, locale) {
+  if (ageSeconds == null) return '';
+  const rtf = new Intl.RelativeTimeFormat(locale || 'en', { numeric: 'auto' });
+  if (ageSeconds >= 86400) return rtf.format(-Math.floor(ageSeconds / 86400), 'day');
+  if (ageSeconds >= 3600) return rtf.format(-Math.floor(ageSeconds / 3600), 'hour');
+  return rtf.format(-Math.max(1, Math.floor(ageSeconds / 60)), 'minute');
+}
+
+// D-1032: derived priority marker. Levels are server-computed; this only
+// maps them to a visible badge.
+const PRIORITY_BADGE = {
+  urgent: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
+  high: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
+  standard: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
+  waiting: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
+};
+
+function PriorityBadge({ t, priority }) {
+  if (!priority) return null;
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${PRIORITY_BADGE[priority.level] || PRIORITY_BADGE.standard}`}>
+      {t(`progressiveAccess.admin.triage.priority.${priority.level}`, { ns: NS })}
+    </span>
+  );
+}
 
 function formatAnswer(value) {
   if (Array.isArray(value)) return value.join(', ');
@@ -21,7 +52,7 @@ function formatAnswer(value) {
   return value === undefined || value === null ? '' : String(value);
 }
 
-function DecisionPanel({ t, data, onDecided }) {
+function DecisionPanel({ t, locale, data, onDecided }) {
   const req = data.request;
   const [reasonCode, setReasonCode] = useState('review_complete');
   const [note, setNote] = useState('');
@@ -88,6 +119,12 @@ function DecisionPanel({ t, data, onDecided }) {
         </h2>
         <p className="text-sm text-gray-600 dark:text-gray-300">
           {t(`progressiveAccess.status.${req.status}`, { ns: NS, defaultValue: req.status })}
+        </p>
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+          <PriorityBadge t={t} priority={req.priority} />
+          {req.ageSeconds != null && (
+            <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(req.ageSeconds, locale)}</span>
+          )}
         </p>
       </header>
 
@@ -215,31 +252,50 @@ function DecisionPanel({ t, data, onDecided }) {
 }
 
 export default function AccessRequestsQueue() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [status, setStatus] = useState('submitted');
-  const [capability, setCapability] = useState('');
+  // D-1030: the queue filter is named Program; a case's program is its
+  // capability (see persona-roadmap-decisions.md D-1030).
+  const [program, setProgram] = useState('');
   const [items, setItems] = useState([]);
   const [caps, setCaps] = useState([]);
   const [cursor, setCursor] = useState(null);
+  const [total, setTotal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
   const [provRequests, setProvRequests] = useState([]);
   const [provStatus, setProvStatus] = useState('pending');
+  const [provKind, setProvKind] = useState('');
+  const [provCursor, setProvCursor] = useState(null);
+  const [provTotal, setProvTotal] = useState(null);
+  const [provOutOfScope, setProvOutOfScope] = useState(false);
   const [provFailed, setProvFailed] = useState(false);
   const [provBusy, setProvBusy] = useState(null);
   const [provNotes, setProvNotes] = useState({});
 
-  const loadProvisioning = useCallback(async () => {
+  const loadProvisioning = useCallback(async (after = null) => {
     setProvFailed(false);
+    setProvOutOfScope(false);
     try {
-      const d = await adminListProvisioningRequests({ status: provStatus, limit: 50 });
-      setProvRequests(d.requests || []);
-    } catch {
-      setProvFailed(true);
+      const d = await adminListProvisioningRequests({ status: provStatus, kind: provKind || undefined, after: after || undefined, limit: 25 });
+      setProvRequests((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
+      setProvCursor(d.nextCursor || null);
+      setProvTotal(typeof d.total === 'number' ? d.total : null);
+    } catch (err) {
+      // D-1029: a reviewer with no provisioning scope gets 403. That is a
+      // scope answer, not a load failure: show an empty list plus a note.
+      if (err?.response?.status === 403) {
+        setProvRequests([]);
+        setProvCursor(null);
+        setProvTotal(0);
+        setProvOutOfScope(true);
+      } else {
+        setProvFailed(true);
+      }
     }
-  }, [provStatus]);
+  }, [provStatus, provKind]);
 
   useEffect(() => { loadProvisioning(); }, [loadProvisioning]);
 
@@ -261,16 +317,17 @@ export default function AccessRequestsQueue() {
     setLoading(true);
     setFailed(false);
     try {
-      const d = await accessAPI.reviewQueue({ status, capability: capability || undefined, after: after || undefined, limit: 25 });
+      const d = await accessAPI.reviewQueue({ status, program: program || undefined, after: after || undefined, limit: 25 });
       setItems((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
       setCursor(d.nextCursor || null);
+      setTotal(typeof d.total === 'number' ? d.total : null);
       setCaps(d.capabilities || []);
     } catch {
       setFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [status, capability]);
+  }, [status, program]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -296,13 +353,16 @@ export default function AccessRequestsQueue() {
           </select>
         </label>
         <label className="text-sm text-gray-700 dark:text-gray-200">
-          {t('progressiveAccess.admin.capability', { ns: NS })}
-          <select className={`${selectCls} block`} value={capability} onChange={(e) => { setCapability(e.target.value); setSelected(null); }}>
+          {t('progressiveAccess.admin.program', { ns: NS })}
+          <select className={`${selectCls} block`} value={program} onChange={(e) => { setProgram(e.target.value); setSelected(null); }} data-track="ui.admin.access_requests.program_filter">
             <option value="">{t('progressiveAccess.admin.all', { ns: NS })}</option>
             {capOptions.map((c) => <option key={c} value={c}>{t(`progressiveAccess.capabilities.${c}`, { ns: NS, defaultValue: c })}</option>)}
           </select>
         </label>
       </div>
+      {total != null && !failed && (
+        <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: total })}</p>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-2">
@@ -325,6 +385,12 @@ export default function AccessRequestsQueue() {
                     data-track="ui.admin.access_requests.open"
                   >
                     <span className="block font-medium text-gray-900 dark:text-white">{r.applicant?.displayName || r.applicant?.id}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-2">
+                      <PriorityBadge t={t} priority={r.priority} />
+                      {r.ageSeconds != null && (
+                        <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(r.ageSeconds, i18n.language)}</span>
+                      )}
+                    </span>
                     <span className="block text-xs text-gray-600 dark:text-gray-300">
                       {t(`progressiveAccess.capabilities.${r.capability}`, { ns: NS, defaultValue: r.capability })}
                       {r.submittedAt ? ` · ${new Date(r.submittedAt).toLocaleDateString()}` : ''}
@@ -346,7 +412,7 @@ export default function AccessRequestsQueue() {
           ) : !detail ? (
             <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
-            <DecisionPanel key={`${detail.request.id}:${detail.request.version}`} t={t} data={detail} onDecided={() => { load(); openDetail(detail.request.id); }} />
+            <DecisionPanel key={`${detail.request.id}:${detail.request.version}`} t={t} locale={i18n.language} data={detail} onDecided={() => { load(); openDetail(detail.request.id); }} />
           )}
         </div>
       </div>
@@ -358,12 +424,27 @@ export default function AccessRequestsQueue() {
       <section aria-labelledby="ar-provisioning-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
         <h2 id="ar-provisioning-title" className="text-lg font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.title', { ns: NS })}</h2>
         <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.subtitle', { ns: NS })}</p>
-        <label className="mb-3 block text-sm text-gray-700 dark:text-gray-200">
-          {t('progressiveAccess.admin.status', { ns: NS })}
-          <select className={`${selectCls} block`} value={provStatus} onChange={(e) => setProvStatus(e.target.value)}>
-            {['pending', 'approved', 'declined'].map((s) => <option key={s} value={s}>{t(`progressiveAccess.status.${s}`, { ns: NS })}</option>)}
-          </select>
-        </label>
+        <div className="mb-3 flex flex-wrap gap-4">
+          <label className="text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.status', { ns: NS })}
+            <select className={`${selectCls} block`} value={provStatus} onChange={(e) => setProvStatus(e.target.value)}>
+              {['pending', 'approved', 'declined'].map((s) => <option key={s} value={s}>{t(`progressiveAccess.status.${s}`, { ns: NS })}</option>)}
+            </select>
+          </label>
+          <label className="text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.provisioning.kind', { ns: NS })}
+            <select className={`${selectCls} block`} value={provKind} onChange={(e) => setProvKind(e.target.value)} data-track="ui.admin.access_requests.provisioning_kind">
+              <option value="">{t('progressiveAccess.admin.all', { ns: NS })}</option>
+              {PROV_KINDS.map((k) => <option key={k} value={k}>{t(`progressiveAccess.provisioning.kinds.${k}`, { ns: NS, defaultValue: k })}</option>)}
+            </select>
+          </label>
+        </div>
+        {provOutOfScope && (
+          <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.outOfScope', { ns: NS })}</p>
+        )}
+        {provTotal != null && !provFailed && !provOutOfScope && (
+          <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: provTotal })}</p>
+        )}
         {provFailed ? (
           <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
         ) : provRequests.length === 0 ? (
@@ -373,6 +454,12 @@ export default function AccessRequestsQueue() {
             {provRequests.map((req) => (
               <li key={req.id} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                 <p className="text-sm font-medium text-gray-900 dark:text-white">{t(`progressiveAccess.provisioning.kinds.${req.kind}`, { ns: NS })}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-2">
+                  <PriorityBadge t={t} priority={req.priority} />
+                  {req.ageSeconds != null && (
+                    <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(req.ageSeconds, i18n.language)}</span>
+                  )}
+                </p>
                 <p className="text-xs text-gray-600 dark:text-gray-300">
                   {req.applicantName || req.applicantEmail || req.userId}
                   {req.applicantEmail && req.applicantName ? ` · ${req.applicantEmail}` : ''}
@@ -420,6 +507,11 @@ export default function AccessRequestsQueue() {
               </li>
             ))}
           </ul>
+        )}
+        {provCursor && (
+          <button type="button" onClick={() => loadProvisioning(provCursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" data-track="ui.admin.access_requests.provisioning_more">
+            {t('progressiveAccess.admin.loadMore', { ns: NS })}
+          </button>
         )}
       </section>
     </div>
