@@ -610,7 +610,12 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     // applicant); re-read through REVIEW_SELECT so the response view
     // matches what GET returns.
     const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
-    return { status: 200, body: { request: toReviewerView(viewRows[0] || updated[0]), grantId: grantId ? String(grantId) : null, audienceChange } };
+    const view = toReviewerView(viewRows[0] || updated[0]);
+    // D-1045 (Group 17 slice 4, 867): the decide response carries the
+    // open round, so the panel can render the response block without a
+    // second read. Null when no round is open.
+    const round = await rounds.openRound(client, row.id);
+    return { status: 200, body: { request: view, grantId: grantId ? String(grantId) : null, audienceChange, informationRound: round ? rounds.responseView(row.capability, round) : null } };
   });
 }
 
@@ -769,7 +774,12 @@ async function remind(user, id, { expectedVersion } = {}, { idemKey = null } = {
       dedupeKey: `info-reminder:${round.id}:${reminded.reminderCount}`,
     });
     const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
-    return { status: 200, body: { request: toReviewerView(viewRows[0] || row), reminderCount: reminded.reminderCount, nextReminderAt: rounds.nextReminderAt(reminded).toISOString() } };
+    const view = toReviewerView(viewRows[0] || row);
+    // D-1045 (Group 17 slice 4, 867): the remind response carries the
+    // round with its new count, so the panel can render it without a
+    // second read.
+    const refreshed = await rounds.openRound(client, row.id);
+    return { status: 200, body: { request: view, reminderCount: reminded.reminderCount, nextReminderAt: rounds.nextReminderAt(reminded).toISOString(), informationRound: refreshed ? rounds.responseView(row.capability, refreshed) : null } };
   });
 }
 

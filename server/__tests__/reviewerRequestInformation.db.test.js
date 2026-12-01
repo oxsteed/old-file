@@ -143,6 +143,22 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
     return rows;
   }
 
+  // Walk every page of a queue list: the shared test database can hold
+  // more rows than one page, and the seeded rows are the newest (the
+  // queue reads oldest first).
+  async function listAll(userId, url) {
+    const out = [];
+    let after = null;
+    for (let page = 0; page < 25; page += 1) {
+      const res = await as(userId).get(`${url}${after ? `&after=${after}` : ''}`);
+      expect(res.status).toBe(200);
+      out.push(...(res.body.requests || []));
+      after = res.body.nextCursor || null;
+      if (!after) break;
+    }
+    return out;
+  }
+
   const helperAnswers = { serviceCategories: ['plumbing'], serviceArea: { country: 'US' } };
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
@@ -189,8 +205,11 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
   });
 
   test('866/868: asking for information opens a round with the template, the due date at end of day UTC, and the answers as they stood; out-of-scope templates and bad dates are 400s (D-1044, D-1046)', async () => {
+    // One open application per (applicant, capability, subject): every
+    // seeded case gets its own applicant, or the seed insert 409s on the
+    // one-open index.
     const seeded = await seedAccessRequest({
-      applicantId: applicantA, capability: 'helper.offer_services', answers: helperAnswers,
+      capability: 'helper.offer_services', answers: helperAnswers,
     });
     const claim = await decideAccess(reviewer, seeded.id, {
       decision: 'claim', expectedVersion: (await accessDetail(superAdmin, seeded.id)).request.version,
@@ -200,13 +219,13 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
     const asked = await askInformation(reviewer, seeded.id, { templateKey: 'payout_setup', dueDate: tomorrow });
     expect(asked.status).toBe(200);
     expect(asked.body.request.status).toBe('needs_information');
-    expect(asked.body.request.informationRound).toMatchObject({
+    expect(asked.body.informationRound).toMatchObject({
       templateKey: 'payout_setup', status: 'open',
       question: 'Please add the missing detail.',
       askedBy: reviewer, reminderCount: 0,
     });
-    expect(asked.body.request.informationRound.askedByName).toBeTruthy();
-    expect(new Date(asked.body.request.informationRound.dueAt).toISOString())
+    expect(asked.body.informationRound.askedByName).toBeTruthy();
+    expect(new Date(asked.body.informationRound.dueAt).toISOString())
       .toBe(`${tomorrow}T23:59:59.999Z`);
     expect(asked.body.request.infoDueAt).toBe(`${tomorrow}T23:59:59.999Z`);
     expect(asked.body.request.infoOverdue).toBe(false);
@@ -235,12 +254,13 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
     // No template key means a custom question: the round records none.
     const custom = await askInformation(reviewer, wrongScope.id, { dueDate: tomorrow });
     expect(custom.status).toBe(200);
-    expect(custom.body.request.informationRound.templateKey).toBeNull();
+    expect(custom.body.informationRound.templateKey).toBeNull();
   });
 
   test('867/870: resubmission answers the open round on the same case, returns it to the reviewer who asked, and notifies that reviewer once (D-1045, D-1048)', async () => {
+    const applicant = await newUser('resubmit-applicant');
     const seeded = await seedAccessRequest({
-      applicantId: applicantA, capability: 'helper.offer_services', answers: helperAnswers,
+      applicantId: applicant, capability: 'helper.offer_services', answers: helperAnswers,
     });
     const claim = await decideAccess(reviewer, seeded.id, {
       decision: 'claim', expectedVersion: (await accessDetail(superAdmin, seeded.id)).request.version,
@@ -249,13 +269,13 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
     const asked = await askInformation(reviewer, seeded.id, { templateKey: 'missing_document', dueDate: tomorrow });
     expect(asked.status).toBe(200);
 
-    const mine = await as(applicantA).get(`/api/me/access-requests/${seeded.id}`);
+    const mine = await as(applicant).get(`/api/me/access-requests/${seeded.id}`);
     expect(mine.status).toBe(200);
     expect(mine.body.request.informationDueAt).toBe(`${tomorrow}T23:59:59.999Z`);
     const changed = { ...helperAnswers, serviceCategories: ['plumbing', 'electrical'] };
     const key = crypto.randomUUID();
     const resub = await request(app).post(`/api/me/access-requests/${seeded.id}/resubmit`)
-      .set('x-test-user', applicantA).set('Idempotency-Key', key)
+      .set('x-test-user', applicant).set('Idempotency-Key', key)
       .send({ expectedVersion: mine.body.request.version, answers: changed });
     expect(resub.status).toBe(200);
     expect(resub.body.request.status).toBe('submitted');
@@ -277,21 +297,22 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
     expect(notes[0].type).toBe('review_case_response');
     expect(notes[0].title).toBeTruthy();
     const replay = await request(app).post(`/api/me/access-requests/${seeded.id}/resubmit`)
-      .set('x-test-user', applicantA).set('Idempotency-Key', key)
+      .set('x-test-user', applicant).set('Idempotency-Key', key)
       .send({ expectedVersion: mine.body.request.version, answers: changed });
     expect(replay.status).toBe(200);
     expect(await responseNotificationsFor(reviewer, seeded.id)).toHaveLength(1);
 
     // Withdrawing still releases the case back to the unassigned pool.
+    const applicant2 = await newUser('withdraw-applicant');
     const seeded2 = await seedAccessRequest({
-      applicantId: applicantA, capability: 'helper.offer_services', answers: helperAnswers,
+      applicantId: applicant2, capability: 'helper.offer_services', answers: helperAnswers,
     });
     await decideAccess(reviewer, seeded2.id, {
       decision: 'claim', expectedVersion: (await accessDetail(superAdmin, seeded2.id)).request.version,
     });
     await askInformation(reviewer, seeded2.id, { dueDate: tomorrow });
-    const mine2 = await as(applicantA).get(`/api/me/access-requests/${seeded2.id}`);
-    const withdrawn = await as(applicantA).post(`/api/me/access-requests/${seeded2.id}/withdraw`, { expectedVersion: mine2.body.request.version });
+    const mine2 = await as(applicant2).get(`/api/me/access-requests/${seeded2.id}`);
+    const withdrawn = await as(applicant2).post(`/api/me/access-requests/${seeded2.id}/withdraw`, { expectedVersion: mine2.body.request.version });
     expect(withdrawn.status).toBe(200);
     const afterWithdraw = await accessDetail(superAdmin, seeded2.id);
     expect(afterWithdraw.request.assignedReviewerId).toBeNull();
@@ -299,7 +320,7 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
 
   test('869: a reminder is refused inside 24 hours, succeeds after the window, and is recorded in the history; another reviewer cannot nudge someone else\u2019s case (D-1047)', async () => {
     const seeded = await seedAccessRequest({
-      applicantId: applicantA, capability: 'helper.offer_services', answers: helperAnswers,
+      capability: 'helper.offer_services', answers: helperAnswers,
     });
     await decideAccess(reviewer, seeded.id, {
       decision: 'claim', expectedVersion: (await accessDetail(superAdmin, seeded.id)).request.version,
@@ -325,7 +346,7 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
     expect(reminded.status).toBe(200);
     expect(reminded.body.reminderCount).toBe(1);
     expect(new Date(reminded.body.nextReminderAt).getTime()).toBeGreaterThan(Date.now());
-    expect(reminded.body.request.informationRound.reminderCount).toBe(1);
+    expect(reminded.body.informationRound.reminderCount).toBe(1);
     // The reminder is written to the immutable decision history.
     const detail = await accessDetail(reviewer, seeded.id);
     const timeline = detail.timeline || [];
@@ -338,7 +359,7 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
 
   test('868: the queue row carries the due date and the overdue flag is derived live (D-1046)', async () => {
     const seeded = await seedAccessRequest({
-      applicantId: applicantA, capability: 'helper.offer_services', answers: helperAnswers,
+      capability: 'helper.offer_services', answers: helperAnswers,
     });
     await decideAccess(reviewer, seeded.id, {
       decision: 'claim', expectedVersion: (await accessDetail(superAdmin, seeded.id)).request.version,
@@ -346,9 +367,8 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
     const asked = await askInformation(reviewer, seeded.id, { dueDate: tomorrow });
     expect(asked.status).toBe(200);
 
-    const list = await as(reviewer).get('/api/admin/access-requests?status=needs_information&limit=100');
-    expect(list.status).toBe(200);
-    const row = (list.body.requests || []).find((r) => r.id === seeded.id);
+    const rows = await listAll(reviewer, '/api/admin/access-requests?status=needs_information&limit=100');
+    const row = rows.find((r) => r.id === seeded.id);
     expect(row).toBeTruthy();
     expect(row.infoDueAt).toBe(`${tomorrow}T23:59:59.999Z`);
     expect(row.infoOverdue).toBe(false);
@@ -358,8 +378,8 @@ ddescribe('reviewer request information (real database, mounted routes)', () => 
       "UPDATE access_information_requests SET due_at = NOW() - INTERVAL '1 day' WHERE request_id = $1",
       [seeded.id],
     );
-    const list2 = await as(reviewer).get('/api/admin/access-requests?status=needs_information&limit=100');
-    const row2 = (list2.body.requests || []).find((r) => r.id === seeded.id);
+    const rows2 = await listAll(reviewer, '/api/admin/access-requests?status=needs_information&limit=100');
+    const row2 = rows2.find((r) => r.id === seeded.id);
     expect(row2.infoOverdue).toBe(true);
     const detail = await accessDetail(reviewer, seeded.id);
     expect(detail.informationRound.overdue).toBe(true);

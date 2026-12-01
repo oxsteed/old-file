@@ -149,13 +149,13 @@ function changedFields(capability, before, after) {
     if (JSON.stringify(b ?? null) === JSON.stringify(a ?? null)) continue;
     const field = form.find((f) => f.name === name);
     out.push({
-      name, type: field ? field.type : null, required: field ? !!field.required : false,
+      field: name, type: field ? field.type : null, required: field ? !!field.required : false,
       before: b === undefined ? null : b, after: a === undefined ? null : a,
     });
   }
   // Form order first, then anything outside the form.
   const order = new Map(form.map((f, i) => [f.name, i]));
-  out.sort((x, y) => (order.get(x.name) ?? 999) - (order.get(y.name) ?? 999));
+  out.sort((x, y) => (order.get(x.field) ?? 999) - (order.get(y.field) ?? 999));
   return out;
 }
 
