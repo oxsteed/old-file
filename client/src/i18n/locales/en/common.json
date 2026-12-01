@@ -6834,6 +6834,8 @@
         "empty": "No provisioning requests.",
         "kind": "Kind",
         "outOfScope": "Provisioning requests outside your review scope are hidden.",
+        "detail": "Details",
+        "timeline": "Timeline",
         "subtitle": "Staff, device, service-account, and partner requests from signup. A decision records who decided; it grants nothing by itself.",
         "title": "Signup provisioning requests"
       },
@@ -6883,6 +6885,41 @@
       "no": "No",
       "answers": "Answers",
       "history": "History",
+      "fieldReview": {
+        "missing": "Required field missing",
+        "invalid": "Invalid: {{issue}}",
+        "notInPolicy": "Not in the current policy",
+        "allValid": "All answers are valid under the current policy.",
+        "hasIssues": "Some answers need attention before approval."
+      },
+      "policyVersion": {
+        "title": "Policy version",
+        "submitted": "Submitted under",
+        "current": "Current version",
+        "changed": "The policy changed since this application was submitted.",
+        "blocked": "Approval is blocked until the applicant resubmits under the current policy."
+      },
+      "timeline": {
+        "title": "Timeline",
+        "relatedRequest": "Related application:"
+      },
+      "attachments": {
+        "title": "Supporting files",
+        "empty": "No files attached.",
+        "download": "Download",
+        "sizeKb": "{{kb}} KB"
+      },
+      "duplicates": {
+        "title": "Duplicate requests",
+        "empty": "No duplicate requests.",
+        "linkedTo": "Linked to:",
+        "link": "Link",
+        "unlink": "Unlink",
+        "open": "Open",
+        "linked": "Linked to the duplicate request.",
+        "unlinked": "Link removed.",
+        "sameApplicant": "Same applicant"
+      },
       "currentAccess": "Current access",
       "policyChanged": "The policy changed after this was submitted. Approval checks the current policy.",
       "reasonCode": "Reason shown to the applicant",
@@ -6909,7 +6946,9 @@
         "notPermitted": "You do not have permission to decide this application.",
         "notOwner": "Only the case owner or a super admin can do that.",
         "alreadyClaimed": "This case is already claimed by another reviewer.",
-        "caseUnassigned": "This case has no owner yet. Claim it first."
+        "caseUnassigned": "This case has no owner yet. Claim it first.",
+        "duplicateCycle": "Those two requests already link to each other.",
+        "notDuplicate": "That request is not a duplicate of this case."
       }
     },
     "accessRequired": "This needs approved access first.",
@@ -6934,7 +6973,33 @@
       "claim": "Review started",
       "request_information": "Reviewer asked for information",
       "approve": "Approved",
-      "decline": "Declined"
+      "decline": "Declined",
+      "create": "Application created",
+      "create_and_submit": "Application created and submitted",
+      "transfer": "Case transferred",
+      "escalate": "Case escalated",
+      "attach": "File attached",
+      "detach": "File removed",
+      "link_duplicate": "Linked to a duplicate request",
+      "unlink_duplicate": "Duplicate link removed",
+      "created": "Request created",
+      "assigned": "Reviewer assigned",
+      "escalated": "Escalated",
+      "approved": "Approved",
+      "declined": "Declined"
+    },
+    "attachments": {
+      "title": "Supporting files",
+      "help": "Attach up to 5 files, 10 MB each. PDF, images, plain text, CSV, or office documents.",
+      "choose": "Choose a file",
+      "upload": "Upload",
+      "remove": "Remove",
+      "empty": "No files attached yet.",
+      "uploaded": "File attached.",
+      "removed": "File removed.",
+      "tooMany": "This application already has the maximum number of files.",
+      "typeNotAllowed": "That file type cannot be attached.",
+      "notEditable": "This application can no longer take files."
     },
     "useNow": {
       "helper.offer_services": "Find work on Jobs",

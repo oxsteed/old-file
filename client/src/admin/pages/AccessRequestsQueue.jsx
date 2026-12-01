@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { accessAPI } from '../../api/access';
-import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers } from '../../api/signupProvisioning';
+import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate } from '../../api/signupProvisioning';
 
 const NS = 'common';
 const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
@@ -52,12 +52,19 @@ function formatAnswer(value) {
   return value === undefined || value === null ? '' : String(value);
 }
 
-function DecisionPanel({ t, locale, data, onDecided }) {
+function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
   const req = data.request;
   const [reasonCode, setReasonCode] = useState('review_complete');
   const [note, setNote] = useState('');
   const [infoRequest, setInfoRequest] = useState('');
   const [audienceConfirmed, setAudienceConfirmed] = useState(false);
+  // D-1043 (Group 17 slice 3, 865): duplicate link/unlink state. The
+  // server re-checks the version on every call; a conflict reloads the
+  // detail so the reviewer links against the current case.
+  const [linkBusy, setLinkBusy] = useState(false);
+  // D-1040 (Group 17 slice 3, 862): which attachment download is in
+  // flight, so the button shows its own busy state.
+  const [downloadBusy, setDownloadBusy] = useState(null);
   // 740 (D-783): retained scope — datasets/entities from the prior
   // audience the reviewer explicitly keeps. Both start empty: nothing
   // is retained by default, retention is a deliberate check.
@@ -143,8 +150,65 @@ function DecisionPanel({ t, locale, data, onDecided }) {
   // an in_review case someone else owns never offers it.
   const actions = (req.reviewerActions || []).filter((a) => a !== 'claim' || data.canClaim !== false);
   const needsInvestorConfirmation = req.capability === 'investor.reporting' && actions.includes('approve');
-  const policyStale = data.currentPolicyVersion && req.policyVersion !== data.currentPolicyVersion;
+  // D-1041 (Group 17 slice 3, 863): approval is blocked while the
+  // submitted policy version differs from the current one. The server
+  // 409s policy_changed; the button is disabled so the block is visible
+  // before the reviewer tries.
+  const approvalBlocked = data.policyVersion?.approvalBlocked === true;
   const cls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
+
+  // D-1043 (Group 17 slice 3, 865): link this case to one of its
+  // duplicates, or remove the link. Both write to the immutable
+  // decision history; a version conflict reloads the detail.
+  const linkDuplicate = async (duplicateOfId) => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    try {
+      await accessAPI.reviewLinkDuplicate(req.id, { duplicateOfId, expectedVersion: req.version });
+      toast.success(t('progressiveAccess.admin.duplicates.linked', { ns: NS }));
+      onDecided();
+    } catch (err) {
+      const code = errorCode(err);
+      const key = code === 'duplicate_cycle' ? 'admin.errors.duplicateCycle'
+        : code === 'validation_failed' ? 'admin.errors.notDuplicate'
+          : code === 'request_version_conflict' ? 'errors.versionConflict'
+            : 'errors.generic';
+      toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
+      if (code === 'request_version_conflict') onDecided();
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+  const unlinkDuplicate = async () => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    try {
+      await accessAPI.reviewUnlinkDuplicate(req.id, { expectedVersion: req.version });
+      toast.success(t('progressiveAccess.admin.duplicates.unlinked', { ns: NS }));
+      onDecided();
+    } catch (err) {
+      const code = errorCode(err);
+      toast.error(t(code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
+      if (code === 'request_version_conflict') onDecided();
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  // D-1040 (Group 17 slice 3, 862): download a supporting file through
+  // its signed URL. The storage key never reaches this page.
+  const downloadAttachment = async (attachment) => {
+    if (downloadBusy) return;
+    setDownloadBusy(attachment.id);
+    try {
+      const d = await accessAPI.reviewAttachmentDownload(req.id, attachment.id);
+      if (d?.downloadUrl) window.open(d.downloadUrl, '_blank', 'noopener');
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setDownloadBusy(null);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -190,26 +254,179 @@ function DecisionPanel({ t, locale, data, onDecided }) {
       <section aria-labelledby="ar-answers">
         <h3 id="ar-answers" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.answers', { ns: NS })}</h3>
         <dl className="mt-1 space-y-1 text-sm">
-          {(data.policy?.form?.fields || []).map((f) => (
-            <div key={f.name} className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t(`progressiveAccess.fields.${f.name}`, { ns: NS, defaultValue: f.name })}</dt>
-              <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">{formatAnswer(req.answers?.[f.name])}</dd>
+          {(data.fieldReview?.fields || data.policy?.form?.fields || []).map((f) => {
+            const reviewed = data.fieldReview?.fields?.find((rf) => rf.name === f.name);
+            const value = reviewed ? reviewed.value : req.answers?.[f.name];
+            return (
+              <div key={f.name} className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                <dt className="text-gray-500">{t(`progressiveAccess.fields.${f.name}`, { ns: NS, defaultValue: f.name })}</dt>
+                <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">
+                  {formatAnswer(value)}
+                  {reviewed && !reviewed.valid && (
+                    <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-300">
+                      {reviewed.issue === 'required'
+                        ? t('progressiveAccess.admin.fieldReview.missing', { ns: NS })
+                        : t('progressiveAccess.admin.fieldReview.invalid', { ns: NS, issue: reviewed.issue })}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+          {(data.fieldReview?.unknownFields || []).map((f) => (
+            <div key={`unknown-${f.name}`} className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{f.name}</dt>
+              <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">
+                {formatAnswer(f.value)}
+                <span className="ml-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {t('progressiveAccess.admin.fieldReview.notInPolicy', { ns: NS })}
+                </span>
+              </dd>
             </div>
           ))}
         </dl>
-        {policyStale && <p className="mt-2 text-xs text-amber-700" role="note">{t('progressiveAccess.admin.policyChanged', { ns: NS })}</p>}
+        {data.fieldReview && (
+          <p className={`mt-2 text-xs ${data.fieldReview.answersValid ? 'text-gray-600 dark:text-gray-300' : 'font-semibold text-red-700 dark:text-red-300'}`} role="note">
+            {data.fieldReview.answersValid
+              ? t('progressiveAccess.admin.fieldReview.allValid', { ns: NS })
+              : t('progressiveAccess.admin.fieldReview.hasIssues', { ns: NS })}
+          </p>
+        )}
       </section>
 
-      <section aria-labelledby="ar-history">
-        <h3 id="ar-history" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.history', { ns: NS })}</h3>
+      {data.policyVersion && (
+        <section aria-labelledby="ar-policy-version">
+          <h3 id="ar-policy-version" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.policyVersion.title', { ns: NS })}</h3>
+          <dl className="mt-1 space-y-1 text-sm">
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.policyVersion.submitted', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{data.policyVersion.submittedVersion || '—'}</dd>
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.policyVersion.current', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{data.policyVersion.currentVersion || '—'}</dd>
+            </div>
+          </dl>
+          {data.policyVersion.changed && (
+            <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300" role="note">
+              {t('progressiveAccess.admin.policyVersion.changed', { ns: NS })}
+              {' '}
+              {t('progressiveAccess.admin.policyVersion.blocked', { ns: NS })}
+            </p>
+          )}
+        </section>
+      )}
+
+      <section aria-labelledby="ar-timeline">
+        <h3 id="ar-timeline" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.timeline.title', { ns: NS })}</h3>
         <ol className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
-          {(data.history || []).map((h) => (
-            <li key={h.id}>
-              {new Date(h.created_at).toLocaleString()} · {h.action} · {t(`progressiveAccess.status.${h.to_status}`, { ns: NS, defaultValue: h.to_status })}
-              {h.internal_note ? <span dir="auto"> · {h.internal_note}</span> : null}
-            </li>
-          ))}
+          {(data.timeline || data.history || []).map((e, index) => {
+            const kind = e.kind || e.action;
+            const at = e.at || e.created_at;
+            const status = e.toStatus || e.to_status;
+            return (
+              <li key={e.id || `${kind}-${at}-${index}`}>
+                {at ? `${new Date(at).toLocaleString()} · ` : ''}
+                {kind === 'related_request' ? (
+                  <span>
+                    {t('progressiveAccess.admin.timeline.relatedRequest', { ns: NS })}
+                    {' '}
+                    {t(`progressiveAccess.capabilities.${e.capability}`, { ns: NS, defaultValue: e.capability })}
+                    {' · '}
+                    {t(`progressiveAccess.status.${e.status}`, { ns: NS, defaultValue: e.status })}
+                  </span>
+                ) : (
+                  <span>
+                    {t(`progressiveAccess.historyAction.${kind}`, { ns: NS, defaultValue: kind })}
+                    {e.actorName ? ` · ${e.actorName}` : ''}
+                    {status ? ` · ${t(`progressiveAccess.status.${status}`, { ns: NS, defaultValue: status })}` : ''}
+                    {e.note ? <span dir="auto"> · {e.note}</span> : null}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ol>
+      </section>
+
+      <section aria-labelledby="ar-attachments">
+        <h3 id="ar-attachments" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.attachments.title', { ns: NS })}</h3>
+        {(data.attachments || []).length === 0 ? (
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.attachments.empty', { ns: NS })}</p>
+        ) : (
+          <ul className="mt-1 space-y-2 text-sm">
+            {(data.attachments || []).map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-words text-gray-900 dark:text-gray-100" dir="auto">
+                  {a.fileName}
+                  <span className="ml-2 text-xs text-gray-600 dark:text-gray-300">
+                    {t('progressiveAccess.admin.attachments.sizeKb', { ns: NS, kb: Math.max(1, Math.round((a.sizeBytes || 0) / 1024)) })}
+                    {a.createdAt ? ` · ${new Date(a.createdAt).toLocaleDateString()}` : ''}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  disabled={downloadBusy === a.id}
+                  onClick={() => downloadAttachment(a)}
+                  className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                  data-track="ui.admin.access_requests.attachment_download"
+                >
+                  {t('progressiveAccess.admin.attachments.download', { ns: NS })}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="ar-duplicates">
+        <h3 id="ar-duplicates" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.duplicates.title', { ns: NS })}</h3>
+        {data.duplicateOf && (
+          <p className="mt-1 text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.duplicates.linkedTo', { ns: NS })}
+            {' '}
+            <button type="button" onClick={() => onOpen?.(data.duplicateOf.id)} className="font-medium text-primary hover:underline" data-track="ui.admin.access_requests.duplicate_open">
+              {data.duplicateOf.applicantName || data.duplicateOf.id}
+            </button>
+            {' · '}
+            {t(`progressiveAccess.status.${data.duplicateOf.status}`, { ns: NS, defaultValue: data.duplicateOf.status })}
+            {' '}
+            <button type="button" disabled={linkBusy} onClick={unlinkDuplicate} className="ml-2 rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.duplicate_unlink">
+              {t('progressiveAccess.admin.duplicates.unlink', { ns: NS })}
+            </button>
+          </p>
+        )}
+        {(data.duplicates || []).length === 0 ? (
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.duplicates.empty', { ns: NS })}</p>
+        ) : (
+          <ul className="mt-1 space-y-2 text-sm">
+            {(data.duplicates || []).map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 text-gray-900 dark:text-gray-100">
+                  {d.applicantName || d.id}
+                  {' · '}
+                  {t(`progressiveAccess.status.${d.status}`, { ns: NS, defaultValue: d.status })}
+                  {d.sameApplicant ? ` · ${t('progressiveAccess.admin.duplicates.sameApplicant', { ns: NS })}` : ''}
+                  {d.submittedAt ? ` · ${new Date(d.submittedAt).toLocaleDateString()}` : ''}
+                </span>
+                <span className="flex gap-2">
+                  <button type="button" onClick={() => onOpen?.(d.id)} className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.duplicate_open">
+                    {t('progressiveAccess.admin.duplicates.open', { ns: NS })}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={linkBusy || (data.duplicateOf && String(data.duplicateOf.id) === String(d.id))}
+                    onClick={() => linkDuplicate(d.id)}
+                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    data-track="ui.admin.access_requests.duplicate_link"
+                  >
+                    {t('progressiveAccess.admin.duplicates.link', { ns: NS })}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {actions.length > 0 && (
@@ -284,7 +501,7 @@ function DecisionPanel({ t, locale, data, onDecided }) {
               <button
                 key={a}
                 type="button"
-                disabled={busy || (a === 'request_information' && !infoRequest.trim()) || (a === 'escalate' && !note.trim()) || (a === 'approve' && needsInvestorConfirmation && !audienceConfirmed)}
+                disabled={busy || (a === 'request_information' && !infoRequest.trim()) || (a === 'escalate' && !note.trim()) || (a === 'approve' && needsInvestorConfirmation && !audienceConfirmed) || (a === 'approve' && approvalBlocked)}
                 onClick={() => decide(a)}
                 className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${a === 'approve' ? 'bg-emerald-600 text-white' : a === 'decline' ? 'bg-red-600 text-white' : 'border border-gray-300 text-gray-900 dark:border-gray-600 dark:text-gray-100'}`}
                 data-track={`ui.admin.access_requests.${a}`}
@@ -336,7 +553,55 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   const [transferNote, setTransferNote] = useState('');
   const [escReason, setEscReason] = useState('');
   const [busy, setBusy] = useState(null);
+  // D-1042/D-1043 (Group 17 slice 3, 864/865): the expandable detail —
+  // timeline and duplicates — loads on demand, not with the queue.
+  const [showDetail, setShowDetail] = useState(false);
+  const [provDetail, setProvDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailFailed, setDetailFailed] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
   const inputCls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
+
+  const loadDetail = async () => {
+    setDetailLoading(true);
+    setDetailFailed(false);
+    try { setProvDetail(await adminGetProvisioningRequest(req.id)); }
+    catch { setDetailFailed(true); }
+    finally { setDetailLoading(false); }
+  };
+  const toggleDetail = () => {
+    const next = !showDetail;
+    setShowDetail(next);
+    if (next && !provDetail) loadDetail();
+  };
+  const linkProvDuplicate = async (duplicateOfId) => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    try {
+      await adminLinkProvisioningDuplicate(req.id, duplicateOfId);
+      toast.success(t('progressiveAccess.admin.duplicates.linked', { ns: NS }));
+      await loadDetail();
+      onChanged();
+    } catch (err) {
+      const code = errorCode(err);
+      const key = code === 'duplicate_cycle' ? 'admin.errors.duplicateCycle'
+        : code === 'validation_failed' ? 'admin.errors.notDuplicate'
+          : 'errors.generic';
+      toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
+    } finally { setLinkBusy(false); }
+  };
+  const unlinkProvDuplicate = async () => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    try {
+      await adminUnlinkProvisioningDuplicate(req.id);
+      toast.success(t('progressiveAccess.admin.duplicates.unlinked', { ns: NS }));
+      await loadDetail();
+      onChanged();
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally { setLinkBusy(false); }
+  };
 
   const mapError = (err) => {
     const code = errorCode(err);
@@ -507,6 +772,80 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
           {req.decisionNote ? ` · ${req.decisionNote}` : ''}
         </p>
       )}
+      <div className="mt-3">
+        <button
+          type="button"
+          onClick={toggleDetail}
+          aria-expanded={showDetail}
+          className="text-sm font-semibold text-gray-900 dark:text-gray-100"
+          data-track="ui.admin.access_requests.provisioning_detail"
+        >
+          {t('progressiveAccess.admin.provisioning.detail', { ns: NS })}
+        </button>
+        {showDetail && (
+          <div className="mt-2 space-y-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+            {detailLoading ? (
+              <p className="text-xs text-gray-600 dark:text-gray-300" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+            ) : detailFailed || !provDetail ? (
+              <p className="text-xs text-gray-600 dark:text-gray-300" role="alert">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            ) : (
+              <>
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.timeline', { ns: NS })}</p>
+                  <ol className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                    {(provDetail.timeline || []).map((e, index) => (
+                      <li key={`${e.kind}-${e.at}-${index}`}>
+                        {e.at ? `${new Date(e.at).toLocaleString()} · ` : ''}
+                        {t(`progressiveAccess.historyAction.${e.kind}`, { ns: NS, defaultValue: e.kind })}
+                        {e.actorName ? ` · ${e.actorName}` : ''}
+                        {e.note ? <span dir="auto"> · {e.note}</span> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.duplicates.title', { ns: NS })}</p>
+                  {provDetail.duplicateOf && (
+                    <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">
+                      {t('progressiveAccess.admin.duplicates.linkedTo', { ns: NS })}
+                      {' '}
+                      {provDetail.duplicateOf.status}
+                      {' '}
+                      <button type="button" disabled={linkBusy} onClick={unlinkProvDuplicate} className="ml-2 rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_duplicate_unlink">
+                        {t('progressiveAccess.admin.duplicates.unlink', { ns: NS })}
+                      </button>
+                    </p>
+                  )}
+                  {(provDetail.duplicates || []).length === 0 ? (
+                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.duplicates.empty', { ns: NS })}</p>
+                  ) : (
+                    <ul className="mt-1 space-y-2 text-xs">
+                      {(provDetail.duplicates || []).map((d) => (
+                        <li key={d.id} className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-gray-900 dark:text-gray-100">
+                            {t(`progressiveAccess.status.${d.status}`, { ns: NS, defaultValue: d.status })}
+                            {d.createdAt ? ` · ${new Date(d.createdAt).toLocaleDateString()}` : ''}
+                            {d.decisionNote ? <span dir="auto"> · {d.decisionNote}</span> : null}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={linkBusy || (provDetail.duplicateOf && String(provDetail.duplicateOf.id) === String(d.id))}
+                            onClick={() => linkProvDuplicate(d.id)}
+                            className="rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                            data-track="ui.admin.access_requests.provisioning_duplicate_link"
+                          >
+                            {t('progressiveAccess.admin.duplicates.link', { ns: NS })}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </li>
   );
 }
@@ -692,7 +1031,7 @@ export default function AccessRequestsQueue() {
           ) : !detail ? (
             <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
-            <DecisionPanel key={`${detail.request.id}:${detail.request.version}`} t={t} locale={i18n.language} data={detail} onDecided={() => { load(); openDetail(detail.request.id); }} />
+            <DecisionPanel key={`${detail.request.id}:${detail.request.version}`} t={t} locale={i18n.language} data={detail} onDecided={() => { load(); openDetail(detail.request.id); }} onOpen={openDetail} />
           )}
         </div>
       </div>

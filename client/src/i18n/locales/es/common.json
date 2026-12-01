@@ -6834,6 +6834,8 @@
         "empty": "No hay solicitudes de aprovisionamiento.",
         "kind": "Tipo",
         "outOfScope": "Las solicitudes de aprovisionamiento fuera de su ámbito de revisión están ocultas.",
+        "detail": "Detalles",
+        "timeline": "Cronología",
         "subtitle": "Solicitudes de personal, dispositivo, cuenta de servicio y socio desde el registro. Una decisión registra quién decidió; no otorga nada por sí misma.",
         "title": "Solicitudes de aprovisionamiento de registro"
       },
@@ -6883,6 +6885,41 @@
       "no": "No",
       "answers": "Respuestas",
       "history": "Historial",
+      "fieldReview": {
+        "missing": "Campo obligatorio faltante",
+        "invalid": "No válido: {{issue}}",
+        "notInPolicy": "No está en la política actual",
+        "allValid": "Todas las respuestas son válidas según la política actual.",
+        "hasIssues": "Algunas respuestas necesitan atención antes de la aprobación."
+      },
+      "policyVersion": {
+        "title": "Versión de la política",
+        "submitted": "Enviada con",
+        "current": "Versión actual",
+        "changed": "La política cambió desde que se envió esta solicitud.",
+        "blocked": "La aprobación está bloqueada hasta que el solicitante vuelva a enviar con la política actual."
+      },
+      "timeline": {
+        "title": "Cronología",
+        "relatedRequest": "Solicitud relacionada:"
+      },
+      "attachments": {
+        "title": "Archivos adjuntos",
+        "empty": "No hay archivos adjuntos.",
+        "download": "Descargar",
+        "sizeKb": "{{kb}} KB"
+      },
+      "duplicates": {
+        "title": "Solicitudes duplicadas",
+        "empty": "No hay solicitudes duplicadas.",
+        "linkedTo": "Vinculada a:",
+        "link": "Vincular",
+        "unlink": "Desvincular",
+        "open": "Abrir",
+        "linked": "Vinculada a la solicitud duplicada.",
+        "unlinked": "Vínculo eliminado.",
+        "sameApplicant": "Mismo solicitante"
+      },
       "currentAccess": "Acceso actual",
       "policyChanged": "La política cambió después del envío. La aprobación verifica la política actual.",
       "reasonCode": "Motivo que verá el solicitante",
@@ -6909,7 +6946,9 @@
         "notPermitted": "No tienes permiso para decidir esta solicitud.",
         "notOwner": "Solo el responsable del caso o un superadministrador puede hacer eso.",
         "alreadyClaimed": "Este caso ya lo reclamó otro revisor.",
-        "caseUnassigned": "Este caso aún no tiene responsable. Reclámalo primero."
+        "caseUnassigned": "Este caso aún no tiene responsable. Reclámalo primero.",
+        "duplicateCycle": "Esas dos solicitudes ya están vinculadas entre sí.",
+        "notDuplicate": "Esa solicitud no es un duplicado de este caso."
       }
     },
     "accessRequired": "Primero necesitas un acceso aprobado.",
@@ -6934,7 +6973,33 @@
       "claim": "Revisión iniciada",
       "request_information": "El revisor pidió información",
       "approve": "Aprobada",
-      "decline": "Rechazada"
+      "decline": "Rechazada",
+      "create": "Solicitud creada",
+      "create_and_submit": "Solicitud creada y enviada",
+      "transfer": "Caso transferido",
+      "escalate": "Caso escalado",
+      "attach": "Archivo adjunto",
+      "detach": "Archivo eliminado",
+      "link_duplicate": "Vinculada a una solicitud duplicada",
+      "unlink_duplicate": "Vínculo duplicado eliminado",
+      "created": "Solicitud creada",
+      "assigned": "Revisor asignado",
+      "escalated": "Escalado",
+      "approved": "Aprobada",
+      "declined": "Rechazada"
+    },
+    "attachments": {
+      "title": "Archivos adjuntos",
+      "help": "Adjunta hasta 5 archivos, de 10 MB cada uno. PDF, imágenes, texto sin formato, CSV o documentos de Office.",
+      "choose": "Elegir un archivo",
+      "upload": "Subir",
+      "remove": "Eliminar",
+      "empty": "Aún no hay archivos adjuntos.",
+      "uploaded": "Archivo adjunto.",
+      "removed": "Archivo eliminado.",
+      "tooMany": "Esta solicitud ya tiene el número máximo de archivos.",
+      "typeNotAllowed": "Ese tipo de archivo no se puede adjuntar.",
+      "notEditable": "Esta solicitud ya no admite archivos."
     },
     "useNow": {
       "helper.offer_services": "Buscar trabajo en Jobs",

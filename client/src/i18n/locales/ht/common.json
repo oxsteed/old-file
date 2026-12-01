@@ -6834,6 +6834,8 @@
         "empty": "Pa gen demann pwovizyon.",
         "kind": "Kalite",
         "outOfScope": "Demann pwovizyonman ki deyò domèn revizyon ou an kache.",
+        "detail": "Detay",
+        "timeline": "Kwoloji",
         "subtitle": "Demann anplwaye, aparèy, kont sèvis, ak patnè ki soti nan enskripsyon. Yon desizyon anrejistre ki moun ki deside; li pa bay anyen poukont li.",
         "title": "Demann pwovizyon enskripsyon"
       },
@@ -6883,6 +6885,41 @@
       "no": "Non",
       "answers": "Repons",
       "history": "Istorik",
+      "fieldReview": {
+        "missing": "Chan obligatwa ki manke",
+        "invalid": "Pa valab: {{issue}}",
+        "notInPolicy": "Li pa nan règ aktyèl la",
+        "allValid": "Tout repons yo valab dapre règ aktyèl la.",
+        "hasIssues": "Gen kèk repons ki bezwen atansyon anvan apwobasyon an."
+      },
+      "policyVersion": {
+        "title": "Vèsyon règ la",
+        "submitted": "Voye ak",
+        "current": "Vèsyon aktyèl",
+        "changed": "Règ la chanje depi yo te voye aplikasyon sa a.",
+        "blocked": "Apwobasyon an bloke jiskaske aplikan an voye l ankò ak règ aktyèl la."
+      },
+      "timeline": {
+        "title": "Kwoloji",
+        "relatedRequest": "Aplikasyon ki gen rapò:"
+      },
+      "attachments": {
+        "title": "Dokiman yo tache",
+        "empty": "Pa gen dokiman tache.",
+        "download": "Telechaje",
+        "sizeKb": "{{kb}} KB"
+      },
+      "duplicates": {
+        "title": "Aplikasyon doub",
+        "empty": "Pa gen aplikasyon doub.",
+        "linkedTo": "Lye ak:",
+        "link": "Lye",
+        "unlink": "Delye",
+        "open": "Louvri",
+        "linked": "Lye ak aplikasyon doub la.",
+        "unlinked": "Lyen an retire.",
+        "sameApplicant": "Menm aplikan"
+      },
       "currentAccess": "Aksè aktyèl",
       "policyChanged": "Règ la chanje apre yo te voye aplikasyon an. Apwobasyon an tcheke règ aktyèl la.",
       "reasonCode": "Rezon aplikan an ap wè",
@@ -6909,7 +6946,9 @@
         "notPermitted": "Ou pa gen pèmisyon pou deside aplikasyon sa a.",
         "notOwner": "Se sèlman moun ki an chaj ka a oswa yon super administratè ki ka fè sa.",
         "alreadyClaimed": "Yon lòt revizè deja pran ka sa a.",
-        "caseUnassigned": "Ka sa a poko gen moun ki an chaj li. Pran li anvan."
+        "caseUnassigned": "Ka sa a poko gen moun ki an chaj li. Pran li anvan.",
+        "duplicateCycle": "De aplikasyon sa yo deja lye youn ak lòt.",
+        "notDuplicate": "Aplikasyon sa a pa yon doub ka sa a."
       }
     },
     "accessRequired": "Sa a mande yon aksè apwouve anvan.",
@@ -6934,7 +6973,33 @@
       "claim": "Revizyon kòmanse",
       "request_information": "Revizè a mande enfòmasyon",
       "approve": "Apwouve",
-      "decline": "Refze"
+      "decline": "Refze",
+      "create": "Aplikasyon kreye",
+      "create_and_submit": "Aplikasyon kreye epi voye",
+      "transfer": "Ka a transfere",
+      "escalate": "Ka a eskale",
+      "attach": "Dokiman tache",
+      "detach": "Dokiman retire",
+      "link_duplicate": "Lye ak yon aplikasyon doub",
+      "unlink_duplicate": "Lyen doub la retire",
+      "created": "Demann kreye",
+      "assigned": "Revizè asiyen",
+      "escalated": "Eskale",
+      "approved": "Apwouve",
+      "declined": "Refize"
+    },
+    "attachments": {
+      "title": "Dokiman yo tache",
+      "help": "Tache jiska 5 dokiman, 10 MB chak. PDF, imaj, tèks senp, CSV, oswa dokiman biwo.",
+      "choose": "Chwazi yon dokiman",
+      "upload": "Voye",
+      "remove": "Retire",
+      "empty": "Pa gen dokiman tache pou kounye a.",
+      "uploaded": "Dokiman an tache.",
+      "removed": "Dokiman an retire.",
+      "tooMany": "Aplikasyon sa a deja gen kantite maksimòm dokiman.",
+      "typeNotAllowed": "Kalite dokiman sa a pa ka tache.",
+      "notEditable": "Aplikasyon sa a pa ka pran dokiman ankò."
     },
     "useNow": {
       "helper.offer_services": "Chèche travay sou Jobs",

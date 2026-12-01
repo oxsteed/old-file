@@ -6834,6 +6834,8 @@
         "empty": "Aucune demande d’approvisionnement.",
         "kind": "Type",
         "outOfScope": "Les demandes d’approvisionnement hors de votre périmètre de révision sont masquées.",
+        "detail": "Détails",
+        "timeline": "Chronologie",
         "subtitle": "Demandes du personnel, d’appareil, de compte de service et de partenariat issues de l’inscription. Une décision enregistre qui a décidé ; elle n’accorde rien par elle-même.",
         "title": "Demandes d’approvisionnement d’inscription"
       },
@@ -6883,6 +6885,41 @@
       "no": "Non",
       "answers": "Réponses",
       "history": "Historique",
+      "fieldReview": {
+        "missing": "Champ obligatoire manquant",
+        "invalid": "Invalide : {{issue}}",
+        "notInPolicy": "Ne figure pas dans la politique actuelle",
+        "allValid": "Toutes les réponses sont valides selon la politique actuelle.",
+        "hasIssues": "Certaines réponses nécessitent une attention avant l'approbation."
+      },
+      "policyVersion": {
+        "title": "Version de la politique",
+        "submitted": "Envoyée avec",
+        "current": "Version actuelle",
+        "changed": "La politique a changé depuis l'envoi de cette demande.",
+        "blocked": "L'approbation est bloquée jusqu'à ce que le demandeur renvoie sa demande avec la politique actuelle."
+      },
+      "timeline": {
+        "title": "Chronologie",
+        "relatedRequest": "Demande liée :"
+      },
+      "attachments": {
+        "title": "Pièces jointes",
+        "empty": "Aucun fichier joint.",
+        "download": "Télécharger",
+        "sizeKb": "{{kb}} Ko"
+      },
+      "duplicates": {
+        "title": "Demandes en double",
+        "empty": "Aucune demande en double.",
+        "linkedTo": "Liée à :",
+        "link": "Lier",
+        "unlink": "Délier",
+        "open": "Ouvrir",
+        "linked": "Liée à la demande en double.",
+        "unlinked": "Lien supprimé.",
+        "sameApplicant": "Même demandeur"
+      },
       "currentAccess": "Accès actuel",
       "policyChanged": "La politique a changé après l'envoi. L'approbation vérifie la politique actuelle.",
       "reasonCode": "Motif affiché au demandeur",
@@ -6909,7 +6946,9 @@
         "notPermitted": "Vous n'avez pas l'autorisation de statuer sur cette demande.",
         "notOwner": "Seul le responsable du dossier ou un super-administrateur peut faire cela.",
         "alreadyClaimed": "Ce dossier est déjà pris en charge par un autre examinateur.",
-        "caseUnassigned": "Ce dossier n'a pas encore de responsable. Prenez-le d'abord en charge."
+        "caseUnassigned": "Ce dossier n'a pas encore de responsable. Prenez-le d'abord en charge.",
+        "duplicateCycle": "Ces deux demandes sont déjà liées entre elles.",
+        "notDuplicate": "Cette demande n'est pas un double de ce dossier."
       }
     },
     "accessRequired": "Cela nécessite d'abord un accès approuvé.",
@@ -6934,7 +6973,33 @@
       "claim": "Révision commencée",
       "request_information": "Le réviseur a demandé des informations",
       "approve": "Approuvée",
-      "decline": "Refusée"
+      "decline": "Refusée",
+      "create": "Demande créée",
+      "create_and_submit": "Demande créée et envoyée",
+      "transfer": "Dossier transféré",
+      "escalate": "Dossier escaladé",
+      "attach": "Fichier joint",
+      "detach": "Fichier supprimé",
+      "link_duplicate": "Liée à une demande en double",
+      "unlink_duplicate": "Lien de doublon supprimé",
+      "created": "Demande créée",
+      "assigned": "Réviseur assigné",
+      "escalated": "Escaladé",
+      "approved": "Approuvée",
+      "declined": "Refusée"
+    },
+    "attachments": {
+      "title": "Pièces jointes",
+      "help": "Joignez jusqu'à 5 fichiers, 10 Mo chacun. PDF, images, texte brut, CSV ou documents bureautiques.",
+      "choose": "Choisir un fichier",
+      "upload": "Envoyer",
+      "remove": "Supprimer",
+      "empty": "Aucun fichier joint pour le moment.",
+      "uploaded": "Fichier joint.",
+      "removed": "Fichier supprimé.",
+      "tooMany": "Cette demande a déjà le nombre maximum de fichiers.",
+      "typeNotAllowed": "Ce type de fichier ne peut pas être joint.",
+      "notEditable": "Cette demande ne peut plus recevoir de fichiers."
     },
     "useNow": {
       "helper.offer_services": "Trouver du travail sur Jobs",
