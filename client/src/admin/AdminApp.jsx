@@ -259,9 +259,9 @@ export default function AdminApp() {
 
         {/* Full-width template preview (no sidebar) - still requires admin auth */}
         <Route path={adminRoute('templatePreview').path} element={
-          <AdminGuard>
+          <GrantGuard grant={adminRoute('templatePreview').grant}>
             <TemplatePreviewPage />
-          </AdminGuard>
+          </GrantGuard>
         } />
 
         {/* Protected admin routes */}
@@ -294,11 +294,11 @@ export default function AdminApp() {
           <Route path={adminRoute('moderation').relative} element={<GrantGuard grant={adminRoute('moderation').grant}><Moderation /></GrantGuard>} />
           <Route path={adminRoute('disputeList').relative} element={<GrantGuard grant={adminRoute('disputeList').grant}><Disputes /></GrantGuard>} />
           <Route path={adminRoute('disputeDetail').relative} element={<GrantGuard grant={adminRoute('disputeDetail').grant}><DisputeResolve /></GrantGuard>} />
-          <Route path={adminRoute('markets').relative} element={<MarketZipCodes />} />
+          <Route path={adminRoute('markets').relative} element={<GrantGuard grant={adminRoute('markets').grant}><MarketZipCodes /></GrantGuard>} />
           <Route path={adminRoute('directServiceAreas').relative} element={<GrantGuard grant={adminRoute('directServiceAreas').grant}><DirectServiceAreas /></GrantGuard>} />
           <Route path={adminRoute('directCatalog').relative} element={<GrantGuard grant={adminRoute('directCatalog').grant}><DirectCatalog embedded /></GrantGuard>} />
           <Route path={adminRoute('skills').relative} element={<GrantGuard grant={adminRoute('skills').grant}><SkillsManager /></GrantGuard>} />
-          <Route path={adminRoute('licenses').relative} element={<LicensesManager />} />
+          <Route path={adminRoute('licenses').relative} element={<GrantGuard grant={adminRoute('licenses').grant}><LicensesManager /></GrantGuard>} />
           <Route path={adminRoute('contentRemovals').relative} element={<GrantGuard grant={adminRoute('contentRemovals').grant}><ContentRemovals /></GrantGuard>} />
           <Route path={adminRoute('mediaFlags').relative} element={<GrantGuard grant={adminRoute('mediaFlags').grant}><MediaFlags /></GrantGuard>} />
           <Route path={adminRoute('accessRequests').relative} element={<GrantGuard grant={adminRoute('accessRequests').grant}><AccessRequestsQueue /></GrantGuard>} />
@@ -317,7 +317,7 @@ export default function AdminApp() {
           <Route path={adminRoute('foodOrderDetail').relative} element={<GrantGuard grant={adminRoute('foodOrderDetail').grant}><AdminFoodOrderDetail /></GrantGuard>} />
           <Route path={adminRoute('support').relative} element={<GrantGuard grant={adminRoute('support').grant}><SupportTickets /></GrantGuard>} />
           <Route path={adminRoute('supportBooking').relative} element={<GrantGuard grant={adminRoute('supportBooking').grant}><SupportBookingDetail /></GrantGuard>} />
-          <Route path={adminRoute('supportChat').relative} element={<SupportAgentChat />} />
+          <Route path={adminRoute('supportChat').relative} element={<GrantGuard grant={adminRoute('supportChat').grant}><SupportAgentChat /></GrantGuard>} />
           <Route path={adminRoute('quoteRequests').relative} element={<GrantGuard grant={adminRoute('quoteRequests').grant}><QuoteRequestsInbox /></GrantGuard>} />
           <Route path={adminRoute('search').relative} element={<GrantGuard grant={adminRoute('search').grant}><AdminSearch /></GrantGuard>} />
           <Route path={adminRoute('messages').relative} element={
@@ -331,13 +331,13 @@ export default function AdminApp() {
           <Route path={adminRoute('payments').relative} element={
             <GrantGuard grant={adminRoute('payments').grant}><PaymentsList /></GrantGuard>
           } />
-          <Route path={adminRoute('orders').relative} element={<OrderManagement />} />
-          <Route path={adminRoute('templates').relative} element={<TemplateManagement />} />
-          <Route path={adminRoute('consulting').relative} element={<ConsultingDashboard />} />
-          <Route path={adminRoute('consultingPayments').relative} element={<ConsultingPayments />} />
-          <Route path={adminRoute('scheduling').relative} element={<ConsultingScheduler />} />
-          <Route path={adminRoute('consultingAnalytics').relative} element={<ConsultingAnalyticsDashboard />} />
-          <Route path={adminRoute('queryBuilder').relative} element={<AdminQueryBuilderPage />} />
+          <Route path={adminRoute('orders').relative} element={<GrantGuard grant={adminRoute('orders').grant}><OrderManagement /></GrantGuard>} />
+          <Route path={adminRoute('templates').relative} element={<GrantGuard grant={adminRoute('templates').grant}><TemplateManagement /></GrantGuard>} />
+          <Route path={adminRoute('consulting').relative} element={<GrantGuard grant={adminRoute('consulting').grant}><ConsultingDashboard /></GrantGuard>} />
+          <Route path={adminRoute('consultingPayments').relative} element={<GrantGuard grant={adminRoute('consultingPayments').grant}><ConsultingPayments /></GrantGuard>} />
+          <Route path={adminRoute('scheduling').relative} element={<GrantGuard grant={adminRoute('scheduling').grant}><ConsultingScheduler /></GrantGuard>} />
+          <Route path={adminRoute('consultingAnalytics').relative} element={<GrantGuard grant={adminRoute('consultingAnalytics').grant}><ConsultingAnalyticsDashboard /></GrantGuard>} />
+          <Route path={adminRoute('queryBuilder').relative} element={<GrantGuard grant={adminRoute('queryBuilder').grant}><AdminQueryBuilderPage /></GrantGuard>} />
           <Route path={adminRoute('growthOverview').relative} element={<GrantGuard grant={adminRoute('growthOverview').grant}><GrowthInsights section="overview" /></GrantGuard>} />
           <Route path={adminRoute('growthDemand').relative} element={<GrantGuard grant={adminRoute('growthDemand').grant}><GrowthInsights section="demand" /></GrantGuard>} />
           <Route path={adminRoute('growthClusters').relative} element={<GrantGuard grant={adminRoute('growthClusters').grant}><GrowthInsights section="clusters" /></GrantGuard>} />
@@ -349,23 +349,23 @@ export default function AdminApp() {
           <Route path={adminRoute('growthPartnerTools').relative} element={<GrantGuard grant={adminRoute('growthPartnerTools').grant}><GrowthPartnerManager /></GrantGuard>} />
           <Route path={adminRoute('growthTaxonomy').relative} element={<GrantGuard grant={adminRoute('growthTaxonomy').grant}><GrowthInsights section="taxonomy" /></GrantGuard>} />
           <Route path={adminRoute('growthSettings').relative} element={<GrantGuard grant={adminRoute('growthSettings').grant}><GrowthInsights section="settings" /></GrantGuard>} />
-          <Route path={adminRoute('businessLaunch').relative} element={<BusinessLaunchAdmin />} />
-          <Route path={adminRoute('consultingSessions').relative} element={<ConsultingSessionsAdmin />} />
-          <Route path={adminRoute('supportAgentDashboard').relative} element={<SupportAgentDashboard />} />
-          <Route path={adminRoute('supportAgentOnboarding').relative} element={<SupportAgentOnboarding />} />
-          <Route path={adminRoute('supportShifts').relative} element={<SupportShiftsManager />} />
-          <Route path={adminRoute('supportAgents').relative} element={<SupportAgentManagement />} />
-          <Route path={adminRoute('supportKnowledgeBase').relative} element={<SupportKnowledgeBase />} />
-          <Route path={adminRoute('supportTemplates').relative} element={<SupportTemplates />} />
-          <Route path={adminRoute('supportMetrics').relative} element={<SupportMetricsDashboard />} />
-          <Route path={adminRoute('supportSla').relative} element={<SupportSLADashboard />} />
-          <Route path={adminRoute('supportPerformance').relative} element={<SupportPerformanceAnalytics />} />
-          <Route path={adminRoute('supportCsat').relative} element={<SupportCSATAnalytics />} />
-          <Route path={adminRoute('supportQa').relative} element={<SupportQAReviews />} />
-          <Route path={adminRoute('supportEscalations').relative} element={<SupportEscalationManager />} />
-          <Route path={adminRoute('supportTeamHierarchy').relative} element={<SupportTeamHierarchy />} />
-          <Route path={adminRoute('supportSettings').relative} element={<SupportSettingsPage />} />
-          <Route path={adminRoute('supportAudit').relative} element={<SupportAuditLog />} />
+          <Route path={adminRoute('businessLaunch').relative} element={<GrantGuard grant={adminRoute('businessLaunch').grant}><BusinessLaunchAdmin /></GrantGuard>} />
+          <Route path={adminRoute('consultingSessions').relative} element={<GrantGuard grant={adminRoute('consultingSessions').grant}><ConsultingSessionsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('supportAgentDashboard').relative} element={<GrantGuard grant={adminRoute('supportAgentDashboard').grant}><SupportAgentDashboard /></GrantGuard>} />
+          <Route path={adminRoute('supportAgentOnboarding').relative} element={<GrantGuard grant={adminRoute('supportAgentOnboarding').grant}><SupportAgentOnboarding /></GrantGuard>} />
+          <Route path={adminRoute('supportShifts').relative} element={<GrantGuard grant={adminRoute('supportShifts').grant}><SupportShiftsManager /></GrantGuard>} />
+          <Route path={adminRoute('supportAgents').relative} element={<GrantGuard grant={adminRoute('supportAgents').grant}><SupportAgentManagement /></GrantGuard>} />
+          <Route path={adminRoute('supportKnowledgeBase').relative} element={<GrantGuard grant={adminRoute('supportKnowledgeBase').grant}><SupportKnowledgeBase /></GrantGuard>} />
+          <Route path={adminRoute('supportTemplates').relative} element={<GrantGuard grant={adminRoute('supportTemplates').grant}><SupportTemplates /></GrantGuard>} />
+          <Route path={adminRoute('supportMetrics').relative} element={<GrantGuard grant={adminRoute('supportMetrics').grant}><SupportMetricsDashboard /></GrantGuard>} />
+          <Route path={adminRoute('supportSla').relative} element={<GrantGuard grant={adminRoute('supportSla').grant}><SupportSLADashboard /></GrantGuard>} />
+          <Route path={adminRoute('supportPerformance').relative} element={<GrantGuard grant={adminRoute('supportPerformance').grant}><SupportPerformanceAnalytics /></GrantGuard>} />
+          <Route path={adminRoute('supportCsat').relative} element={<GrantGuard grant={adminRoute('supportCsat').grant}><SupportCSATAnalytics /></GrantGuard>} />
+          <Route path={adminRoute('supportQa').relative} element={<GrantGuard grant={adminRoute('supportQa').grant}><SupportQAReviews /></GrantGuard>} />
+          <Route path={adminRoute('supportEscalations').relative} element={<GrantGuard grant={adminRoute('supportEscalations').grant}><SupportEscalationManager /></GrantGuard>} />
+          <Route path={adminRoute('supportTeamHierarchy').relative} element={<GrantGuard grant={adminRoute('supportTeamHierarchy').grant}><SupportTeamHierarchy /></GrantGuard>} />
+          <Route path={adminRoute('supportSettings').relative} element={<GrantGuard grant={adminRoute('supportSettings').grant}><SupportSettingsPage /></GrantGuard>} />
+          <Route path={adminRoute('supportAudit').relative} element={<GrantGuard grant={adminRoute('supportAudit').grant}><SupportAuditLog /></GrantGuard>} />
 
           {/* Learn Mode */}
           <Route path={adminRoute('learnSubmissions').relative} element={<GrantGuard grant={adminRoute('learnSubmissions').grant}><LearnSubmissionsAdmin /></GrantGuard>} />
@@ -380,12 +380,12 @@ export default function AdminApp() {
           <Route path={adminRoute('enforcement').relative} element={<GrantGuard grant={adminRoute('enforcement').grant}><AdminEnforcementDashboard /></GrantGuard>} />
 
           {/* Legal & Compliance */}
-          <Route path={adminRoute('legalAcceptances').relative} element={<AdminLegalAcceptancesPage />} />
-          <Route path={adminRoute('legalAuditLog').relative} element={<AdminLegalAuditLogPage />} />
-          <Route path={adminRoute('legalComplianceMetrics').relative} element={<AdminComplianceMetricsPage />} />
-          <Route path={adminRoute('legalCcpaRequests').relative} element={<AdminCCPARequestsPage />} />
-          <Route path={adminRoute('legalCcpaErasureReview').relative} element={<AdminCcpaErasureReviewPage />} />
-          <Route path={adminRoute('growthErasureParked').relative} element={<AdminGrowthErasureParkedPage />} />
+          <Route path={adminRoute('legalAcceptances').relative} element={<GrantGuard grant={adminRoute('legalAcceptances').grant}><AdminLegalAcceptancesPage /></GrantGuard>} />
+          <Route path={adminRoute('legalAuditLog').relative} element={<GrantGuard grant={adminRoute('legalAuditLog').grant}><AdminLegalAuditLogPage /></GrantGuard>} />
+          <Route path={adminRoute('legalComplianceMetrics').relative} element={<GrantGuard grant={adminRoute('legalComplianceMetrics').grant}><AdminComplianceMetricsPage /></GrantGuard>} />
+          <Route path={adminRoute('legalCcpaRequests').relative} element={<GrantGuard grant={adminRoute('legalCcpaRequests').grant}><AdminCCPARequestsPage /></GrantGuard>} />
+          <Route path={adminRoute('legalCcpaErasureReview').relative} element={<GrantGuard grant={adminRoute('legalCcpaErasureReview').grant}><AdminCcpaErasureReviewPage /></GrantGuard>} />
+          <Route path={adminRoute('growthErasureParked').relative} element={<GrantGuard grant={adminRoute('growthErasureParked').grant}><AdminGrowthErasureParkedPage /></GrantGuard>} />
 
           {/* Super admin and grant-gated routes.
               GrantGuard checks the admin's permission grants (super-admins
@@ -591,32 +591,32 @@ export default function AdminApp() {
 
           {/* Corporate hierarchy (migration 246) - org chart open to all admins,
               assignments + departments restricted by controller-level guards. */}
-          <Route path={adminRoute('orgChart').relative} element={<CorporateOrgChart />} />
-          <Route path={adminRoute('corporateAssignments').relative} element={<CorporateAssignments />} />
+          <Route path={adminRoute('orgChart').relative} element={<GrantGuard grant={adminRoute('orgChart').grant}><CorporateOrgChart /></GrantGuard>} />
+          <Route path={adminRoute('corporateAssignments').relative} element={<GrantGuard grant={adminRoute('corporateAssignments').grant}><CorporateAssignments /></GrantGuard>} />
           <Route path={adminRoute('corporateSetup').relative} element={
             <AdminGuard superOnly={adminRoute('corporateSetup').superOnly}><CorporateDepartments /></AdminGuard>
           } />
 
           {/* OxSteed Logistics branch (migration 247) */}
-          <Route path={adminRoute('logistics').relative} element={<LogisticsAdminDashboard />} />
-          <Route path={adminRoute('logisticsSourcingOps').relative} element={<SourcingOpsAdmin />} />
-          <Route path={adminRoute('logisticsOrganizerApprovals').relative} element={<OrganizerApprovalsAdmin />} />
-          <Route path={adminRoute('logisticsLanes').relative} element={<LanesManagement />} />
-          <Route path={adminRoute('logisticsSuppliers').relative} element={<SuppliersManagement />} />
-          <Route path={adminRoute('logisticsQuotes').relative} element={<QuotesManagement />} />
-          <Route path={adminRoute('logisticsCampaigns').relative} element={<CampaignsAdmin />} />
-          <Route path={adminRoute('logisticsPurchaseOrders').relative} element={<PurchaseOrdersAdmin />} />
-          <Route path={adminRoute('logisticsShipmentOps').relative} element={<ShipmentOpsAdmin />} />
-          <Route path={adminRoute('logisticsShipments').relative} element={<ShipmentsAdmin />} />
-          <Route path={adminRoute('logisticsComplianceReview').relative} element={<ComplianceReviewAdmin />} />
-          <Route path={adminRoute('logisticsCustoms').relative} element={<CustomsAdmin />} />
-          <Route path={adminRoute('logisticsWarehouseOps').relative} element={<WarehouseOpsDashboard />} />
-          <Route path={adminRoute('logisticsWarehouses').relative} element={<WarehousesAdmin />} />
-          <Route path={adminRoute('logisticsAllocations').relative} element={<AllocationsAdmin />} />
-          <Route path={adminRoute('logisticsPricing').relative} element={<PricingAdmin />} />
-          <Route path={adminRoute('logisticsRestrictions').relative} element={<RestrictionsAdmin />} />
-          <Route path={adminRoute('logisticsDisputes').relative} element={<DisputesAdmin />} />
-          <Route path={adminRoute('logisticsRefunds').relative} element={<RefundsAdmin />} />
+          <Route path={adminRoute('logistics').relative} element={<GrantGuard grant={adminRoute('logistics').grant}><LogisticsAdminDashboard /></GrantGuard>} />
+          <Route path={adminRoute('logisticsSourcingOps').relative} element={<GrantGuard grant={adminRoute('logisticsSourcingOps').grant}><SourcingOpsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsOrganizerApprovals').relative} element={<GrantGuard grant={adminRoute('logisticsOrganizerApprovals').grant}><OrganizerApprovalsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsLanes').relative} element={<GrantGuard grant={adminRoute('logisticsLanes').grant}><LanesManagement /></GrantGuard>} />
+          <Route path={adminRoute('logisticsSuppliers').relative} element={<GrantGuard grant={adminRoute('logisticsSuppliers').grant}><SuppliersManagement /></GrantGuard>} />
+          <Route path={adminRoute('logisticsQuotes').relative} element={<GrantGuard grant={adminRoute('logisticsQuotes').grant}><QuotesManagement /></GrantGuard>} />
+          <Route path={adminRoute('logisticsCampaigns').relative} element={<GrantGuard grant={adminRoute('logisticsCampaigns').grant}><CampaignsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsPurchaseOrders').relative} element={<GrantGuard grant={adminRoute('logisticsPurchaseOrders').grant}><PurchaseOrdersAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsShipmentOps').relative} element={<GrantGuard grant={adminRoute('logisticsShipmentOps').grant}><ShipmentOpsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsShipments').relative} element={<GrantGuard grant={adminRoute('logisticsShipments').grant}><ShipmentsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsComplianceReview').relative} element={<GrantGuard grant={adminRoute('logisticsComplianceReview').grant}><ComplianceReviewAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsCustoms').relative} element={<GrantGuard grant={adminRoute('logisticsCustoms').grant}><CustomsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsWarehouseOps').relative} element={<GrantGuard grant={adminRoute('logisticsWarehouseOps').grant}><WarehouseOpsDashboard /></GrantGuard>} />
+          <Route path={adminRoute('logisticsWarehouses').relative} element={<GrantGuard grant={adminRoute('logisticsWarehouses').grant}><WarehousesAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsAllocations').relative} element={<GrantGuard grant={adminRoute('logisticsAllocations').grant}><AllocationsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsPricing').relative} element={<GrantGuard grant={adminRoute('logisticsPricing').grant}><PricingAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsRestrictions').relative} element={<GrantGuard grant={adminRoute('logisticsRestrictions').grant}><RestrictionsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsDisputes').relative} element={<GrantGuard grant={adminRoute('logisticsDisputes').grant}><DisputesAdmin /></GrantGuard>} />
+          <Route path={adminRoute('logisticsRefunds').relative} element={<GrantGuard grant={adminRoute('logisticsRefunds').grant}><RefundsAdmin /></GrantGuard>} />
           <Route path={adminRoute('logisticsControl').relative} element={<AdminGuard superOnly={adminRoute('logisticsControl').superOnly}><SuperAdminLogisticsControl /></AdminGuard>} />
           <Route path={adminRoute('userSettings').relative} element={<AdminGuard><AdminUserSettingsPage /></AdminGuard>} />
         </Route>

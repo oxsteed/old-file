@@ -257,7 +257,10 @@ router.post('/business-ownership-transfers/:transferId/decision', requireAdmin, 
 // active grant (and not super-admin) the read fails closed with 403.
 router.post('/investigations/access',                 requireAdmin, requirePermission('manage_users'), investigationCtrl.requestAccess);
 router.post('/investigations/access/:id/approve',     requireAdmin, requirePermission('manage_users'), investigationCtrl.approveAccess);
-router.post('/investigations/access/:id/revoke',      requireAdmin, investigationCtrl.revokeAccess);
+// B5 (D-1012): the revoke route was the only E13 endpoint without the
+// manage_users middleware grant its siblings carry. The service still
+// enforces approver/requester/super as the second check.
+router.post('/investigations/access/:id/revoke',      requireAdmin, requirePermission('manage_users'), investigationCtrl.revokeAccess);
 router.get('/investigations/access',                  requireAdmin, requirePermission('manage_users'), investigationCtrl.listAccess);
 router.get('/investigations/users/:userId/profile',   requireAdmin, requirePermission('manage_users'), investigationCtrl.readInvestigationProfile);
 router.put('/users/:userId/name',  requireAdmin, requirePermission('manage_users'), superCtrl.updateUserName);
