@@ -416,58 +416,58 @@ export default function AdminApp() {
             <GrantGuard grant={adminRoute('statementOperations').grant}><StatementOperations /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCredit').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCredit').superOnly}><OxsteedCreditOverviewPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCredit').grant}><OxsteedCreditOverviewPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditApprovals').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditApprovals').superOnly}><OxsteedCreditApprovalsPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditApprovals').grant}><OxsteedCreditApprovalsPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditDisputes').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditDisputes').superOnly}><OxsteedCreditDisputesPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditDisputes').grant}><OxsteedCreditDisputesPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditSettlements').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditSettlements').superOnly}><OxsteedCreditSettlementsPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditSettlements').grant}><OxsteedCreditSettlementsPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditCurrencyQuotes').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditCurrencyQuotes').superOnly}><OxsteedCreditCurrencyQuotesPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditCurrencyQuotes').grant}><OxsteedCreditCurrencyQuotesPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditReconciliation').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditReconciliation').superOnly}><OxsteedCreditReconciliationPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditReconciliation').grant}><OxsteedCreditReconciliationPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditCompliance').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditCompliance').superOnly}><OxsteedCreditCompliancePage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditCompliance').grant}><OxsteedCreditCompliancePage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditReserves').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditReserves').superOnly}><OxsteedCreditReservesPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditReserves').grant}><OxsteedCreditReservesPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditPartners').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditPartners').superOnly}><OxsteedCreditPartnersPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditPartners').grant}><OxsteedCreditPartnersPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditHealth').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditHealth').superOnly}><OxsteedCreditHealthPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditHealth').grant}><OxsteedCreditHealthPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditAudit').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditAudit').superOnly}><OxsteedCreditAuditPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditAudit').grant}><OxsteedCreditAuditPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditAuditRequests').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditAuditRequests').superOnly}><OxsteedCreditAuditRequestsPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditAuditRequests').grant}><OxsteedCreditAuditRequestsPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditCustomers').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditCustomers').superOnly}><OxsteedCreditCustomersPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditCustomers').grant}><OxsteedCreditCustomersPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditMoneyOut').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditMoneyOut').superOnly}><OxsteedCreditMoneyOutPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditMoneyOut').grant}><OxsteedCreditMoneyOutPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditCards').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditCards').superOnly}><OxsteedCreditCardsPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditCards').grant}><OxsteedCreditCardsPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditLedger').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditLedger').superOnly}><OxsteedCreditLedgerPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditLedger').grant}><OxsteedCreditLedgerPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditBackfill').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditBackfill').superOnly}><OxsteedCreditBackfillPage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditBackfill').grant}><OxsteedCreditBackfillPage /></GrantGuard>
           } />
           <Route path={adminRoute('oxsteedCreditLicence').relative} element={
-            <AdminGuard superOnly={adminRoute('oxsteedCreditLicence').superOnly}><OxsteedCreditLicencePage /></AdminGuard>
+            <GrantGuard grant={adminRoute('oxsteedCreditLicence').grant}><OxsteedCreditLicencePage /></GrantGuard>
           } />
           <Route path={adminRoute('financials').relative} element={
             <GrantGuard grant={adminRoute('financials').grant}><Financials /></GrantGuard>
