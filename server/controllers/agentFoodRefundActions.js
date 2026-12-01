@@ -197,6 +197,7 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
       if (!skipDualApproval) {
         const gate = await require('../services/dualApprovalService').requestMoneyMovementApproval({
           movementType: 'agent_food_refund', referenceKey: `food_order:${orderId}`,
+          forceQueue: true,
           amountCents: remainderCents, currencyCode, requestedBy: req.user.id,
           idempotencyKey: requestIdempotencyKey || `agent-food-refund:${orderId}`,
           payload: { orderId, reason, makerAdminId: req.user.id, expectedAmountCents: remainderCents, alreadyRefundedCents },

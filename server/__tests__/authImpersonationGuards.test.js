@@ -321,7 +321,9 @@ describe('item 9: POST /admin/users/:userId/impersonate route wiring', () => {
       }];
       const res = await request(app)
         .post('/api/admin/users/user-9/impersonate')
-        .set('Authorization', adminBearer());
+        .set('Authorization', adminBearer())
+        // A7 (D-1006): impersonation start requires a purpose.
+        .send({ purpose: 'Support investigation into reported issue' });
       expect(res.status).toBe(200);
       expect(res.body.exchangeCode).toEqual(expect.any(String));
       expect(res.body.userId).toBe('user-9');

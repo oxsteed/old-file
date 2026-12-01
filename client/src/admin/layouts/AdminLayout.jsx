@@ -4,6 +4,7 @@ import { useAuth }   from '../../hooks/useAuth';
 import { useTheme }  from '../../context/ThemeContext';
 import useAdminSupportAvailability from '../hooks/useAdminSupportAvailability';
 import { useMyScopes } from '../lib/GrantGuard';
+import { useOneTruthNavAccess } from '../hooks/useOneTruthNavAccess';
 import { adminRoute } from '../adminRouteManifest';
 import { OxSteedIcon } from '../../components/OxSteedIcon';
 import AdminOperationalNotices from '../components/AdminOperationalNotices';
@@ -24,131 +25,134 @@ const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
 const routePath = (key) => adminRoute(key).path;
 
 export const REGULAR_NAV = [
-  { tabKey: 'growthOverview', to: routePath('growthOverview'), icon: TrendingUp, labelKey: 'growthInsights.title', grant: adminRoute('growthOverview').grant },
-  { tabKey: 'growthPartnerTools', to: routePath('growthPartnerTools'), icon: Link2, labelKey: 'growthInsights.partners', grant: adminRoute('growthPartnerTools').grant },
-  { tabKey: 'dashboard', to: routePath('dashboard'),        icon: LayoutDashboard, labelKey: 'adminNav.dashboard', grant: adminRoute('dashboard').grant },
-  { tabKey: 'operations', to: routePath('operations'),       icon: Activity,        labelKey: 'adminNav.operationsOverview', grant: adminRoute('operations').grant },
-  { tabKey: 'users', to: routePath('users'),            icon: Users,           labelKey: 'adminNav.users', grant: adminRoute('users').grant },
-  { tabKey: 'customer360Ops', to: routePath('customer360Queues'), icon: ListChecks, labelKey: 'adminNav.customer360Ops', grant: adminRoute('customer360Queues').grant },
-  { tabKey: 'jobs', to: routePath('jobs'),             icon: Briefcase,       labelKey: 'adminNav.jobs', grant: adminRoute('jobs').grant },
-  { tabKey: 'reports', to: routePath('reports'),          icon: Flag,            labelKey: 'adminNav.reports'          },
+  { group: 'overview', tabKey: 'dashboard', to: routePath('dashboard'),        icon: LayoutDashboard, labelKey: 'adminNav.dashboard', grant: adminRoute('dashboard').grant },
+  { group: 'overview', tabKey: 'operations', to: routePath('operations'),       icon: Activity,        labelKey: 'adminNav.operationsOverview', grant: adminRoute('operations').grant },
+  { group: 'people', tabKey: 'users', to: routePath('users'),            icon: Users,           labelKey: 'adminNav.users', grant: adminRoute('users').grant },
+  { group: 'people', tabKey: 'customer360Ops', to: routePath('customer360Queues'), icon: ListChecks, labelKey: 'adminNav.customer360Ops', grant: adminRoute('customer360Queues').grant },
+  { group: 'people', tabKey: 'businesses', to: routePath('businesses'),       icon: Building2,       labelKey: 'adminNav.businesses', grant: adminRoute('businesses').grant       },
+  { group: 'people', tabKey: 'restaurants', to: routePath('restaurants'),     icon: Building2,       labelKey: 'adminNav.restaurants', grant: adminRoute('restaurants').grant     },
+  { group: 'people', tabKey: 'businessAudit', to: routePath('businessAudit'), icon: ScrollText, labelKey: 'adminNav.businessAudit', grant: adminRoute('businessAudit').grant },
+  { group: 'people', tabKey: 'adminUserSettings', to: routePath('userSettings'), icon: Settings, labelKey: 'adminNav.adminUserSettings' },
+  { group: 'work', tabKey: 'jobs', to: routePath('jobs'),             icon: Briefcase,       labelKey: 'adminNav.jobs', grant: adminRoute('jobs').grant },
+  { group: 'work', tabKey: 'skills', to: routePath('skills'),           icon: Wrench,          labelKey: 'adminNav.skills', grant: adminRoute('skills').grant },
+  { group: 'work', tabKey: 'toolRentals', to: routePath('toolRentals'),     icon: Wrench,          labelKey: 'adminNav.toolRentals', grant: adminRoute('toolRentals').grant     },
+  { group: 'work', tabKey: 'plannedNeeds', to: routePath('plannedNeeds'),        icon: ClipboardList,      labelKey: 'adminNav.plannedNeeds', grant: adminRoute('plannedNeeds').grant    },
+  { group: 'work', tabKey: 'consulting', to: routePath('consulting'),           icon: HeartHandshake,     labelKey: 'adminNav.consulting'      , grant: adminRoute('consulting').grant },
+  { group: 'work', tabKey: 'scheduling', to: routePath('scheduling'), icon: Calendar,           labelKey: 'adminNav.scheduling'      , grant: adminRoute('scheduling').grant },
+  { group: 'work', tabKey: 'businessLaunch', to: routePath('businessLaunch'), icon: Briefcase,    labelKey: 'adminNav.businessLaunch' , grant: adminRoute('businessLaunch').grant },
+  { group: 'work', tabKey: 'consultingSessions', to: routePath('consultingSessions'),  icon: Calendar,           labelKey: 'adminNav.consultingSessions', grant: adminRoute('consultingSessions').grant },
+  { group: 'work', tabKey: 'orgChart', to: routePath('orgChart'),  icon: Network,            labelKey: 'adminNav.orgChart'       , grant: adminRoute('orgChart').grant },
+  { group: 'work', tabKey: 'corporateAssignments', to: routePath('corporateAssignments'),icon: Crown,              labelKey: 'adminNav.corporateTitles', grant: adminRoute('corporateAssignments').grant },
+  { group: 'support', tabKey: 'support', to: routePath('support'),          icon: HeadphonesIcon,  labelKey: 'adminNav.supportTickets', grant: adminRoute('support').grant  },
+  { group: 'support', tabKey: 'supportChat', to: routePath('supportChat'),     icon: MessageSquare,   labelKey: 'adminNav.liveSupport'    , grant: adminRoute('supportChat').grant },
+  { group: 'support', tabKey: 'quoteRequests', to: routePath('quoteRequests'),   icon: FileText,        labelKey: 'adminNav.quoteRequests', grant: adminRoute('quoteRequests').grant   },
+  { group: 'support', tabKey: 'directOps', to: routePath('directOps'),           icon: HeartHandshake,   labelKey: 'adminNav.directOps',        external: true },
+  { group: 'support', tabKey: 'directServiceAreas', to: routePath('directServiceAreas'), icon: MapPinned,    labelKey: 'adminNav.directServiceAreas', grant: adminRoute('directServiceAreas').grant },
+  { group: 'support', tabKey: 'directCatalog', to: routePath('directCatalog'),       icon: Package,      labelKey: 'adminNav.directCatalog', grant: adminRoute('directCatalog').grant       },
+  { group: 'support', tabKey: 'messages', to: routePath('messages'),         icon: MessageSquare,   labelKey: 'adminNav.messages',         grant: adminRoute('messages').grant },
+  { group: 'support', tabKey: 'restaurantSupport', to: routePath('restaurantSupport'), icon: HeadphonesIcon, labelKey: 'adminNav.restaurantSupport', grant: adminRoute('restaurantSupport').grant },
+  { group: 'trust', tabKey: 'reports', to: routePath('reports'),          icon: Flag,            labelKey: 'adminNav.reports'         , grant: adminRoute('reports').grant },
   // Weekly self-audit 2026-11-04 item 6: remaining URL-only pages, each
   // with its manifest grant where one exists.
-  { tabKey: 'reportsDashboard', to: routePath('reportsDashboard'), icon: BarChart2, labelKey: 'adminNav.reportsDashboard', grant: adminRoute('reportsDashboard').grant },
-  { tabKey: 'moderation', to: routePath('moderation'),       icon: Shield,          labelKey: 'adminNav.moderation'       },
-  { tabKey: 'enforcement', to: routePath('enforcement'),      icon: AlertTriangle,   labelKey: 'adminNav.enforcement'      },
-  { tabKey: 'contentRemovals', to: routePath('contentRemovals'), icon: Trash2,          labelKey: 'adminNav.contentRemovals' },
+  { group: 'trust', tabKey: 'reportsDashboard', to: routePath('reportsDashboard'), icon: BarChart2, labelKey: 'adminNav.reportsDashboard', grant: adminRoute('reportsDashboard').grant },
+  { group: 'trust', tabKey: 'moderation', to: routePath('moderation'),       icon: Shield,          labelKey: 'adminNav.moderation'      , grant: adminRoute('moderation').grant },
+  { group: 'trust', tabKey: 'enforcement', to: routePath('enforcement'),      icon: AlertTriangle,   labelKey: 'adminNav.enforcement'     , grant: adminRoute('enforcement').grant },
+  { group: 'trust', tabKey: 'contentRemovals', to: routePath('contentRemovals'), icon: Trash2,          labelKey: 'adminNav.contentRemovals', grant: adminRoute('contentRemovals').grant },
   // UI gaps item 18: media flags were routed and grant-guarded but in no
   // nav, so they were URL-only. Same pattern as the dead-ends item-6 set.
-  { tabKey: 'mediaFlags', to: routePath('mediaFlags'), icon: Flag, labelKey: 'adminNav.mediaFlags', grant: adminRoute('mediaFlags').grant },
-  { tabKey: 'accessRequests', to: routePath('accessRequests'), icon: FileText, labelKey: 'progressiveAccess.admin.nav', grant: adminRoute('accessRequests').grant },
-  { tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue' },
-  { tabKey: 'skills', to: routePath('skills'),           icon: Wrench,          labelKey: 'adminNav.skills', grant: adminRoute('skills').grant },
-  { tabKey: 'support', to: routePath('support'),          icon: HeadphonesIcon,  labelKey: 'adminNav.supportTickets', grant: adminRoute('support').grant  },
-  { tabKey: 'supportChat', to: routePath('supportChat'),     icon: MessageSquare,   labelKey: 'adminNav.liveSupport'     },
-  { tabKey: 'quoteRequests', to: routePath('quoteRequests'),   icon: FileText,        labelKey: 'adminNav.quoteRequests', grant: adminRoute('quoteRequests').grant   },
-  { tabKey: 'directOps', to: routePath('directOps'),           icon: HeartHandshake,   labelKey: 'adminNav.directOps',        external: true },
-  { tabKey: 'directServiceAreas', to: routePath('directServiceAreas'), icon: MapPinned,    labelKey: 'adminNav.directServiceAreas', grant: adminRoute('directServiceAreas').grant },
-  { tabKey: 'markets', to: routePath('markets'), icon: Map, labelKey: 'adminNav.markets' },
-  { tabKey: 'directCatalog', to: routePath('directCatalog'),       icon: Package,      labelKey: 'adminNav.directCatalog', grant: adminRoute('directCatalog').grant       },
-  { tabKey: 'messages', to: routePath('messages'),         icon: MessageSquare,   labelKey: 'adminNav.messages',         grant: adminRoute('messages').grant },
-  { tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search'           },
-  { tabKey: 'businesses', to: routePath('businesses'),       icon: Building2,       labelKey: 'adminNav.businesses', grant: adminRoute('businesses').grant       },
-  { tabKey: 'restaurants', to: routePath('restaurants'),     icon: Building2,       labelKey: 'adminNav.restaurants', grant: adminRoute('restaurants').grant     },
-  { tabKey: 'restaurantSupport', to: routePath('restaurantSupport'), icon: HeadphonesIcon, labelKey: 'adminNav.restaurantSupport', grant: adminRoute('restaurantSupport').grant },
-  { tabKey: 'restaurantMediaFlags', to: routePath('restaurantMediaFlags'), icon: Flag, labelKey: 'adminNav.restaurantMediaFlags', grant: adminRoute('restaurantMediaFlags').grant },
-  { tabKey: 'foodFraudSignals', to: routePath('foodFraudSignals'), icon: ShieldAlert, labelKey: 'adminNav.foodFraudSignals', grant: adminRoute('foodFraudSignals').grant },
-  { tabKey: 'businessAudit', to: routePath('businessAudit'), icon: ScrollText, labelKey: 'adminNav.businessAudit', grant: adminRoute('businessAudit').grant },
-  { tabKey: 'licenses', to: routePath('licenses'), icon: FileText, labelKey: 'adminNav.licenses' },
-  { tabKey: 'adminUserSettings', to: routePath('userSettings'), icon: Settings, labelKey: 'adminNav.adminUserSettings' },
-  { tabKey: 'restaurantAnalytics', to: routePath('restaurantAnalytics'), icon: TrendingUp, labelKey: 'adminNav.restaurantAnalytics', grant: adminRoute('restaurantAnalytics').grant },
-  { tabKey: 'toolRentals', to: routePath('toolRentals'),     icon: Wrench,          labelKey: 'adminNav.toolRentals', grant: adminRoute('toolRentals').grant     },
-  { tabKey: 'plannedNeeds', to: routePath('plannedNeeds'),        icon: ClipboardList,      labelKey: 'adminNav.plannedNeeds', grant: adminRoute('plannedNeeds').grant    },
-  { tabKey: 'payments', to: routePath('payments'),             icon: CreditCard,         labelKey: 'adminNav.payments',        grant: adminRoute('payments').grant },
-  { tabKey: 'orders', to: routePath('orders'),               icon: ShoppingCart,       labelKey: 'adminNav.orders'           },
+  { group: 'trust', tabKey: 'mediaFlags', to: routePath('mediaFlags'), icon: Flag, labelKey: 'adminNav.mediaFlags', grant: adminRoute('mediaFlags').grant },
+  { group: 'trust', tabKey: 'accessRequests', to: routePath('accessRequests'), icon: FileText, labelKey: 'progressiveAccess.admin.nav', grant: adminRoute('accessRequests').grant },
+  { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue' },
+  { group: 'trust', tabKey: 'restaurantMediaFlags', to: routePath('restaurantMediaFlags'), icon: Flag, labelKey: 'adminNav.restaurantMediaFlags', grant: adminRoute('restaurantMediaFlags').grant },
+  { group: 'trust', tabKey: 'foodFraudSignals', to: routePath('foodFraudSignals'), icon: ShieldAlert, labelKey: 'adminNav.foodFraudSignals', grant: adminRoute('foodFraudSignals').grant },
+  { group: 'money', tabKey: 'payments', to: routePath('payments'),             icon: CreditCard,         labelKey: 'adminNav.payments',        grant: adminRoute('payments').grant },
+  { group: 'money', tabKey: 'orders', to: routePath('orders'),               icon: ShoppingCart,       labelKey: 'adminNav.orders'          , grant: adminRoute('orders').grant },
   // UI gaps item 18: food orders were routed and grant-guarded but in no
   // nav, so they were URL-only. Same pattern as the dead-ends item-6 set.
-  { tabKey: 'foodOrders', to: routePath('foodOrders'), icon: ShoppingCart, labelKey: 'adminNav.foodOrders', grant: adminRoute('foodOrders').grant },
-  { tabKey: 'templates', to: routePath('templates'),            icon: Layers,             labelKey: 'adminNav.templates'        },
-  { tabKey: 'consulting', to: routePath('consulting'),           icon: HeartHandshake,     labelKey: 'adminNav.consulting'       },
-  { tabKey: 'consultingPayments', to: routePath('consultingPayments'),  icon: CreditCard,         labelKey: 'adminNav.consultingPay'   },
-  { tabKey: 'scheduling', to: routePath('scheduling'), icon: Calendar,           labelKey: 'adminNav.scheduling'       },
-  { tabKey: 'businessLaunch', to: routePath('businessLaunch'), icon: Briefcase,    labelKey: 'adminNav.businessLaunch'  },
-  { tabKey: 'consultingSessions', to: routePath('consultingSessions'),  icon: Calendar,           labelKey: 'adminNav.consultingSessions' },
-  { tabKey: 'consultingAnalytics', to: routePath('consultingAnalytics'), icon: BarChart2, labelKey: 'adminNav.consultingAnalytics' },
-  { tabKey: 'orgChart', to: routePath('orgChart'),  icon: Network,            labelKey: 'adminNav.orgChart'        },
-  { tabKey: 'corporateAssignments', to: routePath('corporateAssignments'),icon: Crown,              labelKey: 'adminNav.corporateTitles' },
-  { tabKey: 'logistics', to: routePath('logistics'),            icon: Truck,              labelKey: 'adminNav.logisticsOps'    },
-  { tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions'},
-  { tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks'},
-  { tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions'},
+  { group: 'money', tabKey: 'foodOrders', to: routePath('foodOrders'), icon: ShoppingCart, labelKey: 'adminNav.foodOrders', grant: adminRoute('foodOrders').grant },
+  { group: 'money', tabKey: 'templates', to: routePath('templates'),            icon: Layers,             labelKey: 'adminNav.templates'       , grant: adminRoute('templates').grant },
+  { group: 'money', tabKey: 'consultingPayments', to: routePath('consultingPayments'),  icon: CreditCard,         labelKey: 'adminNav.consultingPay'  , grant: adminRoute('consultingPayments').grant },
+  { group: 'growth', tabKey: 'growthOverview', to: routePath('growthOverview'), icon: TrendingUp, labelKey: 'growthInsights.title', grant: adminRoute('growthOverview').grant },
+  { group: 'growth', tabKey: 'growthPartnerTools', to: routePath('growthPartnerTools'), icon: Link2, labelKey: 'growthInsights.partners', grant: adminRoute('growthPartnerTools').grant },
+  { group: 'growth', tabKey: 'markets', to: routePath('markets'), icon: Map, labelKey: 'adminNav.markets', grant: adminRoute('markets').grant },
+  { group: 'growth', tabKey: 'restaurantAnalytics', to: routePath('restaurantAnalytics'), icon: TrendingUp, labelKey: 'adminNav.restaurantAnalytics', grant: adminRoute('restaurantAnalytics').grant },
+  { group: 'growth', tabKey: 'consultingAnalytics', to: routePath('consultingAnalytics'), icon: BarChart2, labelKey: 'adminNav.consultingAnalytics', grant: adminRoute('consultingAnalytics').grant },
+  { group: 'operations', tabKey: 'licenses', to: routePath('licenses'), icon: FileText, labelKey: 'adminNav.licenses', grant: adminRoute('licenses').grant },
+  { group: 'operations', tabKey: 'logistics', to: routePath('logistics'),            icon: Truck,              labelKey: 'adminNav.logisticsOps'   , grant: adminRoute('logistics').grant },
+  { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
+  { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
+  { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},
+  { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search'           },
 ];
 
 export const SUPER_NAV = [
-  { tabKey: 'superDashboard', to: routePath('superDashboard'),      icon: BarChart2,     labelKey: 'adminNav.superDashboard'  },
-  { tabKey: 'money', to: routePath('money'),          icon: DollarSign,    labelKey: 'adminNav.money',            grant: adminRoute('money').grant },
+  { group: 'overview', tabKey: 'superDashboard', to: routePath('superDashboard'),      icon: BarChart2,     labelKey: 'adminNav.superDashboard'  },
+  { group: 'money', tabKey: 'money', to: routePath('money'),          icon: DollarSign,    labelKey: 'adminNav.money',            grant: adminRoute('money').grant },
   // ADM-016: dual-approval queue for above-threshold money movements.
-  { tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grant: adminRoute('moneyApprovals').grant },
-  { tabKey: 'restaurantCredit', to: routePath('restaurantCredit'), icon: Wallet,      labelKey: 'adminNav.restaurantCredit' },
-  { tabKey: 'restaurantTopupApprovals', to: routePath('restaurantTopupApprovals'), icon: Wallet, labelKey: 'adminNav.restaurantTopupApprovals', grant: adminRoute('restaurantTopupApprovals').grant },
-  { tabKey: 'oxsteedCredit', to: routePath('oxsteedCredit'), icon: Wallet,         labelKey: 'adminNav.oxsteedCredit'     },
-  { tabKey: 'oxsteedCreditBackfill', to: routePath('oxsteedCreditBackfill'), icon: Wallet, labelKey: 'adminNav.oxsteedCreditBackfill' },
-  { tabKey: 'oxsteedCreditLicence', to: routePath('oxsteedCreditLicence'), icon: ShieldCheck, labelKey: 'adminNav.oxsteedCreditLicence' },
-  { tabKey: 'oxsteedCreditCurrencyQuotes', to: routePath('oxsteedCreditCurrencyQuotes'), icon: Wallet, labelKey: 'adminNav.currencyQuotes' },
-  { tabKey: 'revenue', to: routePath('revenue'),        icon: TrendingUp,    labelKey: 'adminNav.revenue',          grant: adminRoute('revenue').grant },
-  { tabKey: 'feeConfig', to: routePath('feeConfig'),           icon: DollarSign,    labelKey: 'adminNav.feeConfig'        },
-  { tabKey: 'pricingConfig', to: routePath('pricingConfig'),        icon: DollarSign,    labelKey: 'adminNav.pricingConfig'    },
-  { tabKey: 'pricingOverrides', to: routePath('pricingOverrides'), icon: Globe,      labelKey: 'adminNav.pricingOverrides' },
-  { tabKey: 'financials', to: routePath('financials'),     icon: DollarSign,    labelKey: 'adminNav.financials',       grant: adminRoute('financials').grant },
-  { tabKey: 'payouts', to: routePath('payouts'),          icon: FileText,       labelKey: 'adminNav.payouts',          grant: adminRoute('payouts').grant },
-  { tabKey: 'affiliatePayouts', to: routePath('affiliatePayouts'), icon: DollarSign, labelKey: 'adminNav.affiliatePayouts', grant: adminRoute('affiliatePayouts').grant },
+  { group: 'money', tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grant: adminRoute('moneyApprovals').grant },
+  { group: 'money', tabKey: 'restaurantCredit', to: routePath('restaurantCredit'), icon: Wallet,      labelKey: 'adminNav.restaurantCredit' },
+  { group: 'money', tabKey: 'restaurantTopupApprovals', to: routePath('restaurantTopupApprovals'), icon: Wallet, labelKey: 'adminNav.restaurantTopupApprovals', grant: adminRoute('restaurantTopupApprovals').grant },
+  { group: 'money', tabKey: 'oxsteedCredit', to: routePath('oxsteedCredit'), icon: Wallet,         labelKey: 'adminNav.oxsteedCredit'    , grant: adminRoute('oxsteedCredit').grant },
+  { group: 'money', tabKey: 'oxsteedCreditBackfill', to: routePath('oxsteedCreditBackfill'), icon: Wallet, labelKey: 'adminNav.oxsteedCreditBackfill', grant: adminRoute('oxsteedCreditBackfill').grant },
+  { group: 'money', tabKey: 'oxsteedCreditLicence', to: routePath('oxsteedCreditLicence'), icon: ShieldCheck, labelKey: 'adminNav.oxsteedCreditLicence', grant: adminRoute('oxsteedCreditLicence').grant },
+  { group: 'money', tabKey: 'oxsteedCreditCurrencyQuotes', to: routePath('oxsteedCreditCurrencyQuotes'), icon: Wallet, labelKey: 'adminNav.currencyQuotes', grant: adminRoute('oxsteedCreditCurrencyQuotes').grant },
+  { group: 'money', tabKey: 'revenue', to: routePath('revenue'),        icon: TrendingUp,    labelKey: 'adminNav.revenue',          grant: adminRoute('revenue').grant },
+  { group: 'money', tabKey: 'feeConfig', to: routePath('feeConfig'),           icon: DollarSign,    labelKey: 'adminNav.feeConfig'        },
+  { group: 'money', tabKey: 'pricingConfig', to: routePath('pricingConfig'),        icon: DollarSign,    labelKey: 'adminNav.pricingConfig'    },
+  { group: 'money', tabKey: 'pricingOverrides', to: routePath('pricingOverrides'), icon: Globe,      labelKey: 'adminNav.pricingOverrides' },
+  { group: 'money', tabKey: 'financials', to: routePath('financials'),     icon: DollarSign,    labelKey: 'adminNav.financials',       grant: adminRoute('financials').grant },
+  { group: 'money', tabKey: 'payouts', to: routePath('payouts'),          icon: FileText,       labelKey: 'adminNav.payouts',          grant: adminRoute('payouts').grant },
+  { group: 'money', tabKey: 'affiliatePayouts', to: routePath('affiliatePayouts'), icon: DollarSign, labelKey: 'adminNav.affiliatePayouts', grant: adminRoute('affiliatePayouts').grant },
   // Weekly self-audit 2026-11-04 item 6: these four money pages were wired
   // in manifest, AdminApp, and allowlist but appeared in no nav and no
   // palette, so they were URL-only. Each entry carries its page's grant.
-  { tabKey: 'featuredPlacements', to: routePath('featuredPlacements'), icon: Sparkles, labelKey: 'adminNav.featuredPlacements', grant: adminRoute('featuredPlacements').grant },
-  { tabKey: 'statementOperations', to: routePath('statementOperations'), icon: FileText, labelKey: 'adminNav.statementOperations', grant: adminRoute('statementOperations').grant },
-  { tabKey: 'restaurantPayouts', to: routePath('restaurantPayouts'), icon: Wallet, labelKey: 'adminNav.restaurantPayouts', grant: adminRoute('restaurantPayouts').grant },
-  { tabKey: 'restaurantPayRuns', to: routePath('restaurantPayRuns'), icon: DollarSign, labelKey: 'adminNav.restaurantPayRuns', grant: adminRoute('restaurantPayRuns').grant },
-  { tabKey: 'paymentDisputes', to: routePath('paymentDisputes'), icon: Scale, labelKey: 'adminNav.paymentDisputes', grant: adminRoute('paymentDisputes').grant },
-  { tabKey: 'chargebacks', to: routePath('chargebacks'), icon: CreditCard, labelKey: 'adminNav.chargebacks' },
-  { tabKey: 'webhookReceipts', to: routePath('webhookReceipts'), icon: Activity, labelKey: 'adminNav.webhookReceipts' },
-  { tabKey: 'restaurantWalletIntegrity', to: routePath('restaurantWalletIntegrity'), icon: Wallet, labelKey: 'adminNav.restaurantWalletIntegrity' },
-  { tabKey: 'adminSubscriptions', to: routePath('adminSubscriptions'), icon: CreditCard, labelKey: 'adminNav.adminSubscriptions' },
-  { tabKey: 'treasury', to: routePath('treasury'),         icon: DollarSign,    labelKey: 'adminNav.treasury',         grant: adminRoute('treasury').grant },
-  { tabKey: 'conversations', to: routePath('conversations'),   icon: MessageSquare,  labelKey: 'adminNav.conversations'    },
-  { tabKey: 'adminAccounts', to: routePath('adminAccounts'),  icon: UserCog,        labelKey: 'adminNav.adminAccounts',   grant: adminRoute('adminAccounts').grant },
-  { tabKey: 'permissions', to: routePath('permissions'),    icon: Key,           labelKey: 'adminNav.permissions',      grant: adminRoute('permissions').grant },
-  { tabKey: 'workforce', to: routePath('workforce'),     icon: Users,         labelKey: 'adminNav.workforce',        grant: adminRoute('workforce').grant },
-  { tabKey: 'regions', to: routePath('regions'),        icon: Map,           labelKey: 'adminNav.regions'          },
-  { tabKey: 'internalAccess', to: routePath('internalAccess'), icon: Key, labelKey: 'adminNav.internalAccess' },
-  { tabKey: 'gateLockouts', to: routePath('gateLockouts'), icon: ShieldAlert, labelKey: 'adminNav.gateLockouts' },
-  { tabKey: 'createUser', to: routePath('createUser'),   icon: UserPlus,      labelKey: 'adminNav.createUser'      },
-  { tabKey: 'searchLogs', to: routePath('searchLogs'),    icon: ClipboardList, labelKey: 'adminNav.searchLogs'      },
-  { tabKey: 'settings', to: routePath('settings'),       icon: Settings,      labelKey: 'adminNav.settings',         grant: adminRoute('settings').grant },
-  { tabKey: 'auditLog', to: routePath('auditLog'),      icon: ScrollText,    labelKey: 'adminNav.auditLog',        grant: adminRoute('auditLog').grant },
-  { tabKey: 'userActionLog', to: routePath('userActionLog'), icon: ScrollText,    labelKey: 'adminNav.userActionLog', grant: adminRoute('userActionLog').grant },
-  { tabKey: 'legalAcceptances', to: routePath('legalAcceptances'), icon: Scale,      labelKey: 'adminNav.legal'           },
+  { group: 'money', tabKey: 'featuredPlacements', to: routePath('featuredPlacements'), icon: Sparkles, labelKey: 'adminNav.featuredPlacements', grant: adminRoute('featuredPlacements').grant },
+  { group: 'money', tabKey: 'statementOperations', to: routePath('statementOperations'), icon: FileText, labelKey: 'adminNav.statementOperations', grant: adminRoute('statementOperations').grant },
+  { group: 'money', tabKey: 'restaurantPayouts', to: routePath('restaurantPayouts'), icon: Wallet, labelKey: 'adminNav.restaurantPayouts', grant: adminRoute('restaurantPayouts').grant },
+  { group: 'money', tabKey: 'restaurantPayRuns', to: routePath('restaurantPayRuns'), icon: DollarSign, labelKey: 'adminNav.restaurantPayRuns', grant: adminRoute('restaurantPayRuns').grant },
+  { group: 'money', tabKey: 'paymentDisputes', to: routePath('paymentDisputes'), icon: Scale, labelKey: 'adminNav.paymentDisputes', grant: adminRoute('paymentDisputes').grant },
+  { group: 'money', tabKey: 'chargebacks', to: routePath('chargebacks'), icon: CreditCard, labelKey: 'adminNav.chargebacks' },
+  { group: 'money', tabKey: 'webhookReceipts', to: routePath('webhookReceipts'), icon: Activity, labelKey: 'adminNav.webhookReceipts' },
+  { group: 'money', tabKey: 'restaurantWalletIntegrity', to: routePath('restaurantWalletIntegrity'), icon: Wallet, labelKey: 'adminNav.restaurantWalletIntegrity' },
+  { group: 'money', tabKey: 'adminSubscriptions', to: routePath('adminSubscriptions'), icon: CreditCard, labelKey: 'adminNav.adminSubscriptions' },
+  { group: 'money', tabKey: 'treasury', to: routePath('treasury'),         icon: DollarSign,    labelKey: 'adminNav.treasury',         grant: adminRoute('treasury').grant },
+  { group: 'people', tabKey: 'conversations', to: routePath('conversations'),   icon: MessageSquare,  labelKey: 'adminNav.conversations'    },
+  { group: 'people', tabKey: 'adminAccounts', to: routePath('adminAccounts'),  icon: UserCog,        labelKey: 'adminNav.adminAccounts',   grant: adminRoute('adminAccounts').grant },
+  { group: 'people', tabKey: 'permissions', to: routePath('permissions'),    icon: Key,           labelKey: 'adminNav.permissions',      grant: adminRoute('permissions').grant },
+  { group: 'people', tabKey: 'workforce', to: routePath('workforce'),     icon: Users,         labelKey: 'adminNav.workforce',        grant: adminRoute('workforce').grant },
+  { group: 'people', tabKey: 'regions', to: routePath('regions'),        icon: Map,           labelKey: 'adminNav.regions'          },
+  { group: 'people', tabKey: 'internalAccess', to: routePath('internalAccess'), icon: Key, labelKey: 'adminNav.internalAccess' },
+  { group: 'people', tabKey: 'gateLockouts', to: routePath('gateLockouts'), icon: ShieldAlert, labelKey: 'adminNav.gateLockouts' },
+  { group: 'people', tabKey: 'createUser', to: routePath('createUser'),   icon: UserPlus,      labelKey: 'adminNav.createUser'      },
+  { group: 'people', tabKey: 'searchLogs', to: routePath('searchLogs'),    icon: ClipboardList, labelKey: 'adminNav.searchLogs'      },
+  { group: 'trust', tabKey: 'legalAcceptances', to: routePath('legalAcceptances'), icon: Scale,      labelKey: 'adminNav.legal'          , grant: adminRoute('legalAcceptances').grant },
   // Weekly self-audit 2026-11-04 item 6: the legal set was URL-only from
   // the sidebar (LegalSubNav links them once you are on a legal page, but
   // nothing led there). Same no-grant pattern as legalAcceptances: super
   // admins see them, regular admins do not.
-  { tabKey: 'legalAuditLog', to: routePath('legalAuditLog'), icon: ScrollText, labelKey: 'adminNav.legalAuditLog' },
-  { tabKey: 'legalComplianceMetrics', to: routePath('legalComplianceMetrics'), icon: BarChart2, labelKey: 'adminNav.legalComplianceMetrics' },
-  { tabKey: 'legalCcpaRequests', to: routePath('legalCcpaRequests'), icon: ShieldCheck, labelKey: 'adminNav.legalCcpaRequests' },
-  { tabKey: 'legalCcpaErasureReview', to: routePath('legalCcpaErasureReview'), icon: Trash2, labelKey: 'adminNav.legalCcpaErasureReview' },
-  { tabKey: 'visitors', to: routePath('visitors'),    icon: Eye,         labelKey: 'adminNav.visitors',    grant: adminRoute('visitors').grant },
-  { tabKey: 'profileVisibility', to: routePath('profileVisibility'), icon: EyeOff, labelKey: 'adminNav.profileVisibility', grant: adminRoute('profileVisibility').grant },
-  { tabKey: 'oneTruth', to: routePath('oneTruth'),              icon: Fingerprint,   labelKey: 'adminNav.oneTruth'       },
-  { tabKey: 'queryBuilder', to: routePath('queryBuilder'), icon: TrendingUp, labelKey: 'queryBuilder.title' },
-  { tabKey: 'franchiseHq', to: routePath('franchiseHq'),             icon: Globe,         labelKey: 'adminNav.franchiseHq'    },
-  { tabKey: 'careers', to: routePath('careers'),                icon: Briefcase,     labelKey: 'adminNav.careers'         },
-  { tabKey: 'countryPacks', to: routePath('countryPacks'),          icon: Globe,         labelKey: 'adminNav.countryPacks'   },
-  { tabKey: 'corporateSetup', to: routePath('corporateSetup'),  icon: Building2,     labelKey: 'adminNav.corporateSetup' },
-  { tabKey: 'modePolicies', to: routePath('modePolicies'),          icon: Key,           labelKey: 'adminNav.modePolicies'   },
-  { tabKey: 'modeApprovals', to: routePath('modeApprovals'),        icon: Key,           labelKey: 'adminNav.modeApprovals'  },
-  { tabKey: 'governance', to: routePath('governance'),           icon: ShieldCheck,   labelKey: 'adminNav.governance'     },
-  { tabKey: 'serviceOps', to: routePath('serviceOps'),          icon: Activity,      labelKey: 'adminNav.serviceOps',    grant: adminRoute('serviceOps').grant },
-  { tabKey: 'reliability', to: routePath('reliability'),          icon: Activity,      labelKey: 'adminNav.reliability',    grant: adminRoute('reliability').grant },
+  { group: 'trust', tabKey: 'legalAuditLog', to: routePath('legalAuditLog'), icon: ScrollText, labelKey: 'adminNav.legalAuditLog', grant: adminRoute('legalAuditLog').grant },
+  { group: 'trust', tabKey: 'legalComplianceMetrics', to: routePath('legalComplianceMetrics'), icon: BarChart2, labelKey: 'adminNav.legalComplianceMetrics', grant: adminRoute('legalComplianceMetrics').grant },
+  { group: 'trust', tabKey: 'legalCcpaRequests', to: routePath('legalCcpaRequests'), icon: ShieldCheck, labelKey: 'adminNav.legalCcpaRequests', grant: adminRoute('legalCcpaRequests').grant },
+  { group: 'trust', tabKey: 'legalCcpaErasureReview', to: routePath('legalCcpaErasureReview'), icon: Trash2, labelKey: 'adminNav.legalCcpaErasureReview', grant: adminRoute('legalCcpaErasureReview').grant },
+  { group: 'trust', tabKey: 'visitors', to: routePath('visitors'),    icon: Eye,         labelKey: 'adminNav.visitors',    grant: adminRoute('visitors').grant },
+  { group: 'trust', tabKey: 'profileVisibility', to: routePath('profileVisibility'), icon: EyeOff, labelKey: 'adminNav.profileVisibility', grant: adminRoute('profileVisibility').grant },
+  // C6 (D-1022, P2-13): no manifest grant; the entry shows to super-admins
+  // and to analysts holding an active investigation grant (see the
+  // visibleRegularNav filter below and useOneTruthNavAccess).
+  { group: 'trust', tabKey: 'oneTruth', to: routePath('oneTruth'),              icon: Fingerprint,   labelKey: 'adminNav.oneTruth', investigationGrant: true },
+  { group: 'growth', tabKey: 'queryBuilder', to: routePath('queryBuilder'), icon: TrendingUp, labelKey: 'queryBuilder.title', grant: adminRoute('queryBuilder').grant },
+  { group: 'operations', tabKey: 'serviceOps', to: routePath('serviceOps'),          icon: Activity,      labelKey: 'adminNav.serviceOps',    grant: adminRoute('serviceOps').grant },
+  { group: 'operations', tabKey: 'reliability', to: routePath('reliability'),          icon: Activity,      labelKey: 'adminNav.reliability',    grant: adminRoute('reliability').grant },
+  { group: 'platform', tabKey: 'settings', to: routePath('settings'),       icon: Settings,      labelKey: 'adminNav.settings',         grant: adminRoute('settings').grant },
+  { group: 'platform', tabKey: 'auditLog', to: routePath('auditLog'),      icon: ScrollText,    labelKey: 'adminNav.auditLog',        grant: adminRoute('auditLog').grant },
+  { group: 'platform', tabKey: 'userActionLog', to: routePath('userActionLog'), icon: ScrollText,    labelKey: 'adminNav.userActionLog', grant: adminRoute('userActionLog').grant },
+  { group: 'platform', tabKey: 'franchiseHq', to: routePath('franchiseHq'),             icon: Globe,         labelKey: 'adminNav.franchiseHq'    },
+  { group: 'platform', tabKey: 'careers', to: routePath('careers'),                icon: Briefcase,     labelKey: 'adminNav.careers'         },
+  { group: 'platform', tabKey: 'countryPacks', to: routePath('countryPacks'),          icon: Globe,         labelKey: 'adminNav.countryPacks'   },
+  { group: 'platform', tabKey: 'corporateSetup', to: routePath('corporateSetup'),  icon: Building2,     labelKey: 'adminNav.corporateSetup' },
+  { group: 'platform', tabKey: 'modePolicies', to: routePath('modePolicies'),          icon: Key,           labelKey: 'adminNav.modePolicies'   },
+  { group: 'platform', tabKey: 'modeApprovals', to: routePath('modeApprovals'),        icon: Key,           labelKey: 'adminNav.modeApprovals'  },
+  { group: 'platform', tabKey: 'governance', to: routePath('governance'),           icon: ShieldCheck,   labelKey: 'adminNav.governance'     },
 ];
 
 // Simple mode keeps the operational paths close at hand without removing access
@@ -207,6 +211,7 @@ export default function AdminLayout() {
   const { isDark, toggleTheme } = useTheme();
   const isSuper                 = user?.role === 'super_admin';
   const { scopes: myScopes }    = useMyScopes();
+  const { hasAccess: hasOneTruthAccess } = useOneTruthNavAccess();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [sidebarNavSearch, setSidebarNavSearch] = useState('');
@@ -303,9 +308,24 @@ export default function AdminLayout() {
       (item) => isSuper || (item.grant && myScopes.includes(item.grant))
     );
     const visibleRegularNav = regularNav.filter(
-      (item) => (!item.grant || isSuper || myScopes.includes(item.grant)) && matches(item) && isEssential(item)
+      (item) => (!item.grant || isSuper || myScopes.includes(item.grant)) && (!item.investigationGrant || isSuper || hasOneTruthAccess) && matches(item) && isEssential(item)
     );
     const visibleSuperNav = superNav.filter((item) => matches(item) && isEssential(item));
+    // C10 (D-1025, P2-9): the sidebar groups entries by job function.
+    // The arrays are pre-ordered by group, so consecutive same-group items
+    // form one section; a search or grant filter can split a group, and the
+    // header renders only for groups with visible items.
+    const groupNavItems = (items) => {
+      const groups = [];
+      for (const item of items) {
+        const group = item.group || 'platform';
+        const last = groups[groups.length - 1];
+        if (last && last.group === group) last.items.push(item);
+        else groups.push({ group, items: [item] });
+      }
+      return groups;
+    };
+
     const totalAdminTabs = regularNav.length + superNav.length;
     const visibleAdminTabs = visibleRegularNav.length + visibleSuperNav.length;
 
@@ -431,18 +451,25 @@ export default function AdminLayout() {
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-3 mb-2">
               {t('adminNav.operations')}
             </p>
-            {visibleRegularNav.map(({ to, icon: Icon, labelKey, external }) => (
-              external ? (
-                <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
-                  <Icon size={16} />
-                  {t(labelKey)}
-                </a>
-              ) : (
-                <NavLink key={to} to={to} end={to === routePath('support')} className={navClass} onClick={closeSidebar}>
-                  <Icon size={16} />
-                  {t(labelKey)}
-                </NavLink>
-              )
+            {groupNavItems(visibleRegularNav).map(({ group, items }) => (
+              <div key={group}>
+                <p className="mt-3 px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500 first:mt-0">
+                  {t(`adminNavGroups.${group}`)}
+                </p>
+                {items.map(({ to, icon: Icon, labelKey, external }) => (
+                  external ? (
+                    <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
+                      <Icon size={16} />
+                      {t(labelKey)}
+                    </a>
+                  ) : (
+                    <NavLink key={to} to={to} end={to === routePath('support')} className={navClass} onClick={closeSidebar}>
+                      <Icon size={16} />
+                      {t(labelKey)}
+                    </NavLink>
+                  )
+                ))}
+              </div>
             ))}
           </>
         )}
@@ -454,11 +481,18 @@ export default function AdminLayout() {
                 {t('adminNav.superAdmin')}
               </p>
             </div>
-            {visibleSuperNav.map(({ to, icon: Icon, labelKey }) => (
-              <NavLink key={to} to={to} className={superNavClass} onClick={closeSidebar}>
-                <Icon size={16} />
-                {t(labelKey)}
-              </NavLink>
+            {groupNavItems(visibleSuperNav).map(({ group, items }) => (
+              <div key={group}>
+                <p className="mt-3 px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500 first:mt-0">
+                  {t(`adminNavGroups.${group}`)}
+                </p>
+                {items.map(({ to, icon: Icon, labelKey }) => (
+                  <NavLink key={to} to={to} className={superNavClass} onClick={closeSidebar}>
+                    <Icon size={16} />
+                    {t(labelKey)}
+                  </NavLink>
+                ))}
+              </div>
             ))}
           </>
         )}

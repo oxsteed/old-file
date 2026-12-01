@@ -161,8 +161,17 @@ describe('Oct 25 #12: indexed suspect path is capped like the scoped path', () =
       { phone: '1', user_ids: ['a', 'b', 'c'] },
       { phone: '2', user_ids: ['d', 'e', 'f'] },
     ];
+    // discoverSignalGroups runs one query per signal (phone, IP, IP hash,
+    // name, device, Didit, referrer, created day); only the phone query
+    // returns groups here, the rest are empty.
     const client = { query: jest.fn()
       .mockResolvedValueOnce({ rows: groups })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) };
     await expect(_buildSuspectPairsIndexed(client, ['a', 'b', 'c', 'd', 'e', 'f'], { mode: 'pairwise' }))
       .rejects.toMatchObject({ statusCode: 413, code: 'one_truth_pair_limit_exceeded' });

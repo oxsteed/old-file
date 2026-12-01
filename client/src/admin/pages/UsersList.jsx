@@ -661,6 +661,10 @@ export default function UsersList() {
   };
 
   // Bulk suspend / reactivate
+  // C10 (D-1025, P2-11): one server call with an explicit desired state.
+  // The old client loop passed is_active backwards (suspend sent true, so
+  // the Suspend button unbanned and the Reactivate button banned); the
+  // server now takes is_active false to suspend, true to reactivate.
   const bulkToggleBan = async (suspend) => {
     setBulkBusy(true);
     const ids = [...selected].filter(id => {
@@ -668,9 +672,13 @@ export default function UsersList() {
       return u && (suspend ? u.is_active : !u.is_active);
     });
     let done = 0;
-    const failed = [];
-    for (const id of ids) {
-      try { await adminApi.post(`/admin/users/${id}/ban`, { is_active: suspend }); done++; } catch { failed.push(id); }
+    let failed = [];
+    try {
+      const { data } = await adminApi.post('/admin/users/bulk-ban', { userIds: ids, is_active: !suspend });
+      done = (data?.succeeded || []).length;
+      failed = (data?.failed || []).map((entry) => entry.userId);
+    } catch {
+      failed = ids;
     }
     setBulkBusy(false);
     setSelected(new Set(failed));

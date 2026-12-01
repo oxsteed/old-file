@@ -91,6 +91,9 @@ jest.mock('../services/tokenRevocationService', () => ({
   revokeAccessToken: jest.fn().mockResolvedValue(undefined),
   revokeRefreshToken: jest.fn().mockResolvedValue(undefined),
   revokeAllUserTokens: jest.fn().mockResolvedValue(undefined),
+  // A7 (D-1006): endImpersonation revokes the session jti; the mock
+  // predated revokeImpersonationSession, so ending a session 500d in tests.
+  revokeImpersonationSession: jest.fn().mockResolvedValue(undefined),
   isImpersonationSessionRevoked: jest.fn().mockResolvedValue(false),
 }));
 

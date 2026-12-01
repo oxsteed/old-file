@@ -134,6 +134,7 @@
   "creditApplyChecklistDetailApproved": "Approuvé par un deuxième administrateur.",
   "creditApplyChecklistDetailAwaitingReview": "En attente d'examen par notre équipe.",
   "creditApplyChecklistDetailAwaitingVerification": "Terminez la vérification d'identité pour continuer.",
+  "creditApplyVerifyIdentityLink": "Vérifiez votre identité",
   "creditApplyChecklistDetailClosed": "L'activation est fermée pour cette demande.",
   "creditApplyChecklistDetailNeedsApplication": "Envoyez d'abord la demande. L'approbation suit votre demande.",
   "creditApplyChecklistDetailNeedsVerification": "L'approbation nécessite d'abord la vérification d'identité.",
@@ -220,7 +221,7 @@
     "from": "Du",
     "to": "Au",
     "apply": "Appliquer",
-    "periodHelp": "Les dates utilisent UTC. Les mois clos créent des documents mensuels immuables à la demande. Les périodes actuelles ou personnalisées sont provisoires.",
+    "periodHelp": "Les dates sont affichées en UTC et les mois de relevé sont des mois calendaires UTC. Les mois clos créent des documents mensuels immuables à la demande. Les périodes actuelles ou personnalisées sont provisoires.",
     "invalidPeriod": "Choisissez des dates valides ; la fin doit suivre le début ou être identique, sans dépasser aujourd’hui.",
     "loadingAccounts": "Chargement des comptes de crédit…",
     "accountsError": "Impossible de charger vos comptes. Réessayez.",
@@ -1025,6 +1026,7 @@
   "statusCompleted": "Terminée",
   "statusCompletedWithFindings": "Terminée avec des constats",
   "backToRestaurants": "Retour aux restaurants",
+  "backToCredit": "Retour à OxSteed Credit",
   "partnerEyebrow": "Crédit partenaire OxSteed",
   "heroDescription": "Un solde de crédit restreint utilisable dans les restaurants participants selon leurs accords en vigueur.",
   "currency": "Devise",
@@ -1328,6 +1330,16 @@
   "withdrawalRequested": "Retrait demandé.",
   "withdrawalRequestedCopy": "Retrait de {{amount}}. Vous recevez {{net}} après les frais. Un administrateur va l'examiner sous peu.",
   "withdrawalHistory": "Historique des retraits",
+  "withdrawalStatus": {
+    "requested": "Demandé",
+    "approved": "Approuvé",
+    "processing": "En cours",
+    "paid": "Payé",
+    "failed": "Échoué",
+    "rejected": "Rejeté",
+    "cancelled": "Annulé",
+    "requires_attention": "Nécessite une attention"
+  },
   "withdrawalStatusLabel": "Statut : {{status}}",
   "feeLabel": "Frais {{fee}}",
   "cancelling": "Annulation en cours...",
@@ -2621,7 +2633,7 @@
     "noConversionTargets": "Aucune autre devise n'est disponible pour la conversion pour le moment.",
     "adminQuoteTitle": "Vous avez un devis émis par un administrateur ?",
     "adminQuoteCopy": "Saisissez l'identifiant du devis fourni par un administrateur. Le montant doit correspondre au devis.",
-    "transferRecipientPlaceholder": "Identifiant client, numéro de compte ou numéro de carte",
+    "transferRecipientPlaceholder": "Code membre, numéro de compte, numéro de carte ou identifiant client",
     "transferRecipientHint": "Demandez au destinataire son code membre, son numéro de compte ou son numéro de carte. Les virements vont uniquement vers des comptes clients."
   },
   "restaurantWallet": {
@@ -2936,6 +2948,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "L’ajout de crédit est indisponible pour le moment",
+    "unavailableCopy": "Les paiements par carte ne sont pas encore configurés pour cette application. Réessayez plus tard ou contactez l’assistance.",
     "title": "Ajouter de l'argent",
     "intro": "Ajoutez de l'argent à OxSteed Credit par carte. Il est crédité une fois le paiement confirmé.",
     "credited": "Argent ajouté à votre OxSteed Credit",
@@ -3005,6 +3019,7 @@
     "requestedTier": "Niveau demandé",
     "tierOption": "Niveau {{tier}}",
     "requestVerification": "Demander la vérification",
+    "verifyWithDidit": "Vérifiez votre identité avec Didit",
     "requestSubmitted": "Demande de vérification envoyée",
     "requestFailed": "Impossible d'envoyer la demande de vérification",
     "rejectedTitle": "Vérification non approuvée",

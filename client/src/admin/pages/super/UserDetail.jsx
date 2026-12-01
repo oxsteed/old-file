@@ -358,7 +358,11 @@ export default function UserDetail() {
       await adminApi.post('/admin/super/stepup/verify', { code, purpose: stepUpPurpose });
       closeStepUp(code);
     } catch (err) {
-      setStepUpError(parseApiError(err, t(stepUpPurpose === 'super_admin_password_set' ? 'adminUserDetail.password.stepupFailed' : 'adminUserDetail.impersonate.stepupFailed')));
+      setStepUpError(parseApiError(err, t(
+        stepUpPurpose === 'super_admin_password_set' ? 'adminUserDetail.password.stepupFailed'
+        : stepUpPurpose === 'admin_account_request' ? 'adminUserDetail.adminAccountRequest.stepupFailed'
+        : stepUpPurpose === 'admin_account_change' ? 'adminUserDetail.adminAccountChange.stepupFailed'
+        : 'adminUserDetail.impersonate.stepupFailed')));
     } finally { setStepUpVerifying(false); }
   };
   // Copy for the password-set prompt; the impersonation copy stays the default.
@@ -369,6 +373,22 @@ export default function UserDetail() {
       codeLabel: t('adminUserDetail.password.stepupCode'),
       cancelLabel: t('adminUserDetail.password.stepupCancel'),
       verifyLabel: t('adminUserDetail.password.stepupVerify'),
+    }
+    : stepUpPurpose === 'admin_account_request'
+    ? {
+      title: t('adminUserDetail.adminAccountRequest.stepupTitle'),
+      body: t('adminUserDetail.adminAccountRequest.stepupBody'),
+      codeLabel: t('adminUserDetail.adminAccountRequest.stepupCode'),
+      cancelLabel: t('adminUserDetail.adminAccountRequest.stepupCancel'),
+      verifyLabel: t('adminUserDetail.adminAccountRequest.stepupVerify'),
+    }
+    : stepUpPurpose === 'admin_account_change'
+    ? {
+      title: t('adminUserDetail.adminAccountChange.stepupTitle'),
+      body: t('adminUserDetail.adminAccountChange.stepupBody'),
+      codeLabel: t('adminUserDetail.adminAccountChange.stepupCode'),
+      cancelLabel: t('adminUserDetail.adminAccountChange.stepupCancel'),
+      verifyLabel: t('adminUserDetail.adminAccountChange.stepupVerify'),
     }
     : {};
 
@@ -494,13 +514,19 @@ export default function UserDetail() {
       description: t('adminUserDetail.impersonate.confirm', { name: `${data?.user?.first_name} ${data?.user?.last_name}` }),
     });
     if (!ok) return;
+    // A7 (D-1006): the server requires a purpose for every impersonation
+    // session (and an optional ticket reference); the purpose rides into
+    // the audit trail. Ask first, before the step-up.
+    const purpose = window.prompt(t('adminUserDetail.impersonate.purposePrompt'));
+    if (!purpose || !purpose.trim()) { flash('error', t('adminUserDetail.impersonate.purposeRequired')); return; }
+    const ticket = window.prompt(t('adminUserDetail.impersonate.ticketPrompt')) || '';
     // Auth audit item 9: the server requires a fresh 'impersonation_start'
     // step-up (15-min TTL, fail-closed); without it the call 401s.
     const code = await promptStepUpCode();
     if (!code) return;
     setImpersonating(true);
     try {
-      const { data: res } = await adminApi.post(`/admin/users/${userId}/impersonate`);
+      const { data: res } = await adminApi.post(`/admin/users/${userId}/impersonate`, { purpose: purpose.trim(), ticket: ticket.trim() || undefined });
       // H8b: prefer the one-time exchange code (the JWT never touches the
       // URL). Fall back to ?token= while the server still issues raw tokens.
       const url = res.exchangeCode
@@ -567,6 +593,19 @@ export default function UserDetail() {
       confirmLabel: t(`adminUserDetail.${ROLE_I18N_KEYS[role] || 'role.unknown'}`),
     });
     if (!ok) return;
+    // A2 (D-1001): promoting an account to admin is a two-person action.
+    // The maker presents fresh step-up first; the server files the request
+    // and a second super-admin approves it.
+    // B6 (D-1013): every other role change (demotions, super-admin changes,
+    // non-admin role changes) needs fresh step-up with purpose
+    // 'admin_account_change' before the PUT.
+    if (role === 'admin' && !['admin', 'super_admin'].includes(data?.user?.role)) {
+      const code = await promptStepUpCode('admin_account_request');
+      if (!code) return;
+    } else {
+      const code = await promptStepUpCode('admin_account_change');
+      if (!code) return;
+    }
     setWorking(true);
     try {
       const { data: res } = await adminApi.put(`/admin/users/${userId}/role`, { role });
@@ -774,6 +813,13 @@ export default function UserDetail() {
     if (!user) return;
     const reason = window.prompt(t('adminUserDetail.restore.reasonPrompt', { email: user.email }), '') ?? '';
     if (!reason.trim()) { flash('error', { title: t('adminUserDetail.restore.reasonRequired') }); return; }
+    // A2 (D-1001): restoring an admin or super-admin account is a
+    // two-person action; the maker presents fresh step-up first and the
+    // server files the request. Other restores stay direct.
+    if (['admin', 'super_admin'].includes(user.role)) {
+      const code = await promptStepUpCode('admin_account_request');
+      if (!code) return;
+    }
     setWorking(true);
     try {
       const { data: res } = await adminApi.post(`/admin/users/${userId}/restore`, { reason: reason.trim() });
@@ -906,6 +952,14 @@ export default function UserDetail() {
             )}
 
             <p className="text-gray-600 dark:text-gray-400 text-sm">{user.email}</p>
+
+            {/* A8 (D-1007): identifiers are masked by default for delegated
+                admins; full identifiers need an active investigation grant. */}
+            {data?.piiMasked && (
+              <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+                {t('adminUserDetail.piiMaskedNotice')}
+              </p>
+            )}
 
             {/* Contact + metadata row */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-gray-500">

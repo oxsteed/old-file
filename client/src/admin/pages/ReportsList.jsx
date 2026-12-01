@@ -176,6 +176,12 @@ export default function ReportsList() {
                       {t('adminReports.viewReportedUser', { defaultValue: 'View reported user' })} →
                     </Link>
                   )}
+                  <Link
+                    to={adminRoute('reportDetail').path.replace(':id', report.id)}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-orange-400 hover:text-orange-300 transition"
+                  >
+                    {t('adminReports.viewDetails')} →
+                  </Link>
                   <p className="text-xs text-gray-500 mt-2">
                     {t('adminReports.reportedBy')}{' '}
                     <span className="text-gray-400">

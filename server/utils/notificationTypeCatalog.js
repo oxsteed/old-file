@@ -477,6 +477,9 @@ const NOTIFICATION_TYPES = [
   { type: 'account_suspended', group: 'account' },
   { type: 'admin:account_change', group: 'account' },
   { type: 'admin_warning', group: 'account' },
+  // Email-audit batch (D-1028): super-admin lifecycle notices (created,
+  // promoted, demoted, disabled/enabled) to the other super-admins.
+  { type: 'super_admin_lifecycle', group: 'account' },
   { type: 'background_check_failed', group: 'account' },
   { type: 'background_check_passed', group: 'account' },
   { type: 'business_invite_expired', group: 'account' },

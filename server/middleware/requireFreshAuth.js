@@ -87,4 +87,35 @@ function requireFreshAuth(purpose = 'logistics_refund_approve') {
   return requireFreshAuthMiddleware;
 }
 
-module.exports = { requireFreshAuth, latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES };
+/**
+ * B6 (D-1013): step-up for staff role changes (PUT /users/:userId/role).
+ * A promotion TO admin is governed by the handler's inline
+ * 'admin_account_request' check (A2 two-person flow), so this middleware
+ * passes it through untouched. Every other role change — demotions,
+ * super-admin changes, non-admin role changes — needs a fresh
+ * 'admin_account_change' proof, consumed single-use like all step-ups.
+ */
+async function requireStaffChangeStepUp(req, res, next) {
+  try {
+    if (!req.user || !req.user.id) {
+      return res.status(401).json({ error: 'Authentication required', code: 'auth_required' });
+    }
+    if (req.body?.role === 'admin' && req.params?.userId) {
+      const { rows } = await pool.query('SELECT role FROM users WHERE id = $1', [req.params.userId]);
+      if (rows[0] && !['admin', 'super_admin'].includes(rows[0].role)) return next();
+    }
+    const event = await latestFreshAuthEvent(req.user.id, 'admin_account_change');
+    if (!event) {
+      return res.status(401).json({
+        error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+        code: 'fresh_auth_required',
+      });
+    }
+    req.freshAuth = event;
+    return next();
+  } catch (err) {
+    return res.status(500).json({ error: 'Fresh-auth check failed' });
+  }
+}
+
+module.exports = { requireFreshAuth, requireStaffChangeStepUp, latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES };

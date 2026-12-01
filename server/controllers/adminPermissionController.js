@@ -21,6 +21,11 @@ const PERMISSION_SCOPES = {
   manage_admin_accounts: 'Create and enable/disable admin accounts',
   message_users:         'Send direct admin-to-user messages',
   create_users:          'Create new regular user accounts (customer/helper/broker)',
+  // Email-audit batch B3 (D-1010): these two scopes were enforced by
+  // routes but missing from the catalog, so createGrant rejected them
+  // and no regular admin could ever hold them.
+  manage_orders:          'View and manage food orders',
+  investigate_conversations: 'Read private conversation threads for investigation (super-admin only; the grant is the second gate)',
   manage_operations:      'Retry queues and webhooks, test and reconnect integrations, manage incidents',
   approve_settings:       'Approve or reject staged platform settings changes',
   view_visitor_analytics: 'View site visitor history and visitor locations',

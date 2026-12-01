@@ -6832,6 +6832,8 @@
       "nav": "Demandes d'accès",
       "provisioning": {
         "empty": "Aucune demande d’approvisionnement.",
+        "kind": "Type",
+        "outOfScope": "Les demandes d’approvisionnement hors de votre périmètre de révision sont masquées.",
         "subtitle": "Demandes du personnel, d’appareil, de compte de service et de partenariat issues de l’inscription. Une décision enregistre qui a décidé ; elle n’accorde rien par elle-même.",
         "title": "Demandes d’approvisionnement d’inscription"
       },
@@ -6839,6 +6841,16 @@
       "subtitle": "Examinez les demandes d'accès prestataire, entreprise et autres.",
       "status": "Statut",
       "capability": "Type d'accès",
+      "program": "Programme",
+      "triage": {
+        "total": "Total : {{count}}",
+        "priority": {
+          "urgent": "Urgent",
+          "high": "Priorité haute",
+          "standard": "Standard",
+          "waiting": "En attente du demandeur"
+        }
+      },
       "all": "Tous",
       "empty": "Aucune demande ne correspond à ces filtres.",
       "loadMore": "Charger plus",

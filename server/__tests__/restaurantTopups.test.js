@@ -61,6 +61,14 @@ jest.mock('../services/localDeliveryPaymentService', () => ({
   handleStripeEvent: jest.fn().mockResolvedValue({ handled: false }),
 }));
 
+// A3 (D-1002): the clawback route force-queues for dual approval. Mock the
+// gate so the route tests assert the queue behavior, not the approval
+// store; the execution path is covered by direct topupService tests.
+jest.mock('../services/dualApprovalService', () => ({
+  ...jest.requireActual('../services/dualApprovalService'),
+  requestMoneyMovementApproval: jest.fn(),
+}));
+
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -68,6 +76,7 @@ const stripe = require('stripe')();
 const { AppError, errorHandler } = require('../middleware/errorHandler');
 
 const topupService = require('../services/restaurantTopupService');
+const dualApproval = require('../services/dualApprovalService');
 const restaurantTopupRoutes = require('../routes/restaurantTopups');
 const adminRestaurantTopupRoutes = require('../routes/adminRestaurantTopups');
 const stepupService = require('../services/stepupChallengeService');
@@ -999,28 +1008,124 @@ describe('restaurant top-up webhook handling', () => {
 
 // ── Clawback ────────────────────────────────────────────────────────────────
 describe('POST /api/admin/restaurant-topups/topups/:topupId/clawback', () => {
-  const succeededTopup = baseTopupRow({ status: 'succeeded', stripe_payment_intent_id: 'pi_test_1' });
+  // A3 (D-1002): the clawback route force-queues the movement for dual
+  // approval. The maker never executes the debit: the route returns 202
+  // with the pending approval and no money moves until a second admin
+  // approves, at which point the registered executor runs
+  // topupService.clawbackTopup. The route tests below assert the queue
+  // behavior; execution (debit, negative balance, replay, terminal
+  // status) is asserted against the service directly in the describe
+  // after this one.
+  const pendingApproval = {
+    id: 'approval-1',
+    movement_type: 'restaurant_topup_clawback',
+    reference_key: `restaurant-topup-clawback:${TOPUP_ID}`,
+    amount_cents: 5000,
+    currency_code: 'USD',
+    status: 'pending',
+    requested_by: ADMIN_ID,
+    requested_at: '2026-12-01T00:00:00.000Z',
+    decided_by: null,
+    decided_at: null,
+    executed_at: null,
+  };
 
-  // Pentest fix: the clawback route runs a dual-approval gate before
-  // the controller. These tests send no step-up challenge id, so the
-  // step-up middleware's amount resolver never queries; the queries that
-  // actually run ahead of the controller are the route's queue-branch
-  // top-up lookup (finding 35: amount, currency, status) and, only when
-  // that row is succeeded, the gate's platform-settings threshold read.
-  // Clear the settings cache per test so the threshold read always
-  // consumes exactly one mock.
   beforeEach(() => {
     require('../services/platformSettingsCache')._clearCacheForTests();
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue({
+      queued: true, approval: pendingApproval, replay: false,
+    });
   });
 
-  function queueGateMocks(routeStatus = 'succeeded') {
-    mockQuery.mockResolvedValueOnce({ rows: [{ amount_cents: 5000, currency: 'USD', status: routeStatus }] }); // route queue-branch top-up lookup
-    if (routeStatus === 'succeeded') {
-      mockQuery.mockResolvedValueOnce({ rows: [] }); // platform_settings threshold (absent → $500 default)
-    }
+  // The route's queue-branch top-up lookup (finding 35: amount,
+  // currency, status). The gate service itself is mocked: these tests
+  // assert the route's queue behavior, not the approval store.
+  function routeTopupLookup(routeStatus = 'succeeded') {
+    mockQuery.mockResolvedValueOnce({ rows: [{ amount_cents: 5000, currency: 'USD', status: routeStatus }] });
   }
 
+  function assertNoMoneyMoved() {
+    const topupUpdates = mockQuery.mock.calls.filter(([sql]) =>
+      String(sql).includes('UPDATE restaurant_topups'));
+    expect(topupUpdates).toHaveLength(0);
+    const walletUpdates = mockQuery.mock.calls.filter(([sql]) =>
+      String(sql).includes('UPDATE food_customer_wallet_accounts'));
+    expect(walletUpdates).toHaveLength(0);
+    const ledgerInsert = mockQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO food_customer_wallet_ledger'));
+    expect(ledgerInsert).toBeUndefined();
+  }
+
+  test('requires a reason', async () => {
+    const res = await request(buildAdminApp())
+      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
+      .send({});
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('restaurant_topup_clawback_reason_required');
+  });
+
+  test('refuses a top-up that is not succeeded', async () => {
+    routeTopupLookup('pending');
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ ...baseTopupRow({ status: 'pending' }), business_id: 9 }],
+    });
+    const res = await request(buildAdminApp())
+      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
+      .send({ reason: 'chargeback cb_123' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('restaurant_topup_clawback_invalid_status');
+  });
+
+  test('queues the clawback for dual approval and moves no money', async () => {
+    routeTopupLookup();
+    const res = await request(buildAdminApp())
+      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
+      .send({ reason: 'chargeback cb_123' });
+    expect(res.status).toBe(202);
+    expect(res.body.code).toBe('money_movement_pending_approval');
+    expect(res.body.replay).toBe(false);
+    expect(res.body.approval.movementType).toBe('restaurant_topup_clawback');
+    expect(res.body.approval.status).toBe('pending');
+    expect(res.body.approval.amountCents).toBe(5000);
+    // The queue call carries the full execution context for the checker.
+    expect(dualApproval.requestMoneyMovementApproval).toHaveBeenCalledWith(expect.objectContaining({
+      movementType: 'restaurant_topup_clawback',
+      forceQueue: true,
+      referenceKey: `restaurant-topup-clawback:${TOPUP_ID}`,
+      amountCents: 5000,
+      currencyCode: 'USD',
+      requestedBy: ADMIN_ID,
+      payload: expect.objectContaining({
+        topupId: TOPUP_ID, makerAdminId: ADMIN_ID, reason: 'chargeback cb_123',
+      }),
+    }));
+    // No money moved: no status flip, no wallet debit, no ledger entry.
+    assertNoMoneyMoved();
+  });
+
+  test('a repeated clawback replays the pending approval instead of executing', async () => {
+    routeTopupLookup();
+    dualApproval.requestMoneyMovementApproval.mockResolvedValueOnce({
+      queued: true, approval: pendingApproval, replay: true,
+    });
+    const res = await request(buildAdminApp())
+      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
+      .send({ reason: 'chargeback cb_123 again' });
+    expect(res.status).toBe(202);
+    expect(res.body.code).toBe('money_movement_pending_approval');
+    expect(res.body.replay).toBe(true);
+    expect(res.body.approval.status).toBe('pending');
+    assertNoMoneyMoved();
+  });
+});
+
+// ── Clawback execution (dual-approval executor: topupService.clawbackTopup) ──
+// The executor runs this service after the second admin approves the
+// queued movement. These tests preserve the execution coverage the route
+// tests used to carry before A3 (D-1002) force-queued the route.
+describe('clawback execution via topupService.clawbackTopup', () => {
   function clawbackQueries({ balanceCents = 8000, existingEntry = null } = {}) {
+    const succeededTopup = baseTopupRow({ status: 'succeeded', stripe_payment_intent_id: 'pi_test_1' });
     const account = { ...WALLET_ACCOUNT, balance_cents: balanceCents };
     const nextBalance = balanceCents - 5000;
     const entry = existingEntry || {
@@ -1043,35 +1148,12 @@ describe('POST /api/admin/restaurant-topups/topups/:topupId/clawback', () => {
     return { queries, account, entry, nextBalance };
   }
 
-  test('requires a reason', async () => {
-    const res = await request(buildAdminApp())
-      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
-      .send({});
-    expect(res.status).toBe(400);
-    expect(res.body.code).toBe('restaurant_topup_clawback_reason_required');
-  });
-
-  test('refuses a top-up that is not succeeded', async () => {
-    queueGateMocks('pending');
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ ...baseTopupRow({ status: 'pending' }), business_id: 9 }],
-    });
-    const res = await request(buildAdminApp())
-      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
-      .send({ reason: 'chargeback cb_123' });
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe('restaurant_topup_clawback_invalid_status');
-  });
-
   test('debits the wallet with audit when funds cover it', async () => {
     const { queries } = clawbackQueries({ balanceCents: 8000 });
-    queueGateMocks();
     queries.forEach((q) => mockQuery.mockResolvedValueOnce(q));
-    const res = await request(buildAdminApp())
-      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
-      .send({ reason: 'chargeback cb_123' });
-    expect(res.status).toBe(200);
-    const { clawback } = res.body;
+    const clawback = await topupService.clawbackTopup({
+      topupId: TOPUP_ID, adminId: ADMIN_ID, reason: 'chargeback cb_123',
+    });
     expect(clawback.amountCents).toBe(5000);
     expect(clawback.balanceBeforeCents).toBe(8000);
     expect(clawback.balanceAfterCents).toBe(3000);
@@ -1107,13 +1189,10 @@ describe('POST /api/admin/restaurant-topups/topups/:topupId/clawback', () => {
 
   test('S5 allows the wallet to go negative and flags it explicitly', async () => {
     const { queries } = clawbackQueries({ balanceCents: 2000 });
-    queueGateMocks();
     queries.forEach((q) => mockQuery.mockResolvedValueOnce(q));
-    const res = await request(buildAdminApp())
-      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
-      .send({ reason: 'chargeback cb_456, credit already spent' });
-    expect(res.status).toBe(200);
-    const { clawback } = res.body;
+    const clawback = await topupService.clawbackTopup({
+      topupId: TOPUP_ID, adminId: ADMIN_ID, reason: 'chargeback cb_456, credit already spent',
+    });
     expect(clawback.balanceBeforeCents).toBe(2000);
     expect(clawback.balanceAfterCents).toBe(-3000);
     expect(clawback.wentNegative).toBe(true);
@@ -1138,14 +1217,12 @@ describe('POST /api/admin/restaurant-topups/topups/:topupId/clawback', () => {
       balance_after_cents: 3000, entry_type: 'debit',
     };
     const { queries } = clawbackQueries({ balanceCents: 8000, existingEntry });
-    queueGateMocks();
     queries.forEach((q) => mockQuery.mockResolvedValueOnce(q));
-    const res = await request(buildAdminApp())
-      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
-      .send({ reason: 'chargeback cb_123 again' });
-    expect(res.status).toBe(200);
-    expect(res.body.clawback.replayed).toBe(true);
-    expect(res.body.clawback.balanceAfterCents).toBe(3000);
+    const clawback = await topupService.clawbackTopup({
+      topupId: TOPUP_ID, adminId: ADMIN_ID, reason: 'chargeback cb_123 again',
+    });
+    expect(clawback.replayed).toBe(true);
+    expect(clawback.balanceAfterCents).toBe(3000);
     const accountUpdates = mockQuery.mock.calls.filter(([sql]) =>
       String(sql).includes('UPDATE food_customer_wallet_accounts'));
     expect(accountUpdates).toHaveLength(0);
@@ -1156,11 +1233,10 @@ describe('POST /api/admin/restaurant-topups/topups/:topupId/clawback', () => {
   // row mutation the clawback makes.
   test('the clawback moves the top-up to the terminal clawed_back status', async () => {
     const { queries } = clawbackQueries({ balanceCents: 8000 });
-    queueGateMocks();
     queries.forEach((q) => mockQuery.mockResolvedValueOnce(q));
-    await request(buildAdminApp())
-      .post(`/api/admin/restaurant-topups/topups/${TOPUP_ID}/clawback`)
-      .send({ reason: 'chargeback cb_123' });
+    await topupService.clawbackTopup({
+      topupId: TOPUP_ID, adminId: ADMIN_ID, reason: 'chargeback cb_123',
+    });
     const topupUpdates = mockQuery.mock.calls.filter(([sql]) =>
       String(sql).includes('UPDATE restaurant_topups'));
     expect(topupUpdates).toHaveLength(1);

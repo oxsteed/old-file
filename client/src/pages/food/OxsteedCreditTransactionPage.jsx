@@ -124,7 +124,7 @@ export default function OxsteedCreditTransactionPage() {
       <Navbar />
       <main className="ox-credit-page">
         <div className="ox-credit-shell">
-          <Link to="/oxsteed-credit" className="ox-credit-back"><ArrowLeft size={16} /> {t('backToRestaurants')}</Link>
+          <Link to="/oxsteed-credit" className="ox-credit-back"><ArrowLeft size={16} /> {t('backToCredit')}</Link>
           <header className="ox-credit-hero">
             <div>
               <p className="ox-credit-eyebrow">{t('partnerEyebrow')}</p>

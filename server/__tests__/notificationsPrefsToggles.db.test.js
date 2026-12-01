@@ -584,6 +584,10 @@ ddescribe('Track C preference toggles (DB)', () => {
         { file: 'controllers/calendarNotificationController.js', name: 'notification_type', expansions: ['appointment_requested', 'appointment_confirmed', 'appointment_cancelled', 'appointment_rescheduled', 'reminder_24h', 'reminder_2h', 'reminder_same_day'] },
         { file: 'controllers/mediaController.js', name: 'type', expansions: ['media_reply', 'media_like', 'media_follow'] },
         { file: 'controllers/superAdminController.js', name: 'type', expansions: ['account_deletion_scheduled', 'account_restored', 'account_suspended', 'account_restricted', 'admin_warning'] },
+        // Email-audit batch (D-1028): super-admin lifecycle notifier;
+        // the single type covers every lifecycle event (the event rides
+        // in data), sent to every other active super-admin.
+        { file: 'services/superAdminLifecycleNotifications.js', name: 'TYPE', expansions: ['super_admin_lifecycle'] },
         { file: 'jobs/acceptedJobExpiryJob.js', name: 'type', expansions: ['job_auto_cancel_warning', 'job_auto_cancelled'] },
         // Outbox replay: the stored rows were enqueued by the literal
         // call sites, so their types are already covered above.

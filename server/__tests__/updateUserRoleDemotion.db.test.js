@@ -31,6 +31,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const controller = require('../controllers/superAdminController');
+const adminAccountRequestService = require('../services/adminAccountRequestService');
 
 test('demotion-revocation suite requires explicit synthetic disposable database opt-in', () => {
   expect(permitted).toBe(Boolean(databaseUrl && permitted));
@@ -93,6 +94,33 @@ dbDescribe('updateUserRole revokes grants and delegations on demotion', () => {
     const res = mockRes();
     await controller.updateUserRole(req, res);
     return res;
+  }
+
+  // Fresh step-up event, as POST /stepup/verify writes after a valid
+  // code (same row the A2 inline check reads).
+  async function freshAuthEvent(userId, purpose) {
+    await pool.query(
+      `INSERT INTO logistics_fresh_auth_events (user_id, method, purpose, ip_hash, auth_hash)
+       VALUES ($1, 'totp', $2, 'test', $3)`,
+      [userId, purpose, crypto.randomUUID()],
+    );
+  }
+
+  // A2 (D-1001): promoting a non-admin to admin is a two-person action.
+  // File the request as the maker, have a second super-admin approve it,
+  // and return the decided request. The role change itself happens in the
+  // approval executor.
+  async function promoteViaQueue(targetId) {
+    await freshAuthEvent(superAdminId, 'admin_account_request');
+    const res = await changeRole(targetId, 'admin');
+    expect(res.status).toHaveBeenCalledWith(202);
+    const request = res.json.mock.calls[0][0].request;
+    expect(request).toBeDefined();
+    const decided = await adminAccountRequestService.approveRequest({
+      requestId: request.id, approverId: grantorId, req: null,
+    });
+    expect(decided.status).toBe('approved');
+    return decided;
   }
 
   beforeAll(async () => {
@@ -164,8 +192,10 @@ dbDescribe('updateUserRole revokes grants and delegations on demotion', () => {
 
   test('re-promotion does not resurrect the revoked grants', async () => {
     // demotedId is a helper now (previous test); its old grant rows are revoked.
-    const res = await changeRole(demotedId, 'admin');
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/role updated/i) }));
+    // A2 (D-1001): the re-promotion goes through the two-person queue.
+    await promoteViaQueue(demotedId);
+    const { rows: [user] } = await pool.query('SELECT role FROM users WHERE id = $1', [demotedId]);
+    expect(user.role).toBe('admin');
     expect(await hasGlobalGrant(demotedId, 'manage_users')).toBe(false);
     const { rows } = await pool.query(
       `SELECT COUNT(*)::int AS n FROM admin_permission_grants
@@ -196,8 +226,10 @@ dbDescribe('updateUserRole revokes grants and delegations on demotion', () => {
   test('promotion revokes nothing', async () => {
     const helperId = await makeUser('helper');
     try {
-      const res = await changeRole(helperId, 'admin');
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/role updated/i) }));
+      // A2 (D-1001): the promotion goes through the two-person queue.
+      await promoteViaQueue(helperId);
+      const { rows: [user] } = await pool.query('SELECT role FROM users WHERE id = $1', [helperId]);
+      expect(user.role).toBe('admin');
       const { rows: audit } = await pool.query(
         `SELECT action FROM admin_audit_log
           WHERE action = 'admin_grants_revoked_on_role_demotion' AND target_id = $1`,

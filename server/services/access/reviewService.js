@@ -12,6 +12,7 @@ const registry = require('./policyRegistry');
 const lifecycle = require('./lifecycle');
 const resolver = require('./resolver');
 const access = require('./accessService');
+const triage = require('./triage');
 const { lookupGrants } = require('../../middleware/adminAuth');
 
 const { tx, idempotent, writeDecision, enqueue, assertVersion, err, subjectKey } = access._internal;
@@ -61,6 +62,10 @@ function toReviewerView(row, { includeAnswers = true } = {}) {
     },
     assignedReviewerId: row.assigned_reviewer_id || null,
     reviewerActions: lifecycle.availableReviewerActions(row.status),
+    // D-1032/D-1033 (Group 17 slice 1): derived live at read time, never
+    // stored. Null priority on a non-actionable row.
+    priority: triage.accessPriority(row),
+    ageSeconds: triage.ageSeconds(row.submitted_at),
   };
 }
 
@@ -75,16 +80,21 @@ const REVIEW_SELECT = `
     JOIN users u ON u.id = r.applicant_id
     LEFT JOIN businesses b ON r.subject_type = 'business' AND b.id::text = r.subject_id`;
 
-async function listQueue(user, { status = 'submitted', capability = null, limit = 25, after = null } = {}) {
+async function listQueue(user, { status = 'submitted', capability = null, program = null, limit = 25, after = null } = {}) {
   const reviewer = await loadReviewer(user);
   const allowed = reviewableCapabilities(reviewer);
   if (!allowed.length) throw err(403, 'decision_not_permitted', 'You cannot review access applications.');
   const statuses = status === 'open' ? ['submitted', 'in_review', 'needs_information'] : [status];
   if (!statuses.every((s) => registry.REQUEST_STATUSES.includes(s))) throw err(400, 'validation_failed', 'Invalid status filter.', { fields: { status: 'invalid' } });
+  // D-1030: `program` is the filter name the queue UI uses; a case's
+  // program is its capability. `capability` stays as an alias. Both given
+  // and different is a client bug, not a silent pick.
+  if (program && capability && program !== capability) throw err(400, 'validation_failed', 'Conflicting program and capability filters.', { fields: { program: 'conflicts_with_capability' } });
+  const capabilityFilter = program || capability;
   let caps = allowed;
-  if (capability) {
-    if (!allowed.includes(capability)) throw err(403, 'decision_not_permitted', 'You cannot review that application type.');
-    caps = [capability];
+  if (capabilityFilter) {
+    if (!allowed.includes(capabilityFilter)) throw err(403, 'decision_not_permitted', 'You cannot review that application type.');
+    caps = [capabilityFilter];
   }
   const lim = Math.max(1, Math.min(100, Number(limit) || 25));
   const params = [statuses, caps, lim + 1];
@@ -94,6 +104,13 @@ async function listQueue(user, { status = 'submitted', capability = null, limit 
     params.push(String(after));
     cursor = 'AND r.id > $4';
   }
+  // D-1031: the total is counted under the exact same scope and filters as
+  // the page, so the UI can show how many cases match.
+  const { rows: countRows } = await pool.query(
+    `SELECT COUNT(*)::bigint AS n FROM access_requests r
+      WHERE r.status = ANY($1::text[]) AND r.capability = ANY($2::text[])`,
+    [statuses, caps],
+  );
   const { rows } = await pool.query(
     `${REVIEW_SELECT}
       WHERE r.status = ANY($1::text[]) AND r.capability = ANY($2::text[]) ${cursor}
@@ -104,6 +121,7 @@ async function listQueue(user, { status = 'submitted', capability = null, limit 
   return {
     requests: page.map((r) => toReviewerView(r, { includeAnswers: false })),
     nextCursor: rows.length > lim ? String(page[page.length - 1].id) : null,
+    total: Number(countRows[0].n),
     capabilities: allowed,
   };
 }

@@ -36,7 +36,7 @@ export const STATEMENT_STRINGS = Object.freeze({
   from: 'From',
   to: 'To',
   apply: 'Apply',
-  periodHelp: 'Dates use UTC. Closed calendar months create immutable monthly documents on demand. Current or custom periods are interim reports.',
+  periodHelp: 'Dates are shown in UTC, and statement months are UTC calendar months. Closed months create immutable monthly documents on demand. Current or custom periods are interim reports.',
   invalidPeriod: 'Choose valid dates, with the end on or after the start and no later than today.',
   loadingAccounts: 'Loading credit accounts…',
   accountsError: 'Your credit accounts could not be loaded. Please try again.',

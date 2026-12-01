@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -121,6 +121,22 @@ const SECTION_META = {
     links: [
       { labelKey: 'adminOneTruthLinkTreasury', to: '/admin/super/treasury' },
       { labelKey: 'adminOneTruthLinkReconciliation', to: '/admin/super/oxsteed-credit/reconciliation' },
+    ],
+  },
+  credit: {
+    labelKey: 'adminOneTruthSectionCredit',
+    icon: CreditCard,
+    tone: 'from-teal-500/18 via-teal-500/6 to-transparent border-teal-500/25',
+    metrics: [
+      { key: 'totalWallets', labelKey: 'adminOneTruthMetricWallets' },
+      { key: 'balanceByCurrency', labelKey: 'adminOneTruthMetricBalance', format: 'centsByCurrency' },
+      { key: 'activeHolds', labelKey: 'adminOneTruthMetricActiveHolds' },
+      { key: 'openCashouts', labelKey: 'adminOneTruthMetricOpenCashouts' },
+      { key: 'openDisputes', labelKey: 'adminOneTruthMetricOpenDisputes' },
+      { key: 'sanctionsHits', labelKey: 'adminOneTruthMetricSanctionsHits' },
+    ],
+    links: [
+      { labelKey: 'adminOneTruthLinkCredit', to: '/admin/super/oxsteed-credit' },
     ],
   },
   consulting: {
@@ -310,6 +326,9 @@ function UserMiniCard({ user, onClick }) {
         <OperationChip label={t('adminOneTruthChipBusinesses')} value={bizCount} tone="cool" />
         <OperationChip label={t('adminOneTruthChipJobs')} value={(user.ops?.jobsPosted || 0) + (user.ops?.jobsWorked || 0)} />
         <OperationChip label={t('adminOneTruthChipSupport')} value={user.ops?.supportTickets || 0} tone="violet" />
+        {((user.credit?.sanctionsHits || 0) + (user.credit?.openDisputes || 0)) > 0 && (
+          <OperationChip label={t('adminOneTruthChipCreditFlag')} value={(user.credit?.sanctionsHits || 0) + (user.credit?.openDisputes || 0)} tone="warm" />
+        )}
       </div>
     </button>
   );
@@ -347,6 +366,12 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
           : t('adminOneTruthFilterDismissed')}
     </span>
   );
+  // B7 (D-1014): one confirm vote leaves the pair pending, not confirmed.
+  const pendingBadge = pair.review?.pendingConfirmation && (
+    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
+      {t('adminOneTruthPendingConfirmation')}
+    </span>
+  );
 
   return (
     <div className={`overflow-hidden rounded-2xl border transition ${scoreBg(pair.score)}`}>
@@ -362,6 +387,7 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
             <p className={`flex items-center gap-2 text-sm font-semibold ${scoreColor(pair.score)}`}>
               {riskLabel(pair.score, t)}
               {reviewBadge}
+              {pendingBadge}
             </p>
             <p className="text-xs text-gray-600 dark:text-gray-400">{t('adminOneTruthCrossSignals', { count: pair.signals.length })}</p>
           </div>
@@ -400,20 +426,16 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
               <GitCompareArrows className="h-3.5 w-3.5" />
               {t('adminOneTruthCompare')}
             </button>
-            {[
-              { status: 'reviewed', labelKey: 'adminOneTruthMarkReviewed' },
-              { status: 'confirmed', labelKey: 'adminOneTruthMarkConfirmed' },
-              { status: 'dismissed', labelKey: 'adminOneTruthMarkDismissed' },
-            ].map((action) => (
-              <button
-                key={action.status}
-                onClick={() => saveReview(action.status)}
-                disabled={saving !== ''}
-                className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-50"
-              >
-                {saving === action.status ? t('common.saving') : t(action.labelKey)}
-              </button>
-            ))}
+            <button
+              onClick={() => saveReview('reviewed')}
+              disabled={saving !== ''}
+              className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-50"
+            >
+              {saving === 'reviewed' ? t('common.saving') : t('adminOneTruthMarkReviewed')}
+            </button>
+            <span className="self-center text-xs text-gray-500">
+              {t('adminOneTruthVerdictHint')}
+            </span>
             <button
               onClick={() => navigate('/admin/moderation')}
               className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white"
@@ -512,7 +534,7 @@ function UserCard({ user, onView }) {
           {isBanned && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-400">{t('adminOneTruthStatusBanned')}</span>}
           {!isBanned && !isActive && <span className="rounded-full bg-yellow-500/15 px-2 py-0.5 text-xs font-medium text-yellow-400">{t('adminOneTruthStatusInactive')}</span>}
           {!isBanned && isActive && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-400">{t('adminOneTruthStatusActive')}</span>}
-          {user.identity_verified && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-300">{t('adminOneTruthVerified')}</span>}
+          {(user.verified ?? user.identity_verified) && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-300">{t('adminOneTruthVerified')}</span>}
         </div>
       </div>
 
@@ -671,7 +693,36 @@ function SuspectFilters({ meta, values, onChange, onClear }) {
 
 // ── P1 item 12.3: side-by-side evidence / counterevidence drawer ────────────
 
-function evidenceRows(userA, userB, t) {
+// A6 (D-1005): when the server sends raw-value match flags
+// (pair.evidenceMatches), the drawer renders those instead of comparing
+// the displayed strings. Analysts see masked placeholders ('[redacted]',
+// '***.***.***.***', 'Present'), and comparing those would flag every
+// masked pair as a match. Without server flags (older payloads), the local
+// string comparison stands.
+// C2 (D-1019, P2-5): Credit evidence labels. Only last-4 identifiers.
+function creditAccountLabel(user) {
+  const accounts = user.credit?.accounts || [];
+  if (!accounts.length) return '—';
+  return accounts.map((a) => `••••${a.accountNumberLast4 || '????'} · $${((a.balanceCents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).join(', ');
+}
+function creditCardLabel(user) {
+  const cards = user.credit?.cardLast4s || [];
+  if (!cards.length) return '—';
+  return `${user.credit.cards || cards.length} · ••••${cards.join(', ••••')}`;
+}
+function creditHoldsLabel(user) {
+  const holds = user.credit?.activeHolds || 0;
+  if (!holds) return '—';
+  return `${holds} · $${((user.credit.activeHoldCents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+function creditCashoutsLabel(user) {
+  const open = user.credit?.openCashouts || 0;
+  const total = user.credit?.cashouts || 0;
+  if (!total) return '—';
+  return `${open} / ${total}`;
+}
+
+function evidenceRows(userA, userB, t, matches) {
   const name = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || '—';
   const location = (u) => [u.city, u.state, u.country].filter(Boolean).join(', ') || '—';
   const yesNo = (v) => (v ? t('common.yes') : t('common.no'));
@@ -681,17 +732,24 @@ function evidenceRows(userA, userB, t) {
     { labelKey: 'adminOneTruthEvidencePhone', a: userA.phone || userA.phone_number || '—', b: userB.phone || userB.phone_number || '—' },
     { labelKey: 'adminOneTruthEvidenceLastIp', a: userA.last_login_ip || '—', b: userB.last_login_ip || '—' },
     { labelKey: 'adminOneTruthEvidenceDevice', a: (userA.terms_acceptance_ua || '—').slice(0, 80), b: (userB.terms_acceptance_ua || '—').slice(0, 80) },
-    { labelKey: 'adminOneTruthEvidenceIdentity', a: yesNo(userA.identity_verified), b: yesNo(userB.identity_verified) },
+    { labelKey: 'adminOneTruthEvidenceIdentity', a: yesNo(userA.verified ?? userA.identity_verified), b: yesNo(userB.verified ?? userB.identity_verified) },
     { labelKey: 'adminOneTruthEvidenceDidit', a: userA.didit_identity_hash ? t('adminOneTruthEvidencePresent') : t('adminOneTruthEvidenceAbsent'), b: userB.didit_identity_hash ? t('adminOneTruthEvidencePresent') : t('adminOneTruthEvidenceAbsent') },
     { labelKey: 'adminOneTruthEvidenceReferral', a: userA.referral_code || userA.referred_by || '—', b: userB.referral_code || userB.referred_by || '—' },
     { labelKey: 'adminOneTruthEvidenceCreated', a: userA.created_at ? new Date(userA.created_at).toLocaleDateString() : '—', b: userB.created_at ? new Date(userB.created_at).toLocaleDateString() : '—' },
     { labelKey: 'adminOneTruthEvidenceLocation', a: location(userA), b: location(userB) },
     { labelKey: 'adminOneTruthEvidenceBusinesses', a: String(userA.businesses?.length ?? userA.business_count ?? 0), b: String(userB.businesses?.length ?? userB.business_count ?? 0) },
     { labelKey: 'adminOneTruthEvidenceJobs', a: `${userA.ops?.jobsPosted || 0} / ${userA.ops?.jobsWorked || 0}`, b: `${userB.ops?.jobsPosted || 0} / ${userB.ops?.jobsWorked || 0}` },
+    { labelKey: 'adminOneTruthEvidenceCreditAccount', a: creditAccountLabel(userA), b: creditAccountLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditCard', a: creditCardLabel(userA), b: creditCardLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditHolds', a: creditHoldsLabel(userA), b: creditHoldsLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditCashouts', a: creditCashoutsLabel(userA), b: creditCashoutsLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditSanctions', a: yesNo((userA.credit?.sanctionsHits || 0) > 0), b: yesNo((userB.credit?.sanctionsHits || 0) > 0) },
   ];
   return rows.map((row) => ({
     ...row,
-    match: row.a !== '—' && row.b !== '—' && String(row.a).toLowerCase() === String(row.b).toLowerCase(),
+    match: matches && row.labelKey in matches
+      ? matches[row.labelKey]
+      : row.a !== '—' && row.b !== '—' && String(row.a).toLowerCase() === String(row.b).toLowerCase(),
   }));
 }
 
@@ -700,9 +758,14 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState('');
   const [saveError, setSaveError] = useState('');
+  // B7 (D-1014): verdicts need notes, and a confirm/dismiss only lands
+  // once a second, different admin votes the same way.
+  const [notes, setNotes] = useState('');
+  const [notice, setNotice] = useState('');
   if (!pair) return null;
 
-  const rows = evidenceRows(pair.userA, pair.userB, t);
+  const rows = evidenceRows(pair.userA, pair.userB, t, pair.evidenceMatches);
+  const notesValid = notes.trim().length >= 3;
   const handoffs = [
     { labelKey: 'adminOneTruthHandoffModeration', to: '/admin/moderation' },
     { labelKey: 'adminOneTruthHandoffEnforcement', to: '/admin/enforcement' },
@@ -711,24 +774,32 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
   const saveReview = async (status) => {
     setSaving(status);
     setSaveError('');
+    setNotice('');
     try {
       const { data } = await adminApi.post('/admin/one-truth/pairs/review', {
         userAId: pair.userA.id,
         userBId: pair.userB.id,
         status,
+        notes: notes.trim() || undefined,
       });
-      onReviewSaved(pair.pairKey || pair.id, data.review);
-    } catch {
-      setSaveError(t('adminOneTruthReviewFailed'));
+      onReviewSaved(pair.pairKey || pair.id, data.review, data.confirmation, data.fraudCaseId);
+      if (data.confirmation?.pending) {
+        setNotice(t('adminOneTruthPendingConfirmationNotice', { action: data.confirmation.action, received: data.confirmation.received, required: data.confirmation.required }));
+      } else if (data.fraudCaseId) {
+        setNotice(t('adminOneTruthFraudCaseOpened', { caseId: String(data.fraudCaseId).slice(0, 8) }));
+      }
+      if (status !== 'reviewed') setNotes('');
+    } catch (err) {
+      setSaveError(err?.response?.data?.error || t('adminOneTruthReviewFailed'));
     } finally {
       setSaving('');
     }
   };
 
   const reviewButtons = [
-    { status: 'reviewed', labelKey: 'adminOneTruthMarkReviewed' },
-    { status: 'confirmed', labelKey: 'adminOneTruthMarkConfirmed' },
-    { status: 'dismissed', labelKey: 'adminOneTruthMarkDismissed' },
+    { status: 'reviewed', labelKey: 'adminOneTruthMarkReviewed', needsNotes: false },
+    { status: 'confirmed', labelKey: 'adminOneTruthMarkConfirmed', needsNotes: true },
+    { status: 'dismissed', labelKey: 'adminOneTruthMarkDismissed', needsNotes: true },
   ];
 
   return (
@@ -785,16 +856,16 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
                   <ExternalLink className="h-3 w-3" />
                 </button>
               ))}
-              {[pair.userA, pair.userB].map((user, index) => (user.businesses?.[0] ? (
+              {[pair.userA, pair.userB].flatMap((user, index) => (user.businesses || []).map((business) => (
                 <button
-                  key={`biz-${user.id || index}`}
-                  onClick={() => navigate(`/admin/businesses/${user.businesses[0].id}/360`)}
+                  key={`biz-${user.id || index}-${business.id}`}
+                  onClick={() => navigate(`/admin/businesses/${business.id}/360`)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-300 transition hover:border-violet-500/50"
                 >
-                  {t('adminOneTruthHandoffBusiness')} {index === 0 ? 'A' : 'B'}
+                  {t('adminOneTruthHandoffBusiness')} {index === 0 ? 'A' : 'B'}{business.business_name ? ` · ${business.business_name}` : ''}
                   <ExternalLink className="h-3 w-3" />
                 </button>
-              ) : null))}
+              )))}
               {handoffs.map((handoff) => (
                 <button
                   key={handoff.to}
@@ -810,13 +881,28 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
         </div>
 
         <div className="border-t border-gray-200 dark:border-gray-800 p-5">
-          {saveError && <p className="mb-3 text-sm text-red-400">{saveError}</p>}
+          {saveError && <p role="alert" className="mb-3 text-sm text-red-400">{saveError}</p>}
+          {notice && <p className="mb-3 text-sm text-amber-300">{notice}</p>}
+          {pair.review?.pendingConfirmation && (
+            <p className="mb-3 text-sm text-amber-300">{t('adminOneTruthPendingConfirmation')}</p>
+          )}
+          <label className="mb-3 block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthReviewNotesLabel')}</span>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              placeholder={t('adminOneTruthReviewNotesPlaceholder')}
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-gray-500"
+            />
+          </label>
+          <p className="mb-3 text-xs text-gray-500">{t('adminOneTruthReviewNotesHint')}</p>
           <div className="flex flex-wrap gap-2">
             {reviewButtons.map((button) => (
               <button
                 key={button.status}
                 onClick={() => saveReview(button.status)}
-                disabled={saving !== ''}
+                disabled={saving !== '' || (button.needsNotes && !notesValid)}
                 className="rounded-2xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50"
               >
                 {saving === button.status ? t('common.saving') : t(button.labelKey)}
@@ -933,6 +1019,11 @@ export default function OneTruthPage() {
 
   const [filtersData, setFiltersData] = useState({ countries: [], regions: [] });
   const [filtersLoading, setFiltersLoading] = useState(true);
+  const [filtersError, setFiltersError] = useState('');
+  // C7 (D-1017, P3-1): request sequencing. Each list load captures a
+  // sequence number; a slower older response that lands after a newer
+  // request started is dropped instead of overwriting the newer page.
+  const requestSeqRef = useRef(0);
 
   const [country, setCountry] = useState('');
   const [regionId, setRegionId] = useState('');
@@ -992,16 +1083,19 @@ export default function OneTruthPage() {
 
   const loadFilters = useCallback(async () => {
     setFiltersLoading(true);
+    setFiltersError('');
     try {
       const { data } = await adminApi.get('/admin/one-truth/filters');
       setFiltersData({
         countries: data.countries || [],
         regions: data.regions || [],
       });
+    } catch (err) {
+      setFiltersError(err.response?.data?.error || err.message || t('adminOneTruthFiltersFailed'));
     } finally {
       setFiltersLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // P1 item 11: a 403 with code investigation_access_required means the
   // analyst holds no active grant; the page switches to the request flow.
@@ -1014,24 +1108,28 @@ export default function OneTruthPage() {
   }, []);
 
   const loadStats = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setStatsLoading(true);
     setStatsError('');
     try {
       const { data } = await adminApi.get('/admin/one-truth/stats', {
         params: activeScope,
       });
+      if (seq !== requestSeqRef.current) return;
       setStats(data);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       if (!handleReadError(err)) {
         setStatsError(err.response?.data?.error || err.message || t('adminOneTruthStatsFailed'));
       }
       setStats(null);
     } finally {
-      setStatsLoading(false);
+      if (seq === requestSeqRef.current) setStatsLoading(false);
     }
   }, [activeScope.country, activeScope.regionId, t, handleReadError]);
 
   const loadSuspects = useCallback(async (page = 1, filters = suspectFilters) => {
+    const seq = ++requestSeqRef.current;
     setSuspectLoading(true);
     setSuspectError('');
     try {
@@ -1047,21 +1145,24 @@ export default function OneTruthPage() {
           ...(filters.cohort ? { cohort: filters.cohort } : {}),
         },
       });
+      if (seq !== requestSeqRef.current) return;
       setSuspects(data.pairs || []);
       setSuspectTotal(data.total || 0);
       setSuspectPage(data.page || 1);
       setSuspectPages(data.totalPages || 1);
       setSuspectFilterMeta(data.filterMeta || { signalTypes: [], cohorts: [], reviewStatuses: [] });
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       if (!handleReadError(err)) {
         setSuspectError(err.response?.data?.error || err.message || t('adminOneTruthDetectionFailed'));
       }
     } finally {
-      setSuspectLoading(false);
+      if (seq === requestSeqRef.current) setSuspectLoading(false);
     }
   }, [activeScope.country, activeScope.regionId, t, suspectFilters, handleReadError]);
 
   const loadUsers = useCallback(async (page = 1, search = '') => {
+    const seq = ++requestSeqRef.current;
     setUsersLoading(true);
     setUsersError('');
     try {
@@ -1073,16 +1174,18 @@ export default function OneTruthPage() {
           ...activeScope,
         },
       });
+      if (seq !== requestSeqRef.current) return;
       setUsers(data.users || []);
       setUserTotal(data.total || 0);
       setUserPage(data.page || 1);
       setUserPages(data.totalPages || 1);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       if (!handleReadError(err)) {
         setUsersError(err.response?.data?.error || err.message || t('adminOneTruthUsersFailed'));
       }
     } finally {
-      setUsersLoading(false);
+      if (seq === requestSeqRef.current) setUsersLoading(false);
     }
   }, [activeScope.country, activeScope.regionId, t, handleReadError]);
 
@@ -1119,11 +1222,15 @@ export default function OneTruthPage() {
 
   const peopleStats = stats?.sections?.people || {};
 
-  const handleReviewSaved = useCallback((pairKey, review) => {
+  const handleReviewSaved = useCallback((pairKey, review, confirmation, fraudCaseId) => {
     setSuspects((prev) => prev.map((pair) =>
-      (pair.pairKey || pair.id) === pairKey ? { ...pair, review } : pair
+      (pair.pairKey || pair.id) === pairKey
+        ? { ...pair, review, reviewConfirmation: confirmation || null, fraudCaseId: fraudCaseId || pair.fraudCaseId || null }
+        : pair
     ));
-    setEvidencePair((prev) => (prev && (prev.pairKey || prev.id) === pairKey ? { ...prev, review } : prev));
+    setEvidencePair((prev) => (prev && (prev.pairKey || prev.id) === pairKey
+      ? { ...prev, review, reviewConfirmation: confirmation || null, fraudCaseId: fraudCaseId || prev.fraudCaseId || null }
+      : prev));
   }, []);
 
   const handleSuspectFilterChange = (next) => {
@@ -1158,7 +1265,7 @@ export default function OneTruthPage() {
                       <Shield className="h-5 w-5 text-orange-400" />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/80">{t('adminOneTruthSuperAdmin')}</p>
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/80">{t('adminOneTruthEyebrow')}</p>
                       <h1 className="text-3xl font-semibold text-gray-900 dark:text-white">{t('adminOneTruthTitle')}</h1>
                     </div>
                   </div>
@@ -1256,6 +1363,19 @@ export default function OneTruthPage() {
                   </select>
                 </label>
 
+                {filtersError ? (
+                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+                    <p>{filtersError}</p>
+                    <button
+                      type="button"
+                      onClick={loadFilters}
+                      className="mt-2 font-medium underline underline-offset-2 hover:text-red-200"
+                    >
+                      {t('common.retry')}
+                    </button>
+                  </div>
+                ) : null}
+
                 <button
                   onClick={clearFilters}
                   disabled={!country && !regionId}
@@ -1299,6 +1419,7 @@ export default function OneTruthPage() {
           <MetricSectionCard sectionKey="commerce" stats={stats?.sections?.commerce} />
           <MetricSectionCard sectionKey="rentals" stats={stats?.sections?.rentals} />
           <MetricSectionCard sectionKey="money" stats={stats?.sections?.money} />
+          <MetricSectionCard sectionKey="credit" stats={stats?.sections?.credit} />
           <MetricSectionCard sectionKey="consulting" stats={stats?.sections?.consulting} />
         </div>
 

@@ -38,6 +38,9 @@ async function fixture() {
     export const getOxsteedCreditAccountDetails = async () => ({ accountId: '1', accountNumber: '8123456789', memberCode: '12345678', accountHolderName: 'Fixture Customer' });
     export const getOxsteedCreditFeeQuote = async () => ({ feeCents: 0, currencyCode: 'USD' });
     export const getOxsteedCreditTransferRecipient = async () => null;
+    export const getOxsteedCreditIdentityVerification = async () => null;
+    export const requestOxsteedCreditIdentityVerification = async (payload, key) => { record('identity-verification-request', payload, key); return {}; };
+    export const appealOxsteedCreditIdentityVerification = async (id, payload, key) => { record('identity-verification-appeal', { id, ...payload }, key); return {}; };
     export const resolveOxsteedCreditTransferRecipient = async () => null;
     export const getOxsteedCreditConversionQuote = async () => null;
     export const createOxsteedCreditConversionQuote = async (payload, key) => { record('conversion-quote', payload, key); return { quote: { id: 'q1', sourceCurrencyCode: payload.sourceCurrencyCode, targetCurrencyCode: payload.targetCurrencyCode, sourceAmountMinorUnits: payload.sourceAmountMinorUnits, targetAmountMinorUnits: 900, feeAmountMinorUnits: 25, rateNumerator: 9, rateDenominator: 10, status: 'active', expiresAt: '2026-11-29T00:00:00Z' } }; };
@@ -127,8 +130,9 @@ test('redesign renders in five locales, themes, RTL, mobile and reduced motion',
       const addCredit=page.getByRole('button',{name:t.addCredit,exact:true});
       await addCredit.waitFor();
       // Hero action row: money-out actions are enabled while the rail is on.
+      // (A1/D-1000 removed customer withdraw-to-bank, so there is no
+      // Withdraw hero button anymore; Send and Pay in Store cover it.)
       assert.equal(await page.getByRole('button',{name:t.send,exact:true}).isDisabled(),false);
-      assert.equal(await page.getByRole('button',{name:t.withdraw,exact:true}).isDisabled(),false);
       assert.equal(await page.getByRole('button',{name:t.payInStore,exact:true}).isDisabled(),false);
       // The hero card thumbnail shows the masked number, never the full one.
       await page.getByText('•••• •••• •••• 1234').waitFor();
@@ -223,7 +227,7 @@ test('money-out actions disable with a stated reason while the rail is paused', 
     await addCredit.waitFor();
     assert.equal(await addCredit.isDisabled(),false);
     assert.equal(await page.getByRole('button',{name:t.send,exact:true}).isDisabled(),true);
-    assert.equal(await page.getByRole('button',{name:t.withdraw,exact:true}).isDisabled(),true);
+    // No Withdraw hero button anymore (A1/D-1000 removed withdraw-to-bank).
     assert.equal(await page.getByRole('button',{name:t.payInStore,exact:true}).isDisabled(),true);
     await page.getByText(t.moneyOutBlockedRail,{exact:true}).waitFor();
     await page.getByRole('button',{name:t.more,exact:true}).click();

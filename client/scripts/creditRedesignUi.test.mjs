@@ -60,12 +60,22 @@ test('classifyRecipientInput tells UUID, account number, and card number apart',
   assert.equal(classifyRecipientInput('123e4567-e89b-12d3-a456-426614174000'), 'customerId');
   assert.equal(classifyRecipientInput('8123456789'), 'accountNumber');
   assert.equal(classifyRecipientInput('9700123456789012'), 'cardNumber');
+  // A4 (D-1003): the 8-digit member code resolves in Send.
+  assert.equal(classifyRecipientInput('12345678'), 'memberCode');
+  assert.equal(classifyRecipientInput('1234 5678'), 'memberCode');
+  assert.equal(classifyRecipientInput('1234-5678'), 'memberCode');
   // A scanned card number may carry spaces or dashes.
   assert.equal(classifyRecipientInput('9700 1234 5678 9012'), 'cardNumber');
   assert.equal(classifyRecipientInput('9700-1234-5678-9012'), 'cardNumber');
   assert.equal(classifyRecipientInput(''), 'unknown');
   assert.equal(classifyRecipientInput('12345'), 'unknown');
   assert.equal(classifyRecipientInput('not-an-id'), 'unknown');
+  // C9 (D-1024, P3-5): the reject direction for member codes. Seven digits
+  // is not a code, nine digits is a routing-number length and must never
+  // classify as a member code, and a letter breaks the digit run.
+  assert.equal(classifyRecipientInput('1234567'), 'unknown');
+  assert.equal(classifyRecipientInput('123456789'), 'unknown');
+  assert.equal(classifyRecipientInput('1234567a'), 'unknown');
 });
 
 test('formatMaskedCardNumber never shows more than the last four', () => {

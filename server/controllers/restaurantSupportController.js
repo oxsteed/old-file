@@ -1599,6 +1599,7 @@ exports.adminApproveResolution = async (req, res, next) => {
       // second admin executes the approval via the registered executor.
       const gate = await require('../services/dualApprovalService').requestMoneyMovementApproval({
         movementType: 'support_resolution_refund', referenceKey: `restaurant-support-case:${caseId}`,
+        forceQueue: true,
         amountCents: amount, currencyCode: currencyCode || 'USD', requestedBy: req.user.id,
         idempotencyKey: req.get('Idempotency-Key') || `support-resolution:${caseId}:${resolution}:${amount}`,
         payload: { caseId, resolution, amountCents: amount, makerAdminId: req.user.id },

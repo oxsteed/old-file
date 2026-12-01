@@ -1,12 +1,21 @@
 'use strict';
 
 /**
- * One Truth duplicate-signal linking (decision 10).
+ * One Truth duplicate-signal linking (decision 10, extended by the
+ * email-audit batch B1, D-1008).
  *
- * Users sharing a signal (same phone, same last login IP) form a group. The
- * linear comparison links each member to ONE reference user, the earliest
- * account in the group, so a group of k users yields k-1 links instead of
- * k(k-1)/2. A NAT IP shared by 5,000 users is now 4,999 links, not ~12.5M.
+ * Users sharing a signal (same phone, same last login IP, ...) form a
+ * group. The linear comparison links each member to ONE reference user,
+ * the earliest account in the group, so a group of k users yields k-1
+ * links instead of k(k-1)/2. A NAT IP shared by 5,000 users is now 4,999
+ * links, not ~12.5M.
+ *
+ * B1: all signals for ONE pair merge into a SINGLE scored card. Two
+ * users sharing a phone (3) and an IP (3) are one score-6 High card, not
+ * two score-3 Medium cards. The score is the sum of the merged signals'
+ * weights, so the score bands at 4 and 6 are reachable and the
+ * cross-signal UI (`pair.signals.length > 1`) finally has data. Pair
+ * keys are unchanged (`aId:bId`), so existing review state still applies.
  *
  * The old pairwise shape (every pair in every group) is kept for one release
  * behind `?comparison=pairwise` and is marked deprecated in the response.
@@ -35,22 +44,33 @@ function comparisonMode(raw) {
  * (one_truth_pair_limit_exceeded) as soon as the pair count would exceed
  * it, so a dashboard request cannot materialize an unbounded pair array.
  * The limit bounds memory, not coverage: callers must refine scope when
- * it trips. Unset means unbounded (existing callers, tests).
+ * it trips. Unset means unbounded (existing callers, tests). The count
+ * is of merged pair cards, not of signals.
  */
 function linkSignalGroups(groups, mode = 'linear', { maxPairs = null } = {}) {
   const pairs = [];
-  const seen = new Set();
+  const pairByKey = new Map();
   const outGroups = [];
   const push = (aId, bId, g, referenceUserId) => {
     const key = aId < bId ? `${aId}:${bId}` : `${bId}:${aId}`;
-    if (seen.has(`${key}|${g.signalType}`)) return;
-    seen.add(`${key}|${g.signalType}`);
-    pairs.push({
+    const existing = pairByKey.get(key);
+    if (existing) {
+      // B1: merge the new signal into the existing card instead of
+      // emitting a second card for the same pair.
+      if (!existing.signals.some((s) => s.type === g.signalType)) {
+        existing.signals.push({ type: g.signalType, label: g.label, weight: g.weight });
+        existing.score = existing.signals.reduce((sum, s) => sum + s.weight, 0);
+      }
+      return;
+    }
+    const pair = {
       userA: { id: aId }, userB: { id: bId },
       signals: [{ type: g.signalType, label: g.label, weight: g.weight }],
       score: g.weight,
       ...(referenceUserId ? { referenceUserId } : {}),
-    });
+    };
+    pairByKey.set(key, pair);
+    pairs.push(pair);
     if (maxPairs !== null && pairs.length > maxPairs) {
       const error = new Error(`Suspect pairs exceed the configured limit (${maxPairs}); refine the scope to review a smaller set.`);
       error.statusCode = 413;

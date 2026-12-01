@@ -171,6 +171,13 @@ async function requestMoneyMovementApproval({
         requestedBy, key, JSON.stringify(payload || {})]
     );
     const approval = inserted.rows[0];
+    // Fail closed: an INSERT ... RETURNING that yields no row must never
+    // surface as a raw TypeError on approval.id below. Every money rail
+    // (A3, D-1002) force-queues through here, so a silent queue failure
+    // would look like a successful queue to the maker.
+    if (!approval) {
+      throw new AppError('Money movement approval could not be queued', 500, 'money_movement_queue_failed');
+    }
     logger.info('[dualApproval] money movement queued for second approval', {
       approvalId: approval.id, movementType, referenceKey, amountCents: amount, requestedBy,
     });

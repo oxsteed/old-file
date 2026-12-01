@@ -3992,13 +3992,19 @@ async function getIssuedLastStatement(customerId, accountId, currency) {
 async function getCustomerCreditAccountDetails(customerId, { currencyCode = CREDIT_CURRENCY } = {}) {
   const currency = assertSupportedCreditCurrency(currencyCode);
   const { rows: accountRows } = await pool.query(
-    `SELECT id
+    `SELECT id, account_number
        FROM oxsteed_credit_accounts
       WHERE account_type = 'customer_wallet' AND customer_id = $1 AND currency_code = $2
       LIMIT 1`,
     [customerId, currency]
   );
   const account = accountRows[0] || null;
+  const preMintAccountNumber = account?.account_number || null;
+  const { rows: preMintMemberCodeRows } = await pool.query(
+    'SELECT member_code FROM oxsteed_credit_member_codes WHERE customer_id = $1',
+    [customerId],
+  );
+  const preMintMemberCode = preMintMemberCodeRows[0]?.member_code || null;
 
   const { rows: holderRows } = await pool.query(
     `SELECT first_name, last_name FROM users WHERE id = $1 LIMIT 1`,
@@ -4064,6 +4070,37 @@ async function getCustomerCreditAccountDetails(customerId, { currencyCode = CRED
     ).then(({ rows: withdrawalRows }) => withdrawalRows[0] || {}),
   ]);
 
+  // Credit redesign (D-795/D-796): bank-like account identity. The
+  // account number is one per currency account; the member code is one
+  // per customer and replaces any routing number (never 9 digits).
+  const accountNumber = account ? await getOrCreateAccountNumber(account.id) : null;
+  const memberCode = await getOrCreateMemberCode(customerId);
+
+  // C8 (D-1023, P2-6): the account-details GET lazily mints the account
+  // number and member code on first read. The mint is intentional, but
+  // until now it left no audit event. Write one per minted identifier;
+  // a failed audit write must never fail the read itself.
+  try {
+    if (account && !preMintAccountNumber && accountNumber) {
+      await pool.query(
+        `INSERT INTO oxsteed_credit_audit_events
+           (action_type, actor_user_id, customer_id, resource_type, resource_id, after_state)
+         VALUES ('credit.account_number.issued', $1, $1, 'credit_account', $2, $3::jsonb)`,
+        [customerId, String(account.id), JSON.stringify({ accountNumber })],
+      );
+    }
+    if (memberCode && !preMintMemberCode) {
+      await pool.query(
+        `INSERT INTO oxsteed_credit_audit_events
+           (action_type, actor_user_id, customer_id, resource_type, resource_id, after_state)
+         VALUES ('credit.member_code.issued', $1, $1, 'credit_member_code', $2, $3::jsonb)`,
+        [customerId, String(customerId), JSON.stringify({ memberCode })],
+      );
+    }
+  } catch (error) {
+    logger.warn('Credit identifier mint audit failed', { customerId, error: error?.message });
+  }
+
   return {
     currencyCode: currency,
     accountId: account?.id ? String(account.id) : null,
@@ -4088,13 +4125,11 @@ async function getCustomerCreditAccountDetails(customerId, { currencyCode = CRED
       totalCents: Number(pendingWithdrawalsRow.total_cents || 0),
       count: Number(pendingWithdrawalsRow.withdrawal_count || 0),
     },
-    // Credit redesign (D-795/D-796): bank-like account identity. The
-    // account number is one per currency account; the member code is one
-    // per customer and replaces any routing number (never 9 digits).
-    accountNumber: account ? await getOrCreateAccountNumber(account.id) : null,
-    memberCode: await getOrCreateMemberCode(customerId),
+    accountNumber,
+    memberCode,
     accountHolderName,
   };
+
 }
 
 // Credit redesign (D-795/D-796): bank-like account identity.
@@ -4189,10 +4224,113 @@ async function getOrCreateMemberCode(customerId) {
   throw new AppError('Member code could not be issued', 503, 'credit_member_code_unavailable');
 }
 
+// C8 (D-1023, P2-5): server-generated Credit artifacts (the account
+// letter, the statement CSV) were hardcoded English. The app's axios
+// client sends Accept-Language with the user's chosen locale on every
+// request, so the artifact is rendered in that locale; anything outside
+// the five shipped locales falls back to English, like the client.
+const CREDIT_SHIPPED_LOCALES = ['en', 'es', 'fr', 'ht', 'ar'];
+const CREDIT_LOCALE_TAGS = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', ht: 'ht-HT', ar: 'ar-EG' };
+function creditLocaleFromHeader(header) {
+  const tag = String(header || '').split(',')[0].trim().split(';')[0].trim().toLowerCase();
+  const primary = tag.split('-')[0].split('_')[0];
+  return CREDIT_SHIPPED_LOCALES.includes(primary) ? primary : 'en';
+}
+const CREDIT_ACCOUNT_LETTER_COPY = {
+  en: {
+    title: 'OxSteed Credit \u2014 Account Letter',
+    holder: 'Account holder: ',
+    accountNumber: 'Account number: ',
+    memberCode: 'OxSteed member code: ',
+    currency: 'Currency: ',
+    issued: 'Issued: ',
+    disclaimer: [
+      'Accepted at OxSteed partners only. This letter confirms the account',
+      'details above for OxSteed Credit; it is not a bank account and the',
+      'member code is not a bank routing number.',
+    ],
+  },
+  es: {
+    title: 'OxSteed Credit \u2014 Carta de cuenta',
+    holder: 'Titular de la cuenta: ',
+    accountNumber: 'N\u00famero de cuenta: ',
+    memberCode: 'C\u00f3digo de miembro de OxSteed: ',
+    currency: 'Moneda: ',
+    issued: 'Emitida: ',
+    disclaimer: [
+      'Aceptada solo en los socios de OxSteed. Esta carta confirma los datos',
+      'de la cuenta anteriores de OxSteed Credit; no es una cuenta bancaria y el',
+      'c\u00f3digo de miembro no es un n\u00famero de ruta bancaria.',
+    ],
+  },
+  fr: {
+    title: 'OxSteed Credit \u2014 Lettre de compte',
+    holder: 'Titulaire du compte : ',
+    accountNumber: 'Num\u00e9ro de compte : ',
+    memberCode: 'Code membre OxSteed : ',
+    currency: 'Devise : ',
+    issued: '\u00c9mise : ',
+    disclaimer: [
+      'Accept\u00e9e uniquement chez les partenaires OxSteed. Cette lettre confirme les',
+      'coordonn\u00e9es ci-dessus pour OxSteed Credit ; ce n\u2019est pas un compte bancaire et le',
+      'code membre n\u2019est pas un num\u00e9ro d\u2019acheminement bancaire.',
+    ],
+  },
+  ht: {
+    title: 'OxSteed Credit \u2014 L\u00e8t kont',
+    holder: 'Titil\u00e8 kont lan: ',
+    accountNumber: 'Nimewo kont: ',
+    memberCode: 'K\u00f2d manm OxSteed: ',
+    currency: 'Lajan: ',
+    issued: 'Em\u00e8t: ',
+    disclaimer: [
+      'Aksepte s\u00e8lman nan patn\u00e8 OxSteed yo. L\u00e8t sa a konfime enf\u00f2masyon',
+      'kont ki anwo yo pou OxSteed Credit; se pa yon kont labank epi',
+      'k\u00f2d manm nan pa yon nimewo wout labank.',
+    ],
+  },
+  ar: {
+    title: 'OxSteed Credit \u2014 \u062e\u0637\u0627\u0628 \u0627\u0644\u062d\u0633\u0627\u0628',
+    holder: '\u0635\u0627\u062d\u0628 \u0627\u0644\u062d\u0633\u0627\u0628: ',
+    accountNumber: '\u0631\u0642\u0645 \u0627\u0644\u062d\u0633\u0627\u0628: ',
+    memberCode: '\u0631\u0645\u0632 \u0639\u0636\u0648 OxSteed: ',
+    currency: '\u0627\u0644\u0639\u0645\u0644\u0629: ',
+    issued: '\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0625\u0635\u062f\u0627\u0631: ',
+    disclaimer: [
+      '\u0645\u0642\u0628\u0648\u0644 \u0644\u062f\u0649 \u0634\u0631\u0643\u0627\u0621 OxSteed \u0641\u0642\u0637. \u064a\u0624\u0643\u062f \u0647\u0630\u0627 \u0627\u0644\u062e\u0637\u0627\u0628 \u0628\u064a\u0627\u0646\u0627\u062a',
+      '\u0627\u0644\u062d\u0633\u0627\u0628 \u0623\u0639\u0644\u0627\u0647 \u0627\u0644\u062e\u0627\u0635\u0629 \u0628\u0640 OxSteed Credit\u061b \u0648\u0647\u0648 \u0644\u064a\u0633 \u062d\u0633\u0627\u0628\u0627\u064b \u0645\u0635\u0631\u0641\u064a\u0627\u064b',
+      '\u0648\u0631\u0645\u0632 \u0627\u0644\u0639\u0636\u0648 \u0644\u064a\u0633 \u0631\u0642\u0645 \u062a\u0648\u062c\u064a\u0647 \u0645\u0635\u0631\u0641\u064a.',
+    ],
+  },
+};
+const CREDIT_STATEMENT_CSV_HEADERS = {
+  en: ['Date', 'Transaction ID', 'Type', 'Description', 'Restaurant', 'Order ID', 'Direction', 'Amount (cents)', 'Currency', 'Balance after (cents)', 'Reference'],
+  es: ['Fecha', 'ID de transacci\u00f3n', 'Tipo', 'Descripci\u00f3n', 'Restaurante', 'ID de pedido', 'Direcci\u00f3n', 'Importe (centavos)', 'Moneda', 'Saldo despu\u00e9s (centavos)', 'Referencia'],
+  fr: ['Date', 'ID de transaction', 'Type', 'Description', 'Restaurant', 'ID de commande', 'Direction', 'Montant (centimes)', 'Devise', 'Solde apr\u00e8s (centimes)', 'R\u00e9f\u00e9rence'],
+  ht: ['Dat', 'ID tranzaksyon', 'Tip', 'Deskripsyon', 'Restoran', 'ID k\u00f2mand', 'Direksyon', 'Montan (santim)', 'Lajan', 'Balans apre (santim)', 'Referans'],
+  ar: ['\u0627\u0644\u062a\u0627\u0631\u064a\u062e', '\u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0639\u0627\u0645\u0644\u0629', '\u0627\u0644\u0646\u0648\u0639', '\u0627\u0644\u0648\u0635\u0641', '\u0627\u0644\u0645\u0637\u0639\u0645', '\u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0637\u0644\u0628', '\u0627\u0644\u0627\u062a\u062c\u0627\u0647', '\u0627\u0644\u0645\u0628\u0644\u063a (\u0633\u0646\u062a)', '\u0627\u0644\u0639\u0645\u0644\u0629', '\u0627\u0644\u0631\u0635\u064a\u062f \u0628\u0639\u062f (\u0633\u0646\u062a)', '\u0627\u0644\u0645\u0631\u062c\u0639'],
+};
+// Pure builder for the letter body, unit-tested without a DB.
+function buildAccountLetterLines(details, issuedAt, locale = 'en') {
+  const copy = CREDIT_ACCOUNT_LETTER_COPY[locale] || CREDIT_ACCOUNT_LETTER_COPY.en;
+  const issued = new Intl.DateTimeFormat(CREDIT_LOCALE_TAGS[locale] || 'en-US', { dateStyle: 'medium' }).format(new Date(issuedAt));
+  return [
+    copy.title,
+    '',
+    `${copy.holder}${details.accountHolderName || 'OxSteed Credit customer'}`,
+    `${copy.accountNumber}${details.accountNumber || '\u2014'}`,
+    `${copy.memberCode}${details.memberCode || '\u2014'}`,
+    `${copy.currency}${details.currencyCode}`,
+    `${copy.issued}${issued}`,
+    '',
+    ...copy.disclaimer,
+  ];
+}
+
 // Credit redesign (D-797): the downloadable account letter (name, account
 // number, member code, currency). The letter moves no money; the caller
 // proves a fresh step-up challenge first, and the download is audit-logged.
-async function issueAccountLetter({ customerId, currencyCode = CREDIT_CURRENCY, challengeId, code, correlationId, requestIp } = {}) {
+async function issueAccountLetter({ customerId, currencyCode = CREDIT_CURRENCY, challengeId, code, correlationId, requestIp, locale } = {}) {
   const { verifyStepupChallenge } = require('./stepupChallengeService');
   // A nominal 1-cent binding: the challenge service requires a positive
   // amount, and the letter itself moves no money.
@@ -4205,6 +4343,7 @@ async function issueAccountLetter({ customerId, currencyCode = CREDIT_CURRENCY, 
   });
   const details = await getCustomerCreditAccountDetails(customerId, { currencyCode });
   const issuedAt = new Date().toISOString();
+  const letterLocale = CREDIT_SHIPPED_LOCALES.includes(locale) ? locale : 'en';
   await pool.query(
     `INSERT INTO oxsteed_credit_audit_events
        (action_type, actor_user_id, customer_id, resource_type, resource_id, correlation_id, request_ip, after_state)
@@ -4212,19 +4351,7 @@ async function issueAccountLetter({ customerId, currencyCode = CREDIT_CURRENCY, 
     [customerId, String(details.accountId || ''), correlationId || null, requestIp || null,
       JSON.stringify({ currencyCode: details.currencyCode, accountNumber: details.accountNumber, memberCode: details.memberCode })],
   );
-  const lines = [
-    'OxSteed Credit — Account Letter',
-    '',
-    `Account holder: ${details.accountHolderName || 'OxSteed Credit customer'}`,
-    `Account number: ${details.accountNumber || '—'}`,
-    `OxSteed member code: ${details.memberCode || '—'}`,
-    `Currency: ${details.currencyCode}`,
-    `Issued: ${issuedAt}`,
-    '',
-    'Accepted at OxSteed partners only. This letter confirms the account',
-    'details above for OxSteed Credit; it is not a bank account and the',
-    'member code is not a bank routing number.',
-  ];
+  const lines = buildAccountLetterLines(details, issuedAt, letterLocale);
   return { filename: `oxsteed-credit-account-letter-${details.currencyCode}.txt`, text: `${lines.join('\n')}\n`, issuedAt, details };
 }
 
@@ -4241,6 +4368,28 @@ async function resolveTransferRecipientByAccountNumber(accountNumber) {
        FROM oxsteed_credit_accounts a
        JOIN users u ON u.id = a.customer_id
       WHERE a.account_type = 'customer_wallet' AND a.account_number = $1
+        AND u.role = 'customer' AND u.is_active = TRUE AND u.deleted_at IS NULL
+      LIMIT 1`,
+    [normalized],
+  );
+  if (!rows[0]) return null;
+  const displayName = [rows[0].first_name, rows[0].last_name].filter(Boolean).join(' ').trim();
+  return { customerId: String(rows[0].id), displayName: displayName || null };
+}
+
+// Email-audit batch A4 (D-1003): resolve a transfer recipient by 8-digit
+// member code, the identifier the Send hint already tells users to ask
+// for. Same shape as the account/card resolvers: display name only, only
+// for active customer accounts; an unresolvable code reads as the same
+// 404 as any other identifier, never a guessed recipient.
+async function resolveTransferRecipientByMemberCode(memberCode) {
+  const normalized = String(memberCode || '').replace(/[\s-]/g, '');
+  if (!/^\d{8}$/.test(normalized)) return null;
+  const { rows } = await pool.query(
+    `SELECT u.id, u.first_name, u.last_name
+       FROM oxsteed_credit_member_codes m
+       JOIN users u ON u.id = m.customer_id
+      WHERE m.member_code = $1
         AND u.role = 'customer' AND u.is_active = TRUE AND u.deleted_at IS NULL
       LIMIT 1`,
     [normalized],
@@ -4270,8 +4419,8 @@ async function resolveTransferRecipientByCardNumber(cardNumber) {
 // F-15: the shared hardened helper.
 const csvCell = require('../utils/csv').csvQuotedCell;
 
-function customerCreditStatementCsv(statement) {
-  const headers = ['Date', 'Transaction ID', 'Type', 'Description', 'Restaurant', 'Order ID', 'Direction', 'Amount (cents)', 'Currency', 'Balance after (cents)', 'Reference'];
+function customerCreditStatementCsv(statement, { locale } = {}) {
+  const headers = CREDIT_STATEMENT_CSV_HEADERS[locale] || CREDIT_STATEMENT_CSV_HEADERS.en;
   const lines = [headers.map(csvCell).join(',')];
   for (const transaction of statement.transactions) {
     lines.push([
@@ -4997,8 +5146,11 @@ module.exports = {
   getOrCreateAccountNumber,
   getOrCreateMemberCode,
   issueAccountLetter,
+  buildAccountLetterLines,
+  creditLocaleFromHeader,
   resolveTransferRecipientByAccountNumber,
   resolveTransferRecipientByCardNumber,
+  resolveTransferRecipientByMemberCode,
   customerCreditStatementCsv,
   getCustomerCreditTransaction,
   // Group 13 Slice 4b (659): pure reversal derivation, unit-tested without a DB.
