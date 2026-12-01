@@ -3252,6 +3252,7 @@
     "twoFactorCodePlaceholder": "Code à 6 chiffres ou code de secours",
     "twoFactorCodeRequired": "Saisissez votre code d'authentification",
     "twoFactorSessionExpired": "Votre session de vérification a expiré. Veuillez vous reconnecter.",
+    "idleSignout": "Vous avez été déconnecté après 30 minutes sans activité. Connectez-vous de nouveau pour continuer.",
     "twoFactorInvalid": "Le code d'authentification n'a pas pu être vérifié",
     "twoFactorSubmit": "Vérifier et se connecter",
     "twoFactorBack": "Retour à l'e-mail et au mot de passe"
@@ -40483,7 +40484,13 @@
     "adminAccountRequest.stepupCode": "Code d'authentification",
     "adminAccountRequest.stepupCancel": "Annuler",
     "adminAccountRequest.stepupVerify": "Vérifier et continuer",
-    "adminAccountRequest.stepupFailed": "Ce code n'a pas été vérifié. La demande n'a pas été envoyée."
+    "adminAccountRequest.stepupFailed": "Ce code n'a pas été vérifié. La demande n'a pas été envoyée.",
+    "adminAccountChange.stepupTitle": "Confirmez votre identité",
+    "adminAccountChange.stepupBody": "Cette modification de compte du personnel nécessite un nouveau code d'authentification. Saisissez votre code actuel pour continuer.",
+    "adminAccountChange.stepupCode": "Code d'authentification",
+    "adminAccountChange.stepupCancel": "Annuler",
+    "adminAccountChange.stepupVerify": "Vérifier et continuer",
+    "adminAccountChange.stepupFailed": "Ce code n'a pas pu être vérifié. La modification n'a pas été effectuée."
   },
   "adminSupportSettings": {
     "pageTitle": "Paramètres",
@@ -40977,6 +40984,25 @@
     "consultantReply": "Réponse du consultant",
     "closeButton": "Fermer"
   },
+  "adminSessionAllowlist": {
+    "hint": "Quand cette liste est vide, l'administrateur peut se connecter de n'importe où. Ajoutez une entrée pour limiter les connexions à ce réseau ou à cet appareil.",
+    "loading": "Chargement…",
+    "loadFailed": "Impossible de charger la liste autorisée.",
+    "addFailed": "Impossible d'ajouter cette entrée.",
+    "removeFailed": "Impossible de supprimer cette entrée.",
+    "empty": "Aucune restriction. Cet administrateur peut se connecter depuis n'importe quel réseau ou appareil.",
+    "thisDevice": "Cet appareil",
+    "typeLabel": "Type",
+    "typeIp": "Adresse IP",
+    "typeCidr": "Plage IP (CIDR)",
+    "typeDevice": "Cet appareil",
+    "valueLabel": "Adresse ou plage",
+    "labelLabel": "Libellé",
+    "labelPlaceholder": "Bureau, domicile…",
+    "addButton": "Ajouter",
+    "confirmRemove": "Supprimer cette entrée de la liste autorisée ?",
+    "removeAriaLabel": "Supprimer l'entrée de la liste autorisée"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Le mot de passe temporaire doit comporter au moins 12 caractères.",
     "createFailed": "Échec de la création du compte.",
@@ -41021,6 +41047,8 @@
     "statusActive": "Actif",
     "statusDisabled": "Désactivé",
     "activityButton": "Activité",
+    "allowlistButton": "Liste autorisée",
+    "allowlistTitle": "Liste autorisée des sessions de {{name}}",
     "disableButton": "Désactiver",
     "enableButton": "Activer",
     "forceLogoutButton": "Forcer la déconnexion",
@@ -45475,6 +45503,7 @@
       "hint": "Décochez les onglets dont vous n'avez pas besoin. Ils seront masqués de votre barre latérale.",
       "metric-alerts": "Alertes de métriques"
     },
+    "allowlist": { "title": "Liste autorisée des sessions" },
     "profile": {
       "title": "Profile",
       "email": "Email",

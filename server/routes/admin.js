@@ -428,7 +428,11 @@ router.post('/super/oxsteed-credit/holds/:holdId/capture', requireAdmin, require
 // User management (privileged write)
 // ID / background "confirm" is super-admin only (trust & compliance).
 router.post('/users/:userId/verify', requireSuperAdmin, superCtrl.verifyUser);
-router.put('/users/:userId/role',    requireSuperAdmin, superCtrl.updateUserRole);
+// B6 (D-1013): role changes on staff accounts (promote/demote) need fresh
+// step-up. A2's two-person request flow still governs admin creation; the
+// middleware passes genuine promotions through to the handler's inline check.
+const { requireStaffChangeStepUp } = require('../middleware/requireFreshAuth');
+router.put('/users/:userId/role',    requireSuperAdmin, requireStaffChangeStepUp, superCtrl.updateUserRole);
 router.delete('/users/:userId',      requireSuperAdmin, superCtrl.deleteUser);
 router.post('/users/:userId/cancel-pending-deletion', requireSuperAdmin, superCtrl.cancelPendingDeletion);
 router.post('/users/:userId/restore', requireSuperAdmin, superCtrl.restoreUser);
@@ -557,7 +561,10 @@ router.get('/super/admin-accounts',             requireAdmin, requirePermission(
 router.get('/super/internal-staff',             requireSuperAdmin, superCtrl.getInternalStaffAccounts);
 router.post('/super/admin-accounts',            requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountCreate);
 router.post('/super/admin-accounts/:id/enable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountEnable);
-router.put('/super/admin-accounts/:id/status',  requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.toggleAdminAccountStatus);
+// B6 (D-1013): disabling (or re-enabling) an admin account needs fresh
+// step-up. The second-approver rule for disable/demote is NOT built here
+// (proposed to Emile, not decided); the single actor proves fresh TOTP.
+router.put('/super/admin-accounts/:id/status',  requireAdmin, requirePermission('manage_admin_accounts'), requireFreshAuth('admin_account_change'), superCtrl.toggleAdminAccountStatus);
 router.get('/super/admin-activity/:adminId',    requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminActivity);
 router.get('/super/admin-accounts/requests',    requireSuperAdmin, superCtrl.listAdminAccountRequests);
 router.post('/super/admin-accounts/requests/:id/approve', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.approveAdminAccountRequest);
@@ -568,6 +575,15 @@ router.post('/super/admin-accounts/requests/:id/cancel',  requireAdmin, requireP
 // manage_admin_accounts grant may file a create/enable request, so they
 // need a step-up path too. Same handler, same TOTP check.
 router.post('/super/admin-accounts/stepup/verify', requireAdmin, requirePermission('manage_admin_accounts'), rejectImpersonated, strictLimiter, refundsCtrl.verifyStepUp);
+// B6 (D-1013): optional per-admin session allow-list (IP/CIDR/device).
+// Super-admins manage any admin's list; an admin manages their own.
+const allowlistCtrl = require('../controllers/adminSessionAllowlistController');
+router.get('/super/admin-accounts/:id/session-allowlist', requireAdmin, requirePermission('manage_admin_accounts'), allowlistCtrl.listAllowlist);
+router.post('/super/admin-accounts/:id/session-allowlist', requireAdmin, requirePermission('manage_admin_accounts'), allowlistCtrl.addAllowlistEntryForStaff);
+router.delete('/super/admin-accounts/:id/session-allowlist/:entryId', requireAdmin, requirePermission('manage_admin_accounts'), allowlistCtrl.removeAllowlistEntryForStaff);
+router.get('/admin/session-allowlist', requireAdmin, allowlistCtrl.listOwnAllowlist);
+router.post('/admin/session-allowlist', requireAdmin, allowlistCtrl.addOwnAllowlistEntry);
+router.delete('/admin/session-allowlist/:entryId', requireAdmin, allowlistCtrl.removeOwnAllowlistEntry);
 
 // Logistics internal access bootstrap (super-admin self-setup)
 router.get('/super/logistics-internal-access/me', requireSuperAdmin, logisticsInternalAccessCtrl.getMyInternalAccess);

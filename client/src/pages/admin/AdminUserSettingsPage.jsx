@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { User, Shield, Bell, Key, Trash2, Plus, Copy, Check, LayoutGrid, AlertTriangle, Pencil } from 'lucide-react';
 import api from '../../api/axios';
+import SessionAllowlistManager from '../../admin/components/SessionAllowlistManager';
 import logger from '../../utils/logger';
 import { moneyMinor } from '../../lib/moneyExact';
 import './AdminUserSettingsPage.css';
@@ -393,6 +394,10 @@ export default function AdminUserSettingsPage() {
               </div>
             ))}
             {sessions.length === 0 && <p>{t('adminSettings.sessions.none', 'No active sessions.')}</p>}
+          </div>
+          <div className="admin-settings-section">
+            <h2>{t('adminSettings.allowlist.title')}</h2>
+            <SessionAllowlistManager targetId={null} />
           </div>
         )}
 

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../hooks/useAuth';
-import { UserPlus, Power, PowerOff, Activity, X, CheckCircle2 } from 'lucide-react';
+import { UserPlus, Power, PowerOff, Activity, X, CheckCircle2, ShieldCheck } from 'lucide-react';
 import adminApi from '../../../lib/adminApi';
+import SessionAllowlistManager from '../../components/SessionAllowlistManager';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import useDestructiveConfirm from '../../hooks/useDestructiveConfirm';
@@ -247,6 +248,8 @@ export default function AdminAccounts() {
   const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
   const [showCreate, setShowCreate] = useState(false);
   const [activity, setActivity]     = useState(null);
+  // B6 (D-1013): the admin whose session allow-list the super-admin is editing.
+  const [allowlistAdmin, setAllowlistAdmin] = useState(null);
   const [toast, setToast]     = useState('');
 
   const { data: admins = [], loading, error, reload } = useAbortableFetch(async (signal) => {
@@ -347,6 +350,11 @@ export default function AdminAccounts() {
     }
     const reason = window.prompt(t('adminAdminAccounts.disableReasonPrompt', { email: admin.email }));
     if (reason === null) return; // cancelled
+    // B6 (D-1013): disabling an admin account needs fresh step-up. The
+    // second-approver rule for disable was proposed, not decided, so the
+    // single actor proves fresh TOTP instead.
+    const code = await promptStepUp('admin_account_change', '/admin/super/admin-accounts/stepup/verify');
+    if (!code) return;
     try {
       await adminApi.put(`/admin/super/admin-accounts/${admin.id}/status`, { reason: reason || undefined });
       const actionLabel = admin.is_active
@@ -452,6 +460,11 @@ export default function AdminAccounts() {
                         className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs font-medium">
                         <Activity size={13} /> {t('adminAdminAccounts.activityButton')}
                       </button>
+                      <span className="text-gray-700">|</span>
+                      <button onClick={() => setAllowlistAdmin(admin)}
+                        className="flex items-center gap-1 text-teal-400 hover:text-teal-300 text-xs font-medium">
+                        <ShieldCheck size={13} /> {t('adminAdminAccounts.allowlistButton')}
+                      </button>
                       {!isMe && (
                         <>
                           <span className="text-gray-700">|</span>
@@ -556,6 +569,22 @@ export default function AdminAccounts() {
 
       {activity && (
         <ActivityDrawer admin={activity} onClose={() => setActivity(null)} />
+      )}
+      {allowlistAdmin && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60">
+          <div className="bg-white dark:bg-gray-900 border-l border-gray-300 dark:border-gray-700 w-full max-w-lg h-full overflow-y-auto flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-300 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900">
+              <div>
+                <h2 className="text-gray-900 dark:text-white font-semibold">{t('adminAdminAccounts.allowlistTitle', { name: `${allowlistAdmin.first_name} ${allowlistAdmin.last_name}` })}</h2>
+                <p className="text-gray-600 dark:text-gray-400 text-xs">{allowlistAdmin.email}</p>
+              </div>
+              <button onClick={() => setAllowlistAdmin(null)} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
+            </div>
+            <div className="flex-1 p-5">
+              <SessionAllowlistManager targetId={allowlistAdmin.id} />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -247,3 +247,24 @@ test('sidebar entries for grant-backed staff pages carry the manifest grant', ()
     );
   }
 });
+
+// Email-audit batch B6 (D-1013): staff-account changes need fresh step-up.
+// Disable/re-enable goes through requireFreshAuth('admin_account_change');
+// directly; role changes go through the staff-change middleware, which
+// passes genuine promotions to the handler's inline A2 check.
+test('staff-account changes require fresh step-up', () => {
+  const routes = read('../server/routes/admin.js');
+  assert.match(
+    routes,
+    /router\.put\('\/super\/admin-accounts\/:id\/status'[^;]*requireFreshAuth\('admin_account_change'\)/,
+    'admin-account status toggle must require fresh step-up',
+  );
+  assert.match(
+    routes,
+    /router\.put\('\/users\/:userId\/role'[^;]*requireStaffChangeStepUp/,
+    'role changes must require the staff-change step-up middleware',
+  );
+  const freshAuth = read('../server/middleware/requireFreshAuth.js');
+  assert.match(freshAuth, /async function requireStaffChangeStepUp/);
+  assert.match(freshAuth, /latestFreshAuthEvent\(req\.user\.id, 'admin_account_change'\)/);
+});

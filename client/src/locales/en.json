@@ -3252,6 +3252,7 @@
     "twoFactorCodePlaceholder": "6-digit code or backup code",
     "twoFactorCodeRequired": "Enter your authentication code",
     "twoFactorSessionExpired": "Your verification session expired. Please sign in again.",
+    "idleSignout": "You were signed out after 30 minutes without activity. Sign in again to continue.",
     "twoFactorInvalid": "The authentication code could not be verified",
     "twoFactorSubmit": "Verify and sign in",
     "twoFactorBack": "Back to email and password"
@@ -40483,7 +40484,13 @@
     "adminAccountRequest.stepupCode": "Authenticator code",
     "adminAccountRequest.stepupCancel": "Cancel",
     "adminAccountRequest.stepupVerify": "Verify and continue",
-    "adminAccountRequest.stepupFailed": "That code did not verify. The request was not filed."
+    "adminAccountRequest.stepupFailed": "That code did not verify. The request was not filed.",
+    "adminAccountChange.stepupTitle": "Verify it is you",
+    "adminAccountChange.stepupBody": "This staff account change needs a fresh authenticator code. Enter your current code to continue.",
+    "adminAccountChange.stepupCode": "Authenticator code",
+    "adminAccountChange.stepupCancel": "Cancel",
+    "adminAccountChange.stepupVerify": "Verify and continue",
+    "adminAccountChange.stepupFailed": "That code did not verify. The change was not made."
   },
   "adminSupportSettings": {
     "pageTitle": "Settings",
@@ -40977,6 +40984,25 @@
     "consultantReply": "Consultant reply",
     "closeButton": "Close"
   },
+  "adminSessionAllowlist": {
+    "hint": "When this list is empty, the admin can sign in from anywhere. Add an entry to restrict sign-ins to that network or device.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load the allow-list.",
+    "addFailed": "Could not add that entry.",
+    "removeFailed": "Could not remove that entry.",
+    "empty": "No restrictions. This admin can sign in from any network or device.",
+    "thisDevice": "This device",
+    "typeLabel": "Type",
+    "typeIp": "IP address",
+    "typeCidr": "IP range (CIDR)",
+    "typeDevice": "This device",
+    "valueLabel": "Address or range",
+    "labelLabel": "Label",
+    "labelPlaceholder": "Office, home…",
+    "addButton": "Add",
+    "confirmRemove": "Remove this allow-list entry?",
+    "removeAriaLabel": "Remove allow-list entry"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Temporary password must be at least 12 characters.",
     "createFailed": "Failed to create account.",
@@ -41021,6 +41047,8 @@
     "statusActive": "Active",
     "statusDisabled": "Disabled",
     "activityButton": "Activity",
+    "allowlistButton": "Allow-list",
+    "allowlistTitle": "Session allow-list for {{name}}",
     "disableButton": "Disable",
     "enableButton": "Enable",
     "forceLogoutButton": "Force Logout",
@@ -45475,6 +45503,7 @@
       "hint": "Uncheck tabs you do not need. They will be hidden from your sidebar.",
       "metric-alerts": "Metric alerts"
     },
+    "allowlist": { "title": "Session Allow-list" },
     "profile": {
       "title": "Profile",
       "email": "Email",

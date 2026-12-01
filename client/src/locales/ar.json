@@ -3252,6 +3252,7 @@
     "twoFactorCodePlaceholder": "رمز من 6 أرقام أو رمز احتياطي",
     "twoFactorCodeRequired": "أدخل رمز المصادقة",
     "twoFactorSessionExpired": "انتهت جلسة التحقق. يرجى تسجيل الدخول مرة أخرى.",
+    "idleSignout": "تم تسجيل خروجك بعد 30 دقيقة دون نشاط. سجّل الدخول مرة أخرى للمتابعة.",
     "twoFactorInvalid": "تعذر التحقق من رمز المصادقة",
     "twoFactorSubmit": "تحقق وسجّل الدخول",
     "twoFactorBack": "العودة إلى البريد الإلكتروني وكلمة المرور"
@@ -40597,7 +40598,13 @@
     "adminAccountRequest.stepupCode": "رمز المصادقة",
     "adminAccountRequest.stepupCancel": "إلغاء",
     "adminAccountRequest.stepupVerify": "تحقق ومتابعة",
-    "adminAccountRequest.stepupFailed": "تعذّر التحقق من هذا الرمز. لم يتم إرسال الطلب."
+    "adminAccountRequest.stepupFailed": "تعذّر التحقق من هذا الرمز. لم يتم إرسال الطلب.",
+    "adminAccountChange.stepupTitle": "أكّد هويتك",
+    "adminAccountChange.stepupBody": "يتطلب تغيير حساب الموظف هذا رمز مصادقة جديدًا. أدخل رمزك الحالي للمتابعة.",
+    "adminAccountChange.stepupCode": "رمز المصادقة",
+    "adminAccountChange.stepupCancel": "إلغاء",
+    "adminAccountChange.stepupVerify": "تحقق ومتابعة",
+    "adminAccountChange.stepupFailed": "تعذّر التحقق من هذا الرمز. لم يتم إجراء التغيير."
   },
   "adminSupportSettings": {
     "pageTitle": "الإعدادات",
@@ -41091,6 +41098,25 @@
     "consultantReply": "رد المستشار",
     "closeButton": "إغلاق"
   },
+  "adminSessionAllowlist": {
+    "hint": "عندما تكون هذه القائمة فارغة، يمكن للمسؤول تسجيل الدخول من أي مكان. أضف إدخالًا لتقييد عمليات تسجيل الدخول على تلك الشبكة أو ذلك الجهاز.",
+    "loading": "جارٍ التحميل…",
+    "loadFailed": "تعذّر تحميل القائمة المسموحة.",
+    "addFailed": "تعذّر إضافة هذا الإدخال.",
+    "removeFailed": "تعذّر إزالة هذا الإدخال.",
+    "empty": "لا توجد قيود. يمكن لهذا المسؤول تسجيل الدخول من أي شبكة أو جهاز.",
+    "thisDevice": "هذا الجهاز",
+    "typeLabel": "النوع",
+    "typeIp": "عنوان IP",
+    "typeCidr": "نطاق IP (CIDR)",
+    "typeDevice": "هذا الجهاز",
+    "valueLabel": "العنوان أو النطاق",
+    "labelLabel": "التسمية",
+    "labelPlaceholder": "المكتب، المنزل…",
+    "addButton": "إضافة",
+    "confirmRemove": "إزالة هذا الإدخال من القائمة المسموحة؟",
+    "removeAriaLabel": "إزالة إدخال القائمة المسموحة"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "يجب أن تتكون كلمة المرور المؤقتة من 12 حرفاً على الأقل.",
     "createFailed": "تعذّر إنشاء الحساب.",
@@ -41135,6 +41161,8 @@
     "statusActive": "نشط",
     "statusDisabled": "معطّل",
     "activityButton": "النشاط",
+    "allowlistButton": "القائمة المسموحة",
+    "allowlistTitle": "القائمة المسموحة لجلسات {{name}}",
     "disableButton": "تعطيل",
     "enableButton": "تفعيل",
     "forceLogoutButton": "فرض تسجيل الخروج",
@@ -45589,6 +45617,7 @@
       "hint": "ألغِ تحديد علامات التبويب التي لا تحتاجها. سيتم إخفاؤها من الشريط الجانبي.",
       "metric-alerts": "تنبيهات المقاييس"
     },
+    "allowlist": { "title": "القائمة المسموحة للجلسات" },
     "profile": {
       "title": "Profile",
       "email": "Email",

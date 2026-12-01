@@ -3252,6 +3252,7 @@
     "twoFactorCodePlaceholder": "Código de 6 dígitos o código de respaldo",
     "twoFactorCodeRequired": "Ingresa tu código de autenticación",
     "twoFactorSessionExpired": "Tu sesión de verificación expiró. Inicia sesión nuevamente.",
+    "idleSignout": "Se cerró tu sesión después de 30 minutos sin actividad. Inicia sesión de nuevo para continuar.",
     "twoFactorInvalid": "No se pudo verificar el código de autenticación",
     "twoFactorSubmit": "Verificar e iniciar sesión",
     "twoFactorBack": "Volver al correo y la contraseña"
@@ -40483,7 +40484,13 @@
     "adminAccountRequest.stepupCode": "Código de autenticación",
     "adminAccountRequest.stepupCancel": "Cancelar",
     "adminAccountRequest.stepupVerify": "Verificar y continuar",
-    "adminAccountRequest.stepupFailed": "Ese código no se verificó. La solicitud no se envió."
+    "adminAccountRequest.stepupFailed": "Ese código no se verificó. La solicitud no se envió.",
+    "adminAccountChange.stepupTitle": "Verifica que eres tú",
+    "adminAccountChange.stepupBody": "Este cambio de cuenta del personal necesita un código nuevo del autenticador. Ingresa tu código actual para continuar.",
+    "adminAccountChange.stepupCode": "Código del autenticador",
+    "adminAccountChange.stepupCancel": "Cancelar",
+    "adminAccountChange.stepupVerify": "Verificar y continuar",
+    "adminAccountChange.stepupFailed": "Ese código no se verificó. El cambio no se realizó."
   },
   "adminSupportSettings": {
     "pageTitle": "Ajustes",
@@ -40977,6 +40984,25 @@
     "consultantReply": "Respuesta del consultor",
     "closeButton": "Cerrar"
   },
+  "adminSessionAllowlist": {
+    "hint": "Cuando esta lista está vacía, el administrador puede iniciar sesión desde cualquier lugar. Agrega una entrada para restringir los inicios de sesión a esa red o dispositivo.",
+    "loading": "Cargando…",
+    "loadFailed": "No se pudo cargar la lista permitida.",
+    "addFailed": "No se pudo agregar esa entrada.",
+    "removeFailed": "No se pudo eliminar esa entrada.",
+    "empty": "Sin restricciones. Este administrador puede iniciar sesión desde cualquier red o dispositivo.",
+    "thisDevice": "Este dispositivo",
+    "typeLabel": "Tipo",
+    "typeIp": "Dirección IP",
+    "typeCidr": "Rango de IP (CIDR)",
+    "typeDevice": "Este dispositivo",
+    "valueLabel": "Dirección o rango",
+    "labelLabel": "Etiqueta",
+    "labelPlaceholder": "Oficina, casa…",
+    "addButton": "Agregar",
+    "confirmRemove": "¿Eliminar esta entrada de la lista permitida?",
+    "removeAriaLabel": "Eliminar entrada de la lista permitida"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "La contraseña temporal debe tener al menos 12 caracteres.",
     "createFailed": "No se pudo crear la cuenta.",
@@ -41021,6 +41047,8 @@
     "statusActive": "Activo",
     "statusDisabled": "Desactivado",
     "activityButton": "Actividad",
+    "allowlistButton": "Lista permitida",
+    "allowlistTitle": "Lista permitida de sesiones de {{name}}",
     "disableButton": "Desactivar",
     "enableButton": "Activar",
     "forceLogoutButton": "Forzar cierre de sesión",
@@ -45475,6 +45503,7 @@
       "hint": "Desmarca las pestañas que no necesites. Se ocultarán de tu barra lateral.",
       "metric-alerts": "Alertas de métricas"
     },
+    "allowlist": { "title": "Lista permitida de sesiones" },
     "profile": {
       "title": "Profile",
       "email": "Email",

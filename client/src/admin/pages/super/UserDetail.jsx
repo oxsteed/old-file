@@ -361,6 +361,7 @@ export default function UserDetail() {
       setStepUpError(parseApiError(err, t(
         stepUpPurpose === 'super_admin_password_set' ? 'adminUserDetail.password.stepupFailed'
         : stepUpPurpose === 'admin_account_request' ? 'adminUserDetail.adminAccountRequest.stepupFailed'
+        : stepUpPurpose === 'admin_account_change' ? 'adminUserDetail.adminAccountChange.stepupFailed'
         : 'adminUserDetail.impersonate.stepupFailed')));
     } finally { setStepUpVerifying(false); }
   };
@@ -380,6 +381,14 @@ export default function UserDetail() {
       codeLabel: t('adminUserDetail.adminAccountRequest.stepupCode'),
       cancelLabel: t('adminUserDetail.adminAccountRequest.stepupCancel'),
       verifyLabel: t('adminUserDetail.adminAccountRequest.stepupVerify'),
+    }
+    : stepUpPurpose === 'admin_account_change'
+    ? {
+      title: t('adminUserDetail.adminAccountChange.stepupTitle'),
+      body: t('adminUserDetail.adminAccountChange.stepupBody'),
+      codeLabel: t('adminUserDetail.adminAccountChange.stepupCode'),
+      cancelLabel: t('adminUserDetail.adminAccountChange.stepupCancel'),
+      verifyLabel: t('adminUserDetail.adminAccountChange.stepupVerify'),
     }
     : {};
 
@@ -586,9 +595,15 @@ export default function UserDetail() {
     if (!ok) return;
     // A2 (D-1001): promoting an account to admin is a two-person action.
     // The maker presents fresh step-up first; the server files the request
-    // and a second super-admin approves it. Other role changes stay direct.
+    // and a second super-admin approves it.
+    // B6 (D-1013): every other role change (demotions, super-admin changes,
+    // non-admin role changes) needs fresh step-up with purpose
+    // 'admin_account_change' before the PUT.
     if (role === 'admin' && !['admin', 'super_admin'].includes(data?.user?.role)) {
       const code = await promptStepUpCode('admin_account_request');
+      if (!code) return;
+    } else {
+      const code = await promptStepUpCode('admin_account_change');
       if (!code) return;
     }
     setWorking(true);

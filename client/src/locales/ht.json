@@ -3553,6 +3553,7 @@
     "twoFactorCodePlaceholder": "Kòd 6 chif oswa kòd sekou",
     "twoFactorCodeRequired": "Antre kòd otantifikasyon ou",
     "twoFactorSessionExpired": "Sesyon verifikasyon ou ekspire. Tanpri konekte ankò.",
+    "idleSignout": "Yo dekonekte w apre 30 minit san aktivite. Konekte ankò pou kontinye.",
     "twoFactorInvalid": "Nou pa t kapab verifye kòd otantifikasyon an",
     "twoFactorSubmit": "Verifye epi konekte",
     "twoFactorBack": "Retounen nan imel ak modpas"
@@ -40483,7 +40484,13 @@
     "adminAccountRequest.stepupCode": "Kòd otantifikatè",
     "adminAccountRequest.stepupCancel": "Anile",
     "adminAccountRequest.stepupVerify": "Verifye epi kontinye",
-    "adminAccountRequest.stepupFailed": "Kòd sa a pa verifye. Demann lan pa t voye."
+    "adminAccountRequest.stepupFailed": "Kòd sa a pa verifye. Demann lan pa t voye.",
+    "adminAccountChange.stepupTitle": "Konfime se ou menm",
+    "adminAccountChange.stepupBody": "Chanjman kont anplwaye sa a bezwen yon nouvo kòd otantifikatè. Antre kòd ou ye kounye a pou kontinye.",
+    "adminAccountChange.stepupCode": "Kòd otantifikatè",
+    "adminAccountChange.stepupCancel": "Anile",
+    "adminAccountChange.stepupVerify": "Verifye epi kontinye",
+    "adminAccountChange.stepupFailed": "Kòd sa a pa t verifye. Chanjman an pa t fèt."
   },
   "adminSupportSettings": {
     "pageTitle": "Paramèt",
@@ -40977,6 +40984,25 @@
     "consultantReply": "Repons konsiltan an",
     "closeButton": "Fèmen"
   },
+  "adminSessionAllowlist": {
+    "hint": "Lè lis sa a vid, administratè a ka konekte nenpòt kote. Ajoute yon antre pou limite koneksyon yo nan rezo oswa aparèy sa a.",
+    "loading": "Ap chaje…",
+    "loadFailed": "Yo pa t kapab chaje lis otorize a.",
+    "addFailed": "Yo pa t kapab ajoute antre sa a.",
+    "removeFailed": "Yo pa t kapab retire antre sa a.",
+    "empty": "Pa gen restriksyon. Administratè sa a ka konekte nan nenpòt rezo oswa aparèy.",
+    "thisDevice": "Aparèy sa a",
+    "typeLabel": "Tip",
+    "typeIp": "Adrès IP",
+    "typeCidr": "Plaj IP (CIDR)",
+    "typeDevice": "Aparèy sa a",
+    "valueLabel": "Adrès oswa plaj",
+    "labelLabel": "Etikèt",
+    "labelPlaceholder": "Biwo, lakay…",
+    "addButton": "Ajoute",
+    "confirmRemove": "Retire antre sa a nan lis otorize a?",
+    "removeAriaLabel": "Retire antre nan lis otorize a"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Modpas tanporè a dwe gen omwen 12 karaktè.",
     "createFailed": "Pa t kapab kreye kont lan.",
@@ -41021,6 +41047,8 @@
     "statusActive": "Aktif",
     "statusDisabled": "Dezaktive",
     "activityButton": "Aktivite",
+    "allowlistButton": "Lis otorize",
+    "allowlistTitle": "Lis otorize sesyon {{name}}",
     "disableButton": "Dezaktive",
     "enableButton": "Aktive",
     "forceLogoutButton": "Fòse dekoneksyon",
@@ -45475,6 +45503,7 @@
       "hint": "Dechwazi onglet ou pa bezwen yo. Y ap kache nan ba lateral ou a.",
       "metric-alerts": "Alèt metrik"
     },
+    "allowlist": { "title": "Lis otorize sesyon" },
     "profile": {
       "title": "Profile",
       "email": "Email",

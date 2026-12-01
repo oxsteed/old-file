@@ -14,6 +14,8 @@ const { liftExpiredSuspension } = require('../utils/suspension');
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
 const REFRESH_EXPIRES_IN = process.env.REFRESH_EXPIRES_IN || '7d';
+// B6 (D-1013): admin refresh tokens are shorter-lived (12h default).
+const { isAdminRole, adminRefreshExpiresIn } = require('../utils/adminSessionPolicy');
 
 // Review P2-7-F12: warn-once flag for the unconfigured-Didit fail-open.
 let diditUnconfiguredWarned = false;
@@ -37,10 +39,11 @@ function generateTokens(user, extraClaims = {}) {
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN, algorithm: 'HS256' }
   );
+  // B6 (D-1013): admin/super_admin refresh tokens expire in 12h, not 7d.
   const refreshToken = jwt.sign(
     { id: user.id, type: 'refresh' },
     JWT_SECRET,
-    { expiresIn: REFRESH_EXPIRES_IN, algorithm: 'HS256' }
+    { expiresIn: isAdminRole(user.role) ? adminRefreshExpiresIn() : REFRESH_EXPIRES_IN, algorithm: 'HS256' }
   );
   return { accessToken, refreshToken, sid };
 }
@@ -416,6 +419,20 @@ async function authenticate(req, res, next) {
     req.user = user;
     req.isAdmin = ['admin', 'super_admin'].includes(user.role);
     req.isSuperAdmin = user.role === 'super_admin';
+    // B6 (D-1013): idle clock for admin sessions. Throttled to one write
+    // per session per 5 minutes so ordinary admin traffic does not hammer
+    // the sessions table; the refresh endpoint refuses a session idle for
+    // more than ADMIN_IDLE_TIMEOUT_MINUTES. Fire-and-forget: a failed
+    // touch must never fail the request. Impersonation sessions are
+    // excluded (their lifetime is governed by the impersonation log).
+    if (req.isAdmin && decoded?.sid && !decoded.impersonation) {
+      pool.query(
+        `UPDATE sessions SET last_activity_at = NOW()
+          WHERE csrf_sid = $1 AND user_id = $2 AND is_valid = TRUE
+            AND (last_activity_at IS NULL OR last_activity_at < NOW() - interval '5 minutes')`,
+        [decoded.sid, user.id],
+      ).catch(() => {});
+    }
     next();
   } catch (err) {
     if (err?.code === 'membership_expiry_unavailable') return res.status(503).json({error:'Access checks temporarily unavailable',code:err.code,retryable:true});
