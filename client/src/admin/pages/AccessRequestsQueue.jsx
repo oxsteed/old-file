@@ -57,6 +57,25 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
   const [reasonCode, setReasonCode] = useState('review_complete');
   const [note, setNote] = useState('');
   const [infoRequest, setInfoRequest] = useState('');
+  // D-1044/D-1046 (Group 17 slice 4, 866/868): question template picker
+  // and due date for the information request. The template body is
+  // resolved from the locale catalog and sent as the final text; the
+  // due date is a calendar date 1-90 days out.
+  const [templateKey, setTemplateKey] = useState('custom');
+  const [dueDate, setDueDate] = useState('');
+  const [templates, setTemplates] = useState([]);
+  const [remindBusy, setRemindBusy] = useState(false);
+  useEffect(() => {
+    if (!(req.reviewerActions || []).includes('request_information')) return;
+    accessAPI.reviewQuestionTemplates(req.capability).then((d) => setTemplates(d.templates || [])).catch(() => setTemplates([]));
+  }, [req.id, req.capability]);
+  const dueMin = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const dueMax = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+  const pickTemplate = (key) => {
+    setTemplateKey(key);
+    if (key && key !== 'custom') setInfoRequest(t(`progressiveAccess.questionTemplates.${key}.body`, { ns: NS }));
+    else setInfoRequest('');
+  };
   const [audienceConfirmed, setAudienceConfirmed] = useState(false);
   // D-1043 (Group 17 slice 3, 865): duplicate link/unlink state. The
   // server re-checks the version on every call; a conflict reloads the
@@ -98,6 +117,10 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
         reasonCode: decision === 'approve' || decision === 'decline' || decision === 'request_information' ? reasonCode : undefined,
         note: note.trim() || undefined,
         informationRequest: decision === 'request_information' ? infoRequest.trim() : undefined,
+        // D-1044/D-1046 (Group 17 slice 4, 866/868): the template key
+        // and due date ride the information request only.
+        templateKey: decision === 'request_information' && templateKey && templateKey !== 'custom' ? templateKey : undefined,
+        dueDate: decision === 'request_information' && dueDate ? dueDate : undefined,
         // 740 (D-783): only on approve, and only when the reviewer
         // checked something — an empty retention is the same as none,
         // and sending nothing keeps the approval working if the prior
@@ -142,6 +165,25 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
       toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
     } finally {
       setTransferBusy(false);
+    }
+  };
+
+  // D-1047 (Group 17 slice 4, 869): nudge the applicant that the case
+  // waits on information. The server enforces the 24-hour cooldown; a
+  // 409 means a reminder was sent too soon.
+  const remind = async () => {
+    if (remindBusy) return;
+    setRemindBusy(true);
+    try {
+      await accessAPI.reviewRemind(req.id, { expectedVersion: req.version }, keyFor('remind'));
+      toast.success(t('progressiveAccess.admin.reminder.sentToast', { ns: NS }));
+      onDecided();
+    } catch (err) {
+      const code = errorCode(err);
+      toast.error(t(code === 'reminder_too_soon' ? 'progressiveAccess.admin.reminder.tooSoon' : 'progressiveAccess.errors.generic', { ns: NS }));
+      if (code === 'request_version_conflict') onDecided();
+    } finally {
+      setRemindBusy(false);
     }
   };
 
@@ -349,6 +391,84 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
         </ol>
       </section>
 
+      {data.informationRound && (
+        <section aria-labelledby="ar-information">
+          <h3 id="ar-information" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.information.title', { ns: NS })}</h3>
+          <dl className="mt-1 space-y-1 text-sm">
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.information.question', { ns: NS })}</dt>
+              <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">{data.informationRound.question}</dd>
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.information.askedBy', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
+                {data.informationRound.askedByName || data.informationRound.askedBy || '—'}
+                {data.informationRound.askedAt ? ` · ${new Date(data.informationRound.askedAt).toLocaleDateString()}` : ''}
+              </dd>
+            </div>
+            {data.informationRound.templateKey && (
+              <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                <dt className="text-gray-500">{t('progressiveAccess.admin.infoRequest.template', { ns: NS })}</dt>
+                <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{t(`progressiveAccess.questionTemplates.${data.informationRound.templateKey}.title`, { ns: NS, defaultValue: data.informationRound.templateKey })}</dd>
+              </div>
+            )}
+            {data.informationRound.dueAt && (
+              <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                <dt className="text-gray-500">{t('progressiveAccess.admin.infoRequest.dueDate', { ns: NS })}</dt>
+                <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
+                  {new Date(data.informationRound.dueAt).toLocaleDateString()}
+                  {data.informationRound.overdue && (
+                    <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-300">{t('progressiveAccess.admin.overdue', { ns: NS })}</span>
+                  )}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {data.informationRound.status === 'answered' ? (
+            <>
+              <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
+                {t('progressiveAccess.admin.information.responded', { ns: NS, date: data.informationRound.respondedAt ? new Date(data.informationRound.respondedAt).toLocaleDateString() : '' })}
+              </p>
+              {(data.informationRound.changedFields || []).length === 0 ? (
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.information.noChanges', { ns: NS })}</p>
+              ) : (
+                <dl className="mt-2 space-y-1 text-sm">
+                  {data.informationRound.changedFields.map((c) => (
+                    <div key={c.field} className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                      <dt className="text-gray-500">{t(`progressiveAccess.fields.${c.field}`, { ns: NS, defaultValue: c.field })}</dt>
+                      <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">
+                        {formatAnswer(c.before)} → {formatAnswer(c.after)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </>
+          ) : (
+            <div className="mt-2 space-y-1 text-sm">
+              <p className="text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.information.waiting', { ns: NS })}</p>
+              {req.status === 'needs_information' && (
+                <>
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    {t('progressiveAccess.admin.reminder.sent', { ns: NS, count: data.informationRound.reminderCount || 0 })}
+                    {data.informationRound.lastReminderAt ? ` · ${t('progressiveAccess.admin.reminder.lastSent', { ns: NS, date: new Date(data.informationRound.lastReminderAt).toLocaleString() })}` : ''}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={remindBusy || (data.informationRound.nextReminderAt && new Date(data.informationRound.nextReminderAt).getTime() > Date.now())}
+                    onClick={remind}
+                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50"
+                    data-track="ui.admin.access_requests.remind"
+                  >
+                    {t('progressiveAccess.admin.reminder.send', { ns: NS })}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       <section aria-labelledby="ar-attachments">
         <h3 id="ar-attachments" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.attachments.title', { ns: NS })}</h3>
         {(data.attachments || []).length === 0 ? (
@@ -441,10 +561,24 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
             </label>
           )}
           {actions.includes('request_information') && (
-            <label className="block text-sm text-gray-700 dark:text-gray-200">
-              {t('progressiveAccess.admin.informationRequest', { ns: NS })}
-              <textarea className={cls} rows={2} maxLength={1000} value={infoRequest} onChange={(e) => setInfoRequest(e.target.value)} />
-            </label>
+            <>
+              <label className="block text-sm text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.infoRequest.template', { ns: NS })}
+                <select className={cls} value={templateKey} onChange={(e) => pickTemplate(e.target.value)}>
+                  {templates.map((tpl) => (
+                    <option key={tpl.key} value={tpl.key}>{t(`progressiveAccess.questionTemplates.${tpl.key}.title`, { ns: NS, defaultValue: tpl.key })}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.informationRequest', { ns: NS })}
+                <textarea className={cls} rows={2} maxLength={1000} value={infoRequest} onChange={(e) => setInfoRequest(e.target.value)} />
+              </label>
+              <label className="block text-sm text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.infoRequest.dueDate', { ns: NS })}
+                <input type="date" className={cls} min={dueMin} max={dueMax} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </label>
+            </>
           )}
           {needsInvestorConfirmation && (
             <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
@@ -1009,6 +1143,14 @@ export default function AccessRequestsQueue() {
                         ? t('progressiveAccess.admin.assignedTo', { ns: NS, name: r.assignedReviewerName })
                         : t('progressiveAccess.admin.unassigned', { ns: NS })}
                     </span>
+                    {r.infoDueAt && (
+                      <span className="block text-xs text-gray-600 dark:text-gray-300">
+                        {t('progressiveAccess.admin.due', { ns: NS, date: new Date(r.infoDueAt).toLocaleDateString() })}
+                        {r.infoOverdue && (
+                          <span className="ml-1 font-semibold text-red-700 dark:text-red-300">{t('progressiveAccess.admin.overdue', { ns: NS })}</span>
+                        )}
+                      </span>
+                    )}
                     {r.escalationReason && (
                       <span className="block text-xs text-amber-700 dark:text-amber-300" dir="auto">
                         {t('progressiveAccess.admin.escalated', { ns: NS, reason: r.escalationReason })}

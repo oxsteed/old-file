@@ -6679,6 +6679,17 @@
     },
     "editTitle": "Application: {{capability}}",
     "reviewerAsked": "The reviewer asked:",
+    "infoDue": "The reviewer asked for a response by {{date}}.",
+    "questionTemplates": {
+      "missing_document": { "title": "Missing document", "body": "Please provide the missing document or proof for this application, so we can verify it." },
+      "clarify_answer": { "title": "Clarify an answer", "body": "Please clarify your answer so we can verify the details." },
+      "identity_proof": { "title": "Proof of identity", "body": "Please provide proof of identity matching the name on this application." },
+      "business_details": { "title": "Business details", "body": "Please confirm the business details: the legal name, the address, and who may act for the business." },
+      "payout_setup": { "title": "Payout setup", "body": "Please complete your payout setup so we can pay you if this application is approved." },
+      "reports_scope": { "title": "Reports scope", "body": "Please confirm exactly which reports you need and for which entities." },
+      "franchise_territory": { "title": "Franchise territory", "body": "Please confirm the territory you are applying for and your operating plan." },
+      "custom": { "title": "Write your own question" }
+    },
     "choose": "Choose…",
     "listHint": "Separate items with commas.",
     "withdrawTitle": "Withdraw application?",
@@ -6925,6 +6936,27 @@
       "reasonCode": "Reason shown to the applicant",
       "note": "Internal note (not shown to the applicant)",
       "informationRequest": "What should the applicant add?",
+      "infoRequest": {
+        "template": "Question template",
+        "dueDate": "Due date (optional)"
+      },
+      "information": {
+        "title": "Information request",
+        "question": "Question",
+        "askedBy": "Asked by",
+        "responded": "Answered on {{date}}",
+        "waiting": "Waiting for the applicant to respond.",
+        "noChanges": "The applicant made no changes to the answers."
+      },
+      "reminder": {
+        "sent": "Reminders sent: {{count}}",
+        "lastSent": "Last sent {{date}}",
+        "send": "Send reminder",
+        "sentToast": "Reminder sent.",
+        "tooSoon": "A reminder was already sent recently. Please wait before sending another."
+      },
+      "due": "Due {{date}}",
+      "overdue": "Overdue",
       "investorConfirm": "I reviewed the requested audience and datasets; approval creates only this scoped reporting access.",
       "retainedScope": {
         "title": "Retained scope",

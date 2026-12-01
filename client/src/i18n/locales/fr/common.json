@@ -6679,6 +6679,17 @@
     },
     "editTitle": "Demande : {{capability}}",
     "reviewerAsked": "L'examinateur a demandé :",
+    "infoDue": "Le réviseur a demandé une réponse avant le {{date}}.",
+    "questionTemplates": {
+      "missing_document": { "title": "Document manquant", "body": "Veuillez fournir le document ou le justificatif manquant pour cette demande, afin que nous puissions la vérifier." },
+      "clarify_answer": { "title": "Préciser une réponse", "body": "Veuillez préciser votre réponse afin que nous puissions vérifier les détails." },
+      "identity_proof": { "title": "Preuve d’identité", "body": "Veuillez fournir une preuve d’identité correspondant au nom indiqué dans cette demande." },
+      "business_details": { "title": "Détails de l’entreprise", "body": "Veuillez confirmer les détails de l’entreprise : la dénomination sociale, l’adresse et les personnes habilitées à agir pour elle." },
+      "payout_setup": { "title": "Configuration des paiements", "body": "Veuillez compléter la configuration des paiements afin que nous puissions vous payer si cette demande est approuvée." },
+      "reports_scope": { "title": "Périmètre des rapports", "body": "Veuillez confirmer exactement quels rapports vous sont nécessaires et pour quelles entités." },
+      "franchise_territory": { "title": "Territoire de franchise", "body": "Veuillez confirmer le territoire demandé et votre plan d’exploitation." },
+      "custom": { "title": "Rédiger votre propre question" }
+    },
     "choose": "Choisir…",
     "listHint": "Séparez les éléments par des virgules.",
     "withdrawTitle": "Retirer la demande ?",
@@ -6925,6 +6936,27 @@
       "reasonCode": "Motif affiché au demandeur",
       "note": "Note interne (non visible par le demandeur)",
       "informationRequest": "Que doit ajouter le demandeur ?",
+      "infoRequest": {
+        "template": "Modèle de question",
+        "dueDate": "Date limite (facultative)"
+      },
+      "information": {
+        "title": "Demande d’informations",
+        "question": "Question",
+        "askedBy": "Demandé par",
+        "responded": "Répondu le {{date}}",
+        "waiting": "En attente de la réponse du candidat.",
+        "noChanges": "Le candidat n’a apporté aucune modification aux réponses."
+      },
+      "reminder": {
+        "sent": "Rappels envoyés : {{count}}",
+        "lastSent": "Dernier envoi {{date}}",
+        "send": "Envoyer un rappel",
+        "sentToast": "Rappel envoyé.",
+        "tooSoon": "Un rappel a déjà été envoyé récemment. Veuillez attendre avant d’en envoyer un autre."
+      },
+      "due": "Échéance {{date}}",
+      "overdue": "En retard",
       "investorConfirm": "J’ai vérifié l’audience et les rapports demandés ; l’approbation crée uniquement cet accès aux rapports limité.",
       "retainedScope": {
         "title": "Portée conservée",

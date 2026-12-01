@@ -6679,6 +6679,17 @@
     },
     "editTitle": "Solicitud: {{capability}}",
     "reviewerAsked": "El revisor preguntó:",
+    "infoDue": "El revisor pidió una respuesta antes del {{date}}.",
+    "questionTemplates": {
+      "missing_document": { "title": "Documento faltante", "body": "Proporcione el documento o comprobante que falta para esta solicitud, para que podamos verificarla." },
+      "clarify_answer": { "title": "Aclarar una respuesta", "body": "Aclare su respuesta para que podamos verificar los detalles." },
+      "identity_proof": { "title": "Prueba de identidad", "body": "Proporcione una prueba de identidad que coincida con el nombre de esta solicitud." },
+      "business_details": { "title": "Datos de la empresa", "body": "Confirme los datos de la empresa: el nombre legal, la dirección y quién puede actuar en su nombre." },
+      "payout_setup": { "title": "Configuración de pagos", "body": "Complete la configuración de pagos para que podamos pagarle si se aprueba esta solicitud." },
+      "reports_scope": { "title": "Alcance de los informes", "body": "Confirme exactamente qué informes necesita y para qué entidades." },
+      "franchise_territory": { "title": "Territorio de franquicia", "body": "Confirme el territorio que solicita y su plan de operaciones." },
+      "custom": { "title": "Escribir su propia pregunta" }
+    },
     "choose": "Elige…",
     "listHint": "Separa los elementos con comas.",
     "withdrawTitle": "¿Retirar la solicitud?",
@@ -6925,6 +6936,27 @@
       "reasonCode": "Motivo que verá el solicitante",
       "note": "Nota interna (el solicitante no la ve)",
       "informationRequest": "¿Qué debe agregar el solicitante?",
+      "infoRequest": {
+        "template": "Plantilla de pregunta",
+        "dueDate": "Fecha límite (opcional)"
+      },
+      "information": {
+        "title": "Solicitud de información",
+        "question": "Pregunta",
+        "askedBy": "Preguntado por",
+        "responded": "Respondido el {{date}}",
+        "waiting": "Esperando la respuesta del solicitante.",
+        "noChanges": "El solicitante no cambió las respuestas."
+      },
+      "reminder": {
+        "sent": "Recordatorios enviados: {{count}}",
+        "lastSent": "Último envío {{date}}",
+        "send": "Enviar recordatorio",
+        "sentToast": "Recordatorio enviado.",
+        "tooSoon": "Ya se envió un recordatorio recientemente. Espere antes de enviar otro."
+      },
+      "due": "Vence {{date}}",
+      "overdue": "Atrasado",
       "investorConfirm": "He revisado la audiencia y los informes solicitados; la aprobación solo crea este acceso de informes con alcance limitado.",
       "retainedScope": {
         "title": "Ámbito retenido",

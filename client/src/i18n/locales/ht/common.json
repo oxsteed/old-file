@@ -6679,6 +6679,17 @@
     },
     "editTitle": "Aplikasyon: {{capability}}",
     "reviewerAsked": "Revizè a mande:",
+    "infoDue": "Revizè a te mande yon repons anvan {{date}}.",
+    "questionTemplates": {
+      "missing_document": { "title": "Dokiman ki manke", "body": "Tanpri bay dokiman oswa prèv ki manke pou aplikasyon sa a, pou nou ka verifye li." },
+      "clarify_answer": { "title": "Klarifye yon repons", "body": "Tanpri klarifye repons ou a pou nou ka verifye detay yo." },
+      "identity_proof": { "title": "Prèv idantite", "body": "Tanpri bay yon prèv idantite ki koresponn ak non ki sou aplikasyon sa a." },
+      "business_details": { "title": "Detay biznis la", "body": "Tanpri konfime detay biznis la: non legal la, adrès la, ak moun ki ka aji pou biznis la." },
+      "payout_setup": { "title": "Konfigirasyon peman", "body": "Tanpri konplete konfigirasyon peman ou a pou nou ka peye ou si aplikasyon sa a apwouve." },
+      "reports_scope": { "title": "Dimansyon rapò yo", "body": "Tanpri konfime egzakteman ki rapò ou bezwen ak pou ki antite yo." },
+      "franchise_territory": { "title": "Teritwa franchiz la", "body": "Tanpri konfime teritwa w ap aplike pou li a ak plan operasyon ou a." },
+      "custom": { "title": "Ekri pwòp kesyon ou" }
+    },
     "choose": "Chwazi…",
     "listHint": "Separe chak eleman ak yon vigil.",
     "withdrawTitle": "Retire aplikasyon an?",
@@ -6925,6 +6936,27 @@
       "reasonCode": "Rezon aplikan an ap wè",
       "note": "Nòt entèn (aplikan an pa wè l)",
       "informationRequest": "Kisa aplikan an dwe ajoute?",
+      "infoRequest": {
+        "template": "Modèl kesyon",
+        "dueDate": "Dat limit (si ou vle)"
+      },
+      "information": {
+        "title": "Demann enfòmasyon",
+        "question": "Kesyon",
+        "askedBy": "Moun ki te mande a",
+        "responded": "Te reponn {{date}}",
+        "waiting": "N ap tann repons aplikan an.",
+        "noChanges": "Aplikan an pa t chanje repons yo."
+      },
+      "reminder": {
+        "sent": "Rapèl yo voye: {{count}}",
+        "lastSent": "Dènye voye {{date}}",
+        "send": "Voye yon rapèl",
+        "sentToast": "Rapèl la voye.",
+        "tooSoon": "Yo te deja voye yon rapèl dènyèman. Tanpri tann anvan ou voye yon lòt."
+      },
+      "due": "Dat limit {{date}}",
+      "overdue": "An reta",
       "investorConfirm": "Mwen verifye odyans ak rapò yo mande yo; apwobasyon an kreye sèlman aksè rapò sa a ki limite.",
       "retainedScope": {
         "title": "Dimansyon yo kenbe",
