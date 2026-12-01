@@ -1548,7 +1548,7 @@ exports.requestOneTruthAccess = async (req, res, next) => {
       return res.status(400).json({ error: 'An approver email is required.', code: 'approver_required' });
     }
     const { rows: approverRows } = await pool.query(
-      `SELECT id FROM users
+      `SELECT id, role FROM users
         WHERE LOWER(email) = LOWER($1)
           AND role IN ('admin', 'super_admin')
           AND is_active = true
