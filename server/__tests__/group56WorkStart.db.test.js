@@ -22,8 +22,15 @@ let app, bizId, serviceId, otherBiz;
 const as = (u) => ({ 'x-user': u });
 
 describeDb('Groups 5-6: team member start and dispatch', () => {
-  const at = h => new Date(Date.now() + h * 36e5).toISOString();
-  const mk = (staff, h, len = 1) => pool.query("INSERT INTO business_appointments(business_id,service_id,staff_id,start_time,end_time,status) VALUES($1,$2,$3,$4,$5,'confirmed') RETURNING id", [bizId, serviceId, staff, at(h), at(h + len)]).then(r => r.rows[0].id);
+  // Anchor appointment starts to midday UTC and derive the end from the
+  // start: a 1-hour slot starting at now+48h straddles midnight when the
+  // run starts in the 23:00 UTC hour, and fitFor's availability check
+  // requires start and end on the same local date, so the employee reads
+  // unavailable and the match ranking flips (this failed CI run
+  // 46533019238 twice on head acf1ef47). Snapping each endpoint
+  // separately would break the duration, so the end is start + len.
+  const at = h => { const d = new Date(Date.now() + h * 36e5); d.setUTCHours(12, 0, 0, 0); if (d.getTime() <= Date.now()) d.setUTCDate(d.getUTCDate() + 1); return d; };
+  const mk = (staff, h, len = 1) => { const s = at(h); const e = new Date(s.getTime() + len * 36e5); return pool.query("INSERT INTO business_appointments(business_id,service_id,staff_id,start_time,end_time,status) VALUES($1,$2,$3,$4,$5,'confirmed') RETURNING id", [bizId, serviceId, staff, s.toISOString(), e.toISOString()]).then(r => r.rows[0].id); };
   beforeAll(async () => {
     for (const id of [owner, manager, employee, other]) await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,phone) VALUES($1,$2,'x','Work','User','customer',TRUE,TRUE,'555-0100')", [id, `g56w-${id}@example.invalid`]);
     ({ rows: [{ id: bizId }] } = await pool.query("INSERT INTO businesses(user_id,business_name,business_kind,is_active,timezone) VALUES($1,'Crew Co','service',TRUE,'UTC') RETURNING id", [owner]));

@@ -64,6 +64,7 @@ const localeLoaders = {
     import('../locales/generated/fr-1.json'),
     import('../locales/generated/fr-2.json'),
     import('../locales/generated/fr-3.json'),
+    import('../locales/generated/fr-4.json'),
     optionalLocaleModule(import('./locales/fr/common.json')),
     optionalLocaleModule(import('./locales/fr/translator.json')),
     optionalLocaleModule(import('./locales/fr/credit.json')),
@@ -258,7 +259,7 @@ const localeLoaders = {
   ]),
 };
 
-const localeLegacyShardCounts = { en: 4, es: 4, fr: 4, ht: 4, ar: 5, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 6 };
+const localeLegacyShardCounts = { en: 4, es: 4, fr: 5, ht: 4, ar: 5, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 6 };
 
 const legalLocaleLoaders = {
   en: () => Promise.all([

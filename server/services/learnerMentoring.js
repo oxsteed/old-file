@@ -30,6 +30,20 @@ const learner = require('./learnerPath');
 const training = require('./learnerTraining');
 
 const CONSENT_SCOPES = ['goals', 'baseline', 'submissions', 'progress', 'receipts'];
+// D-995 (846): a consent grant expires. The learner picks a duration
+// at grant time (30/90/180 days, default 90); expires_at is stored
+// on the grant row, and "active" is derived at read time: granted
+// and not expired. An expired grant reads as no consent anywhere
+// loadActiveConsent is used (shared read, match creation,
+// reassignment, submission feedback). Grants made before this change
+// have expires_at NULL and never expire (grandfathered).
+const CONSENT_DURATIONS = [30, 90, 180];
+const DEFAULT_CONSENT_DURATION_DAYS = 90;
+
+function consentIsExpired(row) {
+  if (!row || !row.expires_at) return false;
+  return new Date(row.expires_at).getTime() <= Date.now();
+}
 const SUPPORTED_LANGUAGES = learner.SUPPORTED_LANGUAGES;
 
 // A mentor is shown by first name plus last initial only — the
@@ -145,6 +159,9 @@ async function suggestMentors(client, learnerId) {
 
 module.exports = {
   CONSENT_SCOPES,
+  CONSENT_DURATIONS,
+  DEFAULT_CONSENT_DURATION_DAYS,
+  consentIsExpired,
   SUPPORTED_LANGUAGES,
   displayName,
   serializeMentorProfile,
@@ -192,14 +209,21 @@ function serializeConsent(row) {
     status: row.status,
     grantedAt: row.granted_at,
     revokedAt: row.revoked_at || null,
+    // D-995: expiry is stored; expired is derived at read time, so a
+    // grant that lapsed since it was written still reads as expired.
+    expiresAt: row.expires_at || null,
+    expired: consentIsExpired(row),
     createdAt: row.created_at,
   };
 }
 
+// D-995: only a granted, unexpired consent counts as active. An
+// expired grant is the same as no consent for every read below.
 async function loadActiveConsent(client, learnerId, mentorId) {
   const { rows } = await client.query(
     `SELECT * FROM learner_mentor_consents
       WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'
+        AND (expires_at IS NULL OR expires_at > NOW())
       ORDER BY granted_at DESC LIMIT 1`,
     [learnerId, mentorId],
   );
