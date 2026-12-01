@@ -938,45 +938,11 @@ router.get('/super/oxsteed-credit/withdrawals', requireSuperAdmin, async (req, r
   } catch (err) { next(err); }
 });
 router.post('/super/oxsteed-credit/withdrawals/:id/approve', requireSuperAdmin, rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
-  try {
-    // Auth audit item 6: bind the maker step-up to the withdrawal row's
-    // amount; a missing row skips binding and the queued action reports
-    // it downstream.
-    let withdrawalExpectedAmount = null;
-    try {
-      const { rows: withdrawalRows } = await require('../db').query(
-        'SELECT amount_cents FROM oxsteed_credit_withdrawals WHERE id = $1',
-        [req.params.id]
-      );
-      if (withdrawalRows.length) {
-        const n = Number(withdrawalRows[0].amount_cents);
-        if (Number.isSafeInteger(n) && n > 0) withdrawalExpectedAmount = n;
-      }
-    } catch (preReadError) {
-      // Domain 7 #19: a failed amount pre-read fails closed instead of
-      // verifying the step-up unbound; the operator retries the approval.
-      require('../utils/logger').warn('admin.withdrawal approve stepup pre-read failed, failing closed', { withdrawalId: req.params.id, error: preReadError.message });
-      throw new AppError('Could not read the withdrawal amount for step-up binding; retry the approval', 503, 'credit_stepup_amount_preread_failed');
-    }
-    await verifyStepupChallenge({
-      challengeId: req.body?.stepupChallengeId || req.body?.stepup_challenge_id,
-      actorUserId: req.user?.id || null,
-      actionType: 'withdrawal',
-      code: req.body?.stepupCode || req.body?.stepup_code,
-      ...(withdrawalExpectedAmount !== null ? { expectedAmountCents: withdrawalExpectedAmount } : {}),
-    });
-    // Phase 7 (gap 9): the maker proves intent with the step-up above; the
-    // approval itself queues as a pending action for a second admin.
-    const result = await requestPendingAction({
-      actionType: 'credit_withdrawal_approval',
-      payload: { withdrawalId: req.params.id },
-      requestedBy: req.user?.id || null,
-      idempotencyKey: req.get('Idempotency-Key') || req.body?.idempotencyKey || req.body?.idempotency_key,
-      requestIp: req.ip || null,
-      correlationId: req.correlationId || req.get('X-Request-ID') || null,
-    });
-    sendPendingActionResult(res, result, 200);
-  } catch (err) { next(err); }
+  // Email-audit batch, decision 1: customer withdraw-to-bank is removed.
+  // No approval can move money through this path, including an approval
+  // queued before the removal. Already-requested withdrawals can only be
+  // rejected (which releases the reservation) or cancelled by the customer.
+  return res.status(410).json({ error: 'Customer withdraw to bank is no longer available', code: 'credit_withdrawal_removed' });
 });
 router.post('/super/oxsteed-credit/withdrawals/:id/reject', requireSuperAdmin, rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
   try {

@@ -165,6 +165,12 @@ async function getCustomerWithdrawal({ customerId, withdrawalId }) {
  * checks. An admin approves (and initiates the Stripe transfer) separately.
  */
 async function requestWithdrawal({ customerId, amountCents, currencyCode, idempotencyKey }) {
+  // Email-audit batch, decision 1: customer withdraw-to-bank is removed.
+  // Refuse before any validation, destination resolution, reservation, or
+  // row insert, so no caller can create a withdrawal through this path.
+  // Past requests stay readable and cancellable/rejectable; their
+  // reservations release on reject, cancel, or expiry.
+  fail('Customer withdraw to bank is no longer available', 'credit_withdrawal_removed', 410);
   if (!customerId) fail('Customer is required for a credit withdrawal', 'credit_withdrawal_customer_required');
   const amount = validateWithdrawalAmount(amountCents);
   const currency = assertSupportedCreditCurrency(currencyCode);
@@ -294,6 +300,10 @@ async function requestWithdrawal({ customerId, amountCents, currencyCode, idempo
  * and runs with the checker's identity as actor.
  */
 async function approveWithdrawal({ withdrawalId, actorUserId, idempotencyKey, requestIp, correlationId, getStripe = defaultGetStripe }) {
+  // Decision 1: the product is removed, so an already-queued approval must
+  // never move money. Admins deny pending requests via rejectWithdrawal,
+  // which releases the reservation.
+  fail('Customer withdraw to bank is no longer available', 'credit_withdrawal_removed', 410);
   requireAdministrativeActor(actorUserId);
   const normalizedKey = normalizeIdempotencyKey(idempotencyKey);
 
