@@ -43,6 +43,10 @@ export const accessAPI = {
   reviewQueue: (params = {}) => api.get('/admin/access-requests', { params }).then((r) => r.data),
   reviewGet: (id) => api.get(`/admin/access-requests/${encodeURIComponent(id)}`).then((r) => r.data),
   reviewDecide: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/decision`, body, withKey(key)).then((r) => r.data),
+  // D-1035 (Group 17 slice 2, 857): transfer a claimed case to another
+  // eligible reviewer; the new owner is notified server-side.
+  reviewTransfer: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/transfer`, body, withKey(key)).then((r) => r.data),
+  reviewReviewers: (id) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/reviewers`).then((r) => r.data),
 };
 
 export const APPLICANT_ACTIONS = Object.freeze(['submit', 'resubmit', 'withdraw']);

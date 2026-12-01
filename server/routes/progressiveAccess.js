@@ -42,8 +42,10 @@ const adminRouter = express.Router();
 adminRouter.use(requireAdmin, ctrl.requireRequestsFlag);
 adminRouter.get('/', ctrl.reviewList);
 adminRouter.get('/users/:userId/grants', ctrl.userGrants);
+adminRouter.get('/:id/reviewers', ctrl.reviewReviewers);
 adminRouter.post('/grants/:grantId', rejectImpersonated, ctrl.grantChange);
 adminRouter.get('/:id', ctrl.reviewGet);
 adminRouter.post('/:id/decision', rejectImpersonated, ctrl.reviewDecide);
+adminRouter.post('/:id/transfer', rejectImpersonated, ctrl.reviewTransfer);
 
 module.exports = { meRouter, adminRouter };

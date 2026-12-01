@@ -29,8 +29,17 @@ function isKind(value) {
   return KINDS.includes(value);
 }
 
-function formatRow(row) {
+function formatRow(row, { reviewer = null, scope = null } = {}) {
   if (!row) return null;
+  // D-1034..D-1038 (Group 17 slice 2): ownership and escalation state,
+  // plus what this reviewer may do with the row. The client renders the
+  // controls only when the flag is true; the server re-checks on every
+  // call. Without a reviewer (the applicant's own list) every flag is
+  // false: the applicant never claims, transfers or escalates.
+  const assignedId = row.assigned_reviewer_id ? String(row.assigned_reviewer_id) : null;
+  const isOwner = !!(reviewer && assignedId && String(reviewer.id) === assignedId);
+  const isSuper = !!(scope && scope.isSuper);
+  const canAct = row.status === 'pending' && !!reviewer;
   return {
     id: String(row.id),
     userId: String(row.user_id),
@@ -45,6 +54,15 @@ function formatRow(row) {
     updatedAt: row.updated_at || null,
     applicantName: row.applicant_name || null,
     applicantEmail: row.applicant_email || null,
+    assignedReviewerId: assignedId,
+    assignedReviewerName: row.assigned_reviewer_name || null,
+    assignedAt: row.assigned_at || null,
+    escalatedAt: row.escalated_at || null,
+    escalationReason: row.escalation_reason || null,
+    escalatedBy: row.escalated_by ? String(row.escalated_by) : null,
+    canClaim: canAct && (!assignedId || isOwner),
+    canTransfer: canAct && !!assignedId && (isOwner || isSuper),
+    canEscalate: canAct && (!assignedId || isOwner || isSuper),
     // D-1032/D-1033 (Group 17 slice 1): derived live at read time, never
     // stored. Null priority on a decided row.
     priority: triage.provisioningPriority(row),
@@ -126,11 +144,16 @@ function decodeProvCursor(value) {
  * counted under the exact same scope and filters. No reviewer scope means
  * no cases: 403, never an empty list that looks like "nothing waiting".
  */
-async function listQueue({ status = 'pending', kind = null, limit = 50, after = null, reviewer = null } = {}) {
+async function listQueue({ status = 'pending', kind = null, assigned = null, limit = 50, after = null, reviewer = null } = {}) {
   if (!reviewer || !reviewer.id) throw err(403, 'decision_not_permitted', 'You cannot review provisioning requests.');
   const scope = await reviewService.loadReviewer(reviewer);
   const visible = triage.visibleProvisioningKinds(scope);
   if (!visible.length) throw err(403, 'decision_not_permitted', 'You cannot review provisioning requests.');
+  // D-1036 (Group 17 slice 2, 858): the owner filter, same shape as the
+  // access half. Anything else is a client bug.
+  if (assigned != null && !['mine', 'unassigned', 'all'].includes(assigned)) {
+    throw err(400, 'validation_failed', 'Invalid owner filter.', { fields: { assigned: 'invalid' } });
+  }
   const lim = Math.max(1, Math.min(100, Number(limit) || 50));
   const params = [];
   const where = ['r.status = $1'];
@@ -142,24 +165,32 @@ async function listQueue({ status = 'pending', kind = null, limit = 50, after = 
   }
   params.push(kinds);
   where.push(`r.kind = ANY($${params.length}::text[])`);
+  if (assigned === 'mine') {
+    params.push(reviewer.id);
+    where.push(`r.assigned_reviewer_id = $${params.length}::uuid`);
+  } else if (assigned === 'unassigned') {
+    where.push('r.assigned_reviewer_id IS NULL');
+  }
+  // The total counts every row matching scope and filters, not just the
+  // rows after the cursor: it is the queue size, not the remainder.
+  const { rows: countRows } = await pool.query(
+    `SELECT COUNT(*)::bigint AS n FROM signup_provisioning_requests r
+      WHERE ${where.join(' AND ')}`,
+    params,
+  );
   if (after != null) {
     const cursor = decodeProvCursor(after);
     if (!cursor) throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
     params.push(cursor.at, cursor.id);
     where.push(`(date_trunc('milliseconds', r.created_at), r.id) > ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
   }
-  // The total counts every row matching scope and filters, not just the
-  // rows after the cursor: it is the queue size, not the remainder.
-  const { rows: countRows } = await pool.query(
-    `SELECT COUNT(*)::bigint AS n FROM signup_provisioning_requests r
-      WHERE r.status = $1 AND r.kind = ANY($2::text[])`,
-    [params[0], kinds],
-  );
   params.push(lim + 1);
   const { rows } = await pool.query(
-    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email,
+            NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name
        FROM signup_provisioning_requests r
        LEFT JOIN users u ON u.id = r.user_id
+       LEFT JOIN users a ON a.id = r.assigned_reviewer_id
       WHERE ${where.join(' AND ')}
       ORDER BY date_trunc('milliseconds', r.created_at) ASC, r.id ASC
       LIMIT $${params.length}`,
@@ -167,7 +198,7 @@ async function listQueue({ status = 'pending', kind = null, limit = 50, after = 
   );
   const page = rows.slice(0, lim);
   return {
-    requests: page.map(formatRow),
+    requests: page.map((row) => formatRow(row, { reviewer, scope })),
     nextCursor: rows.length > lim ? encodeProvCursor(page[page.length - 1]) : null,
     total: Number(countRows[0].n),
   };
@@ -192,6 +223,13 @@ async function decide({ reviewerId, id, decision, note = null }) {
   if (!triage.visibleProvisioningKinds(scope).includes(existingRow.kind)) {
     throw err(403, 'decision_not_permitted', 'You cannot decide that provisioning kind.');
   }
+  // D-1034: a reviewer cannot decide their own provisioning request.
+  // The applicant is a different user from the reviewer in practice, but
+  // the check is cheap and closes the slice-1 caveat for decide as well
+  // as for the new claim/transfer/escalate actions below.
+  if (String(existingRow.user_id) === String(reviewerId)) {
+    throw err(403, 'self_review_forbidden', 'You cannot decide your own provisioning request.');
+  }
   const { rows } = await pool.query(
     `UPDATE signup_provisioning_requests
         SET status = $2, decision_note = $3, decided_by = $4, decided_at = NOW(), updated_at = NOW()
@@ -212,4 +250,181 @@ async function decide({ reviewerId, id, decision, note = null }) {
   return { request };
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide };
+/**
+ * D-1034 (Group 17 slice 2, 856): claim a pending request. One owner at
+ * a time: claiming a case another reviewer owns is 409 already_claimed,
+ * re-claiming your own is an idempotent 200. Claiming clears the
+ * escalation flag (D-1038): the escalation has been picked up.
+ */
+async function claim({ reviewerId, id }) {
+  const existingRow = (await pool.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
+  if (!existingRow) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await reviewService.loadReviewer({ id: reviewerId });
+  if (!triage.visibleProvisioningKinds(scope).includes(existingRow.kind)) {
+    throw err(403, 'decision_not_permitted', 'You cannot decide that provisioning kind.');
+  }
+  if (String(existingRow.user_id) === String(reviewerId)) {
+    throw err(403, 'self_review_forbidden', 'You cannot claim your own provisioning request.');
+  }
+  if (existingRow.status !== 'pending') {
+    throw err(409, 'invalid_transition', 'This request has already been decided.');
+  }
+  if (existingRow.assigned_reviewer_id && String(existingRow.assigned_reviewer_id) !== String(reviewerId)) {
+    throw err(409, 'already_claimed', 'This request is already claimed by another reviewer.');
+  }
+  if (existingRow.assigned_reviewer_id) return { request: formatRow(existingRow, { reviewer: { id: reviewerId }, scope }) };
+  // Guarded by assigned_reviewer_id IS NULL: two reviewers claiming at
+  // once resolve to exactly one owner, the other gets a 409.
+  const { rows } = await pool.query(
+    `UPDATE signup_provisioning_requests
+        SET assigned_reviewer_id = $2, assigned_at = NOW(),
+            escalated_at = NULL, escalation_reason = NULL, escalated_by = NULL,
+            updated_at = NOW()
+      WHERE id = $1 AND status = 'pending' AND assigned_reviewer_id IS NULL
+      RETURNING *`,
+    [id, reviewerId],
+  );
+  if (!rows.length) {
+    const current = (await pool.query('SELECT assigned_reviewer_id, status FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
+    if (current && current.assigned_reviewer_id && String(current.assigned_reviewer_id) !== String(reviewerId)) {
+      throw err(409, 'already_claimed', 'This request is already claimed by another reviewer.');
+    }
+    throw err(409, 'invalid_transition', 'This request has already been decided.');
+  }
+  return { request: formatRow(rows[0], { reviewer: { id: reviewerId }, scope }) };
+}
+
+/**
+ * D-1035 (Group 17 slice 2, 857): move a claimed request to another
+ * eligible reviewer. Same rules as the access half: the actor must be
+ * the current owner or a super_admin, the target must be an active
+ * admin/super_admin who can review the kind and must not be the
+ * applicant. The controller notifies the new owner after this returns
+ * (D-1037). The guarded UPDATE resolves a concurrent transfer to
+ * exactly one new owner.
+ */
+async function transfer({ reviewerId, id, toReviewerId, note = null }) {
+  if (!toReviewerId || !/^[0-9a-f-]{36}$/i.test(String(toReviewerId))) {
+    throw err(400, 'validation_failed', 'A new owner is required.', { fields: { toReviewerId: 'required' } });
+  }
+  if (note != null && (typeof note !== 'string' || note.length > 2000)) {
+    throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
+  }
+  const existingRow = (await pool.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
+  if (!existingRow) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await reviewService.loadReviewer({ id: reviewerId });
+  if (!triage.visibleProvisioningKinds(scope).includes(existingRow.kind)) {
+    throw err(403, 'decision_not_permitted', 'You cannot decide that provisioning kind.');
+  }
+  if (String(existingRow.user_id) === String(reviewerId)) {
+    throw err(403, 'self_review_forbidden', 'You cannot transfer your own provisioning request.');
+  }
+  if (existingRow.status !== 'pending') {
+    throw err(409, 'invalid_transition', 'This request has already been decided.');
+  }
+  if (!existingRow.assigned_reviewer_id) {
+    throw err(409, 'case_unassigned', 'This request has no owner to transfer from. Claim it first.');
+  }
+  if (String(existingRow.assigned_reviewer_id) !== String(reviewerId) && !scope.isSuper) {
+    throw err(403, 'not_case_owner', 'Only the case owner or a super admin can transfer it.');
+  }
+  if (String(toReviewerId) === String(existingRow.assigned_reviewer_id)) {
+    throw err(409, 'already_assigned', 'This request is already assigned to that reviewer.');
+  }
+  if (String(toReviewerId) === String(existingRow.user_id)) {
+    throw err(403, 'self_review_forbidden', 'The new owner cannot be the applicant.');
+  }
+  const { rows: targetRows } = await pool.query(
+    `SELECT id FROM users WHERE id = $1 AND role IN ('admin', 'super_admin')
+        AND is_active = TRUE AND deleted_at IS NULL AND (is_banned IS NULL OR is_banned = FALSE)`,
+    [toReviewerId],
+  );
+  const target = await reviewService.loadReviewer({ id: toReviewerId });
+  if (!targetRows.length || !target.role) {
+    throw err(400, 'validation_failed', 'The new owner must be an active reviewer.', { fields: { toReviewerId: 'invalid' } });
+  }
+  if (!triage.visibleProvisioningKinds(target).includes(existingRow.kind)) {
+    throw err(403, 'decision_not_permitted', 'The new owner cannot review this provisioning kind.');
+  }
+  const { rows } = await pool.query(
+    `UPDATE signup_provisioning_requests
+        SET assigned_reviewer_id = $2, assigned_at = NOW(), updated_at = NOW()
+      WHERE id = $1 AND status = 'pending' AND assigned_reviewer_id = $3
+      RETURNING *`,
+    [id, toReviewerId, existingRow.assigned_reviewer_id],
+  );
+  if (!rows.length) throw err(409, 'invalid_transition', 'This request changed since you opened it.');
+  return { request: formatRow(rows[0], { reviewer: { id: reviewerId }, scope }) };
+}
+
+/**
+ * D-1038 (Group 17 slice 2, 860): escalate a pending request with a
+ * required reason. The escalation is recorded on the row (when, why, by
+ * whom) and the claim is released, so the request returns to the
+ * unassigned queue for a senior reviewer to claim. Status does not
+ * change. Only the owner (or a super_admin, or anyone when unclaimed)
+ * may escalate, so nobody can push someone else's case back to the pool.
+ */
+async function escalate({ reviewerId, id, reason }) {
+  if (typeof reason !== 'string' || !reason.trim() || reason.length > 1000) {
+    throw err(400, 'validation_failed', 'An escalation reason is required.', { fields: { reason: 'required' } });
+  }
+  const existingRow = (await pool.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
+  if (!existingRow) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await reviewService.loadReviewer({ id: reviewerId });
+  if (!triage.visibleProvisioningKinds(scope).includes(existingRow.kind)) {
+    throw err(403, 'decision_not_permitted', 'You cannot decide that provisioning kind.');
+  }
+  if (String(existingRow.user_id) === String(reviewerId)) {
+    throw err(403, 'self_review_forbidden', 'You cannot escalate your own provisioning request.');
+  }
+  if (existingRow.status !== 'pending') {
+    throw err(409, 'invalid_transition', 'This request has already been decided.');
+  }
+  if (existingRow.assigned_reviewer_id && String(existingRow.assigned_reviewer_id) !== String(reviewerId) && !scope.isSuper) {
+    throw err(403, 'not_case_owner', 'Only the case owner or a super admin can escalate it.');
+  }
+  const { rows } = await pool.query(
+    `UPDATE signup_provisioning_requests
+        SET escalated_at = NOW(), escalation_reason = $2, escalated_by = $3,
+            assigned_reviewer_id = NULL, assigned_at = NULL, updated_at = NOW()
+      WHERE id = $1 AND status = 'pending'
+      RETURNING *`,
+    [id, reason.trim(), reviewerId],
+  );
+  if (!rows.length) throw err(409, 'invalid_transition', 'This request has already been decided.');
+  return { request: formatRow(rows[0], { reviewer: { id: reviewerId }, scope }) };
+}
+
+/**
+ * D-1035: reviewers eligible to own this request, for the transfer
+ * picker. Active admin/super_admin users who can review the kind,
+ * excluding the applicant and the current owner.
+ */
+async function listEligibleReviewers({ reviewerId, id }) {
+  const existingRow = (await pool.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
+  if (!existingRow) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await reviewService.loadReviewer({ id: reviewerId });
+  if (!triage.visibleProvisioningKinds(scope).includes(existingRow.kind)) {
+    throw err(403, 'decision_not_permitted', 'You cannot decide that provisioning kind.');
+  }
+  const { rows: users } = await pool.query(
+    `SELECT id, first_name, last_name, email, role FROM users
+      WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
+        AND (is_banned IS NULL OR is_banned = FALSE)
+      ORDER BY first_name, last_name, email`,
+  );
+  const out = [];
+  for (const u of users) {
+    if (existingRow.assigned_reviewer_id && String(u.id) === String(existingRow.assigned_reviewer_id)) continue;
+    if (String(u.id) === String(existingRow.user_id)) continue;
+    const target = await reviewService.loadReviewer({ id: u.id });
+    if (!target.role) continue;
+    if (!triage.visibleProvisioningKinds(target).includes(existingRow.kind)) continue;
+    const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+    out.push({ id: String(u.id), displayName: name || u.email, role: u.role });
+  }
+  return { reviewers: out };
+}
+
+module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers };

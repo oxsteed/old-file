@@ -61,6 +61,12 @@ function toReviewerView(row, { includeAnswers = true } = {}) {
       memberSince: row.applicant_created_at || null,
     },
     assignedReviewerId: row.assigned_reviewer_id || null,
+    assignedReviewerName: row.assigned_reviewer_name || null,
+    // D-1038 (Group 17 slice 2, 860): the escalation flag lives on the
+    // row so the queue can show it; the history row keeps the record.
+    escalatedAt: row.escalated_at || null,
+    escalationReason: row.escalation_reason || null,
+    escalatedBy: row.escalated_by ? String(row.escalated_by) : null,
     reviewerActions: lifecycle.availableReviewerActions(row.status),
     // D-1032/D-1033 (Group 17 slice 1): derived live at read time, never
     // stored. Null priority on a non-actionable row.
@@ -75,12 +81,14 @@ const REVIEW_SELECT = `
          u.email_verified AS applicant_email_verified,
          u.identity_verified AS applicant_identity_verified,
          u.created_at AS applicant_created_at,
+         NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name,
          b.business_name AS subject_name
     FROM access_requests r
     JOIN users u ON u.id = r.applicant_id
+    LEFT JOIN users a ON a.id = r.assigned_reviewer_id
     LEFT JOIN businesses b ON r.subject_type = 'business' AND b.id::text = r.subject_id`;
 
-async function listQueue(user, { status = 'submitted', capability = null, program = null, limit = 25, after = null } = {}) {
+async function listQueue(user, { status = 'submitted', capability = null, program = null, assigned = null, limit = 25, after = null } = {}) {
   const reviewer = await loadReviewer(user);
   const allowed = reviewableCapabilities(reviewer);
   if (!allowed.length) throw err(403, 'decision_not_permitted', 'You cannot review access applications.');
@@ -96,25 +104,40 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
     if (!allowed.includes(capabilityFilter)) throw err(403, 'decision_not_permitted', 'You cannot review that application type.');
     caps = [capabilityFilter];
   }
+  // D-1036 (Group 17 slice 2, 858): the owner filter. 'mine' is my own
+  // queue, 'unassigned' is the pool nobody owns yet, 'all' is everything
+  // in scope. Anything else is a client bug, not a silent default.
+  if (assigned != null && !['mine', 'unassigned', 'all'].includes(assigned)) {
+    throw err(400, 'validation_failed', 'Invalid owner filter.', { fields: { assigned: 'invalid' } });
+  }
   const lim = Math.max(1, Math.min(100, Number(limit) || 25));
-  const params = [statuses, caps, lim + 1];
+  const filterParams = [statuses, caps];
+  const filterSql = ['r.status = ANY($1::text[])', 'r.capability = ANY($2::text[])'];
+  if (assigned === 'mine') {
+    filterParams.push(reviewer.id);
+    filterSql.push(`r.assigned_reviewer_id = $${filterParams.length}::uuid`);
+  } else if (assigned === 'unassigned') {
+    filterSql.push('r.assigned_reviewer_id IS NULL');
+  }
+  const where = filterSql.join(' AND ');
+  // D-1031/D-1036: the total is counted under the exact same scope and
+  // filters as the page, so the UI can show how many cases match.
+  const { rows: countRows } = await pool.query(
+    `SELECT COUNT(*)::bigint AS n FROM access_requests r WHERE ${where}`,
+    filterParams,
+  );
+  const params = [...filterParams];
   let cursor = '';
   if (after != null) {
     if (!/^\d{1,18}$/.test(String(after))) throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
     params.push(String(after));
-    cursor = 'AND r.id > $4';
+    cursor = `AND r.id > $${params.length}`;
   }
-  // D-1031: the total is counted under the exact same scope and filters as
-  // the page, so the UI can show how many cases match.
-  const { rows: countRows } = await pool.query(
-    `SELECT COUNT(*)::bigint AS n FROM access_requests r
-      WHERE r.status = ANY($1::text[]) AND r.capability = ANY($2::text[])`,
-    [statuses, caps],
-  );
+  params.push(lim + 1);
   const { rows } = await pool.query(
     `${REVIEW_SELECT}
-      WHERE r.status = ANY($1::text[]) AND r.capability = ANY($2::text[]) ${cursor}
-      ORDER BY r.id ASC LIMIT $3`,
+      WHERE ${where} ${cursor}
+      ORDER BY r.id ASC LIMIT $${params.length}`,
     params,
   );
   const page = rows.slice(0, lim);
@@ -181,6 +204,17 @@ async function getForReview(user, id) {
   }
   return {
     request: toReviewerView(row),
+    // D-1034/D-1035/D-1038 (Group 17 slice 2): transfer and escalation are
+    // the owner's acts (or a super_admin's); anyone in scope may escalate
+    // an unclaimed case. Claim takes a submitted case, or picks up an
+    // escalated case that sits in_review with no owner; an owned in_review
+    // case cannot be claimed away. The client renders the controls only
+    // when true; the server re-checks on every call.
+    canClaim: row.status === 'submitted' || (row.status === 'in_review' && !row.assigned_reviewer_id),
+    canTransfer: !!row.assigned_reviewer_id
+      && (String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper),
+    canEscalate: !row.assigned_reviewer_id
+      || String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper,
     history,
     related: related.map((r) => ({ ...r, id: String(r.id) })),
     currentAccess: resolver.project(facts).personal,
@@ -193,7 +227,7 @@ async function getForReview(user, id) {
   };
 }
 
-const DECISION_ACTIONS = Object.freeze(['claim', 'request_information', 'approve', 'decline']);
+const DECISION_ACTIONS = Object.freeze(['claim', 'escalate', 'request_information', 'approve', 'decline']);
 
 async function decide(user, id, { action, expectedVersion, reasonCode = null, note = null, informationRequest = null, evidenceRevision = null, retainedScope = null } = {}, { idemKey = null } = {}) {
   if (!DECISION_ACTIONS.includes(action)) throw err(400, 'validation_failed', 'Unknown decision.', { fields: { decision: 'invalid' } });
@@ -203,6 +237,12 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     throw err(400, 'validation_failed', 'Tell the applicant what to add.', { fields: { informationRequest: 'required' } });
   }
   if (note != null && (typeof note !== 'string' || note.length > 2000)) throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
+  // D-1038: an escalation without a reason is unactionable — the next
+  // reviewer would inherit a flag with no explanation. The reason rides
+  // the existing internal note (1-1000 chars), not a public reason code.
+  if (action === 'escalate' && (typeof note !== 'string' || !note.trim() || note.length > 1000)) {
+    throw err(400, 'validation_failed', 'An escalation reason is required.', { fields: { note: 'required' } });
+  }
   // 740 (D-783): retained scope is datasets/entities from the prior
   // audience the reviewer explicitly keeps. It is a shape with two
   // arrays, and it only applies to approvals — a decline or an
@@ -229,6 +269,20 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     assertVersion(row, expectedVersion);
     const toStatus = lifecycle.reviewerNext(action, row.status);
     if (!toStatus) throw err(409, 'invalid_transition', 'This application cannot do that right now.', { current: access._internal.toApplicantSummary(row) });
+    // D-1038: claim from in_review exists only for an escalated case
+    // (no owner). Claiming a case someone else owns is a 409, never a
+    // steal; the owner transfers it or decides it.
+    if (action === 'claim' && row.status === 'in_review' && row.assigned_reviewer_id) {
+      throw err(409, 'invalid_transition', 'This case is already claimed by another reviewer.');
+    }
+    // D-1038: escalation releases the claim, so only the owner (or a
+    // super_admin, or anyone when the case is unclaimed) may escalate.
+    // Otherwise a reviewer could push someone else's case back to the
+    // pool just by escalating it.
+    if (action === 'escalate' && row.assigned_reviewer_id
+      && String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can escalate it.');
+    }
     if (evidenceRevision != null && evidenceRevision !== row.evidence_revision) {
       throw err(409, 'request_version_conflict', 'The applicant changed their answers.', { current: access._internal.toApplicantSummary(row) });
     }
@@ -252,11 +306,15 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
           SET status = $2::varchar, version = version + 1, updated_at = NOW(),
               public_reason_code = $3::varchar,
               information_request = CASE WHEN $2::varchar = 'needs_information' THEN $4::varchar ELSE information_request END,
-              assigned_reviewer_id = CASE WHEN $5::varchar = 'claim' THEN $6::uuid ELSE assigned_reviewer_id END,
+              assigned_reviewer_id = CASE WHEN $5::varchar = 'claim' THEN $6::uuid WHEN $5::varchar = 'escalate' THEN NULL ELSE assigned_reviewer_id END,
+              escalated_at = CASE WHEN $5::varchar = 'escalate' THEN NOW() WHEN $5::varchar = 'claim' THEN NULL ELSE escalated_at END,
+              escalation_reason = CASE WHEN $5::varchar = 'escalate' THEN $7::varchar WHEN $5::varchar = 'claim' THEN NULL ELSE escalation_reason END,
+              escalated_by = CASE WHEN $5::varchar = 'escalate' THEN $6::uuid WHEN $5::varchar = 'claim' THEN NULL ELSE escalated_by END,
               decided_at = CASE WHEN $2::varchar IN ('approved','declined') THEN NOW() ELSE decided_at END
         WHERE id = $1 RETURNING *`,
       [row.id, toStatus, action === 'approve' ? (reasonCode || 'review_complete') : reasonCode,
-        informationRequest ? informationRequest.trim() : null, action, user.id],
+        informationRequest ? informationRequest.trim() : null, action, user.id,
+        action === 'escalate' && note ? note.trim() : null],
     );
 
     let grantId = null;
@@ -365,8 +423,112 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
       });
     }
     await access.bumpProjection(client, row.applicant_id);
-    return { status: 200, body: { request: toReviewerView(updated[0]), grantId: grantId ? String(grantId) : null, audienceChange } };
+    // The UPDATE ... RETURNING row carries no joined names (assignee,
+    // applicant); re-read through REVIEW_SELECT so the response view
+    // matches what GET returns.
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0] || updated[0]), grantId: grantId ? String(grantId) : null, audienceChange } };
   });
+}
+
+/**
+ * D-1035 (Group 17 slice 2, 857): move a claimed case to another eligible
+ * reviewer. The actor must be the current owner or a super_admin; the
+ * target must be an active admin/super_admin who can review the case and
+ * must not be the applicant. Status does not change; the transfer is
+ * written to the immutable decision history with the actor's note, and
+ * the controller notifies the new owner after this commits (D-1037).
+ */
+async function transferCase(user, id, { toReviewerId, expectedVersion, note = null } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:transfer', String(id), { toReviewerId, expectedVersion, note }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    if (!toReviewerId || !/^[0-9a-f-]{36}$/i.test(String(toReviewerId))) {
+      throw err(400, 'validation_failed', 'A new owner is required.', { fields: { toReviewerId: 'required' } });
+    }
+    if (note != null && (typeof note !== 'string' || note.length > 2000)) throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    // Authority re-resolved INSIDE the lock (revoked reviewers lose the write).
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (!['submitted', 'in_review'].includes(row.status)) {
+      throw err(409, 'invalid_transition', 'This application cannot be transferred right now.', { current: access._internal.toApplicantSummary(row) });
+    }
+    if (!row.assigned_reviewer_id) {
+      throw err(409, 'case_unassigned', 'This case has no owner to transfer from. Claim it first.');
+    }
+    if (String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can transfer it.');
+    }
+    if (String(toReviewerId) === String(row.assigned_reviewer_id)) {
+      throw err(409, 'already_assigned', 'This case is already assigned to that reviewer.');
+    }
+    // The target must be a live reviewer for this case: an active
+    // admin/super_admin with the capability's review permission, never
+    // the applicant. canReview answers scope and self-review together.
+    const { rows: targetRows } = await client.query(
+      `SELECT id FROM users WHERE id = $1 AND role IN ('admin', 'super_admin')
+          AND is_active = TRUE AND deleted_at IS NULL AND (is_banned IS NULL OR is_banned = FALSE)`,
+      [toReviewerId],
+    );
+    if (!targetRows.length) throw err(400, 'validation_failed', 'The new owner must be an active reviewer.', { fields: { toReviewerId: 'invalid' } });
+    const target = await loadReviewer({ id: toReviewerId }, client);
+    const targetAuthority = resolver.canReview(target, row);
+    if (!targetAuthority.allowed) {
+      if (targetAuthority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'The new owner cannot be the applicant.');
+      throw err(403, 'decision_not_permitted', 'The new owner cannot review this case.');
+    }
+    const decisionId = await writeDecision(client, row, {
+      action: 'transfer', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, note: note ? note.trim() : null,
+    });
+    const { rows: updated } = await client.query(
+      `UPDATE access_requests
+          SET assigned_reviewer_id = $2::uuid, version = version + 1, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [row.id, toReviewerId],
+    );
+    // Same joined re-read as decide(): the UPDATE row carries no
+    // assigned_reviewer_name, and the controller notifies the new owner
+    // from this view.
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0] || updated[0]), decisionId } };
+  });
+}
+
+/**
+ * D-1035: reviewers eligible to own this case, for the transfer picker.
+ * Active admin/super_admin users who can review the case, excluding the
+ * applicant (canReview) and the current owner (transferring to the same
+ * owner is a 409, so the picker never offers it).
+ */
+async function listEligibleReviewers(user, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  const { rows: users } = await pool.query(
+    `SELECT id, first_name, last_name, email, role FROM users
+      WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
+        AND (is_banned IS NULL OR is_banned = FALSE)
+      ORDER BY first_name, last_name, email`,
+  );
+  const out = [];
+  for (const u of users) {
+    if (row.assigned_reviewer_id && String(u.id) === String(row.assigned_reviewer_id)) continue;
+    const target = await loadReviewer({ id: u.id });
+    if (!target.role) continue;
+    if (!resolver.canReview(target, row).allowed) continue;
+    const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+    out.push({ id: String(u.id), displayName: name || u.email, role: u.role });
+  }
+  return { reviewers: out };
 }
 
 const GRANT_TRANSITIONS = Object.freeze({
@@ -453,4 +615,4 @@ async function listUserGrants(user, userId) {
     .map((g) => ({ ...g, id: String(g.id) }));
 }
 
-module.exports = { listQueue, getForReview, decide, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };
+module.exports = { listQueue, getForReview, decide, transferCase, listEligibleReviewers, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };

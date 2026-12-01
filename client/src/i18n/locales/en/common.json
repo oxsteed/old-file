@@ -6852,6 +6852,27 @@
         }
       },
       "all": "All",
+      "owner": "Owner",
+      "ownerFilter": {
+        "all": "All owners",
+        "mine": "Mine",
+        "unassigned": "Unassigned"
+      },
+      "unassigned": "Unassigned",
+      "assignedTo": "Owner: {{name}}",
+      "escalated": "Escalated: {{reason}}",
+      "transfer": {
+        "title": "Transfer case",
+        "toReviewer": "New owner",
+        "chooseReviewer": "Choose a reviewer",
+        "note": "Note to the new owner",
+        "submit": "Transfer",
+        "transferred": "Case transferred"
+      },
+      "escalateReason": "Escalation reason",
+      "escalatedToast": "Case escalated",
+      "claim": "Claim",
+      "claimed": "Claimed",
       "empty": "No applications match these filters.",
       "loadMore": "Load more",
       "select": "Select an application to review it.",
@@ -6879,12 +6900,16 @@
         "claim": "Start review",
         "request_information": "Ask for information",
         "approve": "Approve",
-        "decline": "Decline"
+        "decline": "Decline",
+        "escalate": "Escalate"
       },
       "decided": "Decision saved",
       "errors": {
         "selfReview": "You cannot review your own application.",
-        "notPermitted": "You do not have permission to decide this application."
+        "notPermitted": "You do not have permission to decide this application.",
+        "notOwner": "Only the case owner or a super admin can do that.",
+        "alreadyClaimed": "This case is already claimed by another reviewer.",
+        "caseUnassigned": "This case has no owner yet. Claim it first."
       }
     },
     "accessRequired": "This needs approved access first.",

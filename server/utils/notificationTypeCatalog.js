@@ -51,6 +51,9 @@ const NOTIFICATION_TYPES = [
   { type: 'franchise_territory_access_removed', group: 'work' },
   { type: 'franchise_exception_escalated', group: 'work' },
   { type: 'franchise_remediation_assigned', group: 'work' },
+  // Group 17 slice 2 (D-1037; 859): a review case transferred to the
+  // recipient.
+  { type: 'review_case_assigned', group: 'work' },
   { type: 'franchise_training_escalation_resolved', group: 'work' },
   { type: 'franchise_ops_appointment_updated', group: 'work' },
   { type: 'bid_received', group: 'work' },

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { accessAPI } from '../../api/access';
-import { adminListProvisioningRequests, adminDecideProvisioningRequest } from '../../api/signupProvisioning';
+import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers } from '../../api/signupProvisioning';
 
 const NS = 'common';
 const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
@@ -64,6 +64,16 @@ function DecisionPanel({ t, locale, data, onDecided }) {
   const [retainedDatasets, setRetainedDatasets] = useState([]);
   const [retainedEntityIds, setRetainedEntityIds] = useState([]);
   const [busy, setBusy] = useState(false);
+  // D-1035 (Group 17 slice 2, 857): transfer picker state. The eligible
+  // reviewers load only when this case can be transferred.
+  const [reviewers, setReviewers] = useState([]);
+  const [transferTo, setTransferTo] = useState('');
+  const [transferNote, setTransferNote] = useState('');
+  const [transferBusy, setTransferBusy] = useState(false);
+  useEffect(() => {
+    if (!data.canTransfer) return;
+    accessAPI.reviewReviewers(req.id).then((d) => setReviewers(d.reviewers || [])).catch(() => setReviewers([]));
+  }, [req.id, data.canTransfer]);
   const keys = useRef({});
   const keyFor = (action) => {
     const k = `${action}:${req.version}`;
@@ -106,7 +116,32 @@ function DecisionPanel({ t, locale, data, onDecided }) {
     }
   };
 
-  const actions = req.reviewerActions || [];
+  // D-1035/D-1037 (Group 17 slice 2, 857/859): transfer a claimed case
+  // to another eligible reviewer; the server notifies the new owner
+  // after the transfer commits.
+  const transfer = async () => {
+    if (!transferTo || transferBusy) return;
+    setTransferBusy(true);
+    try {
+      await accessAPI.reviewTransfer(req.id, { toReviewerId: transferTo, expectedVersion: req.version, note: transferNote.trim() || undefined });
+      toast.success(t('progressiveAccess.admin.transfer.transferred', { ns: NS }));
+      onDecided();
+    } catch (err) {
+      const code = errorCode(err);
+      const key = code === 'not_case_owner' ? 'admin.errors.notOwner'
+        : code === 'case_unassigned' ? 'admin.errors.caseUnassigned'
+          : code === 'self_review_forbidden' ? 'admin.errors.selfReview'
+            : 'errors.generic';
+      toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
+    } finally {
+      setTransferBusy(false);
+    }
+  };
+
+  // D-1038: the Claim button shows only when the case can be claimed
+  // (submitted, or an escalated case sitting in_review with no owner);
+  // an in_review case someone else owns never offers it.
+  const actions = (req.reviewerActions || []).filter((a) => a !== 'claim' || data.canClaim !== false);
   const needsInvestorConfirmation = req.capability === 'investor.reporting' && actions.includes('approve');
   const policyStale = data.currentPolicyVersion && req.policyVersion !== data.currentPolicyVersion;
   const cls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
@@ -120,6 +155,16 @@ function DecisionPanel({ t, locale, data, onDecided }) {
         <p className="text-sm text-gray-600 dark:text-gray-300">
           {t(`progressiveAccess.status.${req.status}`, { ns: NS, defaultValue: req.status })}
         </p>
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          {req.assignedReviewerName
+            ? t('progressiveAccess.admin.assignedTo', { ns: NS, name: req.assignedReviewerName })
+            : t('progressiveAccess.admin.unassigned', { ns: NS })}
+        </p>
+        {req.escalationReason && (
+          <p className="text-sm text-amber-700 dark:text-amber-300" dir="auto">
+            {t('progressiveAccess.admin.escalated', { ns: NS, reason: req.escalationReason })}
+          </p>
+        )}
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <PriorityBadge t={t} priority={req.priority} />
           {req.ageSeconds != null && (
@@ -231,12 +276,15 @@ function DecisionPanel({ t, locale, data, onDecided }) {
             {t('progressiveAccess.admin.note', { ns: NS })}
             <textarea className={cls} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          {actions.includes('escalate') && (
+            <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.escalateReason', { ns: NS })}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => (
               <button
                 key={a}
                 type="button"
-                disabled={busy || (a === 'request_information' && !infoRequest.trim()) || (a === 'approve' && needsInvestorConfirmation && !audienceConfirmed)}
+                disabled={busy || (a === 'request_information' && !infoRequest.trim()) || (a === 'escalate' && !note.trim()) || (a === 'approve' && needsInvestorConfirmation && !audienceConfirmed)}
                 onClick={() => decide(a)}
                 className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${a === 'approve' ? 'bg-emerald-600 text-white' : a === 'decline' ? 'bg-red-600 text-white' : 'border border-gray-300 text-gray-900 dark:border-gray-600 dark:text-gray-100'}`}
                 data-track={`ui.admin.access_requests.${a}`}
@@ -247,7 +295,219 @@ function DecisionPanel({ t, locale, data, onDecided }) {
           </div>
         </section>
       )}
+      {data.canTransfer && (
+        <section aria-labelledby="ar-transfer" className="space-y-3">
+          <h3 id="ar-transfer" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.transfer.title', { ns: NS })}</h3>
+          <label className="block text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.transfer.toReviewer', { ns: NS })}
+            <select className={cls} value={transferTo} onChange={(e) => setTransferTo(e.target.value)}>
+              <option value="">{t('progressiveAccess.admin.transfer.chooseReviewer', { ns: NS })}</option>
+              {reviewers.map((rv) => <option key={rv.id} value={rv.id}>{rv.displayName || rv.email || rv.id}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.transfer.note', { ns: NS })}
+            <input className={cls} maxLength={1000} value={transferNote} onChange={(e) => setTransferNote(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            disabled={!transferTo || transferBusy}
+            onClick={transfer}
+            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+            data-track="ui.admin.access_requests.transfer"
+          >
+            {t('progressiveAccess.admin.transfer.submit', { ns: NS })}
+          </button>
+        </section>
+      )}
     </div>
+  );
+}
+
+// D-1034/D-1035/D-1038 (Group 17 slice 2, 856/857/860): one provisioning
+// row owns its claim/transfer/escalate controls. The server flags
+// (canClaim/canTransfer/canEscalate) drive which controls render; the
+// approve/decline note still lives in the parent.
+function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, decideProvisioning, onChanged }) {
+  const [reviewers, setReviewers] = useState([]);
+  const [reviewersLoaded, setReviewersLoaded] = useState(false);
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [transferTo, setTransferTo] = useState('');
+  const [transferNote, setTransferNote] = useState('');
+  const [escReason, setEscReason] = useState('');
+  const [busy, setBusy] = useState(null);
+  const inputCls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
+
+  const mapError = (err) => {
+    const code = errorCode(err);
+    return code === 'not_case_owner' ? 'admin.errors.notOwner'
+      : code === 'already_claimed' ? 'admin.errors.alreadyClaimed'
+        : code === 'case_unassigned' ? 'admin.errors.caseUnassigned'
+          : code === 'self_review_forbidden' ? 'admin.errors.selfReview'
+            : 'errors.generic';
+  };
+  const fail = (err) => toast.error(t(`progressiveAccess.${mapError(err)}`, { ns: NS }));
+
+  const claim = async () => {
+    setBusy('claim');
+    try {
+      await adminClaimProvisioningRequest(req.id);
+      toast.success(t('progressiveAccess.admin.claimed', { ns: NS }));
+      onChanged();
+    } catch (err) { fail(err); } finally { setBusy(null); }
+  };
+  const loadReviewers = async () => {
+    if (reviewersLoaded) return;
+    try { const d = await adminListProvisioningReviewers(req.id); setReviewers(d.reviewers || []); } catch { setReviewers([]); }
+    setReviewersLoaded(true);
+  };
+  const transfer = async () => {
+    if (!transferTo) return;
+    setBusy('transfer');
+    try {
+      await adminTransferProvisioningRequest(req.id, transferTo, transferNote.trim() || undefined);
+      toast.success(t('progressiveAccess.admin.transfer.transferred', { ns: NS }));
+      onChanged();
+    } catch (err) { fail(err); } finally { setBusy(null); }
+  };
+  const escalate = async () => {
+    if (!escReason.trim()) return;
+    setBusy('escalate');
+    try {
+      await adminEscalateProvisioningRequest(req.id, escReason.trim());
+      toast.success(t('progressiveAccess.admin.escalatedToast', { ns: NS }));
+      onChanged();
+    } catch (err) { fail(err); } finally { setBusy(null); }
+  };
+
+  return (
+    <li className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+      <p className="text-sm font-medium text-gray-900 dark:text-white">{t(`progressiveAccess.provisioning.kinds.${req.kind}`, { ns: NS })}</p>
+      <p className="mt-1 flex flex-wrap items-center gap-2">
+        <PriorityBadge t={t} priority={req.priority} />
+        {req.ageSeconds != null && (
+          <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(req.ageSeconds, locale)}</span>
+        )}
+      </p>
+      <p className="text-xs text-gray-600 dark:text-gray-300">
+        {req.applicantName || req.applicantEmail || req.userId}
+        {req.applicantEmail && req.applicantName ? ` · ${req.applicantEmail}` : ''}
+        {req.createdAt ? ` · ${new Date(req.createdAt).toLocaleDateString()}` : ''}
+      </p>
+      <p className="text-xs text-gray-600 dark:text-gray-300">
+        {req.assignedReviewerName
+          ? t('progressiveAccess.admin.assignedTo', { ns: NS, name: req.assignedReviewerName })
+          : t('progressiveAccess.admin.unassigned', { ns: NS })}
+      </p>
+      {req.escalationReason && (
+        <p className="text-xs text-amber-700 dark:text-amber-300" dir="auto">
+          {t('progressiveAccess.admin.escalated', { ns: NS, reason: req.escalationReason })}
+        </p>
+      )}
+      {req.note && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300" dir="auto">{req.note}</p>}
+      {req.status === 'pending' ? (
+        <div className="mt-3 space-y-2">
+          <label className="block text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.note', { ns: NS })}
+            <input
+              className={inputCls}
+              value={provNotes[req.id] || ''}
+              maxLength={2000}
+              onChange={(e) => setProvNotes((current) => ({ ...current, [req.id]: e.target.value }))}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={provBusy === req.id}
+              onClick={() => decideProvisioning(req, 'approved')}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              data-track="ui.admin.access_requests.provisioning_approve"
+            >
+              {t('progressiveAccess.admin.actions.approve', { ns: NS })}
+            </button>
+            <button
+              type="button"
+              disabled={provBusy === req.id}
+              onClick={() => decideProvisioning(req, 'declined')}
+              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              data-track="ui.admin.access_requests.provisioning_decline"
+            >
+              {t('progressiveAccess.admin.actions.decline', { ns: NS })}
+            </button>
+            {req.canClaim && (
+              <button
+                type="button"
+                disabled={busy === 'claim'}
+                onClick={claim}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                data-track="ui.admin.access_requests.provisioning_claim"
+              >
+                {t('progressiveAccess.admin.claim', { ns: NS })}
+              </button>
+            )}
+          </div>
+          {req.canTransfer && (
+            <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+              <button
+                type="button"
+                onClick={() => { setShowTransfer((v) => !v); loadReviewers(); }}
+                className="text-sm font-semibold text-gray-900 dark:text-gray-100"
+                data-track="ui.admin.access_requests.provisioning_transfer_toggle"
+              >
+                {t('progressiveAccess.admin.transfer.title', { ns: NS })}
+              </button>
+              {showTransfer && (
+                <>
+                  <label className="block text-sm text-gray-700 dark:text-gray-200">
+                    {t('progressiveAccess.admin.transfer.toReviewer', { ns: NS })}
+                    <select className={inputCls} value={transferTo} onChange={(e) => setTransferTo(e.target.value)}>
+                      <option value="">{t('progressiveAccess.admin.transfer.chooseReviewer', { ns: NS })}</option>
+                      {reviewers.map((rv) => <option key={rv.id} value={rv.id}>{rv.displayName || rv.email || rv.id}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-sm text-gray-700 dark:text-gray-200">
+                    {t('progressiveAccess.admin.transfer.note', { ns: NS })}
+                    <input className={inputCls} maxLength={1000} value={transferNote} onChange={(e) => setTransferNote(e.target.value)} />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!transferTo || busy === 'transfer'}
+                    onClick={transfer}
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    data-track="ui.admin.access_requests.provisioning_transfer"
+                  >
+                    {t('progressiveAccess.admin.transfer.submit', { ns: NS })}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {req.canEscalate && (
+            <div className="space-y-2">
+              <label className="block text-sm text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.escalateReason', { ns: NS })}
+                <input className={inputCls} maxLength={1000} value={escReason} onChange={(e) => setEscReason(e.target.value)} />
+              </label>
+              <button
+                type="button"
+                disabled={!escReason.trim() || busy === 'escalate'}
+                onClick={escalate}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                data-track="ui.admin.access_requests.provisioning_escalate"
+              >
+                {t('progressiveAccess.admin.actions.escalate', { ns: NS })}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+          {t(`progressiveAccess.status.${req.status}`, { ns: NS })}
+          {req.decisionNote ? ` · ${req.decisionNote}` : ''}
+        </p>
+      )}
+    </li>
   );
 }
 
@@ -257,6 +517,8 @@ export default function AccessRequestsQueue() {
   // D-1030: the queue filter is named Program; a case's program is its
   // capability (see persona-roadmap-decisions.md D-1030).
   const [program, setProgram] = useState('');
+  // D-1036 (Group 17 slice 2, 858): owner filter for the unassigned queue.
+  const [owner, setOwner] = useState('all');
   const [items, setItems] = useState([]);
   const [caps, setCaps] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -268,6 +530,8 @@ export default function AccessRequestsQueue() {
   const [provRequests, setProvRequests] = useState([]);
   const [provStatus, setProvStatus] = useState('pending');
   const [provKind, setProvKind] = useState('');
+  // D-1036 (Group 17 slice 2, 858): owner filter for the provisioning half.
+  const [provOwner, setProvOwner] = useState('all');
   const [provCursor, setProvCursor] = useState(null);
   const [provTotal, setProvTotal] = useState(null);
   const [provOutOfScope, setProvOutOfScope] = useState(false);
@@ -279,7 +543,7 @@ export default function AccessRequestsQueue() {
     setProvFailed(false);
     setProvOutOfScope(false);
     try {
-      const d = await adminListProvisioningRequests({ status: provStatus, kind: provKind || undefined, after: after || undefined, limit: 25 });
+      const d = await adminListProvisioningRequests({ status: provStatus, kind: provKind || undefined, assigned: provOwner === 'all' ? undefined : provOwner, after: after || undefined, limit: 25 });
       setProvRequests((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
       setProvCursor(d.nextCursor || null);
       setProvTotal(typeof d.total === 'number' ? d.total : null);
@@ -295,7 +559,7 @@ export default function AccessRequestsQueue() {
         setProvFailed(true);
       }
     }
-  }, [provStatus, provKind]);
+  }, [provStatus, provKind, provOwner]);
 
   useEffect(() => { loadProvisioning(); }, [loadProvisioning]);
 
@@ -317,7 +581,7 @@ export default function AccessRequestsQueue() {
     setLoading(true);
     setFailed(false);
     try {
-      const d = await accessAPI.reviewQueue({ status, program: program || undefined, after: after || undefined, limit: 25 });
+      const d = await accessAPI.reviewQueue({ status, program: program || undefined, assigned: owner === 'all' ? undefined : owner, after: after || undefined, limit: 25 });
       setItems((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
       setCursor(d.nextCursor || null);
       setTotal(typeof d.total === 'number' ? d.total : null);
@@ -327,7 +591,7 @@ export default function AccessRequestsQueue() {
     } finally {
       setLoading(false);
     }
-  }, [status, program]);
+  }, [status, program, owner]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -357,6 +621,12 @@ export default function AccessRequestsQueue() {
           <select className={`${selectCls} block`} value={program} onChange={(e) => { setProgram(e.target.value); setSelected(null); }} data-track="ui.admin.access_requests.program_filter">
             <option value="">{t('progressiveAccess.admin.all', { ns: NS })}</option>
             {capOptions.map((c) => <option key={c} value={c}>{t(`progressiveAccess.capabilities.${c}`, { ns: NS, defaultValue: c })}</option>)}
+          </select>
+        </label>
+        <label className="text-sm text-gray-700 dark:text-gray-200">
+          {t('progressiveAccess.admin.owner', { ns: NS })}
+          <select className={`${selectCls} block`} value={owner} onChange={(e) => { setOwner(e.target.value); setSelected(null); }} data-track="ui.admin.access_requests.owner_filter">
+            {['all', 'mine', 'unassigned'].map((o) => <option key={o} value={o}>{t(`progressiveAccess.admin.ownerFilter.${o}`, { ns: NS })}</option>)}
           </select>
         </label>
       </div>
@@ -395,6 +665,16 @@ export default function AccessRequestsQueue() {
                       {t(`progressiveAccess.capabilities.${r.capability}`, { ns: NS, defaultValue: r.capability })}
                       {r.submittedAt ? ` · ${new Date(r.submittedAt).toLocaleDateString()}` : ''}
                     </span>
+                    <span className="block text-xs text-gray-600 dark:text-gray-300">
+                      {r.assignedReviewerName
+                        ? t('progressiveAccess.admin.assignedTo', { ns: NS, name: r.assignedReviewerName })
+                        : t('progressiveAccess.admin.unassigned', { ns: NS })}
+                    </span>
+                    {r.escalationReason && (
+                      <span className="block text-xs text-amber-700 dark:text-amber-300" dir="auto">
+                        {t('progressiveAccess.admin.escalated', { ns: NS, reason: r.escalationReason })}
+                      </span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -438,6 +718,12 @@ export default function AccessRequestsQueue() {
               {PROV_KINDS.map((k) => <option key={k} value={k}>{t(`progressiveAccess.provisioning.kinds.${k}`, { ns: NS, defaultValue: k })}</option>)}
             </select>
           </label>
+          <label className="text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.owner', { ns: NS })}
+            <select className={`${selectCls} block`} value={provOwner} onChange={(e) => setProvOwner(e.target.value)} data-track="ui.admin.access_requests.provisioning_owner_filter">
+              {['all', 'mine', 'unassigned'].map((o) => <option key={o} value={o}>{t(`progressiveAccess.admin.ownerFilter.${o}`, { ns: NS })}</option>)}
+            </select>
+          </label>
         </div>
         {provOutOfScope && (
           <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.outOfScope', { ns: NS })}</p>
@@ -452,59 +738,17 @@ export default function AccessRequestsQueue() {
         ) : (
           <ul className="space-y-3">
             {provRequests.map((req) => (
-              <li key={req.id} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-                <p className="text-sm font-medium text-gray-900 dark:text-white">{t(`progressiveAccess.provisioning.kinds.${req.kind}`, { ns: NS })}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-2">
-                  <PriorityBadge t={t} priority={req.priority} />
-                  {req.ageSeconds != null && (
-                    <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(req.ageSeconds, i18n.language)}</span>
-                  )}
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-300">
-                  {req.applicantName || req.applicantEmail || req.userId}
-                  {req.applicantEmail && req.applicantName ? ` · ${req.applicantEmail}` : ''}
-                  {req.createdAt ? ` · ${new Date(req.createdAt).toLocaleDateString()}` : ''}
-                </p>
-                {req.note && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300" dir="auto">{req.note}</p>}
-                {req.status === 'pending' ? (
-                  <div className="mt-3 space-y-2">
-                    <label className="block text-sm text-gray-700 dark:text-gray-200">
-                      {t('progressiveAccess.admin.note', { ns: NS })}
-                      <input
-                        className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
-                        value={provNotes[req.id] || ''}
-                        maxLength={2000}
-                        onChange={(e) => setProvNotes((current) => ({ ...current, [req.id]: e.target.value }))}
-                      />
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={provBusy === req.id}
-                        onClick={() => decideProvisioning(req, 'approved')}
-                        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                        data-track="ui.admin.access_requests.provisioning_approve"
-                      >
-                        {t('progressiveAccess.admin.actions.approve', { ns: NS })}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={provBusy === req.id}
-                        onClick={() => decideProvisioning(req, 'declined')}
-                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                        data-track="ui.admin.access_requests.provisioning_decline"
-                      >
-                        {t('progressiveAccess.admin.actions.decline', { ns: NS })}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
-                    {t(`progressiveAccess.status.${req.status}`, { ns: NS })}
-                    {req.decisionNote ? ` · ${req.decisionNote}` : ''}
-                  </p>
-                )}
-              </li>
+              <ProvisioningRow
+                key={req.id}
+                t={t}
+                locale={i18n.language}
+                req={req}
+                provBusy={provBusy}
+                provNotes={provNotes}
+                setProvNotes={setProvNotes}
+                decideProvisioning={decideProvisioning}
+                onChanged={() => loadProvisioning()}
+              />
             ))}
           </ul>
         )}

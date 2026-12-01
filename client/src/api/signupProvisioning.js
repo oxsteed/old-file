@@ -20,9 +20,31 @@ export const adminDecideProvisioningRequest = (id, decision, note) =>
     ...(note ? { note } : {}),
   }).then((r) => r.data);
 
+// D-1034/D-1035/D-1038 (Group 17 slice 2, 856/857/860): claim, transfer
+// and escalate a provisioning request; list the reviewers eligible to
+// own it for the transfer picker.
+export const adminClaimProvisioningRequest = (id) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/claim`, {}).then((r) => r.data);
+
+export const adminTransferProvisioningRequest = (id, toReviewerId, note) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/transfer`, {
+    toReviewerId,
+    ...(note ? { note } : {}),
+  }).then((r) => r.data);
+
+export const adminEscalateProvisioningRequest = (id, reason) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/escalate`, { reason }).then((r) => r.data);
+
+export const adminListProvisioningReviewers = (id) =>
+  api.get(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/reviewers`).then((r) => r.data);
+
 export default {
   listMyProvisioningRequests,
   createPartnerApplicationRequest,
   adminListProvisioningRequests,
   adminDecideProvisioningRequest,
+  adminClaimProvisioningRequest,
+  adminTransferProvisioningRequest,
+  adminEscalateProvisioningRequest,
+  adminListProvisioningReviewers,
 };
