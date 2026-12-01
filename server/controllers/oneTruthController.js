@@ -8,6 +8,7 @@ const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { logAdminAction } = require('../services/auditService');
 const {
+  listActiveGrants,
   logOneTruthRead,
   requestInvestigationAccess,
   InvestigationAccessError,
@@ -1130,6 +1131,23 @@ async function countUsersWithMultipleBusinesses(client, scope, scopeIds) {
   );
   return rows[0]?.count || 0;
 }
+
+/**
+ * GET /admin/one-truth/grants/mine
+ *
+ * C6 (D-1022, P2-13): the sidebar shows One Truth only to super-admins
+ * and to analysts holding at least one active investigation grant. The
+ * count is the nav signal; the page itself stays reachable by URL and
+ * offers the access-request form to analysts without a grant.
+ */
+exports.getMyGrants = async (req, res) => {
+  try {
+    const grants = await listActiveGrants(req.user.id);
+    res.json({ active: grants.length });
+  } catch (err) {
+    sendOneTruthError(res, err, 'Failed to load investigation grants');
+  }
+};
 
 exports.getFilters = async (req, res) => {
   const client = await pool.connect();

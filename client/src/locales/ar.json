@@ -38275,6 +38275,7 @@
   "adminOneTruthStatusBanned": "محظور",
   "adminOneTruthStatusInactive": "غير نشط",
   "adminOneTruthSubtitle": "طبقة موسعة من الحقيقة التشغيلية للهوية والموظفين والدعم والتجارة والوظائف والمدفوعات وصحة أسواق الإطلاق. استخدم نطاق الدولة أو المنطقة لفحص السوق قبل التوظيف أو التحقيق أو التدخل.",
+  "adminOneTruthEyebrow": "الثقة والسلامة",
   "adminOneTruthSuperAdmin": "مشرف عام",
   "adminOneTruthSuspectedPairs_one": "{{count}} زوج مكرر مشبوه في هذا النطاق",
   "adminOneTruthSuspectedPairs_other": "{{count}} أزواج مكررة مشبوهة في هذا النطاق",

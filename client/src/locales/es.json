@@ -38164,6 +38164,7 @@
   "adminOneTruthStatusBanned": "Bloqueado",
   "adminOneTruthStatusInactive": "Inactivo",
   "adminOneTruthSubtitle": "Capa expandida de verdad operativa para identidad, personal, soporte, comercio, trabajos, pagos y salud de mercados de lanzamiento. Use el alcance de país o región para inspeccionar un mercado antes de contratar, investigar o intervenir.",
+  "adminOneTruthEyebrow": "Confianza y seguridad",
   "adminOneTruthSuperAdmin": "Superadministrador",
   "adminOneTruthSuspectedPairs_one": "{{count}} par duplicado sospechoso encontrado en este alcance",
   "adminOneTruthSuspectedPairs_other": "{{count}} pares duplicados sospechosos encontrados en este alcance",

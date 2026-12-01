@@ -38164,6 +38164,7 @@
   "adminOneTruthStatusBanned": "Bloke",
   "adminOneTruthStatusInactive": "Inaktif",
   "adminOneTruthSubtitle": "Kouch verite operasyonèl elaji pou idantite, anplwaye, sipò, komès, djòb, peman, ak sante mache lansman yo. Sèvi ak pòte peyi oswa rejyon an pou enspekte yon mache anvan ou anboche, envestige, oswa entèveni.",
+  "adminOneTruthEyebrow": "Konfyans ak sekirite",
   "adminOneTruthSuperAdmin": "Super-admin",
   "adminOneTruthSuspectedPairs_one": "{{count}} pè doublon sispèk yo jwenn nan pòte sa a",
   "adminOneTruthSuspectedPairs_other": "{{count}} pè doublon sispèk yo jwenn nan pòte sa a",

@@ -38164,6 +38164,7 @@
   "adminOneTruthStatusBanned": "Banned",
   "adminOneTruthStatusInactive": "Inactive",
   "adminOneTruthSubtitle": "Expanded operations truth layer for identity, staffing, support, commerce, jobs, payments, and launch-market health. Use country or region scope to inspect a market before you hire, investigate, or intervene.",
+  "adminOneTruthEyebrow": "Trust and Safety",
   "adminOneTruthSuperAdmin": "Super Admin",
   "adminOneTruthSuspectedPairs_one": "{{count}} suspected duplicate pair found in this scope",
   "adminOneTruthSuspectedPairs_other": "{{count}} suspected duplicate pairs found in this scope",

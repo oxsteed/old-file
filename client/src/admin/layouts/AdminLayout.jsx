@@ -4,6 +4,7 @@ import { useAuth }   from '../../hooks/useAuth';
 import { useTheme }  from '../../context/ThemeContext';
 import useAdminSupportAvailability from '../hooks/useAdminSupportAvailability';
 import { useMyScopes } from '../lib/GrantGuard';
+import { useOneTruthNavAccess } from '../hooks/useOneTruthNavAccess';
 import { adminRoute } from '../adminRouteManifest';
 import { OxSteedIcon } from '../../components/OxSteedIcon';
 import AdminOperationalNotices from '../components/AdminOperationalNotices';
@@ -138,7 +139,10 @@ export const SUPER_NAV = [
   { tabKey: 'legalCcpaErasureReview', to: routePath('legalCcpaErasureReview'), icon: Trash2, labelKey: 'adminNav.legalCcpaErasureReview', grant: adminRoute('legalCcpaErasureReview').grant },
   { tabKey: 'visitors', to: routePath('visitors'),    icon: Eye,         labelKey: 'adminNav.visitors',    grant: adminRoute('visitors').grant },
   { tabKey: 'profileVisibility', to: routePath('profileVisibility'), icon: EyeOff, labelKey: 'adminNav.profileVisibility', grant: adminRoute('profileVisibility').grant },
-  { tabKey: 'oneTruth', to: routePath('oneTruth'),              icon: Fingerprint,   labelKey: 'adminNav.oneTruth'       },
+  // C6 (D-1022, P2-13): no manifest grant; the entry shows to super-admins
+  // and to analysts holding an active investigation grant (see the
+  // visibleRegularNav filter below and useOneTruthNavAccess).
+  { tabKey: 'oneTruth', to: routePath('oneTruth'),              icon: Fingerprint,   labelKey: 'adminNav.oneTruth', investigationGrant: true },
   { tabKey: 'queryBuilder', to: routePath('queryBuilder'), icon: TrendingUp, labelKey: 'queryBuilder.title', grant: adminRoute('queryBuilder').grant },
   { tabKey: 'franchiseHq', to: routePath('franchiseHq'),             icon: Globe,         labelKey: 'adminNav.franchiseHq'    },
   { tabKey: 'careers', to: routePath('careers'),                icon: Briefcase,     labelKey: 'adminNav.careers'         },
@@ -207,6 +211,7 @@ export default function AdminLayout() {
   const { isDark, toggleTheme } = useTheme();
   const isSuper                 = user?.role === 'super_admin';
   const { scopes: myScopes }    = useMyScopes();
+  const { hasAccess: hasOneTruthAccess } = useOneTruthNavAccess();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [sidebarNavSearch, setSidebarNavSearch] = useState('');
@@ -303,7 +308,7 @@ export default function AdminLayout() {
       (item) => isSuper || (item.grant && myScopes.includes(item.grant))
     );
     const visibleRegularNav = regularNav.filter(
-      (item) => (!item.grant || isSuper || myScopes.includes(item.grant)) && matches(item) && isEssential(item)
+      (item) => (!item.grant || isSuper || myScopes.includes(item.grant)) && (!item.investigationGrant || isSuper || hasOneTruthAccess) && matches(item) && isEssential(item)
     );
     const visibleSuperNav = superNav.filter((item) => matches(item) && isEssential(item));
     const totalAdminTabs = regularNav.length + superNav.length;

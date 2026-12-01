@@ -11,6 +11,9 @@ const ctrl = require('../controllers/oneTruthController');
 // "request investigation access" action.
 const readAccess = [requireAdmin, requireOneTruthGrant];
 
+// Nav signal (C6): any admin may ask whether they hold an active grant;
+// the read gate would 403 exactly the analysts this exists for.
+router.get('/grants/mine',     requireAdmin, ctrl.getMyGrants);
 router.get('/filters',         ...readAccess, ctrl.getFilters);
 router.get('/stats',           ...readAccess, ctrl.getStats);
 router.get('/users',           ...readAccess, ctrl.listUsers);

@@ -1265,7 +1265,7 @@ export default function OneTruthPage() {
                       <Shield className="h-5 w-5 text-orange-400" />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/80">{t('adminOneTruthSuperAdmin')}</p>
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/80">{t('adminOneTruthEyebrow')}</p>
                       <h1 className="text-3xl font-semibold text-gray-900 dark:text-white">{t('adminOneTruthTitle')}</h1>
                     </div>
                   </div>

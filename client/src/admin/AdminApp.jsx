@@ -283,8 +283,8 @@ export default function AdminApp() {
             <GrantGuard grant={adminRoute('providerHealth').grant}><ProviderHealthPage /></GrantGuard>
           } />
           <Route path={adminRoute('users').relative} element={<GrantGuard grant={adminRoute('users').grant}><UsersList /></GrantGuard>} />
-          <Route path={adminRoute('userDetail').relative} element={<UserDetail />} />
-          <Route path={adminRoute('customer360').relative} element={<Customer360 />} />
+          <Route path={adminRoute('userDetail').relative} element={<GrantGuard grant={adminRoute('userDetail').grant}><UserDetail /></GrantGuard>} />
+          <Route path={adminRoute('customer360').relative} element={<GrantGuard grant={adminRoute('customer360').grant}><Customer360 /></GrantGuard>} />
           <Route path={adminRoute('customer360Queues').relative} element={<GrantGuard grant={adminRoute('customer360Queues').grant}><Customer360Ops view="queues" /></GrantGuard>} />
           <Route path={adminRoute('customer360Anomalies').relative} element={<GrantGuard grant={adminRoute('customer360Anomalies').grant}><Customer360Ops view="anomalies" /></GrantGuard>} />
           <Route path={adminRoute('customer360Summaries').relative} element={<GrantGuard grant={adminRoute('customer360Summaries').grant}><Customer360Ops view="summaries" /></GrantGuard>} />

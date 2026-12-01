@@ -38164,6 +38164,7 @@
   "adminOneTruthStatusBanned": "Banni",
   "adminOneTruthStatusInactive": "Inactif",
   "adminOneTruthSubtitle": "Couche étendue de vérité opérationnelle pour l'identité, le personnel, le support, le commerce, les missions, les paiements et la santé des marchés de lancement. Utilisez la portée pays ou région pour inspecter un marché avant de recruter, d'enquêter ou d'intervenir.",
+  "adminOneTruthEyebrow": "Confiance et sécurité",
   "adminOneTruthSuperAdmin": "Super-admin",
   "adminOneTruthSuspectedPairs_one": "{{count}} paire suspectée de doublon trouvée dans cette portée",
   "adminOneTruthSuspectedPairs_other": "{{count}} paires suspectées de doublon trouvées dans cette portée",
