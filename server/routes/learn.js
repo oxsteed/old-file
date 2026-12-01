@@ -246,6 +246,35 @@ const {
   completeFirstAssignment,
 } = require('../controllers/learnerTransitionController');
 
+// Group 16 Slice 8i (841-845): Run cohorts — cohort enrollment,
+// attendance tracker, group schedule, cohort announcement feed,
+// completion roster.
+const {
+  listCohorts,
+  listMyCohorts,
+  enrollInCohort,
+  withdrawFromCohort,
+  listCohortSessions,
+  listMyAttendance,
+  listCohortAnnouncements,
+  getMyRosterRow,
+  listCohortsAdmin,
+  createCohort,
+  closeCohort,
+  reopenCohort,
+  listCohortEnrollments,
+  createSession,
+  listSessionsAdmin,
+  completeSession: completeCohortSession,
+  cancelSession: cancelCohortSession,
+  markAttendance,
+  listSessionAttendance,
+  createAnnouncement,
+  listAnnouncementsAdmin,
+  deleteAnnouncement,
+  getRoster,
+} = require('../controllers/learnerCohortController');
+
 // Group 16 Slice 8g (831-835): Plan growth — growth goals, Pulse
 // Score explanation, learning milestone dashboard, equipment goal
 // tracker, business readiness plan.
@@ -477,6 +506,24 @@ router.delete('/learner/first-assignments/:id/items/:itemId',          authentic
 router.post('/learner/first-assignments/:id/mentor-checkin',           authenticate, requestMentorCheckin);
 router.post('/learner/first-assignments/:id/mentor-checkin/complete',  authenticate, completeMentorCheckin);
 router.post('/learner/first-assignments/:id/complete',                 authenticate, completeFirstAssignment);
+
+// ── Run cohorts (Group 16 Slice 8i, 841-845) ────────────────────────
+// Cohort enrollment, attendance tracker, group schedule, cohort
+// announcement feed, and completion roster. All owner-scoped; a
+// cohort the caller is not enrolled in reads as the same 404 as a
+// missing one, and withdrawing removes access immediately. Static
+// segment (mine) precedes :cohortId so it is never read as an id.
+// No money moves here: enrollment, attendance, scheduling,
+// announcements, and the roster are free, and nothing is sent
+// anywhere.
+router.get('/learner/cohorts',                        authenticate, listCohorts);
+router.get('/learner/cohorts/mine',                   authenticate, listMyCohorts);
+router.post('/learner/cohorts/:cohortId/enroll',      authenticate, enrollInCohort);
+router.post('/learner/cohorts/:cohortId/withdraw',    authenticate, withdrawFromCohort);
+router.get('/learner/cohorts/:cohortId/sessions',     authenticate, listCohortSessions);
+router.get('/learner/cohorts/:cohortId/announcements', authenticate, listCohortAnnouncements);
+router.get('/learner/cohorts/:cohortId/attendance/mine', authenticate, listMyAttendance);
+router.get('/learner/cohorts/:cohortId/roster/mine',  authenticate, getMyRosterRow);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
@@ -550,6 +597,23 @@ router.put('/admin/assessments/rubrics/:id',    authenticate, requireAdmin, requ
 router.delete('/admin/assessments/rubrics/:id', authenticate, requireAdmin, requirePermission('moderate_content'), deleteRubric);
 router.get('/admin/assessments/appeals',              authenticate, requireAdmin, requirePermission('moderate_content'), listAppeals);
 router.post('/admin/assessments/appeals/:appealId/decide', authenticate, requireAdmin, requirePermission('moderate_content'), decideAppeal);
+
+// Cohorts — admin only (Group 16 Slice 8i, 841-845)
+router.get('/admin/cohorts',        authenticate, requireAdmin, requirePermission('moderate_content'), listCohortsAdmin);
+router.post('/admin/cohorts',       authenticate, requireAdmin, requirePermission('moderate_content'), createCohort);
+router.get('/admin/cohorts/:cohortId/enrollments',  authenticate, requireAdmin, requirePermission('moderate_content'), listCohortEnrollments);
+router.post('/admin/cohorts/:cohortId/close',       authenticate, requireAdmin, requirePermission('moderate_content'), closeCohort);
+router.post('/admin/cohorts/:cohortId/reopen',      authenticate, requireAdmin, requirePermission('moderate_content'), reopenCohort);
+router.post('/admin/cohorts/:cohortId/sessions',    authenticate, requireAdmin, requirePermission('moderate_content'), createSession);
+router.get('/admin/cohorts/:cohortId/sessions',     authenticate, requireAdmin, requirePermission('moderate_content'), listSessionsAdmin);
+router.post('/admin/cohorts/sessions/:sessionId/complete',   authenticate, requireAdmin, requirePermission('moderate_content'), completeCohortSession);
+router.post('/admin/cohorts/sessions/:sessionId/cancel',     authenticate, requireAdmin, requirePermission('moderate_content'), cancelCohortSession);
+router.post('/admin/cohorts/sessions/:sessionId/attendance', authenticate, requireAdmin, requirePermission('moderate_content'), markAttendance);
+router.get('/admin/cohorts/sessions/:sessionId/attendance',  authenticate, requireAdmin, requirePermission('moderate_content'), listSessionAttendance);
+router.post('/admin/cohorts/:cohortId/announcements',        authenticate, requireAdmin, requirePermission('moderate_content'), createAnnouncement);
+router.get('/admin/cohorts/:cohortId/announcements',         authenticate, requireAdmin, requirePermission('moderate_content'), listAnnouncementsAdmin);
+router.delete('/admin/cohorts/:cohortId/announcements/:announcementId', authenticate, requireAdmin, requirePermission('moderate_content'), deleteAnnouncement);
+router.get('/admin/cohorts/:cohortId/roster',       authenticate, requireAdmin, requirePermission('moderate_content'), getRoster);
 
 // Product link CRUD — admin only
 router.get('/admin/product-links',        authenticate, requireAdmin, requirePermission('moderate_content'), adminListProductLinks);
