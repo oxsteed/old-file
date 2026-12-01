@@ -67,6 +67,9 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     // stored. Null priority on a decided row.
     priority: triage.provisioningPriority(row),
     ageSeconds: triage.ageSeconds(row.created_at),
+    // D-1043 (Group 17 slice 3, 865): the linked duplicate, if any, so a
+    // link/unlink response shows the link state without a refetch.
+    duplicateOfId: row.duplicate_of_id ? String(row.duplicate_of_id) : null,
   };
 }
 
@@ -427,4 +430,156 @@ async function listEligibleReviewers({ reviewerId, id }) {
   return { reviewers: out };
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers };
+/**
+ * D-1042/D-1043 (Group 17 slice 3, 864/865): the detail read for one
+ * provisioning request. There is no history table on this half (slice 4,
+ * item 874), so the timeline derives from the row columns — created,
+ * latest assignment, escalation, decision — and shows only the latest
+ * assignment. Duplicates are earlier requests from the same user for
+ * the same kind.
+ */
+async function loadJoined(id) {
+  const { rows } = await pool.query(
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email,
+            NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name,
+            NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), '') AS escalated_by_name,
+            NULLIF(TRIM(COALESCE(d.first_name,'') || ' ' || COALESCE(d.last_name,'')), '') AS decided_by_name
+       FROM signup_provisioning_requests r
+       LEFT JOIN users u ON u.id = r.user_id
+       LEFT JOIN users a ON a.id = r.assigned_reviewer_id
+       LEFT JOIN users e ON e.id = r.escalated_by
+       LEFT JOIN users d ON d.id = r.decided_by
+      WHERE r.id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+function provisioningTimeline(row) {
+  const entries = [{ at: row.created_at, kind: 'created', status: row.status }];
+  if (row.assigned_at) {
+    entries.push({
+      at: row.assigned_at, kind: 'assigned',
+      actorId: row.assigned_reviewer_id ? String(row.assigned_reviewer_id) : null,
+      actorName: row.assigned_reviewer_name || null,
+    });
+  }
+  if (row.escalated_at) {
+    entries.push({
+      at: row.escalated_at, kind: 'escalated',
+      actorId: row.escalated_by ? String(row.escalated_by) : null,
+      actorName: row.escalated_by_name || null, note: row.escalation_reason || null,
+    });
+  }
+  if (row.decided_at) {
+    entries.push({
+      at: row.decided_at, kind: row.status,
+      actorId: row.decided_by ? String(row.decided_by) : null,
+      actorName: row.decided_by_name || null, note: row.decision_note || null,
+    });
+  }
+  entries.sort((a, b) => new Date(a.at) - new Date(b.at));
+  return entries;
+}
+
+async function loadProvisioningScope(reviewerId, row) {
+  const scope = await reviewService.loadReviewer({ id: reviewerId });
+  if (!triage.visibleProvisioningKinds(scope).includes(row.kind)) {
+    throw err(403, 'decision_not_permitted', 'You cannot review that provisioning kind.');
+  }
+  if (String(row.user_id) === String(reviewerId)) {
+    throw err(403, 'self_review_forbidden', 'You cannot review your own provisioning request.');
+  }
+  return scope;
+}
+
+async function getForReview({ reviewerId, id }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const row = await loadJoined(id);
+  if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await loadProvisioningScope(reviewerId, row);
+  const { rows: dupRows } = await pool.query(
+    `SELECT id, status, created_at, decided_at, decision_note FROM signup_provisioning_requests
+      WHERE user_id = $1 AND kind = $2 AND id <> $3 ORDER BY created_at DESC, id DESC LIMIT 10`,
+    [row.user_id, row.kind, row.id],
+  );
+  const duplicates = dupRows.map((r) => ({
+    id: String(r.id), status: r.status, createdAt: r.created_at,
+    decidedAt: r.decided_at, decisionNote: r.decision_note || null,
+  }));
+  let duplicateOf = null;
+  if (row.duplicate_of_id) {
+    const target = (await pool.query(
+      'SELECT id, status, created_at, decided_at, decision_note FROM signup_provisioning_requests WHERE id = $1',
+      [row.duplicate_of_id],
+    )).rows[0];
+    if (target) {
+      duplicateOf = {
+        id: String(target.id), status: target.status, createdAt: target.created_at,
+        decidedAt: target.decided_at, decisionNote: target.decision_note || null,
+      };
+    }
+  }
+  return {
+    request: formatRow(row, { reviewer: { id: reviewerId }, scope }),
+    duplicates, duplicateOf, timeline: provisioningTimeline(row),
+  };
+}
+
+/**
+ * D-1043: link this request to one of its duplicates (same user, same
+ * kind). The link lives on the row only — this half has no history
+ * table. The guarded UPDATE resolves a concurrent link to one winner.
+ */
+async function linkDuplicate({ reviewerId, id, duplicateOfId }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const row = await loadJoined(id);
+  if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await loadProvisioningScope(reviewerId, row);
+  if (!duplicateOfId || !/^[0-9a-f-]{36}$/i.test(String(duplicateOfId))) {
+    throw err(400, 'validation_failed', 'A duplicate request is required.', { fields: { duplicateOfId: 'required' } });
+  }
+  if (String(duplicateOfId) === String(row.id)) {
+    throw err(400, 'validation_failed', 'A request cannot be its own duplicate.', { fields: { duplicateOfId: 'invalid' } });
+  }
+  const target = (await pool.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [duplicateOfId])).rows[0];
+  if (!target) throw err(404, 'not_found', 'Duplicate request not found.');
+  if (String(target.user_id) !== String(row.user_id) || target.kind !== row.kind) {
+    throw err(400, 'validation_failed', 'A duplicate must be the same kind of request from the same user.', { fields: { duplicateOfId: 'not_a_duplicate' } });
+  }
+  if (target.duplicate_of_id && String(target.duplicate_of_id) === String(row.id)) {
+    throw err(409, 'duplicate_cycle', 'Those two requests already link to each other.');
+  }
+  if (row.duplicate_of_id && String(row.duplicate_of_id) === String(duplicateOfId)) {
+    return { request: formatRow(row, { reviewer: { id: reviewerId }, scope }) };
+  }
+  const { rows } = await pool.query(
+    `UPDATE signup_provisioning_requests
+        SET duplicate_of_id = $2, updated_at = NOW()
+      WHERE id = $1 AND duplicate_of_id IS NOT DISTINCT FROM $3
+      RETURNING *`,
+    [row.id, duplicateOfId, row.duplicate_of_id],
+  );
+  if (!rows.length) throw err(409, 'invalid_transition', 'This request changed since you opened it.');
+  return { request: formatRow(await loadJoined(id), { reviewer: { id: reviewerId }, scope }) };
+}
+
+/** D-1043: clear the duplicate link. A request with no link 409s. */
+async function unlinkDuplicate({ reviewerId, id }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const row = await loadJoined(id);
+  if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await loadProvisioningScope(reviewerId, row);
+  if (!row.duplicate_of_id) throw err(409, 'not_linked', 'This request is not linked to a duplicate.');
+  const { rows } = await pool.query(
+    `UPDATE signup_provisioning_requests
+        SET duplicate_of_id = NULL, updated_at = NOW()
+      WHERE id = $1 AND duplicate_of_id IS NOT NULL
+      RETURNING *`,
+    [row.id],
+  );
+  if (!rows.length) throw err(409, 'invalid_transition', 'This request changed since you opened it.');
+  return { request: formatRow(await loadJoined(id), { reviewer: { id: reviewerId }, scope }) };
+}
+
+module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate };

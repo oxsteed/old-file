@@ -13,6 +13,7 @@ const lifecycle = require('./lifecycle');
 const resolver = require('./resolver');
 const access = require('./accessService');
 const triage = require('./triage');
+const attachments = require('./requestAttachments');
 const { lookupGrants } = require('../../middleware/adminAuth');
 
 const { tx, idempotent, writeDecision, enqueue, assertVersion, err, subjectKey } = access._internal;
@@ -62,6 +63,8 @@ function toReviewerView(row, { includeAnswers = true } = {}) {
     },
     assignedReviewerId: row.assigned_reviewer_id || null,
     assignedReviewerName: row.assigned_reviewer_name || null,
+    // D-1043 (Group 17 slice 3, 865): the linked duplicate, if any.
+    duplicateOfId: row.duplicate_of_id ? String(row.duplicate_of_id) : null,
     // D-1038 (Group 17 slice 2, 860): the escalation flag lives on the
     // row so the queue can show it; the history row keeps the record.
     escalatedAt: row.escalated_at || null,
@@ -87,6 +90,95 @@ const REVIEW_SELECT = `
     JOIN users u ON u.id = r.applicant_id
     LEFT JOIN users a ON a.id = r.assigned_reviewer_id
     LEFT JOIN businesses b ON r.subject_type = 'business' AND b.id::text = r.subject_id`;
+
+// D-1039 (Group 17 slice 3, 861): structured field review. Every answer
+// field against the CURRENT policy form with its validation state — the
+// same submit-mode validation an approval runs. Computed at read time,
+// never stored; the applicant's answers are unchanged.
+function fieldReviewFor(capability, answers) {
+  const cap = registry.getCapability(capability);
+  const form = cap ? cap.form.fields : [];
+  const check = lifecycle.validateAnswers(capability, answers || {}, { mode: 'submit' });
+  const issues = check.ok ? {} : (check.fields || {});
+  const known = new Set(form.map((f) => f.name));
+  const isBlank = (v) => v === undefined || v === null
+    || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
+  return {
+    fields: form.map((f) => {
+      const value = (answers || {})[f.name];
+      const issue = issues[f.name] || null;
+      return {
+        name: f.name, type: f.type, required: !!f.required,
+        value: value === undefined ? null : value,
+        present: !isBlank(value), valid: issue == null, issue,
+      };
+    }),
+    unknownFields: Object.keys(answers || {})
+      .filter((k) => !known.has(k))
+      .map((k) => ({ name: k, value: answers[k], issue: issues[k] || 'unknown_field' })),
+    answersValid: check.ok,
+  };
+}
+
+// D-1041 (Group 17 slice 3, 863): the policy version the answers were
+// submitted under next to the current version. Approval is blocked while
+// they differ (decide() 409s policy_changed); the reviewer asks for
+// information and the applicant resubmits under the current policy.
+function policyVersionFor(row) {
+  const current = (registry.getCapability(row.capability) || {}).version || null;
+  const submitted = row.policy_version || null;
+  return {
+    submittedVersion: submitted, currentVersion: current,
+    changed: submitted !== current, approvalBlocked: submitted !== current,
+  };
+}
+
+// D-1042 (Group 17 slice 3, 864): one chronological timeline, derived
+// live from the immutable decision history. Draft edits ('update') are
+// not review events, so they stay out; everything a reviewer or the
+// applicant did to move the case is in. The applicant's other requests
+// ride as context entries, oldest first with the rest.
+const TIMELINE_ACTIONS = new Set(['create', 'create_and_submit', 'submit', 'resubmit', 'withdraw',
+  'claim', 'escalate', 'transfer', 'request_information', 'approve', 'decline',
+  'link_duplicate', 'unlink_duplicate', 'attach', 'detach']);
+function buildTimeline(history, related) {
+  const entries = history
+    .filter((h) => TIMELINE_ACTIONS.has(h.action))
+    .map((h) => ({
+      at: h.created_at, kind: h.action,
+      actorId: h.actor_id ? String(h.actor_id) : null, actorType: h.actor_type, actorName: h.actor_name || null,
+      fromStatus: h.from_status, toStatus: h.to_status, note: h.internal_note || null,
+      evidenceRevision: h.evidence_revision ?? null, policyVersion: h.policy_version || null,
+    }));
+  for (const r of related) {
+    entries.push({
+      at: r.created_at, kind: 'related_request', requestId: String(r.id),
+      capability: r.capability, status: r.status, subjectKey: r.subject_key, decidedAt: r.decided_at || null,
+    });
+  }
+  entries.sort((a, b) => new Date(a.at) - new Date(b.at));
+  return entries;
+}
+
+// D-1043 (Group 17 slice 3, 865): duplicates are the same ask on the
+// same subject — same capability and subject_key, any applicant, any
+// status. A reviewer's own application is never shown as someone
+// else's duplicate (self-review hiding).
+async function listDuplicates(db, row, reviewerId) {
+  const { rows } = await db.query(
+    `SELECT r.id, r.applicant_id, r.status, r.subject_key, r.submitted_at, r.decided_at, r.created_at,
+            NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS applicant_name
+       FROM access_requests r JOIN users u ON u.id = r.applicant_id
+      WHERE r.capability = $1 AND r.subject_key = $2 AND r.id <> $3 AND r.applicant_id <> $4
+      ORDER BY r.created_at DESC, r.id DESC LIMIT 10`,
+    [row.capability, row.subject_key, row.id, reviewerId],
+  );
+  return rows.map((r) => ({
+    id: String(r.id), applicantId: String(r.applicant_id), applicantName: r.applicant_name || null,
+    status: r.status, sameApplicant: String(r.applicant_id) === String(row.applicant_id),
+    submittedAt: r.submitted_at, decidedAt: r.decided_at, createdAt: r.created_at,
+  }));
+}
 
 async function listQueue(user, { status = 'submitted', capability = null, program = null, assigned = null, limit = 25, after = null } = {}) {
   const reviewer = await loadReviewer(user);
@@ -157,13 +249,15 @@ async function getForReview(user, id) {
   // Resource hiding: an application outside the reviewer's authority is 404.
   if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
   const { rows: history } = await pool.query(
-    `SELECT id, action, from_status, to_status, request_version, actor_id, actor_type, reviewer_authority,
-            evidence_revision, policy_version, public_reason_code, internal_note, created_at
-       FROM access_request_decisions WHERE request_id = $1 ORDER BY request_version`,
+    `SELECT d.id, d.action, d.from_status, d.to_status, d.request_version, d.actor_id, d.actor_type, d.reviewer_authority,
+            d.evidence_revision, d.policy_version, d.public_reason_code, d.internal_note, d.created_at,
+            NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS actor_name
+       FROM access_request_decisions d LEFT JOIN users u ON u.id = d.actor_id
+      WHERE d.request_id = $1 ORDER BY d.request_version`,
     [id],
   );
   const { rows: related } = await pool.query(
-    `SELECT id, capability, status, subject_key, created_at FROM access_requests
+    `SELECT id, capability, status, subject_key, created_at, decided_at FROM access_requests
       WHERE applicant_id = $1 AND id <> $2 ORDER BY id DESC LIMIT 20`,
     [row.applicant_id, id],
   );
@@ -221,9 +315,41 @@ async function getForReview(user, id) {
     priorAudience,
     policy: registry.publicPolicy(row.capability),
     currentPolicyVersion: (registry.getCapability(row.capability) || {}).version || null,
+    // D-1039/D-1041 (Group 17 slice 3): the answers checked field by
+    // field against the current form, and the submitted policy version
+    // next to the current one. Both are derived at read time.
+    fieldReview: fieldReviewFor(row.capability, row.answers || {}),
+    policyVersion: policyVersionFor(row),
+    // D-1042 (Group 17 slice 3): one chronological timeline for the case.
+    timeline: buildTimeline(history, related),
+    // D-1043 (Group 17 slice 3): duplicates on the same subject, and the
+    // case this one is linked to, if any.
+    duplicates: await listDuplicates(pool, row, reviewer.id),
+    duplicateOf: await loadDuplicateOf(row),
+    // D-1040 (Group 17 slice 3): supporting files, metadata only.
+    attachments: await attachments.listMetadata(row.id),
     // WP-007: explicit approval conditions — the policy's activation
     // requirements next to the applicant's current verification facts.
     readiness: await require('./evidence').readinessFor(row.applicant_id),
+  };
+}
+
+// D-1043: the linked duplicate's summary, or null. The FK is ON DELETE
+// SET NULL, so the link can never dangle; the extra read is still
+// guarded.
+async function loadDuplicateOf(row) {
+  if (!row.duplicate_of_id) return null;
+  const { rows } = await pool.query(
+    `SELECT r.id, r.applicant_id, r.status, r.submitted_at, r.decided_at, r.created_at,
+            NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS applicant_name
+       FROM access_requests r JOIN users u ON u.id = r.applicant_id WHERE r.id = $1`,
+    [row.duplicate_of_id],
+  );
+  const d = rows[0];
+  if (!d) return null;
+  return {
+    id: String(d.id), applicantId: String(d.applicant_id), applicantName: d.applicant_name || null,
+    status: d.status, submittedAt: d.submitted_at, decidedAt: d.decided_at, createdAt: d.created_at,
   };
 }
 
@@ -531,6 +657,109 @@ async function listEligibleReviewers(user, id) {
   return { reviewers: out };
 }
 
+/**
+ * D-1043 (Group 17 slice 3, 865): link this case to one of its
+ * duplicates. The target must be the same kind of application on the
+ * same subject — a duplicate is the same ask, not a lookalike. The link
+ * is recorded on the row and in the immutable decision history, and it
+ * bumps the case version, so a reviewer who opened the case before the
+ * link gets a version conflict and re-reads. Linking is metadata, not
+ * a decision, so it is allowed in any status.
+ */
+async function linkDuplicate(user, id, { duplicateOfId, expectedVersion, note = null } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:link-duplicate', String(id), { duplicateOfId, expectedVersion, note }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    if (!/^\d{1,18}$/.test(String(duplicateOfId))) {
+      throw err(400, 'validation_failed', 'A duplicate case is required.', { fields: { duplicateOfId: 'required' } });
+    }
+    if (note != null && (typeof note !== 'string' || note.length > 2000)) throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    // Authority re-resolved INSIDE the lock (revoked reviewers lose the write).
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (String(duplicateOfId) === String(row.id)) {
+      throw err(400, 'validation_failed', 'A case cannot be its own duplicate.', { fields: { duplicateOfId: 'invalid' } });
+    }
+    const { rows: targetRows } = await client.query('SELECT * FROM access_requests WHERE id = $1', [duplicateOfId]);
+    const target = targetRows[0];
+    if (!target) throw err(404, 'access_request_not_found', 'Duplicate case not found.');
+    if (target.capability !== row.capability || target.subject_key !== row.subject_key) {
+      throw err(400, 'validation_failed', 'A duplicate must be the same kind of application on the same subject.', { fields: { duplicateOfId: 'not_a_duplicate' } });
+    }
+    if (target.duplicate_of_id && String(target.duplicate_of_id) === String(row.id)) {
+      throw err(409, 'duplicate_cycle', 'Those two cases already link to each other.');
+    }
+    // Linking to the same target twice is a no-op, not a second history row.
+    if (row.duplicate_of_id && String(row.duplicate_of_id) === String(duplicateOfId)) {
+      const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+      return { status: 200, body: { request: toReviewerView(viewRows[0] || row) } };
+    }
+    await writeDecision(client, row, {
+      action: 'link_duplicate', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, note: note ? note.trim() : null,
+    });
+    await client.query(
+      `UPDATE access_requests SET duplicate_of_id = $2::bigint, version = version + 1, updated_at = NOW() WHERE id = $1`,
+      [row.id, duplicateOfId],
+    );
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0]) } };
+  });
+}
+
+/** D-1043: clear the duplicate link. Same guards as linking; a case with no link 409s. */
+async function unlinkDuplicate(user, id, { expectedVersion } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:unlink-duplicate', String(id), { expectedVersion }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (!row.duplicate_of_id) throw err(409, 'not_linked', 'This case is not linked to a duplicate.');
+    await writeDecision(client, row, {
+      action: 'unlink_duplicate', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason,
+    });
+    await client.query(
+      `UPDATE access_requests SET duplicate_of_id = NULL, version = version + 1, updated_at = NOW() WHERE id = $1`,
+      [row.id],
+    );
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0]) } };
+  });
+}
+
+/**
+ * D-1040 (Group 17 slice 3, 862): a reviewer downloads one supporting
+ * file. Scope-checked like the detail read; the signed URL is minted
+ * here, never stored, and the storage key never reaches the client.
+ */
+async function attachmentDownload(user, requestId, attachmentId) {
+  if (!/^\d{1,18}$/.test(String(requestId))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [requestId]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  const attachment = await attachments.getRow(requestId, attachmentId);
+  if (!attachment) throw err(404, 'attachment_not_found', 'File not found.');
+  const downloadUrl = await attachments.getSignedDownloadUrl(attachment.storage_key);
+  return {
+    downloadUrl, fileName: attachment.file_name,
+    mimeType: attachment.mime_type, sizeBytes: Number(attachment.size_bytes),
+  };
+}
+
 const GRANT_TRANSITIONS = Object.freeze({
   revoke: { from: ['active', 'suspended'], to: 'revoked' },
   suspend: { from: ['active'], to: 'suspended' },
@@ -615,4 +844,4 @@ async function listUserGrants(user, userId) {
     .map((g) => ({ ...g, id: String(g.id) }));
 }
 
-module.exports = { listQueue, getForReview, decide, transferCase, listEligibleReviewers, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };
+module.exports = { listQueue, getForReview, decide, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };

@@ -7,11 +7,23 @@
  */
 
 const express = require('express');
+const multer = require('multer');
 const rateLimit = require('express-rate-limit');
 const { authenticate } = require('../middleware/auth');
 const { requireAdmin } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const ctrl = require('../controllers/progressiveAccessController');
+
+// D-1040 (Group 17 slice 3, 862): one supporting file per call, held in
+// memory only until the service stores it. Multer limit errors map to
+// 400 here so a too-large file never reaches the generic 500 handler.
+const uploadAttachment = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const multerErrorHandler = (err, req, res, next) => {
+  if (err && (err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_UNEXPECTED_FILE')) {
+    return res.status(400).json({ error: 'The file is too large or not a single file.', code: 'validation_failed' });
+  }
+  return next(err);
+};
 
 // Per-user write budget for application mutations.
 const writeLimiter = rateLimit({
@@ -34,6 +46,9 @@ meRouter.get('/access-requests', authenticate, ctrl.requireRequestsFlag, ctrl.li
 meRouter.post('/access-requests', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.create);
 meRouter.get('/access-requests/:id', authenticate, ctrl.requireRequestsFlag, ctrl.getMine);
 meRouter.patch('/access-requests/:id', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('update'));
+meRouter.post('/access-requests/:id/attachments', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, uploadAttachment.single('file'), multerErrorHandler, ctrl.addAttachment);
+meRouter.get('/access-requests/:id/attachments', authenticate, ctrl.requireRequestsFlag, ctrl.listMyAttachments);
+meRouter.delete('/access-requests/:id/attachments/:attachmentId', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.deleteMyAttachment);
 meRouter.post('/access-requests/:id/submit', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('submit'));
 meRouter.post('/access-requests/:id/resubmit', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('resubmit'));
 meRouter.post('/access-requests/:id/withdraw', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('withdraw'));
@@ -47,5 +62,10 @@ adminRouter.post('/grants/:grantId', rejectImpersonated, ctrl.grantChange);
 adminRouter.get('/:id', ctrl.reviewGet);
 adminRouter.post('/:id/decision', rejectImpersonated, ctrl.reviewDecide);
 adminRouter.post('/:id/transfer', rejectImpersonated, ctrl.reviewTransfer);
+// D-1043 (Group 17 slice 3, 865): link this case to one of its duplicates.
+adminRouter.post('/:id/link-duplicate', rejectImpersonated, ctrl.reviewLinkDuplicate);
+adminRouter.post('/:id/unlink-duplicate', rejectImpersonated, ctrl.reviewUnlinkDuplicate);
+// D-1040 (Group 17 slice 3, 862): download one supporting file.
+adminRouter.get('/:id/attachments/:attachmentId/download', ctrl.reviewAttachmentDownload);
 
 module.exports = { meRouter, adminRouter };
