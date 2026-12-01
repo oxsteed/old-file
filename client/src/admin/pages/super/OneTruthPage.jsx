@@ -123,6 +123,22 @@ const SECTION_META = {
       { labelKey: 'adminOneTruthLinkReconciliation', to: '/admin/super/oxsteed-credit/reconciliation' },
     ],
   },
+  credit: {
+    labelKey: 'adminOneTruthSectionCredit',
+    icon: CreditCard,
+    tone: 'from-teal-500/18 via-teal-500/6 to-transparent border-teal-500/25',
+    metrics: [
+      { key: 'totalWallets', labelKey: 'adminOneTruthMetricWallets' },
+      { key: 'balanceByCurrency', labelKey: 'adminOneTruthMetricBalance', format: 'centsByCurrency' },
+      { key: 'activeHolds', labelKey: 'adminOneTruthMetricActiveHolds' },
+      { key: 'openCashouts', labelKey: 'adminOneTruthMetricOpenCashouts' },
+      { key: 'openDisputes', labelKey: 'adminOneTruthMetricOpenDisputes' },
+      { key: 'sanctionsHits', labelKey: 'adminOneTruthMetricSanctionsHits' },
+    ],
+    links: [
+      { labelKey: 'adminOneTruthLinkCredit', to: '/admin/super/oxsteed-credit' },
+    ],
+  },
   consulting: {
     labelKey: 'adminOneTruthSectionConsulting',
     icon: MessageSquare,
@@ -310,6 +326,9 @@ function UserMiniCard({ user, onClick }) {
         <OperationChip label={t('adminOneTruthChipBusinesses')} value={bizCount} tone="cool" />
         <OperationChip label={t('adminOneTruthChipJobs')} value={(user.ops?.jobsPosted || 0) + (user.ops?.jobsWorked || 0)} />
         <OperationChip label={t('adminOneTruthChipSupport')} value={user.ops?.supportTickets || 0} tone="violet" />
+        {((user.credit?.sanctionsHits || 0) + (user.credit?.openDisputes || 0)) > 0 && (
+          <OperationChip label={t('adminOneTruthChipCreditFlag')} value={(user.credit?.sanctionsHits || 0) + (user.credit?.openDisputes || 0)} tone="warm" />
+        )}
       </div>
     </button>
   );
@@ -680,6 +699,29 @@ function SuspectFilters({ meta, values, onChange, onClear }) {
 // '***.***.***.***', 'Present'), and comparing those would flag every
 // masked pair as a match. Without server flags (older payloads), the local
 // string comparison stands.
+// C2 (D-1019, P2-5): Credit evidence labels. Only last-4 identifiers.
+function creditAccountLabel(user) {
+  const accounts = user.credit?.accounts || [];
+  if (!accounts.length) return '—';
+  return accounts.map((a) => `••••${a.accountNumberLast4 || '????'} · $${((a.balanceCents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).join(', ');
+}
+function creditCardLabel(user) {
+  const cards = user.credit?.cardLast4s || [];
+  if (!cards.length) return '—';
+  return `${user.credit.cards || cards.length} · ••••${cards.join(', ••••')}`;
+}
+function creditHoldsLabel(user) {
+  const holds = user.credit?.activeHolds || 0;
+  if (!holds) return '—';
+  return `${holds} · $${((user.credit.activeHoldCents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+function creditCashoutsLabel(user) {
+  const open = user.credit?.openCashouts || 0;
+  const total = user.credit?.cashouts || 0;
+  if (!total) return '—';
+  return `${open} / ${total}`;
+}
+
 function evidenceRows(userA, userB, t, matches) {
   const name = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || '—';
   const location = (u) => [u.city, u.state, u.country].filter(Boolean).join(', ') || '—';
@@ -697,6 +739,11 @@ function evidenceRows(userA, userB, t, matches) {
     { labelKey: 'adminOneTruthEvidenceLocation', a: location(userA), b: location(userB) },
     { labelKey: 'adminOneTruthEvidenceBusinesses', a: String(userA.businesses?.length ?? userA.business_count ?? 0), b: String(userB.businesses?.length ?? userB.business_count ?? 0) },
     { labelKey: 'adminOneTruthEvidenceJobs', a: `${userA.ops?.jobsPosted || 0} / ${userA.ops?.jobsWorked || 0}`, b: `${userB.ops?.jobsPosted || 0} / ${userB.ops?.jobsWorked || 0}` },
+    { labelKey: 'adminOneTruthEvidenceCreditAccount', a: creditAccountLabel(userA), b: creditAccountLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditCard', a: creditCardLabel(userA), b: creditCardLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditHolds', a: creditHoldsLabel(userA), b: creditHoldsLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditCashouts', a: creditCashoutsLabel(userA), b: creditCashoutsLabel(userB) },
+    { labelKey: 'adminOneTruthEvidenceCreditSanctions', a: yesNo((userA.credit?.sanctionsHits || 0) > 0), b: yesNo((userB.credit?.sanctionsHits || 0) > 0) },
   ];
   return rows.map((row) => ({
     ...row,
@@ -1372,6 +1419,7 @@ export default function OneTruthPage() {
           <MetricSectionCard sectionKey="commerce" stats={stats?.sections?.commerce} />
           <MetricSectionCard sectionKey="rentals" stats={stats?.sections?.rentals} />
           <MetricSectionCard sectionKey="money" stats={stats?.sections?.money} />
+          <MetricSectionCard sectionKey="credit" stats={stats?.sections?.credit} />
           <MetricSectionCard sectionKey="consulting" stats={stats?.sections?.consulting} />
         </div>
 

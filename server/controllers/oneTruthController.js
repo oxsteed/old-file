@@ -313,6 +313,9 @@ function evidenceMatchesFor(userA, userB) {
     adminOneTruthEvidenceDidit: Boolean(diditA && diditB && diditA === diditB),
     adminOneTruthEvidenceReferral: Boolean(referralA && referralB && String(referralA).toLowerCase() === String(referralB).toLowerCase()),
     adminOneTruthEvidenceCreated: Boolean(dayOf(userA.created_at) && dayOf(userA.created_at) === dayOf(userB.created_at)),
+    // C2 (D-1019, P2-5): shared Credit identifiers, from the summaries.
+    adminOneTruthEvidenceCreditAccount: Boolean(creditSharedFor(userA, userB)?.sharedAccount),
+    adminOneTruthEvidenceCreditCard: Boolean((creditSharedFor(userA, userB)?.sharedCardLast4s || []).length > 0),
     adminOneTruthEvidenceLocation: Boolean(locationA && locationB && locationA.toLowerCase() === locationB.toLowerCase()),
     adminOneTruthEvidenceBusinesses: businessesA === businessesB,
     adminOneTruthEvidenceJobs: jobsA === jobsB,
@@ -778,10 +781,149 @@ async function attachOperationalCounts(client, users) {
   });
 }
 
+// C2 (D-1019, P2-5): OxSteed Credit summary per user. Only summary
+// figures and last-4 identifiers: no full account or card number ever
+// leaves the server on this endpoint. Each query is guarded by
+// tableExistsQuery so a database predating a Credit table still serves.
+async function attachCreditSummary(client, users) {
+  if (!users.length) return users;
+  const userIds = users.map((user) => user.id);
+  const zeroCredit = () => ({
+    hasAccount: false,
+    accounts: [],
+    cards: 0,
+    activeCards: 0,
+    cardLast4s: [],
+    activeHolds: 0,
+    activeHoldCents: 0,
+    cashouts: 0,
+    openCashouts: 0,
+    openDisputes: 0,
+    sanctionsHits: 0,
+  });
+  const creditMap = new Map(userIds.map((id) => [id, zeroCredit()]));
+
+  if ((await client.query(tableExistsQuery('oxsteed_credit_accounts'), ['oxsteed_credit_accounts'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT id, customer_id, account_number, balance_cents, reserved_cents, status, currency_code
+       FROM oxsteed_credit_accounts
+       WHERE customer_id = ANY($1) AND account_type = 'customer_wallet'`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.customer_id);
+      if (!entry) continue;
+      entry.hasAccount = true;
+      entry.accounts.push({
+        accountId: row.id,
+        accountNumberLast4: row.account_number ? String(row.account_number).slice(-4) : null,
+        balanceCents: Number(row.balance_cents) || 0,
+        reservedCents: Number(row.reserved_cents) || 0,
+        status: row.status,
+        currencyCode: row.currency_code,
+      });
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('oxsteed_credit_cards'), ['oxsteed_credit_cards'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT customer_id, credential_last4, status
+       FROM oxsteed_credit_cards WHERE customer_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.customer_id);
+      if (!entry) continue;
+      entry.cards += 1;
+      if (row.status === 'active') entry.activeCards += 1;
+      if (row.credential_last4) entry.cardLast4s.push(String(row.credential_last4));
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('oxsteed_credit_holds'), ['oxsteed_credit_holds'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT customer_id, amount_cents, status
+       FROM oxsteed_credit_holds WHERE customer_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.customer_id);
+      if (!entry || row.status !== 'active') continue;
+      entry.activeHolds += 1;
+      entry.activeHoldCents += Number(row.amount_cents) || 0;
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('credit_cashout_requests'), ['credit_cashout_requests'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT user_id, status FROM credit_cashout_requests WHERE user_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.user_id);
+      if (!entry) continue;
+      entry.cashouts += 1;
+      if (['requested', 'held_for_review', 'submitting', 'submitted'].includes(row.status)) entry.openCashouts += 1;
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('credit_cashout_disputes'), ['credit_cashout_disputes'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT user_id, status FROM credit_cashout_disputes WHERE user_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.user_id);
+      if (!entry || row.status !== 'open') continue;
+      entry.openDisputes += 1;
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('credit_sanctions_screening_requests'), ['credit_sanctions_screening_requests'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT subject_id, outcome FROM credit_sanctions_screening_requests
+       WHERE subject_type = 'customer' AND subject_id = ANY($1::text[])`,
+      [userIds.map(String)],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.subject_id);
+      if (!entry || row.outcome !== 'hit') continue;
+      entry.sanctionsHits += 1;
+    }
+  }
+
+  return users.map((user) => ({
+    ...user,
+    credit: creditMap.get(user.id) || zeroCredit(),
+  }));
+}
+
+// C2 (D-1019, P2-5): what the two accounts share on the Credit rail.
+// A shared account id or card last-4 is the strongest duplicate signal
+// Credit can give; both-sanctioned / both-disputed / both-held are
+// corroborating, not conclusive on their own.
+function creditSharedFor(userA, userB) {
+  const a = userA.credit;
+  const b = userB.credit;
+  if (!a || !b) return null;
+  const aAccountIds = new Set((a.accounts || []).map((x) => x.accountId));
+  const sharedAccount = (b.accounts || []).some((x) => aAccountIds.has(x.accountId));
+  const aLast4 = new Set(a.cardLast4s || []);
+  const sharedCardLast4s = (b.cardLast4s || []).filter((last4) => aLast4.has(last4));
+  return {
+    sharedAccount,
+    sharedCardLast4s,
+    bothSanctioned: (a.sanctionsHits || 0) > 0 && (b.sanctionsHits || 0) > 0,
+    bothDisputed: (a.openDisputes || 0) > 0 && (b.openDisputes || 0) > 0,
+    bothHeld: (a.activeHolds || 0) > 0 && (b.activeHolds || 0) > 0,
+  };
+}
+
 async function enrichUsers(client, users) {
   const withBusinesses = await attachBusinesses(client, users);
-  const enriched = await attachOperationalCounts(client, withBusinesses);
-  return enriched.map((user) => ({ ...user, verified: isVerifiedUser(user) }));
+  const withOps = await attachOperationalCounts(client, withBusinesses);
+  const withCredit = await attachCreditSummary(client, withOps);
+  return withCredit.map((user) => ({ ...user, verified: isVerifiedUser(user) }));
 }
 
 /**
@@ -1211,6 +1353,7 @@ exports.listSuspects = async (req, res) => {
       return {
         ...pair,
         evidenceMatches,
+        creditShared: creditSharedFor(userA, userB),
         userA: isAnalyst ? maskPII([userA])[0] : userA,
         userB: isAnalyst ? maskPII([userB])[0] : userB,
       };
@@ -1283,6 +1426,7 @@ exports.getStats = async (req, res) => {
         rentals: {},
         consulting: {},
         money: {},
+        credit: {},
       },
       coverage: null,
     };
@@ -1602,6 +1746,102 @@ exports.getStats = async (req, res) => {
           amount: Number(r.volume_amount) || 0,
         })),
       };
+    }
+
+    // C2 (D-1019, P2-5): OxSteed Credit rollup, scoped like every other
+    // section: the selected country/region plus the analyst grant scope.
+    // Each subquery rebuilds its scope params; the joins carry the scope
+    // on the user row, mirroring the payments section.
+    {
+      const creditScopeFor = (customerCol) => {
+        const sc = buildEntityScopeClause(scope, {
+          country: 'u.country',
+          state: 'u.state',
+          city: 'u.city',
+          zip: 'u.zip_code',
+        }, 1);
+        const parts = [sc.clause].filter(Boolean);
+        const params = [...sc.params];
+        withAnalystScope(parts, params, customerCol, analystIds);
+        return { where: parts.length ? `WHERE ${parts.join(' AND ')}` : '', params };
+      };
+      const credit = {
+        totalWallets: 0,
+        balanceByCurrency: [],
+        activeHolds: 0,
+        openCashouts: 0,
+        openDisputes: 0,
+        sanctionsHits: 0,
+      };
+      if ((await client.query(tableExistsQuery('oxsteed_credit_accounts'), ['oxsteed_credit_accounts'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('a.customer_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*)::int AS total_wallets
+           FROM oxsteed_credit_accounts a
+           JOIN users u ON u.id = a.customer_id
+           ${where ? `${where} AND a.account_type = 'customer_wallet'` : `WHERE a.account_type = 'customer_wallet'`}`,
+          params,
+        );
+        credit.totalWallets = rows[0]?.total_wallets || 0;
+        const { where: balWhere, params: balParams } = creditScopeFor('a.customer_id');
+        const { rows: balRows } = await client.query(
+          `SELECT UPPER(a.currency_code) AS currency,
+                  COALESCE(SUM(a.balance_cents), 0)::bigint AS amount_cents
+           FROM oxsteed_credit_accounts a
+           JOIN users u ON u.id = a.customer_id
+           ${balWhere ? `${balWhere} AND a.account_type = 'customer_wallet'` : `WHERE a.account_type = 'customer_wallet'`}
+           GROUP BY 1 ORDER BY 1`,
+          balParams,
+        );
+        credit.balanceByCurrency = balRows.map((r) => ({ currency: r.currency, amountCents: Number(r.amount_cents) || 0 }));
+      }
+      if ((await client.query(tableExistsQuery('oxsteed_credit_holds'), ['oxsteed_credit_holds'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('h.customer_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*) FILTER (WHERE h.status = 'active')::int AS active_holds
+           FROM oxsteed_credit_holds h
+           JOIN users u ON u.id = h.customer_id
+           ${where}`,
+          params,
+        );
+        credit.activeHolds = rows[0]?.active_holds || 0;
+      }
+      if ((await client.query(tableExistsQuery('credit_cashout_requests'), ['credit_cashout_requests'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('r.user_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*) FILTER (WHERE r.status IN ('requested', 'held_for_review', 'submitting', 'submitted'))::int AS open_cashouts
+           FROM credit_cashout_requests r
+           JOIN users u ON u.id = r.user_id
+           ${where}`,
+          params,
+        );
+        credit.openCashouts = rows[0]?.open_cashouts || 0;
+      }
+      if ((await client.query(tableExistsQuery('credit_cashout_disputes'), ['credit_cashout_disputes'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('d.user_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*) FILTER (WHERE d.status = 'open')::int AS open_disputes
+           FROM credit_cashout_disputes d
+           JOIN users u ON u.id = d.user_id
+           ${where}`,
+          params,
+        );
+        credit.openDisputes = rows[0]?.open_disputes || 0;
+      }
+      if ((await client.query(tableExistsQuery('credit_sanctions_screening_requests'), ['credit_sanctions_screening_requests'])).rows[0]?.exists) {
+        // Analyst scope runs on the joined user id: subject_id is text,
+        // so a uuid[] comparison against it would error.
+        const { where, params } = creditScopeFor('u.id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*)::int AS sanctions_hits
+           FROM credit_sanctions_screening_requests s
+           JOIN users u ON u.id::text = s.subject_id
+           ${where ? `${where} AND s.subject_type = 'customer' AND s.outcome = 'hit'` : `WHERE s.subject_type = 'customer' AND s.outcome = 'hit'`}`,
+          params,
+        );
+        credit.sanctionsHits = rows[0]?.sanctions_hits || 0;
+      }
+      response.sections.credit = credit;
     }
 
     // Q3: scoped discovery evaluates every in-scope user. The 5,000-row cap
