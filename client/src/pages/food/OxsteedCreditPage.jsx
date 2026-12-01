@@ -1412,7 +1412,6 @@ export default function OxsteedCreditPage() {
                   <button type="button" className="ox-credit-hero-action" disabled={Boolean(sendBlockedReason)} onClick={() => openDrawer('send')}>
                     <ArrowUpRight size={18} aria-hidden="true" /> {t('redesign.send')}
                   </button>
-                  </button>
                   <button type="button" className="ox-credit-hero-action" disabled={Boolean(moneyOutReason)} onClick={() => openDrawer('pay')}>
                     <Store size={18} aria-hidden="true" /> {t('redesign.payInStore')}
                   </button>

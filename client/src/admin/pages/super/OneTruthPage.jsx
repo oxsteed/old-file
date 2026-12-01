@@ -1229,7 +1229,7 @@ export default function OneTruthPage() {
         : pair
     ));
     setEvidencePair((prev) => (prev && (prev.pairKey || prev.id) === pairKey
-      ? { ...prev, review, reviewConfirmation: confirmation || null, fraudCaseId: fraudCaseId || pair.fraudCaseId || null }
+      ? { ...prev, review, reviewConfirmation: confirmation || null, fraudCaseId: fraudCaseId || prev.fraudCaseId || null }
       : prev));
   }, []);
 
