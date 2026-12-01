@@ -278,16 +278,6 @@ async function decide({ reviewerId, id, decision, note = null, expectedVersion =
   if (!['approved', 'declined'].includes(decision)) {
     throw err(400, 'validation_failed', 'Decision must be approved or declined.');
   }
-  if (decision === 'declined' && (typeof note !== 'string' || !note.trim())) {
-    const error = err(400, 'validation_failed', 'A reason is required to decline.');
-    error.fields = { note: 'required' };
-    throw error;
-  }
-  if (!Number.isInteger(expectedVersion)) {
-    const error = err(400, 'validation_failed', 'expectedVersion is required.');
-    error.fields = { expectedVersion: 'required' };
-    throw error;
-  }
   // D-1029: a decision is scoped like the list. The row is read first so
   // an out-of-scope kind 403s even when the row exists and is pending;
   // a missing row stays a 404 and a decided row stays a 409.
@@ -304,6 +294,18 @@ async function decide({ reviewerId, id, decision, note = null, expectedVersion =
     // as for the new claim/transfer/escalate actions below.
     if (String(existingRow.user_id) === String(reviewerId)) {
       throw err(403, 'self_review_forbidden', 'You cannot decide your own provisioning request.');
+    }
+    // D-1050/D-1051: the body checks run after the authority checks, so
+    // a forbidden caller gets the 403, never a validation 400.
+    if (decision === 'declined' && (typeof note !== 'string' || !note.trim())) {
+      const error = err(400, 'validation_failed', 'A reason is required to decline.');
+      error.fields = { note: 'required' };
+      throw error;
+    }
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
     }
     // D-1051: the version is checked under the row lock and again in
     // the guarded UPDATE, so a mutation between the read and the write
@@ -594,19 +596,35 @@ async function loadJoinedClient(client, id) {
  * D-1052 (Group 17 slice 5, 874): the timeline derives from the
  * immutable history table when rows exist, so an earlier assignment
  * survives an escalate (which clears the row columns) and every
- * transfer, link and decision stays visible in order. Rows created
- * before the history table have no history rows; the row columns still
+ * transfer, link and decision stays visible in order. History actions
+ * map onto the timeline kinds the row-column derivation already used,
+ * so the timeline reads the same before and after the history table
+ * exists; history only fills the gaps the row columns lose. A row
+ * whose history starts after its creation (seeded rows, rows created
+ * before the table) still opens with its creation. Rows created before
+ * the history table have no history rows at all; the row columns still
  * derive the same events for them.
  */
-function provisioningTimelineFromHistory(historyRows) {
-  return historyRows.map((h) => ({
+const PROVISIONING_TIMELINE_KINDS = {
+  create: 'created', claim: 'assigned', transfer: 'transfer', escalate: 'escalated',
+  approve: 'approved', decline: 'declined',
+  link_duplicate: 'link_duplicate', unlink_duplicate: 'unlink_duplicate',
+};
+
+function provisioningTimelineFromHistory(historyRows, row) {
+  const entries = historyRows.map((h) => ({
     at: h.created_at,
-    kind: h.action === 'approve' ? 'approved' : h.action === 'decline' ? 'declined' : h.action,
+    kind: PROVISIONING_TIMELINE_KINDS[h.action] || h.action,
     actorId: h.actor_id ? String(h.actor_id) : null,
     actorName: h.actor_name || null,
     note: h.decision_note || null,
     requestVersion: Number(h.request_version),
   }));
+  if (!historyRows.some((h) => h.action === 'create')) {
+    entries.unshift({ at: row.created_at, kind: 'created', status: row.status });
+  }
+  entries.sort((a, b) => new Date(a.at) - new Date(b.at));
+  return entries;
 }
 
 function provisioningTimelineLegacy(row) {
@@ -645,7 +663,7 @@ async function provisioningTimeline(row) {
       ORDER BY d.request_version ASC, d.created_at ASC, d.id ASC`,
     [row.id],
   );
-  if (rows.length) return provisioningTimelineFromHistory(rows);
+  if (rows.length) return provisioningTimelineFromHistory(rows, row);
   return provisioningTimelineLegacy(row);
 }
 

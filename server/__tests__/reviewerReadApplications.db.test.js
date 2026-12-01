@@ -368,15 +368,22 @@ ddescribe('reviewer read applications (real database, mounted routes)', () => {
     const escalated = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/escalate`, { reason: 'needs a senior' });
     expect(escalated.status).toBe(200);
     detail = await provDetail(reviewer, seeded.id);
-    // Escalation releases the claim, so the assignment is gone from the
-    // row columns; the escalation entry keeps who and why.
-    expect(detail.timeline.map((e) => e.kind)).toEqual(['created', 'escalated']);
+    // D-1052 (Group 17 slice 5, 874) supersedes the D-1042 "only the
+    // latest assignment" reading: escalation still releases the claim
+    // from the row columns, but the timeline derives from the immutable
+    // history, so the earlier assignment stays visible; the escalation
+    // entry keeps who and why.
+    expect(detail.timeline.map((e) => e.kind)).toEqual(['created', 'assigned', 'escalated']);
     expect(detail.timeline.find((e) => e.kind === 'escalated')).toMatchObject({ note: 'needs a senior' });
 
-    const approved = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/approve`, {});
+    const approved = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/approve`, {
+      // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked;
+      // the row sits at version 3 after the claim and the escalate.
+      expectedVersion: detail.request.version,
+    });
     expect(approved.status).toBe(200);
     detail = await provDetail(reviewer, seeded.id);
-    expect(detail.timeline.map((e) => e.kind)).toEqual(['created', 'escalated', 'approved']);
+    expect(detail.timeline.map((e) => e.kind)).toEqual(['created', 'assigned', 'escalated', 'approved']);
   });
 
   test('865: access duplicates list the same ask on the same subject, and linking records the link and its history (D-1043)', async () => {

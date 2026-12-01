@@ -79,7 +79,10 @@ ddescribe('signup provisioning requests (real database)', () => {
 
     const approved = await auth(
       request(app).post(`/api/admin/signup-provisioning-requests/${requestId}/approve`), admin,
-    ).send({ note: 'Provisioned out of band.' });
+    ).send({
+      // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked.
+      expectedVersion: mine[0].version, note: 'Provisioned out of band.',
+    });
     expect(approved.status).toBe(200);
     expect(approved.body.request).toMatchObject({ status: 'approved', decisionNote: 'Provisioned out of band.' });
     expect(approved.body.request.decidedBy).toBe(admin.id);
@@ -95,7 +98,7 @@ ddescribe('signup provisioning requests (real database)', () => {
     // A second decision on the same row is a conflict, not a double grant.
     const again = await auth(
       request(app).post(`/api/admin/signup-provisioning-requests/${requestId}/approve`), admin,
-    ).send({});
+    ).send({ expectedVersion: approved.body.request.version });
     expect(again.status).toBe(409);
   });
 
@@ -121,7 +124,10 @@ ddescribe('signup provisioning requests (real database)', () => {
 
     const declined = await auth(
       request(app).post(`/api/admin/signup-provisioning-requests/${requestId}/decline`), admin,
-    ).send({ note: 'Invite-only; no open slots.' });
+    ).send({
+      // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked.
+      expectedVersion: created.body.request.version, note: 'Invite-only; no open slots.',
+    });
     expect(declined.status).toBe(200);
     expect(declined.body.request.status).toBe('declined');
   });
@@ -137,7 +143,10 @@ ddescribe('signup provisioning requests (real database)', () => {
 
     const decided = await auth(
       request(app).post(`/api/admin/signup-provisioning-requests/${mine.body.requests[0].id}/approve`), admin,
-    ).send({ note: 'Admin will provision credentials out of band.' });
+    ).send({
+      // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked.
+      expectedVersion: mine.body.requests[0].version, note: 'Admin will provision credentials out of band.',
+    });
     expect(decided.status).toBe(200);
     expect(decided.body.request.status).toBe('approved');
     // The request record is the whole artifact: approval records the

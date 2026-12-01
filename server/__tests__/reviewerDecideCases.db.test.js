@@ -348,11 +348,13 @@ ddescribe('reviewer decide cases (real database, mounted routes)', () => {
     expect(history[3].decision_note).toBe('Needs a second look.');
 
     // The timeline derives from the history, so the earlier assignment
-    // survives the escalate that cleared the row columns.
+    // survives the escalate that cleared the row columns. History
+    // actions map onto the timeline kinds the row-column derivation
+    // already used (claim reads as 'assigned', escalate as 'escalated').
     const detail = await provDetail(superAdmin, provId);
     const kinds = (detail.timeline || []).map((e) => e.kind);
-    expect(kinds).toEqual(['create', 'claim', 'transfer', 'escalate']);
-    const claimEntry = detail.timeline.find((e) => e.kind === 'claim');
+    expect(kinds).toEqual(['created', 'assigned', 'transfer', 'escalated']);
+    const claimEntry = detail.timeline.find((e) => e.kind === 'assigned');
     expect(claimEntry.actorId).toBe(reviewer);
 
     const approved = await as(superAdmin).post(`/api/admin/signup-provisioning-requests/${provId}/approve`, {
@@ -366,7 +368,7 @@ ddescribe('reviewer decide cases (real database, mounted routes)', () => {
     ]);
     expect(history[4].decision_note).toBe('Approved after review.');
     const detail2 = await provDetail(superAdmin, provId);
-    expect(detail2.timeline.map((e) => e.kind)).toEqual(['create', 'claim', 'transfer', 'escalate', 'approved']);
+    expect(detail2.timeline.map((e) => e.kind)).toEqual(['created', 'assigned', 'transfer', 'escalated', 'approved']);
 
     // Append-only: an UPDATE or a DELETE on the history table raises.
     const { rows: ids } = await pool.query(

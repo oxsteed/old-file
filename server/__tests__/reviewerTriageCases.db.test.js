@@ -205,7 +205,11 @@ ddescribe('reviewer triage cases (real database, mounted routes)', () => {
     // The super_admin sees and may decide the staff row.
     const superStaff = await as(superAdmin).get('/api/admin/signup-provisioning-requests?status=pending&kind=staff_support&limit=100');
     expect((superStaff.body.requests || []).map((r) => r.id)).toContain(staffId);
-    const decided = await as(superAdmin).post(`/api/admin/signup-provisioning-requests/${staffId}/approve`, { note: 'ok' });
+    const staffVersion = (superStaff.body.requests || []).find((r) => r.id === staffId).version;
+    const decided = await as(superAdmin).post(`/api/admin/signup-provisioning-requests/${staffId}/approve`, {
+      // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked.
+      expectedVersion: staffVersion, note: 'ok',
+    });
     expect(decided.status).toBe(200);
     expect(decided.body.request.status).toBe('approved');
   });
