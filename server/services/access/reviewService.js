@@ -16,6 +16,8 @@ const triage = require('./triage');
 const attachments = require('./requestAttachments');
 const templates = require('./questionTemplates');
 const rounds = require('./informationRounds');
+const privateNotes = require('./privateNotes');
+const retention = require('./retention');
 const { lookupGrants } = require('../../middleware/adminAuth');
 
 const { tx, idempotent, writeDecision, enqueue, assertVersion, err, subjectKey } = access._internal;
@@ -167,7 +169,10 @@ const TIMELINE_ACTIONS = new Set(['create', 'create_and_submit', 'submit', 'resu
   'link_duplicate', 'unlink_duplicate', 'attach', 'detach',
   // D-1047 (Group 17 slice 4, 869): a reminder is a reviewer act on the
   // case, so it shows in the timeline like any other.
-  'remind']);
+  'remind',
+  // D-1054/D-1056 (Group 17 slice 6, 876/878): a corrected public reason
+  // and a restriction change are reviewer acts on the case too.
+  'edit_public_reason', 'restrict_attachment', 'unrestrict_attachment']);
 function buildTimeline(history, related) {
   const entries = history
     .filter((h) => TIMELINE_ACTIONS.has(h.action))
@@ -280,7 +285,7 @@ async function getForReview(user, id) {
             d.evidence_revision, d.policy_version, d.public_reason_code, d.internal_note, d.created_at,
             NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS actor_name
        FROM access_request_decisions d LEFT JOIN users u ON u.id = d.actor_id
-      WHERE d.request_id = $1 ORDER BY d.request_version`,
+      WHERE d.request_id = $1 ORDER BY d.request_version, d.id`,
     [id],
   );
   const { rows: related } = await pool.query(
@@ -354,7 +359,18 @@ async function getForReview(user, id) {
     duplicates: await listDuplicates(pool, row, reviewer.id),
     duplicateOf: await loadDuplicateOf(row),
     // D-1040 (Group 17 slice 3): supporting files, metadata only.
-    attachments: await attachments.listMetadata(row.id),
+    // D-1056 (Group 17 slice 6, 878): a restricted file still lists its
+    // metadata, but only the assigned reviewer and super_admins may
+    // download it; the flag rides the metadata so the UI can say so
+    // before the download is attempted.
+    attachments: (await attachments.listMetadata(row.id)).map((a) => ({
+      ...a,
+      canDownload: !a.restricted || reviewer.isSuper
+        || (row.assigned_reviewer_id && String(row.assigned_reviewer_id) === String(user.id)),
+    })),
+    // D-1055 (Group 17 slice 6, 877): the reviewer-only private note.
+    // Never present in any applicant view.
+    privateNote: await privateNotes.getNote('access', row.id),
     // D-1045/D-1046/D-1047 (Group 17 slice 4, 867/868/869): the latest
     // information round as a response block: the question asked, the due
     // date, the two answer snapshots, and the fields that changed.
@@ -783,6 +799,170 @@ async function remind(user, id, { expectedVersion } = {}, { idemKey = null } = {
   });
 }
 
+/**
+ * D-1054 (Group 17 slice 6, 876): correct the public reason on a decided
+ * case. The applicant was already told a reason, so the correction is
+ * recorded in the immutable history, bumps the version (stale views
+ * re-read), and re-notifies the applicant with the corrected reason —
+ * same decided event, a new dedupe key, so the notice is never a silent
+ * rewrite of what the applicant was told. Only approved/declined cases
+ * have a reason to correct.
+ */
+async function editPublicReason(user, id, { reasonCode, expectedVersion } = {}, { idemKey = null } = {}) {
+  if (reasonCode != null && !lifecycle.isPublicReasonCode(reasonCode)) throw err(400, 'validation_failed', 'Unknown reason.', { fields: { reasonCode: 'invalid' } });
+  if (!reasonCode) throw err(400, 'validation_failed', 'A reason is required.', { fields: { reasonCode: 'required' } });
+  return idempotent(user.id, idemKey, 'review:edit-public-reason', String(id), { reasonCode, expectedVersion }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (row.status !== 'approved' && row.status !== 'declined') {
+      throw err(409, 'invalid_transition', 'Only a decided application has a public reason to correct.', { current: access._internal.toApplicantSummary(row) });
+    }
+    const decisionId = await writeDecision(client, row, {
+      action: 'edit_public_reason', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, reasonCode,
+    });
+    const { rows: updated } = await client.query(
+      `UPDATE access_requests
+          SET public_reason_code = $2::varchar, version = version + 1, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [row.id, reasonCode],
+    );
+    await enqueue(client, {
+      eventType: `access_request.${row.status}`,
+      userId: row.applicant_id,
+      requestId: row.id,
+      payload: { capability: row.capability, reasonCode },
+      dedupeKey: `reason-edit:${decisionId}`,
+    });
+    await access.bumpProjection(client, row.applicant_id);
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    const view = toReviewerView(viewRows[0] || updated[0]);
+    return { status: 200, body: { request: view, decisionId: String(decisionId) } };
+  });
+}
+
+/**
+ * D-1055 (Group 17 slice 6, 877): save the reviewer-only private note.
+ * No version bump, no history row: the note is working text, not a case
+ * transition, and a history row would force a version bump on every
+ * save. The notes table's updated_by/updated_at is the audit trail.
+ */
+async function savePrivateNote(user, id, { note } = {}) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) {
+    if (row && resolver.canReview(reviewer, row).reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+    throw err(404, 'access_request_not_found', 'Application not found.');
+  }
+  const saved = await privateNotes.saveNote('access', row.id, user.id, note);
+  return { status: 200, body: { privateNote: saved } };
+}
+
+/**
+ * D-1056 (Group 17 slice 6, 878): mark an attachment restricted, or
+ * lift the restriction. A restricted file downloads only for the
+ * assigned reviewer and super_admins; the metadata still lists for
+ * every in-scope reviewer, with the flag. The change is recorded in
+ * the immutable history and bumps the case version, like attach/detach.
+ */
+async function setAttachmentRestricted(user, requestId, attachmentId, { restricted } = {}, { idemKey = null } = {}) {
+  if (typeof restricted !== 'boolean') throw err(400, 'validation_failed', 'restricted must be true or false.', { fields: { restricted: 'invalid' } });
+  return idempotent(user.id, idemKey, 'review:attachment-restrict', `${requestId}:${attachmentId}`, { restricted }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(requestId))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [requestId]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    const attachment = await attachments.getRow(requestId, attachmentId, client);
+    if (!attachment) throw err(404, 'attachment_not_found', 'File not found.');
+    if (!!attachment.restricted === restricted) {
+      return { status: 200, body: { attachment: attachments.toMetadata(attachment) } };
+    }
+    await writeDecision(client, row, {
+      action: restricted ? 'restrict_attachment' : 'unrestrict_attachment',
+      toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, note: attachment.file_name,
+    });
+    const { rows: updated } = await client.query(
+      `UPDATE access_request_attachments
+          SET restricted = $2, restricted_by = $3, restricted_at = CASE WHEN $2 THEN NOW() ELSE NULL END
+        WHERE id = $1 RETURNING *`,
+      [attachment.id, restricted, restricted ? user.id : null],
+    );
+    await client.query(
+      'UPDATE access_requests SET version = version + 1, updated_at = NOW() WHERE id = $1',
+      [row.id],
+    );
+    const meta = attachments.toMetadata(updated[0]);
+    return { status: 200, body: { attachment: { ...meta, canDownload: !meta.restricted || reviewer.isSuper || (row.assigned_reviewer_id && String(row.assigned_reviewer_id) === String(user.id)) } } };
+  });
+}
+
+/**
+ * D-1057 (Group 17 slice 6, 879): the disclosure preview — exactly what
+ * the applicant will see, built from the same applicant view and receipt
+ * the applicant reads, plus a withheld list naming what stays private.
+ * Read-only: nothing is written, nothing is notified.
+ */
+async function getDisclosurePreview(user, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  const view = access._internal.toApplicantView(row);
+  const receipt = (row.status === 'approved' || row.status === 'declined')
+    ? await access._internal.buildReceipt(row) : null;
+  const { rows: historyRows } = await pool.query(
+    `SELECT COUNT(*)::bigint AS n,
+            COUNT(*) FILTER (WHERE internal_note IS NOT NULL)::bigint AS notes
+       FROM access_request_decisions WHERE request_id = $1`,
+    [row.id],
+  );
+  const { rows: attRows } = await pool.query(
+    'SELECT COUNT(*) FILTER (WHERE restricted)::bigint AS n FROM access_request_attachments WHERE request_id = $1',
+    [row.id],
+  );
+  const note = await privateNotes.getNote('access', row.id);
+  return {
+    applicantView: view,
+    receipt,
+    withheld: {
+      privateNotePresent: note != null,
+      reviewerIdentity: true,
+      historyRows: Number(historyRows[0].n),
+      // The applicant sees every history action but never the note text:
+      // the count of history rows carrying an internal note.
+      internalHistoryRows: Number(historyRows[0].notes),
+      restrictedAttachments: Number(attRows[0].n),
+    },
+  };
+}
+
+/** D-1058 (Group 17 slice 6, 880): the retention summary for the case. */
+async function getRetention(user, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  return retention.summary(await retention.accessCounts(row.id));
+}
+
 /** D-1044 (Group 17 slice 4, 866): the question templates for a capability. */
 async function listQuestionTemplates(user, capability) {
   const reviewer = await loadReviewer(user);
@@ -889,6 +1069,13 @@ async function attachmentDownload(user, requestId, attachmentId) {
   if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
   const attachment = await attachments.getRow(requestId, attachmentId);
   if (!attachment) throw err(404, 'attachment_not_found', 'File not found.');
+  // D-1056 (Group 17 slice 6, 878): a restricted file downloads only
+  // for the assigned reviewer and super_admins. The metadata still
+  // lists for every in-scope reviewer; the download is the gate.
+  if (attachment.restricted && !reviewer.isSuper
+    && String(row.assigned_reviewer_id || '') !== String(user.id)) {
+    throw err(403, 'attachment_restricted', 'This file is restricted to the assigned reviewer.');
+  }
   const downloadUrl = await attachments.getSignedDownloadUrl(attachment.storage_key);
   return {
     downloadUrl, fileName: attachment.file_name,
@@ -980,4 +1167,4 @@ async function listUserGrants(user, userId) {
     .map((g) => ({ ...g, id: String(g.id) }));
 }
 
-module.exports = { listQueue, getForReview, decide, remind, listQuestionTemplates, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };
+module.exports = { listQueue, getForReview, decide, remind, listQuestionTemplates, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey, editPublicReason, savePrivateNote, setAttachmentRestricted, getDisclosurePreview, getRetention };

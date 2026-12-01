@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { accessAPI } from '../../api/access';
-import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate } from '../../api/signupProvisioning';
+import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention } from '../../api/signupProvisioning';
 
 const NS = 'common';
 const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
@@ -280,11 +280,87 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
     try {
       const d = await accessAPI.reviewAttachmentDownload(req.id, attachment.id);
       if (d?.downloadUrl) window.open(d.downloadUrl, '_blank', 'noopener');
-    } catch {
-      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } catch (err) {
+      const code = errorCode(err);
+      toast.error(t(code === 'attachment_restricted'
+        ? 'progressiveAccess.admin.attachments.restrictedDownload'
+        : 'progressiveAccess.errors.generic', { ns: NS }));
     } finally {
       setDownloadBusy(null);
     }
+  };
+
+  // D-1054..D-1058 (Group 17 slice 6, 876-880): protect-evidence state.
+  // The public reason editor only renders on a decided case; the
+  // private note, disclosure preview and retention summary render on
+  // any case. A correction bumps the version and reloads the detail.
+  const isDecided = req.status === 'approved' || req.status === 'declined';
+  const [editReasonCode, setEditReasonCode] = useState(req.publicReasonCode || 'review_complete');
+  const [editReasonBusy, setEditReasonBusy] = useState(false);
+  const [privateNote, setPrivateNote] = useState(data.privateNote?.note || '');
+  const [privateNoteBusy, setPrivateNoteBusy] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [retentionSummary, setRetentionSummary] = useState(null);
+  const [retentionBusy, setRetentionBusy] = useState(false);
+  const [restrictBusy, setRestrictBusy] = useState(null);
+
+  const savePublicReason = async () => {
+    if (editReasonBusy || editReasonCode === req.publicReasonCode) return;
+    setEditReasonBusy(true);
+    try {
+      await accessAPI.reviewEditPublicReason(req.id, { reasonCode: editReasonCode, expectedVersion: req.version }, keyFor('public-reason'));
+      toast.success(t('progressiveAccess.admin.publicReason.saved', { ns: NS }));
+      onReload();
+    } catch (err) {
+      const code = errorCode(err);
+      toast.error(t(code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
+      if (code === 'request_version_conflict') showConflict(err);
+    } finally {
+      setEditReasonBusy(false);
+    }
+  };
+  const savePrivateNote = async () => {
+    if (privateNoteBusy) return;
+    setPrivateNoteBusy(true);
+    try {
+      await accessAPI.reviewSavePrivateNote(req.id, { note: privateNote });
+      toast.success(t('progressiveAccess.admin.privateNote.saved', { ns: NS }));
+      onReload();
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setPrivateNoteBusy(false);
+    }
+  };
+  const setAttachmentRestricted = async (attachment, restricted) => {
+    if (restrictBusy) return;
+    setRestrictBusy(attachment.id);
+    try {
+      await accessAPI.reviewSetAttachmentRestricted(req.id, attachment.id, { restricted }, keyFor(`restrict-${attachment.id}`));
+      toast.success(t(restricted ? 'progressiveAccess.admin.attachments.restricted' : 'progressiveAccess.admin.attachments.unrestricted', { ns: NS }));
+      onReload();
+    } catch (err) {
+      const code = errorCode(err);
+      toast.error(t(code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
+      if (code === 'request_version_conflict') showConflict(err);
+    } finally {
+      setRestrictBusy(null);
+    }
+  };
+  const loadPreview = async () => {
+    if (previewBusy) return;
+    setPreviewBusy(true);
+    try { setPreview(await accessAPI.reviewDisclosurePreview(req.id)); }
+    catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    finally { setPreviewBusy(false); }
+  };
+  const loadRetention = async () => {
+    if (retentionBusy) return;
+    setRetentionBusy(true);
+    try { setRetentionSummary(await accessAPI.reviewRetention(req.id)); }
+    catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    finally { setRetentionBusy(false); }
   };
 
   return (
@@ -514,23 +590,171 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 break-words text-gray-900 dark:text-gray-100" dir="auto">
                   {a.fileName}
+                  {a.restricted && (
+                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                      {t('progressiveAccess.admin.attachments.restrictedBadge', { ns: NS })}
+                    </span>
+                  )}
                   <span className="ml-2 text-xs text-gray-600 dark:text-gray-300">
                     {t('progressiveAccess.admin.attachments.sizeKb', { ns: NS, kb: Math.max(1, Math.round((a.sizeBytes || 0) / 1024)) })}
                     {a.createdAt ? ` · ${new Date(a.createdAt).toLocaleDateString()}` : ''}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  disabled={downloadBusy === a.id}
-                  onClick={() => downloadAttachment(a)}
-                  className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
-                  data-track="ui.admin.access_requests.attachment_download"
-                >
-                  {t('progressiveAccess.admin.attachments.download', { ns: NS })}
-                </button>
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={restrictBusy === a.id}
+                    onClick={() => setAttachmentRestricted(a, !a.restricted)}
+                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    data-track="ui.admin.access_requests.attachment_restrict"
+                  >
+                    {a.restricted
+                      ? t('progressiveAccess.admin.attachments.unrestrict', { ns: NS })
+                      : t('progressiveAccess.admin.attachments.restrict', { ns: NS })}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={downloadBusy === a.id || a.canDownload === false}
+                    onClick={() => downloadAttachment(a)}
+                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    data-track="ui.admin.access_requests.attachment_download"
+                  >
+                    {a.canDownload === false
+                      ? t('progressiveAccess.admin.attachments.restrictedDownload', { ns: NS })
+                      : t('progressiveAccess.admin.attachments.download', { ns: NS })}
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      {isDecided && (
+        <section aria-labelledby="ar-public-reason">
+          <h3 id="ar-public-reason" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.publicReason.title', { ns: NS })}</h3>
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.publicReason.help', { ns: NS })}</p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <label className="block text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.reasonCode', { ns: NS })}
+              <select className={cls} value={editReasonCode} onChange={(e) => setEditReasonCode(e.target.value)}>
+                {REASONS.map((r) => <option key={r} value={r}>{t(`progressiveAccess.reasons.${r}`, { ns: NS })}</option>)}
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={editReasonBusy || editReasonCode === req.publicReasonCode}
+              onClick={savePublicReason}
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+              data-track="ui.admin.access_requests.public_reason_save"
+            >
+              {t('progressiveAccess.admin.publicReason.save', { ns: NS })}
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="ar-private-note">
+        <h3 id="ar-private-note" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.privateNote.title', { ns: NS })}</h3>
+        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
+        <textarea className={cls} rows={2} maxLength={2000} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })} />
+        <button
+          type="button"
+          disabled={privateNoteBusy}
+          onClick={savePrivateNote}
+          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+          data-track="ui.admin.access_requests.private_note_save"
+        >
+          {t('progressiveAccess.admin.privateNote.save', { ns: NS })}
+        </button>
+      </section>
+
+      <section aria-labelledby="ar-disclosure">
+        <h3 id="ar-disclosure" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.disclosure.title', { ns: NS })}</h3>
+        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.disclosure.help', { ns: NS })}</p>
+        <button
+          type="button"
+          disabled={previewBusy}
+          onClick={loadPreview}
+          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+          data-track="ui.admin.access_requests.disclosure_preview"
+        >
+          {t('progressiveAccess.admin.disclosure.load', { ns: NS })}
+        </button>
+        {preview && (
+          <dl className="mt-2 space-y-1 text-sm">
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.status', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{t(`progressiveAccess.status.${preview.applicantView.status}`, { ns: NS, defaultValue: preview.applicantView.status })}</dd>
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.reason', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
+                {preview.receipt?.reason
+                  ? t(`progressiveAccess.reasons.${preview.receipt.reason}`, { ns: NS, defaultValue: preview.receipt.reason })
+                  : '—'}
+              </dd>
+            </div>
+            {preview.receipt && (
+              <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.reference', { ns: NS })}</dt>
+                <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{preview.receipt.reference}</dd>
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.withheld', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
+                {t('progressiveAccess.admin.disclosure.withheldDetail', {
+                  ns: NS,
+                  privateNote: preview.withheld.privateNotePresent ? t('progressiveAccess.admin.yes', { ns: NS }) : t('progressiveAccess.admin.no', { ns: NS }),
+                  internal: preview.withheld.internalHistoryRows,
+                  restricted: preview.withheld.restrictedAttachments,
+                })}
+              </dd>
+            </div>
+          </dl>
+        )}
+      </section>
+
+      <section aria-labelledby="ar-retention">
+        <h3 id="ar-retention" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.retention.title', { ns: NS })}</h3>
+        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.retention.help', { ns: NS })}</p>
+        <button
+          type="button"
+          disabled={retentionBusy}
+          onClick={loadRetention}
+          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+          data-track="ui.admin.access_requests.retention_load"
+        >
+          {t('progressiveAccess.admin.retention.load', { ns: NS })}
+        </button>
+        {retentionSummary && (
+          <dl className="mt-2 space-y-1 text-sm">
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.retention.decisions', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
+                {t('progressiveAccess.admin.retention.keptIndefinitely', { ns: NS })}
+                {' · '}
+                {t('progressiveAccess.admin.retention.historyRows', { ns: NS, count: retentionSummary.counts.historyRows })}
+              </dd>
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.retention.attachments', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
+                {t('progressiveAccess.admin.retention.keptWithCase', { ns: NS })}
+                {' · '}
+                {t('progressiveAccess.admin.retention.files', { ns: NS, count: retentionSummary.counts.attachments, kb: Math.max(0, Math.round((retentionSummary.counts.attachmentBytes || 0) / 1024)) })}
+              </dd>
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+              <dt className="text-gray-500">{t('progressiveAccess.admin.retention.privateNote', { ns: NS })}</dt>
+              <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
+                {retentionSummary.counts.privateNotePresent
+                  ? t('progressiveAccess.admin.yes', { ns: NS })
+                  : t('progressiveAccess.admin.no', { ns: NS })}
+              </dd>
+            </div>
+          </dl>
         )}
       </section>
 
@@ -827,6 +1051,64 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailFailed, setDetailFailed] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
+  // D-1054..D-1058 (Group 17 slice 6, 876-880): protect-evidence state
+  // for the provisioning half. The decision-note editor only renders
+  // on a decided row; the private note, disclosure preview and
+  // retention summary render on any row.
+  const [decisionNoteEdit, setDecisionNoteEdit] = useState('');
+  const [provPrivateNote, setProvPrivateNote] = useState('');
+  const [provPreview, setProvPreview] = useState(null);
+  const [provPreviewBusy, setProvPreviewBusy] = useState(false);
+  const [provRetention, setProvRetention] = useState(null);
+  const [provRetentionBusy, setProvRetentionBusy] = useState(false);
+  useEffect(() => {
+    if (provDetail) {
+      setDecisionNoteEdit(provDetail.request?.decisionNote || '');
+      setProvPrivateNote(provDetail.privateNote?.note || '');
+      setProvPreview(null);
+      setProvRetention(null);
+    }
+  }, [provDetail]);
+  const saveDecisionNote = async () => {
+    if (busy === 'decision-note' || !decisionNoteEdit.trim()) return;
+    setBusy('decision-note');
+    try {
+      await adminEditProvisioningDecisionNote(req.id, decisionNoteEdit.trim(), req.version);
+      toast.success(t('progressiveAccess.admin.publicReason.saved', { ns: NS }));
+      await loadDetail();
+      onChanged();
+    } catch (err) {
+      const code = errorCode(err);
+      if (code === 'request_version_conflict') {
+        toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
+        onChanged();
+      } else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally { setBusy(null); }
+  };
+  const saveProvPrivateNote = async () => {
+    if (busy === 'private-note') return;
+    setBusy('private-note');
+    try {
+      await adminSaveProvisioningPrivateNote(req.id, provPrivateNote);
+      toast.success(t('progressiveAccess.admin.privateNote.saved', { ns: NS }));
+      await loadDetail();
+    } catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    finally { setBusy(null); }
+  };
+  const loadProvPreview = async () => {
+    if (provPreviewBusy) return;
+    setProvPreviewBusy(true);
+    try { setProvPreview(await adminGetProvisioningDisclosurePreview(req.id)); }
+    catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    finally { setProvPreviewBusy(false); }
+  };
+  const loadProvRetention = async () => {
+    if (provRetentionBusy) return;
+    setProvRetentionBusy(true);
+    try { setProvRetention(await adminGetProvisioningRetention(req.id)); }
+    catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    finally { setProvRetentionBusy(false); }
+  };
   const inputCls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 
   const loadDetail = async () => {
@@ -1171,6 +1453,115 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </li>
                       ))}
                     </ul>
+                  )}
+                </div>
+                {req.status !== 'pending' && (
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.publicReason.title', { ns: NS })}</p>
+                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.publicReason.provHelp', { ns: NS })}</p>
+                    <input
+                      className={inputCls}
+                      value={decisionNoteEdit}
+                      maxLength={2000}
+                      onChange={(e) => setDecisionNoteEdit(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      disabled={busy === 'decision-note' || !decisionNoteEdit.trim() || decisionNoteEdit.trim() === (req.decisionNote || '')}
+                      onClick={saveDecisionNote}
+                      className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                      data-track="ui.admin.access_requests.provisioning_decision_note_save"
+                    >
+                      {t('progressiveAccess.admin.publicReason.save', { ns: NS })}
+                    </button>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.privateNote.title', { ns: NS })}</p>
+                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
+                  <textarea
+                    className={inputCls}
+                    rows={2}
+                    maxLength={2000}
+                    value={provPrivateNote}
+                    onChange={(e) => setProvPrivateNote(e.target.value)}
+                    placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy === 'private-note'}
+                    onClick={saveProvPrivateNote}
+                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    data-track="ui.admin.access_requests.provisioning_private_note_save"
+                  >
+                    {t('progressiveAccess.admin.privateNote.save', { ns: NS })}
+                  </button>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.disclosure.title', { ns: NS })}</p>
+                  <button
+                    type="button"
+                    disabled={provPreviewBusy}
+                    onClick={loadProvPreview}
+                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    data-track="ui.admin.access_requests.provisioning_disclosure_preview"
+                  >
+                    {t('progressiveAccess.admin.disclosure.load', { ns: NS })}
+                  </button>
+                  {provPreview && (
+                    <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.status', { ns: NS })}</dt>
+                        <dd>{t(`progressiveAccess.status.${provPreview.applicantView.status}`, { ns: NS, defaultValue: provPreview.applicantView.status })}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.reason', { ns: NS })}</dt>
+                        <dd dir="auto">{provPreview.receipt?.reason || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.withheld', { ns: NS })}</dt>
+                        <dd>
+                          {t('progressiveAccess.admin.disclosure.withheldDetail', {
+                            ns: NS,
+                            privateNote: provPreview.withheld.privateNotePresent ? t('progressiveAccess.admin.yes', { ns: NS }) : t('progressiveAccess.admin.no', { ns: NS }),
+                            internal: provPreview.withheld.internalHistoryRows,
+                            restricted: provPreview.withheld.restrictedAttachments,
+                          })}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.retention.title', { ns: NS })}</p>
+                  <button
+                    type="button"
+                    disabled={provRetentionBusy}
+                    onClick={loadProvRetention}
+                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    data-track="ui.admin.access_requests.provisioning_retention_load"
+                  >
+                    {t('progressiveAccess.admin.retention.load', { ns: NS })}
+                  </button>
+                  {provRetention && (
+                    <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.retention.decisions', { ns: NS })}</dt>
+                        <dd>
+                          {t('progressiveAccess.admin.retention.keptIndefinitely', { ns: NS })}
+                          {' · '}
+                          {t('progressiveAccess.admin.retention.historyRows', { ns: NS, count: provRetention.counts.historyRows })}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.retention.privateNote', { ns: NS })}</dt>
+                        <dd>
+                          {provRetention.counts.privateNotePresent
+                            ? t('progressiveAccess.admin.yes', { ns: NS })
+                            : t('progressiveAccess.admin.no', { ns: NS })}
+                        </dd>
+                      </div>
+                    </dl>
                   )}
                 </div>
               </>

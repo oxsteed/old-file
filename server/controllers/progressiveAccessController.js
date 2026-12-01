@@ -197,6 +197,46 @@ const reviewRemind = wrap('admin.access.remind', async (req, res) => {
   }, { idemKey: idemKey(req) }));
 });
 
+// D-1054 (Group 17 slice 6, 876): correct the public reason on a decided
+// application. The applicant is re-notified server-side with the corrected
+// reason, so the correction is never silent.
+const reviewEditPublicReason = wrap('admin.access.edit-public-reason', async (req, res) => {
+  const b = req.body || {};
+  return send(res, await review.editPublicReason(req.user, req.params.id, {
+    reasonCode: b.reasonCode || null, expectedVersion: b.expectedVersion,
+  }, { idemKey: idemKey(req) }));
+});
+
+// D-1055 (Group 17 slice 6, 877): save the reviewer-only private note.
+// A blank note clears it. No idempotency key: the PUT is idempotent by
+// nature and bumps no version.
+const reviewSavePrivateNote = wrap('admin.access.save-private-note', async (req, res) => {
+  const b = req.body || {};
+  return send(res, await review.savePrivateNote(req.user, req.params.id, { note: b.note ?? null }));
+});
+
+// D-1056 (Group 17 slice 6, 878): restrict or unrestrict one supporting
+// file. The download gate is server-side; the response carries the
+// metadata with the new flag.
+const reviewSetAttachmentRestricted = wrap('admin.access.attachment.restrict', async (req, res) => {
+  const b = req.body || {};
+  return send(res, await review.setAttachmentRestricted(req.user, req.params.id, req.params.attachmentId, {
+    restricted: b.restricted,
+  }, { idemKey: idemKey(req) }));
+});
+
+// D-1057/D-1058 (Group 17 slice 6, 879/880): what the applicant will see,
+// and what is kept for how long. Both read-only.
+const reviewDisclosurePreview = wrap('admin.access.disclosure-preview', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await review.getDisclosurePreview(req.user, req.params.id));
+});
+
+const reviewRetention = wrap('admin.access.retention', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await review.getRetention(req.user, req.params.id));
+});
+
 const reviewGet = wrap('admin.access.get', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   return res.json(await review.getForReview(req.user, req.params.id));
@@ -289,4 +329,5 @@ module.exports = {
   addAttachment, listMyAttachments, deleteMyAttachment,
   listMyGrants, listAccessHistory,
   reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, reviewLinkDuplicate, reviewUnlinkDuplicate, reviewAttachmentDownload, reviewQuestionTemplates, reviewRemind, grantChange, userGrants,
+  reviewEditPublicReason, reviewSavePrivateNote, reviewSetAttachmentRestricted, reviewDisclosurePreview, reviewRetention,
 };

@@ -6955,7 +6955,49 @@
         "title": "Pièces jointes",
         "empty": "Aucun fichier joint.",
         "download": "Télécharger",
-        "sizeKb": "{{kb}} Ko"
+        "sizeKb": "{{kb}} Ko",
+        "restrictedBadge": "Restreint",
+        "restrict": "Restreindre",
+        "unrestrict": "Lever la restriction",
+        "restricted": "Fichier restreint.",
+        "unrestricted": "Restriction levée.",
+        "restrictedDownload": "Réservé au réviseur assigné"
+      },
+      "publicReason": {
+        "title": "Motif public",
+        "help": "Le motif communiqué au demandeur. Corrigez-le ici s'il est erroné ; le demandeur est informé de la correction et le reçu affiche le motif corrigé.",
+        "provHelp": "La note est le motif que voit le demandeur. Corrigez-la ici si elle est erronée ; le reçu affiche la note corrigée.",
+        "save": "Enregistrer le motif",
+        "saved": "Motif mis à jour."
+      },
+      "privateNote": {
+        "title": "Note privée",
+        "help": "Réservé aux réviseurs. Le demandeur ne voit jamais cette note. Laissez-la vide pour l'effacer.",
+        "placeholder": "Une note pour le prochain réviseur…",
+        "save": "Enregistrer la note",
+        "saved": "Note enregistrée."
+      },
+      "disclosure": {
+        "title": "Ce que voit le demandeur",
+        "help": "Aperçu exact de ce que voit le demandeur, tiré de la même vue et du même reçu que lit le demandeur.",
+        "load": "Aperçu de ce que voit le demandeur",
+        "status": "Statut",
+        "reason": "Motif",
+        "reference": "Référence du reçu",
+        "withheld": "Gardé privé",
+        "withheldDetail": "Note privée : {{privateNote}} · Entrées internes de l’historique : {{internal}} · Fichiers restreints : {{restricted}}"
+      },
+      "retention": {
+        "title": "Résumé de conservation",
+        "help": "Ce qui est conservé pour ce dossier, et pendant combien de temps.",
+        "load": "Afficher le résumé de conservation",
+        "decisions": "Décisions",
+        "attachments": "Pièces justificatives",
+        "privateNote": "Note privée",
+        "keptIndefinitely": "Conservé indéfiniment pour l'audit et la conservation légale",
+        "keptWithCase": "Conservé avec le dossier",
+        "historyRows": "{{count}} entrées d'historique",
+        "files": "{{count}} fichiers · {{kb}} Ko"
       },
       "duplicates": {
         "title": "Demandes en double",
@@ -7057,7 +7099,11 @@
       "escalated": "Escaladé",
       "approved": "Approuvée",
       "declined": "Refusée",
-      "remind": "Rappel envoyé"
+      "remind": "Rappel envoyé",
+      "edit_public_reason": "Motif public corrigé",
+      "restrict_attachment": "Fichier restreint",
+      "unrestrict_attachment": "Restriction du fichier levée",
+      "decision_note_edited": "Note de décision corrigée"
     },
     "attachments": {
       "title": "Pièces jointes",

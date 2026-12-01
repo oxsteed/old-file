@@ -65,6 +65,15 @@ adminRouter.get('/users/:userId/grants', ctrl.userGrants);
 adminRouter.get('/question-templates', ctrl.reviewQuestionTemplates);
 adminRouter.get('/:id/reviewers', ctrl.reviewReviewers);
 adminRouter.post('/grants/:grantId', rejectImpersonated, ctrl.grantChange);
+// D-1054/D-1055/D-1057/D-1058 (Group 17 slice 6): correct the public
+// reason, save the private note, preview the disclosure, and read the
+// retention summary. The preview and retention reads sit above /:id so
+// the literal paths are never read as request ids.
+adminRouter.get('/:id/disclosure-preview', ctrl.reviewDisclosurePreview);
+adminRouter.get('/:id/retention', ctrl.reviewRetention);
+adminRouter.post('/:id/public-reason', rejectImpersonated, ctrl.reviewEditPublicReason);
+adminRouter.put('/:id/private-note', rejectImpersonated, ctrl.reviewSavePrivateNote);
+adminRouter.post('/:id/attachments/:attachmentId/restrict', rejectImpersonated, ctrl.reviewSetAttachmentRestricted);
 adminRouter.get('/:id', ctrl.reviewGet);
 adminRouter.post('/:id/decision', rejectImpersonated, ctrl.reviewDecide);
 adminRouter.post('/:id/transfer', rejectImpersonated, ctrl.reviewTransfer);

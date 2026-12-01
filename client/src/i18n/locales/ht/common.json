@@ -6955,7 +6955,49 @@
         "title": "Dokiman yo tache",
         "empty": "Pa gen dokiman tache.",
         "download": "Telechaje",
-        "sizeKb": "{{kb}} KB"
+        "sizeKb": "{{kb}} KB",
+        "restrictedBadge": "Gen restriksyon",
+        "restrict": "Mete restriksyon",
+        "unrestrict": "Retire restriksyon an",
+        "restricted": "Fichye a gen restriksyon.",
+        "unrestricted": "Restriksyon an retire.",
+        "restrictedDownload": "Rezève pou revizè yo te bay dosye a"
+      },
+      "publicReason": {
+        "title": "Rezon piblik",
+        "help": "Rezon yo te bay aplikan an. Korije l isit si li pa bon; yo avèti aplikan an sou koreksyon an epi resi a montre rezon ki korije a.",
+        "provHelp": "Nòt la se rezon aplikan an wè. Korije l isit si li pa bon; resi a montre nòt ki korije a.",
+        "save": "Sove rezon",
+        "saved": "Rezon mete ajou."
+      },
+      "privateNote": {
+        "title": "Nòt prive",
+        "help": "Pou revizè yo sèlman. Aplikan an pa janm wè nòt sa a. Kite l vid pou efase nòt la.",
+        "placeholder": "Yon nòt pou pwochen revizè a…",
+        "save": "Sove nòt",
+        "saved": "Nòt sove."
+      },
+      "disclosure": {
+        "title": "Sa aplikan an wè",
+        "help": "Wè egzakteman sa aplikan an wè, pran nan menm vi ak resi aplikan an li a.",
+        "load": "Wè sa aplikan an wè",
+        "status": "Estati",
+        "reason": "Rezon",
+        "reference": "Referans resi a",
+        "withheld": "Rete prive",
+        "withheldDetail": "Nòt prive: {{privateNote}} · Antre entèn nan istwa a: {{internal}} · Fichye ki gen restriksyon: {{restricted}}"
+      },
+      "retention": {
+        "title": "Rezime retansyon",
+        "help": "Sa yo kenbe pou dosye sa a, ak pou konbyen tan.",
+        "load": "Montre rezime retansyon an",
+        "decisions": "Desizyon",
+        "attachments": "Fichye sipò",
+        "privateNote": "Nòt prive",
+        "keptIndefinitely": "Kenbe pou tout tan pou odit ak retansyon legal",
+        "keptWithCase": "Kenbe ak dosye a",
+        "historyRows": "{{count}} antre nan istwa",
+        "files": "{{count}} fichye · {{kb}} KB"
       },
       "duplicates": {
         "title": "Aplikasyon doub",
@@ -7057,7 +7099,11 @@
       "escalated": "Eskale",
       "approved": "Apwouve",
       "declined": "Refize",
-      "remind": "Rapèl voye"
+      "remind": "Rapèl voye",
+      "edit_public_reason": "Rezon piblik korije",
+      "restrict_attachment": "Fichye a gen restriksyon",
+      "unrestrict_attachment": "Restriksyon fichye a retire",
+      "decision_note_edited": "Nòt desizyon an korije"
     },
     "attachments": {
       "title": "Dokiman yo tache",

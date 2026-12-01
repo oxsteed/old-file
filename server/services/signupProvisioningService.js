@@ -18,6 +18,8 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const triage = require('./access/triage');
 const reviewService = require('./access/reviewService');
+const privateNotes = require('./access/privateNotes');
+const retention = require('./access/retention');
 
 // D-1029/D-1032: the kind list lives in triage.js (one definition shared
 // by the scope check, the priority derivation and this service).
@@ -609,6 +611,9 @@ const PROVISIONING_TIMELINE_KINDS = {
   create: 'created', claim: 'assigned', transfer: 'transfer', escalate: 'escalated',
   approve: 'approved', decline: 'declined',
   link_duplicate: 'link_duplicate', unlink_duplicate: 'unlink_duplicate',
+  // D-1054 (Group 17 slice 6, 876): a corrected decision note shows in
+  // the timeline like any other reviewer act on the case.
+  edit_decision_note: 'decision_note_edited',
 };
 
 function provisioningTimelineFromHistory(historyRows, row) {
@@ -720,6 +725,8 @@ async function getForReview({ reviewerId, id }) {
   return {
     request: formatRow(row, { reviewer: { id: reviewerId }, scope }),
     duplicates, duplicateOf, timeline: await provisioningTimeline(row),
+    // D-1055 (Group 17 slice 6, 877): the reviewer-only private note.
+    privateNote: await privateNotes.getNote('provisioning', row.id),
   };
 }
 
@@ -729,33 +736,142 @@ async function getForReview({ reviewerId, id }) {
  * mutable row alone, so the quoted reference and reason are the ones
  * recorded at decision time. No terminal decision yet is a 404. The
  * deciding reviewer is never named to the applicant.
+ *
+ * D-1054 (Group 17 slice 6, 876): the reason prefers the row's current
+ * decision note, so a corrected note is the one the receipt quotes;
+ * the reference stays the approve/decline history row.
  */
+async function buildReceipt(row, db = pool) {
+  const { rows } = await db.query(
+    `SELECT id, action, to_status, request_version, decision_note, created_at
+       FROM signup_provisioning_decisions
+      WHERE request_id = $1 AND action IN ('approve', 'decline')
+      ORDER BY request_version DESC LIMIT 1`,
+    [row.id],
+  );
+  const decisionRow = rows[0] || null;
+  return {
+    reference: decisionRow ? String(decisionRow.id) : String(row.id),
+    decision: row.status,
+    decidedAt: row.decided_at || (decisionRow ? decisionRow.created_at : null),
+    kind: row.kind,
+    intent: row.intent,
+    subject: null,
+    reason: row.decision_note || (decisionRow ? decisionRow.decision_note : null) || null,
+    policyVersion: null,
+    grantId: null,
+  };
+}
+
 async function getReceipt({ userId, id }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
   const row = (await pool.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
   if (!row || String(row.user_id) !== String(userId)) throw err(404, 'not_found', 'Provisioning request not found.');
   if (row.status === 'pending') throw err(404, 'not_found', 'This request has not been decided yet.');
-  const { rows } = await pool.query(
-    `SELECT id, action, to_status, request_version, decision_note, created_at
-       FROM signup_provisioning_decisions
-      WHERE request_id = $1 AND action IN ('approve', 'decline')
-      ORDER BY request_version DESC LIMIT 1`,
-    [id],
+  return { receipt: await buildReceipt(row) };
+}
+
+/**
+ * D-1054 (Group 17 slice 6, 876): correct the decision note on a decided
+ * provisioning row. The note is the reason the applicant sees, so the
+ * correction writes an `edit_decision_note` history row, updates the
+ * row, and bumps the version. No re-notification: provisioning decisions
+ * send no notice to re-send; the receipt is the disclosure surface and
+ * it reads the corrected note. Only approved/declined rows have a note
+ * to correct.
+ */
+async function editDecisionNote({ reviewerId, id, note, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  return withTx(async (client) => {
+    const row = await loadJoinedClient(client, id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    if (typeof note !== 'string' || !note.trim() || note.length > 2000) {
+      const error = err(400, 'validation_failed', 'A decision note is required.');
+      error.fields = { note: 'required' };
+      throw error;
+    }
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
+    if (row.status !== 'approved' && row.status !== 'declined') {
+      const error = err(409, 'invalid_transition', 'Only a decided request has a decision note to correct.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    const cleanNote = note.trim();
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET decision_note = $2, version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $3
+        RETURNING *`,
+      [id, cleanNote, expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    await writeHistory(client, rows[0], {
+      action: 'edit_decision_note', fromStatus: row.status, toStatus: row.status,
+      actorId: reviewerId, actorType: 'reviewer', note: cleanNote,
+    });
+    return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
+  });
+}
+
+/**
+ * D-1055 (Group 17 slice 6, 877): save the reviewer-only private note.
+ * No version bump, no history row — see the access half's savePrivateNote.
+ */
+async function savePrivateNote({ reviewerId, id, note }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const row = await loadJoined(id);
+  if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+  await loadProvisioningScope(reviewerId, row);
+  const saved = await privateNotes.saveNote('provisioning', row.id, reviewerId, note);
+  return { privateNote: saved };
+}
+
+/**
+ * D-1057 (Group 17 slice 6, 879): the disclosure preview — exactly what
+ * the applicant will see, built from the same row and receipt the
+ * applicant reads, plus a withheld list naming what stays private.
+ */
+async function getDisclosurePreview({ reviewerId, id }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const row = await loadJoined(id);
+  if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+  const scope = await loadProvisioningScope(reviewerId, row);
+  const receipt = row.status === 'pending' ? null : await buildReceipt(row);
+  const { rows: historyRows } = await pool.query(
+    `SELECT COUNT(*)::bigint AS n,
+            COUNT(*) FILTER (WHERE action NOT IN ('approve', 'decline'))::bigint AS internal
+       FROM signup_provisioning_decisions WHERE request_id = $1`,
+    [row.id],
   );
-  const decisionRow = rows[0] || null;
+  const note = await privateNotes.getNote('provisioning', row.id);
   return {
-    receipt: {
-      reference: decisionRow ? String(decisionRow.id) : String(row.id),
-      decision: row.status,
-      decidedAt: row.decided_at || (decisionRow ? decisionRow.created_at : null),
-      kind: row.kind,
-      intent: row.intent,
-      subject: null,
-      reason: row.decision_note || (decisionRow ? decisionRow.decision_note : null) || null,
-      policyVersion: null,
-      grantId: null,
+    applicantView: formatRow(row, { reviewer: { id: reviewerId }, scope }),
+    receipt,
+    withheld: {
+      privateNotePresent: note != null,
+      reviewerIdentity: true,
+      historyRows: Number(historyRows[0].n),
+      // The applicant sees only the receipt, never the timeline: every
+      // history row that is not the decision itself is withheld.
+      internalHistoryRows: Number(historyRows[0].internal),
+      restrictedAttachments: 0,
     },
   };
+}
+
+/** D-1058 (Group 17 slice 6, 880): the retention summary for the case. */
+async function getRetention({ reviewerId, id }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const row = await loadJoined(id);
+  if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+  await loadProvisioningScope(reviewerId, row);
+  return retention.summary(await retention.provisioningCounts(row.id));
 }
 
 /**
@@ -827,4 +943,4 @@ async function unlinkDuplicate({ reviewerId, id }) {
   });
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt };
+module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention };
