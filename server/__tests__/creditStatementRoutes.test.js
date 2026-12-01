@@ -22,7 +22,14 @@ beforeEach(() => {
   resetMocks(); jest.clearAllMocks();
   user = { id: OWNER, role: 'customer', default_mode: 'customer', email: 'synthetic@example.invalid',
     is_active: true, email_verified: true, id_verified: true, didit_status: 'verified', didit_verified_at: new Date().toISOString(), totp_enabled: true };
-  mockQuery.mockImplementation(async () => ({ rows: [user] }));
+  // B4 (D-1011): the admin documents route is grant-gated
+  // (view_financials). The generic user row must NOT satisfy the grant
+  // lookup: an admin without the grant is denied even though the user
+  // row exists.
+  mockQuery.mockImplementation(async (sql) => {
+    if (String(sql).includes('admin_permission_grants')) return { rows: [] };
+    return { rows: [user] };
+  });
   revocations.isRevoked.mockResolvedValue(false);
   getStatement.mockResolvedValue({ id: 'fixture', period: { from: '2026-09-01', to: '2026-09-30' } });
   renderStatementPdfInWorker.mockResolvedValue(Buffer.from('%PDF-synthetic'));
@@ -52,6 +59,16 @@ test.each(['customer', 'helper', 'admin'])('role %s cannot download another cust
   user.role = role;
   await request(app).get(adminPath).set('Authorization', bearer()).expect(403);
   expect(getStatement).not.toHaveBeenCalled();
+});
+test('admin holding the view_financials grant can download another customer statement', async () => {
+  user.role = 'admin';
+  mockQuery.mockImplementation(async (sql) => {
+    if (String(sql).includes('admin_permission_grants')) return { rows: [{ id: 'g1', region_id: null }] };
+    return { rows: [user] };
+  });
+  const res = await request(app).get(`${adminPath}.pdf`).set('Authorization', bearer()).expect(200);
+  expect(getStatement).toHaveBeenCalledWith(CUSTOMER, expect.objectContaining({ product: 'oxsteed' }));
+  expect(res.headers['content-type']).toContain('application/pdf');
 });
 test('super-admin still needs MFA and an active non-revoked session', async () => {
   user.role = 'super_admin'; user.totp_enabled = false;

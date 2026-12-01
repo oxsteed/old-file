@@ -755,14 +755,14 @@ router.delete('/super/regions/:regionId',   requireSuperAdmin, regionCtrl.delete
 // OxSteed Credit is a separate globally scoped stored-value rail. Keep
 // issuance and oversight behind the existing Super Admin authentication gate.
 router.use('/super/oxsteed-credit', noStoreCreditResponse);
-router.post('/super/oxsteed-credit/cards/issue-virtual', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCardCtrl.adminIssueVirtualCard);
-router.post('/super/oxsteed-credit/cards/issue-physical', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCardCtrl.adminIssuePhysicalCard);
-router.get('/super/oxsteed-credit/cards', requireAdmin, requirePermission('view_financials'), rejectImpersonated, oxsteedCreditCardCtrl.listAdminCards);
-router.get('/super/oxsteed-credit/cards/:cardId/history', requireAdmin, requirePermission('view_financials'), rejectImpersonated, oxsteedCreditCardCtrl.adminCardHistory);
-router.post('/super/oxsteed-credit/cards/:cardId/replacement/retry', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCardCtrl.retryAdminReplacement);
-router.post('/super/oxsteed-credit/cards/:cardId/fulfillment', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCardCtrl.updateAdminCardFulfillment);
-router.post('/super/oxsteed-credit/cards/:cardId/revoke', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCardCtrl.revokeAdminCard);
-router.post('/super/oxsteed-credit/cards/:cardId/freeze', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCardCtrl.freezeAdminCard);
+router.post('/super/oxsteed-credit/cards/issue-virtual', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.adminIssueVirtualCard);
+router.post('/super/oxsteed-credit/cards/issue-physical', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.adminIssuePhysicalCard);
+router.get('/super/oxsteed-credit/cards', requireAdmin, rejectImpersonated, requirePermission('view_financials'), oxsteedCreditCardCtrl.listAdminCards);
+router.get('/super/oxsteed-credit/cards/:cardId/history', requireAdmin, rejectImpersonated, requirePermission('view_financials'), oxsteedCreditCardCtrl.adminCardHistory);
+router.post('/super/oxsteed-credit/cards/:cardId/replacement/retry', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.retryAdminReplacement);
+router.post('/super/oxsteed-credit/cards/:cardId/fulfillment', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.updateAdminCardFulfillment);
+router.post('/super/oxsteed-credit/cards/:cardId/revoke', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.revokeAdminCard);
+router.post('/super/oxsteed-credit/cards/:cardId/freeze', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.freezeAdminCard);
 router.get('/super/oxsteed-credit/rail', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.getAdminCreditRail);
 router.post('/super/oxsteed-credit/rail', requireAdmin, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.updateAdminCreditRail);
 // Operator freeze on money initiation (external reconciliation, migration
@@ -775,7 +775,7 @@ router.post('/super/oxsteed-credit/rail/unfreeze', requireSuperAdmin, rejectImpe
 // External reconciliation vs Stripe (Phase 4): run history and manual
 // triggers. Manual periods are capped at 31 days by the service.
 router.get('/super/oxsteed-credit/external-reconciliation', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminCreditExternalReconciliationRuns);
-router.post('/super/oxsteed-credit/external-reconciliation', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.runAdminCreditExternalReconciliation);
+router.post('/super/oxsteed-credit/external-reconciliation', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.runAdminCreditExternalReconciliation);
 router.get('/super/oxsteed-credit/overview', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.getAdminOverview);
 router.post('/super/oxsteed-credit/notifications/:notificationId/retry', requireAdmin, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.retryAdminCreditNotification);
 router.get('/super/oxsteed-credit/accounts', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminCustomerAccounts);
@@ -799,12 +799,12 @@ router.get('/super/oxsteed-credit/transactions', requireAdmin, requirePermission
 router.get('/super/oxsteed-credit/transactions.csv', requireAdmin, requirePermission('view_financials'), creditExportLimiter, oxsteedCreditCtrl.downloadAdminTransactions);
 router.get('/super/oxsteed-credit/transactions/:transactionId', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.getAdminTransaction);
 // ADM-040: credit fund-movement routes also reject impersonated sessions.
-router.post('/super/oxsteed-credit/transactions/:transactionId/refund', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.refundAdminCredit);
+router.post('/super/oxsteed-credit/transactions/:transactionId/refund', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.refundAdminCredit);
 router.get('/super/oxsteed-credit/partners', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminPartners);
 router.get('/super/oxsteed-credit/partners/directory', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminPartnerDirectory);
 router.get('/super/oxsteed-credit/partners.csv', requireAdmin, requirePermission('view_financials'), creditExportLimiter, oxsteedCreditCtrl.downloadAdminPartners);
 router.get('/super/oxsteed-credit/partners/:partnerId/ledger', requireAdmin, requirePermission('view_financials'), noStoreCreditResponse, oxsteedCreditCtrl.getAdminPartnerLedger);
-router.post('/super/oxsteed-credit/partners/:partnerId/funding', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.recordAdminPartnerFunding);
+router.post('/super/oxsteed-credit/partners/:partnerId/funding', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.recordAdminPartnerFunding);
 router.post('/super/oxsteed-credit/currency-quotes', requireAdmin, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.createAdminCurrencyQuote);
 router.get('/super/oxsteed-credit/currency-quotes/:quoteId', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.getAdminCurrencyQuote);
 router.get('/super/oxsteed-credit/agreements', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminAgreements);
@@ -817,10 +817,10 @@ router.post('/super/oxsteed-credit/partners/:partnerId/activation', requireAdmin
 router.get('/super/oxsteed-credit/participants', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminParticipants);
 router.post('/super/oxsteed-credit/participants', requireAdmin, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.enrollAdminParticipant);
 router.get('/super/oxsteed-credit/participants/:participantId', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.getAdminParticipant);
-router.post('/super/oxsteed-credit/participants/:participantId/activation', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.requestAdminParticipantActivation);
-router.post('/super/oxsteed-credit/partners/:partnerId/agreements', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.createAdminAgreement);
-router.post('/super/oxsteed-credit/agreements/:agreementId/transition', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.transitionAdminAgreement);
-router.post('/super/oxsteed-credit/agreements/:agreementId/entitlements', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.upsertAdminEntitlement);
+router.post('/super/oxsteed-credit/participants/:participantId/activation', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.requestAdminParticipantActivation);
+router.post('/super/oxsteed-credit/partners/:partnerId/agreements', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.createAdminAgreement);
+router.post('/super/oxsteed-credit/agreements/:agreementId/transition', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.transitionAdminAgreement);
+router.post('/super/oxsteed-credit/agreements/:agreementId/entitlements', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.upsertAdminEntitlement);
 router.get('/super/oxsteed-credit/entitlements.csv', requireAdmin, requirePermission('view_financials'), creditExportLimiter, oxsteedCreditCtrl.downloadAdminEntitlements);
 // Domain 7 #11: admin-side customer name lookup for the FX quote page.
 // The customer-role transfer-recipient lookup (GET /oxsteed-credit/
@@ -828,8 +828,8 @@ router.get('/super/oxsteed-credit/entitlements.csv', requireAdmin, requirePermis
 // callable from an admin session, so the same read-only resolver is wired
 // here behind requireSuperAdmin. It returns only the display name.
 router.get('/super/oxsteed-credit/customers/:customerId', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.lookupTransferRecipient);
-router.post('/super/oxsteed-credit/customers/:customerId/loads', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.adminLoadCredit);
-router.post('/super/oxsteed-credit/customers/:customerId/adjustments', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.adminAdjustCredit);
+router.post('/super/oxsteed-credit/customers/:customerId/loads', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.adminLoadCredit);
+router.post('/super/oxsteed-credit/customers/:customerId/adjustments', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.adminAdjustCredit);
 router.post('/super/oxsteed-credit/customers/:customerId/status', requireAdmin, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.adminUpdateCreditAccountStatus);
 router.get('/super/oxsteed-credit/disputes', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminDisputes);
 router.get('/super/oxsteed-credit/disputes.csv', requireAdmin, requirePermission('view_financials'), creditExportLimiter, oxsteedCreditCtrl.downloadAdminCreditDisputes);
@@ -837,10 +837,10 @@ router.get('/super/oxsteed-credit/disputes.csv', requireAdmin, requirePermission
 // customer's evidence — same signed-URL downloads as the customer view.
 router.get('/super/oxsteed-credit/disputes/:disputeId/evidence', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminDisputeEvidence);
 router.get('/super/oxsteed-credit/disputes/:disputeId/evidence/:evidenceId/download', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.downloadAdminDisputeEvidence);
-router.post('/super/oxsteed-credit/disputes/:disputeId/resolve', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.resolveAdminDispute);
-router.post('/super/oxsteed-credit/disputes/:disputeId/resend-results-notice', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.resendAdminDisputeResultsNotice);
-router.post('/super/oxsteed-credit/cashout-disputes/:cashoutDisputeId/resend-results-notice', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.resendAdminCashoutDisputeResultsNotice);
-router.post('/super/oxsteed-credit/disputes/:disputeId/provisional-credit', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.issueAdminProvisionalCredit);
+router.post('/super/oxsteed-credit/disputes/:disputeId/resolve', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.resolveAdminDispute);
+router.post('/super/oxsteed-credit/disputes/:disputeId/resend-results-notice', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.resendAdminDisputeResultsNotice);
+router.post('/super/oxsteed-credit/cashout-disputes/:cashoutDisputeId/resend-results-notice', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.resendAdminCashoutDisputeResultsNotice);
+router.post('/super/oxsteed-credit/disputes/:disputeId/provisional-credit', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.issueAdminProvisionalCredit);
 router.get('/super/oxsteed-credit/audit-events', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminCreditAuditEvents);
 router.get('/super/oxsteed-credit/audit-events.csv', requireAdmin, requirePermission('view_financials'), creditExportLimiter, oxsteedCreditCtrl.downloadAdminCreditAuditEvents);
 router.get('/super/oxsteed-credit/settlements', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminSettlements);
@@ -849,14 +849,14 @@ router.get('/super/oxsteed-credit/reconciliation', requireAdmin, requirePermissi
 router.get('/super/oxsteed-credit/reconciliation.csv', requireAdmin, requirePermission('view_financials'), creditExportLimiter, oxsteedCreditCtrl.downloadAdminCreditReconciliationRuns);
 router.post('/super/oxsteed-credit/settlements', requireAdmin, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.createAdminSettlement);
 router.post('/super/oxsteed-credit/settlements/:settlementId/status', requireAdmin, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.transitionAdminSettlement);
-router.post('/super/oxsteed-credit/settlements/:settlementId/reversal', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.reverseAdminSettlement);
+router.post('/super/oxsteed-credit/settlements/:settlementId/reversal', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.reverseAdminSettlement);
 // Verified Stripe payout for an approved settlement. The manual mark-paid path
 // above stays untouched as the fallback for non-Stripe payouts.
 //
 // Phase 7 (gap 9): the maker still proves a fresh step-up challenge here
 // (intent), but the payout now queues as a pending action for a second
 // admin to decide instead of executing immediately.
-router.post('/super/oxsteed-credit/settlements/:settlementId/payout', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
+router.post('/super/oxsteed-credit/settlements/:settlementId/payout', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, async (req, res, next) => {
   try {
     // Finding 38: duplicate-queue pre-check BEFORE the step-up is
     // verified, so a second queue attempt neither burns a code nor queues
@@ -926,9 +926,9 @@ router.use('/super/credit-licence', requireAdmin, rejectImpersonated,
   (req, res, next) => (req.method === 'GET' ? next() : creditAdminMutationLimiter(req, res, next)),
   require('./creditLicenceAdmin'));
 // Phase 7 (gap 9): maker-checker queue endpoints.
-router.post('/super/oxsteed-credit/pending-actions', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.requestAdminPendingAction);
-router.get('/super/oxsteed-credit/pending-actions', requireAdmin, requirePermission('view_financials'), rejectImpersonated, oxsteedCreditCtrl.listAdminPendingActions);
-router.post('/super/oxsteed-credit/pending-actions/:id/decision', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminPendingAction);
+router.post('/super/oxsteed-credit/pending-actions', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.requestAdminPendingAction);
+router.get('/super/oxsteed-credit/pending-actions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminPendingActions);
+router.post('/super/oxsteed-credit/pending-actions/:id/decision', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminPendingAction);
 // Review P1-249: parked dual-posting backfill queue (list + requeue).
 router.get('/super/oxsteed-credit/backfill/parked', requireAdmin, requirePermission('view_financials'), async (req, res, next) => {
   try {
@@ -936,7 +936,7 @@ router.get('/super/oxsteed-credit/backfill/parked', requireAdmin, requirePermiss
     res.json(await listParkedDualPostingBackfill(require('../db'), { limit: req.query.limit, offset: req.query.offset }));
   } catch (err) { next(err); }
 });
-router.post('/super/oxsteed-credit/backfill/requeue', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
+router.post('/super/oxsteed-credit/backfill/requeue', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, async (req, res, next) => {
   try {
     const { requeueParkedDualPostingBackfill } = require('../services/oxsteedCreditSubBankService');
     // Domain 7 #17: requeue-everything requires an explicit all: true; an
@@ -960,14 +960,14 @@ router.post('/super/oxsteed-credit/backfill/requeue', requireAdmin, requirePermi
     res.json(result);
   } catch (err) { next(err); }
 });
-router.post('/super/oxsteed-credit/reconciliation', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.reconcileAdminCredit);
+router.post('/super/oxsteed-credit/reconciliation', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.reconcileAdminCredit);
 // Phase 5 compliance queue: identity verifications, sanctions hits, cases.
 router.get('/super/oxsteed-credit/compliance-queue', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.getAdminComplianceQueue);
-router.post('/super/oxsteed-credit/compliance/verifications/:id/decision', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminComplianceVerification);
-router.post('/super/oxsteed-credit/compliance/verifications/:id/appeal-decision', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminComplianceIdentityAppeal);
-router.post('/super/oxsteed-credit/compliance/sanctions/:id/decision', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminComplianceSanction);
-router.post('/super/oxsteed-credit/compliance/cases/:id/transition', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.transitionAdminComplianceCase);
-router.post('/super/oxsteed-credit/stepup-challenges', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.issueAdminStepupChallenge);
+router.post('/super/oxsteed-credit/compliance/verifications/:id/decision', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminComplianceVerification);
+router.post('/super/oxsteed-credit/compliance/verifications/:id/appeal-decision', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminComplianceIdentityAppeal);
+router.post('/super/oxsteed-credit/compliance/sanctions/:id/decision', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.decideAdminComplianceSanction);
+router.post('/super/oxsteed-credit/compliance/cases/:id/transition', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.transitionAdminComplianceCase);
+router.post('/super/oxsteed-credit/stepup-challenges', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCtrl.issueAdminStepupChallenge);
 // Phase 6 money-out: customer withdrawal queue. Approval moves money, so it
 // requires a fresh admin step-up challenge, verified before any side effect.
 router.get('/super/oxsteed-credit/withdrawals', requireAdmin, requirePermission('view_financials'), async (req, res, next) => {
@@ -988,7 +988,7 @@ router.post('/super/oxsteed-credit/withdrawals/:id/approve', requireSuperAdmin, 
   // rejected (which releases the reservation) or cancelled by the customer.
   return res.status(410).json({ error: 'Customer withdraw to bank is no longer available', code: 'credit_withdrawal_removed' });
 });
-router.post('/super/oxsteed-credit/withdrawals/:id/reject', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
+router.post('/super/oxsteed-credit/withdrawals/:id/reject', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, async (req, res, next) => {
   try {
     // Domain 7 #18: reject finally denies a customer payout, so it carries
     // the same bar as approve on this page: rejectImpersonated plus an
@@ -1048,7 +1048,7 @@ router.get('/super/oxsteed-credit/fee-schedule', requireAdmin, requirePermission
 // Phase 6: fee schedule (gap 12). Reads are plain; updates are audited.
 // Phase 7 (gap 9): updates queue as pending actions for checker approval;
 // fee schedule changes have no amount, so they always need dual approval.
-router.put('/super/oxsteed-credit/fee-schedule/:id', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
+router.put('/super/oxsteed-credit/fee-schedule/:id', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, async (req, res, next) => {
   try {
     // Fast 404 for the maker when the row does not exist.
     const schedule = await oxsteedCreditFeeScheduleService.listFeeSchedule();
@@ -1098,7 +1098,7 @@ router.get('/super/oxsteed-credit/reserve-policies', requireAdmin, requirePermis
     res.json({ policies });
   } catch (err) { next(err); }
 });
-router.put('/super/oxsteed-credit/reserve-policies', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
+router.put('/super/oxsteed-credit/reserve-policies', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, async (req, res, next) => {
   try {
     // Reject bad input with 400 before queueing: the checker must only ever
     // see a valid payload. The executor re-validates at execution time.
@@ -1148,7 +1148,7 @@ router.get('/super/oxsteed-credit/restaurant-conversion-policies', requireAdmin,
     res.json({ policies });
   } catch (err) { next(err); }
 });
-router.put('/super/oxsteed-credit/restaurant-conversion-policies', requireAdmin, requirePermission('manage_financials'), rejectImpersonated, creditAdminMutationLimiter, async (req, res, next) => {
+router.put('/super/oxsteed-credit/restaurant-conversion-policies', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, async (req, res, next) => {
   try {
     // Reject bad input with 400 before queueing: the checker must only ever
     // see a valid payload. The executor re-validates at execution time.

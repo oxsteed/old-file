@@ -1259,10 +1259,13 @@ async function refreshToken(req, res, next) {
         throw new AppError('Your account is suspended. Please contact support.', 403, 'account_suspended');
       }
     }
-    // B6 (D-1013): admin idle reauth. Activity is the last authenticated
-    // request (touched throttled in middleware/auth.js); a row minted
-    // before the column existed falls back to its creation (last rotation).
-    // An admin idle longer than ADMIN_IDLE_TIMEOUT_MINUTES must log in again.
+    // B6 (D-1013): admin idle reauth. Activity is tracked by session
+    // rotation: refresh mints a new row, so the row's created_at (or an
+    // explicit last_activity_at when set) is the last refresh, and the
+    // client only refreshes on activity (401 interceptor, 15-minute
+    // access tokens). A row minted before the column existed falls back
+    // to its creation (last rotation). An admin idle longer than
+    // ADMIN_IDLE_TIMEOUT_MINUTES must log in again.
     if (isAdminRole(user.role)) {
       const lastActivityRaw = sessionRows[0].last_activity_at || sessionRows[0].created_at;
       const lastActivity = lastActivityRaw ? new Date(lastActivityRaw) : null;

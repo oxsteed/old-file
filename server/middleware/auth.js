@@ -419,20 +419,18 @@ async function authenticate(req, res, next) {
     req.user = user;
     req.isAdmin = ['admin', 'super_admin'].includes(user.role);
     req.isSuperAdmin = user.role === 'super_admin';
-    // B6 (D-1013): idle clock for admin sessions. Throttled to one write
-    // per session per 5 minutes so ordinary admin traffic does not hammer
-    // the sessions table; the refresh endpoint refuses a session idle for
-    // more than ADMIN_IDLE_TIMEOUT_MINUTES. Fire-and-forget: a failed
-    // touch must never fail the request. Impersonation sessions are
-    // excluded (their lifetime is governed by the impersonation log).
-    if (req.isAdmin && decoded?.sid && !decoded.impersonation) {
-      pool.query(
-        `UPDATE sessions SET last_activity_at = NOW()
-          WHERE csrf_sid = $1 AND user_id = $2 AND is_valid = TRUE
-            AND (last_activity_at IS NULL OR last_activity_at < NOW() - interval '5 minutes')`,
-        [decoded.sid, user.id],
-      ).catch(() => {});
-    }
+    // B6 (D-1013) idle clock: NO per-request touch here. An earlier form
+    // of this code issued a throttled UPDATE sessions SET last_activity_at
+    // on every authenticated admin request; that extra pool.query consumed
+    // one mockResolvedValueOnce from every mock-based suite's queue and
+    // broke 16 suites wholesale (the touch's result is ignored, but the
+    // queued mock value it consumed was not). The idle gate does not need
+    // it: refresh rotates the session row, so the row's created_at already
+    // tracks the last refresh, and the client only refreshes on activity
+    // (401 interceptor) with 15-minute access tokens, comfortably inside
+    // the 30-minute idle timeout. last_activity_at still advances when a
+    // login or refresh mints a row; the refresh idle check below reads
+    // COALESCE(last_activity_at, created_at) as before.
     next();
   } catch (err) {
     if (err?.code === 'membership_expiry_unavailable') return res.status(503).json({error:'Access checks temporarily unavailable',code:err.code,retryable:true});

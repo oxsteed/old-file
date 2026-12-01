@@ -32,12 +32,70 @@ const base = [
 
 beforeEach(() => { resetMocks(); mockTransfers.create.mockReset(); });
 
-test('transfers to the owner Connect account and completes the payout', async () => {
-  route([...base, [/SET status = 'completed'/, { rows: [{ id: 7, status: 'completed' }] }]]);
+// A3 (D-1002): affiliate payouts force-queue for dual approval. The
+// maker path (processPayout) returns 202 with the pending approval and
+// moves no money; the second admin's executor runs runAffiliatePayout
+// with skipDualApproval. Execution assertions therefore call the core
+// directly, exactly as the dual-approval executor does.
+const pendingApproval = {
+  id: 'approval-1',
+  movement_type: 'affiliate_payout',
+  reference_key: 'affiliate-payout:7',
+  amount_cents: 1500,
+  currency_code: 'USD',
+  status: 'pending',
+  requested_by: 'admin',
+  requested_at: '2026-12-01T00:00:00.000Z',
+  decided_by: null,
+  decided_at: null,
+  executed_at: null,
+};
+const queueHandlers = [
+  [/FROM money_movement_approvals WHERE idempotency_key/, { rows: [] }],
+  [/INSERT INTO money_movement_approvals/, { rows: [pendingApproval] }],
+];
+
+function gateRes() {
+  const res = { status: jest.fn(), json: jest.fn() };
+  res.status.mockReturnValue(res);
+  return res;
+}
+
+test('maker queues the payout for dual approval and moves no money', async () => {
+  route([...base, ...queueHandlers, [/SET status = 'completed'/, { rows: [{ id: 7, status: 'completed' }] }]]);
   mockTransfers.create.mockResolvedValue({ id: 'tr_1' });
-  const res = { json: jest.fn() }; const next = jest.fn();
+  const res = gateRes(); const next = jest.fn();
   await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, res, next);
   expect(next).not.toHaveBeenCalled();
+  expect(res.status).toHaveBeenCalledWith(202);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'money_movement_pending_approval',
+    approval: expect.objectContaining({
+      movementType: 'affiliate_payout', status: 'pending', amountCents: 1500,
+    }),
+  }));
+  // The queue call carries the execution context for the checker.
+  const approvalInsert = mockQuery.mock.calls.find(([s]) =>
+    /INSERT INTO money_movement_approvals/.test(s));
+  expect(approvalInsert).toBeDefined();
+  expect(approvalInsert[1][0]).toBe('affiliate_payout');
+  expect(approvalInsert[1][1]).toBe('affiliate-payout:7');
+  expect(approvalInsert[1][2]).toBe(1500);
+  expect(JSON.parse(approvalInsert[1][6])).toMatchObject({
+    payoutId: 7, makerAdminId: 'admin', expectedAmountCents: 1500,
+  });
+  // No money moved: no transfer, no completion.
+  expect(mockTransfers.create).not.toHaveBeenCalled();
+  expect(mockQuery.mock.calls.some(([s]) => /SET status = 'completed'/.test(s))).toBe(false);
+});
+
+test('the dual-approved executor transfers to the owner Connect account and completes the payout', async () => {
+  route([...base, [/SET status = 'completed'/, { rows: [{ id: 7, status: 'completed' }] }]]);
+  mockTransfers.create.mockResolvedValue({ id: 'tr_1' });
+  const updated = await runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  });
+  expect(updated).toEqual({ id: 7, status: 'completed' });
   expect(mockTransfers.create).toHaveBeenCalledWith(
     expect.objectContaining({ amount: 1500, destination: 'acct_owner' }),
     // Money-flows audit: canonical per-payout Stripe idempotency key shared
@@ -51,15 +109,14 @@ test('transfers to the owner Connect account and completes the payout', async ()
   const txnInsert = mockQuery.mock.calls.find(([s]) => /INSERT INTO payout_transactions/.test(s));
   expect(txnInsert).toBeDefined();
   expect(txnInsert[1]).toEqual([7, 'affiliate-payout:7', 'tr_1']);
-  expect(res.json).toHaveBeenCalledWith({ success: true, data: { id: 7, status: 'completed' } });
 });
 
 test('a failed transfer marks the payout failed and re-queues commissions', async () => {
   route(base);
   mockTransfers.create.mockRejectedValue(new Error('insufficient funds'));
-  const next = jest.fn();
-  await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, { json: jest.fn() }, next);
-  expect(next.mock.calls[0][0].code).toBe('stripe_error');
+  await expect(runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  })).rejects.toMatchObject({ code: 'stripe_error' });
   expect(mockQuery.mock.calls.some(([s]) => /SET status = 'failed'/.test(s))).toBe(true);
   expect(mockQuery.mock.calls.some(([s]) => /affiliate_commissions SET status = 'pending', payout_id = NULL/.test(s))).toBe(true);
 });
@@ -67,18 +124,18 @@ test('a failed transfer marks the payout failed and re-queues commissions', asyn
 test('a transfer response without an id fails closed and re-queues commissions', async () => {
   route(base);
   mockTransfers.create.mockResolvedValue({});
-  const next = jest.fn();
-  await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, { json: jest.fn() }, next);
-  expect(next.mock.calls[0][0].code).toBe('stripe_error');
+  await expect(runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  })).rejects.toMatchObject({ code: 'stripe_error' });
   expect(mockQuery.mock.calls.some(([s]) => /SET status = 'failed'/.test(s))).toBe(true);
   expect(mockQuery.mock.calls.some(([s]) => /affiliate_commissions SET status = 'pending', payout_id = NULL/.test(s))).toBe(true);
 });
 
 test('no payout-ready account: refuses before claiming', async () => {
   route([base[0], [/FROM connect_accounts/, { rows: [] }]]);
-  const next = jest.fn();
-  await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, { json: jest.fn() }, next);
-  expect(next.mock.calls[0][0].code).toBe('no_payout_account');
+  await expect(runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  })).rejects.toMatchObject({ code: 'no_payout_account' });
   expect(mockTransfers.create).not.toHaveBeenCalled();
 });
 
@@ -88,9 +145,9 @@ test('requires fresh identity before claiming an affiliate payout', async () => 
     [/FROM connect_accounts/, { rows: [{ stripe_account_id: 'acct_owner', payouts_enabled: true }] }],
     [/FROM users/, { rows: [{ w9_completed: true, didit_status: 'verified', didit_verified_at: '2020-01-01T00:00:00.000Z' }] }],
   ]);
-  const next = jest.fn();
-  await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, { json: jest.fn() }, next);
-  expect(next.mock.calls[0][0].code).toBe('affiliate_tax_identity_required');
+  await expect(runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  })).rejects.toMatchObject({ code: 'affiliate_tax_identity_required' });
   expect(mockTransfers.create).not.toHaveBeenCalled();
 });
 
@@ -103,9 +160,9 @@ test('the payout entry fails closed when the credit rail is off', async () => {
     [/FROM feature_flags/, { rows: [{ is_enabled: false }] }],
     [/FROM oxsteed_credit_rail_freezes/, { rows: [] }],
   ]);
-  const next = jest.fn();
-  await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, { json: jest.fn() }, next);
-  expect(next.mock.calls[0][0].code).toBe('credit_rail_suspended');
+  await expect(runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  })).rejects.toMatchObject({ code: 'credit_rail_suspended' });
   expect(mockTransfers.create).not.toHaveBeenCalled();
 });
 
