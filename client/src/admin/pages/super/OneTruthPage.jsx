@@ -347,6 +347,12 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
           : t('adminOneTruthFilterDismissed')}
     </span>
   );
+  // B7 (D-1014): one confirm vote leaves the pair pending, not confirmed.
+  const pendingBadge = pair.review?.pendingConfirmation && (
+    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
+      {t('adminOneTruthPendingConfirmation')}
+    </span>
+  );
 
   return (
     <div className={`overflow-hidden rounded-2xl border transition ${scoreBg(pair.score)}`}>
@@ -362,6 +368,7 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
             <p className={`flex items-center gap-2 text-sm font-semibold ${scoreColor(pair.score)}`}>
               {riskLabel(pair.score, t)}
               {reviewBadge}
+              {pendingBadge}
             </p>
             <p className="text-xs text-gray-600 dark:text-gray-400">{t('adminOneTruthCrossSignals', { count: pair.signals.length })}</p>
           </div>
@@ -400,20 +407,16 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
               <GitCompareArrows className="h-3.5 w-3.5" />
               {t('adminOneTruthCompare')}
             </button>
-            {[
-              { status: 'reviewed', labelKey: 'adminOneTruthMarkReviewed' },
-              { status: 'confirmed', labelKey: 'adminOneTruthMarkConfirmed' },
-              { status: 'dismissed', labelKey: 'adminOneTruthMarkDismissed' },
-            ].map((action) => (
-              <button
-                key={action.status}
-                onClick={() => saveReview(action.status)}
-                disabled={saving !== ''}
-                className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-50"
-              >
-                {saving === action.status ? t('common.saving') : t(action.labelKey)}
-              </button>
-            ))}
+            <button
+              onClick={() => saveReview('reviewed')}
+              disabled={saving !== ''}
+              className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-50"
+            >
+              {saving === 'reviewed' ? t('common.saving') : t('adminOneTruthMarkReviewed')}
+            </button>
+            <span className="self-center text-xs text-gray-500">
+              {t('adminOneTruthVerdictHint')}
+            </span>
             <button
               onClick={() => navigate('/admin/moderation')}
               className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white"
@@ -708,9 +711,14 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState('');
   const [saveError, setSaveError] = useState('');
+  // B7 (D-1014): verdicts need notes, and a confirm/dismiss only lands
+  // once a second, different admin votes the same way.
+  const [notes, setNotes] = useState('');
+  const [notice, setNotice] = useState('');
   if (!pair) return null;
 
   const rows = evidenceRows(pair.userA, pair.userB, t, pair.evidenceMatches);
+  const notesValid = notes.trim().length >= 3;
   const handoffs = [
     { labelKey: 'adminOneTruthHandoffModeration', to: '/admin/moderation' },
     { labelKey: 'adminOneTruthHandoffEnforcement', to: '/admin/enforcement' },
@@ -719,24 +727,32 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
   const saveReview = async (status) => {
     setSaving(status);
     setSaveError('');
+    setNotice('');
     try {
       const { data } = await adminApi.post('/admin/one-truth/pairs/review', {
         userAId: pair.userA.id,
         userBId: pair.userB.id,
         status,
+        notes: notes.trim() || undefined,
       });
-      onReviewSaved(pair.pairKey || pair.id, data.review);
-    } catch {
-      setSaveError(t('adminOneTruthReviewFailed'));
+      onReviewSaved(pair.pairKey || pair.id, data.review, data.confirmation, data.fraudCaseId);
+      if (data.confirmation?.pending) {
+        setNotice(t('adminOneTruthPendingConfirmationNotice', { action: data.confirmation.action, received: data.confirmation.received, required: data.confirmation.required }));
+      } else if (data.fraudCaseId) {
+        setNotice(t('adminOneTruthFraudCaseOpened', { caseId: String(data.fraudCaseId).slice(0, 8) }));
+      }
+      if (status !== 'reviewed') setNotes('');
+    } catch (err) {
+      setSaveError(err?.response?.data?.error || t('adminOneTruthReviewFailed'));
     } finally {
       setSaving('');
     }
   };
 
   const reviewButtons = [
-    { status: 'reviewed', labelKey: 'adminOneTruthMarkReviewed' },
-    { status: 'confirmed', labelKey: 'adminOneTruthMarkConfirmed' },
-    { status: 'dismissed', labelKey: 'adminOneTruthMarkDismissed' },
+    { status: 'reviewed', labelKey: 'adminOneTruthMarkReviewed', needsNotes: false },
+    { status: 'confirmed', labelKey: 'adminOneTruthMarkConfirmed', needsNotes: true },
+    { status: 'dismissed', labelKey: 'adminOneTruthMarkDismissed', needsNotes: true },
   ];
 
   return (
@@ -818,13 +834,28 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
         </div>
 
         <div className="border-t border-gray-200 dark:border-gray-800 p-5">
-          {saveError && <p className="mb-3 text-sm text-red-400">{saveError}</p>}
+          {saveError && <p role="alert" className="mb-3 text-sm text-red-400">{saveError}</p>}
+          {notice && <p className="mb-3 text-sm text-amber-300">{notice}</p>}
+          {pair.review?.pendingConfirmation && (
+            <p className="mb-3 text-sm text-amber-300">{t('adminOneTruthPendingConfirmation')}</p>
+          )}
+          <label className="mb-3 block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthReviewNotesLabel')}</span>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              placeholder={t('adminOneTruthReviewNotesPlaceholder')}
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-gray-500"
+            />
+          </label>
+          <p className="mb-3 text-xs text-gray-500">{t('adminOneTruthReviewNotesHint')}</p>
           <div className="flex flex-wrap gap-2">
             {reviewButtons.map((button) => (
               <button
                 key={button.status}
                 onClick={() => saveReview(button.status)}
-                disabled={saving !== ''}
+                disabled={saving !== '' || (button.needsNotes && !notesValid)}
                 className="rounded-2xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50"
               >
                 {saving === button.status ? t('common.saving') : t(button.labelKey)}
@@ -1127,11 +1158,15 @@ export default function OneTruthPage() {
 
   const peopleStats = stats?.sections?.people || {};
 
-  const handleReviewSaved = useCallback((pairKey, review) => {
+  const handleReviewSaved = useCallback((pairKey, review, confirmation, fraudCaseId) => {
     setSuspects((prev) => prev.map((pair) =>
-      (pair.pairKey || pair.id) === pairKey ? { ...pair, review } : pair
+      (pair.pairKey || pair.id) === pairKey
+        ? { ...pair, review, reviewConfirmation: confirmation || null, fraudCaseId: fraudCaseId || pair.fraudCaseId || null }
+        : pair
     ));
-    setEvidencePair((prev) => (prev && (prev.pairKey || prev.id) === pairKey ? { ...prev, review } : prev));
+    setEvidencePair((prev) => (prev && (prev.pairKey || prev.id) === pairKey
+      ? { ...prev, review, reviewConfirmation: confirmation || null, fraudCaseId: fraudCaseId || pair.fraudCaseId || null }
+      : prev));
   }, []);
 
   const handleSuspectFilterChange = (next) => {

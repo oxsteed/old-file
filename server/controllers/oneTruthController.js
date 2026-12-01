@@ -353,6 +353,34 @@ async function getPairReviews(client, pairKeys) {
     [pairKeys]
   );
   for (const row of rows) map.set(row.pair_key, row);
+  // B7 (D-1014): attach two-admin vote counts. A pair with one confirm
+  // vote is pending, not confirmed; the review row stays 'reviewed' until
+  // the second distinct admin votes.
+  const { rows: confirmExists } = await client.query(
+    tableExistsQuery('one_truth_pair_confirmations'),
+    ['one_truth_pair_confirmations']
+  );
+  if (confirmExists[0]?.exists) {
+    const { rows: votes } = await client.query(
+      `SELECT pair_key, action, COUNT(DISTINCT admin_id)::int AS n
+         FROM one_truth_pair_confirmations
+        WHERE pair_key = ANY($1)
+        GROUP BY pair_key, action`,
+      [pairKeys]
+    );
+    for (const v of votes) {
+      const review = map.get(v.pair_key);
+      if (!review) continue;
+      review.confirmations = review.confirmations || { confirm: 0, dismiss: 0 };
+      review.confirmations[v.action] = v.n;
+    }
+    for (const review of map.values()) {
+      review.confirmations = review.confirmations || { confirm: 0, dismiss: 0 };
+      review.pendingConfirmation =
+        (review.status !== 'confirmed' && review.confirmations.confirm === 1)
+        || (review.status === 'confirmed' && review.confirmations.dismiss === 1);
+    }
+  }
   return map;
 }
 
@@ -1774,31 +1802,152 @@ exports.reviewSuspectPair = async (req, res) => {
       });
     }
 
+    // B7 (D-1014): a reviewer who is one of the pair cannot review it.
+    if (req.user.id === a || req.user.id === b) {
+      return res.status(403).json({
+        error: 'You cannot review a pair you are part of.',
+        code: 'reviewer_is_subject',
+      });
+    }
+    // B7 (D-1014): verdicts (confirm / dismiss) need notes; a bare
+    // 'reviewed' triage mark does not.
+    const cleanNotes = String(notes || '').trim();
+    if ((status === 'confirmed' || status === 'dismissed') && cleanNotes.length < 3) {
+      return res.status(400).json({
+        error: 'Notes are required when confirming or dismissing a pair.',
+        code: 'notes_required',
+      });
+    }
+
     const pairKey = `${a}:${b}`;
-    const { rows } = await client.query(
-      `INSERT INTO one_truth_pair_reviews
-         (pair_key, user_a_id, user_b_id, status, reviewed_by, notes, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())
-       ON CONFLICT (pair_key) DO UPDATE SET
-         status = EXCLUDED.status,
-         reviewed_by = EXCLUDED.reviewed_by,
-         notes = EXCLUDED.notes,
-         updated_at = NOW()
-       RETURNING *`,
-      [pairKey, a, b, status, req.user.id, String(notes || '').slice(0, 2000) || null]
-    );
+    await client.query('BEGIN');
+    try {
+      const { rows: currentRows } = await client.query(
+        'SELECT status FROM one_truth_pair_reviews WHERE pair_key = $1',
+        [pairKey]
+      );
+      const currentStatus = currentRows[0]?.status || null;
 
-    await logAdminAction({
-      adminId: req.user.id,
-      action: 'one_truth_pair_reviewed',
-      targetType: 'one_truth_pair',
-      targetKey: pairKey,
-      description: `Marked suspect pair ${pairKey} as ${status}`,
-      after: { status, notes: String(notes || '').slice(0, 500) || null },
-      req,
-    });
+      // B7 (D-1014): two distinct admins must vote the same verdict before
+      // it lands. A first 'confirm' vote records the vote and leaves the
+      // review row at 'reviewed'; the second distinct admin's vote flips it
+      // to 'confirmed' and opens (or links) a fraud case. Dismissing a
+      // pair that is already 'confirmed' needs the same two votes, so one
+      // admin cannot unwind a two-admin verdict alone. Any other dismiss
+      // applies immediately with notes.
+      const needsTwoVotes =
+        status === 'confirmed' || (status === 'dismissed' && currentStatus === 'confirmed');
+      let finalStatus = status;
+      let confirmation = null;
+      if (needsTwoVotes) {
+        const action = status === 'confirmed' ? 'confirm' : 'dismiss';
+        // The review row must exist before votes reference it (FK).
+        await client.query(
+          `INSERT INTO one_truth_pair_reviews
+             (pair_key, user_a_id, user_b_id, status, reviewed_by, notes, updated_at)
+           VALUES ($1, $2, $3, 'reviewed', $4, $5, NOW())
+           ON CONFLICT (pair_key) DO NOTHING`,
+          [pairKey, a, b, req.user.id, cleanNotes.slice(0, 2000) || null]
+        );
+        await client.query(
+          `INSERT INTO one_truth_pair_confirmations (pair_key, admin_id, action, notes)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (pair_key, admin_id, action) DO NOTHING`,
+          [pairKey, req.user.id, action, cleanNotes.slice(0, 2000)]
+        );
+        const { rows: voteRows } = await client.query(
+          `SELECT COUNT(DISTINCT admin_id)::int AS n
+             FROM one_truth_pair_confirmations
+            WHERE pair_key = $1 AND action = $2`,
+          [pairKey, action]
+        );
+        const votes = voteRows[0]?.n || 0;
+        if (votes < 2) {
+          finalStatus = status === 'confirmed' ? 'reviewed' : 'confirmed';
+          confirmation = { action, received: votes, required: 2, pending: true };
+        }
+      }
 
-    return res.json({ review: rows[0] });
+      const { rows } = await client.query(
+        `INSERT INTO one_truth_pair_reviews
+           (pair_key, user_a_id, user_b_id, status, reviewed_by, notes, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+         ON CONFLICT (pair_key) DO UPDATE SET
+           status = EXCLUDED.status,
+           reviewed_by = EXCLUDED.reviewed_by,
+           notes = EXCLUDED.notes,
+           updated_at = NOW()
+         RETURNING *`,
+        [pairKey, a, b, finalStatus, req.user.id, cleanNotes.slice(0, 2000) || null]
+      );
+
+      // B7 (D-1014): a newly confirmed pair opens a fraud case, or links
+      // the open one for the same pair instead of duplicating it.
+      let fraudCaseId = null;
+      if (finalStatus === 'confirmed' && currentStatus !== 'confirmed') {
+        const { rows: existingCases } = await client.query(
+          `SELECT id FROM fraud_cases
+            WHERE source = 'manual' AND source_ref = $1
+              AND status IN ('open', 'investigating')
+            ORDER BY created_at ASC LIMIT 1`,
+          [pairKey]
+        );
+        if (existingCases[0]) {
+          fraudCaseId = existingCases[0].id;
+        } else {
+          const { rows: voteAdmins } = await client.query(
+            `SELECT DISTINCT admin_id FROM one_truth_pair_confirmations
+              WHERE pair_key = $1 AND action = 'confirm'`,
+            [pairKey]
+          );
+          const { rows: caseRows } = await client.query(
+            `INSERT INTO fraud_cases
+               (subject_type, subject_id, category, severity, status, source, source_ref, summary, evidence)
+             VALUES ('user', $1, 'collusion', 'medium', 'open', 'manual', $2, $3, $4)
+             RETURNING id`,
+            [
+              a,
+              pairKey,
+              `One Truth confirmed duplicate-account pair ${a} / ${b}`,
+              JSON.stringify({
+                pair_key: pairKey,
+                user_a_id: a,
+                user_b_id: b,
+                confirmed_by: voteAdmins.map((r) => r.admin_id),
+                notes: cleanNotes.slice(0, 500),
+              }),
+            ]
+          );
+          fraudCaseId = caseRows[0]?.id || null;
+        }
+      }
+      await client.query('COMMIT');
+
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'one_truth_pair_reviewed',
+        targetType: 'one_truth_pair',
+        targetKey: pairKey,
+        description: `Marked suspect pair ${pairKey} as ${finalStatus}${confirmation?.pending ? ` (1 of 2 ${confirmation.action} votes)` : ''}`,
+        after: { status: finalStatus, notes: cleanNotes.slice(0, 500) || null, confirmation, fraudCaseId },
+        req,
+      });
+      if (fraudCaseId && currentStatus !== 'confirmed') {
+        await logAdminAction({
+          adminId: req.user.id,
+          action: 'one_truth_fraud_case_opened',
+          targetType: 'fraud_case',
+          targetKey: String(fraudCaseId),
+          description: `Fraud case opened for confirmed One Truth pair ${pairKey}`,
+          req,
+        });
+      }
+
+      return res.json({ review: rows[0], confirmation, fraudCaseId });
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    }
   } catch (err) {
     sendOneTruthError(res, err, 'Failed to save pair review');
   } finally {
