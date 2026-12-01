@@ -505,13 +505,19 @@ export default function UserDetail() {
       description: t('adminUserDetail.impersonate.confirm', { name: `${data?.user?.first_name} ${data?.user?.last_name}` }),
     });
     if (!ok) return;
+    // A7 (D-1006): the server requires a purpose for every impersonation
+    // session (and an optional ticket reference); the purpose rides into
+    // the audit trail. Ask first, before the step-up.
+    const purpose = window.prompt(t('adminUserDetail.impersonate.purposePrompt'));
+    if (!purpose || !purpose.trim()) { flash('error', t('adminUserDetail.impersonate.purposeRequired')); return; }
+    const ticket = window.prompt(t('adminUserDetail.impersonate.ticketPrompt')) || '';
     // Auth audit item 9: the server requires a fresh 'impersonation_start'
     // step-up (15-min TTL, fail-closed); without it the call 401s.
     const code = await promptStepUpCode();
     if (!code) return;
     setImpersonating(true);
     try {
-      const { data: res } = await adminApi.post(`/admin/users/${userId}/impersonate`);
+      const { data: res } = await adminApi.post(`/admin/users/${userId}/impersonate`, { purpose: purpose.trim(), ticket: ticket.trim() || undefined });
       // H8b: prefer the one-time exchange code (the JWT never touches the
       // URL). Fall back to ?token= while the server still issues raw tokens.
       const url = res.exchangeCode

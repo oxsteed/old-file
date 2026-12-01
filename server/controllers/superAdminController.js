@@ -4226,6 +4226,20 @@ exports.impersonateUser = async (req, res) => {
   try {
     const adminId = req.user.id;
     const { userId } = req.params;
+    // Email-audit batch A7 (D-1006): an impersonation session must name
+    // its purpose (why this session exists) and, when one exists, the
+    // support ticket it serves. The purpose rides into the audit trail.
+    const purpose = String(req.body?.purpose || '').trim();
+    const ticket = String(req.body?.ticket || '').trim() || null;
+    if (!purpose) {
+      return res.status(400).json({ error: 'impersonation_purpose_required', message: 'A purpose is required to start an impersonation session.' });
+    }
+    if (purpose.length > 500) {
+      return res.status(400).json({ error: 'impersonation_purpose_too_long', message: 'Purpose must be 500 characters or fewer.' });
+    }
+    if (ticket && ticket.length > 160) {
+      return res.status(400).json({ error: 'impersonation_ticket_too_long', message: 'Ticket reference must be 160 characters or fewer.' });
+    }
 
     if (adminId === userId) {
       return res.status(400).json({ error: 'Cannot impersonate yourself.' });
@@ -4257,9 +4271,9 @@ exports.impersonateUser = async (req, res) => {
 
     // Log the session
     await db.query(
-      `INSERT INTO user_impersonation_log (admin_id, target_user_id, token_jti, ip_address, user_agent)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [adminId, userId, jti, req.ip || null, req.headers['user-agent'] || null]
+      `INSERT INTO user_impersonation_log (admin_id, target_user_id, token_jti, ip_address, user_agent, purpose, ticket)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [adminId, userId, jti, req.ip || null, req.headers['user-agent'] || null, purpose, ticket]
     );
 
     // H8b: the JWT never goes in the URL. Issue a one-time, 60s exchange code;
@@ -4280,7 +4294,7 @@ exports.impersonateUser = async (req, res) => {
       action:      'user_impersonation_started',
       targetType:  'user',
       targetId:    userId,
-      description: `Admin impersonated ${target.first_name} ${target.last_name} (${target.email})`,
+      description: `Admin impersonated ${target.first_name} ${target.last_name} (${target.email}) — purpose: ${purpose}${ticket ? ` (ticket ${ticket})` : ''}`,
       req,
     });
 
@@ -4326,11 +4340,22 @@ exports.exchangeImpersonationCode = async (req, res) => {
     );
     if (!rows.length) return res.status(410).json({ error: 'Exchange code invalid, expired, or already used.' });
     const { rows: trows } = await db.query(
-      `SELECT id, first_name, last_name, email, role FROM users WHERE id = $1 AND deleted_at IS NULL`,
+      `SELECT id, first_name, last_name, email, role, is_active, is_suspended FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [rows[0].target_user_id]
     );
     if (!trows.length) return res.status(404).json({ error: 'User not found.' });
     const target = trows[0];
+    // A7: revalidate at exchange. A target promoted to admin, deactivated,
+    // or suspended between start and exchange must not receive a token.
+    if (['admin', 'super_admin'].includes(target.role)) {
+      return res.status(403).json({ error: 'impersonation_target_admin', message: 'Cannot impersonate admin accounts.' });
+    }
+    if (target.is_active === false) {
+      return res.status(403).json({ error: 'impersonation_target_inactive', message: 'Cannot impersonate a deactivated account.' });
+    }
+    if (target.is_suspended === true) {
+      return res.status(403).json({ error: 'impersonation_target_suspended', message: 'Cannot impersonate a suspended account.' });
+    }
     const impersonationToken = jwt.sign(
       // F-16: impersonation tokens are access tokens (allow-listed by typ).
       { id: target.id, email: target.email, role: target.role, impersonation: true, impersonated_by: adminId, jti: rows[0].token_jti, typ: ACCESS_TOKEN_TYPE },
@@ -4354,13 +4379,14 @@ exports.endImpersonation = async (req, res) => {
     const adminId = req.user.id;
 
     // M23: only the admin who started the session can end it.
-    const { rowCount } = await db.query(
-      `UPDATE user_impersonation_log SET ended_at = NOW() WHERE token_jti = $1 AND admin_id = $2 AND ended_at IS NULL`,
+    const { rows: endedRows } = await db.query(
+      `UPDATE user_impersonation_log SET ended_at = NOW() WHERE token_jti = $1 AND admin_id = $2 AND ended_at IS NULL
+       RETURNING target_user_id, purpose, ticket`,
       [jti, adminId]
     );
     // Audit fix: if no row was updated, the session doesn't exist, belongs
     // to another admin, or was already ended. Don't revoke in that case.
-    if (!rowCount) {
+    if (!endedRows.length) {
       return res.status(404).json({ error: 'Impersonation session not found or already ended.' });
     }
 
@@ -4374,6 +4400,18 @@ exports.endImpersonation = async (req, res) => {
       logger.error('endImpersonation: failed to revoke impersonation jti', { jti, error: revokeErr.message });
       return res.status(500).json({ error: 'Failed to revoke impersonation session. It may still be active.' });
     }
+
+    // A7: the end reaches admin_audit_log, with the session's purpose, so
+    // the audit trail shows a complete start-to-end pair.
+    const ended = endedRows[0];
+    await logAdminAction({
+      adminId,
+      action: 'user_impersonation_ended',
+      targetType: 'user',
+      targetId: ended.target_user_id,
+      description: `Admin ended impersonation of user ${ended.target_user_id}${ended.purpose ? ` — purpose: ${ended.purpose}` : ''}${ended.ticket ? ` (ticket ${ended.ticket})` : ''}`,
+      req,
+    });
 
     res.json({ message: 'Impersonation session ended.' });
   } catch (err) {
