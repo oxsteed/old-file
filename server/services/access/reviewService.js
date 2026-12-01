@@ -14,6 +14,8 @@ const resolver = require('./resolver');
 const access = require('./accessService');
 const triage = require('./triage');
 const attachments = require('./requestAttachments');
+const templates = require('./questionTemplates');
+const rounds = require('./informationRounds');
 const { lookupGrants } = require('../../middleware/adminAuth');
 
 const { tx, idempotent, writeDecision, enqueue, assertVersion, err, subjectKey } = access._internal;
@@ -75,6 +77,14 @@ function toReviewerView(row, { includeAnswers = true } = {}) {
     // stored. Null priority on a non-actionable row.
     priority: triage.accessPriority(row),
     ageSeconds: triage.ageSeconds(row.submitted_at),
+    // D-1046/D-1047 (Group 17 slice 4, 868/869): the open information
+    // round's due date and reminder state, from the lateral join in
+    // REVIEW_SELECT. Null when no round is open.
+    infoDueAt: row.info_due_at || null,
+    infoOverdue: row.status === 'needs_information' && row.info_due_at
+      ? new Date(row.info_due_at).getTime() < Date.now() : false,
+    infoTemplateKey: row.info_template_key || null,
+    infoReminderCount: row.info_reminder_count || 0,
   };
 }
 
@@ -85,11 +95,25 @@ const REVIEW_SELECT = `
          u.identity_verified AS applicant_identity_verified,
          u.created_at AS applicant_created_at,
          NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name,
-         b.business_name AS subject_name
+         b.business_name AS subject_name,
+         info.due_at AS info_due_at,
+         info.template_key AS info_template_key,
+         info.reminder_count AS info_reminder_count,
+         info.last_reminder_at AS info_last_reminder_at,
+         info.round AS info_round
     FROM access_requests r
     JOIN users u ON u.id = r.applicant_id
     LEFT JOIN users a ON a.id = r.assigned_reviewer_id
-    LEFT JOIN businesses b ON r.subject_type = 'business' AND b.id::text = r.subject_id`;
+    LEFT JOIN businesses b ON r.subject_type = 'business' AND b.id::text = r.subject_id
+    -- D-1046/D-1047 (Group 17 slice 4, 868/869): the open information
+    -- round, if any, so the queue can show its due date and reminder
+    -- state without a second query per row.
+    LEFT JOIN LATERAL (
+      SELECT due_at, template_key, reminder_count, last_reminder_at, round
+        FROM access_information_requests
+       WHERE request_id = r.id AND status = 'open'
+       ORDER BY round DESC LIMIT 1
+    ) info ON TRUE`;
 
 // D-1039 (Group 17 slice 3, 861): structured field review. Every answer
 // field against the CURRENT policy form with its validation state — the
@@ -140,7 +164,10 @@ function policyVersionFor(row) {
 // ride as context entries, oldest first with the rest.
 const TIMELINE_ACTIONS = new Set(['create', 'create_and_submit', 'submit', 'resubmit', 'withdraw',
   'claim', 'escalate', 'transfer', 'request_information', 'approve', 'decline',
-  'link_duplicate', 'unlink_duplicate', 'attach', 'detach']);
+  'link_duplicate', 'unlink_duplicate', 'attach', 'detach',
+  // D-1047 (Group 17 slice 4, 869): a reminder is a reviewer act on the
+  // case, so it shows in the timeline like any other.
+  'remind']);
 function buildTimeline(history, related) {
   const entries = history
     .filter((h) => TIMELINE_ACTIONS.has(h.action))
@@ -328,6 +355,11 @@ async function getForReview(user, id) {
     duplicateOf: await loadDuplicateOf(row),
     // D-1040 (Group 17 slice 3): supporting files, metadata only.
     attachments: await attachments.listMetadata(row.id),
+    // D-1045/D-1046/D-1047 (Group 17 slice 4, 867/868/869): the latest
+    // information round as a response block: the question asked, the due
+    // date, the two answer snapshots, and the fields that changed.
+    // Null when the case never went through an information round.
+    informationRound: rounds.responseView(row.capability, await rounds.latestRound(pool, row.id)),
     // WP-007: explicit approval conditions — the policy's activation
     // requirements next to the applicant's current verification facts.
     readiness: await require('./evidence').readinessFor(row.applicant_id),
@@ -355,13 +387,19 @@ async function loadDuplicateOf(row) {
 
 const DECISION_ACTIONS = Object.freeze(['claim', 'escalate', 'request_information', 'approve', 'decline']);
 
-async function decide(user, id, { action, expectedVersion, reasonCode = null, note = null, informationRequest = null, evidenceRevision = null, retainedScope = null } = {}, { idemKey = null } = {}) {
+async function decide(user, id, { action, expectedVersion, reasonCode = null, note = null, informationRequest = null, evidenceRevision = null, retainedScope = null, templateKey = null, dueDate = null } = {}, { idemKey = null } = {}) {
   if (!DECISION_ACTIONS.includes(action)) throw err(400, 'validation_failed', 'Unknown decision.', { fields: { decision: 'invalid' } });
   if (reasonCode != null && !lifecycle.isPublicReasonCode(reasonCode)) throw err(400, 'validation_failed', 'Unknown reason.', { fields: { reasonCode: 'invalid' } });
   if ((action === 'decline' || action === 'request_information') && !reasonCode) throw err(400, 'validation_failed', 'A reason is required.', { fields: { reasonCode: 'required' } });
   if (action === 'request_information' && (typeof informationRequest !== 'string' || !informationRequest.trim() || informationRequest.length > 1000)) {
     throw err(400, 'validation_failed', 'Tell the applicant what to add.', { fields: { informationRequest: 'required' } });
   }
+  // D-1046 (Group 17 slice 4, 868): the due date is a calendar date
+  // 1-90 days out; parsed up front so a bad date never burns an
+  // idempotency key. Template scope is checked inside, against the
+  // case's capability.
+  const dueAt = action === 'request_information' ? rounds.parseDueDate(dueDate) : null;
+
   if (note != null && (typeof note !== 'string' || note.length > 2000)) throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
   // D-1038: an escalation without a reason is unactionable — the next
   // reviewer would inherit a flag with no explanation. The reason rides
@@ -381,7 +419,7 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     if (action !== 'approve') throw err(400, 'validation_failed', 'Retained scope only applies to approvals.', { fields: { retainedScope: 'approve_only' } });
   }
 
-  return idempotent(user.id, idemKey, `review:${action}`, String(id), { expectedVersion, reasonCode, note, informationRequest, evidenceRevision, retainedScope }, async (client) => {
+  return idempotent(user.id, idemKey, `review:${action}`, String(id), { expectedVersion, reasonCode, note, informationRequest, evidenceRevision, retainedScope, templateKey, dueDate }, async (client) => {
     if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
     const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
     const row = rows[0];
@@ -427,6 +465,25 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
       action, toStatus, actorId: user.id, actorType: 'reviewer', authority: authority.reason,
       reasonCode: action === 'approve' ? (reasonCode || 'review_complete') : reasonCode, note,
     });
+    // D-1044/D-1046 (Group 17 slice 4, 866/868): asking for information
+    // opens a round in the same transaction as the decision, so the
+    // question, template, due date, and the answers as they stood when
+    // asked can never disagree with the status change. The template key
+    // is validated against the case's capability here; 'custom' and a
+    // missing key both record no template.
+    if (action === 'request_information') {
+      if (!templates.isValid(templateKey, row.capability)) {
+        throw err(400, 'validation_failed', 'Unknown question template.', { fields: { templateKey: 'invalid' } });
+      }
+      await rounds.createRound(client, {
+        requestId: row.id,
+        templateKey: templateKey === 'custom' ? null : (templateKey || null),
+        question: informationRequest.trim(),
+        askedBy: user.id,
+        dueAt,
+        answersSnapshot: row.answers || {},
+      });
+    }
     const { rows: updated } = await client.query(
       `UPDATE access_requests
           SET status = $2::varchar, version = version + 1, updated_at = NOW(),
@@ -658,6 +715,75 @@ async function listEligibleReviewers(user, id) {
 }
 
 /**
+ * D-1047 (Group 17 slice 4, 869): remind the applicant that their case
+ * waits on information. Only the case owner (or a super_admin) may
+ * nudge, only while the case is needs_information with an open round,
+ * and only once per 24 hours counted from the later of the ask and the
+ * last reminder. The reminder is recorded on the round and in the
+ * immutable decision history as a 'remind' action, and the applicant is
+ * re-sent the needs-information notice through the access outbox (same
+ * copy, a dedupe key binding this round and count, so a replay never
+ * double-sends). The row version bumps so a reviewer holding the case
+ * open re-reads before deciding.
+ */
+async function remind(user, id, { expectedVersion } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:remind', String(id), { expectedVersion }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (row.status !== 'needs_information') {
+      throw err(409, 'invalid_transition', 'This application is not waiting on information.', { current: access._internal.toApplicantSummary(row) });
+    }
+    // Like escalation, a reminder is the owner's act: another reviewer
+    // cannot nudge someone else's case.
+    if (row.assigned_reviewer_id && String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can send a reminder.');
+    }
+    const round = await rounds.openRound(client, row.id);
+    if (!round) throw err(409, 'no_open_round', 'This case has no open information request to remind about.');
+    const nextAt = rounds.nextReminderAt(round);
+    if (nextAt && nextAt.getTime() > Date.now()) {
+      throw err(409, 'reminder_too_soon', 'A reminder was already sent recently.', { fields: { nextAllowedAt: nextAt.toISOString() } });
+    }
+    await writeDecision(client, row, {
+      action: 'remind', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason,
+    });
+    const reminded = await rounds.recordReminder(client, row.id);
+    await client.query(
+      'UPDATE access_requests SET version = version + 1, updated_at = NOW() WHERE id = $1',
+      [row.id],
+    );
+    await enqueue(client, {
+      eventType: 'access_request.needs_information',
+      userId: row.applicant_id,
+      requestId: row.id,
+      payload: { capability: row.capability },
+      dedupeKey: `info-reminder:${round.id}:${reminded.reminderCount}`,
+    });
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0] || row), reminderCount: reminded.reminderCount, nextReminderAt: rounds.nextReminderAt(reminded).toISOString() } };
+  });
+}
+
+/** D-1044 (Group 17 slice 4, 866): the question templates for a capability. */
+async function listQuestionTemplates(user, capability) {
+  const reviewer = await loadReviewer(user);
+  const allowed = reviewableCapabilities(reviewer);
+  if (!allowed.length) throw err(403, 'decision_not_permitted', 'You cannot review access applications.');
+  if (!capability || !registry.getCapability(capability)) throw err(400, 'validation_failed', 'Unknown capability.', { fields: { capability: 'invalid' } });
+  if (!allowed.includes(capability)) throw err(403, 'decision_not_permitted', 'You cannot review that application type.');
+  return { templates: templates.listFor(capability) };
+}
+
+/**
  * D-1043 (Group 17 slice 3, 865): link this case to one of its
  * duplicates. The target must be the same kind of application on the
  * same subject — a duplicate is the same ask, not a lookalike. The link
@@ -844,4 +970,4 @@ async function listUserGrants(user, userId) {
     .map((g) => ({ ...g, id: String(g.id) }));
 }
 
-module.exports = { listQueue, getForReview, decide, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };
+module.exports = { listQueue, getForReview, decide, remind, listQuestionTemplates, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };

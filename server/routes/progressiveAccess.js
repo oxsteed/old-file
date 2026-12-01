@@ -57,11 +57,17 @@ const adminRouter = express.Router();
 adminRouter.use(requireAdmin, ctrl.requireRequestsFlag);
 adminRouter.get('/', ctrl.reviewList);
 adminRouter.get('/users/:userId/grants', ctrl.userGrants);
+// D-1044 (Group 17 slice 4, 866): templates live above /:id so the
+// literal path is never read as a request id.
+adminRouter.get('/question-templates', ctrl.reviewQuestionTemplates);
 adminRouter.get('/:id/reviewers', ctrl.reviewReviewers);
 adminRouter.post('/grants/:grantId', rejectImpersonated, ctrl.grantChange);
 adminRouter.get('/:id', ctrl.reviewGet);
 adminRouter.post('/:id/decision', rejectImpersonated, ctrl.reviewDecide);
 adminRouter.post('/:id/transfer', rejectImpersonated, ctrl.reviewTransfer);
+// D-1047 (Group 17 slice 4, 869): remind the applicant the case waits
+// on information.
+adminRouter.post('/:id/remind', rejectImpersonated, ctrl.reviewRemind);
 // D-1043 (Group 17 slice 3, 865): link this case to one of its duplicates.
 adminRouter.post('/:id/link-duplicate', rejectImpersonated, ctrl.reviewLinkDuplicate);
 adminRouter.post('/:id/unlink-duplicate', rejectImpersonated, ctrl.reviewUnlinkDuplicate);

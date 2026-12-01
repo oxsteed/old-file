@@ -13,6 +13,7 @@ const registry = require('../services/access/policyRegistry');
 const flags = require('../services/access/flags');
 const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended } = require('../services/invest/investNotifications');
 const { notifyReviewCaseAssigned } = require('../services/reviewCaseAssignmentNotifications');
+const { notifyReviewCaseResponse } = require('../services/reviewCaseResponseNotifications');
 
 function send(res, result) {
   if (result.replay) res.set('Idempotent-Replay', 'true');
@@ -102,9 +103,23 @@ const create = wrap('me.requests.create', async (req, res) => {
 
 const transition = (action) => wrap(`me.requests.${action}`, async (req, res) => {
   const b = req.body || {};
-  return send(res, await access.applicantTransition(req.user.id, req.params.id, action, {
+  const result = await access.applicantTransition(req.user.id, req.params.id, action, {
     expectedVersion: b.expectedVersion, answers: b.answers, idemKey: idemKey(req),
-  }));
+  });
+  // D-1048 (Group 17 slice 4, 870): a resubmission returns the case to
+  // the reviewer who asked, so that reviewer is told once, after the
+  // resubmission commits. The key binds the request and its new
+  // version, so an idempotent replay dedupes the notice instead of
+  // double-notifying. No owner means nobody to tell.
+  const sub = result.body && result.body.resubmission;
+  if (action === 'resubmit' && result.status === 200 && sub && sub.ownerId) {
+    await notifyReviewCaseResponse({
+      caseId: String(req.params.id), caseLabel: result.body.request.capability,
+      toReviewerId: sub.ownerId, actorId: req.user.id,
+      idempotencyKey: `review-case-response:${req.params.id}:${sub.version}`,
+    });
+  }
+  return send(res, result);
 });
 
 // D-1040 (Group 17 slice 3, 862): applicant-side attachment endpoints.
@@ -160,6 +175,21 @@ const reviewTransfer = wrap('admin.access.transfer', async (req, res) => {
   return send(res, result);
 });
 
+// D-1044 (Group 17 slice 4, 866): the question templates for a capability.
+const reviewQuestionTemplates = wrap('admin.access.question-templates', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await review.listQuestionTemplates(req.user, req.query.capability || null));
+});
+
+// D-1047 (Group 17 slice 4, 869): send the applicant a reminder that
+// the case waits on information.
+const reviewRemind = wrap('admin.access.remind', async (req, res) => {
+  const b = req.body || {};
+  return send(res, await review.remind(req.user, req.params.id, {
+    expectedVersion: b.expectedVersion,
+  }, { idemKey: idemKey(req) }));
+});
+
 const reviewGet = wrap('admin.access.get', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   return res.json(await review.getForReview(req.user, req.params.id));
@@ -194,6 +224,9 @@ const reviewDecide = wrap('admin.access.decide', async (req, res) => {
     action: b.decision, expectedVersion: b.expectedVersion, reasonCode: b.reasonCode || null,
     note: b.note ?? null, informationRequest: b.informationRequest ?? null, evidenceRevision: b.evidenceRevision ?? null,
     retainedScope: b.retainedScope ?? null,
+    // D-1044/D-1046 (Group 17 slice 4, 866/868): template key and due
+    // date ride the information request; other decisions ignore them.
+    templateKey: b.templateKey ?? null, dueDate: b.dueDate ?? null,
   }, { idemKey: idemKey(req) });
   // D-772 (729): the audience notice fires after decide() commits, never
   // inside the decision transaction, so a notice failure can never roll
@@ -248,5 +281,5 @@ module.exports = {
   getAccess, getPolicy, listPolicies, listMine, getMine, create, transition,
   addAttachment, listMyAttachments, deleteMyAttachment,
   listMyGrants, listAccessHistory,
-  reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, reviewLinkDuplicate, reviewUnlinkDuplicate, reviewAttachmentDownload, grantChange, userGrants,
+  reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, reviewLinkDuplicate, reviewUnlinkDuplicate, reviewAttachmentDownload, reviewQuestionTemplates, reviewRemind, grantChange, userGrants,
 };
