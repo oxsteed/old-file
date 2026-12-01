@@ -12,7 +12,7 @@ import RequestEditor from '../../components/registration/AccessRequestEditor';
 import Footer from '../../components/Footer';
 import { accessAPI } from '../../api/access';
 import api from '../../api/axios';
-import { listMyProvisioningRequests, createPartnerApplicationRequest } from '../../api/signupProvisioning';
+import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest } from '../../api/signupProvisioning';
 import { listMyInvitations, acceptInvitation, declineInvitation } from '../../api/businesses';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { useAuth } from '../../context/AuthContext';
@@ -77,6 +77,112 @@ function RequestHistory({ t, language, history }) {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+// D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for a
+// decided request, loaded on demand. The reference is the immutable
+// decision id, so the applicant can quote it; the deciding reviewer is
+// never named. An access receipt carries the public reason code; a
+// provisioning receipt carries the decision note as the reason.
+function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
+  const [open, setOpen] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (!next || receipt || loading) return;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const d = await loadReceipt(requestId);
+      setReceipt(d.receipt || null);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={toggle}
+        className="text-sm font-medium text-primary hover:underline"
+        data-track="ui.access.applications.view_receipt"
+      >
+        {t(open ? 'progressiveAccess.receipt.hide' : 'progressiveAccess.receipt.view', { ns: NS })}
+      </button>
+      {open && (
+        <div className="mt-2 rounded-xl border border-border bg-surface p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.receipt.title', { ns: NS })}</p>
+          {loading ? (
+            <p className="mt-2 text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : failed || !receipt ? (
+            <p className="mt-2 text-sm text-muted" role="alert">{t('progressiveAccess.receipt.loadFailed', { ns: NS })}</p>
+          ) : (
+            <dl className="mt-2 space-y-1 text-sm">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted">{t('progressiveAccess.receipt.reference', { ns: NS })}</dt>
+                <dd className="font-medium text-content">{receipt.reference}</dd>
+              </div>
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted">{t('progressiveAccess.receipt.decision', { ns: NS })}</dt>
+                <dd className="font-medium text-content">{t(`progressiveAccess.status.${receipt.decision}`, { ns: NS, defaultValue: receipt.decision })}</dd>
+              </div>
+              {receipt.decidedAt && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.decidedAt', { ns: NS })}</dt>
+                  <dd className="text-content">{formatDate(receipt.decidedAt, language)}</dd>
+                </div>
+              )}
+              {receipt.capability && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.capability', { ns: NS })}</dt>
+                  <dd className="text-content">{capabilityLabel(t, receipt.capability)}</dd>
+                </div>
+              )}
+              {receipt.kind && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.kind', { ns: NS })}</dt>
+                  <dd className="text-content">{t(`progressiveAccess.provisioning.kinds.${receipt.kind}`, { ns: NS })}</dd>
+                </div>
+              )}
+              {receipt.subjectDisplay?.name && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.subject', { ns: NS })}</dt>
+                  <dd className="max-w-full truncate text-content" title={receipt.subjectDisplay.name}>{receipt.subjectDisplay.name}</dd>
+                </div>
+              )}
+              {receipt.reason && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.reason', { ns: NS })}</dt>
+                  <dd className="text-content">
+                    {kind === 'access'
+                      ? t(`progressiveAccess.reasons.${receipt.reason}`, { ns: NS, defaultValue: receipt.reason })
+                      : <span dir="auto">{receipt.reason}</span>}
+                  </dd>
+                </div>
+              )}
+              {receipt.policyVersion && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.policyVersion', { ns: NS })}</dt>
+                  <dd className="text-content">{receipt.policyVersion}</dd>
+                </div>
+              )}
+              {receipt.grantId && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.grantId', { ns: NS })}</dt>
+                  <dd className="text-content">{receipt.grantId}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -555,6 +661,9 @@ function AccountApplications({ accountId, epoch }) {
                           {req.decisionNote && (
                             <p className="mt-1 text-xs text-muted">{req.decisionNote}</p>
                           )}
+                          {['approved', 'declined'].includes(req.status) && (
+                            <RequestReceipt t={t} language={language} kind="provisioning" requestId={req.id} loadReceipt={getMyProvisioningReceipt} />
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -722,6 +831,9 @@ function AccountApplications({ accountId, epoch }) {
                               </button>
                             )}
                           </div>
+                          {['approved', 'declined'].includes(r.status) && (
+                            <RequestReceipt t={t} language={language} kind="access" requestId={r.id} loadReceipt={accessAPI.getRequestReceipt} />
+                          )}
                           {openId === r.id && detail?.request && (
                             <>
                               <RequestHistory t={t} language={language} history={detail.history} />
