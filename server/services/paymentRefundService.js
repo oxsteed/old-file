@@ -359,7 +359,7 @@ async function notifyRefundResult(result) {
 async function processPaymentRefund(params) {
   const reservation = await reservePaymentRefund(params);
   if (reservation.attempt.status === 'succeeded') return { ...reservation, replay: true };
-  // ADM-016: dual approval for above-threshold money movements. The
+  // ADM-016: dual approval for every money movement (forceQueue). The
   // reservation above pins the exact amount under a row lock; when the
   // gate queues the movement, the executor re-runs this function with
   // skipDualApproval and replays the same reservation idempotently.
@@ -369,6 +369,7 @@ async function processPaymentRefund(params) {
     const { requestMoneyMovementApproval } = require('./dualApprovalService');
     const gate = await requestMoneyMovementApproval({
       movementType: params.dualApproval.movementType,
+      forceQueue: true,
       referenceKey: params.dualApproval.referenceKey,
       amountCents: Number(reservation.attempt.amount_cents),
       currencyCode: reservation.payment.currency || 'USD',

@@ -1770,10 +1770,11 @@ exports.issueManualRefund = async (req, res) => {
       actorUserId: adminId,
       requestId,
       req,
-      // ADM-016: above-threshold refunds queue for a second admin instead
+      // ADM-016: every refund queues for a second admin (forceQueue) instead
       // of moving money on this single approval.
       dualApproval: {
         movementType: 'job_refund',
+        forceQueue: true,
         referenceKey: `job:${jobId}`,
         requestedBy: adminId,
         idempotencyKey: req.get('Idempotency-Key') || requestId,
