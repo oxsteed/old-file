@@ -52,6 +52,10 @@ export const accessAPI = {
   reviewLinkDuplicate: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/link-duplicate`, body, withKey(key)).then((r) => r.data),
   reviewUnlinkDuplicate: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/unlink-duplicate`, body, withKey(key)).then((r) => r.data),
   reviewAttachmentDownload: (id, attachmentId) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/download`).then((r) => r.data),
+  // D-1044/D-1047 (Group 17 slice 4): question templates for a
+  // capability, and reminding the applicant a case waits on information.
+  reviewQuestionTemplates: (capability) => api.get('/admin/access-requests/question-templates', { params: { capability } }).then((r) => r.data),
+  reviewRemind: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/remind`, body, withKey(key)).then((r) => r.data),
   // D-1040 (Group 17 slice 3): the applicant's own supporting files on a
   // draft or needs-information application.
   listMyAttachments: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}/attachments`).then((r) => r.data),

@@ -19,6 +19,7 @@ const AppError = require('../../utils/appError');
 const registry = require('./policyRegistry');
 const lifecycle = require('./lifecycle');
 const resolver = require('./resolver');
+const rounds = require('./informationRounds');
 
 const MAX_PAGE = 50;
 
@@ -514,10 +515,24 @@ async function applicantTransition(applicantId, id, action, { expectedVersion, a
               version = version + 1, updated_at = NOW(),
               submitted_at = CASE WHEN $2::varchar = 'submitted' THEN NOW() ELSE submitted_at END,
               information_request = CASE WHEN $2::varchar = 'submitted' THEN NULL ELSE information_request END,
-              assigned_reviewer_id = CASE WHEN $2::varchar IN ('submitted','withdrawn') THEN NULL ELSE assigned_reviewer_id END
+              -- D-1048 (Group 17 slice 4, 870): a resubmission returns the
+              -- case to the reviewer who asked, so the owner is kept;
+              -- only a withdrawal releases it.
+              assigned_reviewer_id = CASE WHEN $2::varchar = 'withdrawn' THEN NULL ELSE assigned_reviewer_id END
         WHERE id = $1 RETURNING *`,
       [row.id, toStatus, JSON.stringify(nextAnswers), evidenceRevision, policyVersion],
     );
+    // D-1048: a resubmission answers the open information round on the
+    // same case. The controller tells the owner from this, after commit.
+    let resubmission = null;
+    if (action === 'resubmit') {
+      const answered = await rounds.answerRound(client, row.id, nextAnswers);
+      resubmission = {
+        roundId: answered ? answered.id : null,
+        ownerId: rows[0].assigned_reviewer_id ? String(rows[0].assigned_reviewer_id) : null,
+        version: rows[0].version,
+      };
+    }
     if (toStatus === 'submitted') {
       await enqueue(client, { eventType: 'access_request.submitted', userId: applicantId, requestId: row.id, payload: { capability: row.capability }, dedupeKey: `submitted:${row.id}:${rows[0].version}` });
       // G-2/G-32: the signup intent that opened this application is
@@ -538,7 +553,7 @@ async function applicantTransition(applicantId, id, action, { expectedVersion, a
       }
     }
     await bumpProjection(client, applicantId);
-    return { status: 200, body: { request: toApplicantView(rows[0]) } };
+    return { status: 200, body: { request: toApplicantView(rows[0]), ...(resubmission ? { resubmission } : {}) } };
   });
 }
 
@@ -579,8 +594,15 @@ async function getMine(applicantId, id) {
        FROM access_request_decisions WHERE request_id = $1 ORDER BY request_version`,
     [id],
   );
+  // D-1046 (Group 17 slice 4, 868): the applicant sees the due date on
+  // the open information round next to the question.
+  const openRound = await rounds.openRound(pool, rows[0].id);
   return {
-    request: toApplicantView(rows[0]),
+    request: {
+      ...toApplicantView(rows[0]),
+      informationDueAt: openRound ? openRound.dueAt : null,
+      informationTemplateKey: openRound ? openRound.templateKey : null,
+    },
     history: history.map((h) => ({ action: h.action, fromStatus: h.from_status, toStatus: h.to_status, publicReasonCode: h.public_reason_code, at: h.created_at })),
   };
 }

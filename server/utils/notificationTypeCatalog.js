@@ -54,6 +54,9 @@ const NOTIFICATION_TYPES = [
   // Group 17 slice 2 (D-1037; 859): a review case transferred to the
   // recipient.
   { type: 'review_case_assigned', group: 'work' },
+  // Group 17 slice 4 (D-1048; 870): an applicant resubmitted on a case
+  // owned by the recipient.
+  { type: 'review_case_response', group: 'work' },
   { type: 'franchise_training_escalation_resolved', group: 'work' },
   { type: 'franchise_ops_appointment_updated', group: 'work' },
   { type: 'bid_received', group: 'work' },
