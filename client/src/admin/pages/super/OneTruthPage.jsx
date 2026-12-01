@@ -515,7 +515,7 @@ function UserCard({ user, onView }) {
           {isBanned && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-400">{t('adminOneTruthStatusBanned')}</span>}
           {!isBanned && !isActive && <span className="rounded-full bg-yellow-500/15 px-2 py-0.5 text-xs font-medium text-yellow-400">{t('adminOneTruthStatusInactive')}</span>}
           {!isBanned && isActive && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-400">{t('adminOneTruthStatusActive')}</span>}
-          {user.identity_verified && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-300">{t('adminOneTruthVerified')}</span>}
+          {(user.verified ?? user.identity_verified) && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-300">{t('adminOneTruthVerified')}</span>}
         </div>
       </div>
 
@@ -690,7 +690,7 @@ function evidenceRows(userA, userB, t, matches) {
     { labelKey: 'adminOneTruthEvidencePhone', a: userA.phone || userA.phone_number || '—', b: userB.phone || userB.phone_number || '—' },
     { labelKey: 'adminOneTruthEvidenceLastIp', a: userA.last_login_ip || '—', b: userB.last_login_ip || '—' },
     { labelKey: 'adminOneTruthEvidenceDevice', a: (userA.terms_acceptance_ua || '—').slice(0, 80), b: (userB.terms_acceptance_ua || '—').slice(0, 80) },
-    { labelKey: 'adminOneTruthEvidenceIdentity', a: yesNo(userA.identity_verified), b: yesNo(userB.identity_verified) },
+    { labelKey: 'adminOneTruthEvidenceIdentity', a: yesNo(userA.verified ?? userA.identity_verified), b: yesNo(userB.verified ?? userB.identity_verified) },
     { labelKey: 'adminOneTruthEvidenceDidit', a: userA.didit_identity_hash ? t('adminOneTruthEvidencePresent') : t('adminOneTruthEvidenceAbsent'), b: userB.didit_identity_hash ? t('adminOneTruthEvidencePresent') : t('adminOneTruthEvidenceAbsent') },
     { labelKey: 'adminOneTruthEvidenceReferral', a: userA.referral_code || userA.referred_by || '—', b: userB.referral_code || userB.referred_by || '—' },
     { labelKey: 'adminOneTruthEvidenceCreated', a: userA.created_at ? new Date(userA.created_at).toLocaleDateString() : '—', b: userB.created_at ? new Date(userB.created_at).toLocaleDateString() : '—' },

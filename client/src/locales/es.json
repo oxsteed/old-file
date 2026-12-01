@@ -38144,7 +38144,7 @@
   "adminOneTruthStatUsersInScope": "Usuarios en el alcance",
   "adminOneTruthStatUsersInScopeHint": "Cuentas de clientes, ayudantes y proveedores que coinciden con el alcance de mercado seleccionado.",
   "adminOneTruthStatVerified": "Usuarios verificados",
-  "adminOneTruthStatVerifiedHint": "Cuentas con identidad verificada en el alcance operativo seleccionado.",
+  "adminOneTruthStatVerifiedHint": "Cuentas verificadas por control de identidad, Didit o una verificación de antecedentes aprobada, en el alcance seleccionado.",
   "adminOneTruthStatsFailed": "No se pudieron cargar las estadísticas.",
   "adminOneTruthStatusActive": "Activo",
   "adminOneTruthStatusBanned": "Bloqueado",

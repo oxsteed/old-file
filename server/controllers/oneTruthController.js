@@ -58,6 +58,7 @@ async function buildUserSelect(client) {
     'latitude', 'longitude', 'last_login_ip', 'last_known_ip_hash',
     'terms_acceptance_ua', 'didit_identity_hash', 'referral_code',
     'referred_by', 'profile_photo_url', 'identity_verified',
+    'didit_status', 'background_check_status',
   ];
   const cols = [...always];
   for (const col of optional) {
@@ -255,6 +256,18 @@ function maskPII(users) {
   }));
 }
 
+// C3 (D-1018, P2-2): "verified" is not identity_verified alone. A user
+// counts as verified when the identity check passed, Didit verified them,
+// or their background check passed. The stats count, the queue badge, the
+// drawer evidence row, and the A6 evidence match all use this one
+// definition.
+function isVerifiedUser(user) {
+  if (!user) return false;
+  return Boolean(user.identity_verified)
+    || user.didit_status === 'verified'
+    || user.background_check_status === 'passed';
+}
+
 // A6: per-row evidence match flags computed from RAW values, before any
 // masking. The drawer renders these flags instead of comparing the
 // displayed (possibly masked) strings. Didit matches only when both
@@ -296,7 +309,7 @@ function evidenceMatchesFor(userA, userB) {
     adminOneTruthEvidencePhone: Boolean(phoneA && phoneB && phoneA === phoneB),
     adminOneTruthEvidenceLastIp: Boolean(ipA && ipB && ipA === ipB),
     adminOneTruthEvidenceDevice: Boolean(uaA && uaB && uaA === uaB),
-    adminOneTruthEvidenceIdentity: Boolean(userA.identity_verified && userB.identity_verified),
+    adminOneTruthEvidenceIdentity: Boolean(isVerifiedUser(userA) && isVerifiedUser(userB)),
     adminOneTruthEvidenceDidit: Boolean(diditA && diditB && diditA === diditB),
     adminOneTruthEvidenceReferral: Boolean(referralA && referralB && String(referralA).toLowerCase() === String(referralB).toLowerCase()),
     adminOneTruthEvidenceCreated: Boolean(dayOf(userA.created_at) && dayOf(userA.created_at) === dayOf(userB.created_at)),
@@ -622,6 +635,7 @@ async function attachBusinesses(client, users) {
             b.created_at, b.deleted_at
      FROM businesses b
      WHERE b.user_id = ANY($1)
+       AND b.deleted_at IS NULL
      ORDER BY b.created_at ASC`,
     [userIds]
   );
@@ -732,6 +746,15 @@ async function attachOperationalCounts(client, users) {
      GROUP BY user_id`,
     'consultingSessions'
   );
+  // C3 (D-1018, P2-11): sessions where the user is the consultant.
+  await addGroupedCount(
+    'consulting_sessions',
+    `SELECT consultant_assigned_id AS user_id, COUNT(*)::int AS count
+     FROM consulting_sessions
+     WHERE consultant_assigned_id = ANY($1)
+     GROUP BY consultant_assigned_id`,
+    'consultingSessionsAsConsultant'
+  );
 
   const results = await Promise.all(queries);
   for (const result of results) {
@@ -741,16 +764,24 @@ async function attachOperationalCounts(client, users) {
     }
   }
 
-  return users.map((user) => ({
-    ...user,
-    // Every id is seeded above; never fall back to another user's counts.
-    ops: opsMap.get(user.id) || zeroOps(),
-  }));
+  return users.map((user) => {
+    const ops = opsMap.get(user.id) || zeroOps();
+    // C3 (D-1018, P2-11): the drawer total is client sessions plus
+    // sessions the user consulted on.
+    const consultingSessions = (ops.consultingSessions || 0) + (ops.consultingSessionsAsConsultant || 0);
+    const { consultingSessionsAsConsultant: _consultantSide, ...rest } = ops;
+    return {
+      ...user,
+      // Every id is seeded above; never fall back to another user's counts.
+      ops: { ...rest, consultingSessions },
+    };
+  });
 }
 
 async function enrichUsers(client, users) {
   const withBusinesses = await attachBusinesses(client, users);
-  return attachOperationalCounts(client, withBusinesses);
+  const enriched = await attachOperationalCounts(client, withBusinesses);
+  return enriched.map((user) => ({ ...user, verified: isVerifiedUser(user) }));
 }
 
 /**
@@ -1270,7 +1301,7 @@ exports.getStats = async (req, res) => {
       `SELECT COUNT(*)::int AS total_users,
               SUM(CASE WHEN u.is_active = false THEN 1 ELSE 0 END)::int AS inactive_users,
               SUM(CASE WHEN u.is_banned = true THEN 1 ELSE 0 END)::int AS banned_users,
-              SUM(CASE WHEN COALESCE(u.identity_verified, false) = true THEN 1 ELSE 0 END)::int AS verified_users
+              SUM(CASE WHEN COALESCE(u.identity_verified, false) = true OR u.didit_status = 'verified' OR u.background_check_status = 'passed' THEN 1 ELSE 0 END)::int AS verified_users
        FROM users u
        WHERE ${userWhereParts.join(' AND ')}`,
       userParams
@@ -1332,7 +1363,7 @@ exports.getStats = async (req, res) => {
       const jobWhere = jobWhereParts.length ? `WHERE ${jobWhereParts.join(' AND ')}` : '';
       const { rows } = await client.query(
         `SELECT COUNT(*)::int AS total_jobs,
-                COUNT(*) FILTER (WHERE status = 'published')::int AS open_jobs,
+                COUNT(*) FILTER (WHERE status IN ('published', 'matched', 'negotiating', 'accepted'))::int AS open_jobs,
                 COUNT(*) FILTER (WHERE status = 'in_progress')::int AS active_jobs,
                 COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_jobs,
                 COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_jobs
@@ -1454,8 +1485,15 @@ exports.getStats = async (req, res) => {
       );
       // P1 item 14: currency-aware volume. Never sum mixed currencies under
       // one label: group by the stored currency (cents stay in cents).
+      // C3 (D-1018): no migration ever added a currency column to
+      // marketplace_orders (migration 129 puts currency on
+      // marketplace_transactions), so the bare mo.currency reference 500d
+      // getStats on every migrated database. Group by the stored currency
+      // when the column exists, else report the volume as USD.
+      const hasOrderCurrency = await columnExists(client, 'marketplace_orders', 'currency');
+      const orderCurrencyExpr = hasOrderCurrency ? 'UPPER(mo.currency)' : `'USD'`;
       const { rows: volumeRows } = await client.query(
-        `SELECT UPPER(mo.currency) AS currency,
+        `SELECT ${orderCurrencyExpr} AS currency,
                 COALESCE(SUM(CASE WHEN mo.status IN ('paid', 'processing', 'completed') THEN mo.total_cents ELSE 0 END), 0)::bigint AS volume_cents
          FROM marketplace_orders mo
          LEFT JOIN users u ON u.id = mo.customer_id
@@ -1475,16 +1513,31 @@ exports.getStats = async (req, res) => {
     }
 
     if ((await client.query(tableExistsQuery('consulting_sessions'), ['consulting_sessions'])).rows[0]?.exists) {
-      const consultingScope = buildEntityScopeClause(scope, {
+      // C3 (D-1018, P2-11): a session counts when EITHER side is in
+      // scope: the client (cs.user_id) or the consultant
+      // (cs.consultant_assigned_id). The old query joined and scoped only
+      // through cs.user_id, so sessions where the in-scope user was the
+      // consultant were never counted.
+      const consultingScopeClient = buildEntityScopeClause(scope, {
         country: 'u.country',
         state: 'u.state',
         city: 'u.city',
         zip: 'u.zip_code',
       }, 1);
-      scope.warnings.push(...consultingScope.warnings);
-      const consultingWhereParts = [consultingScope.clause].filter(Boolean);
-      const consultingParams = [...consultingScope.params];
-      withAnalystScope(consultingWhereParts, consultingParams, 'cs.user_id', analystIds);
+      const consultingScopeConsultant = buildEntityScopeClause(scope, {
+        country: 'cu.country',
+        state: 'cu.state',
+        city: 'cu.city',
+        zip: 'cu.zip_code',
+      }, consultingScopeClient.nextIndex);
+      scope.warnings.push(...consultingScopeClient.warnings, ...consultingScopeConsultant.warnings);
+      const consultingScopeClause = combineClauses([
+        consultingScopeClient.clause,
+        consultingScopeConsultant.clause,
+      ]);
+      const consultingWhereParts = [consultingScopeClause].filter(Boolean);
+      const consultingParams = [...consultingScopeClient.params, ...consultingScopeConsultant.params];
+      withAnalystScope(consultingWhereParts, consultingParams, ['cs.user_id', 'cs.consultant_assigned_id'], analystIds);
       const consultingWhere = consultingWhereParts.length ? `WHERE ${consultingWhereParts.join(' AND ')}` : '';
       const { rows } = await client.query(
         `SELECT COUNT(*)::int AS total_sessions,
@@ -1492,6 +1545,7 @@ exports.getStats = async (req, res) => {
                 COUNT(*) FILTER (WHERE cs.status = 'completed')::int AS completed_sessions
          FROM consulting_sessions cs
          LEFT JOIN users u ON u.id = cs.user_id
+         LEFT JOIN users cu ON cu.id = cs.consultant_assigned_id
          ${consultingWhere}`,
         consultingParams
       );
@@ -1577,9 +1631,24 @@ exports.getStats = async (req, res) => {
         ['one_truth_pair_reviews']
       );
       if (existsRows[0]?.exists) {
+        // C3 (D-1018, P2-1): count reviews only for pairs discovered in
+        // the selected scope. The old query had no region filter for
+        // super-admins, so a scoped view counted platform-wide reviews.
         const reviewParams = [];
-        const reviewFilter = analystIds ? `WHERE user_a_id = ANY($1) AND user_b_id = ANY($1)` : '';
-        if (analystIds) reviewParams.push(analystIds);
+        const reviewClauses = [];
+        if (pairKeys.length) {
+          reviewClauses.push(`pair_key = ANY($${reviewParams.length + 1})`);
+          reviewParams.push(pairKeys);
+        } else {
+          // No pairs discovered in scope: zero reviews in scope, never a
+          // platform-wide count through an empty filter.
+          reviewClauses.push('FALSE');
+        }
+        if (analystIds) {
+          reviewClauses.push(`user_a_id = ANY($${reviewParams.length + 1}) AND user_b_id = ANY($${reviewParams.length + 1})`);
+          reviewParams.push(analystIds);
+        }
+        const reviewFilter = reviewClauses.length ? `WHERE ${reviewClauses.join(' AND ')}` : '';
         const { rows: reviewRows } = await client.query(
           `SELECT status, COUNT(*)::int AS count FROM one_truth_pair_reviews ${reviewFilter} GROUP BY status`,
           reviewParams
@@ -1596,7 +1665,10 @@ exports.getStats = async (req, res) => {
       unevaluatedUsers: Math.max(response.totalUsers - evaluatedUsers, 0),
       totalPairs: response.flaggedPairs,
       openPairs,
-      confirmedCases: fraud.resolved + pairReviewCounts.confirmed,
+      // C3 (D-1018, P2-1): confirmed cases are the in-scope confirmed
+      // pairs only. Fraud resolved stays in fraudCases (scope: 'platform');
+      // summing the two mixed a scoped count with a platform-wide one.
+      confirmedCases: pairReviewCounts.confirmed,
       pairReviews: pairReviewCounts,
       fraudCases: {
         open: fraud.open,

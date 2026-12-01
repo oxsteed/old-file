@@ -38144,7 +38144,7 @@
   "adminOneTruthStatUsersInScope": "Utilisateurs dans la portée",
   "adminOneTruthStatUsersInScopeHint": "Comptes clients, helpers et fournisseurs correspondant à la portée de marché sélectionnée.",
   "adminOneTruthStatVerified": "Utilisateurs vérifiés",
-  "adminOneTruthStatVerifiedHint": "Comptes dont l'identité est vérifiée dans la portée opérationnelle sélectionnée.",
+  "adminOneTruthStatVerifiedHint": "Comptes vérifiés par contrôle d’identité, Didit ou une vérification des antécédents réussie, dans la portée sélectionnée.",
   "adminOneTruthStatsFailed": "Échec du chargement des statistiques.",
   "adminOneTruthStatusActive": "Actif",
   "adminOneTruthStatusBanned": "Banni",

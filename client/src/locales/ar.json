@@ -38255,7 +38255,7 @@
   "adminOneTruthStatUsersInScope": "المستخدمون في النطاق",
   "adminOneTruthStatUsersInScopeHint": "حسابات العملاء والمساعدين والموردين المطابقة لنطاق السوق المحدد.",
   "adminOneTruthStatVerified": "المستخدمون الموثَّقون",
-  "adminOneTruthStatVerifiedHint": "الحسابات ذات الهوية الموثقة في النطاق التشغيلي المحدد.",
+  "adminOneTruthStatVerifiedHint": "الحسابات التي تم التحقق منها عبر فحص الهوية أو Didit أو فحص خلفية ناجح، ضمن النطاق المحدد.",
   "adminOneTruthStatsFailed": "تعذّر تحميل الإحصاءات.",
   "adminOneTruthStatusActive": "نشط",
   "adminOneTruthStatusBanned": "محظور",

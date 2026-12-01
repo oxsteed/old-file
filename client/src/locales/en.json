@@ -38144,7 +38144,7 @@
   "adminOneTruthStatUsersInScope": "Users In Scope",
   "adminOneTruthStatUsersInScopeHint": "Customer, helper, and provider accounts that match the selected market scope.",
   "adminOneTruthStatVerified": "Verified Users",
-  "adminOneTruthStatVerifiedHint": "Identity-verified accounts in the selected operational scope.",
+  "adminOneTruthStatVerifiedHint": "Accounts verified by identity check, Didit, or a passed background check, in the selected scope.",
   "adminOneTruthStatsFailed": "Failed to load stats.",
   "adminOneTruthStatusActive": "Active",
   "adminOneTruthStatusBanned": "Banned",

@@ -38144,7 +38144,7 @@
   "adminOneTruthStatUsersInScope": "Itilizatè nan pòte a",
   "adminOneTruthStatUsersInScopeHint": "Kont kliyan, edan, ak founisè ki koresponn ak pòte mache yo chwazi a.",
   "adminOneTruthStatVerified": "Itilizatè verifye",
-  "adminOneTruthStatVerifiedHint": "Kont ki gen idantite verifye nan pòte operasyonèl yo chwazi a.",
+  "adminOneTruthStatVerifiedHint": "Kont yo verifye pa kontwòl idantite, Didit, oswa yon verifikasyon background ki pase, nan pòte yo chwazi a.",
   "adminOneTruthStatsFailed": "Nou pa t kapab chaje estatistik yo.",
   "adminOneTruthStatusActive": "Aktif",
   "adminOneTruthStatusBanned": "Bloke",
