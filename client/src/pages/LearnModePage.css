@@ -2640,6 +2640,12 @@ html.dark .lrn-coming-soon-card {
   font-weight: 600;
 }
 
+.lrn-opp-check {
+  display: block;
+  font-size: .9rem;
+  font-weight: 400;
+}
+
 .lrn-learn-current {
   margin: 0 0 1rem;
   font-size: .85rem;

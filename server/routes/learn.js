@@ -180,12 +180,109 @@ const {
   decideAppeal,
 } = require('../controllers/learnerAssessmentController');
 
+// Group 16 Slice 8e (821-825): Record experience — verified skill
+// record, work sample library, private draft portfolio, selective
+// sharing, expiring portfolio link.
+const {
+  getVerifiedSkills,
+  listWorkSamples,
+  createWorkSample,
+  deleteWorkSample,
+  getPortfolio,
+  createPortfolio,
+  updatePortfolio,
+  listPortfolioItems,
+  addPortfolioItem,
+  deletePortfolioItem,
+  listShares,
+  createShare,
+  revokeShare,
+  listSharedPortfolios,
+  getSharedPortfolio,
+  listLinks,
+  createLink,
+  revokeLink,
+  getPublicPortfolio,
+} = require('../controllers/learnerPortfolioController');
+
+// Group 16 Slice 8f (826-830): Find opportunities — readiness match,
+// location filters, prerequisite gap display, opportunity shortlist,
+// apply-later reminders.
+const {
+  listOpportunities,
+  getOpportunity,
+  getOpportunityFilters,
+  putOpportunityFilters,
+  listShortlist,
+  addShortlist,
+  removeShortlist,
+  listReminders,
+  createReminder,
+  doneReminder,
+  dismissReminder,
+} = require('../controllers/learnerOpportunityController');
+
+// Group 16 Slice 8h (836-840): Transition to work — application
+// handoff, verified progress transfer, missing evidence checklist,
+// application result link, first assignment support.
+const {
+  createHandoff,
+  listHandoffs,
+  getHandoff,
+  retransferHandoff,
+  getEvidenceChecklist,
+  createResultLink,
+  listResultLinks,
+  revokeResultLink,
+  getPublicApplicationResult,
+  createFirstAssignment,
+  getFirstAssignment,
+  addFirstAssignmentItem,
+  doneFirstAssignmentItem,
+  undoneFirstAssignmentItem,
+  deleteFirstAssignmentItem,
+  requestMentorCheckin,
+  completeMentorCheckin,
+  completeFirstAssignment,
+} = require('../controllers/learnerTransitionController');
+
+// Group 16 Slice 8g (831-835): Plan growth — growth goals, Pulse
+// Score explanation, learning milestone dashboard, equipment goal
+// tracker, business readiness plan.
+const {
+  listGrowthGoals,
+  createGrowthGoal,
+  archiveGrowthGoal,
+  getPulseExplanation,
+  listMilestones,
+  listEquipmentGoals,
+  createEquipmentGoal,
+  updateEquipmentGoal,
+  archiveEquipmentGoal,
+  getBusinessPlan,
+  createBusinessPlan,
+  updateBusinessPlan,
+  archiveBusinessPlan,
+  createBusinessPlanStep,
+  updateBusinessPlanStep,
+  deleteBusinessPlanStep,
+} = require('../controllers/learnerGrowthController');
+
 // ── Public routes (no auth) ────────────────────────────────────
 // optionalAuth lets signed-in users see their own votes on each video.
 router.get('/guides',                optionalAuth, getGuides);
 router.get('/stats',                 getGuideStats);
 router.post('/views',                optionalAuth, recordView); // auth optional — req.user may be null
 router.post('/track',                marketplaceTrackLimiter, trackMarketplaceClick);
+// Expiring portfolio link (Group 16 Slice 8e, 825): a token is the
+// only credential; expired, revoked, unknown, or draft-portfolio
+// links read as the same 404 as a missing link.
+router.get('/portfolio/:token',      getPublicPortfolio);
+// Application result link (Group 16 Slice 8h, 839): a token is the
+// only credential; expired, revoked, or unknown tokens read as the
+// same 404 as a missing link. The read shows the live stage, never
+// the learner's identity.
+router.get('/application-result/:token', getPublicApplicationResult);
 // Product link overrides — fetched by the iOS app on every refresh.
 // Returns active rows only; fails open (empty array) if table absent.
 router.get('/product-links',         getProductLinks);
@@ -283,6 +380,103 @@ router.post('/learner/assessments/:id/decisions',     authenticate, recordDecisi
 router.post('/learner/assessments/:id/decline',       authenticate, declineAssessment);
 router.post('/learner/assessments/:id/withdraw',      authenticate, withdrawAssessment);
 router.post('/learner/assessments/:id/appeals',       authenticate, createAppeal);
+
+// ── Record experience (Group 16 Slice 8e, 821-825) ────────────────────
+// Verified skill record, work sample library, private draft
+// portfolio, selective sharing, and expiring portfolio link. All
+// owner-scoped; a draft portfolio is never visible to anyone but the
+// owner. Static segments (shared, records) precede :portfolioId /
+// :id so they are never read as an id. No money moves here.
+router.get('/learner/records/verified-skills',        authenticate, getVerifiedSkills);
+router.get('/learner/work-samples',                   authenticate, listWorkSamples);
+router.post('/learner/work-samples',                  authenticate, createWorkSample);
+router.delete('/learner/work-samples/:id',            authenticate, deleteWorkSample);
+router.get('/learner/portfolio',                      authenticate, getPortfolio);
+router.post('/learner/portfolio',                     authenticate, createPortfolio);
+router.patch('/learner/portfolio',                    authenticate, updatePortfolio);
+router.get('/learner/portfolio/items',               authenticate, listPortfolioItems);
+router.post('/learner/portfolio/items',              authenticate, addPortfolioItem);
+router.delete('/learner/portfolio/items/:id',        authenticate, deletePortfolioItem);
+router.get('/learner/portfolio/shares',              authenticate, listShares);
+router.post('/learner/portfolio/shares',             authenticate, createShare);
+router.post('/learner/portfolio/shares/:id/revoke',  authenticate, revokeShare);
+router.get('/learner/portfolios/shared',             authenticate, listSharedPortfolios);
+router.get('/learner/portfolios/shared/:portfolioId', authenticate, getSharedPortfolio);
+router.get('/learner/portfolio/links',               authenticate, listLinks);
+router.post('/learner/portfolio/links',              authenticate, createLink);
+router.post('/learner/portfolio/links/:id/revoke',   authenticate, revokeLink);
+
+// ── Find opportunities (Group 16 Slice 8f, 826-830) ───────────────────
+// Readiness match, location filters, prerequisite gap display,
+// opportunity shortlist, and apply-later reminders. All
+// owner-scoped; the match and gaps derive live from stored learner
+// facts. Static segments (filters, shortlist, reminders) precede
+// :id so they are never read as an id. No money moves here, and
+// reminders are in-app records only — nothing is sent anywhere.
+router.get('/learner/opportunities',                 authenticate, listOpportunities);
+router.get('/learner/opportunity-filters',           authenticate, getOpportunityFilters);
+router.put('/learner/opportunity-filters',           authenticate, putOpportunityFilters);
+router.get('/learner/opportunity-shortlist',         authenticate, listShortlist);
+router.post('/learner/opportunity-shortlist',        authenticate, addShortlist);
+router.delete('/learner/opportunity-shortlist/:openingId', authenticate, removeShortlist);
+router.get('/learner/opportunity-reminders',         authenticate, listReminders);
+router.post('/learner/opportunity-reminders',        authenticate, createReminder);
+router.post('/learner/opportunity-reminders/:id/done',    authenticate, doneReminder);
+router.post('/learner/opportunity-reminders/:id/dismiss', authenticate, dismissReminder);
+router.get('/learner/opportunities/:id',             authenticate, getOpportunity);
+
+// ── Plan growth (Group 16 Slice 8g, 831-835) ────────────────────────
+// Growth goals, Pulse Score explanation, learning milestone
+// dashboard, equipment goal tracker, and business readiness plan.
+// All owner-scoped; progress, milestones, and readiness checks
+// derive live from stored learner facts. Static segments (goals,
+// pulse-score, milestones, equipment-goals, business-plan) precede
+// :id so they are never read as an id. No money moves here:
+// equipment amounts are learner-entered numbers only, and nothing
+// is sent anywhere.
+router.get('/learner/growth/goals',              authenticate, listGrowthGoals);
+router.post('/learner/growth/goals',             authenticate, createGrowthGoal);
+router.post('/learner/growth/goals/:id/archive', authenticate, archiveGrowthGoal);
+router.get('/learner/growth/pulse-score',        authenticate, getPulseExplanation);
+router.get('/learner/growth/milestones',         authenticate, listMilestones);
+router.get('/learner/growth/equipment-goals',    authenticate, listEquipmentGoals);
+router.post('/learner/growth/equipment-goals',   authenticate, createEquipmentGoal);
+router.patch('/learner/growth/equipment-goals/:id',         authenticate, updateEquipmentGoal);
+router.post('/learner/growth/equipment-goals/:id/archive',  authenticate, archiveEquipmentGoal);
+router.get('/learner/growth/business-plan',      authenticate, getBusinessPlan);
+router.post('/learner/growth/business-plan',     authenticate, createBusinessPlan);
+router.patch('/learner/growth/business-plan',    authenticate, updateBusinessPlan);
+router.post('/learner/growth/business-plan/archive', authenticate, archiveBusinessPlan);
+router.post('/learner/growth/business-plan/steps',          authenticate, createBusinessPlanStep);
+router.patch('/learner/growth/business-plan/steps/:stepId', authenticate, updateBusinessPlanStep);
+router.delete('/learner/growth/business-plan/steps/:stepId', authenticate, deleteBusinessPlanStep);
+
+// ── Transition to work (Group 16 Slice 8h, 836-840) ─────────────────
+// Application handoff, verified progress transfer, missing evidence
+// checklist, application result link, and first assignment support.
+// All owner-scoped; an id that belongs to someone else (or does not
+// exist) is the same 404 as a missing one. Static segments
+// (applications, first-assignments) precede :id so they are never
+// read as an id. No money moves here: applying, transferring
+// progress, and first-assignment support are free, and nothing is
+// sent anywhere.
+router.post('/learner/applications',                          authenticate, createHandoff);
+router.get('/learner/applications',                           authenticate, listHandoffs);
+router.get('/learner/applications/:id',                       authenticate, getHandoff);
+router.post('/learner/applications/:id/retransfer',           authenticate, retransferHandoff);
+router.get('/learner/opportunities/:id/evidence-checklist',   authenticate, getEvidenceChecklist);
+router.post('/learner/applications/:id/result-link',          authenticate, createResultLink);
+router.get('/learner/applications/:id/result-links',          authenticate, listResultLinks);
+router.post('/learner/applications/:id/result-links/:linkId/revoke', authenticate, revokeResultLink);
+router.post('/learner/applications/:id/first-assignment',     authenticate, createFirstAssignment);
+router.get('/learner/applications/:id/first-assignment',      authenticate, getFirstAssignment);
+router.post('/learner/first-assignments/:id/items',                     authenticate, addFirstAssignmentItem);
+router.post('/learner/first-assignments/:id/items/:itemId/done',       authenticate, doneFirstAssignmentItem);
+router.post('/learner/first-assignments/:id/items/:itemId/undone',     authenticate, undoneFirstAssignmentItem);
+router.delete('/learner/first-assignments/:id/items/:itemId',          authenticate, deleteFirstAssignmentItem);
+router.post('/learner/first-assignments/:id/mentor-checkin',           authenticate, requestMentorCheckin);
+router.post('/learner/first-assignments/:id/mentor-checkin/complete',  authenticate, completeMentorCheckin);
+router.post('/learner/first-assignments/:id/complete',                 authenticate, completeFirstAssignment);
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);

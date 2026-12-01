@@ -4653,6 +4653,802 @@ export default function LearnModePage() {
     }
   }, [appealReason, loadAssessments, t]);
 
+  // ── 8e: Record experience (821-825) ───────────────────────────────
+  const [record, setRecord] = useState(null);
+  const [recordLoading, setRecordLoading] = useState(false);
+  const [recordError, setRecordError] = useState('');
+  const [sampleSubmission, setSampleSubmission] = useState('');
+  const [sampleTitle, setSampleTitle] = useState('');
+  const [sampleCaption, setSampleCaption] = useState('');
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [sampleRemoveBusy, setSampleRemoveBusy] = useState(null);
+  const [portfolioTitle, setPortfolioTitle] = useState('');
+  const [portfolioSummary, setPortfolioSummary] = useState('');
+  const [portfolioBusy, setPortfolioBusy] = useState(false);
+  const [itemSample, setItemSample] = useState('');
+  const [itemSkill, setItemSkill] = useState('');
+  const [itemBusy, setItemBusy] = useState(false);
+  const [itemRemoveBusy, setItemRemoveBusy] = useState(null);
+  const [shareViewer, setShareViewer] = useState('');
+  const [shareSamples, setShareSamples] = useState([]);
+  const [shareSkills, setShareSkills] = useState([]);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareRevokeBusy, setShareRevokeBusy] = useState(null);
+  const [linkSamples, setLinkSamples] = useState([]);
+  const [linkSkills, setLinkSkills] = useState([]);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkRevokeBusy, setLinkRevokeBusy] = useState(null);
+  const [copiedLink, setCopiedLink] = useState('');
+
+  // ── 8f: Find opportunities (826-830) ───────────────────────────────
+  const [opps, setOpps] = useState(null);
+  const [oppsLoading, setOppsLoading] = useState(false);
+  const [oppsError, setOppsError] = useState('');
+  const [oppFilters, setOppFilters] = useState({ countryCode: '', region: '', city: '', workplaceTypes: [] });
+  const [oppFiltersBusy, setOppFiltersBusy] = useState(false);
+  const [oppDetail, setOppDetail] = useState(null);
+  const [oppDetailBusy, setOppDetailBusy] = useState(null);
+  const [shortlist, setShortlist] = useState([]);
+  const [shortlistBusy, setShortlistBusy] = useState(null);
+  const [reminders, setReminders] = useState([]);
+  const [remindOpening, setRemindOpening] = useState(null);
+  const [remindDate, setRemindDate] = useState('');
+  const [remindNote, setRemindNote] = useState('');
+  const [remindBusy, setRemindBusy] = useState(false);
+  const [reminderBusy, setReminderBusy] = useState(null);
+
+  const loadOpportunities = useCallback(async () => {
+    if (!user) return;
+    setOppsLoading(true);
+    try {
+      const [listRes, filtersRes, shortlistRes, remindersRes] = await Promise.all([
+        api.get('/learn/learner/opportunities'),
+        api.get('/learn/learner/opportunity-filters'),
+        api.get('/learn/learner/opportunity-shortlist'),
+        api.get('/learn/learner/opportunity-reminders'),
+      ]);
+      setOpps(listRes.data);
+      setOppFilters({
+        countryCode: filtersRes.data?.filters?.countryCode || '',
+        region: filtersRes.data?.filters?.region || '',
+        city: filtersRes.data?.filters?.city || '',
+        workplaceTypes: filtersRes.data?.filters?.workplaceTypes || [],
+      });
+      setShortlist(shortlistRes.data?.shortlist || []);
+      setReminders(remindersRes.data?.reminders || []);
+      setOppsError('');
+    } catch {
+      setOppsError(t('learn.findOpportunities.loadError'));
+    } finally {
+      setOppsLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadOpportunities(); }, [loadOpportunities]);
+
+  const handleOppFiltersSave = useCallback(async () => {
+    setOppFiltersBusy(true);
+    setOppsError('');
+    try {
+      await api.put('/learn/learner/opportunity-filters', {
+        countryCode: oppFilters.countryCode.trim() || null,
+        region: oppFilters.region.trim() || null,
+        city: oppFilters.city.trim() || null,
+        workplaceTypes: oppFilters.workplaceTypes,
+      });
+      loadOpportunities();
+    } catch (err) {
+      setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
+    } finally {
+      setOppFiltersBusy(false);
+    }
+  }, [oppFilters, loadOpportunities, t]);
+
+  const handleOppDetail = useCallback(async (openingId) => {
+    if (oppDetail?.opening?.id === String(openingId)) {
+      setOppDetail(null);
+      return;
+    }
+    setOppDetailBusy(openingId);
+    try {
+      const res = await api.get(`/learn/learner/opportunities/${openingId}`);
+      setOppDetail(res.data);
+    } catch {
+      setOppsError(t('learn.findOpportunities.loadError'));
+    } finally {
+      setOppDetailBusy(null);
+    }
+  }, [oppDetail, t]);
+
+  const handleShortlistToggle = useCallback(async (openingId) => {
+    const saved = shortlist.some((s) => Number(s.opening.id) === Number(openingId));
+    setShortlistBusy(openingId);
+    try {
+      if (saved) await api.delete(`/learn/learner/opportunity-shortlist/${openingId}`);
+      else await api.post('/learn/learner/opportunity-shortlist', { opening_id: Number(openingId) });
+      loadOpportunities();
+    } catch {
+      setOppsError(t('learn.findOpportunities.saveError'));
+    } finally {
+      setShortlistBusy(null);
+    }
+  }, [shortlist, loadOpportunities, t]);
+
+  const handleReminderCreate = useCallback(async () => {
+    if (!remindOpening || !remindDate) return;
+    setRemindBusy(true);
+    setOppsError('');
+    try {
+      await api.post('/learn/learner/opportunity-reminders', {
+        opening_id: Number(remindOpening),
+        remind_at: new Date(`${remindDate}T09:00:00`).toISOString(),
+        note: remindNote.trim() || undefined,
+      });
+      setRemindOpening(null);
+      setRemindDate('');
+      setRemindNote('');
+      loadOpportunities();
+    } catch (err) {
+      setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
+    } finally {
+      setRemindBusy(false);
+    }
+  }, [remindOpening, remindDate, remindNote, loadOpportunities, t]);
+
+  const handleReminderClose = useCallback(async (reminderId, action) => {
+    setReminderBusy(reminderId);
+    try {
+      await api.post(`/learn/learner/opportunity-reminders/${reminderId}/${action}`);
+      loadOpportunities();
+    } catch {
+      setOppsError(t('learn.findOpportunities.saveError'));
+    } finally {
+      setReminderBusy(null);
+    }
+  }, [loadOpportunities, t]);
+
+  // ── 8g: Plan growth (831-835) ───────────────────────────────────
+  const [growth, setGrowth] = useState({ goals: [], pulse: null, milestones: null, equipment: [], plan: null });
+  const [growthLoading, setGrowthLoading] = useState(false);
+  const [growthError, setGrowthError] = useState('');
+  const [growthGoalKind, setGrowthGoalKind] = useState('complete_guides');
+  const [goalCategory, setGoalCategory] = useState('');
+  const [goalSkill, setGoalSkill] = useState('');
+  const [goalProgram, setGoalProgram] = useState('');
+  const [goalTarget, setGoalTarget] = useState('3');
+  const [goalDate, setGoalDate] = useState('');
+  const [growthGoalBusy, setGrowthGoalBusy] = useState(false);
+  const [goalBusyId, setGoalBusyId] = useState(null);
+  const [equipTitle, setEquipTitle] = useState('');
+  const [equipCost, setEquipCost] = useState('');
+  const [equipSaved, setEquipSaved] = useState('');
+  const [equipDate, setEquipDate] = useState('');
+  const [equipNote, setEquipNote] = useState('');
+  const [equipBusy, setEquipBusy] = useState(false);
+  const [equipEdit, setEquipEdit] = useState(null);
+  const [equipEditSaved, setEquipEditSaved] = useState('');
+  const [equipBusyId, setEquipBusyId] = useState(null);
+  const [planName, setPlanName] = useState('');
+  const [planDate, setPlanDate] = useState('');
+  const [planBusy, setPlanBusy] = useState(false);
+  const [stepLabel, setStepLabel] = useState('');
+  const [stepBusy, setStepBusy] = useState(false);
+  const [stepBusyId, setStepBusyId] = useState(null);
+
+  const loadGrowth = useCallback(async () => {
+    if (!user) return;
+    setGrowthLoading(true);
+    try {
+      const [goalsRes, pulseRes, milestonesRes, equipRes, planRes] = await Promise.all([
+        api.get('/learn/learner/growth/goals'),
+        api.get('/learn/learner/growth/pulse-score'),
+        api.get('/learn/learner/growth/milestones'),
+        api.get('/learn/learner/growth/equipment-goals'),
+        api.get('/learn/learner/growth/business-plan'),
+      ]);
+      setGrowth({
+        goals: goalsRes.data?.goals || [],
+        pulse: pulseRes.data || null,
+        milestones: milestonesRes.data || null,
+        equipment: equipRes.data?.equipmentGoals || [],
+        plan: planRes.data || null,
+      });
+      setGrowthError('');
+    } catch {
+      setGrowthError(t('learn.planGrowth.loadError'));
+    } finally {
+      setGrowthLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadGrowth(); }, [loadGrowth]);
+
+  const handleGoalCreate = useCallback(async () => {
+    setGrowthGoalBusy(true);
+    setGrowthError('');
+    try {
+      const body = { kind: growthGoalKind };
+      if (growthGoalKind === 'complete_guides') {
+        body.category = goalCategory.trim();
+        body.target_count = parseInt(goalTarget, 10);
+      } else if (growthGoalKind === 'earn_verified_skill') {
+        body.skill_name = goalSkill.trim();
+      } else {
+        body.program_id = goalProgram;
+      }
+      if (goalDate) body.target_date = goalDate;
+      await api.post('/learn/learner/growth/goals', body);
+      setGoalCategory('');
+      setGoalSkill('');
+      setGoalTarget('3');
+      setGoalDate('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setGrowthGoalBusy(false);
+    }
+  }, [growthGoalKind, goalCategory, goalSkill, goalProgram, goalTarget, goalDate, loadGrowth, t]);
+
+  const handleGoalArchive = useCallback(async (goalId) => {
+    setGoalBusyId(goalId);
+    try {
+      await api.post(`/learn/learner/growth/goals/${goalId}/archive`);
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setGoalBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
+  const handleEquipCreate = useCallback(async () => {
+    setEquipBusy(true);
+    setGrowthError('');
+    try {
+      await api.post('/learn/learner/growth/equipment-goals', {
+        title: equipTitle.trim(),
+        note: equipNote.trim() || undefined,
+        estimated_cost: parseFloat(equipCost),
+        saved_amount: equipSaved === '' ? 0 : parseFloat(equipSaved),
+        target_date: equipDate || undefined,
+      });
+      setEquipTitle('');
+      setEquipCost('');
+      setEquipSaved('');
+      setEquipDate('');
+      setEquipNote('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setEquipBusy(false);
+    }
+  }, [equipTitle, equipNote, equipCost, equipSaved, equipDate, loadGrowth, t]);
+
+  const handleEquipSave = useCallback(async (goalId) => {
+    setEquipBusyId(goalId);
+    try {
+      await api.patch(`/learn/learner/growth/equipment-goals/${goalId}`, {
+        saved_amount: parseFloat(equipEditSaved),
+      });
+      setEquipEdit(null);
+      setEquipEditSaved('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setEquipBusyId(null);
+    }
+  }, [equipEditSaved, loadGrowth, t]);
+
+  const handleEquipArchive = useCallback(async (goalId) => {
+    setEquipBusyId(goalId);
+    try {
+      await api.post(`/learn/learner/growth/equipment-goals/${goalId}/archive`);
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setEquipBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
+  const handlePlanCreate = useCallback(async () => {
+    setPlanBusy(true);
+    setGrowthError('');
+    try {
+      await api.post('/learn/learner/growth/business-plan', {
+        business_name: planName.trim() || undefined,
+        target_date: planDate || undefined,
+      });
+      setPlanName('');
+      setPlanDate('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setPlanBusy(false);
+    }
+  }, [planName, planDate, loadGrowth, t]);
+
+  const handlePlanArchive = useCallback(async () => {
+    setPlanBusy(true);
+    try {
+      await api.post('/learn/learner/growth/business-plan/archive');
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setPlanBusy(false);
+    }
+  }, [loadGrowth, t]);
+
+  const handleStepCreate = useCallback(async () => {
+    if (!stepLabel.trim()) return;
+    setStepBusy(true);
+    setGrowthError('');
+    try {
+      await api.post('/learn/learner/growth/business-plan/steps', { label: stepLabel.trim() });
+      setStepLabel('');
+      loadGrowth();
+    } catch (err) {
+      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+    } finally {
+      setStepBusy(false);
+    }
+  }, [stepLabel, loadGrowth, t]);
+
+  const handleStepToggle = useCallback(async (stepId, done) => {
+    setStepBusyId(stepId);
+    try {
+      await api.patch(`/learn/learner/growth/business-plan/steps/${stepId}`, { done: !done });
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setStepBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
+  const handleStepDelete = useCallback(async (stepId) => {
+    setStepBusyId(stepId);
+    try {
+      await api.delete(`/learn/learner/growth/business-plan/steps/${stepId}`);
+      loadGrowth();
+    } catch {
+      setGrowthError(t('learn.planGrowth.saveError'));
+    } finally {
+      setStepBusyId(null);
+    }
+  }, [loadGrowth, t]);
+
+  // ── 8h: Transition to work (836-840) ───────────────────────────────
+  const [handoffs, setHandoffs] = useState([]);
+  const [assignments, setAssignments] = useState({});
+  const [transitionLoading, setTransitionLoading] = useState(false);
+  const [transitionError, setTransitionError] = useState('');
+  const [handoffOpening, setHandoffOpening] = useState('');
+  const [handoffAuthorized, setHandoffAuthorized] = useState(true);
+  const [handoffSponsorship, setHandoffSponsorship] = useState(false);
+  const [handoffCover, setHandoffCover] = useState('');
+  const [handoffAttachPortfolio, setHandoffAttachPortfolio] = useState(false);
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [transitionEvidenceOpening, setTransitionEvidenceOpening] = useState('');
+  const [transitionEvidence, setTransitionEvidence] = useState(null);
+  const [transitionEvidenceBusy, setTransitionEvidenceBusy] = useState(false);
+  const [retransferBusy, setRetransferBusy] = useState(null);
+  const [resultLinkBusy, setResultLinkBusy] = useState(null);
+  const [copiedResultLink, setCopiedResultLink] = useState('');
+  const [assignmentBusy, setAssignmentBusy] = useState(null);
+  const [assignmentItemLabel, setAssignmentItemLabel] = useState('');
+  const [assignmentItemBusy, setAssignmentItemBusy] = useState(false);
+  const [assignmentItemBusyId, setAssignmentItemBusyId] = useState(null);
+  const [checkinMentor, setCheckinMentor] = useState('');
+  const [checkinNote, setCheckinNote] = useState('');
+  const [checkinBusy, setCheckinBusy] = useState(false);
+
+  const loadTransition = useCallback(async () => {
+    if (!user) return;
+    setTransitionLoading(true);
+    try {
+      const res = await api.get('/learn/learner/applications');
+      setHandoffs(res.data?.handoffs || []);
+      setTransitionError('');
+    } catch {
+      setTransitionError(t('learn.transitionToWork.loadError'));
+    } finally {
+      setTransitionLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadTransition(); }, [loadTransition]);
+
+  const handleHandoffCreate = useCallback(async () => {
+    if (!handoffOpening) return;
+    setHandoffBusy(true);
+    setTransitionError('');
+    try {
+      const body = {
+        opening_id: Number(handoffOpening),
+        authorized_to_work: handoffAuthorized,
+        needs_sponsorship: handoffSponsorship,
+      };
+      if (handoffCover.trim()) body.cover_letter = handoffCover.trim();
+      if (handoffAttachPortfolio && record?.portfolio?.id) body.portfolio_id = record.portfolio.id;
+      await api.post('/learn/learner/applications', body);
+      setHandoffOpening('');
+      setHandoffCover('');
+      setHandoffAttachPortfolio(false);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setHandoffBusy(false);
+    }
+  }, [handoffOpening, handoffAuthorized, handoffSponsorship, handoffCover, handoffAttachPortfolio, record, loadTransition, t]);
+
+  const handleTransitionEvidenceLoad = useCallback(async (openingId) => {
+    if (!openingId) {
+      setTransitionEvidenceOpening('');
+      setTransitionEvidence(null);
+      return;
+    }
+    setTransitionEvidenceOpening(openingId);
+    setTransitionEvidenceBusy(true);
+    try {
+      const res = await api.get(`/learn/learner/opportunities/${openingId}/evidence-checklist`);
+      setTransitionEvidence(res.data?.checklist || null);
+    } catch {
+      setTransitionError(t('learn.transitionToWork.loadError'));
+    } finally {
+      setTransitionEvidenceBusy(false);
+    }
+  }, [t]);
+
+  const handleRetransfer = useCallback(async (handoffId) => {
+    setRetransferBusy(handoffId);
+    try {
+      await api.post(`/learn/learner/applications/${handoffId}/retransfer`);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setRetransferBusy(null);
+    }
+  }, [loadTransition, t]);
+
+  const handleResultLinkCreate = useCallback(async (applicationId) => {
+    setResultLinkBusy(applicationId);
+    try {
+      const res = await api.post(`/learn/learner/applications/${applicationId}/result-link`);
+      const token = res.data?.link?.token;
+      if (token) {
+        const url = `${window.location.origin}/learn/application-result/${token}`;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        setCopiedResultLink(url);
+      }
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setResultLinkBusy(null);
+    }
+  }, [loadTransition, t]);
+
+  const loadAssignment = useCallback(async (applicationId) => {
+    try {
+      const res = await api.get(`/learn/learner/applications/${applicationId}/first-assignment`);
+      const assignment = res.data?.assignment || null;
+      setAssignments((prev) => ({ ...prev, [applicationId]: assignment }));
+      return assignment;
+    } catch {
+      setAssignments((prev) => ({ ...prev, [applicationId]: null }));
+      return null;
+    }
+  }, []);
+
+  const handleAssignmentOpen = useCallback(async (applicationId) => {
+    setAssignmentBusy(applicationId);
+    try {
+      await api.post(`/learn/learner/applications/${applicationId}/first-assignment`);
+      await loadAssignment(applicationId);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentBusy(null);
+    }
+  }, [loadAssignment, loadTransition, t]);
+
+  const handleAssignmentItemToggle = useCallback(async (assignmentId, itemId, done, applicationId) => {
+    setAssignmentItemBusyId(itemId);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/items/${itemId}/${done ? 'done' : 'undone'}`);
+      await loadAssignment(applicationId);
+    } catch {
+      setTransitionError(t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentItemBusyId(null);
+    }
+  }, [loadAssignment, t]);
+
+  const handleAssignmentItemAdd = useCallback(async (assignmentId, applicationId) => {
+    if (!assignmentItemLabel.trim()) return;
+    setAssignmentItemBusy(true);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/items`, { label: assignmentItemLabel.trim() });
+      setAssignmentItemLabel('');
+      await loadAssignment(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentItemBusy(false);
+    }
+  }, [assignmentItemLabel, loadAssignment, t]);
+
+  const handleAssignmentItemDelete = useCallback(async (assignmentId, itemId, applicationId) => {
+    setAssignmentItemBusyId(itemId);
+    try {
+      await api.delete(`/learn/learner/first-assignments/${assignmentId}/items/${itemId}`);
+      await loadAssignment(applicationId);
+    } catch {
+      setTransitionError(t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentItemBusyId(null);
+    }
+  }, [loadAssignment, t]);
+
+  const handleCheckinRequest = useCallback(async (assignmentId, applicationId) => {
+    if (!checkinMentor) return;
+    setCheckinBusy(true);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/mentor-checkin`, {
+        mentor_id: checkinMentor,
+        note: checkinNote.trim() || undefined,
+      });
+      setCheckinMentor('');
+      setCheckinNote('');
+      await loadAssignment(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setCheckinBusy(false);
+    }
+  }, [checkinMentor, checkinNote, loadAssignment, t]);
+
+  const handleCheckinComplete = useCallback(async (assignmentId, applicationId) => {
+    setCheckinBusy(true);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/mentor-checkin/complete`);
+      await loadAssignment(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setCheckinBusy(false);
+    }
+  }, [loadAssignment, t]);
+
+  const handleAssignmentComplete = useCallback(async (assignmentId, applicationId) => {
+    setAssignmentBusy(assignmentId);
+    try {
+      await api.post(`/learn/learner/first-assignments/${assignmentId}/complete`);
+      await loadAssignment(applicationId);
+      loadTransition();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setAssignmentBusy(null);
+    }
+  }, [loadAssignment, loadTransition, t]);
+
+  const loadRecordExperience = useCallback(async () => {
+    if (!user) return;
+    setRecordLoading(true);
+    try {
+      const [skillsRes, samplesRes, portfolioRes, sharesRes, linksRes, sharedRes] = await Promise.all([
+        api.get('/learn/learner/records/verified-skills'),
+        api.get('/learn/learner/work-samples'),
+        api.get('/learn/learner/portfolio'),
+        api.get('/learn/learner/portfolio/shares'),
+        api.get('/learn/learner/portfolio/links'),
+        api.get('/learn/learner/portfolios/shared'),
+      ]);
+      setRecord({
+        verified: skillsRes.data?.skills || [],
+        samples: samplesRes.data?.samples || [],
+        portfolio: portfolioRes.data?.portfolio || null,
+        shares: sharesRes.data?.shares || [],
+        links: linksRes.data?.links || [],
+        sharedWithMe: sharedRes.data?.portfolios || [],
+      });
+      setRecordError('');
+    } catch {
+      setRecordError(t('learn.recordExperience.loadError'));
+    } finally {
+      setRecordLoading(false);
+    }
+  }, [user, t]);
+
+  useEffect(() => { loadRecordExperience(); }, [loadRecordExperience]);
+
+  const toggleSelection = (list, setList, value) => {
+    setList((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
+  };
+
+  const handleSampleAdd = useCallback(async () => {
+    if (!sampleSubmission || !sampleTitle.trim()) return;
+    setSampleBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/work-samples', {
+        submission_id: sampleSubmission,
+        title: sampleTitle.trim(),
+        caption: sampleCaption.trim() || undefined,
+      });
+      setSampleSubmission('');
+      setSampleTitle('');
+      setSampleCaption('');
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setSampleBusy(false);
+    }
+  }, [sampleSubmission, sampleTitle, sampleCaption, loadRecordExperience, t]);
+
+  const handleSampleRemove = useCallback(async (sampleId) => {
+    setSampleRemoveBusy(sampleId);
+    try {
+      await api.delete(`/learn/learner/work-samples/${sampleId}`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setSampleRemoveBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handlePortfolioCreate = useCallback(async () => {
+    if (!portfolioTitle.trim()) return;
+    setPortfolioBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/portfolio', {
+        title: portfolioTitle.trim(),
+        summary: portfolioSummary.trim() || undefined,
+      });
+      setPortfolioTitle('');
+      setPortfolioSummary('');
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setPortfolioBusy(false);
+    }
+  }, [portfolioTitle, portfolioSummary, loadRecordExperience, t]);
+
+  const handlePortfolioStatus = useCallback(async (status) => {
+    setPortfolioBusy(true);
+    try {
+      await api.patch('/learn/learner/portfolio', { status });
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setPortfolioBusy(false);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleItemAdd = useCallback(async (kind) => {
+    setItemBusy(true);
+    setRecordError('');
+    try {
+      if (kind === 'work_sample') {
+        if (!itemSample) return;
+        await api.post('/learn/learner/portfolio/items', { kind, work_sample_id: itemSample });
+        setItemSample('');
+      } else {
+        if (!itemSkill) return;
+        await api.post('/learn/learner/portfolio/items', { kind, skill_name: itemSkill });
+        setItemSkill('');
+      }
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setItemBusy(false);
+    }
+  }, [itemSample, itemSkill, loadRecordExperience, t]);
+
+  const handleItemRemove = useCallback(async (itemId) => {
+    setItemRemoveBusy(itemId);
+    try {
+      await api.delete(`/learn/learner/portfolio/items/${itemId}`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setItemRemoveBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleShareCreate = useCallback(async () => {
+    if (!shareViewer) return;
+    setShareBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/portfolio/shares', {
+        viewer_id: shareViewer,
+        items: { workSampleIds: shareSamples, skillNames: shareSkills },
+      });
+      setShareViewer('');
+      setShareSamples([]);
+      setShareSkills([]);
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setShareBusy(false);
+    }
+  }, [shareViewer, shareSamples, shareSkills, loadRecordExperience, t]);
+
+  const handleShareRevoke = useCallback(async (shareId) => {
+    setShareRevokeBusy(shareId);
+    try {
+      await api.post(`/learn/learner/portfolio/shares/${shareId}/revoke`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setShareRevokeBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleLinkCreate = useCallback(async () => {
+    setLinkBusy(true);
+    setRecordError('');
+    try {
+      await api.post('/learn/learner/portfolio/links', {
+        items: { workSampleIds: linkSamples, skillNames: linkSkills },
+      });
+      setLinkSamples([]);
+      setLinkSkills([]);
+      loadRecordExperience();
+    } catch (err) {
+      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+    } finally {
+      setLinkBusy(false);
+    }
+  }, [linkSamples, linkSkills, loadRecordExperience, t]);
+
+  const handleLinkRevoke = useCallback(async (linkId) => {
+    setLinkRevokeBusy(linkId);
+    try {
+      await api.post(`/learn/learner/portfolio/links/${linkId}/revoke`);
+      loadRecordExperience();
+    } catch {
+      setRecordError(t('learn.recordExperience.saveError'));
+    } finally {
+      setLinkRevokeBusy(null);
+    }
+  }, [loadRecordExperience, t]);
+
+  const handleLinkCopy = useCallback(async (token) => {
+    const url = `${window.location.origin}/learn/portfolio/${token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const input = document.createElement('input');
+      input.value = url;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+    setCopiedLink(token);
+  }, []);
+
   const enrollInProgram = useCallback(async (slug) => {
     if (enrollBusy || !user) return;
     setEnrollBusy(slug);
@@ -6593,6 +7389,392 @@ export default function LearnModePage() {
         </section>
         )}
 
+        {/* ── 8e: Record experience (821-825) ───────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.recordExperience.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.recordExperience.title')}</p>
+          <p className="lrn-program-intro">{t('learn.recordExperience.subtitle')}</p>
+          {recordLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {recordError && <p className="lrn-program-error">{recordError}</p>}
+
+          {/* 821: Verified skill record */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.verifiedTitle')}</p>
+            {(record?.verified?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.verifiedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.verified || []).map((skill) => (
+                <li key={skill.skillName} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{skill.skillName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t(`learn.assessSkills.outcome.${skill.outcome}`)}
+                    {skill.verified ? ` · ${t('learn.recordExperience.verifiedBadge')}` : ''}
+                    {` · ${skill.assessorDisplayName}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 822: Work sample library */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.samplesTitle')}</p>
+            {(record?.samples?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.samplesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.samples || []).map((sample) => (
+                <li key={sample.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{sample.title}</div>
+                  {sample.caption && <p className="lrn-program-intro">{sample.caption}</p>}
+                  {sample.submission && (
+                    <p className="lrn-program-intro">{sample.submission.guideTitle || sample.submission.guideId} — {sample.submission.body}</p>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={sampleRemoveBusy === sample.id}
+                    onClick={() => handleSampleRemove(sample.id)} data-track="ui.97d473d449.91"
+                  >
+                    {t('learn.recordExperience.sampleRemove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-sample-submission">{t('learn.recordExperience.sampleSubmissionLabel')}</label>
+              <select
+                id="lrn-sample-submission"
+                value={sampleSubmission}
+                onChange={(e) => setSampleSubmission(e.target.value)}
+              >
+                <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
+                {(training?.practice || []).map((s) => (
+                  <option key={s.id} value={s.id}>{s.guideTitle || s.guideId} — {s.body?.slice(0, 60)}</option>
+                ))}
+              </select>
+              <label htmlFor="lrn-sample-title">{t('learn.recordExperience.sampleTitleLabel')}</label>
+              <input
+                id="lrn-sample-title"
+                className="lrn-learn-search"
+                value={sampleTitle}
+                onChange={(e) => setSampleTitle(e.target.value)}
+                placeholder={t('learn.recordExperience.sampleTitlePlaceholder')}
+                maxLength={100}
+              />
+              <label htmlFor="lrn-sample-caption">{t('learn.recordExperience.sampleCaptionLabel')}</label>
+              <input
+                id="lrn-sample-caption"
+                className="lrn-learn-search"
+                value={sampleCaption}
+                onChange={(e) => setSampleCaption(e.target.value)}
+                placeholder={t('learn.recordExperience.sampleCaptionPlaceholder')}
+                maxLength={500}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!sampleSubmission || !sampleTitle.trim() || sampleBusy}
+                onClick={handleSampleAdd} data-track="ui.97d473d449.90"
+              >
+                {t('learn.recordExperience.sampleAdd')}
+              </button>
+            </div>
+          </div>
+
+          {/* 823: Private draft portfolio */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.portfolioTitle')}</p>
+            {!record?.portfolio && (
+              <>
+                <p className="lrn-program-intro">{t('learn.recordExperience.portfolioEmpty')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-portfolio-title">{t('learn.recordExperience.portfolioTitleLabel')}</label>
+                  <input
+                    id="lrn-portfolio-title"
+                    className="lrn-learn-search"
+                    value={portfolioTitle}
+                    onChange={(e) => setPortfolioTitle(e.target.value)}
+                    placeholder={t('learn.recordExperience.portfolioTitlePlaceholder')}
+                    maxLength={200}
+                  />
+                  <label htmlFor="lrn-portfolio-summary">{t('learn.recordExperience.portfolioSummaryLabel')}</label>
+                  <input
+                    id="lrn-portfolio-summary"
+                    className="lrn-learn-search"
+                    value={portfolioSummary}
+                    onChange={(e) => setPortfolioSummary(e.target.value)}
+                    placeholder={t('learn.recordExperience.portfolioSummaryPlaceholder')}
+                    maxLength={2000}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!portfolioTitle.trim() || portfolioBusy}
+                    onClick={handlePortfolioCreate} data-track="ui.97d473d449.92"
+                  >
+                    {t('learn.recordExperience.portfolioCreate')}
+                  </button>
+                </div>
+              </>
+            )}
+            {record?.portfolio && (
+              <>
+                <p className="lrn-program-intro">
+                  {record.portfolio.title}
+                  {record.portfolio.summary ? ` — ${record.portfolio.summary}` : ''}
+                  {` · ${record.portfolio.status === 'published'
+                    ? t('learn.recordExperience.portfolioPublished')
+                    : t('learn.recordExperience.portfolioDraft')}`}
+                </p>
+                {record.portfolio.status === 'draft' ? (
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={portfolioBusy}
+                    onClick={() => handlePortfolioStatus('published')} data-track="ui.97d473d449.93"
+                  >
+                    {t('learn.recordExperience.portfolioPublish')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={portfolioBusy}
+                    onClick={() => handlePortfolioStatus('draft')} data-track="ui.97d473d449.94"
+                  >
+                    {t('learn.recordExperience.portfolioUnpublish')}
+                  </button>
+                )}
+                <p className="lrn-learn-subhead">{t('learn.recordExperience.itemsTitle')}</p>
+                {(record.portfolio.items?.length || 0) === 0 && (
+                  <p className="lrn-program-intro">{t('learn.recordExperience.itemsEmpty')}</p>
+                )}
+                <ul className="lrn-learn-list">
+                  {(record.portfolio.items || []).map((item) => (
+                    <li key={item.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">
+                        {item.kind === 'work_sample' ? item.title : item.skillName}
+                      </div>
+                      <span className="lrn-learn-item-state">
+                        {item.kind === 'verified_skill' && (
+                          item.verified
+                            ? `${t(`learn.assessSkills.outcome.${item.outcome}`)} · ${t('learn.recordExperience.verifiedBadge')}`
+                            : t('learn.recordExperience.itemNotVerified')
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={itemRemoveBusy === item.id}
+                        onClick={() => handleItemRemove(item.id)} data-track="ui.97d473d449.97"
+                      >
+                        {t('learn.recordExperience.itemRemove')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-item-sample">{t('learn.recordExperience.itemAddSampleLabel')}</label>
+                  <select
+                    id="lrn-item-sample"
+                    value={itemSample}
+                    onChange={(e) => setItemSample(e.target.value)}
+                  >
+                    <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
+                    {(record?.samples || []).map((s) => (
+                      <option key={s.id} value={s.id}>{s.title}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!itemSample || itemBusy}
+                    onClick={() => handleItemAdd('work_sample')} data-track="ui.97d473d449.95"
+                  >
+                    {t('learn.recordExperience.itemAdd')}
+                  </button>
+                  <label htmlFor="lrn-item-skill">{t('learn.recordExperience.itemAddSkillLabel')}</label>
+                  <select
+                    id="lrn-item-skill"
+                    value={itemSkill}
+                    onChange={(e) => setItemSkill(e.target.value)}
+                  >
+                    <option value="">{t('learn.assessSkills.skillPlaceholder')}</option>
+                    {(record?.verified || []).filter((s) => s.verified).map((s) => (
+                      <option key={s.skillName} value={s.skillName}>{s.skillName}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!itemSkill || itemBusy}
+                    onClick={() => handleItemAdd('verified_skill')} data-track="ui.97d473d449.96"
+                  >
+                    {t('learn.recordExperience.itemAdd')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 824: Selective sharing */}
+          {record?.portfolio?.status === 'published' && (
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharesTitle')}</p>
+            {(record?.shares?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.sharesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.shares || []).filter((s) => !s.revokedAt).map((share) => (
+                <li key={share.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{share.viewerDisplayName}</div>
+                  <span className="lrn-learn-item-state">
+                    {`${share.items.workSampleIds.length + share.items.skillNames.length} · ${new Date(share.createdAt).toLocaleDateString()}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={shareRevokeBusy === share.id}
+                    onClick={() => handleShareRevoke(share.id)} data-track="ui.97d473d449.99"
+                  >
+                    {t('learn.recordExperience.shareRevoke')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-share-viewer">{t('learn.recordExperience.shareViewerLabel')}</label>
+              <select
+                id="lrn-share-viewer"
+                value={shareViewer}
+                onChange={(e) => setShareViewer(e.target.value)}
+              >
+                <option value="">{t('learn.recordExperience.shareViewerPlaceholder')}</option>
+                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
+                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                ))}
+              </select>
+              <p className="lrn-learn-subhead">{t('learn.recordExperience.shareItemsLabel')}</p>
+              {(record.portfolio.items || []).map((item) => {
+                const checked = item.kind === 'work_sample'
+                  ? shareSamples.includes(item.workSampleId)
+                  : shareSkills.includes(item.skillName);
+                return (
+                  <label key={item.id} className="lrn-label">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => (item.kind === 'work_sample'
+                        ? toggleSelection(shareSamples, setShareSamples, item.workSampleId)
+                        : toggleSelection(shareSkills, setShareSkills, item.skillName))} data-track="ui.97d473d449.103"
+                    />
+                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!shareViewer || shareBusy}
+                onClick={handleShareCreate} data-track="ui.97d473d449.98"
+              >
+                {t('learn.recordExperience.shareCreate')}
+              </button>
+            </div>
+          </div>
+          )}
+
+          {/* 825: Expiring portfolio link */}
+          {record?.portfolio?.status === 'published' && (
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.linksTitle')}</p>
+            {(record?.links?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.linksEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.links || []).map((link) => (
+                <li key={link.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{t('learn.recordExperience.linkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}</div>
+                  <span className="lrn-learn-item-state">
+                    {`${link.items.workSampleIds.length + link.items.skillNames.length} · ${link.revokedAt ? t('learn.recordExperience.linkRevoked') : ''}`}
+                  </span>
+                  {!link.revokedAt && (
+                    <>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        onClick={() => handleLinkCopy(link.token)} data-track="ui.97d473d449.101"
+                      >
+                        {copiedLink === link.token ? t('learn.recordExperience.linkCopied') : t('learn.recordExperience.linkCopy')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={linkRevokeBusy === link.id}
+                        onClick={() => handleLinkRevoke(link.id)} data-track="ui.97d473d449.102"
+                      >
+                        {t('learn.recordExperience.linkRevoke')}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <p className="lrn-learn-subhead">{t('learn.recordExperience.linkItemsLabel')}</p>
+              {(record.portfolio.items || []).map((item) => {
+                const checked = item.kind === 'work_sample'
+                  ? linkSamples.includes(item.workSampleId)
+                  : linkSkills.includes(item.skillName);
+                return (
+                  <label key={item.id} className="lrn-label">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => (item.kind === 'work_sample'
+                        ? toggleSelection(linkSamples, setLinkSamples, item.workSampleId)
+                        : toggleSelection(linkSkills, setLinkSkills, item.skillName))} data-track="ui.97d473d449.104"
+                    />
+                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={linkBusy}
+                onClick={handleLinkCreate} data-track="ui.97d473d449.100"
+              >
+                {t('learn.recordExperience.linkCreate')}
+              </button>
+            </div>
+          </div>
+          )}
+
+          {/* Portfolios shared with me */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharedWithMeTitle')}</p>
+            {(record?.sharedWithMe?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.sharedWithMeEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.sharedWithMe || []).map((p) => (
+                <li key={p.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{p.title} — {p.learnerDisplayName}</div>
+                  {(p.items || []).map((item) => (
+                    <p key={item.id} className="lrn-program-intro">
+                      {item.kind === 'work_sample' ? item.title : item.skillName}
+                    </p>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
+
         {/* ── Workforce programs (G-24) ─────────────────────────────────────── */}
         {programs.length > 0 && (
           <section className="lrn-section" aria-labelledby="lrn-programs-title">
@@ -6688,6 +7870,971 @@ export default function LearnModePage() {
               })}
             </div>
           </section>
+        )}
+
+        {/* ── 8f: Find opportunities (826-830) ───────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.findOpportunities.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.findOpportunities.title')}</p>
+          <p className="lrn-program-intro">{t('learn.findOpportunities.subtitle')}</p>
+          {oppsLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {oppsError && <p className="lrn-program-error">{oppsError}</p>}
+
+          {/* 826: Readiness */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.readinessTitle')}</p>
+            <p className="lrn-program-intro">
+              {t(`learn.findOpportunities.${{ starting: 'bandStarting', building: 'bandBuilding', ready: 'bandReady' }[opps?.readiness?.band || 'starting']}`)}
+            </p>
+            <p className="lrn-program-intro">
+              {t('learn.findOpportunities.readinessSummary', {
+                verified: (opps?.readiness?.verifiedSkills || []).length,
+                completed: opps?.readiness?.completedGuides || 0,
+              })}
+            </p>
+            <p className="lrn-program-intro">
+              {opps?.readiness?.goalCategory
+                ? t('learn.findOpportunities.goalCategory', { category: opps.readiness.goalCategory })
+                : t('learn.findOpportunities.noGoal')}
+            </p>
+          </div>
+
+          {/* 827: Location filters */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.filtersTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-opp-country">{t('learn.findOpportunities.countryLabel')}</label>
+              <input
+                id="lrn-opp-country"
+                className="lrn-learn-search"
+                value={oppFilters.countryCode}
+                maxLength={2}
+                onChange={(e) => setOppFilters((p) => ({ ...p, countryCode: e.target.value }))}
+                placeholder="US"
+              />
+              <label htmlFor="lrn-opp-region">{t('learn.findOpportunities.regionLabel')}</label>
+              <input
+                id="lrn-opp-region"
+                className="lrn-learn-search"
+                value={oppFilters.region}
+                onChange={(e) => setOppFilters((p) => ({ ...p, region: e.target.value }))}
+              />
+              <label htmlFor="lrn-opp-city">{t('learn.findOpportunities.cityLabel')}</label>
+              <input
+                id="lrn-opp-city"
+                className="lrn-learn-search"
+                value={oppFilters.city}
+                onChange={(e) => setOppFilters((p) => ({ ...p, city: e.target.value }))}
+              />
+              <p className="lrn-learn-subhead">{t('learn.findOpportunities.workplaceLabel')}</p>
+              {['onsite', 'hybrid', 'remote'].map((w) => (
+                <label key={w} className="lrn-opp-check">
+                  <input
+                    type="checkbox"
+                    checked={oppFilters.workplaceTypes.includes(w)}
+                    onChange={() => toggleSelection(
+                      oppFilters.workplaceTypes,
+                      (v) => setOppFilters((p) => ({ ...p, workplaceTypes: v })),
+                      w,
+                    )} data-track="ui.97d473d449.108"
+                  />
+                  {' '}
+                  {t(`learn.findOpportunities.workplace${w === 'onsite' ? 'Onsite' : w === 'hybrid' ? 'Hybrid' : 'Remote'}`)}
+                </label>
+              ))}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={oppFiltersBusy}
+                onClick={handleOppFiltersSave} data-track="ui.97d473d449.109"
+              >
+                {t('learn.findOpportunities.filtersSave')}
+              </button>
+            </div>
+          </div>
+
+          {/* 826/828: Matched openings with gaps */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.matchedTitle')}</p>
+            {(opps?.openings?.length || 0) === 0 && !oppsLoading && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.matchedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(opps?.openings || []).map(({ opening, match }) => {
+                const saved = shortlist.some((s) => Number(s.opening.id) === Number(opening.id));
+                const detailOpen = oppDetail?.opening?.id === String(opening.id);
+                return (
+                  <li key={opening.id} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{opening.title}</div>
+                    <span className="lrn-learn-item-state">
+                      {opening.employerName}
+                      {opening.city ? ` · ${opening.city}` : opening.countryCode ? ` · ${opening.countryCode}` : ''}
+                      {` · ${t('learn.findOpportunities.scoreLabel', { score: match.score })}`}
+                    </span>
+                    {(match.reasons || []).length > 0 && (
+                      <p className="lrn-program-intro">
+                        {match.reasons.map((r) => t(`learn.findOpportunities.reason.${r}`)).join(' · ')}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={oppDetailBusy === Number(opening.id)}
+                      onClick={() => handleOppDetail(opening.id)} data-track="ui.97d473d449.110"
+                    >
+                      {detailOpen ? t('learn.findOpportunities.hideGaps') : t('learn.findOpportunities.viewGaps')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={shortlistBusy === Number(opening.id)}
+                      onClick={() => handleShortlistToggle(opening.id)} data-track="ui.97d473d449.111"
+                    >
+                      {saved ? t('learn.findOpportunities.shortlistSaved') : t('learn.findOpportunities.shortlistSave')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      onClick={() => { setRemindOpening(Number(opening.id)); setRemindDate(''); setRemindNote(''); }} data-track="ui.97d473d449.112"
+                    >
+                      {t('learn.findOpportunities.remindMe')}
+                    </button>
+                    {detailOpen && oppDetail.gaps && (
+                      <div>
+                        <p className="lrn-learn-subhead">{t('learn.findOpportunities.gapsTitle')}</p>
+                        <ul className="lrn-learn-list">
+                          {oppDetail.gaps.map((gap, i) => (
+                            <li key={i} className="lrn-learn-item">
+                              <div className="lrn-learn-item-title">
+                                {gap.kind === 'guides' ? t('learn.findOpportunities.gapsTitle') : gap.code}
+                              </div>
+                              <span className="lrn-learn-item-state">
+                                {t(`learn.findOpportunities.gap${gap.status.split('_').map((s) => s[0].toUpperCase() + s.slice(1)).join('')}`)}
+                                {gap.kind === 'guides' && gap.status !== 'no_mapped_guides' && gap.remaining > 0
+                                  ? ` · ${t('learn.findOpportunities.gapGuidesRemaining', { count: gap.remaining })}`
+                                  : ''}
+                              </span>
+                              {gap.kind === 'guides' && (gap.guides || []).length > 0 && (
+                                <p className="lrn-program-intro">{gap.guides.map((g) => g.title).join(' · ')}</p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {remindOpening === Number(opening.id) && (
+                      <div className="lrn-learn-goal">
+                        <label htmlFor="lrn-remind-date">{t('learn.findOpportunities.remindDateLabel')}</label>
+                        <input
+                          id="lrn-remind-date"
+                          type="date"
+                          className="lrn-learn-search"
+                          min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+                          value={remindDate}
+                          onChange={(e) => setRemindDate(e.target.value)}
+                        />
+                        <label htmlFor="lrn-remind-note">{t('learn.findOpportunities.remindNoteLabel')}</label>
+                        <input
+                          id="lrn-remind-note"
+                          className="lrn-learn-search"
+                          value={remindNote}
+                          maxLength={500}
+                          onChange={(e) => setRemindNote(e.target.value)}
+                          placeholder={t('learn.findOpportunities.remindNotePlaceholder')}
+                        />
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={remindBusy || !remindDate}
+                          onClick={handleReminderCreate} data-track="ui.97d473d449.113"
+                        >
+                          {t('learn.findOpportunities.remindCreate')}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* 829: Shortlist */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.shortlistTitle')}</p>
+            {shortlist.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.shortlistEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {shortlist.map((s) => (
+                <li key={s.opening.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{s.opening.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {s.opening.isOpen ? '' : t('learn.findOpportunities.shortlistClosed')}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={shortlistBusy === Number(s.opening.id)}
+                    onClick={() => handleShortlistToggle(s.opening.id)} data-track="ui.97d473d449.116"
+                  >
+                    {t('learn.findOpportunities.shortlistRemove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 830: Apply-later reminders */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.remindersTitle')}</p>
+            {reminders.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.remindersEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {reminders.map((r) => (
+                <li key={r.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{r.opening.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {new Date(r.remindAt).toLocaleDateString()}
+                    {` · ${t(`learn.findOpportunities.remind${{ due: 'Due', pending: 'Pending', done: 'DoneLabel', dismissed: 'Dismissed', opening_closed: 'OpeningClosed' }[r.status]}`)}`}
+                  </span>
+                  {r.note && <p className="lrn-program-intro">{r.note}</p>}
+                  {r.storedStatus === 'pending' && (
+                    <>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reminderBusy === r.id}
+                        onClick={() => handleReminderClose(r.id, 'done')} data-track="ui.97d473d449.114"
+                      >
+                        {t('learn.findOpportunities.remindDone')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reminderBusy === r.id}
+                        onClick={() => handleReminderClose(r.id, 'dismiss')} data-track="ui.97d473d449.115"
+                      >
+                        {t('learn.findOpportunities.remindDismiss')}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
+
+        {/* ── 8g: Plan growth (831-835) ─────────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.planGrowth.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.planGrowth.title')}</p>
+          <p className="lrn-program-intro">{t('learn.planGrowth.subtitle')}</p>
+          {growthLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {growthError && <p className="lrn-program-error">{growthError}</p>}
+
+          {/* 831: Growth goals */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.goalsTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-goal-kind">{t('learn.planGrowth.goalKindLabel')}</label>
+              <select
+                id="lrn-goal-kind"
+                className="lrn-learn-search"
+                value={growthGoalKind}
+                onChange={(e) => setGrowthGoalKind(e.target.value)}
+              >
+                <option value="complete_guides">{t('learn.planGrowth.goalKindGuides')}</option>
+                <option value="earn_verified_skill">{t('learn.planGrowth.goalKindSkill')}</option>
+                <option value="complete_program">{t('learn.planGrowth.goalKindProgram')}</option>
+              </select>
+              {growthGoalKind === 'complete_guides' && (
+                <>
+                  <label htmlFor="lrn-goal-category">{t('learn.planGrowth.goalCategoryLabel')}</label>
+                  <input
+                    id="lrn-goal-category"
+                    className="lrn-learn-search"
+                    value={goalCategory}
+                    maxLength={100}
+                    onChange={(e) => setGoalCategory(e.target.value)}
+                    placeholder={t('learn.planGrowth.goalCategoryPlaceholder')}
+                  />
+                  <label htmlFor="lrn-goal-target">{t('learn.planGrowth.goalTargetLabel')}</label>
+                  <input
+                    id="lrn-goal-target"
+                    type="number"
+                    min="1"
+                    max="100"
+                    className="lrn-learn-search"
+                    value={goalTarget}
+                    onChange={(e) => setGoalTarget(e.target.value)}
+                  />
+                </>
+              )}
+              {growthGoalKind === 'earn_verified_skill' && (
+                <>
+                  <label htmlFor="lrn-goal-skill">{t('learn.planGrowth.goalSkillLabel')}</label>
+                  <input
+                    id="lrn-goal-skill"
+                    className="lrn-learn-search"
+                    value={goalSkill}
+                    maxLength={200}
+                    onChange={(e) => setGoalSkill(e.target.value)}
+                    placeholder={t('learn.planGrowth.goalSkillPlaceholder')}
+                  />
+                </>
+              )}
+              {growthGoalKind === 'complete_program' && (
+                <>
+                  <label htmlFor="lrn-goal-program">{t('learn.planGrowth.goalProgramLabel')}</label>
+                  <select
+                    id="lrn-goal-program"
+                    className="lrn-learn-search"
+                    value={goalProgram}
+                    onChange={(e) => setGoalProgram(e.target.value)}
+                  >
+                    <option value="">{t('learn.planGrowth.goalProgramPlaceholder')}</option>
+                    {programs.map((p) => (
+                      <option key={p.id} value={p.id}>{p.slug}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+              <label htmlFor="lrn-goal-date">{t('learn.planGrowth.goalDateLabel')}</label>
+              <input
+                id="lrn-goal-date"
+                type="date"
+                className="lrn-learn-search"
+                min={new Date().toISOString().slice(0, 10)}
+                value={goalDate}
+                onChange={(e) => setGoalDate(e.target.value)}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={growthGoalBusy}
+                onClick={handleGoalCreate} data-track="ui.97d473d449.117"
+              >
+                {t('learn.planGrowth.goalCreate')}
+              </button>
+            </div>
+            {(growth.goals || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.goalsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.goals || []).map((goal) => (
+                <li key={goal.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">
+                    {goal.kind === 'complete_guides'
+                      ? t('learn.planGrowth.goalKindGuides')
+                      : goal.kind === 'earn_verified_skill'
+                        ? t('learn.planGrowth.goalKindSkill')
+                        : t('learn.planGrowth.goalKindProgram')}
+                    {goal.category ? ` · ${goal.category}` : ''}
+                    {goal.skillName ? ` · ${goal.skillName}` : ''}
+                    {goal.programSlug ? ` · ${goal.programSlug}` : ''}
+                  </div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.goalProgress', { current: goal.current, target: goal.target })}
+                    {goal.reached ? ` · ${t('learn.planGrowth.goalReached')}` : ''}
+                    {goal.reachedAt ? ` · ${new Date(goal.reachedAt).toLocaleDateString()}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={goalBusyId === goal.id}
+                    onClick={() => handleGoalArchive(goal.id)} data-track="ui.97d473d449.118"
+                  >
+                    {t('learn.planGrowth.goalArchive')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 832: Pulse Score explanation */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.pulseTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseFormula')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseNoData')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseXpNotCounted')}</p>
+            <p className="lrn-program-intro">
+              {t('learn.planGrowth.pulseComponents', {
+                components: (growth.pulse?.components || []).map((c) => t(`learn.planGrowth.pulseComponent.${c}`)).join(' · '),
+              })}
+            </p>
+            <p className="lrn-program-intro">
+              {t('learn.planGrowth.pulseXpTotal', { total: growth.pulse?.xp?.total || 0 })}
+            </p>
+            {(growth.pulse?.xp?.events || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.pulseEventsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.pulse?.xp?.events || []).slice(0, 10).map((event, i) => (
+                <li key={i} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">
+                    {event.eventType === 'learn_guide_completion'
+                      ? t('learn.planGrowth.pulseEvent.learn_guide_completion')
+                      : event.eventType}
+                  </div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.pulseXpAwarded', { xp: event.xpAwarded })}
+                    {` · ${new Date(event.createdAt).toLocaleDateString()}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 833: Learning milestone dashboard */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.milestonesTitle')}</p>
+            {growth.milestones?.summary && (
+              <p className="lrn-program-intro">
+                {t('learn.planGrowth.milestoneSummary', {
+                  guides: growth.milestones.summary.completedGuides,
+                  verified: growth.milestones.summary.verifiedSkills,
+                  badges: growth.milestones.summary.badges,
+                  sessions: growth.milestones.summary.completedSessions,
+                  xp: growth.milestones.summary.totalXp,
+                })}
+              </p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.milestones?.milestones || []).map((milestone) => (
+                <li key={milestone.key} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{t(`learn.planGrowth.milestone.${milestone.key}`)}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.milestoneProgress', { current: milestone.current, target: milestone.target })}
+                    {milestone.achieved ? ` · ${t('learn.planGrowth.milestoneAchieved')}` : ''}
+                    {milestone.achievedAt ? ` · ${new Date(milestone.achievedAt).toLocaleDateString()}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 834: Equipment goal tracker */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.equipTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-equip-title">{t('learn.planGrowth.equipTitleLabel')}</label>
+              <input
+                id="lrn-equip-title"
+                className="lrn-learn-search"
+                value={equipTitle}
+                maxLength={200}
+                onChange={(e) => setEquipTitle(e.target.value)}
+                placeholder={t('learn.planGrowth.equipTitlePlaceholder')}
+              />
+              <label htmlFor="lrn-equip-cost">{t('learn.planGrowth.equipCostLabel')}</label>
+              <input
+                id="lrn-equip-cost"
+                type="number"
+                min="0"
+                step="0.01"
+                className="lrn-learn-search"
+                value={equipCost}
+                onChange={(e) => setEquipCost(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-saved">{t('learn.planGrowth.equipSavedLabel')}</label>
+              <input
+                id="lrn-equip-saved"
+                type="number"
+                min="0"
+                step="0.01"
+                className="lrn-learn-search"
+                value={equipSaved}
+                onChange={(e) => setEquipSaved(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-date">{t('learn.planGrowth.equipDateLabel')}</label>
+              <input
+                id="lrn-equip-date"
+                type="date"
+                className="lrn-learn-search"
+                min={new Date().toISOString().slice(0, 10)}
+                value={equipDate}
+                onChange={(e) => setEquipDate(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-note">{t('learn.planGrowth.equipNoteLabel')}</label>
+              <input
+                id="lrn-equip-note"
+                className="lrn-learn-search"
+                value={equipNote}
+                maxLength={500}
+                onChange={(e) => setEquipNote(e.target.value)}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={equipBusy || !equipTitle.trim() || !equipCost}
+                onClick={handleEquipCreate} data-track="ui.97d473d449.119"
+              >
+                {t('learn.planGrowth.equipCreate')}
+              </button>
+            </div>
+            {(growth.equipment || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.equipEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.equipment || []).map((item) => (
+                <li key={item.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{item.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.equipProgress', { saved: item.savedAmount, cost: item.estimatedCost, pct: item.progressPct })}
+                    {item.funded ? ` · ${t('learn.planGrowth.equipFunded')}` : ''}
+                  </span>
+                  {item.note && <p className="lrn-program-intro">{item.note}</p>}
+                  {equipEdit === item.id ? (
+                    <div className="lrn-learn-goal">
+                      <label htmlFor={`lrn-equip-edit-${item.id}`}>{t('learn.planGrowth.equipSavedLabel')}</label>
+                      <input
+                        id={`lrn-equip-edit-${item.id}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="lrn-learn-search"
+                        value={equipEditSaved}
+                        onChange={(e) => setEquipEditSaved(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={equipBusyId === item.id}
+                        onClick={() => handleEquipSave(item.id)} data-track="ui.97d473d449.120"
+                      >
+                        {t('learn.planGrowth.equipSave')}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      onClick={() => { setEquipEdit(item.id); setEquipEditSaved(String(item.savedAmount)); }} data-track="ui.97d473d449.120"
+                    >
+                      {t('learn.planGrowth.equipEditSaved')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={equipBusyId === item.id}
+                    onClick={() => handleEquipArchive(item.id)} data-track="ui.97d473d449.121"
+                  >
+                    {t('learn.planGrowth.equipArchive')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 835: Business readiness plan */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.planTitle')}</p>
+            {!growth.plan?.plan && !growthLoading && (
+              <>
+                <p className="lrn-program-intro">{t('learn.planGrowth.planEmpty')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-plan-name">{t('learn.planGrowth.planNameLabel')}</label>
+                  <input
+                    id="lrn-plan-name"
+                    className="lrn-learn-search"
+                    value={planName}
+                    maxLength={200}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    placeholder={t('learn.planGrowth.planNamePlaceholder')}
+                  />
+                  <label htmlFor="lrn-plan-date">{t('learn.planGrowth.planDateLabel')}</label>
+                  <input
+                    id="lrn-plan-date"
+                    type="date"
+                    className="lrn-learn-search"
+                    min={new Date().toISOString().slice(0, 10)}
+                    value={planDate}
+                    onChange={(e) => setPlanDate(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={planBusy}
+                    onClick={handlePlanCreate} data-track="ui.97d473d449.122"
+                  >
+                    {t('learn.planGrowth.planCreate')}
+                  </button>
+                </div>
+              </>
+            )}
+            {growth.plan?.plan && (
+              <>
+                <p className="lrn-program-intro">
+                  {growth.plan.plan.businessName || t('learn.planGrowth.planUnnamed')}
+                  {` · ${growth.plan.ready ? t('learn.planGrowth.planReady') : t('learn.planGrowth.planNotReady')}`}
+                </p>
+                <p className="lrn-learn-subhead">{t('learn.planGrowth.planChecksTitle')}</p>
+                <ul className="lrn-learn-list">
+                  {(growth.plan.derivedChecks || []).map((check) => (
+                    <li key={check.key} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{t(`learn.planGrowth.check.${check.key}`)}</div>
+                      <span className="lrn-learn-item-state">
+                        {check.met ? t('learn.planGrowth.checkMet') : t('learn.planGrowth.checkNotMet')}
+                        {` · ${check.current}/${check.threshold}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="lrn-learn-subhead">{t('learn.planGrowth.planStepsTitle')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-plan-step">{t('learn.planGrowth.planStepLabel')}</label>
+                  <input
+                    id="lrn-plan-step"
+                    className="lrn-learn-search"
+                    value={stepLabel}
+                    maxLength={200}
+                    onChange={(e) => setStepLabel(e.target.value)}
+                    placeholder={t('learn.planGrowth.planStepPlaceholder')}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={stepBusy || !stepLabel.trim()}
+                    onClick={handleStepCreate} data-track="ui.97d473d449.123"
+                  >
+                    {t('learn.planGrowth.planStepCreate')}
+                  </button>
+                </div>
+                <ul className="lrn-learn-list">
+                  {(growth.plan.steps || []).map((step) => (
+                    <li key={step.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{step.label}</div>
+                      <span className="lrn-learn-item-state">
+                        {step.done ? t('learn.planGrowth.planStepDone') : t('learn.planGrowth.planStepOpen')}
+                      </span>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={stepBusyId === step.id}
+                        onClick={() => handleStepToggle(step.id, step.done)} data-track="ui.97d473d449.124"
+                      >
+                        {step.done ? t('learn.planGrowth.planStepReopen') : t('learn.planGrowth.planStepDoneButton')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={stepBusyId === step.id}
+                        onClick={() => handleStepDelete(step.id)} data-track="ui.97d473d449.125"
+                      >
+                        {t('learn.planGrowth.planStepDelete')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="lrn-complete-btn"
+                  disabled={planBusy}
+                  onClick={handlePlanArchive} data-track="ui.97d473d449.126"
+                >
+                  {t('learn.planGrowth.planArchive')}
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+        )}
+
+        {/* ── 8h: Transition to work (836-840) ───────────────────────────── */}
+        {user && (
+        <section aria-label={t('learn.transitionToWork.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.transitionToWork.title')}</p>
+          <p className="lrn-program-intro">{t('learn.transitionToWork.subtitle')}</p>
+          {transitionLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {transitionError && <p className="lrn-program-error">{transitionError}</p>}
+
+          {/* 836: Application handoff */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.handoffTitle')}</p>
+            <label htmlFor="lrn-handoff-opening">{t('learn.transitionToWork.handoffOpeningLabel')}</label>
+            <select
+              id="lrn-handoff-opening"
+              className="lrn-learn-search"
+              value={handoffOpening}
+              onChange={(e) => setHandoffOpening(e.target.value)}
+            >
+              <option value="">{t('learn.transitionToWork.handoffOpeningPlaceholder')}</option>
+              {(opps?.openings || []).map((o) => (
+                <option key={o.opening.id} value={o.opening.id}>
+                  {o.opening.title} — {o.opening.employerName || ''}
+                </option>
+              ))}
+            </select>
+            <label className="lrn-opp-check">
+              <input
+                type="checkbox"
+                checked={handoffAuthorized}
+                onChange={(e) => setHandoffAuthorized(e.target.checked)} data-track="ui.97d473d449.137"
+              />
+              {t('learn.transitionToWork.authorizedLabel')}
+            </label>
+            <label className="lrn-opp-check">
+              <input
+                type="checkbox"
+                checked={handoffSponsorship}
+                onChange={(e) => setHandoffSponsorship(e.target.checked)} data-track="ui.97d473d449.138"
+              />
+              {t('learn.transitionToWork.sponsorshipLabel')}
+            </label>
+            <label htmlFor="lrn-handoff-cover">{t('learn.transitionToWork.coverLabel')}</label>
+            <textarea
+              id="lrn-handoff-cover"
+              className="lrn-learn-search"
+              value={handoffCover}
+              maxLength={5000}
+              onChange={(e) => setHandoffCover(e.target.value)}
+              placeholder={t('learn.transitionToWork.coverPlaceholder')}
+            />
+            {record?.portfolio?.status === 'published' && (
+              <label className="lrn-opp-check">
+                <input
+                  type="checkbox"
+                  checked={handoffAttachPortfolio}
+                  onChange={(e) => setHandoffAttachPortfolio(e.target.checked)} data-track="ui.97d473d449.139"
+                />
+                {t('learn.transitionToWork.attachPortfolioLabel')}
+              </label>
+            )}
+            <button
+              type="button"
+              className="lrn-learn-cta"
+              disabled={!handoffOpening || handoffBusy}
+              onClick={handleHandoffCreate} data-track="ui.97d473d449.127"
+            >
+              {t('learn.transitionToWork.handoffSubmit')}
+            </button>
+            {handoffs.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.transitionToWork.noHandoffs')}</p>
+            )}
+            {handoffs.map((h) => (
+              <div key={h.id} className="lrn-learn-item">
+                <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
+                <div className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.stageLabel', { stage: h.application?.stage || '' })}
+                  {` · ${t('learn.transitionToWork.missingLabel', { count: h.missingRequiredCount })}`}
+                </div>
+                <div className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.snapshotLabel', {
+                    skills: (h.verifiedSnapshot?.verifiedSkills || []).map((s) => s.skillName).join(', ') || t('learn.transitionToWork.snapshotNone'),
+                    guides: (h.verifiedSnapshot?.completedGuides || []).length,
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="lrn-learn-link"
+                  disabled={retransferBusy === h.id}
+                  onClick={() => handleRetransfer(h.id)} data-track="ui.97d473d449.128"
+                >
+                  {t('learn.transitionToWork.retransfer')}
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  className="lrn-learn-link"
+                  disabled={resultLinkBusy === h.applicationId}
+                  onClick={() => handleResultLinkCreate(h.applicationId)} data-track="ui.97d473d449.129"
+                >
+                  {t('learn.transitionToWork.resultLinkCreate')}
+                </button>
+                {copiedResultLink && (
+                  <div className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinkCopied')}</div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* 838: Missing evidence checklist */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.evidenceTitle')}</p>
+            <label htmlFor="lrn-evidence-opening">{t('learn.transitionToWork.evidenceOpeningLabel')}</label>
+            <select
+              id="lrn-evidence-opening"
+              className="lrn-learn-search"
+              value={transitionEvidenceOpening}
+              onChange={(e) => handleTransitionEvidenceLoad(e.target.value)}
+            >
+              <option value="">{t('learn.transitionToWork.evidenceOpeningPlaceholder')}</option>
+              {(opps?.openings || []).map((o) => (
+                <option key={o.opening.id} value={o.opening.id}>
+                  {o.opening.title} — {o.opening.employerName || ''}
+                </option>
+              ))}
+            </select>
+            {transitionEvidenceBusy && <p className="lrn-program-intro">{t('common.loading')}</p>}
+            {transitionEvidence && (
+              <>
+                <p className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.evidenceMissing', { count: transitionEvidence.missingRequired })}
+                </p>
+                {(transitionEvidence.items || []).map((item, idx) => (
+                  <div key={`${item.kind}-${item.code || 'guides'}-${idx}`} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">
+                      {item.kind === 'credential' && t('learn.transitionToWork.gapCredential', { code: item.code })}
+                      {item.kind === 'language' && t('learn.transitionToWork.gapLanguage', { code: item.code })}
+                      {item.kind === 'experience' && t('learn.transitionToWork.gapExperience', { code: item.code })}
+                      {item.kind === 'guides' && t('learn.transitionToWork.gapGuides')}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {t(`learn.transitionToWork.gapStatus_${item.status}`)}
+                      {item.required ? ` · ${t('learn.transitionToWork.gapRequired')}` : ''}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {item.nextStep?.type === 'complete_guide' && t('learn.transitionToWork.stepCompleteGuide', { title: item.nextStep.title })}
+                      {item.nextStep?.type === 'request_assessment' && t('learn.transitionToWork.stepRequestAssessment', { skill: item.nextStep.skillName })}
+                      {item.nextStep?.type === 'update_language' && t('learn.transitionToWork.stepUpdateLanguage')}
+                      {item.nextStep?.type === 'gain_experience' && t('learn.transitionToWork.stepGainExperience', { band: item.nextStep.neededBand })}
+                      {item.nextStep?.type === 'complete_guides' && t('learn.transitionToWork.stepCompleteGuides', { count: item.nextStep.remaining })}
+                      {item.nextStep?.type === 'already_shown' && t('learn.transitionToWork.stepAlreadyShown')}
+                      {item.nextStep?.type === 'no_mapped_step' && t('learn.transitionToWork.stepNoMappedStep')}
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+          {/* 840: First assignment support */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.assignmentTitle')}</p>
+            {handoffs.filter((h) => h.application?.stage === 'hired').length === 0 && (
+              <p className="lrn-program-intro">{t('learn.transitionToWork.assignmentNone')}</p>
+            )}
+            {handoffs.filter((h) => h.application?.stage === 'hired').map((h) => {
+              const assignment = assignments[h.applicationId];
+              return (
+                <div key={h.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
+                  {assignment === undefined && (
+                    <button
+                      type="button"
+                      className="lrn-learn-link"
+                      onClick={() => loadAssignment(h.applicationId)} data-track="ui.97d473d449.131"
+                    >
+                      {t('learn.transitionToWork.assignmentShow')}
+                    </button>
+                  )}
+                  {assignment === null && (
+                    <button
+                      type="button"
+                      className="lrn-learn-cta"
+                      disabled={assignmentBusy === h.applicationId}
+                      onClick={() => handleAssignmentOpen(h.applicationId)} data-track="ui.97d473d449.130"
+                    >
+                      {t('learn.transitionToWork.assignmentOpen')}
+                    </button>
+                  )}
+                  {assignment && (
+                    <>
+                      <div className="lrn-learn-item-meta">
+                        {t('learn.transitionToWork.assignmentStatus', { status: assignment.status })}
+                      </div>
+                      {(assignment.items || []).map((item) => (
+                        <div key={item.id} className="lrn-learn-item">
+                          <label className="lrn-opp-check">
+                            <input
+                              type="checkbox"
+                              checked={item.done}
+                              disabled={assignment.status !== 'active' || assignmentItemBusyId === item.id}
+                              onChange={() => handleAssignmentItemToggle(assignment.id, item.id, !item.done, h.applicationId)} data-track="ui.97d473d449.140"
+                            />
+                            {item.label}
+                          </label>
+                          {!item.isStarter && assignment.status === 'active' && (
+                            <button
+                              type="button"
+                              className="lrn-learn-link"
+                              disabled={assignmentItemBusyId === item.id}
+                              onClick={() => handleAssignmentItemDelete(assignment.id, item.id, h.applicationId)} data-track="ui.97d473d449.132"
+                            >
+                              {t('learn.transitionToWork.assignmentItemRemove')}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {assignment.status === 'active' && (
+                        <>
+                          <input
+                            className="lrn-learn-search"
+                            value={assignmentItemLabel}
+                            maxLength={200}
+                            onChange={(e) => setAssignmentItemLabel(e.target.value)}
+                            placeholder={t('learn.transitionToWork.assignmentItemPlaceholder')}
+                          />
+                          <button
+                            type="button"
+                            className="lrn-learn-link"
+                            disabled={!assignmentItemLabel.trim() || assignmentItemBusy}
+                            onClick={() => handleAssignmentItemAdd(assignment.id, h.applicationId)} data-track="ui.97d473d449.133"
+                          >
+                            {t('learn.transitionToWork.assignmentItemAdd')}
+                          </button>
+                          <div>
+                            <label htmlFor="lrn-checkin-mentor">{t('learn.transitionToWork.checkinMentorLabel')}</label>
+                            <select
+                              id="lrn-checkin-mentor"
+                              className="lrn-learn-search"
+                              value={checkinMentor}
+                              onChange={(e) => setCheckinMentor(e.target.value)}
+                            >
+                              <option value="">{t('learn.transitionToWork.checkinMentorPlaceholder')}</option>
+                              {(mentoring?.matches || []).map((m) => (
+                                <option key={m.mentorId} value={m.mentorId}>{m.mentorDisplayName}</option>
+                              ))}
+                            </select>
+                            <input
+                              className="lrn-learn-search"
+                              value={checkinNote}
+                              maxLength={500}
+                              onChange={(e) => setCheckinNote(e.target.value)}
+                              placeholder={t('learn.transitionToWork.checkinNotePlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-learn-link"
+                              disabled={!checkinMentor || checkinBusy}
+                              onClick={() => handleCheckinRequest(assignment.id, h.applicationId)} data-track="ui.97d473d449.134"
+                            >
+                              {t('learn.transitionToWork.checkinRequest')}
+                            </button>
+                            {assignment.mentorCheckinRequestedAt && !assignment.mentorCheckinCompletedAt && (
+                              <button
+                                type="button"
+                                className="lrn-learn-link"
+                                disabled={checkinBusy}
+                                onClick={() => handleCheckinComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.135"
+                              >
+                                {t('learn.transitionToWork.checkinComplete')}
+                              </button>
+                            )}
+                            {assignment.mentorCheckinCompletedAt && (
+                              <div className="lrn-learn-item-meta">{t('learn.transitionToWork.checkinDone')}</div>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="lrn-learn-cta"
+                            disabled={assignmentBusy === assignment.id}
+                            onClick={() => handleAssignmentComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.136"
+                          >
+                            {t('learn.transitionToWork.assignmentComplete')}
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
         )}
 
         {/* ── Category grid ─────────────────────────────────────────────────── */}
