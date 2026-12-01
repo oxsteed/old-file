@@ -688,8 +688,11 @@ router.get('/permission-scopes',          requireAdmin, requirePermission('manag
 router.post('/super/permission-grants',   requireSuperAdmin, permCtrl.createGrant);
 router.delete('/super/permission-grants/:id', requireSuperAdmin, permCtrl.revokeGrant);
 
-// Create regular user - super-admin, or admin with create_users grant
-router.post('/super/users', requireSuperAdmin, superCtrl.createUser);
+// Create regular user - super-admin, or admin with create_users grant.
+// B3 (D-1010): the route was requireSuperAdmin-only while its comment
+// (and the catalog) promised the grant path. requirePermission
+// short-circuits for super-admins, so this admits both.
+router.post('/super/users', requireAdmin, requirePermission('create_users'), superCtrl.createUser);
 
 // ══════════════════════════════════════════════════════════════
 // SUPER-ADMIN / REGIONAL-ADMIN - FULL USER MANAGEMENT
