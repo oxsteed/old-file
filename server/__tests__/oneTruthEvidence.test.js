@@ -51,6 +51,9 @@ describe('A6: evidence matches compare raw values', () => {
     created_at: '2026-01-15T10:00:00.000Z',
     city: 'Columbus', state: 'OH', country: 'US',
     business_count: 2, ops: { jobsPosted: 3, jobsWorked: 1 },
+    // C2 (D-1019): the Credit rows compare the attached summaries; the
+    // identical pair shares one account and one card last-4.
+    credit: { accounts: [{ accountId: 'acc-1' }], cardLast4s: ['4242'] },
   };
   const sameAsA = { ...baseA };
   const differentHashes = { ...baseA, didit_identity_hash: 'didit-hash-b' };

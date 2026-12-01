@@ -3,11 +3,13 @@
 /**
  * Q3 One Truth scale redesign: scoped discovery replaces the 5,000-row cap.
  *
- * - The scoped builder issues the two GROUP BY queries over the scoped user
- *   set directly: no LIMIT 5000, no `id = ANY($1)` id-array round trip.
+ * - The scoped builder issues one GROUP BY query per signal (eight, since
+ *   B1/B2 D-1008/D-1009) over the scoped user set directly: no LIMIT 5000,
+ *   no `id = ANY($1)` id-array round trip.
  * - On the same underlying user set, the scoped builder produces exactly
  *   the same pairs, in the same order, as the old indexed builder (the
- *   pairing logic itself is unchanged; only discovery widens).
+ *   pairing logic itself is unchanged; only discovery widens). Pairs that
+ *   share two signals merge into one card with the summed score (B1/B2).
  * - The pair guard aborts with 413 instead of materializing unbounded pairs.
  */
 
@@ -59,11 +61,13 @@ function mockClient(seen) {
   return {
     query: jest.fn(async (sql, params) => {
       seen.push(sql);
-      if (sql.includes('GROUP BY phone')) {
+      // B1 (D-1008): the phone query groups by normalized digits, not by
+      // the raw phone column; the IP query qualifies the column (u.).
+      if (sql.includes('GROUP BY digits')) {
         const users = params && params[0] ? IN_SCOPE.filter((u) => params[0].includes(u.id)) : IN_SCOPE;
         return { rows: groupRows(users, 'phone').map((r) => ({ phone: r.phone, user_ids: r.user_ids })) };
       }
-      if (sql.includes('GROUP BY last_login_ip')) {
+      if (sql.includes('GROUP BY u.last_login_ip')) {
         const users = params && params[0] ? IN_SCOPE.filter((u) => params[0].includes(u.id)) : IN_SCOPE;
         return { rows: groupRows(users, 'last_login_ip').map((r) => ({ last_login_ip: r.last_login_ip, user_ids: r.user_ids })) };
       }
@@ -81,7 +85,9 @@ describe('Q3: scoped suspect discovery', () => {
     const client = mockClient(seen);
     await _buildSuspectPairsScoped(client, SCOPE, null, { withGroups: true });
     const groupSql = seen.filter((s) => s.includes('GROUP BY'));
-    expect(groupSql).toHaveLength(2);
+    // B1/B2 (D-1008/D-1009): one GROUP BY per signal (eight), all sharing
+    // discoverSignalGroups. Every query still carries the scoped shape.
+    expect(groupSql).toHaveLength(8);
     for (const sql of groupSql) {
       expect(sql).not.toMatch(/LIMIT 5000/);
       expect(sql).not.toMatch(/id = ANY/);
@@ -101,6 +107,16 @@ describe('Q3: scoped suspect discovery', () => {
     expect(scoped.groups.every((g) => g.referenceUserId === g.memberIds[0])).toBe(true);
     expect(scoped.pairs.map(pairKey)).toContain('u01|u02|same_phone|3|u01');
     expect(scoped.pairs.map(pairKey)).toContain('u01|u03|same_ip|3|u01');
+    // Linear linking pairs the reference with each later member only, so
+    // the IP group (u01, u03, u04) never emits (u03, u04): that pair comes
+    // from the phone group alone. One card per user pair, in first-seen order.
+    expect(scoped.pairs.map(pairKey)).toEqual([
+      'u01|u02|same_phone|3|u01',
+      'u03|u04|same_phone|3|u03',
+      'u01|u03|same_ip|3|u01',
+      'u01|u04|same_ip|3|u01',
+      'u05|u06|same_ip|3|u05',
+    ]);
     // Out-of-scope users never appear.
     expect(scoped.pairs.flatMap((p) => [p.userA.id, p.userB.id])).not.toContain('u08');
     expect(scoped.pairs.flatMap((p) => [p.userA.id, p.userB.id])).not.toContain('u09');

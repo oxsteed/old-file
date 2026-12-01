@@ -1030,11 +1030,15 @@ exports.setUserDiditEnforcement = async (req, res) => {
 // tokens before the state change; if revocation is unavailable the throw
 // propagates and the caller fails closed instead of committing a ban that
 // still has live sessions.
-async function applyUserBanState({ userId, newStatus, adminId, reason, req }) {
-  const { rows: before } = await db.query(
+async function applyUserBanState({ userId, newStatus, adminId, reason, req, beforeRow = null }) {
+  // Callers that already read the user's current state (the single-user
+  // toggle, which needs it to compute the legacy toggle) pass it in so
+  // the state is not re-read: a second SELECT here would double the
+  // lookup and, under a concurrent change, could act on a stale row.
+  const before = beforeRow ? [{ is_active: beforeRow.is_active, role: beforeRow.role }] : (await db.query(
     `SELECT is_active, role FROM users WHERE id::text = $1`,
     [String(userId)],
-  );
+  )).rows;
   if (!before.length) return { ok: false, status: 404, error: 'User not found.' };
   if (['admin', 'super_admin'].includes(before[0].role)) return { ok: false, status: 403, error: 'Cannot ban admin accounts.' };
   if (!newStatus) {
@@ -1094,7 +1098,7 @@ exports.toggleUserBan = async (req, res) => {
     );
     if (!before.length) return res.status(404).json({ error: 'User not found.' });
     const newStatus = requestedActive === null ? !before[0].is_active : requestedActive;
-    const result = await applyUserBanState({ userId, newStatus, adminId, reason, req });
+    const result = await applyUserBanState({ userId, newStatus, adminId, reason, req, beforeRow: before[0] });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json({ message: `User ${newStatus ? 'unbanned' : 'banned'} successfully.`, is_active: newStatus });
   } catch (err) { logger.error('toggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user status.' }); }
