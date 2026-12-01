@@ -134,6 +134,7 @@
   "creditApplyChecklistDetailApproved": "Approved by a second administrator.",
   "creditApplyChecklistDetailAwaitingReview": "Awaiting review by our team.",
   "creditApplyChecklistDetailAwaitingVerification": "Complete identity verification to continue.",
+  "creditApplyVerifyIdentityLink": "Verify your identity",
   "creditApplyChecklistDetailClosed": "Activation is closed for this application.",
   "creditApplyChecklistDetailNeedsApplication": "Apply first. Approval follows your application.",
   "creditApplyChecklistDetailNeedsVerification": "Approval needs identity verification first.",
@@ -220,7 +221,7 @@
     "from": "From",
     "to": "To",
     "apply": "Apply",
-    "periodHelp": "Dates use UTC. Closed calendar months create immutable monthly documents on demand. Current or custom periods are interim reports.",
+    "periodHelp": "Dates are shown in UTC, and statement months are UTC calendar months. Closed months create immutable monthly documents on demand. Current or custom periods are interim reports.",
     "invalidPeriod": "Choose valid dates, with the end on or after the start and no later than today.",
     "loadingAccounts": "Loading credit accounts…",
     "accountsError": "Your credit accounts could not be loaded. Please try again.",
@@ -1025,6 +1026,7 @@
   "statusCompleted": "Completed",
   "statusCompletedWithFindings": "Completed with findings",
   "backToRestaurants": "Back to restaurants",
+  "backToCredit": "Back to OxSteed Credit",
   "partnerEyebrow": "OxSteed partner credit",
   "heroDescription": "One restricted credit balance you can use at participating restaurants under their current partner agreements.",
   "currency": "Currency",
@@ -1327,6 +1329,16 @@
   "withdrawalRequested": "Withdrawal requested.",
   "withdrawalRequestedCopy": "Withdrawing {{amount}}. You receive {{net}} after the fee. An admin will review it shortly.",
   "withdrawalHistory": "Withdrawal history",
+  "withdrawalStatus": {
+    "requested": "Requested",
+    "approved": "Approved",
+    "processing": "Processing",
+    "paid": "Paid",
+    "failed": "Failed",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled",
+    "requires_attention": "Needs attention"
+  },
   "withdrawalStatusLabel": "Status: {{status}}",
   "feeLabel": "Fee {{fee}}",
   "cancelling": "Cancelling...",
@@ -2621,7 +2633,7 @@
     "noConversionTargets": "No other currency is available to convert into right now.",
     "adminQuoteTitle": "Have an admin-issued quote?",
     "adminQuoteCopy": "Enter the Quote ID an administrator gave you. The amount must match the quote.",
-    "transferRecipientPlaceholder": "Customer ID, account number, or card number",
+    "transferRecipientPlaceholder": "Member code, account number, card number, or customer ID",
     "transferRecipientHint": "Ask the recipient for their member code, account number, or card number. Transfers only go to customer accounts."
   },
   "restaurantWallet": {
@@ -2936,6 +2948,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "Add Credit is unavailable right now",
+    "unavailableCopy": "Card payments are not set up for this app yet. Try again later or contact support.",
     "title": "Add money",
     "intro": "Add money to OxSteed Credit with a card. It is credited once the payment clears.",
     "credited": "Money added to your OxSteed Credit",
@@ -3005,6 +3019,7 @@
     "requestedTier": "Requested tier",
     "tierOption": "Tier {{tier}}",
     "requestVerification": "Request verification",
+    "verifyWithDidit": "Verify your identity with Didit",
     "requestSubmitted": "Verification request submitted",
     "requestFailed": "Could not submit the verification request",
     "rejectedTitle": "Verification not approved",

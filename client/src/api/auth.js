@@ -192,6 +192,10 @@ api.interceptors.response.use(
       // Keep the refresh token for transient outages so a visible retry can
       // recover the current page once the API/database is healthy again.
       if (isCurrentAuthEpoch(epoch) && !isTransientRefreshFailure(refreshError)) {
+        // B6 (D-1013): an idle-timed-out admin sees why on the login page.
+        if (refreshError?.response?.data?.code === 'idle_timeout' && typeof window !== 'undefined') {
+          try { window.sessionStorage.setItem('oxsteed:idle-signout', '1'); } catch (_) { /* ignore */ }
+        }
         clearStoredSession();
         // Tell the React auth state the session is dead. clearStoredSession
         // only wipes storage; without this the in-memory user survives and

@@ -401,10 +401,15 @@ describe('H5 hidden restaurant predicate', () => {
 });
 
 // ── H7: affiliate payout audit ───────────────────────────────────────────────
+// A3 (D-1002): affiliate payouts force-queue for dual approval. The maker
+// path returns 202 with the pending approval and moves no money (and
+// writes no payout audit row); the second admin's executor settles the
+// payout and writes the admin_audit_log row.
 describe('H7 affiliate payout audit', () => {
-  test('processing a payout writes an admin_audit_log row', async () => {
-    const payout = { id: 'pay-1', status: 'pending', total_commission_cents: 3000, affiliate_program_id: 'prg-1', helper_id: 'u1' };
-    keyed(async (sql) => {
+  const payout = { id: 'pay-1', status: 'pending', total_commission_cents: 3000, affiliate_program_id: 'prg-1', helper_id: 'u1' };
+
+  function payoutHandlers() {
+    return async (sql) => {
       if (sql.includes('FROM connect_accounts')) return { rows: [{ stripe_account_id: 'acct_9', payouts_enabled: true }], rowCount: 1 };
       if (sql.includes('FROM users') && sql.includes('didit_status')) return { rows: [{ w9_completed: true, didit_status: 'verified', didit_verified_at: new Date().toISOString() }], rowCount: 1 };
       if (sql.includes('FROM affiliate_payouts ap')) return { rows: [payout], rowCount: 1 };
@@ -416,7 +421,10 @@ describe('H7 affiliate payout audit', () => {
       if (sql.includes('FROM feature_flags')) return { rows: [{ is_enabled: true }], rowCount: 1 };
       if (sql.includes('FROM oxsteed_credit_rail_freezes')) return { rows: [], rowCount: 0 };
       return { rows: [], rowCount: 0 };
-    });
+    };
+  }
+
+  function makerApp() {
     // Review P3-787: payouts are Stripe Connect transfers to the owner's account.
     stripeMock.transfers = { create: jest.fn().mockResolvedValue({ id: 'tr_9' }) };
     const app = express();
@@ -424,8 +432,40 @@ describe('H7 affiliate payout audit', () => {
     app.use((req, _res, next) => { req.user = { id: 'u1' }; next(); });
     app.post('/payouts/:payoutId/process', affiliatePayoutsController.processPayout);
     app.use(errorHandler);
-    const res = await request(app).post('/payouts/pay-1/process').send({});
-    expect(res.status).toBe(200);
+    return app;
+  }
+
+  test('maker queues the payout: 202, no transfer, no audit row yet', async () => {
+    keyed(async (sql) => {
+      if (sql.includes('FROM money_movement_approvals WHERE idempotency_key')) return { rows: [], rowCount: 0 };
+      if (sql.includes('INSERT INTO money_movement_approvals')) {
+        return {
+          rows: [{
+            id: 'approval-1', movement_type: 'affiliate_payout', reference_key: 'affiliate-payout:pay-1',
+            amount_cents: 3000, currency_code: 'USD', status: 'pending', requested_by: 'u1',
+            requested_at: '2026-12-01T00:00:00.000Z', decided_by: null, decided_at: null, executed_at: null,
+          }],
+          rowCount: 1,
+        };
+      }
+      return payoutHandlers()(sql);
+    });
+    const res = await request(makerApp()).post('/payouts/pay-1/process').send({});
+    expect(res.status).toBe(202);
+    expect(res.body.code).toBe('money_movement_pending_approval');
+    expect(res.body.approval.movementType).toBe('affiliate_payout');
+    expect(stripeMock.transfers.create).not.toHaveBeenCalled();
+    const auditCall = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO admin_audit_log'));
+    expect(auditCall).toBeUndefined();
+  });
+
+  test('the dual-approved executor settles the payout and writes an admin_audit_log row', async () => {
+    keyed(payoutHandlers());
+    stripeMock.transfers = { create: jest.fn().mockResolvedValue({ id: 'tr_9' }) };
+    const updated = await affiliatePayoutsController.runAffiliatePayout({
+      payoutId: 'pay-1', adminId: 'u1', skipDualApproval: true, expectedAmountCents: 3000,
+    });
+    expect(updated).toMatchObject({ id: 'pay-1', status: 'completed' });
     const auditCall = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO admin_audit_log'));
     expect(auditCall).toBeTruthy();
     expect(auditCall[1][1]).toBe('affiliate_payout_processed');

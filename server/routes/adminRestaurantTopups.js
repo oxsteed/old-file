@@ -56,6 +56,7 @@ router.post('/topups/:topupId/clawback', moneyGate, strictLimiter, rejectImperso
     if (topup && topup.status === 'succeeded' && reason && Number.isSafeInteger(amountCents) && amountCents > 0) {
       const gate = await requestMoneyMovementApproval({
         movementType: 'restaurant_topup_clawback',
+        forceQueue: true,
         referenceKey: `restaurant-topup-clawback:${req.params.topupId}`,
         amountCents,
         currencyCode: String(topup.currency || 'USD'),

@@ -322,7 +322,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   if (reservation.refund.status === 'succeeded') {
     return { ...reservation, replay: true };
   }
-  // ADM-016: dual approval for above-threshold money movements. The gate
+  // ADM-016: dual approval for every money movement (forceQueue). The gate
   // runs after the reservation (which pins the exact amount) but before any
   // provider call, so a queued movement never touches Stripe until a second
   // admin approves it. The executor re-runs this function with
@@ -331,6 +331,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
     const { requestMoneyMovementApproval } = require('./dualApprovalService');
     const gate = await requestMoneyMovementApproval({
       movementType: dualApproval.movementType,
+      forceQueue: true,
       referenceKey: dualApproval.referenceKey,
       amountCents: Number(reservation.refund.amount_cents),
       currencyCode: reservation.transaction.currency || 'USD',

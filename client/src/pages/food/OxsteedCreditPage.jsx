@@ -48,7 +48,6 @@ import {
   createOxsteedCreditConversionQuote,
   convertOxsteedCredit,
   getOxsteedCreditFeeQuote,
-  requestOxsteedCreditWithdrawal,
   createOxsteedCreditTransfer,
   getOxsteedCreditTransferRecipient,
   resolveOxsteedCreditTransferRecipient,
@@ -80,6 +79,7 @@ import {
 import CreditWindDownBanner from '../../components/paymentLayers/CreditWindDownBanner';
 import CreditDisclosuresPanel from '../../components/paymentLayers/CreditDisclosuresPanel';
 import CreditDomainRecoveryLinks from '../../components/credit/CreditDomainRecoveryLinks';
+import IdentityVerificationPanel from '../../components/credit/IdentityVerificationPanel';
 import CreditDrawer from '../../components/credit/CreditDrawer';
 import CreditCardsDrawer from '../../components/credit/CreditCardsDrawer';
 import OxsteedCreditTopupPanel from '../../components/credit/OxsteedCreditTopupPanel';
@@ -295,13 +295,7 @@ export default function OxsteedCreditPage() {
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [evidenceSubmitting, setEvidenceSubmitting] = useState(false);
   // Phase 6 money-out state.
-  const [withdrawalAmount, setWithdrawalAmount] = useState('');
-  const [withdrawalFeeQuote, setWithdrawalFeeQuote] = useState(null);
-  const [withdrawalSubmitting, setWithdrawalSubmitting] = useState(false);
-  const [withdrawalChallenge, setWithdrawalChallenge] = useState(null);
-  const [withdrawalCode, setWithdrawalCode] = useState('');
   const [withdrawals, setWithdrawals] = useState([]);
-  const [createdWithdrawal, setCreatedWithdrawal] = useState(null);
   const [cancellingWithdrawalId, setCancellingWithdrawalId] = useState(null);
   // Group 13 Slice 4b (657): pending top-ups on the pending-activity list.
   const [pendingTopups, setPendingTopups] = useState([]);
@@ -361,7 +355,6 @@ export default function OxsteedCreditPage() {
   const [letterChallenge, setLetterChallenge] = useState(null);
   const [letterCode, setLetterCode] = useState('');
   const [letterBusy, setLetterBusy] = useState(false);
-  const withdrawalQuoteTimerRef = useRef(null);
   const loadRequestRef = useRef(0);
   const initialCurrencyRef = useRef(selectedCurrency);
   const partnerPageRequestRef = useRef(0);
@@ -518,6 +511,21 @@ export default function OxsteedCreditPage() {
     setMenuOpen(false);
     setActiveDrawer(name);
   };
+  // C8 (D-1023, P2-5): the history badge printed the raw status token
+  // (requested, paid, ...) next to the localized label. Map every stored
+  // status to its localized string; an unknown token falls back to itself
+  // rather than rendering blank.
+  const withdrawalStatusText = (status) => ({
+    requested: t('withdrawalStatus.requested'),
+    approved: t('withdrawalStatus.approved'),
+    processing: t('withdrawalStatus.processing'),
+    paid: t('withdrawalStatus.paid'),
+    failed: t('withdrawalStatus.failed'),
+    rejected: t('withdrawalStatus.rejected'),
+    cancelled: t('withdrawalStatus.cancelled'),
+    requires_attention: t('withdrawalStatus.requires_attention'),
+  }[status] || status);
+
   const closeDrawer = () => setActiveDrawer(null);
   const openTopupDrawer = (topupId = null) => {
     setMenuOpen(false);
@@ -1036,85 +1044,15 @@ export default function OxsteedCreditPage() {
     loadFailedTopups();
   }, [loadPendingTopups, loadFailedTopups]);
 
-  const refreshWithdrawalFeeQuote = (rawAmount) => {
-    if (withdrawalQuoteTimerRef.current) clearTimeout(withdrawalQuoteTimerRef.current);
-    const amountCents = parseCreditMajorAmount(rawAmount, selectedCurrency, railStatus?.currencyMetadata);
-    if (!amountCents) {
-      setWithdrawalFeeQuote(null);
-      return;
-    }
-    withdrawalQuoteTimerRef.current = setTimeout(async () => {
-      try {
-        const quote = await getOxsteedCreditFeeQuote({ operation: 'withdrawal', amountCents, currencyCode: selectedCurrency });
-        setWithdrawalFeeQuote(quote);
-      } catch {
-        setWithdrawalFeeQuote(null);
-      }
-    }, 500);
-  };
 
-  const onWithdrawalAmountChange = (event) => {
-    const value = event.target.value;
-    setWithdrawalAmount(value);
-    setCreatedWithdrawal(null);
-    refreshWithdrawalFeeQuote(value);
-  };
 
-  const submitWithdrawal = async (event, stepup = null) => {
-    if (event) event.preventDefault();
-    const amountCents = parseCreditMajorAmount(withdrawalAmount, selectedCurrency, railStatus?.currencyMetadata);
-    if (!amountCents) {
-      toast.error(t('enterValidAmount'));
-      return;
-    }
-    setWithdrawalSubmitting(true);
-    try {
-      const idempotencyKey = globalThis.crypto?.randomUUID?.()
-        || `credit-withdrawal-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const result = await requestOxsteedCreditWithdrawal({
-        amountCents,
-        currencyCode: selectedCurrency,
-        ...(stepup ? { stepupChallengeId: stepup.challengeId, stepupCode: stepup.code } : {}),
-      }, idempotencyKey);
-      setCreatedWithdrawal(result?.withdrawal || null);
-      setWithdrawalAmount('');
-      setWithdrawalFeeQuote(null);
-      setWithdrawalChallenge(null);
-      setWithdrawalCode('');
-      await loadWithdrawals();
-      await load({ quiet: true, currencyCode: selectedCurrency });
-      toast.success(t('withdrawalRequested'));
-    } catch (error) {
-      if (error?.response?.data?.code === 'credit_stepup_challenge_required' && !stepup) {
-        // Large withdrawal: get a verification code, then resubmit with it.
-        try {
-          const issued = await issueOxsteedCreditMoneyOutStepup({ actionType: 'withdrawal', amountCents, currencyCode: selectedCurrency });
-          setWithdrawalChallenge({ id: issued?.challenge?.id, expiresAt: issued?.challenge?.expiresAt });
-          toast.success(t('verificationCodeSent'));
-        } catch (issueError) {
-          toast.error(safeCreditErrorMessage(issueError, t('errorLoad')));
-        }
-      } else {
-        toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-      }
-    } finally {
-      setWithdrawalSubmitting(false);
-    }
-  };
 
-  const confirmWithdrawalStepup = (event) => {
-    event.preventDefault();
-    if (!withdrawalChallenge?.id || !withdrawalCode.trim()) {
-      toast.error(t('enterVerificationCode'));
-      return;
-    }
-    submitWithdrawal(null, { challengeId: withdrawalChallenge.id, code: withdrawalCode.trim() });
-  };
 
   // Credit redesign (D-798): the recipient is resolved by customer UUID,
-  // by 10-digit account number, or by 16-digit card number (typed or
-  // scanned). An account/card resolution stamps the exact input it
-  // resolved (resolvedFor) so the review gate only unlocks that input.
+  // by 10-digit account number, by 16-digit card number (typed or
+  // scanned), or by 8-digit member code (A4, D-1003). An account/card/code
+  // resolution stamps the exact input it resolved (resolvedFor) so the
+  // review gate only unlocks that input.
   const scheduleTransferRecipientLookup = (rawId) => {
     if (recipientLookupTimerRef.current) clearTimeout(recipientLookupTimerRef.current);
     const id = String(rawId || '').trim();
@@ -1133,7 +1071,9 @@ export default function OxsteedCreditPage() {
           : await resolveOxsteedCreditTransferRecipient(
             kind === 'accountNumber'
               ? { accountNumber: id.replace(/[\s-]/g, '') }
-              : { cardNumber: id.replace(/[\s-]/g, '') },
+              : kind === 'memberCode'
+                ? { memberCode: id.replace(/[\s-]/g, '') }
+                : { cardNumber: id.replace(/[\s-]/g, '') },
           );
         if (recipient && recipient.displayName && (kind !== 'customerId' || String(recipient.customerId) === id)) {
           setTransferRecipient(kind === 'customerId' ? recipient : { ...recipient, resolvedFor: id });
@@ -1472,9 +1412,6 @@ export default function OxsteedCreditPage() {
                   <button type="button" className="ox-credit-hero-action" disabled={Boolean(sendBlockedReason)} onClick={() => openDrawer('send')}>
                     <ArrowUpRight size={18} aria-hidden="true" /> {t('redesign.send')}
                   </button>
-                  <button type="button" className="ox-credit-hero-action" disabled={Boolean(moneyOutReason)} onClick={() => openDrawer('withdraw')}>
-                    <ArrowDownLeft size={18} aria-hidden="true" /> {t('redesign.withdraw')}
-                  </button>
                   <button type="button" className="ox-credit-hero-action" disabled={Boolean(moneyOutReason)} onClick={() => openDrawer('pay')}>
                     <Store size={18} aria-hidden="true" /> {t('redesign.payInStore')}
                   </button>
@@ -1517,6 +1454,11 @@ export default function OxsteedCreditPage() {
                 </div>
               </section>
             )}
+
+            {/* B8 (D-1015): identity verification lives on the Credit page
+                now, not only on /wallet. The panel links to /verify-identity
+                so Didit starts in-flow; manual review is the fallback. */}
+            <IdentityVerificationPanel currency={currency} />
 
             <div className="ox-credit-sections">
               <section className="ox-credit-panel" id="credit-activity">
@@ -1610,6 +1552,12 @@ export default function OxsteedCreditPage() {
                   <p className="ox-credit-panel-copy">{t('redesign.helpCopy')}</p>
                   <p className="ox-credit-panel-copy"><Link to="/support/escalation" className="ox-credit-detail-link">{t('contactSupport')} <ArrowUpRight size={14} /></Link></p>
                 </section>
+                {!!withdrawals.length && (
+                  <section className="ox-credit-panel ox-credit-withdraw-panel" aria-labelledby="credit-withdraw-history-heading">
+                    <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('moneyOutEyebrow')}</p><h2 id="credit-withdraw-history-heading">{t('withdrawalHistory')}</h2></div><ShieldCheck size={20} /></div>
+                    <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('withdrawalHistory')}</strong><span>{withdrawals.length}</span></div><div className="ox-credit-hold-list">{withdrawals.map((withdrawal) => <article key={withdrawal.id}><div><strong>{money(withdrawal.amountCents, withdrawal.currencyCode)}</strong><span>{t('withdrawalStatusLabel', { status: withdrawalStatusText(withdrawal.status) })}{withdrawal.feeCents ? ` · ${t('feeLabel', { fee: money(withdrawal.feeCents, withdrawal.currencyCode) })}` : ''}</span><small>{dateTime(withdrawal.createdAt, t)}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${withdrawal.status}`}>{withdrawalStatusText(withdrawal.status)}</span>{['requested'].includes(withdrawal.status) && <button type="button" onClick={() => cancelWithdrawal(withdrawal)} disabled={cancellingWithdrawalId === withdrawal.id}>{cancellingWithdrawalId === withdrawal.id ? t('cancelling') : t('cancel')}</button>}</div></article>)}</div></div>
+                  </section>
+                )}
               </div>
             </div>
 
@@ -1636,15 +1584,6 @@ accountStatus === 'active' && limitSummary?.transfers?.enabled && <section class
             )}
           </CreditDrawer>
 
-          <CreditDrawer open={activeDrawer === 'withdraw'} onClose={closeDrawer} title={t('withdrawToBank')}>
-            {accountStatus === 'active' ? (
-accountStatus === 'active' && <section className="ox-credit-panel ox-credit-withdraw-panel" aria-labelledby="credit-withdraw-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('moneyOutEyebrow')}</p><h2 id="credit-withdraw-heading">{t('withdrawToBank')}</h2></div><ShieldCheck size={20} /></div><p className="ox-credit-panel-copy">{t('withdrawCopy')}</p><form className="ox-credit-authorize-form" onSubmit={(event) => submitWithdrawal(event)}><label>{t('amount')}<input required inputMode="decimal" value={withdrawalAmount} onChange={onWithdrawalAmountChange} placeholder={amountPlaceholder(currency, railStatus?.currencyMetadata)} /></label><button type="submit" disabled={withdrawalSubmitting}>{withdrawalSubmitting ? t('requestingWithdrawal') : t('requestWithdrawal')}</button></form>{withdrawalFeeQuote && <div className="ox-credit-fee-quote" role="status"><span>{t('withdrawalFeeBreakdown', { fee: money(withdrawalFeeQuote.feeCents, withdrawalFeeQuote.currencyCode), net: money(Math.max(0, (parseCreditMajorAmount(withdrawalAmount, selectedCurrency, railStatus?.currencyMetadata) || 0) - withdrawalFeeQuote.feeCents), withdrawalFeeQuote.currencyCode) })}</span></div>}{withdrawalChallenge && <form className="ox-credit-stepup-form" onSubmit={confirmWithdrawalStepup}><strong>{t('verificationRequired')}</strong><span>{t('verificationCodeSentCopy')}</span><label>{t('verificationCode')}<input required inputMode="numeric" value={withdrawalCode} onChange={(event) => setWithdrawalCode(event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder={t('verificationCodePlaceholder')} /></label><button type="submit" disabled={withdrawalSubmitting}>{withdrawalSubmitting ? t('confirmingWithdrawal') : t('confirmWithdrawal')}</button></form>}{createdWithdrawal?.id && <div className="ox-credit-created-hold"><strong>{t('withdrawalRequested')}</strong><span>{t('withdrawalRequestedCopy', { amount: money(createdWithdrawal.amountCents, createdWithdrawal.currencyCode), net: money(createdWithdrawal.netAmountCents, createdWithdrawal.currencyCode) })}</span><code>{createdWithdrawal.id}</code></div>}{!!withdrawals.length && <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('withdrawalHistory')}</strong><span>{withdrawals.length}</span></div><div className="ox-credit-hold-list">{withdrawals.map((withdrawal) => <article key={withdrawal.id}><div><strong>{money(withdrawal.amountCents, withdrawal.currencyCode)}</strong><span>{t('withdrawalStatusLabel', { status: withdrawal.status })}{withdrawal.feeCents ? ` · ${t('feeLabel', { fee: money(withdrawal.feeCents, withdrawal.currencyCode) })}` : ''}</span><small>{dateTime(withdrawal.createdAt, t)}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${withdrawal.status}`}>{withdrawal.status}</span>{['requested'].includes(withdrawal.status) && <button type="button" onClick={() => cancelWithdrawal(withdrawal)} disabled={cancellingWithdrawalId === withdrawal.id}>{cancellingWithdrawalId === withdrawal.id ? t('cancelling') : t('cancel')}</button>}</div></article>)}</div></div>}</section>
-
-              
-            ) : (
-              <p className="ox-credit-panel-copy" role="status">{t('redesign.moneyOutBlockedAccount')}</p>
-            )}
-          </CreditDrawer>
 
           <CreditDrawer open={activeDrawer === 'pay'} onClose={closeDrawer} title={t('authorizeInStorePayment')}>
             {accountStatus === 'active' && partners.length > 0 ? (

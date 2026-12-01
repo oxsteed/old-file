@@ -152,8 +152,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     return r;
   }
 
-  // Ready owner: every gate passes. Amount 1000c is below the $500 dual
-  // threshold, so processPayout must move money on this single approval.
+  // Ready owner: every gate passes. A3 (D-1002) force-queues affiliate
+  // payouts for dual approval, so the maker path returns 202 even below
+  // the $500 threshold; execution is asserted through the core directly,
+  // exactly as the dual-approval executor calls it.
   async function readySetup({ total = 1000 } = {}) {
     const adminId = await makeUser({ role: 'admin' });
     const ownerId = await makeUser({});
@@ -174,13 +176,12 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     const { adminId, programId, payout } = await readySetup();
     mockTransfersCreate.mockResolvedValue({ id: `tr_synth_${tag}` });
 
-    const res = makeRes();
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), res, next);
-
-    expect(next).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(200);
-    expect(res.body.success).toBe(true);
+    // A3 (D-1002): execution via the dual-approval executor path.
+    const updated = await runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    });
+    expect(updated.status).toBe('completed');
     expect(mockTransfersCreate).toHaveBeenCalledTimes(1);
     const [transferArgs, transferOpts] = mockTransfersCreate.mock.calls[0];
     expect(transferArgs.amount).toBe(1000);
@@ -286,6 +287,30 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     expect(Number(approval.amount_cents)).toBe(60000);
   });
 
+  test('below-threshold payout also queues for dual approval and moves nothing', async () => {
+    // A3 (D-1002): forceQueue applies at every amount, not only above
+    // the $500 threshold. The 1000c payout queues exactly like the
+    // 60000c one above.
+    const { adminId, payout } = await readySetup({ total: 1000 });
+    mockTransfersCreate.mockResolvedValue({ id: `tr_synth_${tag}_queued_low` });
+
+    const res = makeRes();
+    const next = jest.fn();
+    await processPayout(processReq(adminId, payout.id), res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(202);
+    expect(res.body.code).toBe('money_movement_pending_approval');
+    expect(mockTransfersCreate).not.toHaveBeenCalled();
+    expect((await payoutRow(payout.id)).status).toBe('pending');
+    const { rows: [approval] } = await pool.query(
+      `SELECT * FROM money_movement_approvals WHERE reference_key = $1`,
+      [`affiliate-payout:${payout.id}`]
+    );
+    expect(approval).toBeDefined();
+    expect(Number(approval.amount_cents)).toBe(1000);
+  });
+
   test('missing W-9 fails closed without paying', async () => {
     const adminId = await makeUser({ role: 'admin' });
     const ownerId = await makeUser({ w9: false });
@@ -294,10 +319,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     await makeConnect(ownerId, true);
     await clearScreening(ownerId);
 
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), makeRes(), next);
-    expect(next.mock.calls[0][0].code).toBe('affiliate_tax_identity_required');
-    expect(next.mock.calls[0][0].status).toBe(403);
+    await expect(runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    })).rejects.toMatchObject({ code: 'affiliate_tax_identity_required', status: 403 });
     expect(mockTransfersCreate).not.toHaveBeenCalled();
     expect((await payoutRow(payout.id)).status).toBe('pending');
   });
@@ -310,9 +335,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     await makeConnect(ownerId, true);
     await clearScreening(ownerId);
 
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), makeRes(), next);
-    expect(next.mock.calls[0][0].code).toBe('affiliate_tax_identity_required');
+    await expect(runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    })).rejects.toMatchObject({ code: 'affiliate_tax_identity_required' });
     expect(mockTransfersCreate).not.toHaveBeenCalled();
     expect((await payoutRow(payout.id)).status).toBe('pending');
   });
@@ -327,9 +353,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     await makeConnect(ownerId, true);
     await clearScreening(ownerId);
 
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), makeRes(), next);
-    expect(next.mock.calls[0][0].code).toBe('affiliate_tax_identity_required');
+    await expect(runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    })).rejects.toMatchObject({ code: 'affiliate_tax_identity_required' });
     expect(mockTransfersCreate).not.toHaveBeenCalled();
     expect((await payoutRow(payout.id)).status).toBe('pending');
   });
@@ -343,10 +370,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     // Deliberately no screening row: manual_review screens every
     // unscreened subject as a hit, which must block the payout.
 
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), makeRes(), next);
-    expect(next.mock.calls[0][0].code).toBe('credit_sanctions_match');
-    expect(next.mock.calls[0][0].status).toBe(403);
+    await expect(runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    })).rejects.toMatchObject({ code: 'credit_sanctions_match', status: 403 });
     expect(mockTransfersCreate).not.toHaveBeenCalled();
     expect((await payoutRow(payout.id)).status).toBe('pending');
     const { rows: [hit] } = await pool.query(
@@ -361,10 +388,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     mockTransfersCreate.mockResolvedValue({ id: `tr_synth_${tag}_railoff` });
     try {
       await pool.query(`UPDATE feature_flags SET is_enabled = false WHERE key = 'oxsteed_credit_enabled'`);
-      const next = jest.fn();
-      await processPayout(processReq(adminId, payout.id), makeRes(), next);
-      expect(next.mock.calls[0][0].code).toBe('credit_rail_suspended');
-      expect(next.mock.calls[0][0].status).toBe(503);
+      await expect(runAffiliatePayout({
+        payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+        skipDualApproval: true, expectedAmountCents: 1000,
+      })).rejects.toMatchObject({ code: 'credit_rail_suspended', status: 503 });
       expect(mockTransfersCreate).not.toHaveBeenCalled();
       expect((await payoutRow(payout.id)).status).toBe('pending');
     } finally {
@@ -379,10 +406,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
       await pool.query(
         `INSERT INTO oxsteed_credit_rail_freezes (reason) VALUES ('synthetic-core-freeze')`
       );
-      const next = jest.fn();
-      await processPayout(processReq(adminId, payout.id), makeRes(), next);
-      expect(next.mock.calls[0][0].code).toBe('credit_rail_frozen');
-      expect(next.mock.calls[0][0].status).toBe(503);
+      await expect(runAffiliatePayout({
+        payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+        skipDualApproval: true, expectedAmountCents: 1000,
+      })).rejects.toMatchObject({ code: 'credit_rail_frozen', status: 503 });
       expect(mockTransfersCreate).not.toHaveBeenCalled();
       expect((await payoutRow(payout.id)).status).toBe('pending');
     } finally {
@@ -398,10 +425,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     await clearScreening(ownerId);
     // Deliberately no connect_accounts row.
 
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), makeRes(), next);
-    expect(next.mock.calls[0][0].code).toBe('no_payout_account');
-    expect(next.mock.calls[0][0].status).toBe(400);
+    await expect(runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    })).rejects.toMatchObject({ code: 'no_payout_account', status: 400 });
     expect(mockTransfersCreate).not.toHaveBeenCalled();
     expect((await payoutRow(payout.id)).status).toBe('pending');
   });
@@ -414,9 +441,10 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     await makeConnect(ownerId, false);
     await clearScreening(ownerId);
 
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), makeRes(), next);
-    expect(next.mock.calls[0][0].code).toBe('no_payout_account');
+    await expect(runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    })).rejects.toMatchObject({ code: 'no_payout_account' });
     expect(mockTransfersCreate).not.toHaveBeenCalled();
     expect((await payoutRow(payout.id)).status).toBe('pending');
   });
@@ -425,15 +453,17 @@ dbDescribe('newer affiliate payout core against the real database', () => {
     const { adminId, payout } = await readySetup();
     mockTransfersCreate.mockResolvedValue({ id: `tr_synth_${tag}_once` });
 
-    const res1 = makeRes();
-    await processPayout(processReq(adminId, payout.id), res1, jest.fn());
-    expect(res1.statusCode).toBe(200);
+    const updated = await runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    });
+    expect(updated.status).toBe('completed');
     expect(mockTransfersCreate).toHaveBeenCalledTimes(1);
 
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), makeRes(), next);
-    expect(next.mock.calls[0][0].code).toBe('invalid_payout_state');
-    expect(next.mock.calls[0][0].status).toBe(409);
+    await expect(runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    })).rejects.toMatchObject({ code: 'invalid_payout_state', status: 409 });
     expect(mockTransfersCreate).toHaveBeenCalledTimes(1);
     const done = await payoutRow(payout.id);
     expect(done.status).toBe('completed');
@@ -452,11 +482,11 @@ dbDescribe('newer affiliate payout core against the real database', () => {
       [payout.id]
     );
 
-    const res = makeRes();
-    const next = jest.fn();
-    await processPayout(processReq(adminId, payout.id), res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(200);
+    const updated = await runAffiliatePayout({
+      payoutId: payout.id, adminId, req: processReq(adminId, payout.id),
+      skipDualApproval: true, expectedAmountCents: 1000,
+    });
+    expect(updated.status).toBe('completed');
     expect(mockTransfersCreate).toHaveBeenCalledTimes(1);
     expect(mockTransfersCreate.mock.calls[0][1].idempotencyKey).toBe(`affiliate-payout:${payout.id}`);
     expect((await payoutRow(payout.id)).status).toBe('completed');

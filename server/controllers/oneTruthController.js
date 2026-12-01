@@ -8,8 +8,7 @@ const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { logAdminAction } = require('../services/auditService');
 const {
-  checkInvestigationAccess,
-  logInvestigationRead,
+  listActiveGrants,
   logOneTruthRead,
   requestInvestigationAccess,
   InvestigationAccessError,
@@ -58,6 +57,7 @@ async function buildUserSelect(client) {
     'latitude', 'longitude', 'last_login_ip', 'last_known_ip_hash',
     'terms_acceptance_ua', 'didit_identity_hash', 'referral_code',
     'referred_by', 'profile_photo_url', 'identity_verified',
+    'didit_status', 'background_check_status',
   ];
   const cols = [...always];
   for (const col of optional) {
@@ -184,8 +184,11 @@ function buildBoundaryClause(def, fields, startIndex) {
     else if (Array.isArray(def.ranges) && def.ranges.length) {
       for (const range of def.ranges) {
         if (!Number.isFinite(range?.start) || !Number.isFinite(range?.end)) continue;
+        // C7 (D-1017, P3-5): compare the digit string as BIGINT with a
+        // length guard. A long digit string overflows 32-bit INTEGER and
+        // errors the whole query; zip digits are at most a handful long.
         fragments.push(
-          `(NULLIF(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g'), '') IS NOT NULL AND CAST(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g') AS INTEGER) BETWEEN $${idx} AND $${idx + 1})`
+          `(NULLIF(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g'), '') IS NOT NULL AND LENGTH(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g')) BETWEEN 1 AND 18 AND CAST(regexp_replace(COALESCE(${fields.zip}, ''), '\\D', '', 'g') AS BIGINT) BETWEEN $${idx} AND $${idx + 1})`
         );
         params.push(range.start, range.end);
         idx += 2;
@@ -221,13 +224,28 @@ function combineClauses(parts) {
 // audit entry; masked for delegated analysts (super-admins keep full values,
 // matching pre-existing behavior).
 const SENSITIVE_LIST_FIELDS = [
-  'phone', 'phone_number', 'last_login_ip', 'last_known_ip_hash',
+  'email', 'phone', 'phone_number', 'last_login_ip', 'last_known_ip_hash',
   'didit_identity_hash', 'terms_acceptance_ua',
 ];
 
+// Email-audit batch A6 (D-1005): analysts see masked emails too (first
+// character + domain; the local part stays hidden).
+function maskEmailAddress(email) {
+  const value = String(email || '');
+  const at = value.indexOf('@');
+  if (at <= 0) return value ? '[redacted]' : null;
+  return `${value[0]}***@${value.slice(at + 1)}`;
+}
+
+// A6: every masked field collapses distinct raw values onto one identical
+// placeholder string ('***.***.***.***', '[redacted]'). Those placeholders
+// must NEVER be compared for equality: two different IPs, user agents, or
+// Didit hashes all read as a "match". Match flags come from
+// evidenceMatchesFor below, which compares raw values server-side.
 function maskPII(users) {
   return users.map((u) => ({
     ...u,
+    email: u.email ? maskEmailAddress(u.email) : null,
     phone: u.phone ? `***${String(u.phone).slice(-4)}` : null,
     phone_number: u.phone_number ? `***${String(u.phone_number).slice(-4)}` : null,
     last_login_ip: u.last_login_ip ? '***.***.***.***' : null,
@@ -235,6 +253,72 @@ function maskPII(users) {
     didit_identity_hash: u.didit_identity_hash ? '[redacted]' : null,
     terms_acceptance_ua: u.terms_acceptance_ua ? '[redacted]' : null,
   }));
+}
+
+// C3 (D-1018, P2-2): "verified" is not identity_verified alone. A user
+// counts as verified when the identity check passed, Didit verified them,
+// or their background check passed. The stats count, the queue badge, the
+// drawer evidence row, and the A6 evidence match all use this one
+// definition.
+function isVerifiedUser(user) {
+  if (!user) return false;
+  return Boolean(user.identity_verified)
+    || user.didit_status === 'verified'
+    || user.background_check_status === 'passed';
+}
+
+// A6: per-row evidence match flags computed from RAW values, before any
+// masking. The drawer renders these flags instead of comparing the
+// displayed (possibly masked) strings. Didit matches only when both
+// hashes are present AND equal: two users who merely both completed Didit
+// are not a match. Identity matches only when both are verified: two
+// unverified users are not evidence of duplication. The rest keep the
+// drawer's equal-display semantics, now on raw values.
+function evidenceMatchesFor(userA, userB) {
+  const nameOf = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+  const locationOf = (u) => [u.city, u.state, u.country].filter(Boolean).join(', ').trim();
+  const digitsOf = (v) => String(v || '').replace(/\D/g, '');
+  const dayOf = (v) => {
+    const d = v ? new Date(v) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+  };
+  const nameA = nameOf(userA);
+  const nameB = nameOf(userB);
+  const emailA = String(userA.email || '').toLowerCase();
+  const emailB = String(userB.email || '').toLowerCase();
+  const phoneA = digitsOf(userA.phone || userA.phone_number);
+  const phoneB = digitsOf(userB.phone || userB.phone_number);
+  const ipA = userA.last_login_ip || null;
+  const ipB = userB.last_login_ip || null;
+  const uaA = userA.terms_acceptance_ua || null;
+  const uaB = userB.terms_acceptance_ua || null;
+  const diditA = userA.didit_identity_hash || null;
+  const diditB = userB.didit_identity_hash || null;
+  const referralA = userA.referral_code || userA.referred_by || null;
+  const referralB = userB.referral_code || userB.referred_by || null;
+  const locationA = locationOf(userA);
+  const locationB = locationOf(userB);
+  const businessesA = Number(userA.businesses?.length ?? userA.business_count ?? 0);
+  const businessesB = Number(userB.businesses?.length ?? userB.business_count ?? 0);
+  const jobsA = `${userA.ops?.jobsPosted || 0} / ${userA.ops?.jobsWorked || 0}`;
+  const jobsB = `${userB.ops?.jobsPosted || 0} / ${userB.ops?.jobsWorked || 0}`;
+  return {
+    adminOneTruthEvidenceName: Boolean(nameA && nameB && nameA.toLowerCase() === nameB.toLowerCase()),
+    adminOneTruthEvidenceEmail: Boolean(emailA && emailB && emailA === emailB),
+    adminOneTruthEvidencePhone: Boolean(phoneA && phoneB && phoneA === phoneB),
+    adminOneTruthEvidenceLastIp: Boolean(ipA && ipB && ipA === ipB),
+    adminOneTruthEvidenceDevice: Boolean(uaA && uaB && uaA === uaB),
+    adminOneTruthEvidenceIdentity: Boolean(isVerifiedUser(userA) && isVerifiedUser(userB)),
+    adminOneTruthEvidenceDidit: Boolean(diditA && diditB && diditA === diditB),
+    adminOneTruthEvidenceReferral: Boolean(referralA && referralB && String(referralA).toLowerCase() === String(referralB).toLowerCase()),
+    adminOneTruthEvidenceCreated: Boolean(dayOf(userA.created_at) && dayOf(userA.created_at) === dayOf(userB.created_at)),
+    // C2 (D-1019, P2-5): shared Credit identifiers, from the summaries.
+    adminOneTruthEvidenceCreditAccount: Boolean(creditSharedFor(userA, userB)?.sharedAccount),
+    adminOneTruthEvidenceCreditCard: Boolean((creditSharedFor(userA, userB)?.sharedCardLast4s || []).length > 0),
+    adminOneTruthEvidenceLocation: Boolean(locationA && locationB && locationA.toLowerCase() === locationB.toLowerCase()),
+    adminOneTruthEvidenceBusinesses: businessesA === businessesB,
+    adminOneTruthEvidenceJobs: jobsA === jobsB,
+  };
 }
 
 // Delegated analysts only ever see rows for user ids inside their active
@@ -259,10 +343,30 @@ const PAIR_REVIEW_STATUSES = ['reviewed', 'confirmed', 'dismissed'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Deterministic pair key: the two user ids sorted, joined with ':'.
-// Matches the one_truth_pair_reviews primary key (migration 716).
+// Matches the one_truth_pair_reviews primary key (migration 722).
 function pairKeyFor(idA, idB) {
-  const [a, b] = [String(idA), String(idB)].sort();
+  // C7 (D-1017, P3-2): lowercase before sorting. Postgres UUIDs are
+  // normally lowercase, but the UUID regex accepts mixed case, and a
+  // case-sensitive sort would order the same two ids differently from the
+  // user_a_id < user_b_id check on the UUID-typed columns.
+  const [a, b] = [String(idA).toLowerCase(), String(idB).toLowerCase()].sort();
   return `${a}:${b}`;
+}
+
+// C7 (D-1017, P3-8): 'reviewed' is a triage mark, not a verdict. A pair
+// is undecided (still open work) while it has no review or its review is
+// 'reviewed'; only 'confirmed' and 'dismissed' decide it.
+function isUndecidedReview(review) {
+  return !review || review.status === 'reviewed';
+}
+
+function earliestOf(a, b) {
+  const da = a ? new Date(a) : null;
+  const db = b ? new Date(b) : null;
+  if (da && !Number.isNaN(da.getTime()) && db && !Number.isNaN(db.getTime())) {
+    return da <= db ? a : b;
+  }
+  return a || b || null;
 }
 
 // Account-creation cohort for the suspect queue cohort filter (YYYY-MM).
@@ -287,6 +391,34 @@ async function getPairReviews(client, pairKeys) {
     [pairKeys]
   );
   for (const row of rows) map.set(row.pair_key, row);
+  // B7 (D-1014): attach two-admin vote counts. A pair with one confirm
+  // vote is pending, not confirmed; the review row stays 'reviewed' until
+  // the second distinct admin votes.
+  const { rows: confirmExists } = await client.query(
+    tableExistsQuery('one_truth_pair_confirmations'),
+    ['one_truth_pair_confirmations']
+  );
+  if (confirmExists[0]?.exists) {
+    const { rows: votes } = await client.query(
+      `SELECT pair_key, action, COUNT(DISTINCT admin_id)::int AS n
+         FROM one_truth_pair_confirmations
+        WHERE pair_key = ANY($1)
+        GROUP BY pair_key, action`,
+      [pairKeys]
+    );
+    for (const v of votes) {
+      const review = map.get(v.pair_key);
+      if (!review) continue;
+      review.confirmations = review.confirmations || { confirm: 0, dismiss: 0 };
+      review.confirmations[v.action] = v.n;
+    }
+    for (const review of map.values()) {
+      review.confirmations = review.confirmations || { confirm: 0, dismiss: 0 };
+      review.pendingConfirmation =
+        (review.status !== 'confirmed' && review.confirmations.confirm === 1)
+        || (review.status === 'confirmed' && review.confirmations.dismiss === 1);
+    }
+  }
   return map;
 }
 
@@ -505,6 +637,7 @@ async function attachBusinesses(client, users) {
             b.created_at, b.deleted_at
      FROM businesses b
      WHERE b.user_id = ANY($1)
+       AND b.deleted_at IS NULL
      ORDER BY b.created_at ASC`,
     [userIds]
   );
@@ -615,6 +748,15 @@ async function attachOperationalCounts(client, users) {
      GROUP BY user_id`,
     'consultingSessions'
   );
+  // C3 (D-1018, P2-11): sessions where the user is the consultant.
+  await addGroupedCount(
+    'consulting_sessions',
+    `SELECT consultant_assigned_id AS user_id, COUNT(*)::int AS count
+     FROM consulting_sessions
+     WHERE consultant_assigned_id = ANY($1)
+     GROUP BY consultant_assigned_id`,
+    'consultingSessionsAsConsultant'
+  );
 
   const results = await Promise.all(queries);
   for (const result of results) {
@@ -624,16 +766,163 @@ async function attachOperationalCounts(client, users) {
     }
   }
 
+  return users.map((user) => {
+    const ops = opsMap.get(user.id) || zeroOps();
+    // C3 (D-1018, P2-11): the drawer total is client sessions plus
+    // sessions the user consulted on.
+    const consultingSessions = (ops.consultingSessions || 0) + (ops.consultingSessionsAsConsultant || 0);
+    const { consultingSessionsAsConsultant: _consultantSide, ...rest } = ops;
+    return {
+      ...user,
+      // Every id is seeded above; never fall back to another user's counts.
+      ops: { ...rest, consultingSessions },
+    };
+  });
+}
+
+// C2 (D-1019, P2-5): OxSteed Credit summary per user. Only summary
+// figures and last-4 identifiers: no full account or card number ever
+// leaves the server on this endpoint. Each query is guarded by
+// tableExistsQuery so a database predating a Credit table still serves.
+async function attachCreditSummary(client, users) {
+  if (!users.length) return users;
+  const userIds = users.map((user) => user.id);
+  const zeroCredit = () => ({
+    hasAccount: false,
+    accounts: [],
+    cards: 0,
+    activeCards: 0,
+    cardLast4s: [],
+    activeHolds: 0,
+    activeHoldCents: 0,
+    cashouts: 0,
+    openCashouts: 0,
+    openDisputes: 0,
+    sanctionsHits: 0,
+  });
+  const creditMap = new Map(userIds.map((id) => [id, zeroCredit()]));
+
+  if ((await client.query(tableExistsQuery('oxsteed_credit_accounts'), ['oxsteed_credit_accounts'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT id, customer_id, account_number, balance_cents, reserved_cents, status, currency_code
+       FROM oxsteed_credit_accounts
+       WHERE customer_id = ANY($1) AND account_type = 'customer_wallet'`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.customer_id);
+      if (!entry) continue;
+      entry.hasAccount = true;
+      entry.accounts.push({
+        accountId: row.id,
+        accountNumberLast4: row.account_number ? String(row.account_number).slice(-4) : null,
+        balanceCents: Number(row.balance_cents) || 0,
+        reservedCents: Number(row.reserved_cents) || 0,
+        status: row.status,
+        currencyCode: row.currency_code,
+      });
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('oxsteed_credit_cards'), ['oxsteed_credit_cards'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT customer_id, credential_last4, status
+       FROM oxsteed_credit_cards WHERE customer_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.customer_id);
+      if (!entry) continue;
+      entry.cards += 1;
+      if (row.status === 'active') entry.activeCards += 1;
+      if (row.credential_last4) entry.cardLast4s.push(String(row.credential_last4));
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('oxsteed_credit_holds'), ['oxsteed_credit_holds'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT customer_id, amount_cents, status
+       FROM oxsteed_credit_holds WHERE customer_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.customer_id);
+      if (!entry || row.status !== 'active') continue;
+      entry.activeHolds += 1;
+      entry.activeHoldCents += Number(row.amount_cents) || 0;
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('credit_cashout_requests'), ['credit_cashout_requests'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT user_id, status FROM credit_cashout_requests WHERE user_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.user_id);
+      if (!entry) continue;
+      entry.cashouts += 1;
+      if (['requested', 'held_for_review', 'submitting', 'submitted'].includes(row.status)) entry.openCashouts += 1;
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('credit_cashout_disputes'), ['credit_cashout_disputes'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT user_id, status FROM credit_cashout_disputes WHERE user_id = ANY($1)`,
+      [userIds],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.user_id);
+      if (!entry || row.status !== 'open') continue;
+      entry.openDisputes += 1;
+    }
+  }
+
+  if ((await client.query(tableExistsQuery('credit_sanctions_screening_requests'), ['credit_sanctions_screening_requests'])).rows[0]?.exists) {
+    const { rows } = await client.query(
+      `SELECT subject_id, outcome FROM credit_sanctions_screening_requests
+       WHERE subject_type = 'customer' AND subject_id = ANY($1::text[])`,
+      [userIds.map(String)],
+    );
+    for (const row of rows) {
+      const entry = creditMap.get(row.subject_id);
+      if (!entry || row.outcome !== 'hit') continue;
+      entry.sanctionsHits += 1;
+    }
+  }
+
   return users.map((user) => ({
     ...user,
-    // Every id is seeded above; never fall back to another user's counts.
-    ops: opsMap.get(user.id) || zeroOps(),
+    credit: creditMap.get(user.id) || zeroCredit(),
   }));
+}
+
+// C2 (D-1019, P2-5): what the two accounts share on the Credit rail.
+// A shared account id or card last-4 is the strongest duplicate signal
+// Credit can give; both-sanctioned / both-disputed / both-held are
+// corroborating, not conclusive on their own.
+function creditSharedFor(userA, userB) {
+  const a = userA.credit;
+  const b = userB.credit;
+  if (!a || !b) return null;
+  const aAccountIds = new Set((a.accounts || []).map((x) => x.accountId));
+  const sharedAccount = (b.accounts || []).some((x) => aAccountIds.has(x.accountId));
+  const aLast4 = new Set(a.cardLast4s || []);
+  const sharedCardLast4s = (b.cardLast4s || []).filter((last4) => aLast4.has(last4));
+  return {
+    sharedAccount,
+    sharedCardLast4s,
+    bothSanctioned: (a.sanctionsHits || 0) > 0 && (b.sanctionsHits || 0) > 0,
+    bothDisputed: (a.openDisputes || 0) > 0 && (b.openDisputes || 0) > 0,
+    bothHeld: (a.activeHolds || 0) > 0 && (b.activeHolds || 0) > 0,
+  };
 }
 
 async function enrichUsers(client, users) {
   const withBusinesses = await attachBusinesses(client, users);
-  return attachOperationalCounts(client, withBusinesses);
+  const withOps = await attachOperationalCounts(client, withBusinesses);
+  const withCredit = await attachCreditSummary(client, withOps);
+  return withCredit.map((user) => ({ ...user, verified: isVerifiedUser(user) }));
 }
 
 /**
@@ -643,31 +932,117 @@ async function enrichUsers(client, users) {
  * group of k users yields k-1 links. `mode: 'pairwise'` keeps the deprecated
  * k(k-1)/2 shape for one release. See services/oneTruthPairing.js.
  */
+/**
+ * Email-audit batch B1 (D-1008) + B2 (D-1009): discover every declared
+ * duplicate signal, not just phone and IP.
+ *
+ * - same_phone: digits only, on COALESCE(phone_number, phone) (B2), so
+ *   '+1 555-123-4567' and '15551234567' group together; fewer than 7
+ *   digits is not a phone.
+ * - same_ip: last login IP, as before.
+ * - same_ip_hash: last_known_ip_hash.
+ * - same_name: lowercased, trimmed first + last name.
+ * - same_device_terms: the terms-acceptance user agent string.
+ * - same_didit_hash: the verified Didit person behind the account,
+ *   from identity_verifications rows (provider 'didit'), per decision 8.
+ *   The group key is person_public_id: two accounts whose Didit checks
+ *   resolved to the same person share it. The hash columns cannot group:
+ *   users.didit_identity_hash and identity_verifications
+ *   .provider_identity_hash both carry unique partial indexes, so two
+ *   users can never share either value.
+ * - same_referral: the same referrer (referred_by).
+ * - close_created: accounts created on the same calendar day.
+ * Staff accounts never reach here: both callers scope to non-admin
+ * users (decision 8). Pairing merges all signals for one pair into a
+ * single scored card (services/oneTruthPairing.js).
+ */
+async function discoverSignalGroups(client, whereFragment, params) {
+  const groups = [];
+  const pushGroups = (rows, signalType, label) => {
+    for (const g of rows) {
+      groups.push({ signalType, label, weight: SIGNAL_WEIGHTS[signalType], userIds: g.user_ids });
+    }
+  };
+
+  const { rows: phoneGroups } = await client.query(
+    `SELECT regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g') AS digits,
+            array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment}
+       AND COALESCE(u.phone_number, u.phone) IS NOT NULL
+       AND regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g') != ''
+     GROUP BY digits HAVING COUNT(*) > 1 AND LENGTH(regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g')) >= 7`,
+    params
+  );
+  pushGroups(phoneGroups, 'same_phone', 'Same phone number');
+
+  const { rows: ipGroups } = await client.query(
+    `SELECT u.last_login_ip, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.last_login_ip IS NOT NULL
+     GROUP BY u.last_login_ip HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(ipGroups, 'same_ip', 'Same last login IP');
+
+  const { rows: ipHashGroups } = await client.query(
+    `SELECT u.last_known_ip_hash, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.last_known_ip_hash IS NOT NULL AND u.last_known_ip_hash != ''
+     GROUP BY u.last_known_ip_hash HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(ipHashGroups, 'same_ip_hash', 'Same IP hash');
+
+  const { rows: nameGroups } = await client.query(
+    `SELECT LOWER(TRIM(u.first_name)) || '|' || LOWER(TRIM(u.last_name)) AS name_key,
+            array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment}
+       AND u.first_name IS NOT NULL AND TRIM(u.first_name) != ''
+       AND u.last_name IS NOT NULL AND TRIM(u.last_name) != ''
+     GROUP BY name_key HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(nameGroups, 'same_name', 'Same name');
+
+  const { rows: deviceGroups } = await client.query(
+    `SELECT u.terms_acceptance_ua, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.terms_acceptance_ua IS NOT NULL AND u.terms_acceptance_ua != ''
+     GROUP BY u.terms_acceptance_ua HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(deviceGroups, 'same_device_terms', 'Same device terms');
+
+  const { rows: diditGroups } = await client.query(
+    `SELECT person_public_id, array_agg(user_id ORDER BY created_at ASC NULLS LAST, user_id) AS user_ids
+     FROM (SELECT DISTINCT iv.person_public_id, u.id AS user_id, u.created_at
+           FROM users u JOIN identity_verifications iv ON iv.user_id = u.id
+           WHERE ${whereFragment} AND iv.provider = 'didit'
+             AND iv.person_public_id IS NOT NULL AND iv.person_public_id != '') sub
+     GROUP BY person_public_id HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(diditGroups, 'same_didit_hash', 'Same Didit identity');
+
+  const { rows: referralGroups } = await client.query(
+    `SELECT u.referred_by, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.referred_by IS NOT NULL
+     GROUP BY u.referred_by HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(referralGroups, 'same_referral', 'Same referrer');
+
+  const { rows: createdGroups } = await client.query(
+    `SELECT DATE(u.created_at) AS created_day, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
+     FROM users u WHERE ${whereFragment} AND u.created_at IS NOT NULL
+     GROUP BY created_day HAVING COUNT(*) > 1`,
+    params
+  );
+  pushGroups(createdGroups, 'close_created', 'Created the same day');
+
+  return groups;
+}
+
 async function buildSuspectPairsIndexed(client, userIds, { mode = 'linear', withGroups = false } = {}) {
   if (!userIds.length) return withGroups ? { pairs: [], groups: [] } : [];
-  const groups = [];
-
-  // Same phone
-  const { rows: phoneGroups } = await client.query(
-    `SELECT phone, array_agg(id ORDER BY created_at ASC NULLS LAST, id) AS user_ids
-     FROM users WHERE id = ANY($1) AND phone IS NOT NULL AND phone != ''
-     GROUP BY phone HAVING COUNT(*) > 1`,
-    [userIds]
-  );
-  for (const g of phoneGroups) {
-    groups.push({ signalType: 'same_phone', label: 'Same phone number', weight: SIGNAL_WEIGHTS.same_phone, userIds: g.user_ids });
-  }
-
-  // Same last login IP
-  const { rows: ipGroups } = await client.query(
-    `SELECT last_login_ip, array_agg(id ORDER BY created_at ASC NULLS LAST, id) AS user_ids
-     FROM users WHERE id = ANY($1) AND last_login_ip IS NOT NULL
-     GROUP BY last_login_ip HAVING COUNT(*) > 1`,
-    [userIds]
-  );
-  for (const g of ipGroups) {
-    groups.push({ signalType: 'same_ip', label: 'Same last login IP', weight: SIGNAL_WEIGHTS.same_ip, userIds: g.user_ids });
-  }
+  const groups = await discoverSignalGroups(client, 'u.id = ANY($1)', [userIds]);
 
   // Same bound as the scoped suspect-list path below: without maxPairs,
   // pairs across many small groups are unbounded even in linear mode,
@@ -720,29 +1095,7 @@ function buildSuspectScopeWhere(scope, analystIds) {
 
 async function buildSuspectPairsScoped(client, scope, analystIds, { mode = 'linear', withGroups = false } = {}) {
   const { where, params } = buildSuspectScopeWhere(scope, analystIds);
-  const groups = [];
-
-  // Same phone
-  const { rows: phoneGroups } = await client.query(
-    `SELECT phone, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
-     FROM users u WHERE ${where} AND u.phone IS NOT NULL AND u.phone != ''
-     GROUP BY phone HAVING COUNT(*) > 1`,
-    params
-  );
-  for (const g of phoneGroups) {
-    groups.push({ signalType: 'same_phone', label: 'Same phone number', weight: SIGNAL_WEIGHTS.same_phone, userIds: g.user_ids });
-  }
-
-  // Same last login IP
-  const { rows: ipGroups } = await client.query(
-    `SELECT last_login_ip, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
-     FROM users u WHERE ${where} AND u.last_login_ip IS NOT NULL
-     GROUP BY last_login_ip HAVING COUNT(*) > 1`,
-    params
-  );
-  for (const g of ipGroups) {
-    groups.push({ signalType: 'same_ip', label: 'Same last login IP', weight: SIGNAL_WEIGHTS.same_ip, userIds: g.user_ids });
-  }
+  const groups = await discoverSignalGroups(client, where, params);
 
   const linked = linkSignalGroups(groups, mode, { maxPairs: oneTruthMaxPairs() });
   return withGroups ? linked : linked.pairs;
@@ -779,13 +1132,41 @@ async function countUsersWithMultipleBusinesses(client, scope, scopeIds) {
   return rows[0]?.count || 0;
 }
 
-exports.getFilters = async (_req, res) => {
+/**
+ * GET /admin/one-truth/grants/mine
+ *
+ * C6 (D-1022, P2-13): the sidebar shows One Truth only to super-admins
+ * and to analysts holding at least one active investigation grant. The
+ * count is the nav signal; the page itself stays reachable by URL and
+ * offers the access-request form to analysts without a grant.
+ */
+exports.getMyGrants = async (req, res) => {
+  try {
+    const grants = await listActiveGrants(req.user.id);
+    res.json({ active: grants.length });
+  } catch (err) {
+    sendOneTruthError(res, err, 'Failed to load investigation grants');
+  }
+};
+
+exports.getFilters = async (req, res) => {
   const client = await pool.connect();
   try {
     const [countries, regions] = await Promise.all([
       getCountryOptions(client),
       getRegionOptions(client),
     ]);
+    // C5 (D-1021, P2-10): the filters read is audit-logged like every
+    // other One Truth read (aggregate-level; no per-user PII here).
+    await logOneTruthRead({
+      readerAdminId: req.user.id,
+      grants: req.oneTruthGrants,
+      endpoint: 'one_truth_filters',
+      resultCount: countries.length + regions.length,
+      sensitiveFields: [],
+      piiMasked: false,
+      req,
+    });
     res.json({ countries, regions });
   } catch (err) {
     logger.error('oneTruth.getFilters error', { message: err.message, stack: err.stack });
@@ -811,14 +1192,36 @@ exports.listUsers = async (req, res) => {
     let idx = 1;
 
     if (search) {
-      conditions.push(`(
-        u.email ILIKE $${idx}
-        OR u.first_name ILIKE $${idx}
-        OR u.last_name ILIKE $${idx}
-        OR (u.first_name || ' ' || u.last_name) ILIKE $${idx}
-      )`);
+      // C7 (D-1017, P3-4): search also matches phone (display text or
+      // digits), the exact user id, and the Didit identity hash
+      // (users.didit_identity_hash or an identity_verifications row).
+      const searchClauses = [
+        `u.email ILIKE $${idx}`,
+        `u.first_name ILIKE $${idx}`,
+        `u.last_name ILIKE $${idx}`,
+        `(u.first_name || ' ' || u.last_name) ILIKE $${idx}`,
+        `u.phone ILIKE $${idx}`,
+        `u.phone_number ILIKE $${idx}`,
+      ];
       params.push(`%${search}%`);
       idx += 1;
+      const searchDigits = search.replace(/\D/g, '');
+      if (searchDigits.length >= 7) {
+        searchClauses.push(`regexp_replace(COALESCE(u.phone, ''), '\\D', '', 'g') LIKE $${idx}`);
+        searchClauses.push(`regexp_replace(COALESCE(u.phone_number, ''), '\\D', '', 'g') LIKE $${idx}`);
+        params.push(`%${searchDigits}%`);
+        idx += 1;
+      }
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search)) {
+        searchClauses.push(`u.id = $${idx}`);
+        params.push(search.toLowerCase());
+        idx += 1;
+      }
+      searchClauses.push(`u.didit_identity_hash ILIKE $${idx}`);
+      searchClauses.push(`EXISTS (SELECT 1 FROM identity_verifications iv WHERE iv.user_id = u.id AND (iv.provider_identity_hash ILIKE $${idx} OR iv.person_public_id ILIKE $${idx}))`);
+      params.push(`%${search}%`);
+      idx += 1;
+      conditions.push(`(${searchClauses.join('\n        OR ')})`);
     }
 
     const scopeClause = buildUserScopeClause(scope, idx);
@@ -918,7 +1321,9 @@ exports.listSuspects = async (req, res) => {
         id: pairKey,
         pairKey,
         review: reviews.get(pairKey) || null,
-        cohort: cohortOf(createdAtById.get(pair.userA.id)),
+        // C7 (D-1017, P3-7): the pair's cohort is the earlier of the two
+        // accounts' creation months, not user A alone.
+        cohort: cohortOf(earliestOf(createdAtById.get(pair.userA.id), createdAtById.get(pair.userB.id))),
       };
     });
 
@@ -939,7 +1344,7 @@ exports.listSuspects = async (req, res) => {
       ? Number(req.query.maxScore) : null;
     const reviewedFilter = String(req.query.reviewed || 'all').trim().toLowerCase();
     const cohortFilter = String(req.query.cohort || '').trim();
-    const isOpenPair = (p) => !p.review || p.review.status === 'reviewed';
+    const isOpenPair = (p) => isUndecidedReview(p.review);
 
     pairs = pairs.filter((pair) => {
       if (signalFilter.length && !pair.signals.some((s) => signalFilter.includes(s.type))) return false;
@@ -968,8 +1373,14 @@ exports.listSuspects = async (req, res) => {
     const pagedPairs = paged.map((pair) => {
       const userA = userMap.get(pair.userA.id) || pair.userA;
       const userB = userMap.get(pair.userB.id) || pair.userB;
+      // A6: match flags from raw values, computed before masking, so the
+      // drawer never compares two identical placeholders (or two
+      // "Present" labels) and calls them a match.
+      const evidenceMatches = evidenceMatchesFor(userA, userB);
       return {
         ...pair,
+        evidenceMatches,
+        creditShared: creditSharedFor(userA, userB),
         userA: isAnalyst ? maskPII([userA])[0] : userA,
         userB: isAnalyst ? maskPII([userB])[0] : userB,
       };
@@ -1042,6 +1453,7 @@ exports.getStats = async (req, res) => {
         rentals: {},
         consulting: {},
         money: {},
+        credit: {},
       },
       coverage: null,
     };
@@ -1060,7 +1472,7 @@ exports.getStats = async (req, res) => {
       `SELECT COUNT(*)::int AS total_users,
               SUM(CASE WHEN u.is_active = false THEN 1 ELSE 0 END)::int AS inactive_users,
               SUM(CASE WHEN u.is_banned = true THEN 1 ELSE 0 END)::int AS banned_users,
-              SUM(CASE WHEN COALESCE(u.identity_verified, false) = true THEN 1 ELSE 0 END)::int AS verified_users
+              SUM(CASE WHEN COALESCE(u.identity_verified, false) = true OR u.didit_status = 'verified' OR u.background_check_status = 'passed' THEN 1 ELSE 0 END)::int AS verified_users
        FROM users u
        WHERE ${userWhereParts.join(' AND ')}`,
       userParams
@@ -1122,7 +1534,7 @@ exports.getStats = async (req, res) => {
       const jobWhere = jobWhereParts.length ? `WHERE ${jobWhereParts.join(' AND ')}` : '';
       const { rows } = await client.query(
         `SELECT COUNT(*)::int AS total_jobs,
-                COUNT(*) FILTER (WHERE status = 'published')::int AS open_jobs,
+                COUNT(*) FILTER (WHERE status IN ('published', 'matched', 'negotiating', 'accepted'))::int AS open_jobs,
                 COUNT(*) FILTER (WHERE status = 'in_progress')::int AS active_jobs,
                 COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_jobs,
                 COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_jobs
@@ -1244,8 +1656,15 @@ exports.getStats = async (req, res) => {
       );
       // P1 item 14: currency-aware volume. Never sum mixed currencies under
       // one label: group by the stored currency (cents stay in cents).
+      // C3 (D-1018): no migration ever added a currency column to
+      // marketplace_orders (migration 129 puts currency on
+      // marketplace_transactions), so the bare mo.currency reference 500d
+      // getStats on every migrated database. Group by the stored currency
+      // when the column exists, else report the volume as USD.
+      const hasOrderCurrency = await columnExists(client, 'marketplace_orders', 'currency');
+      const orderCurrencyExpr = hasOrderCurrency ? 'UPPER(mo.currency)' : `'USD'`;
       const { rows: volumeRows } = await client.query(
-        `SELECT UPPER(mo.currency) AS currency,
+        `SELECT ${orderCurrencyExpr} AS currency,
                 COALESCE(SUM(CASE WHEN mo.status IN ('paid', 'processing', 'completed') THEN mo.total_cents ELSE 0 END), 0)::bigint AS volume_cents
          FROM marketplace_orders mo
          LEFT JOIN users u ON u.id = mo.customer_id
@@ -1265,16 +1684,31 @@ exports.getStats = async (req, res) => {
     }
 
     if ((await client.query(tableExistsQuery('consulting_sessions'), ['consulting_sessions'])).rows[0]?.exists) {
-      const consultingScope = buildEntityScopeClause(scope, {
+      // C3 (D-1018, P2-11): a session counts when EITHER side is in
+      // scope: the client (cs.user_id) or the consultant
+      // (cs.consultant_assigned_id). The old query joined and scoped only
+      // through cs.user_id, so sessions where the in-scope user was the
+      // consultant were never counted.
+      const consultingScopeClient = buildEntityScopeClause(scope, {
         country: 'u.country',
         state: 'u.state',
         city: 'u.city',
         zip: 'u.zip_code',
       }, 1);
-      scope.warnings.push(...consultingScope.warnings);
-      const consultingWhereParts = [consultingScope.clause].filter(Boolean);
-      const consultingParams = [...consultingScope.params];
-      withAnalystScope(consultingWhereParts, consultingParams, 'cs.user_id', analystIds);
+      const consultingScopeConsultant = buildEntityScopeClause(scope, {
+        country: 'cu.country',
+        state: 'cu.state',
+        city: 'cu.city',
+        zip: 'cu.zip_code',
+      }, consultingScopeClient.nextIndex);
+      scope.warnings.push(...consultingScopeClient.warnings, ...consultingScopeConsultant.warnings);
+      const consultingScopeClause = combineClauses([
+        consultingScopeClient.clause,
+        consultingScopeConsultant.clause,
+      ]);
+      const consultingWhereParts = [consultingScopeClause].filter(Boolean);
+      const consultingParams = [...consultingScopeClient.params, ...consultingScopeConsultant.params];
+      withAnalystScope(consultingWhereParts, consultingParams, ['cs.user_id', 'cs.consultant_assigned_id'], analystIds);
       const consultingWhere = consultingWhereParts.length ? `WHERE ${consultingWhereParts.join(' AND ')}` : '';
       const { rows } = await client.query(
         `SELECT COUNT(*)::int AS total_sessions,
@@ -1282,6 +1716,7 @@ exports.getStats = async (req, res) => {
                 COUNT(*) FILTER (WHERE cs.status = 'completed')::int AS completed_sessions
          FROM consulting_sessions cs
          LEFT JOIN users u ON u.id = cs.user_id
+         LEFT JOIN users cu ON cu.id = cs.consultant_assigned_id
          ${consultingWhere}`,
         consultingParams
       );
@@ -1340,6 +1775,102 @@ exports.getStats = async (req, res) => {
       };
     }
 
+    // C2 (D-1019, P2-5): OxSteed Credit rollup, scoped like every other
+    // section: the selected country/region plus the analyst grant scope.
+    // Each subquery rebuilds its scope params; the joins carry the scope
+    // on the user row, mirroring the payments section.
+    {
+      const creditScopeFor = (customerCol) => {
+        const sc = buildEntityScopeClause(scope, {
+          country: 'u.country',
+          state: 'u.state',
+          city: 'u.city',
+          zip: 'u.zip_code',
+        }, 1);
+        const parts = [sc.clause].filter(Boolean);
+        const params = [...sc.params];
+        withAnalystScope(parts, params, customerCol, analystIds);
+        return { where: parts.length ? `WHERE ${parts.join(' AND ')}` : '', params };
+      };
+      const credit = {
+        totalWallets: 0,
+        balanceByCurrency: [],
+        activeHolds: 0,
+        openCashouts: 0,
+        openDisputes: 0,
+        sanctionsHits: 0,
+      };
+      if ((await client.query(tableExistsQuery('oxsteed_credit_accounts'), ['oxsteed_credit_accounts'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('a.customer_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*)::int AS total_wallets
+           FROM oxsteed_credit_accounts a
+           JOIN users u ON u.id = a.customer_id
+           ${where ? `${where} AND a.account_type = 'customer_wallet'` : `WHERE a.account_type = 'customer_wallet'`}`,
+          params,
+        );
+        credit.totalWallets = rows[0]?.total_wallets || 0;
+        const { where: balWhere, params: balParams } = creditScopeFor('a.customer_id');
+        const { rows: balRows } = await client.query(
+          `SELECT UPPER(a.currency_code) AS currency,
+                  COALESCE(SUM(a.balance_cents), 0)::bigint AS amount_cents
+           FROM oxsteed_credit_accounts a
+           JOIN users u ON u.id = a.customer_id
+           ${balWhere ? `${balWhere} AND a.account_type = 'customer_wallet'` : `WHERE a.account_type = 'customer_wallet'`}
+           GROUP BY 1 ORDER BY 1`,
+          balParams,
+        );
+        credit.balanceByCurrency = balRows.map((r) => ({ currency: r.currency, amountCents: Number(r.amount_cents) || 0 }));
+      }
+      if ((await client.query(tableExistsQuery('oxsteed_credit_holds'), ['oxsteed_credit_holds'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('h.customer_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*) FILTER (WHERE h.status = 'active')::int AS active_holds
+           FROM oxsteed_credit_holds h
+           JOIN users u ON u.id = h.customer_id
+           ${where}`,
+          params,
+        );
+        credit.activeHolds = rows[0]?.active_holds || 0;
+      }
+      if ((await client.query(tableExistsQuery('credit_cashout_requests'), ['credit_cashout_requests'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('r.user_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*) FILTER (WHERE r.status IN ('requested', 'held_for_review', 'submitting', 'submitted'))::int AS open_cashouts
+           FROM credit_cashout_requests r
+           JOIN users u ON u.id = r.user_id
+           ${where}`,
+          params,
+        );
+        credit.openCashouts = rows[0]?.open_cashouts || 0;
+      }
+      if ((await client.query(tableExistsQuery('credit_cashout_disputes'), ['credit_cashout_disputes'])).rows[0]?.exists) {
+        const { where, params } = creditScopeFor('d.user_id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*) FILTER (WHERE d.status = 'open')::int AS open_disputes
+           FROM credit_cashout_disputes d
+           JOIN users u ON u.id = d.user_id
+           ${where}`,
+          params,
+        );
+        credit.openDisputes = rows[0]?.open_disputes || 0;
+      }
+      if ((await client.query(tableExistsQuery('credit_sanctions_screening_requests'), ['credit_sanctions_screening_requests'])).rows[0]?.exists) {
+        // Analyst scope runs on the joined user id: subject_id is text,
+        // so a uuid[] comparison against it would error.
+        const { where, params } = creditScopeFor('u.id');
+        const { rows } = await client.query(
+          `SELECT COUNT(*)::int AS sanctions_hits
+           FROM credit_sanctions_screening_requests s
+           JOIN users u ON u.id::text = s.subject_id
+           ${where ? `${where} AND s.subject_type = 'customer' AND s.outcome = 'hit'` : `WHERE s.subject_type = 'customer' AND s.outcome = 'hit'`}`,
+          params,
+        );
+        credit.sanctionsHits = rows[0]?.sanctions_hits || 0;
+      }
+      response.sections.credit = credit;
+    }
+
     // Q3: scoped discovery evaluates every in-scope user. The 5,000-row cap
     // and its truncation warning are retired; evaluatedUsers is now the
     // true in-scope count (it was previously min(scoped, 5000)).
@@ -1358,7 +1889,7 @@ exports.getStats = async (req, res) => {
     const pairReviews = await getPairReviews(client, pairKeys);
     const openPairs = rawPairs.filter((p) => {
       const review = pairReviews.get(pairKeyFor(p.userA.id, p.userB.id));
-      return !review || review.status === 'reviewed';
+      return isUndecidedReview(review);
     }).length;
     const pairReviewCounts = { reviewed: 0, confirmed: 0, dismissed: 0, total: 0 };
     {
@@ -1367,9 +1898,24 @@ exports.getStats = async (req, res) => {
         ['one_truth_pair_reviews']
       );
       if (existsRows[0]?.exists) {
+        // C3 (D-1018, P2-1): count reviews only for pairs discovered in
+        // the selected scope. The old query had no region filter for
+        // super-admins, so a scoped view counted platform-wide reviews.
         const reviewParams = [];
-        const reviewFilter = analystIds ? `WHERE user_a_id = ANY($1) AND user_b_id = ANY($1)` : '';
-        if (analystIds) reviewParams.push(analystIds);
+        const reviewClauses = [];
+        if (pairKeys.length) {
+          reviewClauses.push(`pair_key = ANY($${reviewParams.length + 1})`);
+          reviewParams.push(pairKeys);
+        } else {
+          // No pairs discovered in scope: zero reviews in scope, never a
+          // platform-wide count through an empty filter.
+          reviewClauses.push('FALSE');
+        }
+        if (analystIds) {
+          reviewClauses.push(`user_a_id = ANY($${reviewParams.length + 1}) AND user_b_id = ANY($${reviewParams.length + 1})`);
+          reviewParams.push(analystIds);
+        }
+        const reviewFilter = reviewClauses.length ? `WHERE ${reviewClauses.join(' AND ')}` : '';
         const { rows: reviewRows } = await client.query(
           `SELECT status, COUNT(*)::int AS count FROM one_truth_pair_reviews ${reviewFilter} GROUP BY status`,
           reviewParams
@@ -1386,7 +1932,10 @@ exports.getStats = async (req, res) => {
       unevaluatedUsers: Math.max(response.totalUsers - evaluatedUsers, 0),
       totalPairs: response.flaggedPairs,
       openPairs,
-      confirmedCases: fraud.resolved + pairReviewCounts.confirmed,
+      // C3 (D-1018, P2-1): confirmed cases are the in-scope confirmed
+      // pairs only. Fraud resolved stays in fraudCases (scope: 'platform');
+      // summing the two mixed a scoped count with a platform-wide one.
+      confirmedCases: pairReviewCounts.confirmed,
       pairReviews: pairReviewCounts,
       fraudCases: {
         open: fraud.open,
@@ -1441,71 +1990,9 @@ exports.getStats = async (req, res) => {
   }
 };
 
-exports.getUserDetail = async (req, res) => {
-  const { userId } = req.params;
-  const client = await pool.connect();
-  try {
-    // P1 item 11: super-admins pass by role; delegated analysts need an
-    // active investigation grant covering this exact user id (mirrors the
-    // E13 investigation profile endpoint). Fail closed otherwise.
-    let grant = null;
-    if (!req.isSuper) {
-      const check = await checkInvestigationAccess(req.user.id, userId);
-      if (!check.granted) {
-        return res.status(403).json({
-          error: 'Investigation access required: request a purpose-limited grant approved by an authorized approver.',
-          code: 'investigation_access_required',
-        });
-      }
-      grant = check.grant;
-    }
-
-    const userSelect = await buildUserSelect(client);
-
-    const { rows: userRows } = await client.query(
-      `SELECT ${userSelect} FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL`,
-      [userId]
-    );
-    if (!userRows.length) return res.status(404).json({ error: 'User not found' });
-
-    const user = userRows[0];
-
-    const { rows: businesses } = await client.query(
-      `SELECT b.*,
-              (SELECT COUNT(*) FROM jobs j WHERE j.business_id = b.id) AS job_count
-       FROM businesses b
-       WHERE b.user_id = $1
-       ORDER BY b.created_at ASC`,
-      [userId]
-    );
-
-    let loginHistory = [];
-    const { rows: hasHistory } = await client.query(tableExistsQuery('user_login_history'), ['user_login_history']);
-    if (hasHistory[0]?.exists) {
-      const { rows } = await client.query(
-        `SELECT * FROM user_login_history WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10`,
-        [userId]
-      );
-      loginHistory = rows;
-    }
-
-    // P1 item 11: every elevated detail read is audit-logged with purpose +
-    // approver (+ expiry + scoped ids inside the grant payload).
-    await logInvestigationRead({
-      readerAdminId: req.user.id,
-      targetUserId: userId,
-      grant,
-      endpoint: 'one_truth_user_detail',
-      req,
-    });
-
-    res.json({ user, businesses, loginHistory });
-  } catch (err) {
-    sendOneTruthError(res, err, 'Failed to load user detail');
-  } finally {
-    client.release();
-  }
-};
+// Test-only exports (no DB): the evidence-match and masking helpers are
+// pure functions; the unit suite pins the A6 false-match fixes here.
+exports._test = { maskPII, maskEmailAddress, evidenceMatchesFor };
 
 /**
  * POST /admin/one-truth/access-request
@@ -1548,7 +2035,7 @@ exports.requestOneTruthAccess = async (req, res, next) => {
       return res.status(400).json({ error: 'An approver email is required.', code: 'approver_required' });
     }
     const { rows: approverRows } = await pool.query(
-      `SELECT id FROM users
+      `SELECT id, role FROM users
         WHERE LOWER(email) = LOWER($1)
           AND role IN ('admin', 'super_admin')
           AND is_active = true
@@ -1579,6 +2066,9 @@ exports.requestOneTruthAccess = async (req, res, next) => {
       investigationRef,
       expiresAt,
       grantScope: 'fraud_analyst',
+      // C5 (D-1021, P2-9): thread req so an impersonated access request is
+      // stamped with the impersonator, not attributed to the victim.
+      req,
     });
     return res.status(201).json({ grant });
   } catch (err) {
@@ -1614,7 +2104,7 @@ exports.reviewSuspectPair = async (req, res) => {
         code: 'invalid_pair',
       });
     }
-    const [a, b] = [aRaw, bRaw].sort();
+    const [a, b] = [aRaw.toLowerCase(), bRaw.toLowerCase()].sort();
     if (
       req.oneTruthScopeIds &&
       (!req.oneTruthScopeIds.includes(a) || !req.oneTruthScopeIds.includes(b))
@@ -1635,31 +2125,152 @@ exports.reviewSuspectPair = async (req, res) => {
       });
     }
 
+    // B7 (D-1014): a reviewer who is one of the pair cannot review it.
+    if (req.user.id === a || req.user.id === b) {
+      return res.status(403).json({
+        error: 'You cannot review a pair you are part of.',
+        code: 'reviewer_is_subject',
+      });
+    }
+    // B7 (D-1014): verdicts (confirm / dismiss) need notes; a bare
+    // 'reviewed' triage mark does not.
+    const cleanNotes = String(notes || '').trim();
+    if ((status === 'confirmed' || status === 'dismissed') && cleanNotes.length < 3) {
+      return res.status(400).json({
+        error: 'Notes are required when confirming or dismissing a pair.',
+        code: 'notes_required',
+      });
+    }
+
     const pairKey = `${a}:${b}`;
-    const { rows } = await client.query(
-      `INSERT INTO one_truth_pair_reviews
-         (pair_key, user_a_id, user_b_id, status, reviewed_by, notes, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())
-       ON CONFLICT (pair_key) DO UPDATE SET
-         status = EXCLUDED.status,
-         reviewed_by = EXCLUDED.reviewed_by,
-         notes = EXCLUDED.notes,
-         updated_at = NOW()
-       RETURNING *`,
-      [pairKey, a, b, status, req.user.id, String(notes || '').slice(0, 2000) || null]
-    );
+    await client.query('BEGIN');
+    try {
+      const { rows: currentRows } = await client.query(
+        'SELECT status FROM one_truth_pair_reviews WHERE pair_key = $1',
+        [pairKey]
+      );
+      const currentStatus = currentRows[0]?.status || null;
 
-    await logAdminAction({
-      adminId: req.user.id,
-      action: 'one_truth_pair_reviewed',
-      targetType: 'one_truth_pair',
-      targetKey: pairKey,
-      description: `Marked suspect pair ${pairKey} as ${status}`,
-      after: { status, notes: String(notes || '').slice(0, 500) || null },
-      req,
-    });
+      // B7 (D-1014): two distinct admins must vote the same verdict before
+      // it lands. A first 'confirm' vote records the vote and leaves the
+      // review row at 'reviewed'; the second distinct admin's vote flips it
+      // to 'confirmed' and opens (or links) a fraud case. Dismissing a
+      // pair that is already 'confirmed' needs the same two votes, so one
+      // admin cannot unwind a two-admin verdict alone. Any other dismiss
+      // applies immediately with notes.
+      const needsTwoVotes =
+        status === 'confirmed' || (status === 'dismissed' && currentStatus === 'confirmed');
+      let finalStatus = status;
+      let confirmation = null;
+      if (needsTwoVotes) {
+        const action = status === 'confirmed' ? 'confirm' : 'dismiss';
+        // The review row must exist before votes reference it (FK).
+        await client.query(
+          `INSERT INTO one_truth_pair_reviews
+             (pair_key, user_a_id, user_b_id, status, reviewed_by, notes, updated_at)
+           VALUES ($1, $2, $3, 'reviewed', $4, $5, NOW())
+           ON CONFLICT (pair_key) DO NOTHING`,
+          [pairKey, a, b, req.user.id, cleanNotes.slice(0, 2000) || null]
+        );
+        await client.query(
+          `INSERT INTO one_truth_pair_confirmations (pair_key, admin_id, action, notes)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (pair_key, admin_id, action) DO NOTHING`,
+          [pairKey, req.user.id, action, cleanNotes.slice(0, 2000)]
+        );
+        const { rows: voteRows } = await client.query(
+          `SELECT COUNT(DISTINCT admin_id)::int AS n
+             FROM one_truth_pair_confirmations
+            WHERE pair_key = $1 AND action = $2`,
+          [pairKey, action]
+        );
+        const votes = voteRows[0]?.n || 0;
+        if (votes < 2) {
+          finalStatus = status === 'confirmed' ? 'reviewed' : 'confirmed';
+          confirmation = { action, received: votes, required: 2, pending: true };
+        }
+      }
 
-    return res.json({ review: rows[0] });
+      const { rows } = await client.query(
+        `INSERT INTO one_truth_pair_reviews
+           (pair_key, user_a_id, user_b_id, status, reviewed_by, notes, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+         ON CONFLICT (pair_key) DO UPDATE SET
+           status = EXCLUDED.status,
+           reviewed_by = EXCLUDED.reviewed_by,
+           notes = EXCLUDED.notes,
+           updated_at = NOW()
+         RETURNING *`,
+        [pairKey, a, b, finalStatus, req.user.id, cleanNotes.slice(0, 2000) || null]
+      );
+
+      // B7 (D-1014): a newly confirmed pair opens a fraud case, or links
+      // the open one for the same pair instead of duplicating it.
+      let fraudCaseId = null;
+      if (finalStatus === 'confirmed' && currentStatus !== 'confirmed') {
+        const { rows: existingCases } = await client.query(
+          `SELECT id FROM fraud_cases
+            WHERE source = 'manual' AND source_ref = $1
+              AND status IN ('open', 'investigating')
+            ORDER BY created_at ASC LIMIT 1`,
+          [pairKey]
+        );
+        if (existingCases[0]) {
+          fraudCaseId = existingCases[0].id;
+        } else {
+          const { rows: voteAdmins } = await client.query(
+            `SELECT DISTINCT admin_id FROM one_truth_pair_confirmations
+              WHERE pair_key = $1 AND action = 'confirm'`,
+            [pairKey]
+          );
+          const { rows: caseRows } = await client.query(
+            `INSERT INTO fraud_cases
+               (subject_type, subject_id, category, severity, status, source, source_ref, summary, evidence)
+             VALUES ('user', $1, 'collusion', 'medium', 'open', 'manual', $2, $3, $4)
+             RETURNING id`,
+            [
+              a,
+              pairKey,
+              `One Truth confirmed duplicate-account pair ${a} / ${b}`,
+              JSON.stringify({
+                pair_key: pairKey,
+                user_a_id: a,
+                user_b_id: b,
+                confirmed_by: voteAdmins.map((r) => r.admin_id),
+                notes: cleanNotes.slice(0, 500),
+              }),
+            ]
+          );
+          fraudCaseId = caseRows[0]?.id || null;
+        }
+      }
+      await client.query('COMMIT');
+
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'one_truth_pair_reviewed',
+        targetType: 'one_truth_pair',
+        targetKey: pairKey,
+        description: `Marked suspect pair ${pairKey} as ${finalStatus}${confirmation?.pending ? ` (1 of 2 ${confirmation.action} votes)` : ''}`,
+        after: { status: finalStatus, notes: cleanNotes.slice(0, 500) || null, confirmation, fraudCaseId },
+        req,
+      });
+      if (fraudCaseId && currentStatus !== 'confirmed') {
+        await logAdminAction({
+          adminId: req.user.id,
+          action: 'one_truth_fraud_case_opened',
+          targetType: 'fraud_case',
+          targetKey: String(fraudCaseId),
+          description: `Fraud case opened for confirmed One Truth pair ${pairKey}`,
+          req,
+        });
+      }
+
+      return res.json({ review: rows[0], confirmation, fraudCaseId });
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    }
   } catch (err) {
     sendOneTruthError(res, err, 'Failed to save pair review');
   } finally {

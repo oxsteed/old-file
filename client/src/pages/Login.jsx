@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
@@ -60,6 +60,17 @@ export default function Login({ embedded = false, returnTo } = {}) {
   const location  = useLocation();
   const [searchParams] = useSearchParams();
   const { t }     = useTranslation();
+
+  // B6 (D-1013): an admin session ended by the 30-minute idle timeout
+  // lands here with a plain-language reason instead of a bare sign-in form.
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('oxsteed:idle-signout') === '1') {
+        window.sessionStorage.removeItem('oxsteed:idle-signout');
+        toast(t('login.idleSignout'));
+      }
+    } catch (_) { /* ignore */ }
+  }, [t]);
 
   const from = resolveAuthReturnPath(returnTo || location.state?.from || searchParams.get('next'));
 

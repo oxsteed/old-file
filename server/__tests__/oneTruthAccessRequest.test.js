@@ -55,6 +55,30 @@ test('accepts a delegated manage_users approver and forwards the grant request',
   }));
 });
 
+test('accepts a super-admin approver without a manage_users grant (A5)', async () => {
+  mockHasGlobalGrant.mockResolvedValue(false);
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: 'super-approver', role: 'super_admin' }] });
+  const res = response();
+
+  await requestOneTruthAccess({
+    user: { id: 'requester-admin' },
+    body: {
+      approverEmail: 'super@example.com',
+      purpose: 'Review a suspected duplicate account investigation',
+      scopeUserIds: ['00000000-0000-4000-8000-000000000001'],
+      investigationRef: 'case-8',
+    },
+  }, res, jest.fn());
+
+  expect(res.status).toHaveBeenCalledWith(201);
+  expect(mockHasGlobalGrant).not.toHaveBeenCalled();
+  expect(mockRequestInvestigationAccess).toHaveBeenCalledWith(expect.objectContaining({
+    requesterId: 'requester-admin',
+    approverId: 'super-approver',
+    grantScope: 'fraud_analyst',
+  }));
+});
+
 test('rejects an admin without the manage_users grant before creating a request', async () => {
   mockQuery.mockResolvedValueOnce({ rows: [{ id: 'blocked-approver', role: 'admin' }] });
   const res = response();

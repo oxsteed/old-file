@@ -58,14 +58,17 @@ export function moneyOutBlockReason({ railEnabled, accountStatus } = {}) {
 
 // D-798: the Send drawer accepts a recipient by customer UUID, by
 // 10-digit account number, or by 16-digit card number (typed or scanned
-// from a card/QR code). Scanned numbers may carry spaces or dashes;
-// normalize those away before classifying. The three shapes never
-// overlap, so classification is unambiguous.
+// from a card/QR code). Email-audit batch A4 (D-1003): the 8-digit member
+// code joins them, so the code the Send hint tells users to ask for
+// finally resolves. Scanned numbers may carry spaces or dashes; normalize
+// those away before classifying. The four shapes never overlap, so
+// classification is unambiguous.
 export function classifyRecipientInput(raw) {
   const compact = String(raw || '').replace(/[\s-]/g, '');
   if (/^[0-9a-fA-F-]{36}$/.test(String(raw || '').trim())) return 'customerId';
   if (/^\d{10}$/.test(compact)) return 'accountNumber';
   if (/^\d{16}$/.test(compact)) return 'cardNumber';
+  if (/^\d{8}$/.test(compact)) return 'memberCode';
   return 'unknown';
 }
 

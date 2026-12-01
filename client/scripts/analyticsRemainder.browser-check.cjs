@@ -24,6 +24,11 @@ test('evidence URLs, audited export revocation, query history, alert comparisons
     '../../api/axios':api,
     '../../hooks/useAuth':`export const useAuth=()=>({user:{id:'admin',role:'super_admin'}});`,
     '../../utils/logger':`export default{warn(){},error(){}};`,
+    // B6 added SessionAllowlistManager to the settings page; its import
+    // chain reaches the real api/axios (import.meta.env is undefined in
+    // this fixture bundle), which throws at module scope and blanks the
+    // whole page. The allowlist UI is not under test here; stub it.
+    '../../admin/components/SessionAllowlistManager':`export default () => null;`,
   };
   const bundled=await build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter}from'react-router-dom';import Query from './src/pages/admin/AdminQueryBuilderPage.jsx';import Settings from './src/pages/admin/AdminUserSettingsPage.jsx';import{BusinessAnalyticsTab as Business}from'./src/components/businessHub/BusinessAnalyticsTab.jsx';window.catalogs=${JSON.stringify(catalogs)};window.lang='en';window.calls=[];window.denyExport=false;window.view='query';window.translate=(key,o={})=>String(key.split('.').reduce((a,k)=>a?.[k],window.catalogs[window.lang])||o.defaultValue||key);const root=createRoot(document.getElementById('root'));window.render=()=>root.render(<BrowserRouter>{window.view==='query'?<Query/>:window.view==='settings'?<Settings key={window.lang}/>:<Business businessId={1} onInvoices={()=>{window.openedInvoices=true}}/>}</BrowserRouter>);window.render();`,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'esm',loader:{'.css':'empty'},plugins:[{name:'fixtures',setup(p){p.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined);p.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx'}));}}]});
   const css=['src/pages/admin/AdminQueryBuilderPage.css','src/pages/admin/AdminUserSettingsPage.css','src/styles/BusinessAnalyticsTab.css'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n');

@@ -132,4 +132,7 @@ router.post('/cards/:cardId/reveal', creditMutationLimiter, rejectImpersonated, 
 router.post('/cards/:cardId/security-code/reset', creditMutationLimiter, rejectImpersonated, cardController.resetMyCardSecurityCode);
 router.post('/cards/:cardId/limits', creditMutationLimiter, rejectImpersonated, cardController.setMyCardLimits);
 
+// B9 (D-1016): the direct participant mounts in index.js reuse the same
+// no-store headers as the router. Exported for that mount only.
 module.exports = router;
+module.exports.noStoreCreditResponse = noStoreCreditResponse;

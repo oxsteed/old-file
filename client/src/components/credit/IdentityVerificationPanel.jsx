@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import {
   appealOxsteedCreditIdentityVerification,
@@ -124,6 +125,9 @@ export default function IdentityVerificationPanel({ currency = 'USD' }) {
           <button type="submit" className="credit-primary" disabled={submitting} onClick={() => setRequestedTier(2)}>
             {submitting ? t('identityVerification.submitting') : t('identityVerification.requestTier2')}
           </button>
+          {/* B8 (D-1015): the in-flow Didit path. A verified identity that
+              has expired is renewed through Didit, not a manual review. */}
+          <Link className="credit-link" to="/verify-identity">{t('identityVerification.verifyWithDidit')}</Link>
         </form>
       )}
 
@@ -148,6 +152,9 @@ export default function IdentityVerificationPanel({ currency = 'USD' }) {
           <button type="submit" className="credit-primary" disabled={submitting}>
             {submitting ? t('identityVerification.submitting') : t('identityVerification.requestVerification')}
           </button>
+          {/* B8 (D-1015): start Didit in-flow. Manual review is only the
+              fallback once Didit is unavailable or has failed. */}
+          <Link className="credit-link" to="/verify-identity">{t('identityVerification.verifyWithDidit')}</Link>
         </form>
       )}
 

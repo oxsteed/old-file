@@ -808,9 +808,17 @@ app.use('/api/oxsteed-credit', oxsteedCreditRoutes);
 // Credit Everywhere Phase 1: self-serve participant apply. Any
 // authenticated user (business owner, helper) can apply; the customer
 // role gate on the main credit router does not apply here.
+// B9 (D-1016): these mounts sit outside the credit router, so they carry
+// the router's mutation limiter and no-store headers explicitly. The POST
+// is rate-limited like every other credit mutation; the GET is read-only
+// so it takes the no-store headers only.
+const { creditMutationLimiter } = require('./middleware/rateLimiter');
+const { noStoreCreditResponse } = require('./routes/oxsteedCredit');
 app.post(
   '/api/oxsteed-credit/participants/apply',
   authenticate,
+  creditMutationLimiter,
+  noStoreCreditResponse,
   require('./middleware/rejectImpersonated').rejectImpersonated,
   require('./controllers/oxsteedCreditController').applyForCredit
 );
@@ -818,6 +826,7 @@ app.post(
 app.get(
   '/api/oxsteed-credit/participants/me',
   authenticate,
+  noStoreCreditResponse,
   require('./controllers/oxsteedCreditController').getMyParticipants
 );
 app.use('/api/media', launchGate(), require('./routes/media'));

@@ -72,6 +72,7 @@ exports.approve = async (req, res, next) => {
     const reviewNote = req.body.reviewNote || req.body.review_note;
     const gate = await requestMoneyMovementApproval({
       movementType: 'restaurant_payout',
+      forceQueue: true,
       referenceKey: `restaurant-payout:${req.params.payoutId}`,
       amountCents: Number(amountRows[0].amount_cents),
       currencyCode: amountRows[0].currency_code || 'USD',

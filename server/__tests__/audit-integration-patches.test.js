@@ -117,7 +117,8 @@ describe('H8b impersonation exchange codes', () => {
   const adminReq = (overrides = {}) => ({
     user: { id: 'admin-1' },
     params: { userId: 'user-9' },
-    body: {},
+    // A7 (D-1006): impersonation start requires a purpose.
+    body: { purpose: 'Support investigation into reported issue' },
     ip: '127.0.0.1',
     headers: {},
     ...overrides,

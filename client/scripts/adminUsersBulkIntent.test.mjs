@@ -9,5 +9,13 @@ const source = fs.readFileSync(
 );
 
 test('bulk user status actions send explicit desired state', () => {
-  assert.match(source, /adminApi\.post\(`\/admin\/users\/\$\{id\}\/ban`,\s*\{\s*is_active:\s*suspend\s*\}\)/);
+  // Email-audit batch C10 (D-1025): the old per-user loop posted
+  // { is_active: suspend } to /admin/users/:id/ban, so Suspend unbanned
+  // and Reactivate banned. Bulk actions now make one call to the bulk-ban
+  // endpoint with the explicit desired state (is_active: !suspend).
+  assert.match(
+    source,
+    /adminApi\.post\('\/admin\/users\/bulk-ban',\s*\{\s*userIds:\s*ids,\s*is_active:\s*!suspend\s*\}\)/,
+  );
+  assert.doesNotMatch(source, /\/admin\/users\/\$\{id\}\/ban/);
 });
