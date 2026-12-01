@@ -20,7 +20,10 @@ const { notifyReviewCaseAssigned } = require('../services/reviewCaseAssignmentNo
 function fail(res, e, ctx) {
   const status = e && (e.statusCode || e.status);
   if (status && status < 500 && e.code) {
-    return res.status(status).json({ error: e.message, code: e.code });
+    const body = { error: e.message, code: e.code };
+    if (e.fields && Object.keys(e.fields).length) body.fields = e.fields;
+    if (e.current) body.current = e.current;
+    return res.status(status).json(body);
   }
   logger.error('signup provisioning request failed', { ctx, error: e && e.message, code: e && e.code });
   return res.status(500).json({ error: 'Something went wrong. Please try again.', code: 'internal_error' });
@@ -35,6 +38,13 @@ const meRouter = express.Router();
 meRouter.get('/signup-provisioning-requests', authenticate, wrap('me.provisioning.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   return res.json({ requests: await service.listMine(req.user.id) });
+}));
+
+// D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for a
+// decided request. Owner-only; no terminal decision yet is a 404.
+meRouter.get('/signup-provisioning-requests/:id/receipt', authenticate, wrap('me.provisioning.receipt', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getReceipt({ userId: req.user.id, id: req.params.id }));
 }));
 
 // Only the partner invite-only path creates a request from the client: a
@@ -111,12 +121,16 @@ adminRouter.post('/:id/escalate', rejectImpersonated, wrap('admin.provisioning.e
 }));
 
 adminRouter.post('/:id/approve', rejectImpersonated, wrap('admin.provisioning.approve', async (req, res) => {
-  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'approved', note: req.body?.note });
+  // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked on
+  // the version the reviewer opened; a stale read 409s with the current
+  // row instead of silently winning a race.
+  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'approved', note: req.body?.note, expectedVersion: req.body?.expectedVersion });
   return res.json(result);
 }));
 
 adminRouter.post('/:id/decline', rejectImpersonated, wrap('admin.provisioning.decline', async (req, res) => {
-  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'declined', note: req.body?.note });
+  // D-1050 (872): a decline requires a reason, enforced server-side.
+  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'declined', note: req.body?.note, expectedVersion: req.body?.expectedVersion });
   return res.json(result);
 }));
 

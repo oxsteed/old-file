@@ -6691,6 +6691,28 @@
       "custom": { "title": "Ekri pwòp kesyon ou" }
     },
     "choose": "Chwazi…",
+    "decide": {
+      "confirm": {
+        "title": "Verifye anvan ou konfime",
+        "applicant": "Aplikan",
+        "access": "Aksè",
+        "request": "Demann",
+        "subject": "Sijè",
+        "policyVersion": "Vèsyon règleman an",
+        "reason": "Rezon",
+        "note": "Nòt",
+        "retainedScope": "Dimansyon yo kenbe",
+        "approve": "Konfime apwobasyon an",
+        "decline": "Konfime refi a",
+        "cancel": "Retounen nan revizyon an"
+      },
+      "conflict": {
+        "title": "Dosye sa a chanje",
+        "body": "Yon moun chanje dosye sa a pandan ou t ap revize li. Bouyon ou a toujou la. Rechaje pou wè dènye vèsyon an, apre sa deside ankò.",
+        "reload": "Rechaje dènye dosye a",
+        "changed": "Kounye a {{status}}, vèsyon {{version}}"
+      }
+    },
     "listHint": "Separe chak eleman ak yon vigil.",
     "withdrawTitle": "Retire aplikasyon an?",
     "withdrawConfirm": "Aplikasyon {{capability}} ou a pral fèmen. Ou ka aplike ankò pita.",
@@ -6753,6 +6775,21 @@
       "approved": "Apwouve",
       "declined": "Refize",
       "withdrawn": "Retire"
+    },
+    "receipt": {
+      "title": "Resi desizyon an",
+      "reference": "Referans",
+      "decision": "Desizyon",
+      "decidedAt": "Deside",
+      "capability": "Aksè",
+      "kind": "Demann",
+      "subject": "Sijè",
+      "reason": "Rezon",
+      "policyVersion": "Vèsyon règleman an",
+      "grantId": "Otorizasyon",
+      "view": "Wè resi a",
+      "hide": "Kache resi a",
+      "loadFailed": "Pa t kapab chaje resi a."
     },
     "reasons": {
       "review_complete": "Revizyon an fini.",
@@ -6973,6 +7010,7 @@
         "escalate": "Eskalade"
       },
       "decided": "Desizyon an sove",
+      "declineNoteRequired": "Yon refi bezwen yon rezon aplikan an ka li.",
       "errors": {
         "selfReview": "Ou pa ka revize pwòp aplikasyon ou.",
         "notPermitted": "Ou pa gen pèmisyon pou deside aplikasyon sa a.",
@@ -7018,7 +7056,8 @@
       "assigned": "Revizè asiyen",
       "escalated": "Eskale",
       "approved": "Apwouve",
-      "declined": "Refize"
+      "declined": "Refize",
+      "remind": "Rapèl voye"
     },
     "attachments": {
       "title": "Dokiman yo tache",

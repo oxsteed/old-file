@@ -6691,6 +6691,28 @@
       "custom": { "title": "Write your own question" }
     },
     "choose": "Choose…",
+    "decide": {
+      "confirm": {
+        "title": "Check before you confirm",
+        "applicant": "Applicant",
+        "access": "Access",
+        "request": "Request",
+        "subject": "Subject",
+        "policyVersion": "Policy version",
+        "reason": "Reason",
+        "note": "Note",
+        "retainedScope": "Retained scope",
+        "approve": "Confirm approval",
+        "decline": "Confirm decline",
+        "cancel": "Back to review"
+      },
+      "conflict": {
+        "title": "This case changed",
+        "body": "Someone changed this case while you were reviewing it. Your draft is still here. Reload to see the latest version, then decide again.",
+        "reload": "Reload latest case",
+        "changed": "Now {{status}}, version {{version}}"
+      }
+    },
     "listHint": "Separate items with commas.",
     "withdrawTitle": "Withdraw application?",
     "withdrawConfirm": "Your {{capability}} application will be closed. You can apply again later.",
@@ -6753,6 +6775,21 @@
       "approved": "Approved",
       "declined": "Declined",
       "withdrawn": "Withdrawn"
+    },
+    "receipt": {
+      "title": "Decision receipt",
+      "reference": "Reference",
+      "decision": "Decision",
+      "decidedAt": "Decided",
+      "capability": "Access",
+      "kind": "Request",
+      "subject": "Subject",
+      "reason": "Reason",
+      "policyVersion": "Policy version",
+      "grantId": "Grant",
+      "view": "View receipt",
+      "hide": "Hide receipt",
+      "loadFailed": "Could not load the receipt."
     },
     "reasons": {
       "review_complete": "Review complete.",
@@ -6973,6 +7010,7 @@
         "escalate": "Escalate"
       },
       "decided": "Decision saved",
+      "declineNoteRequired": "A decline needs a reason the applicant can read.",
       "errors": {
         "selfReview": "You cannot review your own application.",
         "notPermitted": "You do not have permission to decide this application.",
@@ -7018,7 +7056,8 @@
       "assigned": "Reviewer assigned",
       "escalated": "Escalated",
       "approved": "Approved",
-      "declined": "Declined"
+      "declined": "Declined",
+      "remind": "Reminder sent"
     },
     "attachments": {
       "title": "Supporting files",

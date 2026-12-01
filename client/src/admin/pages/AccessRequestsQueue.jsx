@@ -52,17 +52,30 @@ function formatAnswer(value) {
   return value === undefined || value === null ? '' : String(value);
 }
 
-function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
+function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, onDraftChange }) {
   const req = data.request;
-  const [reasonCode, setReasonCode] = useState('review_complete');
-  const [note, setNote] = useState('');
-  const [infoRequest, setInfoRequest] = useState('');
+  // D-1051 (Group 17 slice 5, 873): the decide draft lives in the
+  // parent keyed by request id, so a reload that remounts this panel
+  // (the parent keys it by id + version) restores the draft instead of
+  // wiping it. The parent clears the draft when the case is decided.
+  const [reasonCode, setReasonCode] = useState(draft?.reasonCode || 'review_complete');
+  const [note, setNote] = useState(draft?.note || '');
+  const [infoRequest, setInfoRequest] = useState(draft?.infoRequest || '');
   // D-1044/D-1046 (Group 17 slice 4, 866/868): question template picker
   // and due date for the information request. The template body is
   // resolved from the locale catalog and sent as the final text; the
   // due date is a calendar date 1-90 days out.
-  const [templateKey, setTemplateKey] = useState('custom');
-  const [dueDate, setDueDate] = useState('');
+  const [templateKey, setTemplateKey] = useState(draft?.templateKey || 'custom');
+  const [dueDate, setDueDate] = useState(draft?.dueDate || '');
+  // D-1049 (Group 17 slice 5, 871): the approval confirmation step.
+  // Approve/decline arm it; only the confirm button decides.
+  const [confirmDecision, setConfirmDecision] = useState(null);
+  // D-1051 (873): a version conflict keeps the draft and shows what
+  // changed; the reviewer reloads explicitly from the banner.
+  const [conflict, setConflict] = useState(null);
+  useEffect(() => {
+    if (onDraftChange) onDraftChange({ reasonCode, note, infoRequest, templateKey, dueDate });
+  }, [reasonCode, note, infoRequest, templateKey, dueDate, onDraftChange]);
   const [templates, setTemplates] = useState([]);
   const [remindBusy, setRemindBusy] = useState(false);
   useEffect(() => {
@@ -107,6 +120,21 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
     return keys.current[k];
   };
 
+  // D-1050 (Group 17 slice 5, 872): a decline defaults to
+  // policy_not_met, never review_complete; approve and information
+  // requests keep review_complete.
+  const startConfirm = (decision) => {
+    if (decision === 'decline' && reasonCode === 'review_complete') setReasonCode('policy_not_met');
+    setConfirmDecision(decision);
+  };
+
+  // D-1051 (873): a version conflict keeps the draft in place and shows
+  // what changed; the reviewer reloads explicitly from the banner.
+  const showConflict = (err) => {
+    setConfirmDecision(null);
+    setConflict(err?.response?.data?.current || { status: req.status, version: req.version });
+  };
+
   const decide = async (decision) => {
     setBusy(true);
     try {
@@ -130,6 +158,8 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
           : undefined,
       }, keyFor(decision));
       toast.success(t('progressiveAccess.admin.decided', { ns: NS }));
+      setConfirmDecision(null);
+      setConflict(null);
       onDecided();
     } catch (err) {
       const code = errorCode(err);
@@ -140,7 +170,8 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
               : code === 'validation_failed' ? 'errors.validation'
                 : 'errors.generic';
       toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
-      if (code === 'request_version_conflict' || code === 'invalid_transition') onDecided();
+      if (code === 'request_version_conflict') showConflict(err);
+      else if (code === 'invalid_transition') onDecided();
     } finally {
       setBusy(false);
     }
@@ -155,14 +186,18 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
     try {
       await accessAPI.reviewTransfer(req.id, { toReviewerId: transferTo, expectedVersion: req.version, note: transferNote.trim() || undefined });
       toast.success(t('progressiveAccess.admin.transfer.transferred', { ns: NS }));
-      onDecided();
+      // D-1051: a transfer bumps the version and reloads the detail;
+      // the reload keeps the decide draft (onReload, not onDecided).
+      onReload();
     } catch (err) {
       const code = errorCode(err);
       const key = code === 'not_case_owner' ? 'admin.errors.notOwner'
         : code === 'case_unassigned' ? 'admin.errors.caseUnassigned'
           : code === 'self_review_forbidden' ? 'admin.errors.selfReview'
+            : code === 'request_version_conflict' ? 'errors.versionConflict'
             : 'errors.generic';
       toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
+      if (code === 'request_version_conflict') showConflict(err);
     } finally {
       setTransferBusy(false);
     }
@@ -177,11 +212,11 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
     try {
       await accessAPI.reviewRemind(req.id, { expectedVersion: req.version }, keyFor('remind'));
       toast.success(t('progressiveAccess.admin.reminder.sentToast', { ns: NS }));
-      onDecided();
+      onReload();
     } catch (err) {
       const code = errorCode(err);
       toast.error(t(code === 'reminder_too_soon' ? 'progressiveAccess.admin.reminder.tooSoon' : 'progressiveAccess.errors.generic', { ns: NS }));
-      if (code === 'request_version_conflict') onDecided();
+      if (code === 'request_version_conflict') showConflict(err);
     } finally {
       setRemindBusy(false);
     }
@@ -208,7 +243,7 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
     try {
       await accessAPI.reviewLinkDuplicate(req.id, { duplicateOfId, expectedVersion: req.version });
       toast.success(t('progressiveAccess.admin.duplicates.linked', { ns: NS }));
-      onDecided();
+      onReload();
     } catch (err) {
       const code = errorCode(err);
       const key = code === 'duplicate_cycle' ? 'admin.errors.duplicateCycle'
@@ -216,7 +251,7 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
           : code === 'request_version_conflict' ? 'errors.versionConflict'
             : 'errors.generic';
       toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
-      if (code === 'request_version_conflict') onDecided();
+      if (code === 'request_version_conflict') showConflict(err);
     } finally {
       setLinkBusy(false);
     }
@@ -227,11 +262,11 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
     try {
       await accessAPI.reviewUnlinkDuplicate(req.id, { expectedVersion: req.version });
       toast.success(t('progressiveAccess.admin.duplicates.unlinked', { ns: NS }));
-      onDecided();
+      onReload();
     } catch (err) {
       const code = errorCode(err);
       toast.error(t(code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
-      if (code === 'request_version_conflict') onDecided();
+      if (code === 'request_version_conflict') showConflict(err);
     } finally {
       setLinkBusy(false);
     }
@@ -630,13 +665,97 @@ function DecisionPanel({ t, locale, data, onDecided, onOpen }) {
           {actions.includes('escalate') && (
             <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.escalateReason', { ns: NS })}</p>
           )}
+          {conflict && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100" role="alert">
+              <p className="font-semibold">{t('progressiveAccess.decide.conflict.title', { ns: NS })}</p>
+              <p className="mt-1 text-xs">{t('progressiveAccess.decide.conflict.body', { ns: NS })}</p>
+              <p className="mt-1 text-xs">
+                {t('progressiveAccess.decide.conflict.changed', {
+                  ns: NS,
+                  status: t(`progressiveAccess.status.${conflict.status}`, { ns: NS, defaultValue: conflict.status }),
+                  version: conflict.version,
+                })}
+              </p>
+              <button
+                type="button"
+                onClick={() => { setConflict(null); onReload(); }}
+                className="mt-2 rounded-lg border border-amber-400 px-3 py-1 text-xs font-semibold disabled:opacity-50"
+                data-track="ui.admin.access_requests.conflict_reload"
+              >
+                {t('progressiveAccess.decide.conflict.reload', { ns: NS })}
+              </button>
+            </div>
+          )}
+          {confirmDecision && (
+            <div className="space-y-2 rounded-lg border border-gray-300 p-3 dark:border-gray-600" role="group" aria-label={t('progressiveAccess.decide.confirm.title', { ns: NS })}>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.decide.confirm.title', { ns: NS })}</p>
+              <dl className="space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.access', { ns: NS })}</dt>
+                  <dd className="sm:col-span-2">{t(`progressiveAccess.capabilities.${req.capability}`, { ns: NS, defaultValue: req.capability })}</dd>
+                </div>
+                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.applicant', { ns: NS })}</dt>
+                  <dd className="sm:col-span-2">{req.applicant.displayName || req.applicant.id}</dd>
+                </div>
+                {req.subjectDisplay?.name && (
+                  <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.subject', { ns: NS })}</dt>
+                    <dd className="break-words sm:col-span-2" dir="auto">{req.subjectDisplay.name}</dd>
+                  </div>
+                )}
+                {data.policyVersion?.submittedVersion && (
+                  <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.policyVersion', { ns: NS })}</dt>
+                    <dd className="sm:col-span-2">{data.policyVersion.submittedVersion}</dd>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.reason', { ns: NS })}</dt>
+                  <dd className="sm:col-span-2">{t(`progressiveAccess.reasons.${reasonCode}`, { ns: NS })}</dd>
+                </div>
+                {note.trim() && (
+                  <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.note', { ns: NS })}</dt>
+                    <dd className="break-words sm:col-span-2" dir="auto">{note.trim()}</dd>
+                  </div>
+                )}
+                {confirmDecision === 'approve' && (retainedDatasets.length > 0 || retainedEntityIds.length > 0) && (
+                  <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.retainedScope', { ns: NS })}</dt>
+                    <dd className="sm:col-span-2">{[...retainedDatasets, ...retainedEntityIds.map((id) => String(id))].join(', ')}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => decide(confirmDecision)}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${confirmDecision === 'approve' ? 'bg-emerald-600' : 'bg-red-600'}`}
+                  data-track={`ui.admin.access_requests.confirm_${confirmDecision}`}
+                >
+                  {t(`progressiveAccess.decide.confirm.${confirmDecision === 'approve' ? 'approve' : 'decline'}`, { ns: NS })}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmDecision(null)}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                  data-track="ui.admin.access_requests.confirm_cancel"
+                >
+                  {t('progressiveAccess.decide.confirm.cancel', { ns: NS })}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => (
               <button
                 key={a}
                 type="button"
                 disabled={busy || (a === 'request_information' && !infoRequest.trim()) || (a === 'escalate' && !note.trim()) || (a === 'approve' && needsInvestorConfirmation && !audienceConfirmed) || (a === 'approve' && approvalBlocked)}
-                onClick={() => decide(a)}
+                onClick={() => ((a === 'approve' || a === 'decline') ? startConfirm(a) : decide(a))}
                 className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${a === 'approve' ? 'bg-emerald-600 text-white' : a === 'decline' ? 'bg-red-600 text-white' : 'border border-gray-300 text-gray-900 dark:border-gray-600 dark:text-gray-100'}`}
                 data-track={`ui.admin.access_requests.${a}`}
               >
@@ -687,6 +806,20 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   const [transferNote, setTransferNote] = useState('');
   const [escReason, setEscReason] = useState('');
   const [busy, setBusy] = useState(null);
+  // D-1049/D-1051 (Group 17 slice 5, 871/873): approve/decline arm a
+  // confirmation step; a version conflict keeps the note draft (it
+  // lives in the parent's provNotes) and shows what changed.
+  const [confirmDecision, setConfirmDecision] = useState(null);
+  const [conflict, setConflict] = useState(null);
+  const confirmDecide = async () => {
+    if (!confirmDecision || busy === 'decide') return;
+    setBusy('decide');
+    const result = await decideProvisioning(req, confirmDecision);
+    setBusy(null);
+    if (result?.ok) { setConfirmDecision(null); setConflict(null); return; }
+    setConfirmDecision(null);
+    if (result?.conflict) setConflict(result.conflict);
+  };
   // D-1042/D-1043 (Group 17 slice 3, 864/865): the expandable detail —
   // timeline and duplicates — loads on demand, not with the queue.
   const [showDetail, setShowDetail] = useState(false);
@@ -815,11 +948,14 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
               onChange={(e) => setProvNotes((current) => ({ ...current, [req.id]: e.target.value }))}
             />
           </label>
+          {!(provNotes[req.id] || '').trim() && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.declineNoteRequired', { ns: NS })}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={provBusy === req.id}
-              onClick={() => decideProvisioning(req, 'approved')}
+              onClick={() => setConfirmDecision('approved')}
               className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               data-track="ui.admin.access_requests.provisioning_approve"
             >
@@ -827,8 +963,8 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
             </button>
             <button
               type="button"
-              disabled={provBusy === req.id}
-              onClick={() => decideProvisioning(req, 'declined')}
+              disabled={provBusy === req.id || !(provNotes[req.id] || '').trim()}
+              onClick={() => setConfirmDecision('declined')}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               data-track="ui.admin.access_requests.provisioning_decline"
             >
@@ -846,6 +982,68 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
               </button>
             )}
           </div>
+          {conflict && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100" role="alert">
+              <p className="font-semibold">{t('progressiveAccess.decide.conflict.title', { ns: NS })}</p>
+              <p className="mt-1 text-xs">{t('progressiveAccess.decide.conflict.body', { ns: NS })}</p>
+              <p className="mt-1 text-xs">
+                {t('progressiveAccess.decide.conflict.changed', {
+                  ns: NS,
+                  status: t(`progressiveAccess.status.${conflict.status}`, { ns: NS, defaultValue: conflict.status }),
+                  version: conflict.version,
+                })}
+              </p>
+              <button
+                type="button"
+                onClick={() => { setConflict(null); onChanged(); }}
+                className="mt-2 rounded-lg border border-amber-400 px-3 py-1 text-xs font-semibold disabled:opacity-50"
+                data-track="ui.admin.access_requests.provisioning_conflict_reload"
+              >
+                {t('progressiveAccess.decide.conflict.reload', { ns: NS })}
+              </button>
+            </div>
+          )}
+          {confirmDecision && (
+            <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700" role="group" aria-label={t('progressiveAccess.decide.confirm.title', { ns: NS })}>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.decide.confirm.title', { ns: NS })}</p>
+              <dl className="space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.request', { ns: NS })}</dt>
+                  <dd className="sm:col-span-2">{t(`progressiveAccess.provisioning.kinds.${req.kind}`, { ns: NS })}</dd>
+                </div>
+                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.applicant', { ns: NS })}</dt>
+                  <dd className="sm:col-span-2">{req.applicantName || req.applicantEmail || req.userId}</dd>
+                </div>
+                {(provNotes[req.id] || '').trim() && (
+                  <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.reason', { ns: NS })}</dt>
+                    <dd className="break-words sm:col-span-2" dir="auto">{(provNotes[req.id] || '').trim()}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy === 'decide' || provBusy === req.id}
+                  onClick={confirmDecide}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${confirmDecision === 'approved' ? 'bg-emerald-600' : 'bg-red-600'}`}
+                  data-track={`ui.admin.access_requests.provisioning_confirm_${confirmDecision}`}
+                >
+                  {t(`progressiveAccess.decide.confirm.${confirmDecision === 'approved' ? 'approve' : 'decline'}`, { ns: NS })}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy === 'decide'}
+                  onClick={() => setConfirmDecision(null)}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                  data-track="ui.admin.access_requests.provisioning_confirm_cancel"
+                >
+                  {t('progressiveAccess.decide.confirm.cancel', { ns: NS })}
+                </button>
+              </div>
+            </div>
+          )}
           {req.canTransfer && (
             <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
               <button
@@ -1011,6 +1209,23 @@ export default function AccessRequestsQueue() {
   const [provFailed, setProvFailed] = useState(false);
   const [provBusy, setProvBusy] = useState(null);
   const [provNotes, setProvNotes] = useState({});
+  // D-1051 (Group 17 slice 5, 873): the access decide draft, keyed by
+  // request id. The DecisionPanel remounts on every version bump (the
+  // parent keys it by id + version); keeping the draft here restores it
+  // after a conflict reload instead of wiping the reviewer's work. It
+  // is cleared when the case is decided, or when the detail closes.
+  const [decideDrafts, setDecideDrafts] = useState({});
+  const updateDecideDraft = useCallback((id, patch) => {
+    setDecideDrafts((current) => ({ ...current, [id]: { ...(current[id] || {}), ...patch } }));
+  }, []);
+  const clearDecideDraft = useCallback((id) => {
+    setDecideDrafts((current) => {
+      if (!current[id]) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }, []);
 
   const loadProvisioning = useCallback(async (after = null) => {
     setProvFailed(false);
@@ -1039,12 +1254,22 @@ export default function AccessRequestsQueue() {
   const decideProvisioning = async (request, decision) => {
     setProvBusy(request.id);
     try {
-      await adminDecideProvisioningRequest(request.id, decision === 'approved' ? 'approve' : 'decline', (provNotes[request.id] || '').trim() || undefined);
+      // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked
+      // on the version the row rendered; a stale read 409s with the
+      // current row, which the caller shows in a conflict banner.
+      await adminDecideProvisioningRequest(request.id, decision === 'approved' ? 'approve' : 'decline', (provNotes[request.id] || '').trim() || undefined, request.version);
       toast.success(t('progressiveAccess.admin.decided', { ns: NS }));
       setProvNotes((current) => ({ ...current, [request.id]: '' }));
       await loadProvisioning();
-    } catch {
+      return { ok: true };
+    } catch (err) {
+      const code = errorCode(err);
+      if (code === 'request_version_conflict') {
+        toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
+        return { ok: false, conflict: err?.response?.data?.current || null };
+      }
       toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+      return { ok: false };
     } finally {
       setProvBusy(null);
     }
@@ -1073,6 +1298,24 @@ export default function AccessRequestsQueue() {
     setDetail(null);
     try { setDetail(await accessAPI.reviewGet(id)); } catch { setSelected(null); toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
   }, [t]);
+
+  // D-1051: the decide draft survives a conflict reload (same case
+  // re-opened) but is dropped when the detail closes.
+  useEffect(() => { if (selected == null) setDecideDrafts({}); }, [selected]);
+  const handleDraftChange = useCallback((patch) => {
+    if (detail?.request?.id) updateDecideDraft(detail.request.id, patch);
+  }, [detail?.request?.id, updateDecideDraft]);
+  const reloadDetail = useCallback(() => {
+    if (!detail?.request?.id) return;
+    load();
+    openDetail(detail.request.id);
+  }, [detail?.request?.id, load, openDetail]);
+  const decidedDetail = useCallback(() => {
+    if (!detail?.request?.id) return;
+    clearDecideDraft(detail.request.id);
+    load();
+    openDetail(detail.request.id);
+  }, [detail?.request?.id, clearDecideDraft, load, openDetail]);
 
   const capOptions = useMemo(() => caps, [caps]);
   const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
@@ -1173,7 +1416,7 @@ export default function AccessRequestsQueue() {
           ) : !detail ? (
             <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
-            <DecisionPanel key={`${detail.request.id}:${detail.request.version}`} t={t} locale={i18n.language} data={detail} onDecided={() => { load(); openDetail(detail.request.id); }} onOpen={openDetail} />
+            <DecisionPanel key={`${detail.request.id}:${detail.request.version}`} t={t} locale={i18n.language} data={detail} draft={decideDrafts[detail.request.id] || null} onDraftChange={handleDraftChange} onDecided={decidedDetail} onReload={reloadDetail} onOpen={openDetail} />
           )}
         </div>
       </div>

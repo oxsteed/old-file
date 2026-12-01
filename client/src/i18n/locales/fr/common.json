@@ -6691,6 +6691,28 @@
       "custom": { "title": "Rédiger votre propre question" }
     },
     "choose": "Choisir…",
+    "decide": {
+      "confirm": {
+        "title": "Vérifiez avant de confirmer",
+        "applicant": "Demandeur",
+        "access": "Accès",
+        "request": "Demande",
+        "subject": "Sujet",
+        "policyVersion": "Version de la politique",
+        "reason": "Motif",
+        "note": "Note",
+        "retainedScope": "Portée conservée",
+        "approve": "Confirmer l'approbation",
+        "decline": "Confirmer le refus",
+        "cancel": "Retour à l'examen"
+      },
+      "conflict": {
+        "title": "Ce dossier a changé",
+        "body": "Quelqu’un a modifié ce dossier pendant votre examen. Votre brouillon est toujours là. Rechargez pour voir la dernière version, puis décidez à nouveau.",
+        "reload": "Recharger le dossier",
+        "changed": "Maintenant {{status}}, version {{version}}"
+      }
+    },
     "listHint": "Séparez les éléments par des virgules.",
     "withdrawTitle": "Retirer la demande ?",
     "withdrawConfirm": "Votre demande « {{capability}} » sera fermée. Vous pourrez la refaire plus tard.",
@@ -6753,6 +6775,21 @@
       "approved": "Approuvée",
       "declined": "Refusée",
       "withdrawn": "Retirée"
+    },
+    "receipt": {
+      "title": "Reçu de la décision",
+      "reference": "Référence",
+      "decision": "Décision",
+      "decidedAt": "Décidé le",
+      "capability": "Accès",
+      "kind": "Demande",
+      "subject": "Sujet",
+      "reason": "Motif",
+      "policyVersion": "Version de la politique",
+      "grantId": "Octroi",
+      "view": "Voir le reçu",
+      "hide": "Masquer le reçu",
+      "loadFailed": "Impossible de charger le reçu."
     },
     "reasons": {
       "review_complete": "Examen terminé.",
@@ -6973,6 +7010,7 @@
         "escalate": "Escalader"
       },
       "decided": "Décision enregistrée",
+      "declineNoteRequired": "Un refus doit avoir un motif que le demandeur peut lire.",
       "errors": {
         "selfReview": "Vous ne pouvez pas examiner votre propre demande.",
         "notPermitted": "Vous n'avez pas l'autorisation de statuer sur cette demande.",
@@ -7018,7 +7056,8 @@
       "assigned": "Réviseur assigné",
       "escalated": "Escaladé",
       "approved": "Approuvée",
-      "declined": "Refusée"
+      "declined": "Refusée",
+      "remind": "Rappel envoyé"
     },
     "attachments": {
       "title": "Pièces jointes",
