@@ -208,7 +208,10 @@ async function listCohorts(learnerId) {
        FROM learner_cohorts c
        JOIN learn_programs p ON p.id = c.program_id
       WHERE c.status = 'open'
+         OR EXISTS (SELECT 1 FROM learner_cohort_enrollments e
+                     WHERE e.cohort_id = c.id AND e.learner_id = $1 AND e.status = 'enrolled')
       ORDER BY c.starts_on ASC, c.created_at ASC`,
+    [learnerId],
   );
   const counts = await enrolledCounts(pool, rows.map((r) => r.id));
   const mine = await myEnrollmentStatuses(pool, learnerId, rows.map((r) => r.id));
