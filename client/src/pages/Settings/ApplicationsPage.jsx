@@ -156,7 +156,7 @@ function RequestAttachments({ t, language, request, onChanged }) {
                   {a.createdAt ? ` · ${formatDate(a.createdAt, language)}` : ''}
                 </span>
               </span>
-              <button type="button" disabled={removing === a.id} onClick={() => remove(a.id)} className="text-sm hover:underline disabled:opacity-50" style={{ color: 'var(--color-error)' }} data-track="ui.access.applications.attachment_remove">
+              <button type="button" disabled={removing === a.id} onClick={() => remove(a.id)} className="ox-text-error text-sm hover:underline disabled:opacity-50" data-track="ui.access.applications.attachment_remove">
                 {t('progressiveAccess.attachments.remove', { ns: NS })}
               </button>
             </li>
