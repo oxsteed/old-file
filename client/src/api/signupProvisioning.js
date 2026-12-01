@@ -15,10 +15,17 @@ export const createPartnerApplicationRequest = (note) =>
 export const adminListProvisioningRequests = (params = {}) =>
   api.get('/admin/signup-provisioning-requests', { params }).then((r) => r.data);
 
-export const adminDecideProvisioningRequest = (id, decision, note) =>
+export const adminDecideProvisioningRequest = (id, decision, note, expectedVersion) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/${decision}`, {
     ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
   }).then((r) => r.data);
+
+// D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for a
+// decided provisioning request. Owner-only; no terminal decision yet is
+// a 404.
+export const getMyProvisioningReceipt = (id) =>
+  api.get(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/receipt`).then((r) => r.data);
 
 // D-1034/D-1035/D-1038 (Group 17 slice 2, 856/857/860): claim, transfer
 // and escalate a provisioning request; list the reviewers eligible to
@@ -51,6 +58,7 @@ export const adminUnlinkProvisioningDuplicate = (id) =>
 
 export default {
   listMyProvisioningRequests,
+  getMyProvisioningReceipt,
   createPartnerApplicationRequest,
   adminListProvisioningRequests,
   adminDecideProvisioningRequest,

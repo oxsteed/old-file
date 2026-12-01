@@ -45,6 +45,9 @@ meRouter.get('/access-policies/:capability', authenticate, ctrl.requireRequestsF
 meRouter.get('/access-requests', authenticate, ctrl.requireRequestsFlag, ctrl.listMine);
 meRouter.post('/access-requests', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.create);
 meRouter.get('/access-requests/:id', authenticate, ctrl.requireRequestsFlag, ctrl.getMine);
+// D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for
+// a decided request. Owner-only; no terminal decision yet is a 404.
+meRouter.get('/access-requests/:id/receipt', authenticate, ctrl.requireRequestsFlag, ctrl.getReceipt);
 meRouter.patch('/access-requests/:id', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('update'));
 meRouter.post('/access-requests/:id/attachments', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, uploadAttachment.single('file'), multerErrorHandler, ctrl.addAttachment);
 meRouter.get('/access-requests/:id/attachments', authenticate, ctrl.requireRequestsFlag, ctrl.listMyAttachments);

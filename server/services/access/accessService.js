@@ -607,6 +607,47 @@ async function getMine(applicantId, id) {
   };
 }
 
+/**
+ * D-1053 (Group 17 slice 5, 875): the applicant's receipt for a decided
+ * request. It reads the immutable decision history, never the mutable
+ * row alone, so the quoted reference, reason code and policy version
+ * are the ones recorded at decision time. No terminal decision yet is a
+ * 404. The deciding reviewer is never named to the applicant.
+ */
+async function getReceipt(applicantId, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1 AND applicant_id = $2', [id, applicantId]);
+  if (!rows.length) throw err(404, 'access_request_not_found', 'Application not found.');
+  const row = rows[0];
+  if (row.status !== 'approved' && row.status !== 'declined') {
+    throw err(404, 'access_request_not_found', 'This application has not been decided yet.');
+  }
+  const { rows: decisions } = await pool.query(
+    `SELECT d.id, d.action, d.to_status, d.request_version, d.policy_version, d.public_reason_code, d.created_at,
+            g.id AS grant_id
+       FROM access_request_decisions d
+       LEFT JOIN access_grants g ON g.source_decision_id = d.id
+      WHERE d.request_id = $1 AND d.action IN ('approve', 'decline')
+      ORDER BY d.request_version DESC LIMIT 1`,
+    [id],
+  );
+  const decision = decisions[0] || null;
+  const view = toApplicantView(row);
+  return {
+    receipt: {
+      reference: decision ? String(decision.id) : String(row.id),
+      decision: row.status,
+      decidedAt: row.decided_at || (decision ? decision.created_at : null),
+      capability: row.capability,
+      subject: view.subject,
+      subjectDisplay: view.subjectDisplay,
+      reason: decision ? decision.public_reason_code : row.public_reason_code,
+      policyVersion: decision ? decision.policy_version : row.policy_version,
+      grantId: decision && decision.grant_id ? String(decision.grant_id) : null,
+    },
+  };
+}
+
 // G-33: the applicant's own grants, every status, with the reason a grant
 // was suspended or revoked. The projection only lists active capabilities,
 // so without this a revoked grant just vanished from Settings with no
@@ -728,6 +769,7 @@ module.exports = {
   applicantTransition,
   listMine,
   getMine,
+  getReceipt,
   listOwnGrants,
   listAccessHistory,
   // shared internals for reviewer service / tests

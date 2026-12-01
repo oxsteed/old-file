@@ -79,6 +79,13 @@ const getMine = wrap('me.requests.get', async (req, res) => {
   return res.json(await access.getMine(req.user.id, req.params.id));
 });
 
+// D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for
+// a decided request. Owner-only; no terminal decision yet is a 404.
+const getReceipt = wrap('me.requests.receipt', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await access.getReceipt(req.user.id, req.params.id));
+});
+
 // G-33: the applicant's own grants with their status and reason, so a
 // revocation is explained in-app instead of silently vanishing.
 const listMyGrants = wrap('me.grants.list', async (req, res) => {
@@ -278,7 +285,7 @@ const userGrants = wrap('admin.access.userGrants', async (req, res) => {
 
 module.exports = {
   requireRequestsFlag, requireProjectionFlag,
-  getAccess, getPolicy, listPolicies, listMine, getMine, create, transition,
+  getAccess, getPolicy, listPolicies, listMine, getMine, getReceipt, create, transition,
   addAttachment, listMyAttachments, deleteMyAttachment,
   listMyGrants, listAccessHistory,
   reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, reviewLinkDuplicate, reviewUnlinkDuplicate, reviewAttachmentDownload, reviewQuestionTemplates, reviewRemind, grantChange, userGrants,

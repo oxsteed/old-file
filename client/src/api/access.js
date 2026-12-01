@@ -27,6 +27,9 @@ export const accessAPI = {
   getPolicy: (capability) => api.get(`/me/access-policies/${encodeURIComponent(capability)}`).then((r) => r.data),
   listRequests: (params = {}) => api.get('/me/access-requests', { params }).then((r) => r.data),
   getRequest: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}`).then((r) => r.data),
+  // D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for
+  // a decided request. Owner-only; no terminal decision yet is a 404.
+  getRequestReceipt: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}/receipt`).then((r) => r.data),
   // G-33: the applicant's own grants, every status, with the reason a
   // grant was suspended or revoked.
   listMyGrants: () => api.get('/me/access-grants').then((r) => r.data?.grants || []),
