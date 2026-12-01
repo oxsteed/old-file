@@ -226,6 +226,54 @@ async function updatePortfolio(req, res, next) {
   }
 }
 
+// ── 848: Portfolio withdrawal ──────────────────────────────────────────
+// D-997: withdrawing a published portfolio returns it to draft and
+// revokes every open share and link in the same transaction. Shared
+// and public reads already refuse a draft portfolio, so withdrawal
+// closes access immediately. Revocation is explicit: a bare status
+// flip would silently resurrect old shares on re-publish. After a
+// withdrawal the learner re-publishes and re-shares explicitly; the
+// portfolio, its items, and its samples are never deleted.
+async function withdrawPortfolio(req, res, next) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    if (portfolio.status !== 'published') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only a published portfolio can be withdrawn',
+        code: 'portfolio_not_published',
+      });
+    }
+    await client.query(
+      `UPDATE learner_portfolios SET status = 'draft', updated_at = NOW() WHERE id = $1`,
+      [portfolio.id],
+    );
+    const { rowCount: sharesRevoked } = await client.query(
+      `UPDATE learner_portfolio_shares SET revoked_at = NOW()
+        WHERE portfolio_id = $1 AND revoked_at IS NULL`,
+      [portfolio.id],
+    );
+    const { rowCount: linksRevoked } = await client.query(
+      `UPDATE learner_portfolio_links SET revoked_at = NOW()
+        WHERE portfolio_id = $1 AND revoked_at IS NULL`,
+      [portfolio.id],
+    );
+    await client.query('COMMIT');
+    const updated = await record.loadPortfolioById(pool, portfolio.id);
+    const view = await record.buildPortfolioView(pool, updated);
+    return res.json({ portfolio: view, sharesRevoked, linksRevoked });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err instanceof AppError) return next(err);
+    logger.error('Error withdrawing portfolio', { error: err });
+    return next(new AppError('Failed to withdraw portfolio', 500, 'portfolio_failed'));
+  } finally {
+    client.release();
+  }
+}
+
 async function listPortfolioItems(req, res, next) {
   try {
     const portfolio = await loadOwnPortfolioOr404(pool, req.user.id);
@@ -591,6 +639,7 @@ module.exports = {
   getPortfolio,
   createPortfolio,
   updatePortfolio,
+  withdrawPortfolio,
   listPortfolioItems,
   addPortfolioItem,
   deletePortfolioItem,

@@ -277,6 +277,16 @@ async function grantConsent(req, res, next) {
   if (scope.some((s) => !mentoring.CONSENT_SCOPES.includes(s))) {
     return validationFailed(res, `scope must only contain: ${mentoring.CONSENT_SCOPES.join(', ')}`);
   }
+  // D-995 (846): the learner picks how long the grant lasts. The
+  // default is 90 days; an explicit duration must be one of the
+  // offered values. The expiry is stamped at grant time, so renewal
+  // (a fresh grant) restarts the clock.
+  const durationDays = req.body?.duration_days === undefined
+    ? mentoring.DEFAULT_CONSENT_DURATION_DAYS
+    : Number(req.body.duration_days);
+  if (!Number.isInteger(durationDays) || !mentoring.CONSENT_DURATIONS.includes(durationDays)) {
+    return validationFailed(res, `duration_days must be one of: ${mentoring.CONSENT_DURATIONS.join(', ')}`);
+  }
   if (mentorId === req.user.id) {
     return validationFailed(res, 'you cannot grant consent to yourself');
   }
@@ -293,10 +303,11 @@ async function grantConsent(req, res, next) {
         WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'`,
       [req.user.id, mentorId],
     );
+    const expiresAt = new Date(Date.now() + durationDays * 86400000).toISOString();
     const { rows } = await client.query(
-      `INSERT INTO learner_mentor_consents (learner_id, mentor_id, scope)
-       VALUES ($1, $2, $3) RETURNING *`,
-      [req.user.id, mentorId, scope],
+      `INSERT INTO learner_mentor_consents (learner_id, mentor_id, scope, expires_at)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [req.user.id, mentorId, scope, expiresAt],
     );
     await client.query('COMMIT');
     return res.status(201).json({ consent: mentoring.serializeConsent(rows[0]) });

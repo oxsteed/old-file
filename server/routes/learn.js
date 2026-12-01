@@ -191,6 +191,7 @@ const {
   getPortfolio,
   createPortfolio,
   updatePortfolio,
+  withdrawPortfolio,
   listPortfolioItems,
   addPortfolioItem,
   deletePortfolioItem,
@@ -274,6 +275,20 @@ const {
   deleteAnnouncement,
   getRoster,
 } = require('../controllers/learnerCohortController');
+
+// Group 16 Slice 8j (846-850): Close access — learner data download,
+// training record correction, program exit plan.
+const {
+  downloadLearnerData,
+  requestCorrection,
+  listMyCorrections,
+  withdrawCorrection,
+  listCorrectionsAdmin,
+  decideCorrection,
+  requestProgramExit,
+  listMyExits,
+  getExit,
+} = require('../controllers/learnerCloseAccessController');
 
 // Group 16 Slice 8g (831-835): Plan growth — growth goals, Pulse
 // Score explanation, learning milestone dashboard, equipment goal
@@ -423,6 +438,7 @@ router.delete('/learner/work-samples/:id',            authenticate, deleteWorkSa
 router.get('/learner/portfolio',                      authenticate, getPortfolio);
 router.post('/learner/portfolio',                     authenticate, createPortfolio);
 router.patch('/learner/portfolio',                    authenticate, updatePortfolio);
+router.post('/learner/portfolio/withdraw',            authenticate, withdrawPortfolio);
 router.get('/learner/portfolio/items',               authenticate, listPortfolioItems);
 router.post('/learner/portfolio/items',              authenticate, addPortfolioItem);
 router.delete('/learner/portfolio/items/:id',        authenticate, deletePortfolioItem);
@@ -524,6 +540,31 @@ router.get('/learner/cohorts/:cohortId/sessions',     authenticate, listCohortSe
 router.get('/learner/cohorts/:cohortId/announcements', authenticate, listCohortAnnouncements);
 router.get('/learner/cohorts/:cohortId/attendance/mine', authenticate, listMyAttendance);
 router.get('/learner/cohorts/:cohortId/roster/mine',  authenticate, getMyRosterRow);
+// ── Close access (Group 16 Slice 8j, 846-850) ───────────────────────
+// Learner data download, training record correction, and program
+// exit plan. All owner-scoped; a correction or exit that belongs to
+// someone else (or does not exist) reads as the same 404 as a
+// missing one. No money moves here: downloads, corrections, and
+// exits are free, and nothing is sent anywhere.
+// The download fans out across the learner's whole record, so it
+// carries its own tight bucket: 10 per hour per account.
+const dataDownloadLimiter = rateLimit({
+  ...createTrackStoreOption('rl:learn_data_download:'),
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10,
+  keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please try again later.', retryAfter: '1 hour' },
+});
+router.get('/learner/data/download', authenticate, dataDownloadLimiter, downloadLearnerData);
+router.post('/learner/training-corrections',          authenticate, requestCorrection);
+router.get('/learner/training-corrections',           authenticate, listMyCorrections);
+router.post('/learner/training-corrections/:id/withdraw', authenticate, withdrawCorrection);
+router.post('/programs/:slug/exit',                authenticate, requestProgramExit);
+router.get('/learner/program-exits',                  authenticate, listMyExits);
+router.get('/learner/program-exits/:id',              authenticate, getExit);
+
 router.get('/learner/goals',                 authenticate, listLearnerGoals);
 router.post('/learner/goals',                authenticate, createLearnerGoal);
 router.post('/learner/goals/:id/select',     authenticate, selectLearnerGoal);
@@ -597,6 +638,10 @@ router.put('/admin/assessments/rubrics/:id',    authenticate, requireAdmin, requ
 router.delete('/admin/assessments/rubrics/:id', authenticate, requireAdmin, requirePermission('moderate_content'), deleteRubric);
 router.get('/admin/assessments/appeals',              authenticate, requireAdmin, requirePermission('moderate_content'), listAppeals);
 router.post('/admin/assessments/appeals/:appealId/decide', authenticate, requireAdmin, requirePermission('moderate_content'), decideAppeal);
+
+// Training record corrections — admin only (Group 16 Slice 8j, 849)
+router.get('/admin/corrections',              authenticate, requireAdmin, requirePermission('moderate_content'), listCorrectionsAdmin);
+router.post('/admin/corrections/:id/decide',  authenticate, requireAdmin, requirePermission('moderate_content'), decideCorrection);
 
 // Cohorts — admin only (Group 16 Slice 8i, 841-845)
 router.get('/admin/cohorts',        authenticate, requireAdmin, requirePermission('moderate_content'), listCohortsAdmin);
