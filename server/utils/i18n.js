@@ -617,6 +617,25 @@ const T = {
       ar: 'تم إيداع دفعتك في حسابك المتصل.',
     },
   },
+  // Group 17 slice 2 (D-1037; 859): a review case was transferred to the
+  // recipient. {caseKind} is Access or Provisioning, {caseLabel} the
+  // capability or provisioning kind, {actor} the transferring reviewer.
+  review_case_assigned: {
+    title: {
+      en: 'Case assigned to you',
+      fr: 'Dossier assigné',
+      es: 'Caso asignado a ti',
+      ht: 'Ka asiyen ba ou',
+      ar: 'تم إسناد قضية إليك',
+    },
+    body: {
+      en: '{caseKind} case {caseId} ({caseLabel}) was assigned to you by {actor}.',
+      fr: 'Le dossier {caseKind} {caseId} ({caseLabel}) vous a été assigné par {actor}.',
+      es: 'El caso {caseKind} {caseId} ({caseLabel}) te fue asignado por {actor}.',
+      ht: 'Ka {caseKind} {caseId} ({caseLabel}) te asiyen ba ou pa {actor}.',
+      ar: 'تم إسناد قضية {caseKind} {caseId} ({caseLabel}) إليك من قبل {actor}.',
+    },
+  },
   payout_reversed: {
     title: {
       en: 'Payout reversed',
@@ -3088,6 +3107,15 @@ const EMAIL_TEMPLATES = {
       es: 'Ver trabajo',
       ht: 'Gade Travay',
       ar: 'عرض المهمة',
+    },
+    // Group 17 slice 2 (D-1037; 859): the email button for a case
+    // assigned to the recipient.
+    review_case_assigned: {
+      en: 'View Queue',
+      fr: 'Voir la file',
+      es: 'Ver cola',
+      ht: 'Gade lis la',
+      ar: 'عرض القائمة',
     },
     reengagement_nudge: {
       en: 'Post a New Job',

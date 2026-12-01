@@ -11,6 +11,7 @@ const review = require('../services/access/reviewService');
 const registry = require('../services/access/policyRegistry');
 const flags = require('../services/access/flags');
 const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended } = require('../services/invest/investNotifications');
+const { notifyReviewCaseAssigned } = require('../services/reviewCaseAssignmentNotifications');
 
 function send(res, result) {
   if (result.replay) res.set('Idempotent-Replay', 'true');
@@ -108,7 +109,34 @@ const transition = (action) => wrap(`me.requests.${action}`, async (req, res) =>
 // ── reviewer ───────────────────────────────────────────────────────────────
 const reviewList = wrap('admin.access.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return res.json(await review.listQueue(req.user, { status: req.query.status || 'submitted', capability: req.query.capability || null, program: req.query.program || null, limit: req.query.limit, after: req.query.after }));
+  return res.json(await review.listQueue(req.user, { status: req.query.status || 'submitted', capability: req.query.capability || null, program: req.query.program || null, assigned: req.query.assigned || null, limit: req.query.limit, after: req.query.after }));
+});
+
+const reviewReviewers = wrap('admin.access.reviewers', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await review.listEligibleReviewers(req.user, req.params.id));
+});
+
+// D-1035/D-1037 (Group 17 slice 2, 857/859): transfer a claimed case to
+// another eligible reviewer, then tell the new owner. The notice fires
+// after the transfer commits, never inside the transfer transaction, so
+// a notice failure can never roll back the transfer and a notice can
+// never fire for a transfer that did not commit. The idempotency key
+// binds the transfer decision, so an idempotent replay dedupes the
+// notice instead of double-notifying.
+const reviewTransfer = wrap('admin.access.transfer', async (req, res) => {
+  const b = req.body || {};
+  const result = await review.transferCase(req.user, req.params.id, {
+    toReviewerId: b.toReviewerId, expectedVersion: b.expectedVersion, note: b.note ?? null,
+  }, { idemKey: idemKey(req) });
+  if (result.status === 200 && result.body && result.body.request && result.body.decisionId) {
+    await notifyReviewCaseAssigned({
+      kind: 'access', caseId: String(req.params.id), caseLabel: result.body.request.capability,
+      toReviewerId: result.body.request.assignedReviewerId, actorId: req.user.id,
+      idempotencyKey: `review-case-transfer:${result.body.decisionId}`,
+    });
+  }
+  return send(res, result);
 });
 
 const reviewGet = wrap('admin.access.get', async (req, res) => {
@@ -175,5 +203,5 @@ module.exports = {
   requireRequestsFlag, requireProjectionFlag,
   getAccess, getPolicy, listPolicies, listMine, getMine, create, transition,
   listMyGrants, listAccessHistory,
-  reviewList, reviewGet, reviewDecide, grantChange, userGrants,
+  reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, grantChange, userGrants,
 };
