@@ -1329,6 +1329,16 @@
   "withdrawalRequested": "Retrait demandé.",
   "withdrawalRequestedCopy": "Retrait de {{amount}}. Vous recevez {{net}} après les frais. Un administrateur va l'examiner sous peu.",
   "withdrawalHistory": "Historique des retraits",
+  "withdrawalStatus": {
+    "requested": "Demandé",
+    "approved": "Approuvé",
+    "processing": "En cours",
+    "paid": "Payé",
+    "failed": "Échoué",
+    "rejected": "Rejeté",
+    "cancelled": "Annulé",
+    "requires_attention": "Nécessite une attention"
+  },
   "withdrawalStatusLabel": "Statut : {{status}}",
   "feeLabel": "Frais {{fee}}",
   "cancelling": "Annulation en cours...",
@@ -2937,6 +2947,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "L’ajout de crédit est indisponible pour le moment",
+    "unavailableCopy": "Les paiements par carte ne sont pas encore configurés pour cette application. Réessayez plus tard ou contactez l’assistance.",
     "title": "Ajouter de l'argent",
     "intro": "Ajoutez de l'argent à OxSteed Credit par carte. Il est crédité une fois le paiement confirmé.",
     "credited": "Argent ajouté à votre OxSteed Credit",

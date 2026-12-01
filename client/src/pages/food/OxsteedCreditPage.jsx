@@ -511,6 +511,21 @@ export default function OxsteedCreditPage() {
     setMenuOpen(false);
     setActiveDrawer(name);
   };
+  // C8 (D-1023, P2-5): the history badge printed the raw status token
+  // (requested, paid, ...) next to the localized label. Map every stored
+  // status to its localized string; an unknown token falls back to itself
+  // rather than rendering blank.
+  const withdrawalStatusText = (status) => ({
+    requested: t('withdrawalStatus.requested'),
+    approved: t('withdrawalStatus.approved'),
+    processing: t('withdrawalStatus.processing'),
+    paid: t('withdrawalStatus.paid'),
+    failed: t('withdrawalStatus.failed'),
+    rejected: t('withdrawalStatus.rejected'),
+    cancelled: t('withdrawalStatus.cancelled'),
+    requires_attention: t('withdrawalStatus.requires_attention'),
+  }[status] || status);
+
   const closeDrawer = () => setActiveDrawer(null);
   const openTopupDrawer = (topupId = null) => {
     setMenuOpen(false);
@@ -1541,7 +1556,7 @@ export default function OxsteedCreditPage() {
                 {!!withdrawals.length && (
                   <section className="ox-credit-panel ox-credit-withdraw-panel" aria-labelledby="credit-withdraw-history-heading">
                     <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('moneyOutEyebrow')}</p><h2 id="credit-withdraw-history-heading">{t('withdrawalHistory')}</h2></div><ShieldCheck size={20} /></div>
-                    <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('withdrawalHistory')}</strong><span>{withdrawals.length}</span></div><div className="ox-credit-hold-list">{withdrawals.map((withdrawal) => <article key={withdrawal.id}><div><strong>{money(withdrawal.amountCents, withdrawal.currencyCode)}</strong><span>{t('withdrawalStatusLabel', { status: withdrawal.status })}{withdrawal.feeCents ? ` · ${t('feeLabel', { fee: money(withdrawal.feeCents, withdrawal.currencyCode) })}` : ''}</span><small>{dateTime(withdrawal.createdAt, t)}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${withdrawal.status}`}>{withdrawal.status}</span>{['requested'].includes(withdrawal.status) && <button type="button" onClick={() => cancelWithdrawal(withdrawal)} disabled={cancellingWithdrawalId === withdrawal.id}>{cancellingWithdrawalId === withdrawal.id ? t('cancelling') : t('cancel')}</button>}</div></article>)}</div></div>
+                    <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('withdrawalHistory')}</strong><span>{withdrawals.length}</span></div><div className="ox-credit-hold-list">{withdrawals.map((withdrawal) => <article key={withdrawal.id}><div><strong>{money(withdrawal.amountCents, withdrawal.currencyCode)}</strong><span>{t('withdrawalStatusLabel', { status: withdrawalStatusText(withdrawal.status) })}{withdrawal.feeCents ? ` · ${t('feeLabel', { fee: money(withdrawal.feeCents, withdrawal.currencyCode) })}` : ''}</span><small>{dateTime(withdrawal.createdAt, t)}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${withdrawal.status}`}>{withdrawalStatusText(withdrawal.status)}</span>{['requested'].includes(withdrawal.status) && <button type="button" onClick={() => cancelWithdrawal(withdrawal)} disabled={cancellingWithdrawalId === withdrawal.id}>{cancellingWithdrawalId === withdrawal.id ? t('cancelling') : t('cancel')}</button>}</div></article>)}</div></div>
                   </section>
                 )}
               </div>

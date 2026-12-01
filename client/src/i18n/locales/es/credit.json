@@ -1328,6 +1328,16 @@
   "withdrawalRequested": "Retiro solicitado.",
   "withdrawalRequestedCopy": "Retirando {{amount}}. Recibes {{net}} después de la tarifa. Un administrador lo revisará pronto.",
   "withdrawalHistory": "Historial de retiros",
+  "withdrawalStatus": {
+    "requested": "Solicitada",
+    "approved": "Aprobada",
+    "processing": "En proceso",
+    "paid": "Pagada",
+    "failed": "Fallida",
+    "rejected": "Rechazada",
+    "cancelled": "Cancelada",
+    "requires_attention": "Necesita atención"
+  },
   "withdrawalStatusLabel": "Estado: {{status}}",
   "feeLabel": "Tarifa {{fee}}",
   "cancelling": "Cancelando...",
@@ -2937,6 +2947,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "Añadir crédito no está disponible en este momento",
+    "unavailableCopy": "Los pagos con tarjeta aún no están configurados para esta aplicación. Inténtalo más tarde o contacta con soporte.",
     "title": "Agregar dinero",
     "intro": "Agrega dinero a OxSteed Credit con tarjeta. Se acredita cuando se confirma el pago.",
     "credited": "Dinero agregado a tu OxSteed Credit",

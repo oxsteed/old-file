@@ -1329,6 +1329,16 @@
   "withdrawalRequested": "Retrè mande.",
   "withdrawalRequestedCopy": "Ap retire {{amount}}. W ap resevwa {{net}} apre frè yo. Yon administratè pral verifye li talè.",
   "withdrawalHistory": "Istwa retrè yo",
+  "withdrawalStatus": {
+    "requested": "Mande",
+    "approved": "Apwouve",
+    "processing": "An pwosesis",
+    "paid": "Peye",
+    "failed": "Echwe",
+    "rejected": "Rejte",
+    "cancelled": "Anile",
+    "requires_attention": "Bezwen atansyon"
+  },
   "withdrawalStatusLabel": "Estati: {{status}}",
   "feeLabel": "Frè {{fee}}",
   "cancelling": "Ap anile...",
@@ -2937,6 +2947,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "Ajoute kredi pa disponib kounye a",
+    "unavailableCopy": "Peman kat yo poko konfigire pou aplikasyon sa a. Eseye ankò pita oswa kontakte sipò.",
     "title": "Ajoute lajan",
     "intro": "Ajoute lajan nan OxSteed Credit ak yon kat. Li antre lè peman an konfime.",
     "credited": "Lajan ajoute nan OxSteed Credit ou",

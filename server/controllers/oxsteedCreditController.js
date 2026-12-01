@@ -19,6 +19,7 @@ const {
   resolveTransferRecipientByCardNumber,
   resolveTransferRecipientByMemberCode,
   customerCreditStatementCsv,
+  creditLocaleFromHeader,
   MAX_STATEMENT_EXPORT_ROWS,
   MAX_TRANSACTION_CENTS,
   MAX_CUSTOMER_BALANCE_CENTS,
@@ -535,6 +536,7 @@ async function downloadMyAccountLetter(req, res, next) {
     const { filename, text } = await issueAccountLetter({
       customerId: req.user.id,
       currencyCode: req.body?.currencyCode || req.body?.currency_code || req.query.currencyCode || 'USD',
+      locale: creditLocaleFromHeader(req.get('Accept-Language')),
       challengeId: req.body?.stepupChallengeId || req.body?.stepup_challenge_id,
       code: req.body?.stepupCode || req.body?.stepup_code,
       correlationId: req.correlationId || req.get('X-Request-ID') || null,
@@ -571,7 +573,7 @@ async function downloadMyStatement(req, res, next) {
       'Content-Disposition': `attachment; filename="${filename}"`,
       'Cache-Control': 'no-store',
     });
-    res.send(customerCreditStatementCsv(statement));
+    res.send(customerCreditStatementCsv(statement, { locale: creditLocaleFromHeader(req.get('Accept-Language')) }));
   } catch (error) {
     next(error);
   }
@@ -598,7 +600,7 @@ async function downloadAdminCustomerStatement(req, res, next) {
       'Content-Disposition': `attachment; filename="${filename}"`,
       'Cache-Control': 'no-store',
     });
-    res.send(customerCreditStatementCsv(statement));
+    res.send(customerCreditStatementCsv(statement, { locale: creditLocaleFromHeader(req.get('Accept-Language')) }));
   } catch (error) {
     next(error);
   }

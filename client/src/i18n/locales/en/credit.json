@@ -1328,6 +1328,16 @@
   "withdrawalRequested": "Withdrawal requested.",
   "withdrawalRequestedCopy": "Withdrawing {{amount}}. You receive {{net}} after the fee. An admin will review it shortly.",
   "withdrawalHistory": "Withdrawal history",
+  "withdrawalStatus": {
+    "requested": "Requested",
+    "approved": "Approved",
+    "processing": "Processing",
+    "paid": "Paid",
+    "failed": "Failed",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled",
+    "requires_attention": "Needs attention"
+  },
   "withdrawalStatusLabel": "Status: {{status}}",
   "feeLabel": "Fee {{fee}}",
   "cancelling": "Cancelling...",
@@ -2937,6 +2947,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "Add Credit is unavailable right now",
+    "unavailableCopy": "Card payments are not set up for this app yet. Try again later or contact support.",
     "title": "Add money",
     "intro": "Add money to OxSteed Credit with a card. It is credited once the payment clears.",
     "credited": "Money added to your OxSteed Credit",

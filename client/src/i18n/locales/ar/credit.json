@@ -1328,6 +1328,16 @@
   "withdrawalRequested": "تم طلب السحب.",
   "withdrawalRequestedCopy": "جارٍ سحب {{amount}}. تستلم {{net}} بعد الرسوم. سيراجعه المسؤول قريبا.",
   "withdrawalHistory": "سجل السحوبات",
+  "withdrawalStatus": {
+    "requested": "مطلوب",
+    "approved": "معتمد",
+    "processing": "قيد المعالجة",
+    "paid": "مدفوع",
+    "failed": "فشل",
+    "rejected": "مرفوض",
+    "cancelled": "ملغى",
+    "requires_attention": "يحتاج إلى انتباه"
+  },
   "withdrawalStatusLabel": "الحالة: {{status}}",
   "feeLabel": "الرسوم {{fee}}",
   "cancelling": "جارٍ الإلغاء...",
@@ -2937,6 +2947,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "إضافة الرصيد غير متاحة حالياً",
+    "unavailableCopy": "مدفوعات البطاقات غير مهيأة لهذا التطبيق بعد. حاول مرة أخرى لاحقاً أو تواصل مع الدعم.",
     "title": "إضافة رصيد",
     "intro": "أضف رصيدًا إلى OxSteed Credit بالبطاقة. تتم إضافته بعد تأكيد الدفع.",
     "credited": "تمت إضافة الرصيد إلى OxSteed Credit",
