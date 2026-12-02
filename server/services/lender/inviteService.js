@@ -11,8 +11,12 @@ const { recordLenderAudit } = require('./audit');
 
 const SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET
   || (process.env.NODE_ENV === 'production' ? null : 'development-only-lender-invitation-secret');
-if (!SECRET) {
-  throw new Error('OTP_HMAC_SECRET or JWT_SECRET is required for lender invitations.');
+
+function invitationSecret() {
+  if (!SECRET) {
+    throw new AppError('Lender invitation signing is not configured.', 503, 'lender_invite_misconfigured');
+  }
+  return SECRET;
 }
 const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -42,7 +46,7 @@ function normalizeEmail(value) {
 }
 
 function hash(value, purpose) {
-  return crypto.createHmac('sha256', SECRET).update(`${purpose}:${String(value)}`).digest('hex');
+  return crypto.createHmac('sha256', invitationSecret()).update(`${purpose}:${String(value)}`).digest('hex');
 }
 
 function code() { return crypto.randomInt(10000000, 100000000).toString(); }

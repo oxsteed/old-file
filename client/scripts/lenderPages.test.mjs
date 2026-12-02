@@ -35,3 +35,22 @@ test('lender invite page calls lender-invitations API', async () => {
   assert.match(src, /\/lender-invitations\/verify/);
   assert.match(src, /\/lender-invitations\/accept/);
 });
+
+test('lender invite page uses PageShell and accessible labels', async () => {
+  const src = await read('src/pages/lender/LenderInvitePage.jsx');
+  assert.match(src, /PageShell/);
+  assert.match(src, /lender-invite-email/);
+  assert.match(src, /lender\.invite\.emailLabel/);
+});
+
+test('return calculator renders MotionBars chart helper', async () => {
+  const src = await read('src/pages/lender/LenderReturnCalculator.jsx');
+  assert.match(src, /<MotionBars/);
+});
+
+test('lender dashboard loads tax statement API', async () => {
+  const page = await read('src/pages/lender/LenderDashboardPage.jsx');
+  const api = await read('src/api/lender.js');
+  assert.match(page, /getLenderTaxStatement/);
+  assert.match(api, /\/lender\/tax-statements\//);
+});

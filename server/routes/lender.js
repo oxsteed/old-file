@@ -6,8 +6,8 @@ const { requireLenderParticipationCapability } = require('../middleware/requireA
 const { lenderMoneyGate } = require('../middleware/lenderMoneyGate');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { paymentsLimiter } = require('../middleware/rateLimiter');
-const { upload } = require('../middleware/upload');
-const { validateFileUpload } = require('../middleware/validateFileUpload');
+const upload = require('../middleware/upload');
+const validateFileUpload = require('../middleware/validateFileUpload');
 const ctrl = require('../controllers/lenderController');
 
 const router = express.Router();

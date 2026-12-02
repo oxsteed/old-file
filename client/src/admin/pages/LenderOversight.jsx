@@ -107,9 +107,9 @@ export default function LenderOversight() {
           }}
         >
           <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseTitle} onChange={(e) => setRaiseTitle(e.target.value)} placeholder={t('lender.admin.createRaiseTitle')} />
-          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseGoal} onChange={(e) => setRaiseGoal(e.target.value)} inputMode="decimal" placeholder="Goal USD" />
-          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseRateBps} onChange={(e) => setRaiseRateBps(e.target.value)} inputMode="numeric" placeholder="Rate bps" />
-          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseTermMonths} onChange={(e) => setRaiseTermMonths(e.target.value)} inputMode="numeric" placeholder="Term months" />
+          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseGoal} onChange={(e) => setRaiseGoal(e.target.value)} inputMode="decimal" placeholder={t('lender.admin.goalUsdPlaceholder')} aria-label={t('lender.admin.goalUsdPlaceholder')} />
+          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseRateBps} onChange={(e) => setRaiseRateBps(e.target.value)} inputMode="numeric" placeholder={t('lender.admin.rateBpsPlaceholder')} aria-label={t('lender.admin.rateBpsPlaceholder')} />
+          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseTermMonths} onChange={(e) => setRaiseTermMonths(e.target.value)} inputMode="numeric" placeholder={t('lender.admin.termMonthsPlaceholder')} aria-label={t('lender.admin.termMonthsPlaceholder')} />
           <button type="submit" className={btn} disabled={busyKey === 'create-raise'}>{t('lender.admin.createRaiseBtn')}</button>
           {draftRaiseId ? (
             <div className="flex flex-wrap gap-2 md:col-span-2">
@@ -160,7 +160,7 @@ export default function LenderOversight() {
         {(snapshot.inviteQueue || []).map((row) => (
           <li key={row.id} className={card}>
             <div>{row.email}</div>
-            <div className="mt-1 text-xs text-gray-500">{row.status} · expires {new Date(row.expires_at).toLocaleString()}</div>
+            <div className="mt-1 text-xs text-gray-500">{t(`lender.admin.status.${row.status}`, { defaultValue: row.status })} · {t('lender.admin.expiresAt', { date: new Date(row.expires_at).toLocaleString() })}</div>
             <button
               type="button"
               className={`mt-2 ${btn}`}
@@ -178,13 +178,13 @@ export default function LenderOversight() {
           <li key={row.id} className={card}>
             <div className="font-medium">{row.title}</div>
             <div className="mt-1 text-xs text-gray-500">
-              {cents(row.goal_cents)} goal · {row.status}
+              {t('lender.admin.raiseOpenLine', { goal: cents(row.goal_cents), status: t(`lender.admin.status.${row.status}`, { defaultValue: row.status }) })}
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={btn} disabled={busyKey === `raise1-${row.id}`} onClick={() => run(`raise1-${row.id}`, () => approveLenderRaiseOpen(row.id, 'first'))}>
+              <button type="button" className={btn} disabled={busyKey === `raise1-${row.id}`} aria-label={t('lender.admin.firstApprovalFor', { id: row.id })} onClick={() => run(`raise1-${row.id}`, () => approveLenderRaiseOpen(row.id, 'first'))}>
                 {t('lender.admin.firstApproval')}
               </button>
-              <button type="button" className={btn} disabled={busyKey === `raise2-${row.id}`} onClick={() => run(`raise2-${row.id}`, () => approveLenderRaiseOpen(row.id, 'second'))}>
+              <button type="button" className={btn} disabled={busyKey === `raise2-${row.id}`} aria-label={t('lender.admin.secondApprovalFor', { id: row.id })} onClick={() => run(`raise2-${row.id}`, () => approveLenderRaiseOpen(row.id, 'second'))}>
                 {t('lender.admin.secondApproval')}
               </button>
             </div>
