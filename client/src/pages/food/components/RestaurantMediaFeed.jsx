@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import './RestaurantMediaFeed.css';
 import {
   toAutoplayEmbedUrl,
   toEmbedUrl,
@@ -322,21 +323,18 @@ function MediaView({
           <DishBar dishes={media.dishes} onDishTap={onDishTap} t={t} />
         </div>
         {canPublish && (
-          <div style={{ pointerEvents: 'auto', marginTop: 10 }}>
+          <div className="rmf-publish-wrap">
             <button
               onClick={(e) => { e.stopPropagation(); onPublish(media); }}
               disabled={publishing}
-              style={{
-                padding: '8px 14px', borderRadius: 9999, border: 'none', cursor: publishing ? 'wait' : 'pointer',
-                background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 700,
-              }} data-track="ui.e39bedc6a2.15"
+              className="rmf-publish-btn" data-track="ui.e39bedc6a2.15"
             >
               {publishing ? t('food.restaurant.media.publishing') : t('food.restaurant.media.publish')}
             </button>
           </div>
         )}
         {media.published_to_media && (
-          <p style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.85)' }}>
+          <p className="rmf-published">
             ✓ {t('food.restaurant.media.published')}
           </p>
         )}
