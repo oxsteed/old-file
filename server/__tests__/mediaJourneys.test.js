@@ -44,7 +44,7 @@ describe('Media user journeys', () => {
   });
 
   test('blocks video parsing before a non-Didit account can upload a file', async () => {
-    pool.query.mockResolvedValueOnce({ rows: [{ is_verified: false }] });
+    pool.query.mockResolvedValueOnce({ rows: [{ didit_status: 'pending', didit_verified_at: null }] });
     const next = jest.fn();
     const res = response();
 
@@ -56,7 +56,7 @@ describe('Media user journeys', () => {
   });
 
   test('allows video parsing for a Didit-verified account', async () => {
-    pool.query.mockResolvedValueOnce({ rows: [{ is_verified: true }] });
+    pool.query.mockResolvedValueOnce({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] });
     const next = jest.fn();
     const res = response();
 
@@ -113,7 +113,7 @@ describe('Media user journeys', () => {
       visibility: 'public', processing_status: 'ready', csam_status: 'passed',
     };
     pool.query.mockImplementation(async (sql) => {
-      if (sql.includes('SELECT * FROM media_actors WHERE owner_user_id')) return { rows: [actor] };
+      if (sql.includes('FROM media_actors WHERE media_actors.owner_user_id')) return { rows: [actor] };
       if (sql.includes('helper_profiles hp JOIN users u')) return { rows: [{ id: 'replyer' }] };
       if (sql.includes('COUNT(*) AS c')) return { rows: [{ c: '0' }] };
       if (sql.includes('SELECT p.id FROM media_posts')) return { rows: [{ id: 'parent-1' }] };
