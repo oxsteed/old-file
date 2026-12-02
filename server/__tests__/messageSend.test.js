@@ -162,6 +162,27 @@ describe('direct message delivery', () => {
     expect(res.body.code).toBe('recipient_inactive');
   });
 
+  // Dec 1 audit batch (C4, D-1156): the counterpart check tests only
+  // soft-deletion. Suspension, restriction and ban are reversible and
+  // messages persist, so they must not refuse the send.
+  test('counterpart check tests only deletion, not suspension or restriction', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [conversation] })
+      .mockResolvedValueOnce({ rows: [] }) // no blocks
+      .mockResolvedValueOnce({ rows: [] }) // counterpart not deleted
+      .mockResolvedValueOnce({ rows: [message] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .post('/api/messages/conversations/conversation-1')
+      .send({ content: 'I need help.' });
+
+    expect(res.status).toBe(201);
+    const check = mockQuery.mock.calls.find(([sql]) => String(sql).includes('deleted_at IS NOT NULL'));
+    expect(check).toBeDefined();
+    expect(check[0]).not.toMatch(/is_suspended|is_restricted|is_banned|is_active/);
+  });
+
   test('masks phone numbers in stored content and returns the warning', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [conversation] })

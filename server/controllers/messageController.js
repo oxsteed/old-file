@@ -938,7 +938,11 @@ const sendMessage = async (req, res, next) => {
         throw new AppError('Access denied', 403, 'blocked_by_user');
       }
 
-      // The counterpart's account must still exist and be active.
+      // The counterpart's account must not be soft-deleted. Suspension,
+      // restriction and ban are reversible and messages persist in the
+      // thread, so they do not make the recipient unreachable (Dec 1 audit
+      // batch C4, D-1156: the old comment claimed "exist and be active",
+      // which the query never tested).
       const counterpartId = String(userId) === String(conv.customer_id)
         ? conv.helper_id
         : conv.customer_id;
@@ -997,15 +1001,18 @@ const sendMessage = async (req, res, next) => {
              WHERE business_id = $1 AND status = 'active'`,
           [conv.business_id]
         );
-        repIds = repsResult.rows.map(row => row.member_id).filter(id => id !== userId);
+        repIds = repsResult.rows.map(row => row.member_id).filter(id => String(id) !== String(userId));
       }
 
       const notificationRecipients = new Set();
       const addRecipient = (recipientId) => {
         if (recipientId && String(recipientId) !== String(userId)) notificationRecipients.add(recipientId);
       };
-      if (userId === conv.customer_id) addRecipient(conv.helper_id);
-      else if (userId === conv.helper_id) addRecipient(conv.customer_id);
+      // Dec 1 audit batch (C3, D-1155): id comparisons normalized with
+      // String() on both sides (Messenger #15 hardening; the sender was
+      // already filtered by addRecipient, so this changes no behavior).
+      if (String(userId) === String(conv.customer_id)) addRecipient(conv.helper_id);
+      else if (String(userId) === String(conv.helper_id)) addRecipient(conv.customer_id);
       else {
         addRecipient(conv.customer_id);
         addRecipient(conv.helper_id);
