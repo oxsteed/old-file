@@ -1686,13 +1686,18 @@ async function createPost(req, res) {
           client_request_id, creation_request_hash, location_city, location_region, destination, content_warning, updated_at)
        SELECT $1::uuid, $2, $3, $4, $5,
          CASE WHEN $3::uuid IS NOT NULL THEN (SELECT COALESCE(root_id, id) FROM media_posts WHERE id = $3::uuid) END,
-         CASE WHEN $6 THEN 'unlisted' ELSE 'public' END,
-         CASE WHEN $6 THEN 'draft' ELSE 'ready' END,
-         $8::uuid, $9, $10, $11, $12, $13, NOW()
+         -- Dec 2 audit batch (A7): createPost ALWAYS inserts an unlisted
+         -- draft, whatever the caller asked for. Only publishPost (with
+         -- the verified-actor and safety checks) flips visibility to
+         -- public. The old isDraft parameter is gone; the remaining
+         -- parameters shifted up one position.
+         'unlisted',
+         'draft',
+         $7::uuid, $8, $9, $10, $11, $12, NOW()
          FROM media_post_quota
-        WHERE media_post_quota.count < $7
+        WHERE media_post_quota.count < $6
        RETURNING *`,
-      [actor.id, normalizedBody, parent_id || null, quoted_post_id || null, community_id || null, isDraft, POSTS_PER_DAY,
+      [actor.id, normalizedBody, parent_id || null, quoted_post_id || null, community_id || null, POSTS_PER_DAY,
         clientRequestId, creationHash, location.city, location.region, destination, contentWarning]
     );
     if (!rows[0]) {
@@ -1763,7 +1768,7 @@ async function createPost(req, res) {
       postId: parent_id, idempotencyKey: `media_reply:${post.id}`,
     });
 
-    res.status(201).json({ post: await hydratePost(post, userId), draft: isDraft });
+    res.status(201).json({ post: await hydratePost(post, userId), draft: true });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     logger.error('media.createPost error', { message: err.message });

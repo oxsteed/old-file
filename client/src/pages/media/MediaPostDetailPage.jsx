@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { createPost, deletePost, getPost, getQuotes, getReplies, recordView, replacePostLinks, searchMediaEntities, updatePost } from '../../api/media';
+import { createPost, deletePost, getPost, getQuotes, getReplies, publishPost, recordView, replacePostLinks, searchMediaEntities, updatePost } from '../../api/media';
 import './MediaStyles.css';
 import MediaPostCard from './MediaPostCard';
 import MediaReplyComposer from './MediaReplyComposer';
@@ -108,7 +108,10 @@ export default function MediaPostDetailPage() {
     }
     setQuoting(true);
     try {
-      await createPost({ body: quoteBody.trim(), quoted_post_id: id });
+      // Dec 2 audit batch (A7): createPost always inserts an unlisted
+      // draft; the quote only appears once publishPost flips it public.
+      const data = await createPost({ body: quoteBody.trim(), quoted_post_id: id });
+      await publishPost(data.post.id);
       setQuoteBody('');
     } catch (err) {
       setError(err.response?.data?.error || t('media.post.quoteError'));

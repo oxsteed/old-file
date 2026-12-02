@@ -64,6 +64,7 @@ describeDatabase('media publish: durable private drafts', () => {
     await setup.query(`CREATE SCHEMA ${schema}`);
     db = new Pool({ connectionString: database, options: `-c search_path=${schema},public`, max: 5 });
     await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, is_verified boolean DEFAULT true,
+      didit_status text DEFAULT 'pending', didit_verified_at timestamptz,
       city text DEFAULT 'Springfield', state text DEFAULT 'OH',
       deleted_at timestamptz, is_active boolean DEFAULT true, is_banned boolean DEFAULT false)`);
     await db.query(`CREATE TABLE user_blocks (id SERIAL PRIMARY KEY,
@@ -85,6 +86,9 @@ describeDatabase('media publish: durable private drafts', () => {
       await db.query(fs.readFileSync(path.join(dir, file), 'utf8'));
     }
     await db.query('INSERT INTO users (id) VALUES ($1)', [user]);
+    // Dec 2 audit batch (D-1101): Media gates read a fresh Didit record,
+    // never users.is_verified.
+    await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [user]);
     await db.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [user]);
     await db.query(`INSERT INTO media_actors (id, actor_type, owner_user_id, handle, display_name)
       VALUES ($1, 'helper', $2, 'synthetic-helper', 'Synthetic helper')`, [actor, user]);
