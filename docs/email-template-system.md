@@ -26,6 +26,54 @@ one. Welcome, privacy, security, notification, invoice, and quote-request
 flows now provide stable keys; OTP sends intentionally remain unique for each
 resend. Email addresses and verification values are never logged.
 
+## Later work: unify the remaining one-off senders (Dec 2 audit batch, D-1108)
+
+Emile approved "fix broken senders now, unify later" (2026-12-02). The broken
+senders were fixed in Tier A (invoice HTML string, consulting `emailParty`
+HTML, CCPA object-form `sendEmail` calls, List-Unsubscribe headers), and the
+shared layout was finished in Tier B (B4: dark-mode classes for body
+paragraphs, detail rows, code blocks and callouts; localized footer links;
+unsubscribe slot via `unsubscribeUrl`; padded preheader). The senders below
+still bypass `renderOxSteedEmail` and are the unification backlog. Each move
+keeps its subject, plain-text part, idempotency key and delivery semantics;
+only the HTML body moves onto the branded layout.
+
+- Booking mail (`server/services/bookingEmailService.js`): raw `<h2>`/`<ul>`
+  HTML, no branded layout. Also fix the double-escaping at `:168-169, 189`
+  (C7 leg) when it moves.
+- Careers notifications (`server/services/careers/notify.js:48-52`): own
+  `<!doctype html>`; `dir` is `ar`-only.
+- Credit compliance notices (`server/services/creditCompliance/notices.js`,
+  `renderNotice` at `:197`): minimal `<h2>`/`<p>` HTML, no CTA. Wording
+  rewrite rides this move (B5: 13 keys, "bank account … to your OxSteed
+  wallet" / "first cash-out").
+- Digests (`server/jobs/emailDigestBatch.js:239-292`): own HTML, blue
+  `#3b82f6` accent instead of brand orange.
+- Support new-ticket admin mail and received mail
+  (`server/controllers/supportController.js:109-134, 177-199`): one-off HTML,
+  HTML-only (no `text` part). Resolved/reply already use the branded helper
+  (`server/utils/supportTicketEmail.js`).
+- Household invites (`server/controllers/householdController.js:233-238,
+  866-872`): text-only, raw token in the invite URL (B6 leg).
+- Investor invite / OTP (`server/services/investorInvitationService.js:71-75,
+  117`): unbranded HTML+text, OTP forced `'en'`.
+- Audit invites (`server/routes/auditRequests.js:829-833`): unbranded.
+- Step-up codes (`server/services/stepupChallengeService.js:309-317`):
+  HTML-only one-off (B6 leg: codes HTML-only on SMTP only).
+- Scheduled reports (`server/services/restaurantScheduledReports.js:427-432`):
+  text-only.
+- Background-check mail (`server/controllers/verificationController.js:94-99`):
+  one-off HTML+text, English-only.
+- Guest food-order mail (`server/controllers/foodController.js:1612-1640`):
+  dark one-off skin, "Local Food Directory app" copy, unescaped restaurant
+  names (B8 leg).
+- CCPA erasure mail (`server/services/ccpaErasureService.js:24-45`): text-only.
+- Consulting no-show copy (`server/jobs/consultingNoShowFollowup.js:57-58`):
+  English-only, "reply to this email" with nowhere to reply (B7 leg).
+
+C8's third leg (route one-off mail through the branded layout) is this same
+backlog, deferred with B4.
+
 ## Verification evidence
 
 The following checks were run from the worktree:

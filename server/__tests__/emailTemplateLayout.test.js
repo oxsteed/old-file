@@ -1,0 +1,91 @@
+'use strict';
+
+/**
+ * Dec 2 audit batch B4 (D-1108): the shared branded layout is finished
+ * (dark-mode classes, localized footer, unsubscribe slot, padded
+ * preheader). The per-sender unification itself is later work by the
+ * approved decision (fix broken senders now, unify later); this file
+ * pins the layout contract only.
+ */
+const { renderOxSteedEmail, renderCodeBlock, renderCallout, renderDetails } = require('../utils/emailTemplate');
+
+describe('shared email layout (Dec 2 B4)', () => {
+  test('dark-mode classes cover paragraphs, details, code blocks and callouts', () => {
+    const { html } = renderOxSteedEmail({
+      title: 'T',
+      intro: 'Intro line',
+      details: [{ label: 'Amount', value: '$10' }],
+      codeBlocks: [{ label: 'Code', code: '123456', tone: 'orange' }],
+      notice: { title: 'Heads up', body: 'Read this', tone: 'warning' },
+    });
+    // Every hard-coded light color that used to stay light in dark mode
+    // now carries a class the media query inverts.
+    expect(html).toContain('class="email-paragraph"');
+    expect(html).toContain('class="email-detail-label"');
+    expect(html).toContain('class="email-detail-value"');
+    expect(html).toContain('class="email-details"');
+    expect(html).toContain('email-code-orange');
+    expect(html).toContain('class="email-code-label"');
+    expect(html).toContain('class="email-code-value"');
+    expect(html).toContain('email-callout-warning');
+    expect(html).toContain('class="email-callout-title"');
+    expect(html).toContain('class="email-callout-body"');
+    expect(html).toContain('.email-detail-value{color:#f8fafc!important}');
+    expect(html).toContain('.email-code-orange{background:#451a03!important');
+    expect(html).toContain('.email-callout-warning{background:#451a03!important');
+    // The paragraph inherits the card-body color (which flips dark);
+    // it must not carry its own inline light color anymore.
+    expect(html).not.toContain('class="email-paragraph" style="margin:0 0 16px;color:#334155');
+  });
+
+  test('code block and callout helpers expose the tone classes standalone', () => {
+    expect(renderCodeBlock({ label: 'Code', code: '1', tone: 'blue' }).html).toContain('email-code-blue');
+    expect(renderCallout({ title: 'T', body: 'B', tone: 'danger' })).toContain('email-callout-danger');
+    expect(renderDetails([{ label: 'L', value: 'V' }])).toContain('class="email-details"');
+  });
+
+  test('footer Support/Privacy links are localized, with English fallback', () => {
+    const es = renderOxSteedEmail({ title: 'T', language: 'es' });
+    expect(es.html).toContain('>Ayuda<');
+    expect(es.html).toContain('>Privacidad<');
+    expect(es.text).toContain('Ayuda: ');
+    expect(es.text).toContain('Privacidad: ');
+    const fr = renderOxSteedEmail({ title: 'T', language: 'fr' });
+    expect(fr.html).toContain('>Assistance<');
+    expect(fr.html).toContain('>Confidentialité<');
+    const ar = renderOxSteedEmail({ title: 'T', language: 'ar' });
+    expect(ar.html).toContain('>الدعم<');
+    // A supported-but-untranslated language (zh) falls back to English.
+    const zh = renderOxSteedEmail({ title: 'T', language: 'zh' });
+    expect(zh.html).toContain('>Support<');
+    expect(zh.html).toContain('>Privacy<');
+  });
+
+  test('unsubscribeUrl renders a localized unsubscribe link in both parts', () => {
+    const { html, text } = renderOxSteedEmail({
+      title: 'T',
+      language: 'fr',
+      unsubscribeUrl: '/api/notifications/email/unsubscribe-one-click?token=abc',
+    });
+    expect(html).toContain('Se désabonner');
+    expect(html).toContain('unsubscribe-one-click?token=abc');
+    expect(text).toContain('Se désabonner: ');
+    // No unsubscribe slot when no URL is passed.
+    const plain = renderOxSteedEmail({ title: 'T', language: 'fr' });
+    expect(plain.html).not.toContain('Se désabonner');
+    expect(plain.text).not.toContain('Se désabonner');
+  });
+
+  test('preheader is padded so the preview cannot leak body text', () => {
+    const { html } = renderOxSteedEmail({ title: 'T', preheader: 'Short preview', intro: 'Secret body line' });
+    const hidden = html.match(/<div style="display:none[^>]*>(.*?)<\/div>/s);
+    expect(hidden).not.toBeNull();
+    expect(hidden[1]).toContain('Short preview');
+    // Padding entities follow the preheader inside the hidden div.
+    expect((hidden[1].match(/&nbsp;&zwnj;/g) || []).length).toBeGreaterThanOrEqual(40);
+    // The padding never reaches the plain-text part.
+    const { text } = renderOxSteedEmail({ title: 'T', preheader: 'Short preview', intro: 'Body' });
+    expect(text).not.toContain('&nbsp;');
+    expect(text).not.toContain('&zwnj;');
+  });
+});
