@@ -145,10 +145,12 @@ router.delete('/users/:userId/block', strictLimiter, async (req, res) => {
 });
 
 // GET /api/messages/users/blocked - List blocked users
+// Dec 1 audit batch (B6): id + name only. A blocked user's email is not
+// needed to render the list and must not leak to the blocker.
 router.get('/users/blocked', async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT ub.blocked_id AS id, u.first_name, u.last_name, u.email, ub.created_at AS blocked_at
+      `SELECT ub.blocked_id AS id, u.first_name, u.last_name, ub.created_at AS blocked_at
        FROM user_blocks ub
        JOIN users u ON u.id = ub.blocked_id
        WHERE ub.blocker_id = $1
