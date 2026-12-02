@@ -1078,7 +1078,9 @@ exports.refundChatCreditPayment = async (req, res, next) => {
       }
     }
 
-    const conv = await assertConversationParticipant(userId, conversationId);
+    // Dec 1 audit batch (A8): a refund is a write, so a blocked or
+    // archived thread refuses it like every other write path.
+    const conv = await assertConversationParticipant(userId, conversationId, { writable: true });
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
 
     const isProvider =

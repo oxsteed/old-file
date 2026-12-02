@@ -50,11 +50,22 @@ async function assertConversationParticipant(userId, conversationId, { writable 
     );
     conversation = linked[0] || null;
   }
+  // Dec 1 audit batch (A8): a blocked conversation refuses writes exactly
+  // like an archived one. Every write path that passes writable: true
+  // (send, pay, quotes, agreements, bookings, proof of payment) is
+  // covered by this one check; refund passes the flag too (it did not).
   if (writable && conversation && (conversation.status === 'archived' || conversation.archived_at)) {
     const error = new Error('Conversation is archived');
     error.status = 409;
     error.statusCode = 409;
     error.code = 'conversation_archived';
+    throw error;
+  }
+  if (writable && conversation && conversation.status === 'blocked') {
+    const error = new Error('Conversation is blocked');
+    error.status = 409;
+    error.statusCode = 409;
+    error.code = 'conversation_blocked';
     throw error;
   }
   return conversation;

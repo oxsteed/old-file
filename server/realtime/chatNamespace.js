@@ -373,7 +373,7 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
       try {
         const start = Date.now();
         const { rows } = await pool.query(
-          `SELECT id FROM conversations c
+          `SELECT id, status FROM conversations c
            WHERE c.id = $1 AND (
              c.customer_id = $2
              OR c.helper_id = $2
@@ -390,7 +390,9 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
           await new Promise((resolve) => setTimeout(resolve, 50 - elapsed));
         }
 
-        if (rows.length) {
+        // Dec 1 audit batch (A8): a blocked or archived thread admits no
+        // new socket members; existing members keep no live feed into it.
+        if (rows.length && rows[0].status !== 'blocked' && rows[0].status !== 'archived') {
           socket.join(`conv_${conversationId}`);
           logger.debug('Socket joined conversation room', { userId, conversationId });
         }

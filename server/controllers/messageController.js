@@ -857,6 +857,11 @@ const sendMessage = async (req, res, next) => {
       if (conv.status === 'archived' || conv.archived_at) {
         throw new AppError('Conversation is archived', 409, 'conversation_archived');
       }
+      // Dec 1 audit batch (A8): a blocked conversation refuses new
+      // messages exactly like an archived one.
+      if (conv.status === 'blocked') {
+        throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
+      }
 
       // Contact details are hidden until a hire; gentle reminder after.
       const masking = await contactMasking.evaluate(client, conv);
@@ -1909,7 +1914,7 @@ async function uploadAttachment(req, res) {
 
     // Verify the user is a participant of this conversation
     const conv = await pool.query(
-      `SELECT c.customer_id, c.helper_id, c.business_id
+      `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
        FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
@@ -1922,6 +1927,10 @@ async function uploadAttachment(req, res) {
       [conversationId, userId]
     );
     if (conv.rows.length === 0) return res.status(403).json({ error: 'Access denied' });
+    // Dec 1 audit batch (A8): no attachments into a blocked or archived
+    // thread. Checked before the upload so no file is stored for it.
+    if (conv.rows[0].status === 'blocked') return res.status(409).json({ error: 'Conversation is blocked', code: 'conversation_blocked' });
+    if (conv.rows[0].status === 'archived' || conv.rows[0].archived_at) return res.status(409).json({ error: 'Conversation is archived', code: 'conversation_archived' });
 
     const { buffer, originalname, mimetype, size } = req.file;
     uploadedKey = await uploadFile(buffer, chatAttachmentFolder(conversationId), originalname, mimetype);

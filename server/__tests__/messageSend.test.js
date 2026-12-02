@@ -214,3 +214,23 @@ describe('direct message delivery', () => {
     expect(res.body.warnings).toEqual([]);
   });
 });
+
+describe('blocked conversations refuse new messages (Dec 1 batch A8)', () => {
+  test('a blocked thread cannot accept a new message', async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ ...conversation, status: 'blocked', archived_at: null }],
+    });
+
+    const res = await request(buildApp())
+      .post('/api/messages/conversations/conversation-1')
+      .send({
+        content: 'I need help.',
+        clientMessageId: message.client_message_id,
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('conversation_blocked');
+    // No message insert was attempted after the refusal.
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO messages/.test(sql))).toHaveLength(0);
+  });
+});

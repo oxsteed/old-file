@@ -414,3 +414,59 @@ describe('ADM-023 moderation_queue reader', () => {
     }
   });
 });
+
+// ─── Dec 1 audit batch A8: blocking a thread ─────────────────────────────────
+describe('Dec 1 audit batch A8: setConversationStatus block hardening', () => {
+  const CONV = 'conv-block-1';
+  const ADMIN = 'super-1';
+
+  const statusReq = (status, reason) => ({
+    params: { id: CONV },
+    body: { status, reason },
+    user: { id: ADMIN },
+    isSuper: true,
+    ip: '127.0.0.1',
+    headers: {},
+  });
+
+  test('blocking without a reason is refused', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: CONV, status: 'active' }] });
+    const res = mockRes();
+    await conversationsAdminController.setConversationStatus(statusReq('blocked'), res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: expect.stringContaining('reason is required'),
+    }));
+  });
+
+  test('blocking without fresh step-up is refused', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: CONV, status: 'active' }] })
+      .mockResolvedValueOnce({ rows: [] }); // no fresh conversation_block event
+    const res = mockRes();
+    await conversationsAdminController.setConversationStatus(
+      statusReq('blocked', 'Harassment in the thread'),
+      res,
+    );
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'fresh_auth_required' }));
+  });
+
+  test('blocking with a reason and fresh step-up succeeds', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: CONV, status: 'active' }] })
+      .mockResolvedValueOnce({ rows: [{ completed_at: new Date().toISOString(), auth_hash: 'h', method: 'totp' }] })
+      .mockResolvedValueOnce({ rows: [] }); // UPDATE conversations
+    const res = mockRes();
+    await conversationsAdminController.setConversationStatus(
+      statusReq('blocked', 'Harassment in the thread'),
+      res,
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('blocked'),
+    }));
+    expect(mockQuery.mock.calls.some(([sql, params]) =>
+      /UPDATE conversations SET status/.test(sql) && params?.[0] === 'blocked' && params?.[1] === CONV,
+    )).toBe(true);
+  });
+});

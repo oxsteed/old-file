@@ -3,6 +3,8 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const { logAdminAction } = require('../services/auditService');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { latestFreshAuthEvent } = require('../middleware/requireFreshAuth');
 const { normalizeBreakGlassReason } = require('../services/chatThreadAccess');
 const { toPublicQuoteCard } = require('../services/chatQuotes');
 const { toPublicPopCard } = require('../services/chatProofOfPayment');
@@ -255,6 +257,27 @@ exports.setConversationStatus = async (req, res) => {
     }
     const { rows } = await db.query('SELECT id, status FROM conversations WHERE id = $1', [id]);
     if (!rows.length) return res.status(404).json({ error: 'Conversation not found.' });
+
+    // Dec 1 audit batch (A8, D-1123): blocking or unblocking a thread is
+    // a break-glass-grade action, like opening the thread. It requires
+    // the investigate_conversations grant, a mandatory reason, and fresh
+    // step-up (purpose conversation_block, single-use). The grant check
+    // follows platform semantics: super-admins pass unconditionally, so
+    // on this super-admin-only route the binding controls are the reason
+    // and the step-up; the grant binds if the route is ever widened to
+    // non-super-admins.
+    const touchesBlock = status === 'blocked' || rows[0].status === 'blocked';
+    if (touchesBlock) {
+      if (!req.isSuper && !(await hasGlobalGrant(req.user.id, 'investigate_conversations'))) {
+        return res.status(403).json({ error: 'Permission \'investigate_conversations\' required.' });
+      }
+      if (!reason || !String(reason).trim()) {
+        return res.status(400).json({ error: 'A reason is required when blocking or unblocking a conversation.' });
+      }
+      if (!(await latestFreshAuthEvent(req.user.id, 'conversation_block'))) {
+        return res.status(401).json({ error: 'A current authenticator code is required.', code: 'fresh_auth_required' });
+      }
+    }
 
     await db.query('UPDATE conversations SET status = $1 WHERE id = $2', [status, id]);
     try {
