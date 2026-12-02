@@ -50345,34 +50345,34 @@
   },
   "lender": {
     "common": {
-      "loading": "Loading…",
+      "loading": "Chargement…",
       "notAvailable": "Le secteur Prêteur n’est pas encore disponible pour votre compte.",
       "inviteRequired": "L’accès prêteur est sur invitation uniquement. Vous avez besoin d’une invitation approuvée avant de voir les levées ou de financer des parts."
     },
     "calculator": {
       "interestStartNotice": "Les intérêts commencent lorsque OxSteed confirme vos fonds, et non lorsque vous réservez une part.",
       "withdrawalNotice": "Tout retrait exige un préavis de 30 jours et l’approbation de deux administrateurs distincts avant le versement sur votre compte bancaire.",
-      "amountLabel": "Your lending amount",
+      "amountLabel": "Votre montant de prêt",
       "amountHint": "Capacité restante {{remaining}}. Part minimale {{minimum}}.",
-      "noMinimum": "none",
-      "intervalLabel": "Payout interval (months)",
+      "noMinimum": "aucun",
+      "intervalLabel": "Intervalle de versement (mois)",
       "interestStartLabel": "Date illustrative de début des intérêts",
-      "summaryTitle": "Return summary",
+      "summaryTitle": "Résumé du rendement",
       "paymentPerPayout": "Paiement par intervalle complet",
       "payoutCount": "Nombre de versements d’intérêts",
-      "totalInterest": "Total interest",
+      "totalInterest": "Intérêts totaux",
       "totalReturned": "Total restitué (capital + intérêts)",
-      "effectiveYield": "Effective annual yield",
-      "maturityDate": "Maturity date",
-      "scheduleTitle": "Payout schedule",
+      "effectiveYield": "Rendement annuel effectif",
+      "maturityDate": "Date d’échéance",
+      "scheduleTitle": "Calendrier des versements",
       "table": {
         "date": "Date",
         "kind": "Type",
-        "amount": "Amount"
+        "amount": "Montant"
       },
       "kind": {
-        "interest": "Interest",
-        "principal": "Principal return"
+        "interest": "Intérêts",
+        "principal": "Remboursement du capital"
       },
       "errors": {
         "invalid_principal": "Saisissez un montant de prêt valide.",
@@ -50387,89 +50387,152 @@
       }
     },
     "dashboard": {
-      "title": "Lender dashboard",
+      "title": "Tableau de bord prêteur",
       "intro": "Consultez vos positions, versements programmés, retraits et exports fiscaux.",
-      "balanceTitle": "Active principal balance",
-      "viewRaises": "Browse open raises",
+      "balanceTitle": "Solde de capital actif",
+      "viewRaises": "Parcourir les levées ouvertes",
       "positionsTitle": "Positions",
-      "openRaise": "Open raise calculator",
-      "nextPayoutTitle": "Next payout",
-      "withdrawalsTitle": "Withdrawal requests",
+      "openRaise": "Ouvrir le calculateur de levée",
+      "nextPayoutTitle": "Prochain versement",
+      "withdrawalsTitle": "Demandes de retrait",
       "earliestRelease": "Libération au plus tôt {{date}}",
-      "taxTitle": "Year-end tax statements",
-      "interestLabel": "interest",
+      "taxTitle": "Relevés fiscaux de fin d’année",
+      "interestLabel": "intérêts",
       "status": {
-        "pending_payment": "Pending payment",
-        "reserved": "Reserved",
-        "awaiting_proof_review": "Awaiting proof review",
-        "active": "Active",
-        "failed": "Failed",
-        "cancelled": "Cancelled",
-        "refunded": "Refunded",
-        "disputed": "Disputed",
-        "matured": "Matured"
+        "pending_payment": "Paiement en attente",
+        "reserved": "Réservé",
+        "awaiting_proof_review": "En attente de preuve",
+        "active": "Actif",
+        "failed": "Échoué",
+        "cancelled": "Annulé",
+        "refunded": "Remboursé",
+        "disputed": "Contesté",
+        "matured": "Échu"
       }
     },
     "raise": {
       "terms": "{{rate}}% TAEG · {{term}} mois · objectif {{goal}}",
-      "fundTitle": "Fund a slice",
+      "fundTitle": "Financer une part",
       "fundNotice": "Votre part reste réservée jusqu’à confirmation du paiement. Les parts avec preuve exigent deux validations administrateur.",
-      "paymentMethod": "Payment method",
+      "paymentMethod": "Mode de paiement",
       "methods": {
-        "card": "Card (Stripe)",
+        "card": "Carte (Stripe)",
         "ach": "ACH (Stripe)",
-        "proof": "Proof of payment"
+        "proof": "Preuve de paiement"
       },
-      "reserveSlice": "Reserve slice",
+      "reserveSlice": "Réserver une part",
       "fundReserved": "Part réservée. Engagement {{id}}."
     },
     "admin": {
-      "title": "Lender oversight",
+      "title": "Supervision des prêteurs",
       "intro": "Files à quatre yeux pour invitations, ouvertures, confirmations de fonds, paiements et retraits.",
-      "proposeInvite": "Propose invitation",
-      "proposeInviteBtn": "Submit for send approval",
-      "inviteEmailPlaceholder": "Invited email",
+      "proposeInvite": "Proposer une invitation",
+      "proposeInviteBtn": "Soumettre pour approbation d’envoi",
+      "inviteEmailPlaceholder": "E-mail invité",
       "approveSend": "Approuver l’envoi (second administrateur)",
-      "firstApproval": "First approval",
-      "secondApproval": "Second approval",
-      "actionOk": "Action completed.",
-      "commitment": "Commitment {{id}}",
-      "payoutRelease": "Payout release {{id}}",
-      "withdrawal": "Withdrawal {{id}}",
+      "firstApproval": "Première approbation",
+      "secondApproval": "Deuxième approbation",
+      "actionOk": "Action terminée.",
+      "commitment": "Engagement {{id}}",
+      "payoutRelease": "Libération de versement {{id}}",
+      "withdrawal": "Retrait {{id}}",
       "queues": {
-        "invite": "Invite send approvals",
-        "raiseOpen": "Raise open approvals",
+        "invite": "Approbations d’envoi d’invitation",
+        "raiseOpen": "Approbations d’ouverture de levée",
         "proof": "Confirmations de financement par preuve",
-        "payout": "Payout releases",
-        "withdrawal": "Withdrawals",
-        "empty": "Nothing in this queue."
+        "payout": "Libérations de versement",
+        "withdrawal": "Retraits",
+        "empty": "Rien dans cette file."
       }
     },
     "invite": {
-      "eyebrow": "Private invitation",
-      "title": "OxSteed Lender",
+      "eyebrow": "Invitation privée",
+      "title": "OxSteed Prêteur",
       "inviteStepIntro": "Saisissez l’adresse invitée par l’administrateur et le code à usage unique reçu par e-mail.",
       "verifyStepIntro": "Nous avons envoyé un code de vérification séparé à {{email}}.",
-      "emailPlaceholder": "Invited email",
-      "codePlaceholder": "Invitation code",
-      "verificationPlaceholder": "Email verification code",
-      "firstName": "First name",
-      "lastName": "Last name",
+      "emailPlaceholder": "E-mail invité",
+      "codePlaceholder": "Code d’invitation",
+      "verificationPlaceholder": "Code de vérification e-mail",
+      "firstName": "Prénom",
+      "lastName": "Nom",
       "passwordPlaceholder": "Créez votre mot de passe client",
       "ageConfirm": "Je confirme avoir au moins 18 ans.",
       "termsConfirm": "J’accepte les Conditions d’utilisation et la Politique de confidentialité.",
       "lenderAgreementConfirm": "J’accepte l’accord de participation en tant que prêteur.",
-      "continue": "Continue",
-      "checking": "Checking…",
-      "creating": "Creating account…",
-      "createAccount": "Create customer account",
+      "continue": "Continuer",
+      "checking": "Vérification…",
+      "creating": "Création du compte…",
+      "createAccount": "Créer un compte client",
       "doneIntro": "Votre compte client est prêt. Liez un compte bancaire et terminez l’activation dans l’espace prêteur après connexion.",
-      "signIn": "Sign in",
+      "signIn": "Se connecter",
       "signInToFinish": "Connectez-vous avec l’e-mail invité, puis revenez ici pour terminer",
       "noInvite": "Vous n’avez pas d’invitation ?",
       "createCustomer": "Créer un compte client",
       "errors": {
         "verify": "L’invitation n’a pas pu être vérifiée."
+      }
+    },
+    "email": {
+      "ctaDashboard": "Ouvrir le tableau de bord prêteur",
+      "lifecycle": {
+        "lender_invite_sent": {
+          "title": "Votre invitation prêteur OxSteed",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Un administrateur a approuvé et envoyé votre invitation à l’espace prêteur sur invitation."
+        },
+        "lender_funds_confirmed": {
+          "title": "Votre financement prêteur est confirmé",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Les intérêts courent à partir d’aujourd’hui. Consultez votre calendrier de versements sur le tableau de bord prêteur."
+        },
+        "lender_payout_released": {
+          "title": "Un versement prêteur a été libéré",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Un versement planifié a été libéré vers votre compte bancaire lié après approbation administrative."
+        },
+        "lender_funding_failed": {
+          "title": "Le financement prêteur n’a pas pu aboutir",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Une tentative carte ou ACH pour votre part n’a pas abouti. Votre réservation a peut-être été libérée.",
+          "tone": "warning"
+        },
+        "lender_funding_disputed": {
+          "title": "Litige ouvert sur votre financement",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Un litige de paiement a été ouvert sur votre financement. Les administrateurs OxSteed examinent l’engagement.",
+          "tone": "danger"
+        },
+        "lender_funding_refunded": {
+          "title": "Votre financement prêteur a été remboursé",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Un remboursement a été appliqué à votre financement. Les versements planifiés pour cette part ont été annulés.",
+          "tone": "warning"
+        },
+        "lender_withdrawal_requested": {
+          "title": "Préavis de retrait commencé",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Votre demande de retrait est en période de préavis de 30 jours avant que les administrateurs puissent approuver la libération."
+        },
+        "lender_withdrawal_released": {
+          "title": "Retrait libéré",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Votre retrait a été approuvé par deux administrateurs et marqué comme libéré."
+        },
+        "lender_raise_opened": {
+          "title": "Une levée prêteur est maintenant ouverte",
+          "eyebrow": "PRÊTEUR",
+          "intro": "Une levée que vous pouvez consulter est maintenant ouverte au financement."
+        }
+      },
+      "invite": {
+        "title": "Votre invitation privée prêteur OxSteed",
+        "eyebrow": "INVITATION PRIVÉE",
+        "preheader": "Utilisez votre code à usage unique pour ouvrir l’espace prêteur sur invitation.",
+        "intro": "Vous avez été invité au secteur prêteur sur invitation d’OxSteed.",
+        "codeLabel": "CODE À USAGE UNIQUE",
+        "bodyHtml": "<p>Saisissez ce code sur la page d’invitation après avoir ouvert le lien ci-dessous.</p>",
+        "ctaLabel": "Ouvrir votre invitation",
+        "expiresNote": "Expire {{expiresAt}}"
       }
     }
   }

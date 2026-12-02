@@ -50345,34 +50345,34 @@
   },
   "lender": {
     "common": {
-      "loading": "Loading…",
+      "loading": "Cargando…",
       "notAvailable": "El sector Prestamista aún no está disponible para su cuenta.",
       "inviteRequired": "El acceso como prestamista es solo por invitación. Necesita una invitación aprobada antes de ver fondos o financiar participaciones."
     },
     "calculator": {
       "interestStartNotice": "El interés comienza cuando OxSteed confirma sus fondos, no cuando reserva una participación.",
       "withdrawalNotice": "Cada retiro requiere un aviso de 30 días y la aprobación de dos administradores distintos antes de liberar fondos a su cuenta bancaria.",
-      "amountLabel": "Your lending amount",
+      "amountLabel": "Su monto de préstamo",
       "amountHint": "Capacidad restante {{remaining}}. Participación mínima {{minimum}}.",
-      "noMinimum": "none",
-      "intervalLabel": "Payout interval (months)",
+      "noMinimum": "ninguno",
+      "intervalLabel": "Intervalo de pago (meses)",
       "interestStartLabel": "Fecha ilustrativa de inicio de interés",
-      "summaryTitle": "Return summary",
+      "summaryTitle": "Resumen de rendimiento",
       "paymentPerPayout": "Pago por intervalo completo",
       "payoutCount": "Número de pagos de interés",
-      "totalInterest": "Total interest",
+      "totalInterest": "Interés total",
       "totalReturned": "Total devuelto (capital + interés)",
-      "effectiveYield": "Effective annual yield",
-      "maturityDate": "Maturity date",
-      "scheduleTitle": "Payout schedule",
+      "effectiveYield": "Rendimiento anual efectivo",
+      "maturityDate": "Fecha de vencimiento",
+      "scheduleTitle": "Calendario de pagos",
       "table": {
-        "date": "Date",
-        "kind": "Type",
-        "amount": "Amount"
+        "date": "Fecha",
+        "kind": "Tipo",
+        "amount": "Monto"
       },
       "kind": {
-        "interest": "Interest",
-        "principal": "Principal return"
+        "interest": "Interés",
+        "principal": "Devolución de capital"
       },
       "errors": {
         "invalid_principal": "Ingrese un monto de préstamo válido.",
@@ -50387,89 +50387,152 @@
       }
     },
     "dashboard": {
-      "title": "Lender dashboard",
+      "title": "Panel de prestamista",
       "intro": "Revise sus posiciones, pagos programados, retiros y exportaciones fiscales.",
-      "balanceTitle": "Active principal balance",
-      "viewRaises": "Browse open raises",
-      "positionsTitle": "Positions",
-      "openRaise": "Open raise calculator",
-      "nextPayoutTitle": "Next payout",
-      "withdrawalsTitle": "Withdrawal requests",
+      "balanceTitle": "Saldo de capital activo",
+      "viewRaises": "Ver fondos abiertos",
+      "positionsTitle": "Posiciones",
+      "openRaise": "Abrir calculadora del fondo",
+      "nextPayoutTitle": "Próximo pago",
+      "withdrawalsTitle": "Solicitudes de retiro",
       "earliestRelease": "Liberación más temprana {{date}}",
-      "taxTitle": "Year-end tax statements",
-      "interestLabel": "interest",
+      "taxTitle": "Declaraciones fiscales de fin de año",
+      "interestLabel": "interés",
       "status": {
-        "pending_payment": "Pending payment",
-        "reserved": "Reserved",
-        "awaiting_proof_review": "Awaiting proof review",
-        "active": "Active",
-        "failed": "Failed",
-        "cancelled": "Cancelled",
-        "refunded": "Refunded",
-        "disputed": "Disputed",
-        "matured": "Matured"
+        "pending_payment": "Pago pendiente",
+        "reserved": "Reservado",
+        "awaiting_proof_review": "En revisión de comprobante",
+        "active": "Activo",
+        "failed": "Fallido",
+        "cancelled": "Cancelado",
+        "refunded": "Reembolsado",
+        "disputed": "En disputa",
+        "matured": "Vencido"
       }
     },
     "raise": {
       "terms": "{{rate}}% TAE · {{term}} meses · meta {{goal}}",
-      "fundTitle": "Fund a slice",
+      "fundTitle": "Financiar una participación",
       "fundNotice": "Su participación permanece reservada hasta que se confirme el pago. Las participaciones con comprobante requieren dos confirmaciones de administrador.",
-      "paymentMethod": "Payment method",
+      "paymentMethod": "Método de pago",
       "methods": {
-        "card": "Card (Stripe)",
+        "card": "Tarjeta (Stripe)",
         "ach": "ACH (Stripe)",
-        "proof": "Proof of payment"
+        "proof": "Comprobante de pago"
       },
-      "reserveSlice": "Reserve slice",
+      "reserveSlice": "Reservar participación",
       "fundReserved": "Participación reservada. Compromiso {{id}}."
     },
     "admin": {
-      "title": "Lender oversight",
+      "title": "Supervisión de prestamistas",
       "intro": "Colas de doble control para invitaciones, apertura de fondos, confirmaciones, pagos y retiros.",
-      "proposeInvite": "Propose invitation",
-      "proposeInviteBtn": "Submit for send approval",
-      "inviteEmailPlaceholder": "Invited email",
+      "proposeInvite": "Proponer invitación",
+      "proposeInviteBtn": "Enviar a aprobación de envío",
+      "inviteEmailPlaceholder": "Correo invitado",
       "approveSend": "Aprobar envío (segundo administrador)",
-      "firstApproval": "First approval",
-      "secondApproval": "Second approval",
-      "actionOk": "Action completed.",
-      "commitment": "Commitment {{id}}",
-      "payoutRelease": "Payout release {{id}}",
-      "withdrawal": "Withdrawal {{id}}",
+      "firstApproval": "Primera aprobación",
+      "secondApproval": "Segunda aprobación",
+      "actionOk": "Acción completada.",
+      "commitment": "Compromiso {{id}}",
+      "payoutRelease": "Liberación de pago {{id}}",
+      "withdrawal": "Retiro {{id}}",
       "queues": {
-        "invite": "Invite send approvals",
-        "raiseOpen": "Raise open approvals",
+        "invite": "Aprobaciones de envío de invitación",
+        "raiseOpen": "Aprobaciones de apertura de fondo",
         "proof": "Confirmaciones de fondos con comprobante",
-        "payout": "Payout releases",
-        "withdrawal": "Withdrawals",
-        "empty": "Nothing in this queue."
+        "payout": "Liberaciones de pago",
+        "withdrawal": "Retiros",
+        "empty": "Nada en esta cola."
       }
     },
     "invite": {
-      "eyebrow": "Private invitation",
-      "title": "OxSteed Lender",
+      "eyebrow": "Invitación privada",
+      "title": "OxSteed Prestamista",
       "inviteStepIntro": "Ingrese el correo que el administrador invitó y el código de un solo uso del correo de invitación.",
       "verifyStepIntro": "Enviamos un código de verificación independiente a {{email}}.",
-      "emailPlaceholder": "Invited email",
-      "codePlaceholder": "Invitation code",
-      "verificationPlaceholder": "Email verification code",
-      "firstName": "First name",
-      "lastName": "Last name",
+      "emailPlaceholder": "Correo invitado",
+      "codePlaceholder": "Código de invitación",
+      "verificationPlaceholder": "Código de verificación de correo",
+      "firstName": "Nombre",
+      "lastName": "Apellido",
       "passwordPlaceholder": "Cree su contraseña de cliente",
       "ageConfirm": "Confirmo que tengo al menos 18 años.",
       "termsConfirm": "Acepto los Términos de servicio y la Política de privacidad.",
       "lenderAgreementConfirm": "Acepto el acuerdo de participación como prestamista.",
-      "continue": "Continue",
-      "checking": "Checking…",
-      "creating": "Creating account…",
-      "createAccount": "Create customer account",
+      "continue": "Continuar",
+      "checking": "Verificando…",
+      "creating": "Creando cuenta…",
+      "createAccount": "Crear cuenta de cliente",
       "doneIntro": "Su cuenta de cliente está lista. Vincule una cuenta bancaria y complete la activación en el panel de prestamista al iniciar sesión.",
-      "signIn": "Sign in",
+      "signIn": "Iniciar sesión",
       "signInToFinish": "Inicie sesión con el correo invitado y vuelva aquí para terminar",
       "noInvite": "¿No tiene una invitación?",
       "createCustomer": "Crear una cuenta de cliente",
       "errors": {
         "verify": "No se pudo verificar la invitación."
+      }
+    },
+    "email": {
+      "ctaDashboard": "Abrir panel de prestamista",
+      "lifecycle": {
+        "lender_invite_sent": {
+          "title": "Su invitación de prestamista OxSteed",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Un administrador aprobó y envió su invitación al espacio exclusivo de prestamista."
+        },
+        "lender_funds_confirmed": {
+          "title": "Su financiación como prestamista está confirmada",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "El interés comienza hoy. Revise su calendario de pagos en el panel de prestamista."
+        },
+        "lender_payout_released": {
+          "title": "Se liberó un pago de prestamista",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Un pago programado se liberó a su cuenta bancaria vinculada tras la aprobación administrativa."
+        },
+        "lender_funding_failed": {
+          "title": "No se completó la financiación como prestamista",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Un intento con tarjeta o ACH para su participación no se completó. Su reserva puede haberse liberado.",
+          "tone": "warning"
+        },
+        "lender_funding_disputed": {
+          "title": "Disputa abierta sobre su financiación",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Se abrió una disputa de pago sobre su financiación. Los administradores de OxSteed revisan el compromiso.",
+          "tone": "danger"
+        },
+        "lender_funding_refunded": {
+          "title": "Se reembolsó su financiación como prestamista",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Se aplicó un reembolso a su financiación. Los pagos programados de esta participación se cancelaron.",
+          "tone": "warning"
+        },
+        "lender_withdrawal_requested": {
+          "title": "Aviso de retiro iniciado",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Su solicitud de retiro está en el periodo de aviso de 30 días antes de que los administradores puedan aprobar la liberación."
+        },
+        "lender_withdrawal_released": {
+          "title": "Retiro liberado",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Su retiro fue aprobado por dos administradores y marcado como liberado."
+        },
+        "lender_raise_opened": {
+          "title": "Un fondo de prestamista ya está abierto",
+          "eyebrow": "PRESTAMISTA",
+          "intro": "Un fondo que puede ver ya está abierto para financiación."
+        }
+      },
+      "invite": {
+        "title": "Su invitación privada de prestamista OxSteed",
+        "eyebrow": "INVITACIÓN PRIVADA",
+        "preheader": "Use su código de un solo uso para abrir el espacio exclusivo de prestamista.",
+        "intro": "Le invitaron al sector de prestamista exclusivo de OxSteed.",
+        "codeLabel": "CÓDIGO DE UN SOLO USO",
+        "bodyHtml": "<p>Ingrese este código en la página de invitación después de abrir el enlace de abajo.</p>",
+        "ctaLabel": "Abrir su invitación",
+        "expiresNote": "Vence {{expiresAt}}"
       }
     }
   }

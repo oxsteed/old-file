@@ -111,10 +111,17 @@ async function approveInvitationSend({ invitationId, approverId }) {
 async function deliverApprovedInvitation({ invitationId, inviteCode, email, expiresAt, actorId }) {
   const link = `${safeBaseUrl()}/lender/invite?id=${encodeURIComponent(invitationId)}`;
   const { renderLenderInviteEmail } = require('../../utils/lenderEmailTemplates');
-  const rendered = renderLenderInviteEmail({ inviteCode, inviteUrl: link, expiresAt, language: 'en' });
+  const { getInviteEmailCopy } = require('../../utils/lenderEmailI18n');
+  const { rows: langRows } = await pool.query(
+    `SELECT COALESCE(preferred_language, language, 'en') AS lang FROM users WHERE LOWER(email) = $1 LIMIT 1`,
+    [normalizeEmail(email)],
+  );
+  const language = langRows[0]?.lang || 'en';
+  const rendered = renderLenderInviteEmail({ inviteCode, inviteUrl: link, expiresAt, language });
+  const inviteCopy = getInviteEmailCopy(language);
   const delivery = await sendEmail({
     to: email,
-    subject: 'Your private OxSteed Lender invitation',
+    subject: inviteCopy.title,
     text: rendered.text,
     html: rendered.html,
     idempotencyKey: `lender-invite:${invitationId}`,

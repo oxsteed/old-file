@@ -25,4 +25,9 @@ describe('lender email templates', () => {
     expect(rendered.html).toContain('12345678');
     expect(rendered.html).toContain('/lender/invite');
   });
+
+  test('French lifecycle email uses localized title', () => {
+    const rendered = renderLenderLifecycleEmail('lender_funds_confirmed', { language: 'fr' });
+    expect(rendered.html).toMatch(/financement prêteur est confirmé/i);
+  });
 });

@@ -2,62 +2,42 @@
 
 const { renderOxSteedEmail } = require('./emailTemplate');
 const { absoluteUrl } = require('./publicSiteUrl');
+const { normalizeEmailLanguage } = require('./emailTemplate');
+const {
+  getLifecycleCopy,
+  getInviteEmailCopy,
+  getCtaDashboard,
+} = require('./lenderEmailI18n');
 
-const LIFECYCLE = {
-  lender_invite_sent: {
-    title: 'Your OxSteed Lender invitation',
-    eyebrow: 'LENDER',
-    intro: 'An administrator approved and sent your invite-only Lender workspace invitation.',
-  },
-  lender_funds_confirmed: {
-    title: 'Your lender funding is confirmed',
-    eyebrow: 'LENDER',
-    intro: 'Interest accrues from today. Review your payout schedule on the Lender dashboard.',
-  },
-  lender_payout_released: {
-    title: 'A lender payout was released',
-    eyebrow: 'LENDER',
-    intro: 'A scheduled payout was released to your linked bank destination after administrator approval.',
-  },
-  lender_funding_failed: {
-    title: 'Lender funding could not be completed',
-    eyebrow: 'LENDER',
-    intro: 'A card or ACH attempt for your lender slice did not complete. Your reservation may have been released.',
-    tone: 'warning',
-  },
-  lender_funding_disputed: {
-    title: 'Lender funding dispute opened',
-    eyebrow: 'LENDER',
-    intro: 'A payment dispute was opened on your lender funding. OxSteed administrators are reviewing the commitment.',
-    tone: 'danger',
-  },
-  lender_funding_refunded: {
-    title: 'Lender funding was refunded',
-    eyebrow: 'LENDER',
-    intro: 'A refund was applied to your lender funding. Scheduled payouts for this slice were cancelled.',
-    tone: 'warning',
-  },
-  lender_withdrawal_requested: {
-    title: 'Withdrawal notice started',
-    eyebrow: 'LENDER',
-    intro: 'Your withdrawal request is in the 30-day notice period before administrators can approve release.',
-  },
-  lender_withdrawal_released: {
-    title: 'Withdrawal released',
-    eyebrow: 'LENDER',
-    intro: 'Your withdrawal was approved by two administrators and marked released.',
-  },
-  lender_raise_opened: {
-    title: 'A lender raise is now open',
-    eyebrow: 'LENDER',
-    intro: 'A raise you are eligible to view is now open for funding.',
-  },
-};
+const LIFECYCLE_TYPES = [
+  'lender_invite_sent',
+  'lender_funds_confirmed',
+  'lender_payout_released',
+  'lender_funding_failed',
+  'lender_funding_disputed',
+  'lender_funding_refunded',
+  'lender_withdrawal_requested',
+  'lender_withdrawal_released',
+  'lender_raise_opened',
+];
 
-function renderLenderLifecycleEmail(type, { language = 'en', details = [], bodyExtra = '', ctaPath = '/lender/dashboard', ctaLabel = 'Open Lender dashboard' } = {}) {
-  const meta = LIFECYCLE[type] || { title: 'Lender update', eyebrow: 'LENDER', intro: 'Something changed on your Lender account.' };
+/** @deprecated use getLifecycleCopy; kept for tests/catalog parity */
+const LIFECYCLE = Object.fromEntries(
+  LIFECYCLE_TYPES.map((type) => [type, getLifecycleCopy(type, 'en')]),
+);
+
+function renderLenderLifecycleEmail(type, {
+  language = 'en',
+  details = [],
+  bodyExtra = '',
+  ctaPath = '/lender/dashboard',
+  ctaLabel,
+} = {}) {
+  const lang = normalizeEmailLanguage(language);
+  const meta = getLifecycleCopy(type, lang);
+  const label = ctaLabel || getCtaDashboard(lang);
   return renderOxSteedEmail({
-    language,
+    language: lang,
     title: meta.title,
     eyebrow: meta.eyebrow,
     preheader: meta.intro,
@@ -65,26 +45,37 @@ function renderLenderLifecycleEmail(type, { language = 'en', details = [], bodyE
     bodyHtml: bodyExtra,
     details,
     callout: meta.tone ? { title: meta.title, body: meta.intro, tone: meta.tone } : null,
-    cta: { label: ctaLabel, url: absoluteUrl(ctaPath) },
+    cta: { label, url: absoluteUrl(ctaPath) },
   });
 }
 
 function renderLenderInviteEmail({ inviteCode, inviteUrl, expiresAt, language = 'en' }) {
+  const lang = normalizeEmailLanguage(language);
+  const copy = getInviteEmailCopy(lang);
+  const expiresNote = (copy.expiresNote || 'Expires {{expiresAt}}').replace(
+    '{{expiresAt}}',
+    new Date(expiresAt).toUTCString(),
+  );
   return renderOxSteedEmail({
-    language,
-    title: 'Your private OxSteed Lender invitation',
-    eyebrow: 'PRIVATE INVITATION',
-    preheader: 'Use your one-time code to open the invite-only Lender workspace.',
-    intro: 'You have been invited to OxSteed\'s invite-only Lender sector.',
+    language: lang,
+    title: copy.title,
+    eyebrow: copy.eyebrow,
+    preheader: copy.preheader,
+    intro: copy.intro,
     codeBlocks: [{
-      label: 'ONE-TIME CODE',
+      label: copy.codeLabel,
       code: inviteCode,
-      note: `Expires ${new Date(expiresAt).toUTCString()}`,
+      note: expiresNote,
       tone: 'orange',
     }],
-    bodyHtml: `<p>Enter this code on the invitation page after you open the link below.</p>`,
-    cta: { label: 'Open your invitation', url: inviteUrl },
+    bodyHtml: copy.bodyHtml,
+    cta: { label: copy.ctaLabel, url: inviteUrl },
   });
 }
 
-module.exports = { renderLenderLifecycleEmail, renderLenderInviteEmail, LIFECYCLE };
+module.exports = {
+  renderLenderLifecycleEmail,
+  renderLenderInviteEmail,
+  LIFECYCLE,
+  LIFECYCLE_TYPES,
+};

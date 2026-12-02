@@ -1,5 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { lenderEmailEn } from './lender-email-en.mjs';
+import { lenderEmailEs, lenderEmailFr, lenderEmailHt, lenderEmailAr } from './lender-email-translated.mjs';
+import { lenderUiGapEs, lenderUiGapFr, lenderUiGapHt } from './lender-ui-gap.mjs';
+import { lenderUiGapAr } from './lender-ui-gap-ar.mjs';
 
 const root = new URL('../src/locales/', import.meta.url);
 const overrides = JSON.parse(fs.readFileSync(new URL('./lender-locale-overrides.json', import.meta.url), 'utf8'));
@@ -121,19 +125,45 @@ const lenderPack = {
     createCustomer: 'Create a customer account',
     errors: { verify: 'The invitation could not be verified.' },
   },
+  email: lenderEmailEn,
 };
+
+const uiGapByLang = { es: lenderUiGapEs, fr: lenderUiGapFr, ht: lenderUiGapHt, ar: lenderUiGapAr };
+const emailByLang = { es: lenderEmailEs, fr: lenderEmailFr, ht: lenderEmailHt, ar: lenderEmailAr };
+
+function buildLenderForLang(lang) {
+  let tree = structuredClone(lenderPack);
+  tree = deepMerge(tree, overrides[lang]?.lender || {});
+  if (uiGapByLang[lang]) tree = deepMerge(tree, uiGapByLang[lang]);
+  if (emailByLang[lang]) tree = deepMerge(tree, { email: emailByLang[lang] });
+  return tree;
+}
 
 for (const lang of langs) {
   const file = path.join(root.pathname, `${lang}.json`);
   const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
   const localeOverride = overrides[lang] || {};
-  catalog.nav = { ...(catalog.nav || {}), lender: localeOverride.nav?.lender || 'Lender' };
+  const navLabels = {
+    es: 'Prestamista',
+    fr: 'Prêteur',
+    ht: 'Prête',
+    ar: 'مُقرِض',
+  };
+  const adminNavLabels = {
+    es: 'Supervisión de prestamistas',
+    fr: 'Supervision des prêteurs',
+    ht: 'Siveyans prête',
+    ar: 'إشراف المُقرِضين',
+  };
+  catalog.nav = {
+    ...(catalog.nav || {}),
+    lender: localeOverride.nav?.lender || navLabels[lang] || 'Lender',
+  };
   catalog.adminNav = {
     ...(catalog.adminNav || {}),
-    lenderOversight: localeOverride.adminNav?.lenderOversight || 'Lender oversight',
+    lenderOversight: localeOverride.adminNav?.lenderOversight || adminNavLabels[lang] || 'Lender oversight',
   };
-  const mergedPack = deepMerge(structuredClone(lenderPack), localeOverride.lender || {});
-  catalog.lender = deepMerge(catalog.lender || {}, mergedPack);
+  catalog.lender = buildLenderForLang(lang);
   fs.writeFileSync(file, `${JSON.stringify(catalog, null, 2)}\n`);
 }
 console.log(`Deep-merged lender locales into ${langs.length} catalogs`);

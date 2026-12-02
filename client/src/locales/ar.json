@@ -50459,34 +50459,34 @@
   },
   "lender": {
     "common": {
-      "loading": "Loading…",
+      "loading": "جارٍ التحميل…",
       "notAvailable": "قطاع المُقرِض غير متاح لحسابك بعد.",
       "inviteRequired": "الوصول كمُقرِض بالدعوة فقط. تحتاج دعوة معتمدة قبل عرض الطروحات أو تمويل الحصص."
     },
     "calculator": {
       "interestStartNotice": "يبدأ احتساب الفائدة عندما يؤكد OxSteed أموالك، وليس عند حجز الحصة.",
       "withdrawalNotice": "يتطلب أي سحب إشعارًا لمدة 30 يومًا وموافقة مسؤولين إداريين مختلفين قبل التحويل إلى حسابك البنكي.",
-      "amountLabel": "Your lending amount",
+      "amountLabel": "مبلغ الإقراض",
       "amountHint": "السعة المتبقية {{remaining}}. الحد الأدنى للحصة {{minimum}}.",
-      "noMinimum": "none",
-      "intervalLabel": "Payout interval (months)",
+      "noMinimum": "لا يوجد",
+      "intervalLabel": "فترة الدفع (أشهر)",
       "interestStartLabel": "تاريخ توضيحي لبدء الفائدة",
-      "summaryTitle": "Return summary",
+      "summaryTitle": "ملخص العائد",
       "paymentPerPayout": "الدفع لكل فترة كاملة",
       "payoutCount": "عدد دفعات الفائدة",
-      "totalInterest": "Total interest",
+      "totalInterest": "إجمالي الفائدة",
       "totalReturned": "الإجمالي المُسترد (أصل المال + الفائدة)",
-      "effectiveYield": "Effective annual yield",
-      "maturityDate": "Maturity date",
-      "scheduleTitle": "Payout schedule",
+      "effectiveYield": "العائد السنوي الفعلي",
+      "maturityDate": "تاريخ الاستحقاق",
+      "scheduleTitle": "جدول المدفوعات",
       "table": {
-        "date": "Date",
-        "kind": "Type",
-        "amount": "Amount"
+        "date": "التاريخ",
+        "kind": "النوع",
+        "amount": "المبلغ"
       },
       "kind": {
-        "interest": "Interest",
-        "principal": "Principal return"
+        "interest": "فائدة",
+        "principal": "إرجاع أصل المال"
       },
       "errors": {
         "invalid_principal": "أدخل مبلغ إقراض صالحًا.",
@@ -50501,89 +50501,152 @@
       }
     },
     "dashboard": {
-      "title": "Lender dashboard",
+      "title": "لوحة المُقرِض",
       "intro": "راجع مراكزك والدفعات المجدولة وطلبات السحب وتصدير الضرائب.",
-      "balanceTitle": "Active principal balance",
-      "viewRaises": "Browse open raises",
-      "positionsTitle": "Positions",
-      "openRaise": "Open raise calculator",
-      "nextPayoutTitle": "Next payout",
-      "withdrawalsTitle": "Withdrawal requests",
+      "balanceTitle": "رصيد رأس المال النشط",
+      "viewRaises": "تصفح الطروحات المفتوحة",
+      "positionsTitle": "المراكز",
+      "openRaise": "فتح حاسبة الطرح",
+      "nextPayoutTitle": "الدفعة التالية",
+      "withdrawalsTitle": "طلبات السحب",
       "earliestRelease": "أقرب موعد إفراج {{date}}",
-      "taxTitle": "Year-end tax statements",
-      "interestLabel": "interest",
+      "taxTitle": "بيانات ضريبية نهاية العام",
+      "interestLabel": "فائدة",
       "status": {
-        "pending_payment": "Pending payment",
-        "reserved": "Reserved",
-        "awaiting_proof_review": "Awaiting proof review",
-        "active": "Active",
-        "failed": "Failed",
-        "cancelled": "Cancelled",
-        "refunded": "Refunded",
-        "disputed": "Disputed",
-        "matured": "Matured"
+        "pending_payment": "في انتظار الدفع",
+        "reserved": "محجوز",
+        "awaiting_proof_review": "في انتظار مراجعة الإثبات",
+        "active": "نشط",
+        "failed": "فشل",
+        "cancelled": "ملغى",
+        "refunded": "مُسترد",
+        "disputed": "متنازع عليه",
+        "matured": "مستحق"
       }
     },
     "raise": {
       "terms": "{{rate}}٪ APR · {{term}} شهرًا · الهدف {{goal}}",
-      "fundTitle": "Fund a slice",
+      "fundTitle": "تمويل حصة",
       "fundNotice": "تبقى حصتك محجوزة حتى يُؤكد الدفع. حصص إثبات الدفع تتطلب موافقتين إداريتين.",
-      "paymentMethod": "Payment method",
+      "paymentMethod": "طريقة الدفع",
       "methods": {
-        "card": "Card (Stripe)",
+        "card": "بطاقة (Stripe)",
         "ach": "ACH (Stripe)",
-        "proof": "Proof of payment"
+        "proof": "إثبات دفع"
       },
-      "reserveSlice": "Reserve slice",
+      "reserveSlice": "حجز حصة",
       "fundReserved": "تم حجز الحصة. الالتزام {{id}}."
     },
     "admin": {
-      "title": "Lender oversight",
+      "title": "إشراف المُقرِضين",
       "intro": "قوائم تحقق مزدوج للدعوات وفتح الطروحات وتأكيد التمويل والمدفوعات والسحوبات.",
-      "proposeInvite": "Propose invitation",
-      "proposeInviteBtn": "Submit for send approval",
-      "inviteEmailPlaceholder": "Invited email",
+      "proposeInvite": "اقتراح دعوة",
+      "proposeInviteBtn": "إرسال لموافقة الإرسال",
+      "inviteEmailPlaceholder": "البريد المدعو",
       "approveSend": "اعتماد الإرسال (مسؤول ثانٍ)",
-      "firstApproval": "First approval",
-      "secondApproval": "Second approval",
-      "actionOk": "Action completed.",
-      "commitment": "Commitment {{id}}",
-      "payoutRelease": "Payout release {{id}}",
-      "withdrawal": "Withdrawal {{id}}",
+      "firstApproval": "الموافقة الأولى",
+      "secondApproval": "الموافقة الثانية",
+      "actionOk": "اكتملت العملية.",
+      "commitment": "التزام {{id}}",
+      "payoutRelease": "تحرير دفعة {{id}}",
+      "withdrawal": "سحب {{id}}",
       "queues": {
-        "invite": "Invite send approvals",
-        "raiseOpen": "Raise open approvals",
+        "invite": "موافقات إرسال الدعوة",
+        "raiseOpen": "موافقات فتح الطرح",
         "proof": "تأكيدات تمويل بإثبات دفع",
-        "payout": "Payout releases",
-        "withdrawal": "Withdrawals",
-        "empty": "Nothing in this queue."
+        "payout": "تحرير المدفوعات",
+        "withdrawal": "السحوبات",
+        "empty": "لا شيء في هذه القائمة."
       }
     },
     "invite": {
-      "eyebrow": "Private invitation",
-      "title": "OxSteed Lender",
+      "eyebrow": "دعوة خاصة",
+      "title": "OxSteed مُقرِض",
       "inviteStepIntro": "أدخل البريد الذي دعاه المسؤول ورمز الاستخدام الواحد من رسالة الدعوة.",
       "verifyStepIntro": "أرسلنا رمز تحقق منفصلًا إلى {{email}}.",
-      "emailPlaceholder": "Invited email",
-      "codePlaceholder": "Invitation code",
-      "verificationPlaceholder": "Email verification code",
-      "firstName": "First name",
-      "lastName": "Last name",
+      "emailPlaceholder": "البريد المدعو",
+      "codePlaceholder": "رمز الدعوة",
+      "verificationPlaceholder": "رمز التحقق من البريد",
+      "firstName": "الاسم الأول",
+      "lastName": "اسم العائلة",
       "passwordPlaceholder": "أنشئ كلمة مرور حساب العميل",
       "ageConfirm": "أؤكد أن عمري 18 عامًا على الأقل.",
       "termsConfirm": "أوافق على شروط الخدمة وسياسة الخصوصية.",
       "lenderAgreementConfirm": "أوافق على اتفاقية المشاركة كمُقرِض.",
-      "continue": "Continue",
-      "checking": "Checking…",
-      "creating": "Creating account…",
-      "createAccount": "Create customer account",
+      "continue": "متابعة",
+      "checking": "جارٍ التحقق…",
+      "creating": "جارٍ إنشاء الحساب…",
+      "createAccount": "إنشاء حساب عميل",
       "doneIntro": "حساب العميل جاهز. اربط حسابًا بنكيًا وأكمل التفعيل من لوحة المُقرِض بعد تسجيل الدخول.",
-      "signIn": "Sign in",
+      "signIn": "تسجيل الدخول",
       "signInToFinish": "سجّل الدخول بالبريد المدعو ثم عد هنا لإكمال العملية",
       "noInvite": "ليس لديك دعوة؟",
       "createCustomer": "إنشاء حساب عميل",
       "errors": {
         "verify": "تعذر التحقق من الدعوة."
+      }
+    },
+    "email": {
+      "ctaDashboard": "فتح لوحة المُقرِض",
+      "lifecycle": {
+        "lender_invite_sent": {
+          "title": "دعوة المُقرِض إلى OxSteed",
+          "eyebrow": "مُقرِض",
+          "intro": "وافق المسؤول وأرسل دعوتك إلى مساحة المُقرِض الخاصة."
+        },
+        "lender_funds_confirmed": {
+          "title": "تم تأكيد تمويلك كمُقرِض",
+          "eyebrow": "مُقرِض",
+          "intro": "تبدأ الفائدة من اليوم. راجع جدول المدفوعات في لوحة المُقرِض."
+        },
+        "lender_payout_released": {
+          "title": "تم تحرير دفعة مُقرِض",
+          "eyebrow": "مُقرِض",
+          "intro": "حُررت دفعة مجدولة إلى حسابك البنكي بعد موافقة المسؤولين."
+        },
+        "lender_funding_failed": {
+          "title": "تعذر إكمال التمويل كمُقرِض",
+          "eyebrow": "مُقرِض",
+          "intro": "لم تكتمل محاولة بطاقة أو ACH لحصتك. ربما تم إلغاء الحجز.",
+          "tone": "warning"
+        },
+        "lender_funding_disputed": {
+          "title": "فُتح نزاع على تمويلك",
+          "eyebrow": "مُقرِض",
+          "intro": "فُتح نزاع دفع على تمويلك. يراجع مسؤولو OxSteed الالتزام.",
+          "tone": "danger"
+        },
+        "lender_funding_refunded": {
+          "title": "تم رد تمويل المُقرِض",
+          "eyebrow": "مُقرِض",
+          "intro": "طُبق رد على تمويلك. أُلغيت المدفوعات المجدولة لهذه الحصة.",
+          "tone": "warning"
+        },
+        "lender_withdrawal_requested": {
+          "title": "بدأ إشعار السحب",
+          "eyebrow": "مُقرِض",
+          "intro": "طلب السحب في فترة إشعار 30 يومًا قبل أن يوافق المسؤولون على التحرير."
+        },
+        "lender_withdrawal_released": {
+          "title": "تم تحرير السحب",
+          "eyebrow": "مُقرِض",
+          "intro": "وافق مسؤولان على السحب وتم وضع علامة مُحرر."
+        },
+        "lender_raise_opened": {
+          "title": "طرح مُقرِض مفتوح الآن",
+          "eyebrow": "مُقرِض",
+          "intro": "طرح يمكنك عرضه مفتوح الآن للتمويل."
+        }
+      },
+      "invite": {
+        "title": "دعوتك الخاصة كمُقرِض في OxSteed",
+        "eyebrow": "دعوة خاصة",
+        "preheader": "استخدم الرمز لمرة واحدة لفتح مساحة المُقرِض.",
+        "intro": "دُعيت إلى قطاع المُقرِض في OxSteed.",
+        "codeLabel": "رمز لمرة واحدة",
+        "bodyHtml": "<p>أدخل هذا الرمز في صفحة الدعوة بعد فتح الرابط أدناه.</p>",
+        "ctaLabel": "فتح دعوتك",
+        "expiresNote": "تنتهي {{expiresAt}}"
       }
     }
   }
