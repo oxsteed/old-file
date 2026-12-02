@@ -426,6 +426,52 @@ ddescribe('careers (real database)', () => {
     expect(ok.body.offer.status).toBe('pending');
   });
 
+  // Dec 1 audit batch (B19, D-1149): a brand manager can no longer write
+  // and instantly approve their own above-range offer. The offer waits for
+  // a different approver; the owner approves. When the owner is the sole
+  // approver (no brand-scope manager), the owner may approve their own.
+  test('a brand manager cannot approve their own above-range offer', async () => {
+    const applicant = await newUser('b19-brand');
+    const { rows: [app] } = await pool.query(
+      `INSERT INTO career_applications (opening_id, user_id, applicant_email, first_name, last_name, stage, source, authorized_to_work, needs_sponsorship, applicant_number)
+       VALUES ($1, $2, $3, 'Brand', 'Case', 'received', 'direct', TRUE, FALSE, (SELECT COALESCE(MAX(applicant_number), 0) + 1 FROM career_applications WHERE opening_id = $1)) RETURNING id`,
+      [ids.opening, applicant, `b19-brand-${applicant}@example.invalid`],
+    );
+    await pool.query(
+      `INSERT INTO career_hiring_scopes (business_id, membership_id, scope_level) VALUES ($1, $2, 'brand')`,
+      [ids.biz, ids.managerMembership],
+    );
+    const res = await as(ids.manager).post(`/api/careers/employer/applications/${app.id}/offers`, { start_date: START, pay: 22, pay_period: 'hourly', outside_posted_range_reason: 'Ten years on the line' });
+    expect(res.status).toBe(201);
+    expect(res.body.offer.status).toBe('awaiting_approval');
+    expect(res.body.offer.above_range_approved_by).toBeNull();
+    const self = await as(ids.manager).post(`/api/careers/employer/offers/${res.body.offer.id}/approve`);
+    expect(self.status).toBe(403);
+    expect(self.body.code).toBe('approval_self_forbidden');
+    const ok = await as(ids.owner).post(`/api/careers/employer/offers/${res.body.offer.id}/approve`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.offer.status).toBe('pending');
+    expect(String(ok.body.offer.above_range_approved_by)).toBe(String(ids.owner));
+  });
+
+  test('a sole-owner approver may approve their own above-range offer', async () => {
+    await pool.query('DELETE FROM career_hiring_scopes WHERE business_id = $1 AND membership_id = $2', [ids.biz, ids.managerMembership]);
+    const applicant = await newUser('b19-sole');
+    const { rows: [app] } = await pool.query(
+      `INSERT INTO career_applications (opening_id, user_id, applicant_email, first_name, last_name, stage, source, authorized_to_work, needs_sponsorship, applicant_number)
+       VALUES ($1, $2, $3, 'Sole', 'Case', 'received', 'direct', TRUE, FALSE, (SELECT COALESCE(MAX(applicant_number), 0) + 1 FROM career_applications WHERE opening_id = $1)) RETURNING id`,
+      [ids.opening, applicant, `b19-sole-${applicant}@example.invalid`],
+    );
+    const res = await as(ids.owner).post(`/api/careers/employer/applications/${app.id}/offers`, { start_date: START, pay: 22, pay_period: 'hourly', outside_posted_range_reason: 'Ten years on the line' });
+    expect(res.status).toBe(201);
+    expect(res.body.offer.status).toBe('awaiting_approval');
+    expect(res.body.offer.above_range_approved_by).toBeNull();
+    const ok = await as(ids.owner).post(`/api/careers/employer/offers/${res.body.offer.id}/approve`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.offer.status).toBe('pending');
+    expect(String(ok.body.offer.above_range_approved_by)).toBe(String(ids.owner));
+  });
+
   test('only the candidate accepts, and only after identity verification', async () => {
     expect((await as(ids.owner).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' })).status).toBe(404);
     const unverified = await as(ids.worker).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' });
