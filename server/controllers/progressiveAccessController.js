@@ -11,6 +11,7 @@ const review = require('../services/access/reviewService');
 const requestAttachments = require('../services/access/requestAttachments');
 const registry = require('../services/access/policyRegistry');
 const grantChanges = require('../services/access/grantChanges');
+const policyManagement = require('../services/access/policyManagement');
 const flags = require('../services/access/flags');
 const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended } = require('../services/invest/investNotifications');
 const { notifyReviewCaseAssigned } = require('../services/reviewCaseAssignmentNotifications');
@@ -354,6 +355,54 @@ const reviewCompleteFollowup = wrap('admin.access.completeFollowup', async (req,
   return send(res, await grantChanges.completeFollowup(req.user, req.params.changeId, { note: b.note }));
 });
 
+// D-1069..D-1073 (Group 17 slice 9, Manage policy): the policy reads and
+// records live under /policy, above /:id so the literal path is never read
+// as a request id. All of them are reviewer-scoped in policyManagement.js.
+const reviewPolicyList = wrap('admin.access.policy.list', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await policyManagement.listPolicies(req.user));
+});
+
+const reviewPolicyPreview = wrap('admin.access.policy.preview', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await policyManagement.previewChange(req.user, req.body || {}));
+});
+
+const reviewPolicyEligibility = wrap('admin.access.policy.eligibility', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await policyManagement.auditEligibility(req.user));
+});
+
+const reviewPolicyRecordVersion = wrap('admin.access.policy.recordVersion', async (req, res) => {
+  const b = req.body || {};
+  return res.json(await policyManagement.recordVersion(req.user, { capability: b.capability, note: b.note ?? null }));
+});
+
+const reviewPolicyVersions = wrap('admin.access.policy.versions', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await policyManagement.listVersions(req.user, req.params.capability));
+});
+
+const reviewPolicyApplicantCopy = wrap('admin.access.policy.applicantCopy', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await policyManagement.getApplicantCopy(req.user, req.params.capability));
+});
+
+const reviewPolicyRollbackPlan = wrap('admin.access.policy.rollbackPlan', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await policyManagement.computeRollbackPlan(req.user, req.params.capability, req.query.targetVersion));
+});
+
+const reviewPolicySaveRollbackPlan = wrap('admin.access.policy.saveRollbackPlan', async (req, res) => {
+  const b = req.body || {};
+  return res.json(await policyManagement.saveRollbackPlan(req.user, { capability: b.capability, targetVersion: b.targetVersion, note: b.note ?? null }));
+});
+
+const reviewPolicyRollbackPlans = wrap('admin.access.policy.rollbackPlans', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await policyManagement.listRollbackPlans(req.user, req.params.capability));
+});
+
 module.exports = {
   requireRequestsFlag, requireProjectionFlag,
   getAccess, getPolicy, listPolicies, listMine, getMine, getReceipt, create, transition,
@@ -362,4 +411,6 @@ module.exports = {
   reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, reviewLinkDuplicate, reviewUnlinkDuplicate, reviewAttachmentDownload, reviewQuestionTemplates, reviewRemind, grantChange, userGrants,
   reviewGrantChanges, reviewGrantChangeDetail, reviewRevocationPreview, reviewRelatedAccess, reviewCompleteFollowup,
   reviewEditPublicReason, reviewSavePrivateNote, reviewSetAttachmentRestricted, reviewDisclosurePreview, reviewRetention,
+  reviewPolicyList, reviewPolicyPreview, reviewPolicyEligibility, reviewPolicyRecordVersion, reviewPolicyVersions,
+  reviewPolicyApplicantCopy, reviewPolicyRollbackPlan, reviewPolicySaveRollbackPlan, reviewPolicyRollbackPlans,
 };

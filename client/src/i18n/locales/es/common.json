@@ -6872,6 +6872,7 @@
       "applyAgain": "Solicitar de nuevo",
       "retry": "Intentar de nuevo",
       "cancel": "Cancelar",
+      "remove": "Eliminar",
       "confirmWithdraw": "Retirar solicitud"
     },
     "toast": {
@@ -7106,6 +7107,86 @@
           "suspended": "Suspendido",
           "revoked": "Revocado",
           "expired": "Vencido"
+        }
+      },
+      "policy": {
+        "title": "Gestionar política",
+        "subtitle": "Obtén una vista previa de un cambio de política, audita quién puede decidir cada tipo de acceso, registra instantáneas de versión, lee el texto del solicitante y planifica una reversión. La política en sí es código; nada aquí la edita.",
+        "tabs": {
+          "policies": "Política actual",
+          "preview": "Vista previa del cambio",
+          "eligibility": "Auditoría de elegibilidad",
+          "versions": "Versiones",
+          "copy": "Texto del solicitante",
+          "rollback": "Plan de reversión"
+        },
+        "policies": {
+          "empty": "No hay tipos de acceso en tu ámbito de revisión.",
+          "openRequests": "{{count}} solicitudes abiertas",
+          "activeGrants": "{{count}} permisos activos",
+          "decisions": "{{count}} decisiones",
+          "formFields": "Campos del formulario"
+        },
+        "preview": {
+          "hint": "Empieza desde la política actual, edita la versión propuesta y los campos, y luego obtén una vista previa de lo que tocaría el cambio. La vista previa no escribe nada.",
+          "proposedVersion": "Versión propuesta",
+          "required": "Obligatorio",
+          "fieldName": "Nombre del campo",
+          "fieldType": "Tipo de campo",
+          "addField": "Añadir campo",
+          "run": "Vista previa del cambio",
+          "versionChanged": "La versión cambiaría de {{from}} a {{to}}.",
+          "versionUnchanged": "La versión se mantiene en {{version}}.",
+          "added": "Añadidos: {{names}}",
+          "removed": "Eliminados: {{names}}",
+          "changed": "Cambiados: {{names}}",
+          "openRequests": "{{count}} solicitudes abiertas afectadas",
+          "activeGrants": "{{count}} permisos activos afectados",
+          "decisions": "{{count}} decisiones afectadas"
+        },
+        "eligibility": {
+          "gap": "Sin revisor elegible",
+          "empty": "No hay revisores elegibles.",
+          "decisions": "{{count}} decisiones",
+          "never": "nunca ha decidido",
+          "stale": "Decidió casos pero ya no es elegible"
+        },
+        "versions": {
+          "note": "Nota",
+          "notePlaceholder": "¿Por qué se registra esta versión?",
+          "record": "Registrar versión actual",
+          "recorded": "Versión registrada.",
+          "alreadyRecorded": "Esta versión ya está registrada.",
+          "empty": "Aún no hay versiones registradas para este tipo de acceso.",
+          "current": "actual",
+          "added": "Añadidos: {{names}}",
+          "removed": "Eliminados: {{names}}",
+          "changed": "Cambiados: {{names}}"
+        },
+        "copy": {
+          "locale": "Idioma de vista previa",
+          "capabilityLabel": "Lo que ve el solicitante",
+          "fields": "Campos de la solicitud",
+          "reasons": "Motivos de la decisión",
+          "statuses": "Estados",
+          "missing": "Traducciones faltantes",
+          "missingNone": "Cada clave de este texto existe en los cinco idiomas."
+        },
+        "rollback": {
+          "hint": "Un plan de reversión es un registro de lo que tocaría una reversión. La reversión en sí es un cambio de código; este plan no ejecuta nada.",
+          "target": "Revertir a la versión",
+          "noTarget": "Elige una versión",
+          "compute": "Calcular plan",
+          "noVersions": "Aún no hay una versión anterior registrada para este tipo de acceso. Registra la versión actual primero y vuelve a registrarla después de un cambio.",
+          "openRequests": "{{count}} solicitudes abiertas",
+          "activeGrants": "{{count}} permisos activos",
+          "decisions": "{{count}} decisiones",
+          "note": "Nota del plan",
+          "notePlaceholder": "¿Por qué se planifica esta reversión?",
+          "save": "Guardar plan",
+          "saved": "Plan de reversión guardado.",
+          "alreadySaved": "Ya hay un plan guardado para esta versión.",
+          "plans": "Planes guardados"
         }
       },
       "duplicates": {
