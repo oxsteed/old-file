@@ -1087,6 +1087,11 @@ const GRANT_TRANSITIONS = Object.freeze({
   revoke: { from: ['active', 'suspended'], to: 'revoked' },
   suspend: { from: ['active'], to: 'suspended' },
   reinstate: { from: ['suspended'], to: 'active' },
+  // D-1066 (Group 17 slice 8, 888): marking a grant expired only aligns
+  // the stored status with what the resolver already enforces (a grant
+  // past expires_at is denied at read time). It is not a removal, so it
+  // unpublishes nothing, touches no audience, and sends no notice.
+  expire: { from: ['active', 'suspended'], to: 'expired' },
 });
 
 async function changeGrant(user, grantId, { action, expectedVersion, reasonCode } = {}, { idemKey = null } = {}) {
@@ -1144,9 +1149,23 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
          audience ? audience.entity_ids : [], reasonCode],
       );
     }
-    await enqueue(client, {
-      eventType: `access_grant.${t.to}`, userId: g.user_id, grantId: g.id,
-      payload: { capability: g.capability, reasonCode }, dedupeKey: `grant:${g.id}:${out[0].version}`,
+    // D-1066: no notice for expire — there is no access_grant.expired
+    // copy, and expiry changes nothing the holder experiences (the
+    // resolver already denies a grant past expires_at).
+    if (action !== 'expire') {
+      await enqueue(client, {
+        eventType: `access_grant.${t.to}`, userId: g.user_id, grantId: g.id,
+        payload: { capability: g.capability, reasonCode }, dedupeKey: `grant:${g.id}:${out[0].version}`,
+      });
+    }
+    // D-1064 (Group 17 slice 8, 886): every grant change writes one
+    // append-only history row in the same transaction, so the change
+    // queue reads the same record the change itself wrote. A reinstate
+    // also opens a pending follow-up (D-1067). Required lazily: the
+    // grant-changes module reads loadReviewer from this file.
+    await require('./grantChanges').recordGrantChange(client, {
+      grantId: g.id, userId: g.user_id, capability: g.capability, action,
+      fromStatus: g.status, toStatus: t.to, actorId: user.id, reasonCode,
     });
     await access.bumpProjection(client, g.user_id);
     return { status: 200, body: { grant: { ...out[0], id: String(out[0].id) } } };

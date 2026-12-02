@@ -68,6 +68,15 @@ export const accessAPI = {
   reviewSetAttachmentRestricted: (id, attachmentId, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/restrict`, body, withKey(key)).then((r) => r.data),
   reviewDisclosurePreview: (id) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/disclosure-preview`).then((r) => r.data),
   reviewRetention: (id) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/retention`).then((r) => r.data),
+  // D-1064..D-1068 (Group 17 slice 8): the grant-change queue and its
+  // review reads, plus the grant change itself (suspend / reinstate /
+  // revoke / expire) and closing a reinstatement follow-up.
+  reviewGrantChanges: (params = {}) => api.get('/admin/access-requests/grant-changes', { params }).then((r) => r.data),
+  reviewGrantChangeDetail: (grantId) => api.get(`/admin/access-requests/grants/${encodeURIComponent(grantId)}/changes`).then((r) => r.data),
+  reviewRevocationPreview: (grantId) => api.get(`/admin/access-requests/grants/${encodeURIComponent(grantId)}/revocation-preview`).then((r) => r.data),
+  reviewRelatedAccess: (grantId) => api.get(`/admin/access-requests/grants/${encodeURIComponent(grantId)}/related-access`).then((r) => r.data),
+  reviewGrantChange: (grantId, body, key) => api.post(`/admin/access-requests/grants/${encodeURIComponent(grantId)}`, body, withKey(key)).then((r) => r.data),
+  reviewCompleteFollowup: (changeId, body) => api.post(`/admin/access-requests/grant-changes/${encodeURIComponent(changeId)}/followup`, body).then((r) => r.data),
   // D-1040 (Group 17 slice 3): the applicant's own supporting files on a
   // draft or needs-information application.
   listMyAttachments: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}/attachments`).then((r) => r.data),

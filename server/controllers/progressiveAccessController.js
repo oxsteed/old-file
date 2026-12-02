@@ -10,6 +10,7 @@ const access = require('../services/access/accessService');
 const review = require('../services/access/reviewService');
 const requestAttachments = require('../services/access/requestAttachments');
 const registry = require('../services/access/policyRegistry');
+const grantChanges = require('../services/access/grantChanges');
 const flags = require('../services/access/flags');
 const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended } = require('../services/invest/investNotifications');
 const { notifyReviewCaseAssigned } = require('../services/reviewCaseAssignmentNotifications');
@@ -323,11 +324,42 @@ const userGrants = wrap('admin.access.userGrants', async (req, res) => {
   return res.json({ grants: await review.listUserGrants(req.user, req.params.userId) });
 });
 
+// D-1064..D-1068 (Group 17 slice 8, Review changes): the grant-change
+// queue and its review reads. Thin like the rest of this file; authority
+// lives in services/access/grantChanges.js.
+const reviewGrantChanges = wrap('admin.access.grantChanges', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await grantChanges.listChangeQueue(req.user, {
+    kind: req.query.kind || 'suspended', limit: req.query.limit, after: req.query.after,
+  }));
+});
+
+const reviewGrantChangeDetail = wrap('admin.access.grantChangeDetail', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await grantChanges.listGrantChanges(req.user, req.params.grantId));
+});
+
+const reviewRevocationPreview = wrap('admin.access.revocationPreview', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await grantChanges.getRevocationPreview(req.user, req.params.grantId));
+});
+
+const reviewRelatedAccess = wrap('admin.access.relatedAccess', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await grantChanges.getRelatedAccess(req.user, req.params.grantId));
+});
+
+const reviewCompleteFollowup = wrap('admin.access.completeFollowup', async (req, res) => {
+  const b = req.body || {};
+  return send(res, await grantChanges.completeFollowup(req.user, req.params.changeId, { note: b.note }));
+});
+
 module.exports = {
   requireRequestsFlag, requireProjectionFlag,
   getAccess, getPolicy, listPolicies, listMine, getMine, getReceipt, create, transition,
   addAttachment, listMyAttachments, deleteMyAttachment,
   listMyGrants, listAccessHistory,
   reviewList, reviewGet, reviewDecide, reviewTransfer, reviewReviewers, reviewLinkDuplicate, reviewUnlinkDuplicate, reviewAttachmentDownload, reviewQuestionTemplates, reviewRemind, grantChange, userGrants,
+  reviewGrantChanges, reviewGrantChangeDetail, reviewRevocationPreview, reviewRelatedAccess, reviewCompleteFollowup,
   reviewEditPublicReason, reviewSavePrivateNote, reviewSetAttachmentRestricted, reviewDisclosurePreview, reviewRetention,
 };

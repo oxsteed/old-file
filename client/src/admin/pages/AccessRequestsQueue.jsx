@@ -1817,6 +1817,306 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   );
 }
 
+// D-1064..D-1068 (Group 17 slice 8, Review changes): the grant-change
+// queue. The server scopes every row to the reviewer's capabilities;
+// this only renders what it is given and sends the version it rendered.
+const GC_KINDS = ['suspended', 'expiring', 'expired', 'followups', 'recent'];
+
+function GrantChangesSection({ t, locale }) {
+  const [kind, setKind] = useState('suspended');
+  const [items, setItems] = useState([]);
+  const [cursor, setCursor] = useState(null);
+  const [total, setTotal] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [related, setRelated] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [reasonCode, setReasonCode] = useState('review_complete');
+  const [followupNote, setFollowupNote] = useState('');
+  const inputCls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
+  const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
+
+  const load = useCallback(async (after = null) => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const d = await accessAPI.reviewGrantChanges({ kind, after: after || undefined, limit: 25 });
+      setItems((prev) => (after ? [...prev, ...(d.items || [])] : d.items || []));
+      setCursor(d.nextCursor || null);
+      setTotal(typeof d.total === 'number' ? d.total : null);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [kind]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const openDetail = useCallback(async (grantId) => {
+    setSelectedId(grantId);
+    setDetail(null);
+    setRelated(null);
+    setPreview(null);
+    try {
+      const [d, r] = await Promise.all([
+        accessAPI.reviewGrantChangeDetail(grantId),
+        accessAPI.reviewRelatedAccess(grantId),
+      ]);
+      setDetail(d);
+      setRelated(r);
+    } catch {
+      setSelectedId(null);
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    }
+  }, [t]);
+
+  const reloadDetail = useCallback(async () => {
+    if (!selectedId) return;
+    try { setDetail(await accessAPI.reviewGrantChangeDetail(selectedId)); } catch { /* queue reload covers it */ }
+  }, [selectedId]);
+
+  const doGrantAction = async (action) => {
+    const grant = detail?.grant;
+    if (!grant || busy) return;
+    setBusy(action);
+    try {
+      await accessAPI.reviewGrantChange(grant.id, { action, expectedVersion: grant.version, reasonCode });
+      toast.success(t('progressiveAccess.admin.grantChanges.changed', { ns: NS }));
+      setDetail(null);
+      setSelectedId(null);
+      setPreview(null);
+      setRelated(null);
+      await load();
+    } catch (err) {
+      if (errorCode(err) === 'grant_version_conflict') toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
+      else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doCompleteFollowup = async (changeId) => {
+    if (!followupNote.trim() || busy === 'followup') return;
+    setBusy('followup');
+    try {
+      await accessAPI.reviewCompleteFollowup(changeId, { note: followupNote.trim() });
+      toast.success(t('progressiveAccess.admin.grantChanges.followupDone', { ns: NS }));
+      setFollowupNote('');
+      await load();
+      await reloadDetail();
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doPreview = async () => {
+    if (!selectedId || busy === 'preview') return;
+    setBusy('preview');
+    try {
+      setPreview(await accessAPI.reviewRevocationPreview(selectedId));
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const grant = detail?.grant || null;
+  const pendingFollowup = (detail?.changes || []).find((c) => c.followup && c.followup.status === 'pending');
+
+  return (
+    <section aria-labelledby="ar-grant-changes-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
+      <h2 id="ar-grant-changes-title" className="text-lg font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.grantChanges.title', { ns: NS })}</h2>
+      <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.subtitle', { ns: NS })}</p>
+      <div className="mb-3 flex flex-wrap gap-4">
+        <label className="text-sm text-gray-700 dark:text-gray-200">
+          {t('progressiveAccess.admin.grantChanges.kind', { ns: NS })}
+          <select className={`${selectCls} block`} value={kind} onChange={(e) => { setKind(e.target.value); setSelectedId(null); setDetail(null); }} data-track="ui.admin.access_requests.grant_changes_kind">
+            {GC_KINDS.map((k) => <option key={k} value={k}>{t(`progressiveAccess.admin.grantChanges.kinds.${k}`, { ns: NS })}</option>)}
+          </select>
+        </label>
+      </div>
+      {total != null && !failed && (
+        <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: total })}</p>
+      )}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-2">
+          {failed ? (
+            <div role="alert" className="space-y-2 text-sm">
+              <p>{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+              <button type="button" onClick={() => load()} className="rounded-lg border border-gray-300 px-3 py-1.5" data-track="ui.admin.access_requests.grant_changes_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
+            </div>
+          ) : items.length === 0 && !loading ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.empty', { ns: NS })}</p>
+          ) : (
+            <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" aria-busy={loading}>
+              {items.map((item) => (
+                <li key={`${item.kind}:${item.grant.id}:${item.change ? item.change.id : ''}`}>
+                  <button
+                    type="button"
+                    onClick={() => openDetail(item.grant.id)}
+                    aria-current={selectedId === item.grant.id ? 'true' : undefined}
+                    className={`w-full px-3 py-2 text-start text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${selectedId === item.grant.id ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
+                    data-track="ui.admin.access_requests.grant_changes_open"
+                  >
+                    <span className="block font-medium text-gray-900 dark:text-white">{item.grant.holderName || item.grant.userId}</span>
+                    <span className="block text-xs text-gray-600 dark:text-gray-300">
+                      {t(`progressiveAccess.capabilities.${item.grant.capability}`, { ns: NS, defaultValue: item.grant.capability })}
+                      {` · ${t(`progressiveAccess.admin.grantChanges.status.${item.grant.status}`, { ns: NS, defaultValue: item.grant.status })}`}
+                    </span>
+                    {item.change && (
+                      <span className="block text-xs text-gray-600 dark:text-gray-300">
+                        {t(`progressiveAccess.admin.grantChanges.actions.${item.change.action}`, { ns: NS, defaultValue: item.change.action })}
+                        {item.change.reasonCode ? ` · ${item.change.reasonCode}` : ''}
+                        {item.change.createdAt ? ` · ${new Date(item.change.createdAt).toLocaleDateString()}` : ''}
+                      </span>
+                    )}
+                    {item.grant.expiresAt && (
+                      <span className="block text-xs text-gray-600 dark:text-gray-300">
+                        {t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: new Date(item.grant.expiresAt).toLocaleDateString() })}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {cursor && (
+            <button type="button" disabled={loading} onClick={() => load(cursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_more">
+              {t('progressiveAccess.admin.loadMore', { ns: NS })}
+            </button>
+          )}
+        </div>
+        <div className="lg:col-span-3">
+          {!selectedId ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.select', { ns: NS })}</p>
+          ) : !detail ? (
+            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">{grant.holderName || grant.userId}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  {t(`progressiveAccess.capabilities.${grant.capability}`, { ns: NS, defaultValue: grant.capability })}
+                  {` · ${t(`progressiveAccess.admin.grantChanges.status.${grant.status}`, { ns: NS, defaultValue: grant.status })}`}
+                  {grant.expiresAt ? ` · ${t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: new Date(grant.expiresAt).toLocaleDateString() })}` : ''}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.historyTitle', { ns: NS })}</p>
+                {(detail.changes || []).length === 0 ? (
+                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.historyEmpty', { ns: NS })}</p>
+                ) : (
+                  <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                    {detail.changes.map((c) => (
+                      <li key={c.id} dir="auto">
+                        {t(`progressiveAccess.admin.grantChanges.actions.${c.action}`, { ns: NS, defaultValue: c.action })}
+                        {` · ${c.fromStatus} → ${c.toStatus}`}
+                        {c.reasonCode ? ` · ${c.reasonCode}` : ''}
+                        {c.createdAt ? ` · ${new Date(c.createdAt).toLocaleDateString()}` : ''}
+                        {c.followup ? ` · ${t(`progressiveAccess.admin.grantChanges.followup.${c.followup.status}`, { ns: NS, defaultValue: c.followup.status })}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {pendingFollowup && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.followupTitle', { ns: NS })}</p>
+                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.followupHint', { ns: NS })}</p>
+                  <input className={inputCls} maxLength={1000} value={followupNote} placeholder={t('progressiveAccess.admin.grantChanges.followupNotePlaceholder', { ns: NS })} onChange={(e) => setFollowupNote(e.target.value)} />
+                  <button type="button" disabled={busy === 'followup' || !followupNote.trim()} onClick={() => doCompleteFollowup(pendingFollowup.id)} className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_followup_complete">
+                    {t('progressiveAccess.admin.grantChanges.followupComplete', { ns: NS })}
+                  </button>
+                </div>
+              )}
+
+              {related && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.relatedTitle', { ns: NS })}</p>
+                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                    {t('progressiveAccess.admin.grantChanges.relatedSummary', { ns: NS, total: related.summary.total, sameSubject: related.summary.sameSubject, sameFamily: related.summary.sameFamily, unrelated: related.summary.unrelated })}
+                  </p>
+                  {(related.otherGrants || []).length > 0 && (
+                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                      {related.otherGrants.map((o) => (
+                        <li key={o.id}>
+                          {t(`progressiveAccess.capabilities.${o.capability}`, { ns: NS, defaultValue: o.capability })}
+                          {` · ${t(`progressiveAccess.admin.grantChanges.status.${o.status}`, { ns: NS, defaultValue: o.status })}`}
+                          {o.sameSubject ? ` · ${t('progressiveAccess.admin.grantChanges.sameSubject', { ns: NS })}` : ''}
+                          {o.sameFamily ? ` · ${t('progressiveAccess.admin.grantChanges.sameFamily', { ns: NS })}` : ''}
+                          {!o.sameSubject && !o.sameFamily ? ` · ${t('progressiveAccess.admin.grantChanges.unrelated', { ns: NS })}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {(grant.status === 'active' || grant.status === 'suspended') && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.previewTitle', { ns: NS })}</p>
+                  {!preview ? (
+                    <button type="button" disabled={busy === 'preview'} onClick={doPreview} className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_preview">
+                      {t('progressiveAccess.admin.grantChanges.previewLoad', { ns: NS })}
+                    </button>
+                  ) : (
+                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                      <li>{t('progressiveAccess.admin.grantChanges.previewListings', { ns: NS, count: preview.effects.toolListingsToUnpublish })}</li>
+                      {preview.effects.investorAudience && (
+                        <li>{t('progressiveAccess.admin.grantChanges.previewAudience', { ns: NS, datasets: (preview.effects.investorAudience.datasets || []).join(', '), count: preview.effects.investorAudience.entityCount })}</li>
+                      )}
+                      <li>{t('progressiveAccess.admin.grantChanges.previewOtherGrants', { ns: NS, count: preview.effects.otherGrantCount })}</li>
+                      {preview.effects.sourceRequest && (
+                        <li>{t('progressiveAccess.admin.grantChanges.previewSourceRequest', { ns: NS, id: preview.effects.sourceRequest.id, status: preview.effects.sourceRequest.status })}</li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.actionsTitle', { ns: NS })}</p>
+                <label className="mt-1 block text-xs text-gray-700 dark:text-gray-200">
+                  {t('progressiveAccess.admin.grantChanges.reasonLabel', { ns: NS })}
+                  <select className={`${selectCls} block`} value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
+                    {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {grant.status === 'suspended' && (
+                    <button type="button" disabled={!!busy} onClick={() => doGrantAction('reinstate')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_reinstate">
+                      {t('progressiveAccess.admin.grantChanges.actions.reinstate', { ns: NS })}
+                    </button>
+                  )}
+                  {(grant.status === 'active' || grant.status === 'suspended') && (
+                    <>
+                      <button type="button" disabled={!!busy} onClick={() => doGrantAction('revoke')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_revoke">
+                        {t('progressiveAccess.admin.grantChanges.actions.revoke', { ns: NS })}
+                      </button>
+                      <button type="button" disabled={!!busy} onClick={() => doGrantAction('expire')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_expire">
+                        {t('progressiveAccess.admin.grantChanges.actions.expire', { ns: NS })}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function AccessRequestsQueue() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState('submitted');
@@ -2174,6 +2474,11 @@ export default function AccessRequestsQueue() {
           </button>
         )}
       </section>
+
+      {/* D-1064..D-1068 (Group 17 slice 8, Review changes): the
+        grant-change queue — suspended, expiring and expired grants,
+        reinstatement follow-ups, and recent changes. */}
+      <GrantChangesSection t={t} locale={i18n.language} />
     </div>
   );
 }

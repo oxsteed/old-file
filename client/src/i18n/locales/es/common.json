@@ -7056,6 +7056,58 @@
         "historyRows": "{{count}} entradas del historial",
         "files": "{{count}} archivos · {{kb}} KB"
       },
+      "grantChanges": {
+        "title": "Revisar cambios",
+        "subtitle": "Accesos suspendidos, por vencer y vencidos, seguimientos de restablecimiento y cambios recientes de permisos.",
+        "kind": "Mostrar",
+        "kinds": {
+          "suspended": "Suspendidos",
+          "expiring": "Por vencer",
+          "expired": "Vencidos",
+          "followups": "Seguimientos",
+          "recent": "Cambios recientes"
+        },
+        "empty": "No hay nada aquí.",
+        "select": "Selecciona un permiso para revisar su historial de cambios.",
+        "changed": "Permiso actualizado.",
+        "expires": "Vence el {{date}}",
+        "historyTitle": "Historial de cambios",
+        "historyEmpty": "Aún no hay cambios registrados para este permiso.",
+        "followup": {
+          "pending": "Seguimiento pendiente",
+          "done": "Seguimiento completado"
+        },
+        "followupTitle": "Seguimiento de restablecimiento",
+        "followupHint": "El restablecimiento no restaura todo: los anuncios de herramientas siguen sin publicarse hasta que el propietario los vuelva a publicar. Confirma que el titular vuelve a trabajar y cierra este seguimiento con una nota.",
+        "followupNotePlaceholder": "¿Qué confirmaste?",
+        "followupComplete": "Cerrar seguimiento",
+        "followupDone": "Seguimiento cerrado.",
+        "relatedTitle": "Otros accesos de este titular",
+        "relatedSummary": "{{total}} otros permisos: {{sameSubject}} sobre el mismo asunto, {{sameFamily}} de la misma familia, {{unrelated}} no relacionados.",
+        "sameSubject": "Mismo asunto",
+        "sameFamily": "Misma familia",
+        "unrelated": "No relacionado",
+        "previewTitle": "Vista previa de revocación",
+        "previewLoad": "Ver qué tocaría la revocación",
+        "previewListings": "{{count}} anuncios de herramientas se dejarían de publicar",
+        "previewAudience": "Se eliminaría la audiencia de inversores ({{datasets}}, {{count}} entidades)",
+        "previewOtherGrants": "{{count}} otros permisos de este titular",
+        "previewSourceRequest": "Otorgado por la solicitud {{id}} ({{status}})",
+        "actionsTitle": "Cambiar este permiso",
+        "reasonLabel": "Motivo",
+        "actions": {
+          "suspend": "Suspender",
+          "revoke": "Revocar",
+          "reinstate": "Restablecer",
+          "expire": "Marcar como vencido"
+        },
+        "status": {
+          "active": "Activo",
+          "suspended": "Suspendido",
+          "revoked": "Revocado",
+          "expired": "Vencido"
+        }
+      },
       "duplicates": {
         "title": "Solicitudes duplicadas",
         "empty": "No hay solicitudes duplicadas.",

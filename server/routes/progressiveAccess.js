@@ -60,6 +60,14 @@ const adminRouter = express.Router();
 adminRouter.use(requireAdmin, ctrl.requireRequestsFlag);
 adminRouter.get('/', ctrl.reviewList);
 adminRouter.get('/users/:userId/grants', ctrl.userGrants);
+// D-1064..D-1068 (Group 17 slice 8, Review changes): the grant-change
+// queue lives above /:id so the literal path is never read as a request
+// id; the grant reads live under /grants/:grantId.
+adminRouter.get('/grant-changes', ctrl.reviewGrantChanges);
+adminRouter.post('/grant-changes/:changeId/followup', rejectImpersonated, ctrl.reviewCompleteFollowup);
+adminRouter.get('/grants/:grantId/changes', ctrl.reviewGrantChangeDetail);
+adminRouter.get('/grants/:grantId/revocation-preview', ctrl.reviewRevocationPreview);
+adminRouter.get('/grants/:grantId/related-access', ctrl.reviewRelatedAccess);
 // D-1044 (Group 17 slice 4, 866): templates live above /:id so the
 // literal path is never read as a request id.
 adminRouter.get('/question-templates', ctrl.reviewQuestionTemplates);

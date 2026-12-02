@@ -7056,6 +7056,58 @@
         "historyRows": "{{count}} history entries",
         "files": "{{count}} files · {{kb}} KB"
       },
+      "grantChanges": {
+        "title": "Review changes",
+        "subtitle": "Suspended, expiring and expired access, reinstatement follow-ups, and recent grant changes.",
+        "kind": "Show",
+        "kinds": {
+          "suspended": "Suspended",
+          "expiring": "Expiring soon",
+          "expired": "Expired",
+          "followups": "Follow-ups",
+          "recent": "Recent changes"
+        },
+        "empty": "Nothing here.",
+        "select": "Select a grant to review its change history.",
+        "changed": "Grant updated.",
+        "expires": "Expires {{date}}",
+        "historyTitle": "Change history",
+        "historyEmpty": "No recorded changes for this grant yet.",
+        "followup": {
+          "pending": "Follow-up pending",
+          "done": "Follow-up done"
+        },
+        "followupTitle": "Reinstatement follow-up",
+        "followupHint": "Reinstatement does not restore everything: tool listings stay unpublished until the owner re-publishes them. Confirm the holder is working again, then close this follow-up with a note.",
+        "followupNotePlaceholder": "What did you confirm?",
+        "followupComplete": "Close follow-up",
+        "followupDone": "Follow-up closed.",
+        "relatedTitle": "Other access for this holder",
+        "relatedSummary": "{{total}} other grants: {{sameSubject}} on the same subject, {{sameFamily}} in the same family, {{unrelated}} unrelated.",
+        "sameSubject": "Same subject",
+        "sameFamily": "Same family",
+        "unrelated": "Unrelated",
+        "previewTitle": "Revocation preview",
+        "previewLoad": "Preview what revoking would touch",
+        "previewListings": "{{count}} tool listings would be unpublished",
+        "previewAudience": "Investor audience would be removed ({{datasets}}, {{count}} entities)",
+        "previewOtherGrants": "{{count}} other grants for this holder",
+        "previewSourceRequest": "Granted by request {{id}} ({{status}})",
+        "actionsTitle": "Change this grant",
+        "reasonLabel": "Reason",
+        "actions": {
+          "suspend": "Suspend",
+          "revoke": "Revoke",
+          "reinstate": "Reinstate",
+          "expire": "Mark expired"
+        },
+        "status": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "revoked": "Revoked",
+          "expired": "Expired"
+        }
+      },
       "duplicates": {
         "title": "Duplicate requests",
         "empty": "No duplicate requests.",
