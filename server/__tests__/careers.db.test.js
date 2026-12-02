@@ -299,6 +299,14 @@ ddescribe('careers (real database)', () => {
     expect(list.body.ranking.mode).toBe('neutral');
     const mine = await as(ids.worker).get('/api/careers/me/applications');
     expect(mine.status).toBe(200);
+    // Dec 1 audit batch (A4): the hiring-team notice links to the hiring
+    // workspace with the application in the query, never the public board.
+    const { rows: [notice] } = await pool.query(
+      `SELECT action_url FROM notifications
+        WHERE type = 'career_new_applicant' AND delivery_key LIKE $1 LIMIT 1`,
+      [`career_new_applicant:${ids.application}:%`],
+    );
+    expect(notice.action_url).toBe(`/business/${ids.biz}/workspace/hiring?application=${ids.application}`);
   });
 
   test('guest apply: one-time link, nothing reaches the employer before confirm, 3 per email a day', async () => {

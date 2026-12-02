@@ -8,11 +8,11 @@ import ApplicationDetail from './ApplicationDetail';
 
 const BULK = ['screening', 'interview', 'assessment'];
 
-export default function Pipeline({ ctx, opening, locations, canApprove, onChanged }) {
+export default function Pipeline({ ctx, opening, locations, canApprove, onChanged, initialSelectedId = null }) {
   const { t, i18n } = useTranslation();
   const [sort, setSort] = useState('applied');
   const [stage, setStage] = useState('');
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(initialSelectedId);
   const [picked, setPicked] = useState([]);
   const [bulkTo, setBulkTo] = useState('screening');
   const [view, setView] = useState('list');

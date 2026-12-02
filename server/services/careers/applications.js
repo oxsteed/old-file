@@ -15,7 +15,7 @@ const { factsForViewer } = require('./profileFacts');
 const { shareWithApplication, logAccess, hash: sha256 } = require('./shareLedger');
 const { saveResponses } = require('./eeo');
 const { stampDecision } = require('./retention');
-const { notifyApplicant, notifyHiringTeam } = require('./notify');
+const { notifyApplicant, notifyHiringTeam, hiringWorkspaceUrl } = require('./notify');
 const { buildInterviewIcs, icsAttachment } = require('./ics');
 const { locationsInScope } = require('./access');
 
@@ -176,7 +176,7 @@ async function applyAsUser(db, { opening, user, body, req }) {
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },
-    actionUrl: opening.employer_type === 'platform' ? '/admin/super/careers' : `/business/${opening.business_id}/careers`,
+    actionUrl: hiringWorkspaceUrl({ businessId: opening.business_id, employerType: opening.employer_type, applicationId: application.id }),
     deliveryKey: `career_new_applicant:${application.id}`,
   });
   return {
@@ -297,7 +297,7 @@ async function confirmGuestApplication(db, { opening, token }) {
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },
-    actionUrl: opening.employer_type === 'platform' ? '/admin/super/careers' : `/business/${opening.business_id}/careers`,
+    actionUrl: hiringWorkspaceUrl({ businessId: opening.business_id, employerType: opening.employer_type, applicationId: application.id }),
     deliveryKey: `career_new_applicant:${application.id}`,
   });
   return { application_id: application.id, replayed: false };
@@ -452,6 +452,7 @@ async function withdrawMine(db, { applicationId, userId }) {
   await notifyHiringTeam(db, { employer_type: app.employer_type, business_id: app.business_id, created_by: app.opening_created_by, location_ids: app.opening_location_ids }, {
     type: 'career_application_withdrawn',
     params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+    actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id }),
     deliveryKey: `career_withdrawn:${app.id}`,
   });
   return { application: updated, offersWithdrawn: offers.length };

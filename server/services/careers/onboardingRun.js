@@ -16,7 +16,7 @@ const teamMembership = require('../team/membership');
 const { resolveHiringAccess } = require('./access');
 const { isAdultConfirmed } = require('./ageGate');
 const eorProvider = require('./providers/eor');
-const { notifyUser, notifyHiringTeam } = require('./notify');
+const { notifyUser, notifyHiringTeam, hiringWorkspaceUrl } = require('./notify');
 
 const STEPS = Object.freeze([
   'membership', 'location', 'pin', 'training', 'documents', 'age_confirmed',
@@ -279,7 +279,7 @@ const handlers = {
     await notifyHiringTeam(db, { employer_type: 'business', business_id: ctx.business_id, created_by: ctx.offer_created_by, location_ids: ctx.location_id ? [ctx.location_id] : [] }, {
       type: 'career_onboarding_needs_action',
       params: { employerName: ctx.business_name, openingTitle: ctx.opening_title, steps: open },
-      actionUrl: `/business/${ctx.business_id}/careers`,
+      actionUrl: hiringWorkspaceUrl({ businessId: ctx.business_id, applicationId: ctx.application_id }),
       deliveryKey: `career_onboarding_manager:${ctx.id}`,
     });
     return { status: 'done', detail: { open_steps: open } };

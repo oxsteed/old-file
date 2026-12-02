@@ -12,7 +12,7 @@ const { assertAdult, isIdentityVerified } = require('./ageGate');
 const { hourlyEquivalent } = require('./matching');
 const { recordEvent } = require('./applications');
 const { stampDecision } = require('./retention');
-const { notifyApplicant, notifyHiringTeam, notifyUser } = require('./notify');
+const { notifyApplicant, notifyHiringTeam, notifyUser, hiringWorkspaceUrl } = require('./notify');
 
 const DEFAULT_EXPIRY_DAYS = 5;
 const MAX_EXPIRY_DAYS = 30;
@@ -181,7 +181,7 @@ async function notifyOfferMade(db, app, offer) {
 // The owner, brand admins (business-wide managers) are the approvers (Q17).
 async function notifyApprovers(db, app, offer) {
   if (app.employer_type === 'platform') {
-    return notifyHiringTeam(db, openingShape(app), { type: 'career_offer_needs_approval', params: { openingTitle: app.opening_title }, deliveryKey: `career_offer_approval:${offer.id}` });
+    return notifyHiringTeam(db, openingShape(app), { type: 'career_offer_needs_approval', params: { openingTitle: app.opening_title }, actionUrl: hiringWorkspaceUrl({ employerType: 'platform', applicationId: app.id, offerId: offer.id }), deliveryKey: `career_offer_approval:${offer.id}` });
   }
   const { rows } = await db.query(
     `SELECT b.user_id FROM businesses b WHERE b.id = $1
@@ -195,7 +195,7 @@ async function notifyApprovers(db, app, offer) {
     if (!r.user_id) continue;
     await notifyUser(db, {
       userId: r.user_id, type: 'career_offer_needs_approval', params: { openingTitle: app.opening_title },
-      actionUrl: `/business/${app.business_id}/careers?offer=${offer.id}`, deliveryKey: `career_offer_approval:${offer.id}:${r.user_id}`,
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, applicationId: app.id, offerId: offer.id }), deliveryKey: `career_offer_approval:${offer.id}:${r.user_id}`,
     });
   }
   return rows.length;
@@ -292,6 +292,7 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
     await stampDecision(db, app.id, { decidedBy: user.id });
     await notifyHiringTeam(db, openingShape(app), {
       type: 'career_offer_declined', params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: offer.id }),
       deliveryKey: `career_offer_declined:${offer.id}`,
     });
     return { offer: updated, application: { ...app, stage: 'offer_declined' }, hire: null };
@@ -310,6 +311,7 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
   if (conditional && !(await backgroundCheckClear(db, offer.id))) {
     await notifyHiringTeam(db, openingShape(app), {
       type: 'career_offer_accepted_conditional', params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: offer.id }),
       deliveryKey: `career_offer_accepted:${offer.id}`,
     });
     return { offer: updated, application: app, hire: null, pendingConditions: ['background_check'] };
@@ -332,6 +334,7 @@ async function finalizeHire(db, { app, offer, actorId = null, startRun }) {
   await stampDecision(db, app.id, { decidedBy: actorId });
   await notifyHiringTeam(db, openingShape(app), {
     type: 'career_offer_accepted', params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+    actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: offer.id }),
     deliveryKey: `career_hired:${offer.id}`,
   });
   let run = null;
@@ -366,7 +369,7 @@ async function sweepOffers(db) {
     if (!app) continue;
     await recordEvent(db, { applicationId: app.id, actorId: null, from: app.stage, to: app.stage, metadata: { offer_id: o.id, expired: true } });
     await notifyApplicant(db, app, { type: 'career_offer_expired', params: { openingTitle: app.opening_title, employerName: app.employer_name }, deliveryKey: `career_offer_expired:${o.id}` });
-    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expired_team', params: { openingTitle: app.opening_title, employerName: app.employer_name }, deliveryKey: `career_offer_expired_team:${o.id}` });
+    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expired_team', params: { openingTitle: app.opening_title, employerName: app.employer_name }, actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: o.id }), deliveryKey: `career_offer_expired_team:${o.id}` });
   }
   const { rows: warn } = await db.query(
     `UPDATE career_offers SET expiry_warned_at = NOW()
@@ -379,7 +382,7 @@ async function sweepOffers(db) {
     if (!app) continue;
     const params = { openingTitle: app.opening_title, employerName: app.employer_name, expiresAt: o.expires_at, timeZone: app.opening_timezone || 'UTC' };
     await notifyApplicant(db, app, { type: 'career_offer_expiring', params, deliveryKey: `career_offer_expiring:${o.id}` });
-    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expiring', params, deliveryKey: `career_offer_expiring_team:${o.id}` });
+    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expiring', params, actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: o.id }), deliveryKey: `career_offer_expiring_team:${o.id}` });
   }
   const { rowCount: invitationsExpired } = await db.query(
     `UPDATE career_invitations SET status = 'expired' WHERE status IN ('sent','viewed') AND expires_at <= NOW()`
