@@ -127,6 +127,12 @@ export const LAUNCH_DEFAULTS = Object.freeze({
   // all-launch flip), and /api/launch-visibility serves them through
   // LAUNCH_KEY_ENV, so the boot fetch overrides these build-time defaults.
   consulting: true,
+  // Dec 2 audit batch (C6, D-1111): the creator marketplace is deferred to
+  // v3 (locked decision #1), so the client defaults it OFF — unlike every
+  // other key here, which defaulted ON in the 2026-11-04 all-launch flip.
+  // The server is the source of truth via /api/launch-visibility; setting
+  // OXSTEED_LAUNCH_CREATOR_MARKETPLACE=true plus a redeploy launches it.
+  creatorMarketplace: false,
   // Review P3-7-F09: build-time default only. The server is the single source
   // of truth; main.jsx fetches /api/launch-visibility at boot and overrides
   // this via applyServerLaunchVisibility(). Default on since the
@@ -257,6 +263,11 @@ const LAUNCH_ROUTE_REDIRECTS = Object.freeze([
 function mediaLaunchRedirect(pathname) {
   if (!LAUNCH_VISIBILITY.oxsteedMedia && (pathname === '/media' || pathname.startsWith('/media/'))) {
     return '/';
+  }
+  // Dec 2 audit batch (C6, D-1111): the creator marketplace is deferred to
+  // v3, so its page bounces to the Media feed while the flag is off.
+  if (!LAUNCH_VISIBILITY.creatorMarketplace && (pathname === '/media/creator' || pathname.startsWith('/media/creator/'))) {
+    return '/media';
   }
   return null;
 }

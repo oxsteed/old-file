@@ -276,6 +276,7 @@ const MediaCommunityPage = lazyWithRetry(() => import('./pages/media/MediaCommun
 const MediaNotificationsPage = lazyWithRetry(() => import('./pages/media/MediaNotificationsPage'));
 const MediaMessagesPage = lazyWithRetry(() => import('./pages/media/MediaMessagesPage'));
 const MediaLaunchGate = lazyWithRetry(() => import('./pages/media/MediaLaunchGate'));
+const CreatorMarketplaceLaunchGate = lazyWithRetry(() => import('./pages/media/CreatorMarketplaceLaunchGate'));
 const MediaActorPage = lazyWithRetry(() => import('./pages/media/MediaActorPage'));
 const MediaVerificationPage = lazyWithRetry(() => import('./pages/media/MediaVerificationPage'));
 const MediaCreatorPage = lazyWithRetry(() => import('./pages/media/MediaCreatorPage'));
@@ -602,7 +603,7 @@ export default function App() {
                     <Route path="/media/bookmarks"         element={<Guarded><ProtectedRoute><MediaLaunchGate><MediaShell><MediaBookmarksPage /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
                     <Route path="/media/verification"      element={<Guarded><ProtectedRoute requireOnboarded={false}><MediaLaunchGate><MediaShell><MediaVerificationPage /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
                     <Route path="/media/verify-identity"   element={<Guarded><ProtectedRoute requireOnboarded={false}><MediaLaunchGate><MediaShell><VerifyIdentityPage embedded /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
-                    <Route path="/media/creator"           element={<Guarded><MediaLaunchGate><MediaShell><MediaCreatorPage /></MediaShell></MediaLaunchGate></Guarded>} />
+                    <Route path="/media/creator"           element={<Guarded><MediaLaunchGate><CreatorMarketplaceLaunchGate><MediaShell><MediaCreatorPage /></MediaShell></CreatorMarketplaceLaunchGate></MediaLaunchGate></Guarded>} />
                     <Route path="/media/post/:id"          element={<Guarded><MediaLaunchGate><MediaShell><MediaPostDetailPage /></MediaShell></MediaLaunchGate></Guarded>} />
                     <Route path="/media/search"            element={<Guarded><MediaLaunchGate><MediaShell><MediaSearchPage /></MediaShell></MediaLaunchGate></Guarded>} />
                     <Route path="/media/communities"       element={<Guarded><MediaLaunchGate><MediaShell><MediaCommunitiesPage /></MediaShell></MediaLaunchGate></Guarded>} />

@@ -6,6 +6,7 @@ const router = require('express').Router();
 const { scopeExempt } = require('../middleware/scopeGates');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { mediaEngagementLimiter } = require('../middleware/rateLimiter');
+const { requireLaunch } = require('../middleware/launchGate');
 const rateLimit = require('express-rate-limit');
 const ctrl = require('../controllers/mediaController');
 const assetCtrl = require('../controllers/mediaAssetController');
@@ -90,7 +91,10 @@ router.post('/creator/sponsorships/:sponsorshipId/accept', requireAuth, creatorC
 router.post('/creator/sponsorships/:sponsorshipId/deliverables', requireAuth, creatorCtrl.submitSponsorshipDeliverable);
 router.post('/creator/sponsorships/:sponsorshipId/settle', requireAuth, creatorCtrl.settleSponsorship);
 router.post('/creator/sponsorships/:sponsorshipId/cancel', requireAuth, creatorCtrl.cancelSponsorship);
-router.post('/posts/:postId/boosts', requireAuth, creatorCtrl.createBoost);
+// Dec 2 audit batch (C6, D-1111): boosts are a marketplace action on the
+// otherwise public posts namespace, so they carry the per-route launch
+// gate instead of a prefix entry (which would gate every post route).
+router.post('/posts/:postId/boosts', requireAuth, requireLaunch('creatorMarketplace'), creatorCtrl.createBoost);
 router.post('/creator/boosts/:boostId/settle', requireAuth, creatorCtrl.settleBoost);
 router.post('/creator/boosts/:boostId/cancel', requireAuth, creatorCtrl.cancelBoost);
 router.post('/creator/disputes/:kind/:id', requireAuth, creatorCtrl.openCreatorDispute);
