@@ -138,15 +138,22 @@ export default function LenderReturnCalculator({
 function motionBars({ payouts }) {
   const max = Math.max(...payouts.map((p) => p.amountCents), 1);
   return (
-    <div className="mt-4 flex items-end gap-1" aria-hidden="true">
-      {payouts.map((p) => (
-        <div
-          key={`bar-${p.sequence}-${p.kind}`}
-          className="flex-1 rounded-t bg-orange-500/70"
-          style={{ height: `${Math.max(8, Math.round((p.amountCents / max) * 96))}px` }}
-          title={`${p.paymentDate}: ${p.amountCents}`}
-        />
-      ))}
+    <div className="mt-4 flex h-24 items-end gap-1" aria-hidden="true">
+      {payouts.map((p) => {
+        const barHeight = Math.max(8, Math.round((p.amountCents / max) * 96));
+        return (
+          <svg
+            key={`bar-${p.sequence}-${p.kind}`}
+            className="flex-1 text-orange-500/70"
+            viewBox={`0 0 1 ${barHeight}`}
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={`${p.paymentDate}: ${p.amountCents}`}
+          >
+            <rect width="1" height={barHeight} className="fill-current" rx="0.15" />
+          </svg>
+        );
+      })}
     </div>
   );
 }
