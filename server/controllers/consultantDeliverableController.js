@@ -783,4 +783,6 @@ module.exports = {
   loadDocumentsFor,
   isClientOwner,
   notifyUser,
+  // Dec 2 audit batch (C9): exported for the regression test (see A3).
+  emailParty,
 };

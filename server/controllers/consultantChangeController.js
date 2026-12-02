@@ -622,4 +622,7 @@ module.exports = {
   getEngagementHistory,
   pauseEngagement,
   resumeEngagement,
+  // Dec 2 audit batch (C9): exported for the regression test; the A3 fix
+  // lives in this helper (branded .html + .text, never a raw string).
+  emailParty,
 };
