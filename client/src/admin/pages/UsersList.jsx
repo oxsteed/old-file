@@ -440,7 +440,16 @@ function ResetPasswordModal({ user, onClose }) {
                   className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
               </div>
             ) : null}
-            {err && <p className="text-red-400 text-xs">{err}</p>}
+            {err && (
+              <>
+                <p className="text-red-400 text-xs">{err}</p>
+                <p className="text-xs">
+                  <Link to={`/admin/users/${user.id}`} className="text-orange-400 hover:underline">
+                    {t('adminUsers.list.viewProfile')}
+                  </Link>
+                </p>
+              </>
+            )}
             <div className="flex gap-3">
               <button type="button" onClick={onClose} disabled={busy}
                 className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50">
@@ -671,6 +680,15 @@ export default function UsersList() {
     if (usersData) setLastUpdated(new Date());
   }, [usersData]);
 
+  // Dec 1 audit batch (C1, D-1157): poll so another admin's ban, delete or
+  // promotion shows without a manual refresh. Visible tab only, every 30 s;
+  // the reload is sequence-guarded, so a slow poll never clobbers a fresh
+  // filter change, and modal state is untouched (modals post by id).
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden) reload(); }, 30000);
+    return () => clearInterval(id);
+  }, [reload]);
+
   // Selection state for bulk actions
   const [selected, setSelected]       = useState(new Set());
   const [bulkBusy, setBulkBusy]       = useState(false);
@@ -811,7 +829,24 @@ export default function UsersList() {
   // The old client loop passed is_active backwards (suspend sent true, so
   // the Suspend button unbanned and the Reactivate button banned); the
   // server now takes is_active false to suspend, true to reactivate.
-  const bulkToggleBan = async (suspend) => {
+  // Dec 1 audit batch (C1, D-1157): bulk goes through the same reason
+  // modal as the single-user ban — no reasonless bulk status change.
+  const [bulkBan, setBulkBan] = useState(null); // { suspend: boolean, count: number } | null
+  const [bulkBanReason, setBulkBanReason] = useState('');
+  const openBulkBan = (suspend) => {
+    const count = [...selected].filter(id => {
+      const u = users.find(x => x.id === id);
+      return u && (suspend ? u.is_active : !u.is_active);
+    }).length;
+    if (!count) return;
+    setBulkBan({ suspend, count });
+    setBulkBanReason('');
+  };
+  const closeBulkBan = () => { setBulkBan(null); setBulkBanReason(''); };
+  const handleConfirmBulkBan = async (e) => {
+    e.preventDefault();
+    if (!bulkBanReason.trim() || !bulkBan) return;
+    const { suspend } = bulkBan;
     setBulkBusy(true);
     const ids = [...selected].filter(id => {
       const u = users.find(x => x.id === id);
@@ -820,7 +855,7 @@ export default function UsersList() {
     let done = 0;
     let failed = [];
     try {
-      const { data } = await adminApi.post('/admin/users/bulk-ban', { userIds: ids, is_active: !suspend });
+      const { data } = await adminApi.post('/admin/users/bulk-ban', { userIds: ids, is_active: !suspend, reason: bulkBanReason.trim() });
       done = (data?.succeeded || []).length;
       failed = (data?.failed || []).map((entry) => entry.userId);
     } catch {
@@ -828,6 +863,7 @@ export default function UsersList() {
     }
     setBulkBusy(false);
     setSelected(new Set(failed));
+    closeBulkBan();
     fetchUsers();
     if (failed.length) showToast(t('adminOpsAudit.bulkFailed', { ids: failed.join(', ') }), 'error');
     else if (done) showToast(t('adminUsers.list.bulkStatusChanged', { count: done, status: suspend ? t('adminUsers.list.suspended').toLowerCase() : t('adminUsers.list.reactivated').toLowerCase() }));
@@ -970,11 +1006,11 @@ export default function UsersList() {
       {someSelected && (
         <div className="flex items-center gap-3 mb-3 px-4 py-2.5 bg-orange-500/10 border border-orange-500/30 rounded-xl">
           <span className="text-orange-300 text-sm font-medium">{t('adminUsers.list.selected', { count: selected.size })}</span>
-          <button onClick={() => bulkToggleBan(true)} disabled={bulkBusy}
+          <button onClick={() => openBulkBan(true)} disabled={bulkBusy}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-red-900/50 text-red-300 rounded-lg text-xs font-medium hover:bg-red-900 transition disabled:opacity-50">
             <Ban size={12} /> {t('adminUsers.list.suspendSelected')}
           </button>
-          <button onClick={() => bulkToggleBan(false)} disabled={bulkBusy}
+          <button onClick={() => openBulkBan(false)} disabled={bulkBusy}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-green-900/50 text-green-300 rounded-lg text-xs font-medium hover:bg-green-900 transition disabled:opacity-50">
             <CheckCircle size={12} /> {t('adminUsers.list.reactivateSelected')}
           </button>
@@ -1287,6 +1323,46 @@ export default function UsersList() {
                   <button type="submit" disabled={banSaving || !banReason.trim()}
                     className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 transition font-medium ${banTarget.is_active ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
                     {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Bulk suspend / reactivate reason modal (C1, D-1157) ── */}
+      {bulkBan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
+              <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
+                <Ban size={15} className={bulkBan.suspend ? 'text-red-400' : 'text-green-400'} />
+                {bulkBan.suspend ? t('adminUsers.list.suspendSelected') : t('adminUsers.list.reactivateSelected')}
+              </h2>
+              <button onClick={closeBulkBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+            </div>
+            <form onSubmit={handleConfirmBulkBan} className="p-5">
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">
+                {t('adminUsers.list.selected', { count: bulkBan.count })}
+              </p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+                {t('adminUsers.list.banReasonAudit')}
+              </p>
+              <textarea autoFocus required rows={3} maxLength={500} value={bulkBanReason}
+                onChange={e => setBulkBanReason(e.target.value)}
+                placeholder={t('adminUsers.list.banReasonPlaceholder')}
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none" />
+              <div className="flex justify-between items-center mt-4">
+                <span className="text-xs text-gray-500">{bulkBanReason.length} / 500</span>
+                <div className="flex gap-2">
+                  <button type="button" onClick={closeBulkBan} disabled={bulkBusy}
+                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600 disabled:opacity-50 transition">
+                    {t('adminUsers.list.cancel')}
+                  </button>
+                  <button type="submit" disabled={bulkBusy || !bulkBanReason.trim()}
+                    className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 transition font-medium ${bulkBan.suspend ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                    {bulkBan.suspend ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')}
                   </button>
                 </div>
               </div>

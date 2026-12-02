@@ -809,10 +809,26 @@ export default function UserDetail() {
     } catch (err) {
       const serverErr = err.response?.data;
       if (serverErr?.canForce && serverErr?.activeJobs) {
-        // Active jobs — ask admin to force-override
-        const jobList = serverErr.activeJobs.map(j => `• ${j.title} (${j.status})`).join('\n');
+        // Active jobs — ask admin to force-override, with links to the
+        // affected jobs instead of a plain-text list (Dec 1 audit batch
+        // C1, D-1157). The description is JSX: the lead/tail keys split
+        // the old forceJobsConfirm template around the job list.
         const forceIt = await confirmDestructive({
-          description: t('adminUserDetail.delete.forceJobsConfirm', { count: serverErr.activeJobs.length, jobList }),
+          description: (
+            <>
+              {t('adminUserDetail.delete.forceJobsConfirmLead', { count: serverErr.activeJobs.length })}
+              <br />
+              {serverErr.activeJobs.map((j) => (
+                <span key={j.id} className="block">
+                  <Link to={`/admin/jobs/${j.id}`} className="text-orange-400 hover:underline">
+                    {j.title} ({j.status})
+                  </Link>
+                </span>
+              ))}
+              <br />
+              {t('adminUserDetail.delete.forceJobsConfirmTail')}
+            </>
+          ),
         });
         if (forceIt) await forceDeleteAccount(reason.trim());
       } else if (serverErr?.canForce && serverErr?.pendingPaymentCount) {

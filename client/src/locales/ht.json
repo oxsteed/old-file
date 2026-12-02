@@ -40390,6 +40390,8 @@
     "delete.emailMismatch": "Adrès imèl la pa t koresponn. Sipresyon anile.",
     "delete.forceFailed": "Sipresyon fòse echwe.",
     "delete.forceJobsConfirm": "Itilizatè sa a gen {{count}} travay aktif:\n{{jobList}}\n\nFòse sipresyon an kanmenm? Moun ki fè kontra avè l yo ap pèdi aksè sou dosye travay sa yo. Kont lan ap sèlman bloke epi pwograme pou sipresyon pèmanan nan 30 jou; yo ka restore li nan peryòd sa a.",
+    "delete.forceJobsConfirmLead": "Itilizatè sa a gen {{count}} travay aktif:",
+    "delete.forceJobsConfirmTail": "Fòse sipresyon an kanmenm? Moun ki fè kontra avè l yo ap pèdi aksè sou dosye travay sa yo. Kont lan ap sèlman bloke epi pwograme pou sipresyon pèmanan nan 30 jou; yo ka restore li nan peryòd sa a.",
     "delete.forcePaymentsConfirm": "Itilizatè sa a gen {{count}} peman annatant.\n\nFòse sipresyon an kanmenm? Lajan annatant yo ka vin pa rekiperab. Kont lan ap sèlman bloke epi pwograme pou sipresyon pèmanan nan 30 jou; yo ka restore li nan peryòd sa a.",
     "delete.overdue": "Sipresyon pèmanan anreta",
     "delete.overdueDetail": "Kont sa a te pwograme pou sipresyon pèmanan {{date}}. Travay netwayaj la poko fèt.",

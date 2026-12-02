@@ -40390,6 +40390,8 @@
     "delete.emailMismatch": "Email address did not match. Deletion cancelled.",
     "delete.forceFailed": "Forced deletion failed.",
     "delete.forceJobsConfirm": "This user has {{count}} active job(s):\n{{jobList}}\n\nForce deletion anyway? Their counterparties will lose access to these job records. The account is still only locked and scheduled for permanent deletion in 30 days; it can be restored within that window.",
+    "delete.forceJobsConfirmLead": "This user has {{count}} active job(s):",
+    "delete.forceJobsConfirmTail": "Force deletion anyway? Their counterparties will lose access to these job records. The account is still only locked and scheduled for permanent deletion in 30 days; it can be restored within that window.",
     "delete.forcePaymentsConfirm": "This user has {{count}} pending payment(s).\n\nForce deletion anyway? Pending funds may become unrecoverable. The account is still only locked and scheduled for permanent deletion in 30 days; it can be restored within that window.",
     "delete.overdue": "Permanent deletion overdue",
     "delete.overdueDetail": "This account was scheduled for permanent deletion on {{date}}. The cleanup job has not yet run.",

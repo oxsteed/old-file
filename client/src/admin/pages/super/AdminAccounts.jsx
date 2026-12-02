@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../hooks/useAuth';
 import { UserPlus, Power, PowerOff, Activity, X, CheckCircle2, ShieldCheck } from 'lucide-react';
@@ -443,7 +444,9 @@ export default function AdminAccounts() {
                 <tr key={admin.id} className="border-b border-gray-700/50 hover:bg-gray-200/20 dark:hover:bg-gray-700/20">
                   <td className="px-4 py-3">
                     <p className="text-gray-900 dark:text-white font-medium">
-                      {admin.first_name} {admin.last_name}
+                      <Link to={`/admin/users/${admin.id}`} className="hover:underline">
+                        {admin.first_name} {admin.last_name}
+                      </Link>
                       {isMe && <span className="ml-2 text-xs text-orange-400">{t('adminAdminAccounts.youLabel')}</span>}
                     </p>
                     <p className="text-gray-500 text-xs">{admin.email}</p>

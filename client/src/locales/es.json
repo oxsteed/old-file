@@ -40390,6 +40390,8 @@
     "delete.emailMismatch": "El correo electrónico no coincidió. Eliminación cancelada.",
     "delete.forceFailed": "La eliminación forzada falló.",
     "delete.forceJobsConfirm": "Este usuario tiene {{count}} trabajo(s) activo(s):\n{{jobList}}\n\n¿Forzar la eliminación igualmente? Sus contrapartes perderán el acceso a estos registros de trabajo. La cuenta solo se bloquea y se programa para su eliminación permanente en 30 días; se puede restaurar dentro de ese plazo.",
+    "delete.forceJobsConfirmLead": "Este usuario tiene {{count}} trabajo(s) activo(s):",
+    "delete.forceJobsConfirmTail": "¿Forzar la eliminación igualmente? Sus contrapartes perderán el acceso a estos registros de trabajo. La cuenta solo se bloquea y se programa para su eliminación permanente en 30 días; se puede restaurar dentro de ese plazo.",
     "delete.forcePaymentsConfirm": "Este usuario tiene {{count}} pago(s) pendiente(s).\n\n¿Forzar la eliminación igualmente? Los fondos pendientes podrían no recuperarse. La cuenta solo se bloquea y se programa para su eliminación permanente en 30 días; se puede restaurar dentro de ese plazo.",
     "delete.overdue": "Eliminación permanente vencida",
     "delete.overdueDetail": "Esta cuenta se programó para eliminación permanente el {{date}}. El trabajo de limpieza aún no se ha ejecutado.",

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { User, Shield, Bell, Key, Trash2, Plus, Copy, Check, LayoutGrid, AlertTriangle, Pencil } from 'lucide-react';
 import api from '../../api/axios';
 import SessionAllowlistManager from '../../admin/components/SessionAllowlistManager';
+import useDestructiveConfirm from '../../admin/hooks/useDestructiveConfirm';
 import logger from '../../utils/logger';
 import { moneyMinor } from '../../lib/moneyExact';
 import { adminDate, adminDateTime } from '../../admin/lib/formatters';
@@ -92,6 +93,10 @@ export default function AdminUserSettingsPage() {
   const [editingRule, setEditingRule] = useState(null); // 'new' | rule object | null
   const [ruleForm, setRuleForm] = useState(EMPTY_RULE_FORM);
   const [ruleSaving, setRuleSaving] = useState(false);
+  const [ruleError, setRuleError] = useState('');
+  // Dec 1 audit batch (C1, D-1157): themed confirmDestructive instead of
+  // window.confirm / window.alert.
+  const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
   const [alertHistory,setAlertHistory]=useState(null);
   const loadAlertHistory=async(rule,offset=0)=>{
     setAlertHistory({rule,loading:true});
@@ -146,7 +151,7 @@ export default function AdminUserSettingsPage() {
   };
 
   const revokeSession = async (sessionId) => {
-    if (!window.confirm(t('adminSettings.sessions.confirmRevoke', 'Revoke this session?'))) return;
+    if (!(await confirmDestructive({ description: t('adminSettings.sessions.confirmRevoke', 'Revoke this session?') }))) return;
     try {
       await api.delete(`/admin/settings/me/sessions/${sessionId}`);
       setSessions(sessions.filter(s => s.id !== sessionId));
@@ -180,7 +185,7 @@ export default function AdminUserSettingsPage() {
   };
 
   const revokeApiKey = async (keyId) => {
-    if (!window.confirm(t('adminSettings.apiKeys.confirmRevoke', 'Revoke this API key?'))) return;
+    if (!(await confirmDestructive({ description: t('adminSettings.apiKeys.confirmRevoke', 'Revoke this API key?') }))) return;
     try {
       await api.delete(`/admin/settings/me/api-keys/${keyId}`);
       setApiKeys(apiKeys.map(k => k.id === keyId ? { ...k, revoked_at: new Date().toISOString() } : k));
@@ -255,6 +260,7 @@ export default function AdminUserSettingsPage() {
     const meta = metricMeta(ruleForm.metric_name);
     if (!meta) return;
     setRuleSaving(true);
+    setRuleError('');
     try {
       const params = {};
       if (meta.params.includes('period')) params.period = ruleForm.period;
@@ -283,14 +289,14 @@ export default function AdminUserSettingsPage() {
       setEditingRule(null);
     } catch (err) {
       logger.error('Failed to save metric alert rule', err);
-      window.alert(err.response?.data?.message || t('adminSettings.metricAlerts.saveFailed'));
+      setRuleError(err.response?.data?.message || t('adminSettings.metricAlerts.saveFailed'));
     } finally {
       setRuleSaving(false);
     }
   };
 
   const deleteRule = async (rule) => {
-    if (!window.confirm(t('adminSettings.metricAlerts.confirmDelete'))) return;
+    if (!(await confirmDestructive({ description: t('adminSettings.metricAlerts.confirmDelete') }))) return;
     try {
       await api.delete(`/admin/settings/me/metric-alert-rules/${rule.id}`);
       setAlertRules(alertRules.filter(r => r.id !== rule.id));
@@ -306,6 +312,7 @@ export default function AdminUserSettingsPage() {
 
   return (
     <div className="admin-settings-page">
+      {confirmDialog}
       <h1>{t('adminSettings.title', 'My Settings')}</h1>
 
       <div className="admin-settings-tabs">
@@ -510,6 +517,7 @@ export default function AdminUserSettingsPage() {
             {editingRule !== null && (
               <div className="admin-settings-section" style={{ marginTop: 16 }}>
                 <h2>{editingRule === 'new' ? t('adminSettings.metricAlerts.newRule') : t('adminSettings.metricAlerts.editRule')}</h2>
+                {ruleError && <p className="admin-settings-error" role="alert">{ruleError}</p>}
                 <div className="admin-settings-field">
                   <label>{t('adminSettings.metricAlerts.metric')}</label>
                   <select

@@ -40390,6 +40390,8 @@
     "delete.emailMismatch": "L'adresse e-mail ne correspond pas. Suppression annulée.",
     "delete.forceFailed": "La suppression forcée a échoué.",
     "delete.forceJobsConfirm": "Cet utilisateur a {{count}} mission(s) active(s) :\n{{jobList}}\n\nForcer quand même la suppression ? Ses contreparties perdront l'accès à ces enregistrements de mission. Le compte est seulement verrouillé et programmé pour une suppression définitive dans 30 jours ; il peut être restauré pendant ce délai.",
+    "delete.forceJobsConfirmLead": "Cet utilisateur a {{count}} mission(s) active(s) :",
+    "delete.forceJobsConfirmTail": "Forcer quand même la suppression ? Ses contreparties perdront l'accès à ces enregistrements de mission. Le compte est seulement verrouillé et programmé pour une suppression définitive dans 30 jours ; il peut être restauré pendant ce délai.",
     "delete.forcePaymentsConfirm": "Cet utilisateur a {{count}} paiement(s) en attente.\n\nForcer quand même la suppression ? Les fonds en attente pourraient devenir irrécupérables. Le compte est seulement verrouillé et programmé pour une suppression définitive dans 30 jours ; il peut être restauré pendant ce délai.",
     "delete.overdue": "Suppression définitive en retard",
     "delete.overdueDetail": "Ce compte devait être supprimé définitivement le {{date}}. La tâche de nettoyage ne s'est pas encore exécutée.",
