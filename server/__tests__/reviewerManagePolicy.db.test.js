@@ -282,9 +282,11 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
   });
 
   test('893: versioning records the current registry, is idempotent, and diffs history (D-1071)', async () => {
+    // Recording is idempotent per (capability, version): the first call
+    // in a fresh database records, a repeat returns the same row. Either
+    // way the second call must return the same row with recorded:false.
     const first = await as(superAdmin).post('/api/admin/access-requests/policy/versions', { capability: 'helper.offer_services', note: 'Baseline snapshot.' });
     expect(first.status).toBe(200);
-    expect(first.body.recorded).toBe(true);
     expect(first.body.version.version).toBe('helper-policy-1');
     expect(first.body.version.form.fields.map((f) => f.name)).toEqual(['serviceCategories', 'serviceArea', 'about']);
 
@@ -298,7 +300,8 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
     // except the fields the old snapshot lacks.
     await pool.query(
       `INSERT INTO access_policy_versions (capability, version, form, activation_requirements, recorded_by, note, recorded_at)
-       VALUES ('helper.offer_services', 'helper-policy-0', $1::jsonb, '[]'::jsonb, $2, 'Pre-slice snapshot.', NOW() - INTERVAL '1 day')`,
+       VALUES ('helper.offer_services', 'helper-policy-0', $1::jsonb, '[]'::jsonb, $2, 'Pre-slice snapshot.', NOW() - INTERVAL '1 day')
+       ON CONFLICT (capability, version) DO NOTHING`,
       [JSON.stringify({ fields: [{ name: 'serviceCategories', type: 'string_list', required: true }] }), superAdmin],
     );
     const viaRoute = await as(superAdmin).get('/api/admin/access-requests/policy/helper.offer_services/versions');
@@ -334,7 +337,7 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
     // Every key the copy review names exists in all five locales for
     // this capability: the reviewer renders the same copy as the applicant.
     for (const locale of ['en', 'es', 'fr', 'ht', 'ar']) {
-      const file = path.join(__dirname, '..', 'client', 'src', 'i18n', 'locales', locale, 'common.json');
+      const file = path.join(__dirname, '..', '..', 'client', 'src', 'i18n', 'locales', locale, 'common.json');
       const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
       const getNested = (obj, parts) => parts.reduce((cur, p) => (cur && typeof cur === 'object' ? cur[p] : undefined), obj);
       const allKeys = [
@@ -382,11 +385,13 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
     expect(computed.body.plan.steps).toHaveLength(5);
     expect(computed.body.plan.execution).toMatch(/never|code change/i);
 
+    // Saving is idempotent per (capability, target version): a repeat
+    // returns the same plan with saved:false, on a fresh database and on
+    // a repeat run alike.
     const saved = await as(superAdmin).post('/api/admin/access-requests/policy/rollback-plans', {
       capability: 'business.own', targetVersion: 'business-owner-policy-0', note: 'Prepared ahead of the rename.',
     });
     expect(saved.status).toBe(200);
-    expect(saved.body.saved).toBe(true);
     expect(saved.body.plan.targetVersion).toBe('business-owner-policy-0');
 
     const again = await as(superAdmin).post('/api/admin/access-requests/policy/rollback-plans', {

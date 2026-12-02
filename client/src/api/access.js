@@ -77,6 +77,18 @@ export const accessAPI = {
   reviewRelatedAccess: (grantId) => api.get(`/admin/access-requests/grants/${encodeURIComponent(grantId)}/related-access`).then((r) => r.data),
   reviewGrantChange: (grantId, body, key) => api.post(`/admin/access-requests/grants/${encodeURIComponent(grantId)}`, body, withKey(key)).then((r) => r.data),
   reviewCompleteFollowup: (changeId, body) => api.post(`/admin/access-requests/grant-changes/${encodeURIComponent(changeId)}/followup`, body).then((r) => r.data),
+  // D-1069..D-1073 (Group 17 slice 9): manage policy — the change
+  // preview, the eligibility audit, recorded versions, the applicant
+  // copy review, and rollback plans.
+  reviewPolicyList: () => api.get('/admin/access-requests/policy').then((r) => r.data),
+  reviewPolicyPreview: (body) => api.post('/admin/access-requests/policy/preview', body).then((r) => r.data),
+  reviewPolicyEligibility: () => api.get('/admin/access-requests/policy/eligibility').then((r) => r.data),
+  reviewPolicyRecordVersion: (body) => api.post('/admin/access-requests/policy/versions', body).then((r) => r.data),
+  reviewPolicyVersions: (capability) => api.get(`/admin/access-requests/policy/${encodeURIComponent(capability)}/versions`).then((r) => r.data),
+  reviewPolicyApplicantCopy: (capability) => api.get(`/admin/access-requests/policy/${encodeURIComponent(capability)}/applicant-copy`).then((r) => r.data),
+  reviewPolicyRollbackPlan: (capability, targetVersion) => api.get(`/admin/access-requests/policy/${encodeURIComponent(capability)}/rollback-plan`, { params: { targetVersion } }).then((r) => r.data),
+  reviewPolicySaveRollbackPlan: (body) => api.post('/admin/access-requests/policy/rollback-plans', body).then((r) => r.data),
+  reviewPolicyRollbackPlans: (capability) => api.get(`/admin/access-requests/policy/${encodeURIComponent(capability)}/rollback-plans`).then((r) => r.data),
   // D-1040 (Group 17 slice 3): the applicant's own supporting files on a
   // draft or needs-information application.
   listMyAttachments: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}/attachments`).then((r) => r.data),

@@ -2117,6 +2117,551 @@ function GrantChangesSection({ t, locale }) {
   );
 }
 
+const POLICY_TABS = ['policies', 'preview', 'eligibility', 'versions', 'copy', 'rollback'];
+const COPY_LOCALES = ['en', 'es', 'fr', 'ht', 'ar'];
+const POLICY_FIELD_TYPES = ['string', 'text', 'string_list', 'enum', 'integer', 'service_area', 'url'];
+
+// D-1069..D-1073 (Group 17 slice 9, Manage policy): the reviewer policy
+// surface. The registry itself is code, so this section never edits
+// policy: it previews a proposed change, audits who can decide each
+// capability, records version snapshots, shows the applicant copy, and
+// computes and saves rollback plans. All reads are scoped server-side to
+// the capabilities the reviewer may decide.
+function PolicySection({ t, i18n }) {
+  const [tab, setTab] = useState('policies');
+  const [policies, setPolicies] = useState(null);
+  const [policiesFailed, setPoliciesFailed] = useState(false);
+  const [capability, setCapability] = useState('');
+  const [eligibility, setEligibility] = useState(null);
+  const [eligibilityFailed, setEligibilityFailed] = useState(false);
+  const [versions, setVersions] = useState(null);
+  const [versionsFailed, setVersionsFailed] = useState(false);
+  const [versionNote, setVersionNote] = useState('');
+  const [recordBusy, setRecordBusy] = useState(false);
+  const [copy, setCopy] = useState(null);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const [copyLocale, setCopyLocale] = useState(i18n.language || 'en');
+  const [previewVersion, setPreviewVersion] = useState('');
+  const [previewFields, setPreviewFields] = useState(null);
+  const [previewResult, setPreviewResult] = useState(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [newFieldName, setNewFieldName] = useState('');
+  const [newFieldType, setNewFieldType] = useState('string');
+  const [newFieldRequired, setNewFieldRequired] = useState(false);
+  const [rollbackTarget, setRollbackTarget] = useState('');
+  const [rollbackPlan, setRollbackPlan] = useState(null);
+  const [rollbackPlans, setRollbackPlans] = useState(null);
+  const [rollbackNote, setRollbackNote] = useState('');
+  const [rollbackBusy, setRollbackBusy] = useState(false);
+  const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
+
+  const loadPolicies = useCallback(async () => {
+    setPoliciesFailed(false);
+    try {
+      const d = await accessAPI.reviewPolicyList();
+      setPolicies(d.policies || []);
+    } catch {
+      setPoliciesFailed(true);
+    }
+  }, []);
+  useEffect(() => { loadPolicies(); }, [loadPolicies]);
+  useEffect(() => {
+    if (policies && policies.length && !capability) setCapability(policies[0].capability);
+  }, [policies, capability]);
+
+  const selectedPolicy = (policies || []).find((p) => p.capability === capability) || null;
+
+  const loadEligibility = useCallback(async () => {
+    setEligibilityFailed(false);
+    try {
+      const d = await accessAPI.reviewPolicyEligibility();
+      setEligibility(d.capabilities || []);
+    } catch {
+      setEligibilityFailed(true);
+    }
+  }, []);
+  const loadVersions = useCallback(async (cap) => {
+    if (!cap) return;
+    setVersionsFailed(false);
+    try {
+      const d = await accessAPI.reviewPolicyVersions(cap);
+      setVersions(d);
+    } catch {
+      setVersionsFailed(true);
+    }
+  }, []);
+  const loadCopy = useCallback(async (cap) => {
+    if (!cap) return;
+    setCopyFailed(false);
+    try {
+      const d = await accessAPI.reviewPolicyApplicantCopy(cap);
+      setCopy(d);
+    } catch {
+      setCopyFailed(true);
+    }
+  }, []);
+  const loadRollbackPlans = useCallback(async (cap) => {
+    if (!cap) return;
+    try {
+      const d = await accessAPI.reviewPolicyRollbackPlans(cap);
+      setRollbackPlans(d.plans || []);
+    } catch {
+      setRollbackPlans([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'eligibility') loadEligibility();
+    if (tab === 'versions' && capability) loadVersions(capability);
+    if (tab === 'copy' && capability) loadCopy(capability);
+    if (tab === 'rollback' && capability) { loadVersions(capability); loadRollbackPlans(capability); }
+  }, [tab, capability, loadEligibility, loadVersions, loadCopy, loadRollbackPlans]);
+
+  // D-1069 (891): the preview form starts from the live registry entry
+  // for the selected capability; the reviewer edits the version and the
+  // fields, then previews the blast radius.
+  useEffect(() => {
+    if (!selectedPolicy) return;
+    setPreviewVersion(selectedPolicy.version);
+    setPreviewFields(selectedPolicy.form.fields.map((f) => ({ ...f })));
+    setPreviewResult(null);
+  }, [capability]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const runPreview = async () => {
+    if (!capability || !previewVersion.trim() || !previewFields) return;
+    setPreviewBusy(true);
+    try {
+      const d = await accessAPI.reviewPolicyPreview({
+        capabilities: [{ capability, version: previewVersion.trim(), form: { fields: previewFields } }],
+      });
+      setPreviewResult(d.previews && d.previews[0] ? d.previews[0] : null);
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setPreviewBusy(false);
+    }
+  };
+
+  const recordVersion = async () => {
+    if (!capability) return;
+    setRecordBusy(true);
+    try {
+      const d = await accessAPI.reviewPolicyRecordVersion({ capability, note: versionNote.trim() || null });
+      toast.success(t(d.recorded ? 'progressiveAccess.admin.policy.versions.recorded' : 'progressiveAccess.admin.policy.versions.alreadyRecorded', { ns: NS }));
+      setVersionNote('');
+      await loadVersions(capability);
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setRecordBusy(false);
+    }
+  };
+
+  const computeRollback = async () => {
+    if (!capability || !rollbackTarget) return;
+    setRollbackBusy(true);
+    try {
+      const d = await accessAPI.reviewPolicyRollbackPlan(capability, rollbackTarget);
+      setRollbackPlan(d.plan || null);
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+      setRollbackPlan(null);
+    } finally {
+      setRollbackBusy(false);
+    }
+  };
+
+  const saveRollback = async () => {
+    if (!capability || !rollbackTarget) return;
+    setRollbackBusy(true);
+    try {
+      const d = await accessAPI.reviewPolicySaveRollbackPlan({ capability, targetVersion: rollbackTarget, note: rollbackNote.trim() || null });
+      toast.success(t(d.saved ? 'progressiveAccess.admin.policy.rollback.saved' : 'progressiveAccess.admin.policy.rollback.alreadySaved', { ns: NS }));
+      setRollbackNote('');
+      await loadRollbackPlans(capability);
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setRollbackBusy(false);
+    }
+  };
+
+  const changeCopyLocale = (locale) => {
+    setCopyLocale(locale);
+    i18n.changeLanguage(locale);
+  };
+
+  const recordedTargets = (versions?.versions || [])
+    .filter((v) => v.version !== versions?.currentVersion)
+    .map((v) => v.version);
+
+  return (
+    <section aria-labelledby="ar-policy-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
+      <h2 id="ar-policy-title" className="text-lg font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.policy.title', { ns: NS })}</h2>
+      <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.subtitle', { ns: NS })}</p>
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t('progressiveAccess.admin.policy.title', { ns: NS })}>
+        {POLICY_TABS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === k ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'border border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'}`}
+            data-track={`ui.admin.access_requests.policy_tab_${k}`}
+          >
+            {t(`progressiveAccess.admin.policy.tabs.${k}`, { ns: NS })}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'policies' && (
+        <div>
+          {policiesFailed ? (
+            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !policies ? (
+            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : policies.length === 0 ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.policies.empty', { ns: NS })}</p>
+          ) : (
+            <ul className="space-y-3">
+              {policies.map((p) => (
+                <li key={p.capability} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                    {t(`progressiveAccess.capabilities.${p.capability}`, { ns: NS, defaultValue: p.capability })}
+                    {` · ${p.version}`}
+                  </p>
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    {t('progressiveAccess.admin.policy.policies.openRequests', { ns: NS, count: p.counts.openRequestsUnderCurrentVersion })}
+                    {` · ${t('progressiveAccess.admin.policy.policies.activeGrants', { ns: NS, count: p.counts.activeGrantsUnderCurrentVersion })}`}
+                    {` · ${t('progressiveAccess.admin.policy.policies.decisions', { ns: NS, count: p.counts.decisionsUnderCurrentVersion })}`}
+                    {` · ${p.reviewPermission}`}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                    {t('progressiveAccess.admin.policy.policies.formFields', { ns: NS })}
+                    {': '}
+                    {p.form.fields.map((f) => `${f.name}${f.required ? '*' : ''}`).join(', ') || '—'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {tab === 'preview' && (
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.preview.hint', { ns: NS })}</p>
+          <div className="flex flex-wrap gap-4">
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.capability', { ns: NS })}
+              <select className={`${selectCls} block`} value={capability} onChange={(e) => setCapability(e.target.value)} data-track="ui.admin.access_requests.policy_preview_capability">
+                {(policies || []).map((p) => <option key={p.capability} value={p.capability}>{p.capability}</option>)}
+              </select>
+            </label>
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.policy.preview.proposedVersion', { ns: NS })}
+              <input className={`${selectCls} block`} value={previewVersion} onChange={(e) => setPreviewVersion(e.target.value)} />
+            </label>
+          </div>
+          {(previewFields || []).length > 0 && (
+            <ul className="space-y-2">
+              {previewFields.map((f, i) => (
+                <li key={`${f.name}:${i}`} className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 p-2 text-sm dark:border-gray-700">
+                  <span className="font-medium text-gray-900 dark:text-white">{f.name}</span>
+                  <span className="text-xs text-gray-600 dark:text-gray-300">{f.type}</span>
+                  <label className="text-xs text-gray-700 dark:text-gray-200">
+                    <input type="checkbox" checked={!!f.required} onChange={(e) => setPreviewFields(previewFields.map((x, j) => (j === i ? { ...x, required: e.target.checked } : x)))} />
+                    {` ${t('progressiveAccess.admin.policy.preview.required', { ns: NS })}`}
+                  </label>
+                  <button type="button" onClick={() => setPreviewFields(previewFields.filter((_, j) => j !== i))} className="rounded-lg border border-gray-300 px-2 py-0.5 text-xs" data-track="ui.admin.access_requests.policy_preview_remove_field">
+                    {t('progressiveAccess.actions.remove', { ns: NS })}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.policy.preview.fieldName', { ns: NS })}
+              <input className={`${selectCls} block`} value={newFieldName} onChange={(e) => setNewFieldName(e.target.value)} />
+            </label>
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.policy.preview.fieldType', { ns: NS })}
+              <select className={`${selectCls} block`} value={newFieldType} onChange={(e) => setNewFieldType(e.target.value)}>
+                {POLICY_FIELD_TYPES.map((ty) => <option key={ty} value={ty}>{ty}</option>)}
+              </select>
+            </label>
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              <input type="checkbox" checked={newFieldRequired} onChange={(e) => setNewFieldRequired(e.target.checked)} />
+              {` ${t('progressiveAccess.admin.policy.preview.required', { ns: NS })}`}
+            </label>
+            <button
+              type="button"
+              disabled={!newFieldName.trim() || (previewFields || []).some((f) => f.name === newFieldName.trim())}
+              onClick={() => {
+                setPreviewFields([...(previewFields || []), { name: newFieldName.trim(), type: newFieldType, required: newFieldRequired }]);
+                setNewFieldName('');
+              }}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50"
+              data-track="ui.admin.access_requests.policy_preview_add_field"
+            >
+              {t('progressiveAccess.admin.policy.preview.addField', { ns: NS })}
+            </button>
+            <button type="button" disabled={previewBusy} onClick={runPreview} className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_preview_run">
+              {t('progressiveAccess.admin.policy.preview.run', { ns: NS })}
+            </button>
+          </div>
+          {previewResult && (
+            <div className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700" aria-live="polite">
+              <p className="font-semibold text-gray-900 dark:text-white">
+                {previewResult.versionChanged
+                  ? t('progressiveAccess.admin.policy.preview.versionChanged', { ns: NS, from: previewResult.currentVersion, to: previewResult.proposedVersion })
+                  : t('progressiveAccess.admin.policy.preview.versionUnchanged', { ns: NS, version: previewResult.currentVersion })}
+              </p>
+              <p className="mt-1 text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.policy.preview.added', { ns: NS, names: previewResult.fieldDiff.added.map((f) => f.name).join(', ') || '—' })}
+                {` · ${t('progressiveAccess.admin.policy.preview.removed', { ns: NS, names: previewResult.fieldDiff.removed.map((f) => f.name).join(', ') || '—' })}`}
+                {` · ${t('progressiveAccess.admin.policy.preview.changed', { ns: NS, names: previewResult.fieldDiff.changed.map((f) => f.name).join(', ') || '—' })}`}
+              </p>
+              <p className="mt-1 text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.policy.preview.openRequests', { ns: NS, count: previewResult.affected.openRequestsTotal })}
+                {` · ${t('progressiveAccess.admin.policy.preview.activeGrants', { ns: NS, count: previewResult.affected.grantsTotal })}`}
+                {` · ${t('progressiveAccess.admin.policy.preview.decisions', { ns: NS, count: previewResult.affected.decisions })}`}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'eligibility' && (
+        <div>
+          {eligibilityFailed ? (
+            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !eligibility ? (
+            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : eligibility.length === 0 ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.eligibility.empty', { ns: NS })}</p>
+          ) : (
+            <ul className="space-y-3">
+              {eligibility.map((c) => (
+                <li key={c.capability} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                    {t(`progressiveAccess.capabilities.${c.capability}`, { ns: NS, defaultValue: c.capability })}
+                    {` · ${c.reviewPermission}`}
+                    {c.gap && (
+                      <span className="ml-2 inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800 dark:bg-red-900/40 dark:text-red-200">
+                        {t('progressiveAccess.admin.policy.eligibility.gap', { ns: NS })}
+                      </span>
+                    )}
+                  </p>
+                  {c.eligibleReviewers.length === 0 ? (
+                    <p className="text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.eligibility.empty', { ns: NS })}</p>
+                  ) : (
+                    <ul className="mt-1 space-y-1">
+                      {c.eligibleReviewers.map((r) => (
+                        <li key={r.id} className="text-xs text-gray-700 dark:text-gray-200">
+                          {`${r.displayName || r.id} · ${r.role} · ${r.grantSource} · ${t('progressiveAccess.admin.policy.eligibility.decisions', { ns: NS, count: r.decisions })}`}
+                          {r.lastDecisionAt ? ` · ${new Date(r.lastDecisionAt).toLocaleDateString()}` : ` · ${t('progressiveAccess.admin.policy.eligibility.never', { ns: NS })}`}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {c.staleDeciders.length > 0 && (
+                    <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
+                      {t('progressiveAccess.admin.policy.eligibility.stale', { ns: NS })}
+                      {': '}
+                      {c.staleDeciders.map((r) => `${r.displayName || r.id} (${t('progressiveAccess.admin.policy.eligibility.decisions', { ns: NS, count: r.decisions })})`).join(', ')}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {tab === 'versions' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-4">
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.capability', { ns: NS })}
+              <select className={`${selectCls} block`} value={capability} onChange={(e) => setCapability(e.target.value)} data-track="ui.admin.access_requests.policy_versions_capability">
+                {(policies || []).map((p) => <option key={p.capability} value={p.capability}>{p.capability}</option>)}
+              </select>
+            </label>
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.policy.versions.note', { ns: NS })}
+              <input className={`${selectCls} block`} value={versionNote} onChange={(e) => setVersionNote(e.target.value)} placeholder={t('progressiveAccess.admin.policy.versions.notePlaceholder', { ns: NS })} />
+            </label>
+            <button type="button" disabled={recordBusy || !capability} onClick={recordVersion} className="self-end rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_record_version">
+              {t('progressiveAccess.admin.policy.versions.record', { ns: NS })}
+            </button>
+          </div>
+          {versionsFailed ? (
+            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !versions ? (
+            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : (versions.versions || []).length === 0 ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.versions.empty', { ns: NS })}</p>
+          ) : (
+            <ul className="space-y-3">
+              {versions.versions.map((v) => (
+                <li key={v.id} className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+                  <p className="font-semibold text-gray-900 dark:text-white">{v.version}{v.version === versions.currentVersion ? ' · ' : ''}{v.version === versions.currentVersion ? t('progressiveAccess.admin.policy.versions.current', { ns: NS }) : ''}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    {v.recordedByName || v.recordedBy || '—'}
+                    {v.recordedAt ? ` · ${new Date(v.recordedAt).toLocaleDateString()}` : ''}
+                    {v.note ? ` · ${v.note}` : ''}
+                  </p>
+                  {v.diffVsPrevious && (
+                    <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">
+                      {t('progressiveAccess.admin.policy.versions.added', { ns: NS, names: v.diffVsPrevious.added.map((f) => f.name).join(', ') || '—' })}
+                      {` · ${t('progressiveAccess.admin.policy.versions.removed', { ns: NS, names: v.diffVsPrevious.removed.map((f) => f.name).join(', ') || '—' })}`}
+                      {` · ${t('progressiveAccess.admin.policy.versions.changed', { ns: NS, names: v.diffVsPrevious.changed.map((f) => f.name).join(', ') || '—' })}`}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {tab === 'copy' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-4">
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.capability', { ns: NS })}
+              <select className={`${selectCls} block`} value={capability} onChange={(e) => setCapability(e.target.value)} data-track="ui.admin.access_requests.policy_copy_capability">
+                {(policies || []).map((p) => <option key={p.capability} value={p.capability}>{p.capability}</option>)}
+              </select>
+            </label>
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.policy.copy.locale', { ns: NS })}
+              <select className={`${selectCls} block`} value={copyLocale} onChange={(e) => changeCopyLocale(e.target.value)} data-track="ui.admin.access_requests.policy_copy_locale">
+                {COPY_LOCALES.map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </label>
+          </div>
+          {copyFailed ? (
+            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !copy ? (
+            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : (
+            <div className="space-y-3 text-sm">
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.capabilityLabel', { ns: NS })}</p>
+                <p className="text-gray-900 dark:text-white">{t(copy.capabilityLabelKey, { ns: NS, defaultValue: copy.capability })}</p>
+                <p className="text-gray-600 dark:text-gray-300">{t(copy.capabilityHelpKey, { ns: NS, defaultValue: '' })}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.fields', { ns: NS })}</p>
+                <ul className="list-disc pl-5 text-gray-700 dark:text-gray-200">
+                  {copy.fields.map((f) => (
+                    <li key={f.name}>
+                      {t(f.labelKey, { ns: NS, defaultValue: f.name })}
+                      {f.required ? ' *' : ''}
+                      {f.optionKeys ? ` (${f.optionKeys.map((o) => t(o.key, { ns: NS, defaultValue: o.option })).join(', ')})` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.reasons', { ns: NS })}</p>
+                <ul className="list-disc pl-5 text-gray-700 dark:text-gray-200">
+                  {copy.reasonKeys.map((r) => <li key={r.code}>{t(r.key, { ns: NS, defaultValue: r.code })}</li>)}
+                </ul>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.statuses', { ns: NS })}</p>
+                <p className="text-gray-700 dark:text-gray-200">{copy.statusKeys.map((s) => t(s.key, { ns: NS, defaultValue: s.status })).join(' · ')}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.missing', { ns: NS })}</p>
+                {copy.coverageChecked && Object.entries(copy.localeCoverage || {}).every(([, v]) => v && v.missing.length === 0) ? (
+                  <p className="text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.missingNone', { ns: NS })}</p>
+                ) : (
+                  <ul className="list-disc pl-5 text-gray-700 dark:text-gray-200">
+                    {Object.entries(copy.localeCoverage || {}).map(([locale, v]) => (
+                      v && v.missing.length > 0 ? <li key={locale}>{`${locale}: ${v.missing.join(', ')}`}</li> : null
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'rollback' && (
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.rollback.hint', { ns: NS })}</p>
+          <div className="flex flex-wrap gap-4">
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.capability', { ns: NS })}
+              <select className={`${selectCls} block`} value={capability} onChange={(e) => { setCapability(e.target.value); setRollbackTarget(''); setRollbackPlan(null); }} data-track="ui.admin.access_requests.policy_rollback_capability">
+                {(policies || []).map((p) => <option key={p.capability} value={p.capability}>{p.capability}</option>)}
+              </select>
+            </label>
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.policy.rollback.target', { ns: NS })}
+              <select className={`${selectCls} block`} value={rollbackTarget} onChange={(e) => setRollbackTarget(e.target.value)} data-track="ui.admin.access_requests.policy_rollback_target">
+                <option value="">{t('progressiveAccess.admin.policy.rollback.noTarget', { ns: NS })}</option>
+                {recordedTargets.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </label>
+            <button type="button" disabled={rollbackBusy || !rollbackTarget} onClick={computeRollback} className="self-end rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.policy_rollback_compute">
+              {t('progressiveAccess.admin.policy.rollback.compute', { ns: NS })}
+            </button>
+          </div>
+          {recordedTargets.length === 0 && (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.rollback.noVersions', { ns: NS })}</p>
+          )}
+          {rollbackPlan && (
+            <div className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700" aria-live="polite">
+              <p className="font-semibold text-gray-900 dark:text-white">
+                {`${rollbackPlan.currentVersion} → ${rollbackPlan.targetVersion}`}
+              </p>
+              <p className="mt-1 text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.policy.rollback.openRequests', { ns: NS, count: rollbackPlan.affected.openRequestsTotal })}
+                {` · ${t('progressiveAccess.admin.policy.rollback.activeGrants', { ns: NS, count: rollbackPlan.affected.grantsTotal })}`}
+                {` · ${t('progressiveAccess.admin.policy.rollback.decisions', { ns: NS, count: rollbackPlan.affected.decisionsUnderCurrentVersion })}`}
+              </p>
+              <ol className="mt-2 list-decimal pl-5 text-gray-700 dark:text-gray-200">
+                {rollbackPlan.steps.map((s) => <li key={s.order}>{s.title}</li>)}
+              </ol>
+              <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">{rollbackPlan.execution}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <input
+                  className={selectCls}
+                  value={rollbackNote}
+                  onChange={(e) => setRollbackNote(e.target.value)}
+                  placeholder={t('progressiveAccess.admin.policy.rollback.notePlaceholder', { ns: NS })}
+                  aria-label={t('progressiveAccess.admin.policy.rollback.note', { ns: NS })}
+                />
+                <button type="button" disabled={rollbackBusy} onClick={saveRollback} className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_rollback_save">
+                  {t('progressiveAccess.admin.policy.rollback.save', { ns: NS })}
+                </button>
+              </div>
+            </div>
+          )}
+          {(rollbackPlans || []).length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.rollback.plans', { ns: NS })}</p>
+              <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                {rollbackPlans.map((p) => (
+                  <li key={p.id}>{`${p.targetVersion} · ${p.currentVersion} · ${new Date(p.plannedAt).toLocaleDateString()}${p.note ? ` · ${p.note}` : ''}`}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function AccessRequestsQueue() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState('submitted');
@@ -2479,6 +3024,11 @@ export default function AccessRequestsQueue() {
         grant-change queue — suspended, expiring and expired grants,
         reinstatement follow-ups, and recent changes. */}
       <GrantChangesSection t={t} locale={i18n.language} />
+
+      {/* D-1069..D-1073 (Group 17 slice 9, Manage policy): the policy
+        surface — current policy, change preview, eligibility audit,
+        recorded versions, applicant copy, and rollback plans. */}
+      <PolicySection t={t} i18n={i18n} />
     </div>
   );
 }

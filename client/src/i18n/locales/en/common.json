@@ -6872,6 +6872,7 @@
       "applyAgain": "Apply again",
       "retry": "Try again",
       "cancel": "Cancel",
+      "remove": "Remove",
       "confirmWithdraw": "Withdraw application"
     },
     "toast": {
@@ -7106,6 +7107,86 @@
           "suspended": "Suspended",
           "revoked": "Revoked",
           "expired": "Expired"
+        }
+      },
+      "policy": {
+        "title": "Manage policy",
+        "subtitle": "Preview a policy change, audit who can decide each access type, record version snapshots, read the applicant copy, and plan a rollback. Policy itself is code; nothing here edits it.",
+        "tabs": {
+          "policies": "Current policy",
+          "preview": "Change preview",
+          "eligibility": "Eligibility audit",
+          "versions": "Versions",
+          "copy": "Applicant copy",
+          "rollback": "Rollback plan"
+        },
+        "policies": {
+          "empty": "No access types in your review scope.",
+          "openRequests": "{{count}} open requests",
+          "activeGrants": "{{count}} active grants",
+          "decisions": "{{count}} decisions",
+          "formFields": "Form fields"
+        },
+        "preview": {
+          "hint": "Start from the live policy, edit the proposed version and fields, then preview what the change would touch. The preview writes nothing.",
+          "proposedVersion": "Proposed version",
+          "required": "Required",
+          "fieldName": "Field name",
+          "fieldType": "Field type",
+          "addField": "Add field",
+          "run": "Preview change",
+          "versionChanged": "Version would change from {{from}} to {{to}}.",
+          "versionUnchanged": "Version stays {{version}}.",
+          "added": "Added: {{names}}",
+          "removed": "Removed: {{names}}",
+          "changed": "Changed: {{names}}",
+          "openRequests": "{{count}} open requests affected",
+          "activeGrants": "{{count}} active grants affected",
+          "decisions": "{{count}} decisions affected"
+        },
+        "eligibility": {
+          "gap": "No eligible reviewer",
+          "empty": "No eligible reviewers.",
+          "decisions": "{{count}} decisions",
+          "never": "never decided",
+          "stale": "Decided cases but no longer eligible"
+        },
+        "versions": {
+          "note": "Note",
+          "notePlaceholder": "Why is this version being recorded?",
+          "record": "Record current version",
+          "recorded": "Version recorded.",
+          "alreadyRecorded": "This version is already recorded.",
+          "empty": "No versions recorded for this access type yet.",
+          "current": "current",
+          "added": "Added: {{names}}",
+          "removed": "Removed: {{names}}",
+          "changed": "Changed: {{names}}"
+        },
+        "copy": {
+          "locale": "Preview language",
+          "capabilityLabel": "What the applicant sees",
+          "fields": "Application fields",
+          "reasons": "Decision reasons",
+          "statuses": "Statuses",
+          "missing": "Missing translations",
+          "missingNone": "Every key in this copy exists in all five languages."
+        },
+        "rollback": {
+          "hint": "A rollback plan is a record of what a rollback would touch. The rollback itself is a code change; this plan executes nothing.",
+          "target": "Roll back to version",
+          "noTarget": "Choose a version",
+          "compute": "Compute plan",
+          "noVersions": "No earlier version is recorded for this access type yet. Record the current version first, then record again after a change.",
+          "openRequests": "{{count}} open requests",
+          "activeGrants": "{{count}} active grants",
+          "decisions": "{{count}} decisions",
+          "note": "Plan note",
+          "notePlaceholder": "Why is this rollback planned?",
+          "save": "Save plan",
+          "saved": "Rollback plan saved.",
+          "alreadySaved": "A plan for this version is already saved.",
+          "plans": "Saved plans"
         }
       },
       "duplicates": {

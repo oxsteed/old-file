@@ -6872,6 +6872,7 @@
       "applyAgain": "Aplike ankò",
       "retry": "Eseye ankò",
       "cancel": "Anile",
+      "remove": "Retire",
       "confirmWithdraw": "Retire aplikasyon an"
     },
     "toast": {
@@ -7106,6 +7107,86 @@
           "suspended": "Sispann",
           "revoked": "Revoke",
           "expired": "Ekspire"
+        }
+      },
+      "policy": {
+        "title": "Jere politik la",
+        "subtitle": "Wè davans sa yon chanjman politik ta touche, tcheke ki moun ki ka deside chak kalite aksè, anrejistre vèsyon yo, li tèks aplikan an, epi planifye yon retou. Politik la menm se kòd; anyen isit la pa modifye li.",
+        "tabs": {
+          "policies": "Politik aktyèl la",
+          "preview": "Wè chanjman an davans",
+          "eligibility": "Tcheke kalifikasyon",
+          "versions": "Vèsyon",
+          "copy": "Tèks aplikan an",
+          "rollback": "Plan retou"
+        },
+        "policies": {
+          "empty": "Pa gen kalite aksè nan limit revizyon ou.",
+          "openRequests": "{{count}} demann ouvè",
+          "activeGrants": "{{count}} aksè aktif",
+          "decisions": "{{count}} desizyon",
+          "formFields": "Chan fòmilè a"
+        },
+        "preview": {
+          "hint": "Kòmanse ak politik aktyèl la, modifye vèsyon yo pwopoze a ak chan yo, epi wè davans sa chanjman an ta touche. Prevwa a pa ekri anyen.",
+          "proposedVersion": "Vèsyon yo pwopoze a",
+          "required": "Obligatwa",
+          "fieldName": "Non chan an",
+          "fieldType": "Kalite chan an",
+          "addField": "Ajoute yon chan",
+          "run": "Wè chanjman an davans",
+          "versionChanged": "Vèsyon an ta chanje soti {{from}} pou ale {{to}}.",
+          "versionUnchanged": "Vèsyon an rete {{version}}.",
+          "added": "Te ajoute: {{names}}",
+          "removed": "Te retire: {{names}}",
+          "changed": "Te chanje: {{names}}",
+          "openRequests": "{{count}} demann ouvè ki ta afekte",
+          "activeGrants": "{{count}} aksè aktif ki ta afekte",
+          "decisions": "{{count}} desizyon ki ta afekte"
+        },
+        "eligibility": {
+          "gap": "Pa gen revizè ki kalifye",
+          "empty": "Pa gen revizè ki kalifye.",
+          "decisions": "{{count}} desizyon",
+          "never": "pa janm deside",
+          "stale": "Te deside dosye men li pa kalifye ankò"
+        },
+        "versions": {
+          "note": "Nòt",
+          "notePlaceholder": "Poukisa y ap anrejistre vèsyon sa a?",
+          "record": "Anrejistre vèsyon aktyèl la",
+          "recorded": "Vèsyon an anrejistre.",
+          "alreadyRecorded": "Vèsyon sa a deja anrejistre.",
+          "empty": "Pa gen vèsyon anrejistre pou kalite aksè sa a pou kounye a.",
+          "current": "aktyèl",
+          "added": "Te ajoute: {{names}}",
+          "removed": "Te retire: {{names}}",
+          "changed": "Te chanje: {{names}}"
+        },
+        "copy": {
+          "locale": "Lang pou wè davans lan",
+          "capabilityLabel": "Sa aplikan an wè",
+          "fields": "Chan aplikasyon an",
+          "reasons": "Rezon desizyon yo",
+          "statuses": "Estati yo",
+          "missing": "Tradiksyon ki manke",
+          "missingNone": "Chak kle nan tèks sa a egziste nan senk lang yo."
+        },
+        "rollback": {
+          "hint": "Yon plan retou se yon dosye sou sa yon retou ta touche. Retou a menm se yon chanjman kòd; plan sa a pa egzekite anyen.",
+          "target": "Retounen nan vèsyon",
+          "noTarget": "Chwazi yon vèsyon",
+          "compute": "Kalkile plan an",
+          "noVersions": "Pa gen okenn vèsyon anvan anrejistre pou kalite aksè sa a pou kounye a. Anrejistre vèsyon aktyèl la anvan, epi anrejistre ankò apre yon chanjman.",
+          "openRequests": "{{count}} demann ouvè",
+          "activeGrants": "{{count}} aksè aktif",
+          "decisions": "{{count}} desizyon",
+          "note": "Nòt plan an",
+          "notePlaceholder": "Poukisa y ap planifye retou sa a?",
+          "save": "Sove plan an",
+          "saved": "Plan retou a sove.",
+          "alreadySaved": "Gen yon plan ki deja sove pou vèsyon sa a.",
+          "plans": "Plan yo sove"
         }
       },
       "duplicates": {

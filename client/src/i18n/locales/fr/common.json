@@ -6872,6 +6872,7 @@
       "applyAgain": "Postuler à nouveau",
       "retry": "Réessayer",
       "cancel": "Annuler",
+      "remove": "Supprimer",
       "confirmWithdraw": "Retirer la demande"
     },
     "toast": {
@@ -7106,6 +7107,86 @@
           "suspended": "Suspendue",
           "revoked": "Révoquée",
           "expired": "Expirée"
+        }
+      },
+      "policy": {
+        "title": "Gérer la politique",
+        "subtitle": "Prévisualisez un changement de politique, vérifiez qui peut décider de chaque type d’accès, enregistrez des instantanés de version, lisez le texte du demandeur et planifiez un retour en arrière. La politique elle-même est du code ; rien ici ne la modifie.",
+        "tabs": {
+          "policies": "Politique actuelle",
+          "preview": "Aperçu du changement",
+          "eligibility": "Audit d’éligibilité",
+          "versions": "Versions",
+          "copy": "Texte du demandeur",
+          "rollback": "Plan de retour"
+        },
+        "policies": {
+          "empty": "Aucun type d’accès dans votre périmètre de révision.",
+          "openRequests": "{{count}} demandes ouvertes",
+          "activeGrants": "{{count}} accès actifs",
+          "decisions": "{{count}} décisions",
+          "formFields": "Champs du formulaire"
+        },
+        "preview": {
+          "hint": "Partez de la politique actuelle, modifiez la version proposée et les champs, puis prévisualisez ce que le changement toucherait. L’aperçu n’écrit rien.",
+          "proposedVersion": "Version proposée",
+          "required": "Obligatoire",
+          "fieldName": "Nom du champ",
+          "fieldType": "Type de champ",
+          "addField": "Ajouter un champ",
+          "run": "Prévisualiser le changement",
+          "versionChanged": "La version passerait de {{from}} à {{to}}.",
+          "versionUnchanged": "La version reste {{version}}.",
+          "added": "Ajoutés : {{names}}",
+          "removed": "Supprimés : {{names}}",
+          "changed": "Modifiés : {{names}}",
+          "openRequests": "{{count}} demandes ouvertes concernées",
+          "activeGrants": "{{count}} accès actifs concernés",
+          "decisions": "{{count}} décisions concernées"
+        },
+        "eligibility": {
+          "gap": "Aucun réviseur éligible",
+          "empty": "Aucun réviseur éligible.",
+          "decisions": "{{count}} décisions",
+          "never": "n’a jamais décidé",
+          "stale": "A décidé des dossiers mais n’est plus éligible"
+        },
+        "versions": {
+          "note": "Note",
+          "notePlaceholder": "Pourquoi cette version est-elle enregistrée ?",
+          "record": "Enregistrer la version actuelle",
+          "recorded": "Version enregistrée.",
+          "alreadyRecorded": "Cette version est déjà enregistrée.",
+          "empty": "Aucune version enregistrée pour ce type d’accès pour l’instant.",
+          "current": "actuelle",
+          "added": "Ajoutés : {{names}}",
+          "removed": "Supprimés : {{names}}",
+          "changed": "Modifiés : {{names}}"
+        },
+        "copy": {
+          "locale": "Langue d’aperçu",
+          "capabilityLabel": "Ce que voit le demandeur",
+          "fields": "Champs de la demande",
+          "reasons": "Motifs de décision",
+          "statuses": "Statuts",
+          "missing": "Traductions manquantes",
+          "missingNone": "Chaque clé de ce texte existe dans les cinq langues."
+        },
+        "rollback": {
+          "hint": "Un plan de retour est un relevé de ce qu’un retour toucherait. Le retour lui-même est un changement de code ; ce plan n’exécute rien.",
+          "target": "Revenir à la version",
+          "noTarget": "Choisissez une version",
+          "compute": "Calculer le plan",
+          "noVersions": "Aucune version antérieure enregistrée pour ce type d’accès pour l’instant. Enregistrez d’abord la version actuelle, puis enregistrez de nouveau après un changement.",
+          "openRequests": "{{count}} demandes ouvertes",
+          "activeGrants": "{{count}} accès actifs",
+          "decisions": "{{count}} décisions",
+          "note": "Note du plan",
+          "notePlaceholder": "Pourquoi ce retour est-il planifié ?",
+          "save": "Enregistrer le plan",
+          "saved": "Plan de retour enregistré.",
+          "alreadySaved": "Un plan est déjà enregistré pour cette version.",
+          "plans": "Plans enregistrés"
         }
       },
       "duplicates": {

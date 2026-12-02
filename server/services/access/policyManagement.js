@@ -410,7 +410,7 @@ function getNested(obj, parts) {
 /** D-1072 (894): read the locale catalogs, best-effort (they live under client/). */
 function readLocaleCatalog(locale) {
   try {
-    const file = path.join(__dirname, '..', '..', 'client', 'src', 'i18n', 'locales', locale, 'common.json');
+    const file = path.join(__dirname, '..', '..', '..', 'client', 'src', 'i18n', 'locales', locale, 'common.json');
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
     return null;
