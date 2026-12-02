@@ -1,4 +1,4 @@
--- Migration 20261202173847: CCPA access exports (Dec 2 audit batch, A11/D-1104).
+-- Migration 20261202224101: CCPA access exports (Dec 2 audit batch, A11/D-1104).
 --
 -- Access-request data must never travel as raw JSON in an email body (the
 -- dump sits in the recipient's mailbox, forwards, backups, and provider

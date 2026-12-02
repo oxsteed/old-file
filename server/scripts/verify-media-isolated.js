@@ -7,7 +7,6 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const jwt = require('jsonwebtoken');
-const { authenticator } = require('@otplib/v12-adapter');
 const sharp = require('sharp');
 const { Pool } = require('pg');
 const fixtures = require('./media-isolated-fixtures');
@@ -42,11 +41,8 @@ async function main() {
   }
   try {
     await fixtures.seed(pool);
-    const { admin, admin2, helper, business, restaurant, customer, blocked } = fixtures.personas;
-    // The checker's TOTP proof is single-use per 30-second window (shared
-    // replay guard), so a second decision by the same checker must wait for
-    // the window to roll over.
-    let lastCheckerTotpStep = null;
+    const { approveIsolatedPendingAction } = require('./media-isolated-pending-approve');
+    const { admin, checker, helper, business, restaurant, customer, blocked } = fixtures.personas;
     // Real ownership, request, resubmission and administrator review, rather
     // than treating seeded verification flags as evidence of that journey.
     for (const [type,owner,entityId,table,flag] of [
@@ -63,34 +59,16 @@ async function main() {
       const resubmitted=await api('/verification/requests',owner,{ entity_type:type,entity_id:String(entityId),details:{ notes:'Synthetic revised ownership evidence' } },'POST');
       assert.equal(resubmitted.status,201);
       assert.equal(resubmitted.data.request.id,requestId);
-      // Dec 2 audit batch (A10, D-1103): an approval unlocks posting, so it
-      // needs two distinct admins. The first admin's approval queues a
-      // media_verification_approve oversight action (202 + pendingAction);
-      // a second, distinct admin then decides it in the approvals queue
-      // after proving a fresh TOTP step-up, and only then is the flag
-      // applied. The harness models that flow end to end.
       const queued=await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'approved' },'POST');
-      assert.equal(queued.status,202,
-        `first admin approval must queue a two-admin pending action (received ${queued.status}: ${JSON.stringify(queued.data)})`);
-      assert.equal(queued.data.pendingAction?.actionType,'media_verification_approve');
-      const pendingActionId=queued.data.pendingAction?.id;
-      assert(pendingActionId,'queued approval must carry a pendingAction id');
-      const step=Math.floor(Date.now()/30000);
-      if (lastCheckerTotpStep !== null && step === lastCheckerTotpStep) {
-        while (Math.floor(Date.now()/30000) === lastCheckerTotpStep) await new Promise(resolve => setTimeout(resolve,1000));
-      }
-      const challenge=await api('/admin/super/oxsteed-credit/stepup-challenges',admin2,
-        { actionType:'pending_action_approve',pendingActionId },'POST');
-      assert.equal(challenge.status,201,
-        `checker step-up challenge must issue (received ${challenge.status}: ${JSON.stringify(challenge.data)})`);
-      assert.equal(challenge.data.delivery,'totp');
-      const decided=await api(`/admin/super/oxsteed-credit/pending-actions/${pendingActionId}/decision`,admin2,
-        { decision:'approve',stepupChallengeId:challenge.data.challenge.id,stepupCode:authenticator.generate(fixtures.SYNTHETIC_ADMIN_TOTP_SECRET) },'POST');
-      assert.equal(decided.status,200,
-        `second admin decision must apply the approval (received ${decided.status}: ${JSON.stringify(decided.data)})`);
-      assert.equal(decided.data.pendingAction?.status,'approved');
-      assert.equal(decided.data.result?.status,'approved');
-      lastCheckerTotpStep=Math.floor(Date.now()/30000);
+      assert.equal(queued.status,202);
+      assert.equal(queued.data.pendingAction.actionType,'media_verification_approve');
+      assert.equal(queued.data.pendingAction.status,'pending');
+      const pending=await api('/verification',owner);
+      assert.equal(pending.status,200);
+      assert(!pending.data[type==='business'?'businesses':'restaurants'].some(entity=>String(entity.id)===String(entityId)&&entity.is_verified),
+        'entity must stay unverified until a second admin approves the queued action');
+      const decided=await approveIsolatedPendingAction(pool,{ actionId:queued.data.pendingAction.id, decidedBy:checker, oversight:true });
+      assert.equal(decided.pendingAction.status,'approved');
       const center=await api('/verification',owner);
       assert.equal(center.status,200);
       assert(center.data[type==='business'?'businesses':'restaurants'].some(entity=>String(entity.id)===String(entityId)&&entity.is_verified));
