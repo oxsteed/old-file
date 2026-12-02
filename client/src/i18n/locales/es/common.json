@@ -6955,7 +6955,49 @@
         "title": "Archivos adjuntos",
         "empty": "No hay archivos adjuntos.",
         "download": "Descargar",
-        "sizeKb": "{{kb}} KB"
+        "sizeKb": "{{kb}} KB",
+        "restrictedBadge": "Restringido",
+        "restrict": "Restringir",
+        "unrestrict": "Quitar restricción",
+        "restricted": "Archivo restringido.",
+        "unrestricted": "Restricción retirada.",
+        "restrictedDownload": "Restringido al revisor asignado"
+      },
+      "publicReason": {
+        "title": "Motivo público",
+        "help": "El motivo que se le comunicó al solicitante. Corríjalo aquí si es incorrecto; se le informa al solicitante sobre la corrección y el comprobante muestra el motivo corregido.",
+        "provHelp": "La nota es el motivo que ve el solicitante. Corrígala aquí si es incorrecta; el comprobante muestra la nota corregida.",
+        "save": "Guardar motivo",
+        "saved": "Motivo actualizado."
+      },
+      "privateNote": {
+        "title": "Nota privada",
+        "help": "Solo para revisores. El solicitante nunca ve esta nota. Déjela en blanco para borrarla.",
+        "placeholder": "Una nota para el próximo revisor…",
+        "save": "Guardar nota",
+        "saved": "Nota guardada."
+      },
+      "disclosure": {
+        "title": "Lo que ve el solicitante",
+        "help": "Vea exactamente lo que ve el solicitante, tomado de la misma vista y comprobante que lee el solicitante.",
+        "load": "Ver lo que ve el solicitante",
+        "status": "Estado",
+        "reason": "Motivo",
+        "reference": "Referencia del comprobante",
+        "withheld": "Se mantiene privado",
+        "withheldDetail": "Nota privada: {{privateNote}} · Entradas internas del historial: {{internal}} · Archivos restringidos: {{restricted}}"
+      },
+      "retention": {
+        "title": "Resumen de retención",
+        "help": "Qué se conserva en este caso y por cuánto tiempo.",
+        "load": "Mostrar resumen de retención",
+        "decisions": "Decisiones",
+        "attachments": "Archivos de respaldo",
+        "privateNote": "Nota privada",
+        "keptIndefinitely": "Se conserva indefinidamente para auditoría y retención legal",
+        "keptWithCase": "Se conserva con el caso",
+        "historyRows": "{{count}} entradas del historial",
+        "files": "{{count}} archivos · {{kb}} KB"
       },
       "duplicates": {
         "title": "Solicitudes duplicadas",
@@ -7057,7 +7099,11 @@
       "escalated": "Escalado",
       "approved": "Aprobada",
       "declined": "Rechazada",
-      "remind": "Recordatorio enviado"
+      "remind": "Recordatorio enviado",
+      "edit_public_reason": "Motivo público corregido",
+      "restrict_attachment": "Archivo restringido",
+      "unrestrict_attachment": "Restricción del archivo retirada",
+      "decision_note_edited": "Nota de decisión corregida"
     },
     "attachments": {
       "title": "Archivos adjuntos",

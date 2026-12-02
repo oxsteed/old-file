@@ -77,6 +77,29 @@ adminRouter.get('/:id/reviewers', wrap('admin.provisioning.reviewers', async (re
   return res.json(await service.listEligibleReviewers({ reviewerId: req.user.id, id: req.params.id }));
 }));
 
+// D-1054/D-1055/D-1057/D-1058 (Group 17 slice 6): correct the decision
+// note, save the private note, preview the disclosure, and read the
+// retention summary.
+adminRouter.post('/:id/decision-note', rejectImpersonated, wrap('admin.provisioning.decision-note', async (req, res) => {
+  const result = await service.editDecisionNote({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.put('/:id/private-note', rejectImpersonated, wrap('admin.provisioning.private-note', async (req, res) => {
+  const result = await service.savePrivateNote({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note });
+  return res.json(result);
+}));
+
+adminRouter.get('/:id/disclosure-preview', wrap('admin.provisioning.disclosure-preview', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getDisclosurePreview({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
+adminRouter.get('/:id/retention', wrap('admin.provisioning.retention', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getRetention({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
 // D-1042/D-1043 (Group 17 slice 3, 864/865): one request with its
 // timeline, duplicates, and linked duplicate, if any.
 adminRouter.get('/:id', wrap('admin.provisioning.get', async (req, res) => {

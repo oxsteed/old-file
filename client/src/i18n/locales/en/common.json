@@ -6955,7 +6955,49 @@
         "title": "Supporting files",
         "empty": "No files attached.",
         "download": "Download",
-        "sizeKb": "{{kb}} KB"
+        "sizeKb": "{{kb}} KB",
+        "restrictedBadge": "Restricted",
+        "restrict": "Restrict",
+        "unrestrict": "Lift restriction",
+        "restricted": "File restricted.",
+        "unrestricted": "Restriction lifted.",
+        "restrictedDownload": "Restricted to the assigned reviewer"
+      },
+      "publicReason": {
+        "title": "Public reason",
+        "help": "The reason the applicant was given. Correct it here if it is wrong; the applicant is told about the correction and the receipt shows the corrected reason.",
+        "provHelp": "The note is the reason the applicant sees. Correct it here if it is wrong; the receipt shows the corrected note.",
+        "save": "Save reason",
+        "saved": "Reason updated."
+      },
+      "privateNote": {
+        "title": "Private note",
+        "help": "Reviewers only. The applicant never sees this note. Leave it blank to clear the note.",
+        "placeholder": "A note for the next reviewer…",
+        "save": "Save note",
+        "saved": "Note saved."
+      },
+      "disclosure": {
+        "title": "What the applicant sees",
+        "help": "Preview exactly what the applicant sees, taken from the same view and receipt the applicant reads.",
+        "load": "Preview what the applicant sees",
+        "status": "Status",
+        "reason": "Reason",
+        "reference": "Receipt reference",
+        "withheld": "Kept private",
+        "withheldDetail": "Private note: {{privateNote}} · Internal history entries: {{internal}} · Restricted files: {{restricted}}"
+      },
+      "retention": {
+        "title": "Retention summary",
+        "help": "What is kept for this case, and for how long.",
+        "load": "Show retention summary",
+        "decisions": "Decisions",
+        "attachments": "Supporting files",
+        "privateNote": "Private note",
+        "keptIndefinitely": "Kept indefinitely for audit and legal retention",
+        "keptWithCase": "Kept with the case",
+        "historyRows": "{{count}} history entries",
+        "files": "{{count}} files · {{kb}} KB"
       },
       "duplicates": {
         "title": "Duplicate requests",
@@ -7057,7 +7099,11 @@
       "escalated": "Escalated",
       "approved": "Approved",
       "declined": "Declined",
-      "remind": "Reminder sent"
+      "remind": "Reminder sent",
+      "edit_public_reason": "Public reason corrected",
+      "restrict_attachment": "File restricted",
+      "unrestrict_attachment": "File restriction lifted",
+      "decision_note_edited": "Decision note corrected"
     },
     "attachments": {
       "title": "Supporting files",

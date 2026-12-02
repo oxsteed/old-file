@@ -56,6 +56,24 @@ export const adminLinkProvisioningDuplicate = (id, duplicateOfId) =>
 export const adminUnlinkProvisioningDuplicate = (id) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/unlink-duplicate`, {}).then((r) => r.data);
 
+// D-1054..D-1058 (Group 17 slice 6): correct the decision note on a
+// decided request, save the reviewer-only private note, and read the
+// disclosure preview and the retention summary for the case.
+export const adminEditProvisioningDecisionNote = (id, note, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/decision-note`, {
+    note,
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
+export const adminSaveProvisioningPrivateNote = (id, note) =>
+  api.put(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/private-note`, { note }).then((r) => r.data);
+
+export const adminGetProvisioningDisclosurePreview = (id) =>
+  api.get(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/disclosure-preview`).then((r) => r.data);
+
+export const adminGetProvisioningRetention = (id) =>
+  api.get(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/retention`).then((r) => r.data);
+
 export default {
   listMyProvisioningRequests,
   getMyProvisioningReceipt,
@@ -69,4 +87,8 @@ export default {
   adminGetProvisioningRequest,
   adminLinkProvisioningDuplicate,
   adminUnlinkProvisioningDuplicate,
+  adminEditProvisioningDecisionNote,
+  adminSaveProvisioningPrivateNote,
+  adminGetProvisioningDisclosurePreview,
+  adminGetProvisioningRetention,
 };

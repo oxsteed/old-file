@@ -93,6 +93,11 @@ function toMetadata(row) {
     sizeBytes: Number(row.size_bytes),
     uploadedBy: String(row.uploaded_by),
     uploadedAt: row.created_at,
+    // D-1056 (Group 17 slice 6, 878): whether the file is restricted to
+    // the assigned reviewer and super_admins. The applicant sees the
+    // flag on their own file; the download gate is server-side.
+    restricted: !!row.restricted,
+    restrictedAt: row.restricted_at || null,
   };
 }
 

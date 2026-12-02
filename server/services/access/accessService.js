@@ -613,7 +613,44 @@ async function getMine(applicantId, id) {
  * row alone, so the quoted reference, reason code and policy version
  * are the ones recorded at decision time. No terminal decision yet is a
  * 404. The deciding reviewer is never named to the applicant.
+ *
+ * D-1054 (Group 17 slice 6, 876): the reason is the latest one recorded
+ * among the decision and any later `edit_public_reason` rows, so a
+ * corrected reason is the one the receipt quotes. The reference stays
+ * the decision row itself.
  */
+async function buildReceipt(row, db = pool) {
+  const { rows: decisions } = await db.query(
+    `SELECT d.id, d.action, d.to_status, d.request_version, d.policy_version, d.public_reason_code, d.created_at,
+            g.id AS grant_id
+       FROM access_request_decisions d
+       LEFT JOIN access_grants g ON g.source_decision_id = d.id
+      WHERE d.request_id = $1 AND d.action IN ('approve', 'decline')
+      ORDER BY d.request_version DESC LIMIT 1`,
+    [row.id],
+  );
+  const decision = decisions[0] || null;
+  const { rows: reasonRows } = await db.query(
+    `SELECT public_reason_code FROM access_request_decisions
+      WHERE request_id = $1 AND action IN ('approve', 'decline', 'edit_public_reason')
+        AND public_reason_code IS NOT NULL
+      ORDER BY request_version DESC LIMIT 1`,
+    [row.id],
+  );
+  const view = toApplicantView(row);
+  return {
+    reference: decision ? String(decision.id) : String(row.id),
+    decision: row.status,
+    decidedAt: row.decided_at || (decision ? decision.created_at : null),
+    capability: row.capability,
+    subject: view.subject,
+    subjectDisplay: view.subjectDisplay,
+    reason: reasonRows[0] ? reasonRows[0].public_reason_code : (decision ? decision.public_reason_code : row.public_reason_code),
+    policyVersion: decision ? decision.policy_version : row.policy_version,
+    grantId: decision && decision.grant_id ? String(decision.grant_id) : null,
+  };
+}
+
 async function getReceipt(applicantId, id) {
   if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
   const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1 AND applicant_id = $2', [id, applicantId]);
@@ -622,30 +659,7 @@ async function getReceipt(applicantId, id) {
   if (row.status !== 'approved' && row.status !== 'declined') {
     throw err(404, 'access_request_not_found', 'This application has not been decided yet.');
   }
-  const { rows: decisions } = await pool.query(
-    `SELECT d.id, d.action, d.to_status, d.request_version, d.policy_version, d.public_reason_code, d.created_at,
-            g.id AS grant_id
-       FROM access_request_decisions d
-       LEFT JOIN access_grants g ON g.source_decision_id = d.id
-      WHERE d.request_id = $1 AND d.action IN ('approve', 'decline')
-      ORDER BY d.request_version DESC LIMIT 1`,
-    [id],
-  );
-  const decision = decisions[0] || null;
-  const view = toApplicantView(row);
-  return {
-    receipt: {
-      reference: decision ? String(decision.id) : String(row.id),
-      decision: row.status,
-      decidedAt: row.decided_at || (decision ? decision.created_at : null),
-      capability: row.capability,
-      subject: view.subject,
-      subjectDisplay: view.subjectDisplay,
-      reason: decision ? decision.public_reason_code : row.public_reason_code,
-      policyVersion: decision ? decision.policy_version : row.policy_version,
-      grantId: decision && decision.grant_id ? String(decision.grant_id) : null,
-    },
-  };
+  return { receipt: await buildReceipt(row) };
 }
 
 // G-33: the applicant's own grants, every status, with the reason a grant
@@ -773,6 +787,6 @@ module.exports = {
   listOwnGrants,
   listAccessHistory,
   // shared internals for reviewer service / tests
-  _internal: { tx, idempotent, writeDecision, enqueue, assertVersion, toApplicantView, toApplicantSummary, err, safeReturnTo, subjectKey },
+  _internal: { tx, idempotent, writeDecision, enqueue, assertVersion, toApplicantView, toApplicantSummary, buildReceipt, err, safeReturnTo, subjectKey },
   safeReturnTo,
 };

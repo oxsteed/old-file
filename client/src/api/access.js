@@ -59,6 +59,15 @@ export const accessAPI = {
   // capability, and reminding the applicant a case waits on information.
   reviewQuestionTemplates: (capability) => api.get('/admin/access-requests/question-templates', { params: { capability } }).then((r) => r.data),
   reviewRemind: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/remind`, body, withKey(key)).then((r) => r.data),
+  // D-1054..D-1058 (Group 17 slice 6): correct the public reason on a
+  // decided case, save the reviewer-only private note, restrict or
+  // unrestrict a supporting file, and read the disclosure preview and
+  // the retention summary for the case.
+  reviewEditPublicReason: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/public-reason`, body, withKey(key)).then((r) => r.data),
+  reviewSavePrivateNote: (id, body) => api.put(`/admin/access-requests/${encodeURIComponent(id)}/private-note`, body).then((r) => r.data),
+  reviewSetAttachmentRestricted: (id, attachmentId, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/restrict`, body, withKey(key)).then((r) => r.data),
+  reviewDisclosurePreview: (id) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/disclosure-preview`).then((r) => r.data),
+  reviewRetention: (id) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/retention`).then((r) => r.data),
   // D-1040 (Group 17 slice 3): the applicant's own supporting files on a
   // draft or needs-information application.
   listMyAttachments: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}/attachments`).then((r) => r.data),
