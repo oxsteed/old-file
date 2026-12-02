@@ -265,6 +265,15 @@ async function reviewFlag(req, res) {
 
 async function getFlagEvidence(req, res) {
   try {
+    // Dec 2 audit batch (C3, P3-16): the route param is a FLAG id
+    // (GET /flags/:id/evidence), but the post lookup below used it as a
+    // POST id and 404d unless the two UUIDs happened to match. Resolve the
+    // flag to its post first, then load that post's evidence.
+    const flag = await pool.query(
+      'SELECT post_id FROM media_post_flags WHERE id = $1',
+      [req.params.id]
+    );
+    if (!flag.rows[0]) return res.status(404).json({ error: 'Flag not found' });
     const { rows } = await pool.query(
       `SELECT p.id, p.body, p.visibility, p.moderation_state, p.moderation_reason,
               p.processing_status, p.csam_status, p.created_at,
@@ -281,7 +290,7 @@ async function getFlagEvidence(req, res) {
               COALESCE((SELECT json_agg(f ORDER BY f.created_at DESC)
                   FROM media_post_flags f WHERE f.post_id = p.id), '[]'::json) AS flags
          FROM media_posts p JOIN media_actors a ON a.id = p.actor_id
-        WHERE p.id = $1`, [req.params.id]
+        WHERE p.id = $1`, [flag.rows[0].post_id]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Post not found' });
     return res.json({ evidence: rows[0] });
