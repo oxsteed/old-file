@@ -448,3 +448,74 @@ describe('A14 (Dec 1 batch): toggleUserBan explicit state + reason', () => {
     }));
   });
 });
+
+// ─── Dec 1 audit batch A16 (D-1117) ─────────────────────────────────────────
+
+describe('Dec 1 audit batch A16: editUserFull password step-up + revocation', () => {
+  const userCtrl = require('../controllers/superAdminUserController');
+  const customer = {
+    id: 'u1', email: 'old@x.com', first_name: 'U', last_name: 'Ser', phone: null,
+    role: 'customer', city: null, state: null, zip_code: null, country: 'US',
+    latitude: null, longitude: null, logistics_role: null,
+    membership_tier: null, subscription_status: 'none',
+    email_verified: false, is_verified: false, background_check_passed: false,
+    is_active: true,
+  };
+  const editReq = (body) => adminReq({
+    params: { userId: 'u1' },
+    body,
+    user: { id: ADMIN_ID, role: 'super_admin' },
+    isSuper: true,
+  });
+  const freshStepUp = () => latestFreshAuthEvent.mockResolvedValueOnce({
+    completed_at: new Date().toISOString(), auth_hash: 'h', method: 'totp',
+  });
+  const updateUsersCall = () => mockQuery.mock.calls.find(([sql]) =>
+    /UPDATE users SET/i.test(sql) && /password_hash/i.test(sql));
+
+  test('password change without fresh step-up 401s and writes nothing', async () => {
+    mockQuery.mockResolvedValue({ rows: [customer] });
+    const res = mockRes();
+    await userCtrl.editUserFull(editReq({ password: 'NewPass123!' }), res);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'fresh_auth_required' }));
+    expect(revokeAllUserTokens).not.toHaveBeenCalled();
+    expect(updateUsersCall()).toBeUndefined();
+  });
+
+  test('password change with fresh step-up revokes tokens before the write, invalidates sessions and revokes passkeys', async () => {
+    freshStepUp();
+    mockQuery.mockResolvedValue({ rows: [customer] });
+    const res = mockRes();
+    await userCtrl.editUserFull(editReq({ password: 'NewPass123!' }), res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    expect(revokeAllUserTokens).toHaveBeenCalledWith('u1');
+    const updateCall = updateUsersCall();
+    expect(updateCall).toBeDefined();
+    // Token revocation runs before the password hash write (fail-closed
+    // order: a revocation outage must block the change, see next test).
+    const updateIdx = mockQuery.mock.calls.indexOf(updateCall);
+    expect(revokeAllUserTokens.mock.invocationCallOrder[0])
+      .toBeLessThan(mockQuery.mock.invocationCallOrder[updateIdx]);
+    expect(mockQuery.mock.calls.some(([sql]) =>
+      /UPDATE sessions SET is_valid = false, is_revoked = true/i.test(sql))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) =>
+      /UPDATE user_passkeys SET revoked_at = NOW\(\)/i.test(sql))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) =>
+      /UPDATE admin_passkeys SET revoked_at = NOW\(\)/i.test(sql))).toBe(true);
+  });
+
+  test('revocation outage blocks the password change with 503 and writes nothing', async () => {
+    freshStepUp();
+    revokeAllUserTokens.mockRejectedValueOnce(
+      Object.assign(new Error('revocation store down'), { code: 'token_revocation_unavailable' }));
+    mockQuery.mockResolvedValue({ rows: [customer] });
+    const res = mockRes();
+    await userCtrl.editUserFull(editReq({ password: 'NewPass123!' }), res);
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'token_revocation_unavailable' }));
+    expect(updateUsersCall()).toBeUndefined();
+  });
+});
