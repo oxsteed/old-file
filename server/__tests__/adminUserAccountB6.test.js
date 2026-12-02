@@ -31,6 +31,10 @@ jest.mock('../services/socketService', () => ({
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('../utils/email', () => {
+  const actual = jest.requireActual('../utils/email');
+  return { ...actual, sendAdminEmailChangedEmail: jest.fn().mockResolvedValue({ success: true }) };
+});
 jest.mock('../utils/schemaProbe', () => ({
   tableExists: jest.fn().mockResolvedValue(true),
   columnExists: jest.fn().mockResolvedValue(true),
@@ -46,6 +50,7 @@ jest.mock('../middleware/adminAuth', () => {
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { logAdminAction } = require('../services/auditService');
 const { revokeAllUserTokens } = require('../services/tokenRevocationService');
+const { sendAdminEmailChangedEmail } = require('../utils/email');
 const superCtrl = require('../controllers/superAdminController');
 
 const ADMIN_ID = '00000000-0000-4000-8000-000000000999';
@@ -159,18 +164,82 @@ describe('ADM-109: ban/reactivate revoke tokens', () => {
 describe('ADM-140: updateUserProfile normalizes email', () => {
   test('lowercases email and checks LOWER(email) for duplicates', async () => {
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ email: 'old@x.com', phone: null, bio: null, city: null, state: null, country: null, role: 'customer', preferred_language: 'en' }] }) // before (A9: role + language load first)
       .mockResolvedValueOnce({ rows: [] }) // no dup
-      .mockResolvedValueOnce({ rows: [{ email: 'old@x.com', phone: null, bio: null, city: null, state: null, country: null }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'u1' }] });
+      .mockResolvedValueOnce({ rows: [{ id: 'u1' }] }); // UPDATE RETURNING
     const res = mockRes();
     await superCtrl.updateUserProfile(
       adminReq({ params: { userId: 'u1' }, body: { email: '  FOO@X.COM ' } }),
       res
     );
-    const dupCall = mockQuery.mock.calls[0];
+    const dupCall = mockQuery.mock.calls[1];
     expect(dupCall[0]).toMatch(/LOWER\(email\)/);
     expect(dupCall[1][0]).toBe('foo@x.com');
     expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({ client: expect.any(Object), action: 'user_profile_updated' }));
+  });
+});
+
+describe('A9 (Dec 1 batch): updateUserProfile guards', () => {
+  const customerRow = {
+    email: 'old@x.com', phone: null, bio: null, city: null, state: null,
+    country: null, role: 'customer', preferred_language: 'en',
+  };
+
+  test('403 for admin targets, no update runs', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...customerRow, role: 'admin' }] });
+    const res = mockRes();
+    await superCtrl.updateUserProfile(
+      adminReq({ params: { userId: 'u1' }, body: { city: 'Paris' } }),
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'admin_profile_edit_forbidden' }));
+    expect(mockQuery).toHaveBeenCalledTimes(1); // only the before SELECT
+  });
+
+  test('400 for a malformed email, before any query', async () => {
+    const res = mockRes();
+    await superCtrl.updateUserProfile(
+      adminReq({ params: { userId: 'u1' }, body: { email: 'not-an-email' } }),
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('email change resets email_verified, revokes tokens, invalidates sessions, notifies the old address', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [customerRow] }) // before
+      .mockResolvedValueOnce({ rows: [] }) // no dup
+      .mockResolvedValueOnce({ rows: [{ id: 'u1' }] }); // UPDATE RETURNING
+    const res = mockRes();
+    await superCtrl.updateUserProfile(
+      adminReq({ params: { userId: 'u1' }, body: { email: 'new@x.com' } }),
+      res
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Profile updated successfully.' }));
+    expect(revokeAllUserTokens).toHaveBeenCalledWith('u1');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => /UPDATE users SET/.test(sql));
+    expect(updateCall[0]).toMatch(/email_verified = FALSE/);
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE sessions SET/.test(sql))).toBe(true);
+    expect(sendAdminEmailChangedEmail).toHaveBeenCalledWith(
+      'old@x.com',
+      expect.objectContaining({ newEmail: 'new@x.com' })
+    );
+  });
+
+  test('non-email edit does not revoke tokens or notify', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [customerRow] }) // before
+      .mockResolvedValueOnce({ rows: [{ id: 'u1' }] }); // UPDATE RETURNING
+    const res = mockRes();
+    await superCtrl.updateUserProfile(
+      adminReq({ params: { userId: 'u1' }, body: { city: 'Lyon' } }),
+      res
+    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Profile updated successfully.' }));
+    expect(revokeAllUserTokens).not.toHaveBeenCalled();
+    expect(sendAdminEmailChangedEmail).not.toHaveBeenCalled();
   });
 });
 

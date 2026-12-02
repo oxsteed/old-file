@@ -345,6 +345,51 @@ const EMAIL_COPY = {
       roleRepresentative: 'ผู้แทน',
     },
   },
+  // Dec 1 audit batch (A9): notice to the previous address when an admin
+  // changes the email on a user account. The new address gets no copy
+  // here; the admin action itself is the record for the account.
+  admin_email_changed: {
+    en: {
+      subject: 'Your OxSteed account email was changed',
+      eyebrow: 'ACCOUNT SECURITY',
+      intro: 'An administrator changed the email address on your OxSteed account to {{newEmail}}.',
+      body: 'If you did not expect this change, contact OxSteed support right away. This address will no longer receive account emails.',
+      cta: 'Open OxSteed',
+      footer: 'The OxSteed Team',
+    },
+    es: {
+      subject: 'Se cambió el correo de tu cuenta de OxSteed',
+      eyebrow: 'SEGURIDAD DE LA CUENTA',
+      intro: 'Un administrador cambió el correo de tu cuenta de OxSteed a {{newEmail}}.',
+      body: 'Si no esperabas este cambio, contacta al soporte de OxSteed de inmediato. Esta dirección ya no recibirá correos de la cuenta.',
+      cta: 'Abrir OxSteed',
+      footer: 'El equipo de OxSteed',
+    },
+    fr: {
+      subject: 'L’e-mail de votre compte OxSteed a été modifié',
+      eyebrow: 'SÉCURITÉ DU COMPTE',
+      intro: 'Un administrateur a modifié l’adresse e-mail de votre compte OxSteed : {{newEmail}}.',
+      body: 'Si vous n’attendiez pas ce changement, contactez l’assistance OxSteed immédiatement. Cette adresse ne recevra plus les e-mails du compte.',
+      cta: 'Ouvrir OxSteed',
+      footer: 'L’équipe OxSteed',
+    },
+    ht: {
+      subject: 'Imèl kont OxSteed ou a te chanje',
+      eyebrow: 'SEKIRITE KONT',
+      intro: 'Yon administratè chanje adrès imèl kont OxSteed ou a pou {{newEmail}}.',
+      body: 'Si ou pa t atann chanjman sa a, kontakte sipò OxSteed touswit. Adrès sa a p ap resevwa imèl kont yo ankò.',
+      cta: 'Louvri OxSteed',
+      footer: 'Ekip OxSteed',
+    },
+    ar: {
+      subject: 'تم تغيير البريد الإلكتروني لحسابك في OxSteed',
+      eyebrow: 'أمان الحساب',
+      intro: 'غيّر أحد المسؤولين عنوان البريد الإلكتروني لحسابك في OxSteed إلى {{newEmail}}.',
+      body: 'إذا لم تكن تتوقع هذا التغيير، فاتصل بدعم OxSteed فورًا. لن يتلقى هذا العنوان رسائل الحساب بعد الآن.',
+      cta: 'فتح OxSteed',
+      footer: 'فريق OxSteed',
+    },
+  },
   otp: {
     en: {
       subject: 'Your OxSteed verification code',
@@ -1184,6 +1229,35 @@ async function sendBusinessInviteEmail(email, options = {}) {
   });
 }
 
+// Dec 1 audit batch (A9): notice to the previous address when an admin
+// changes the email on a user account.
+async function sendAdminEmailChangedEmail(email, options = {}) {
+  const lang = normalizeEmailLanguage(options.language);
+  const copy = EMAIL_COPY.admin_email_changed[lang] || EMAIL_COPY.admin_email_changed[FALLBACK_LANGUAGE];
+  const safeEmail = textSafe(email).trim().toLowerCase();
+  if (!safeEmail) return { success: false, error: 'Email is required' };
+  const values = { newEmail: textSafe(options.newEmail) || '' };
+  const subject = templateText(copy.subject, values);
+  const rendered = renderOxSteedEmail({
+    language: lang,
+    preheader: templateText(copy.intro, values),
+    eyebrow: copy.eyebrow,
+    title: templateText(copy.intro, values),
+    intro: templateText(copy.intro, values),
+    bodyText: copy.body,
+    bodyHtml: `<p style="margin:0 0 16px;color:#334155;font-size:16px;line-height:1.65;">${escapeHtml(copy.body)}</p>`,
+    cta: { label: copy.cta, url: '/dashboard' },
+    footerText: copy.footer,
+  });
+  return sendEmail({
+    to: safeEmail,
+    subject,
+    text: rendered.text,
+    html: rendered.html,
+    idempotencyKey: `admin-email-changed:${safeEmail}:${textSafe(options.newEmail).trim().toLowerCase()}`,
+  });
+}
+
 async function sendOTPEmail(email, otp, language = FALLBACK_LANGUAGE, guestChatOptions = null) {
   const lang = normalizeEmailLanguage(language);
   const copy = EMAIL_COPY.otp[lang] || EMAIL_COPY.otp[FALLBACK_LANGUAGE];
@@ -1388,6 +1462,7 @@ module.exports = {
   EmailDeliveryError,
   sendWelcomeEmail,
   sendBusinessInviteEmail,
+  sendAdminEmailChangedEmail,
   sendOTPEmail,
   sendPasswordResetEmail,
   sendPrivacyRequestConfirmation,

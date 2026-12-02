@@ -5035,6 +5035,13 @@ exports.reactivateUser = async (req, res) => {
  * PUT /admin/users/:userId/profile
  * Body: { email, phone, bio, city, state, country }
  * Logs each changed field individually to admin_user_action_log.
+ *
+ * Dec 1 audit batch (A9, D-1124): admin/super-admin targets are refused
+ * outright (no profile-edit request type exists, so staff edits do not
+ * go through the two-person flow; this endpoint is for non-staff users
+ * only). An email change validates format, resets email_verified, revokes
+ * tokens before the write, invalidates sessions in the transaction, and
+ * notifies the old address by email after commit.
  */
 exports.updateUserProfile = async (req, res) => {
   try {
@@ -5051,10 +5058,33 @@ exports.updateUserProfile = async (req, res) => {
       return res.status(400).json({ error: 'No updatable fields provided.' });
     }
 
+    // Validate email format before normalizing (same shape as
+    // createUserFull/editUserFull).
+    if (updates.email !== undefined && updates.email !== null && String(updates.email).trim() !== '') {
+      if (typeof updates.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.email.trim())) {
+        return res.status(400).json({ error: 'Valid email is required.' });
+      }
+    }
+
+    const { rows: before } = await db.query(
+      `SELECT ${allowed.join(',')}, role, preferred_language FROM users WHERE id = $1`,
+      [userId]
+    );
+    if (!before.length) return res.status(404).json({ error: 'User not found.' });
+    if (['admin', 'super_admin'].includes(before[0].role)) {
+      return res.status(403).json({
+        error: 'Cannot edit the profile of an admin account from this endpoint.',
+        code: 'admin_profile_edit_forbidden',
+      });
+    }
+
     // Validate email uniqueness if changing.
     // ADM-140: normalize (trim + lowercase) and compare case-insensitively,
     // matching createUserFull/editUserFull, so case-variant duplicates
     // (Foo@x.com vs foo@x.com) cannot slip through.
+    const oldEmail = String(before[0].email || '').toLowerCase();
+    const emailChanged = Boolean(updates.email)
+      && String(updates.email).trim().toLowerCase() !== oldEmail;
     if (updates.email) {
       updates.email = String(updates.email).trim().toLowerCase();
       const { rows } = await db.query(
@@ -5064,10 +5094,27 @@ exports.updateUserProfile = async (req, res) => {
       if (rows.length) return res.status(409).json({ error: 'Email already in use by another account.' });
     }
 
-    const { rows: before } = await db.query(`SELECT ${allowed.join(',')} FROM users WHERE id = $1`, [userId]);
-    if (!before.length) return res.status(404).json({ error: 'User not found.' });
+    // An email change is credential-adjacent: the old sessions and tokens
+    // must not survive it. Revoke before the write; a revocation-store
+    // outage blocks the change rather than leaving the old session usable
+    // after the admin believes the identity rotated.
+    if (emailChanged) {
+      try {
+        await tokenRevocationService.revokeAllUserTokens(String(userId));
+      } catch (err) {
+        if (err?.code === 'token_revocation_unavailable') {
+          return res.status(503).json({
+            error: 'Profile change is temporarily unavailable. Please retry.',
+            code: 'token_revocation_unavailable',
+            retryable: true,
+          });
+        }
+        throw err;
+      }
+    }
 
     const setClauses = Object.keys(updates).map((k, i) => `${k} = $${i + 1}`);
+    if (emailChanged) setClauses.push('email_verified = FALSE');
     setClauses.push(`updated_at = NOW()`);
     const vals = [...Object.values(updates), userId];
 
@@ -5080,6 +5127,13 @@ exports.updateUserProfile = async (req, res) => {
         const err = new Error('User disappeared during profile update.');
         err.code = 'user_state_changed';
         throw err;
+      }
+
+      if (emailChanged) {
+        await client.query(
+          `UPDATE sessions SET is_valid = false, is_revoked = true WHERE ${userIdEq('user_id')}`,
+          [String(userId)],
+        );
       }
 
       // Log every changed field in the same transaction as the profile write.
@@ -5102,6 +5156,21 @@ exports.updateUserProfile = async (req, res) => {
       }
       await logAdminAction({ client, adminId, action: 'user_profile_updated', targetType: 'user', targetId: userId, req });
     }, 'admin_update_user_profile');
+
+    // Notify the old address after commit. Best-effort: a mail outage
+    // must not fail the profile update; the audit rows above are the
+    // record.
+    if (emailChanged && oldEmail) {
+      try {
+        const { sendAdminEmailChangedEmail } = require('../utils/email');
+        await sendAdminEmailChangedEmail(oldEmail, {
+          newEmail: updates.email,
+          language: before[0].preferred_language || 'en',
+        });
+      } catch (err) {
+        logger.warn('admin email-changed notice failed', { userId, error: err.message });
+      }
+    }
 
     res.json({ message: 'Profile updated successfully.', updated: Object.keys(updates) });
   } catch (err) {
