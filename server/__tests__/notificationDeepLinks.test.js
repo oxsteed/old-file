@@ -1,0 +1,120 @@
+'use strict';
+
+/**
+ * Dec 2 audit batch B1 (D-1106): notification / recommendation deep links
+ * must land on a tab the destination page actually reads. Twelve links
+ * (dead-links S1-S12) silently fell through to a default tab: the page
+ * either never read ?tab= (CalendarPage, CareersPage, MyCareerApplications
+ * tracker) or did not accept the value (merchant reports/training/tasks,
+ * portal kitchen, settings referrals, business-hub procurement, workspace
+ * properties, careers interviews). This test pins the fixed targets and
+ * fails if a dead ?tab= value re-appears in a notification link.
+ *
+ * S10/S11 (careers ?tab=agencies/?tab=talent) are NOT listed here: the
+ * Dec 1 batch (D-1122) already routes those through hiringWorkspaceUrl
+ * to /business/:id/workspace/hiring?hire_tab=, which HiringPipelineBoard
+ * reads. This test asserts that central helper is still the only form.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const SERVER_DIR = path.join(REPO_ROOT, 'server');
+const CLIENT_DIR = path.join(REPO_ROOT, 'client', 'src');
+
+function read(rel) {
+  return fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+}
+
+// Code without // line comments: the fix comments name the old dead URL
+// they replaced, so a naive scan would flag its own documentation.
+function codeOnly(src) {
+  return src.replace(/\/\/.*$/gm, '');
+}
+
+function serverSources() {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name === '__tests__') continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.js')) out.push(p);
+    }
+  };
+  walk(SERVER_DIR);
+  return out;
+}
+
+describe('notification deep links land on a tab the page reads (Dec 2 B1)', () => {
+  test('no dead ?tab= value survives in a server notification link', () => {
+    const dead = [
+      '/calendar?tab=recurring', // S2: no recurring view exists
+      '/restaurants/merchant?tab=reports', // S3: merchant accepts operations only
+      '/restaurants/merchant?tab=training', // S4: training is an ops module
+      '/restaurants/merchant?tab=tasks', // S5: tasks live in myshift
+      '/portal?tab=kitchen', // S6: the employee portal has no kitchen tab
+      '/settings?tab=referrals', // S7: the tab key is 'referral' (singular)
+      '/business-hub?tab=procurement', // S8: no procurement tab in Business Hub
+      'workspace?tab=properties', // S9: the tab is 'maintenance'
+      '/careers?tab=agencies', // S10: superseded by hiringWorkspaceUrl (D-1122)
+      '/careers?tab=talent', // S11: superseded by hiringWorkspaceUrl (D-1122)
+      '/careers/me?tab=interviews', // S12: interviews live in the tracker tab
+    ];
+    const hits = [];
+    for (const file of serverSources()) {
+      const src = codeOnly(fs.readFileSync(file, 'utf8'));
+      for (const needle of dead) {
+        if (src.includes(needle)) hits.push(`${path.relative(REPO_ROOT, file)}: ${needle}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  test('the fixed targets are the ones actually emitted', () => {
+    const src = {
+      booking: codeOnly(read('server/controllers/bookingController.js')),
+      reports: codeOnly(read('server/services/restaurantScheduledReports.js')),
+      training: codeOnly(read('server/controllers/restaurantTrainingController.js')),
+      appFlow: codeOnly(read('server/controllers/restaurantAppFlowController.js')),
+      team: codeOnly(read('server/services/restaurantPersona/teamService.js')),
+      recs: codeOnly(read('server/controllers/recommendationController.js')),
+      upkeep: codeOnly(read('server/services/propertyManager/upkeepService.js')),
+      work: codeOnly(read('server/services/propertyManager/workService.js')),
+      scheduling: codeOnly(read('server/services/careers/marketplace/scheduling.js')),
+    };
+    // S2: recurring bookings notify to the calendar itself (no view to land on).
+    expect(src.booking).toContain("action_url: '/calendar'");
+    expect(src.booking).not.toContain('?tab=recurring');
+    // S3/S4: reports and training are modules inside the operations desk.
+    expect(src.reports).toContain('/restaurants/merchant?tab=operations&ops=reports');
+    expect(src.training).toContain('/restaurants/merchant?tab=operations&ops=training');
+    // S5: crew tasks are listed in the My shift panel.
+    expect(src.appFlow).toContain("action_url: '/restaurants/merchant?tab=myshift'");
+    // S6: released kitchen tickets are visible on the kitchen display.
+    expect(src.team).toContain('/restaurants/kitchen/${k.restaurant_id}');
+    // S7/S8: singular referral tab; procurement lives under logistics.
+    expect(src.recs).toContain("'/settings?tab=referral'");
+    expect(src.recs).toContain("'/logistics/business-procurement'");
+    // S9: property notifications land on the maintenance tab.
+    expect(src.upkeep).toContain('/workspace/maintenance');
+    expect(src.work).toContain('/workspace/maintenance');
+    // S12: interview reminders land on the tracker tab with the application.
+    expect(src.scheduling).toContain('/careers/me?tab=tracker&application=${app.id}');
+  });
+
+  test('the destination pages read the params the links send', () => {
+    const calendar = read('client/src/pages/CalendarPage.jsx');
+    expect(calendar).toContain("tab === 'bookingRequests'");
+    expect(calendar).toContain("'booking-requests'");
+    const merchant = read('client/src/pages/food/FoodMerchantPage.jsx');
+    expect(merchant).toContain("'operations'");
+    const tracker = read('client/src/components/careers/marketplace/TrackerTab.jsx');
+    expect(tracker).toContain("searchParams.get('application')");
+    expect(tracker).toContain(':interviews');
+    const hub = read('client/src/pages/BusinessHubPage.jsx');
+    expect(hub).toContain("properties: 'maintenance'");
+    const scope = read('client/src/utils/launchScope.js');
+    expect(scope).toContain("'referral'");
+  });
+});

@@ -496,7 +496,7 @@ async function recoverAccess(userId) {
     });
     if (!managers) continue;
     const notified = managers.filter(x => String(x) !== String(userId));
-    for (const m of notified) await notify(m, 'restaurant_access_change_handoff', { location: k.location_name }, `restaurant_access_change_handoff:${k.checkin_id}:${m}`, `/restaurants/${k.restaurant_id}/portal?tab=kitchen`);
+    for (const m of notified) await notify(m, 'restaurant_access_change_handoff', { location: k.location_name }, `restaurant_access_change_handoff:${k.checkin_id}:${m}`, `/restaurants/kitchen/${k.restaurant_id}`); // Dec 2 B1 (S6): was /portal?tab=kitchen, but the employee portal has no kitchen tab; the kitchen display is where released tickets are visible
     const notifiedAt = new Date().toISOString();
     await pool.query(`UPDATE restaurant_shift_checkins SET end_summary = end_summary || jsonb_build_object('managers_notified', $2::jsonb, 'notified_at', $3::text) WHERE id=$1`,
       [k.checkin_id, JSON.stringify(notified), notifiedAt]);

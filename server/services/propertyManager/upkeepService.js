@@ -129,7 +129,7 @@ async function alerts(businessId, user, role, { notifyNow = false } = {}) {
     const owner = (await ownerOf(pool, businessId)).user_id;
     for (const s of rows) {
       const people = await propertyPeople(pool, s.property_id, ['manager', 'coverage']);
-      for (const t of people.length ? people : [owner]) { await notify(t, 'property_maintenance_due', { title: s.title }, `property_maintenance_due:${s.id}:${String(s.next_due_on)}`, `/business/${businessId}/workspace?tab=properties&property=${s.property_id}`); notified++; }
+      for (const t of people.length ? people : [owner]) { await notify(t, 'property_maintenance_due', { title: s.title }, `property_maintenance_due:${s.id}:${String(s.next_due_on)}`, `/business/${businessId}/workspace/maintenance`); notified++; }
     }
     notified += (await sendSlaBreachAlerts(businessId)).notified;
   }
@@ -170,7 +170,7 @@ async function sendSlaBreachAlerts(businessId) {
   for (const b of breaches) {
     const people = b.property_id ? await propertyPeople(pool, b.property_id, ['manager', 'coverage']) : [];
     for (const t of people.length ? people : [owner]) {
-      await notify(t, 'property_sla_breach', { title: b.title }, `property_sla_breach:${b.id}:${new Date(b.sla_target_at).getTime()}`, `/business/${businessId}/workspace?tab=properties&request=${b.id}`);
+      await notify(t, 'property_sla_breach', { title: b.title }, `property_sla_breach:${b.id}:${new Date(b.sla_target_at).getTime()}`, `/business/${businessId}/workspace/maintenance`);
       notified++;
     }
     await pool.query('UPDATE property_maintenance_requests SET sla_alerted_at=NOW() WHERE id=$1', [b.id]);
@@ -193,7 +193,7 @@ async function realertSlaBreach(businessId, requestId, user, role) {
   const count = (req.sla_realert_count || 0) + 1;
   let notified = 0;
   for (const t of people.length ? people : [owner]) {
-    await notify(t, 'property_sla_breach_realert', { title: req.title }, `property_sla_breach_realert:${req.id}:${count}`, `/business/${businessId}/workspace?tab=properties&request=${req.id}`);
+    await notify(t, 'property_sla_breach_realert', { title: req.title }, `property_sla_breach_realert:${req.id}:${count}`, `/business/${businessId}/workspace/maintenance`);
     notified++;
   }
   await pool.query('UPDATE property_maintenance_requests SET sla_realerted_at=NOW(), sla_realert_count=$2 WHERE id=$1', [req.id, count]);
@@ -320,7 +320,7 @@ async function budgetAlerts(businessId, { month } = {}) {
   let notified = 0;
   for (const p of c.properties.filter(x => x.over_budget)) {
     const people = await propertyPeople(pool, p.id, ['manager']);
-    for (const t of [...new Set([...people, owner].map(String))]) { await notify(t, 'property_budget_over', { property: p.label }, `property_budget_over:${p.id}:${c.month}:${t}`, `/business/${businessId}/workspace?tab=properties`); notified++; }
+    for (const t of [...new Set([...people, owner].map(String))]) { await notify(t, 'property_budget_over', { property: p.label }, `property_budget_over:${p.id}:${c.month}:${t}`, `/business/${businessId}/workspace/maintenance`); notified++; }
   }
   return { over_budget: c.over_budget, notified };
 }

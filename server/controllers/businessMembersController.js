@@ -870,7 +870,7 @@ async function acceptInvitation(req, res) {
     for (const a of (record.activatedAssignments || [])) {
       try {
         const { notify } = require('../services/businessOwner/common');
-        await notify(req.user.id, 'property_assigned', { property: a.label }, `property_assigned:${a.id}`, `/business/${record.business_id}/workspace?tab=properties&property=${a.property_id || ''}`);
+        await notify(req.user.id, 'property_assigned', { property: a.label }, `property_assigned:${a.id}`, `/business/${record.business_id}/workspace/maintenance`);
       } catch (_notifyErr) { /* activation already committed; never fail the accept */ }
     }
     // F-12: join the new member's live sockets to the rooms their role allows.

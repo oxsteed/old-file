@@ -10,7 +10,7 @@ const TYPES = ['single_family', 'multi_family', 'condo', 'commercial', 'mixed_us
 const AREA_KINDS = ['lobby', 'laundry', 'parking', 'grounds', 'roof', 'mechanical', 'amenity', 'other'];
 const ROLES = ['manager', 'building_staff', 'coverage', 'unit_contact'];
 const OPEN_REQ = `status NOT IN ('completed','cancelled','rejected')`;
-const url = (b, p) => `/business/${b}/workspace?tab=properties${p ? `&property=${p}` : ''}`;
+const url = (b) => `/business/${b}/workspace/maintenance`; // Dec 2 B1 (S9): was /workspace?tab=properties; the tab is 'maintenance' and it reads no property param
 
 // 301 portfolio dashboard (admins see all; assigned staff see their properties)
 async function portfolio(businessId, user, role, { archived = false } = {}) {
@@ -185,7 +185,7 @@ async function assign(businessId, propertyId, actor, body) {
   }
   const { rows: [a] } = await pool.query(`INSERT INTO property_staff_assignments(business_id, property_id, unit_id, user_id, contact_name, contact_email, contact_phone, role, starts_at, ends_at, assigned_by)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`, [businessId, p.id, unitId, userId, contactName, contactEmail, contactPhone, role, startsAt, endsAt, actor]);
-  if (userId) await notify(userId, 'property_assigned', { property: p.label }, `property_assigned:${a.id}`, url(businessId, p.id));
+  if (userId) await notify(userId, 'property_assigned', { property: p.label }, `property_assigned:${a.id}`, url(businessId));
   return a;
 }
 
@@ -248,7 +248,7 @@ async function inviteAssignment(businessId, p, actor, { role, unitId, inviteEmai
     await notify(inviteeId, 'member_invite', {
       invite_id: memberInvite.id, business_id: businessId, business_name: businessName, role: 'employee',
       params: { businessName: businessName, role: 'employee' },
-    }, `member-invite:${memberInvite.id}`, url(businessId, p.id));
+    }, `member-invite:${memberInvite.id}`, url(businessId));
   } else if (memberInvite) {
     // No account yet: email the invitation (fire-and-forget, like inviteMember).
     const emailUtils = require('../../utils/email');
@@ -257,7 +257,7 @@ async function inviteAssignment(businessId, p, actor, { role, unitId, inviteEmai
       inviteId: memberInvite.id, jobRole: null,
     }).catch((err) => logger.warn('property invite email failed', { err: err?.message, inviteId: memberInvite.id, email: inviteEmail }));
   } else if (inviteeId) {
-    await notify(inviteeId, 'property_assigned', { property: p.label }, `property_assigned:${row.id}`, url(businessId, p.id));
+    await notify(inviteeId, 'property_assigned', { property: p.label }, `property_assigned:${row.id}`, url(businessId));
   }
   return row;
 }

@@ -412,7 +412,7 @@ async function deliverScheduledReport(db, { schedule, payload, deliveryId = null
         snapshot: true,
         locked_close: false,
       },
-      action_url: '/restaurants/merchant?tab=reports',
+      action_url: '/restaurants/merchant?tab=operations&ops=reports', // Dec 2 B1 (S3): was ?tab=reports, which the merchant page does not accept; reports is a module inside the operations desk (?ops=)
       idempotencyKey: `scheduled-report:${schedule.id}:${payload.business_date}:${userId}`,
     }));
     results.forEach((result, index) => countResult(pendingUsers[index], 'user', 'in_app', result));

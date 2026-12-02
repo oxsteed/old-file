@@ -57,6 +57,11 @@ export const LAUNCH_SETTINGS_TABS = new Set([
   // filters it by role). The requireTaxIdentity payout gate is otherwise
   // unsatisfiable in-app.
   'tax',
+  // Dec 2 audit batch (B1, S7): the referral tab is fully built
+  // (ReferralPanel in SettingsPage) but was filtered out of the tab list
+  // because this set did not list it, so /settings?tab=referral fell
+  // back to profile.
+  'referral',
 ]);
 
 export const LAUNCH_BUSINESS_HUB_TABS = new Set([
