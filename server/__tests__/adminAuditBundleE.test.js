@@ -265,6 +265,8 @@ describe('ADM-124 break-glass conversation access', () => {
       if (q.includes('FROM conversations c')) {
         return { rows: [{ id: 'conv-1', status: 'active', customer_id: 'c1', helper_id: 'h1' }] };
       }
+      // Dec 1 audit batch (B11): getThread counts the history first.
+      if (q.includes('COUNT(*)') && q.includes('FROM messages')) return { rows: [{ count: '0' }] };
       if (q.includes('FROM messages m')) return { rows: [] };
       if (q.includes('INSERT INTO')) return { rows: [{ id: 'log-1' }] };
       return { rows: [], rowCount: 0 };
@@ -286,6 +288,128 @@ describe('ADM-124 break-glass conversation access', () => {
       l.includes("get('/super/conversations/:id'") && l.includes('getThread'));
     expect(line).toBeDefined();
     expect(line).toContain("requirePermission('investigate_conversations')");
+  });
+});
+
+// ─── Dec 1 batch B11: thread history pagination ─────────────────────────
+describe('B11 thread history pagination (Dec 1 batch)', () => {
+  const superReq = (overrides = {}) => ({
+    user: { id: 'super-1', role: 'super_admin' },
+    isSuper: true,
+    params: { id: 'conv-1' },
+    query: {},
+    body: { reason: 'investigating a reported fraud case' },
+    headers: {},
+    ...overrides,
+  });
+
+  // 120-message thread; the page query returns the slice its LIMIT/OFFSET asks for.
+  function mockThreadQueries({ total = 120 } = {}) {
+    const all = Array.from({ length: total }, (_, i) => ({ id: `m${i + 1}`, content: `msg ${i + 1}` }));
+    mockQuery.mockImplementation(async (sql, params) => {
+      const q = String(sql);
+      if (q.includes('FROM conversations c')) {
+        return { rows: [{ id: 'conv-1', status: 'active', customer_id: 'c1', helper_id: 'h1' }] };
+      }
+      if (q.includes('COUNT(*)') && q.includes('FROM messages')) return { rows: [{ count: String(total) }] };
+      if (q.includes('FROM messages m')) {
+        const [, limit, offset] = params;
+        return { rows: all.slice(offset, offset + limit) };
+      }
+      if (q.includes('FROM chat_agreements')) {
+        return { rows: [{ id: 'ag-1', title: 'Terms', body_text: 'FULL AGREEMENT BODY', version: 1, status: 'shared', token: 'tok', conversation_id: 'conv-1' }] };
+      }
+      if (q.includes('INSERT INTO')) return { rows: [{ id: 'log-1' }] };
+      return { rows: [], rowCount: 0 };
+    });
+    return all;
+  }
+
+  test('no page requested serves the last page (most recent messages)', async () => {
+    mockThreadQueries();
+    const res = mockRes();
+    await conversationsAdminController.getThread(superReq(), res);
+
+    const body = res.json.mock.calls[0][0];
+    expect(body.messages_total).toBe(120);
+    expect(body.messages_page).toBe(3);
+    expect(body.messages_limit).toBe(50);
+    expect(body.messages).toHaveLength(20);
+    expect(body.messages[0].id).toBe('m101');
+    expect(body.messages[19].id).toBe('m120');
+    const pageCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM messages m'));
+    expect(pageCall[1]).toEqual(['conv-1', 50, 100]);
+  });
+
+  test('an explicit page is honored', async () => {
+    mockThreadQueries();
+    const res = mockRes();
+    await conversationsAdminController.getThread(superReq({ query: { page: '1', limit: '10' } }), res);
+
+    const body = res.json.mock.calls[0][0];
+    expect(body.messages_total).toBe(120);
+    expect(body.messages_page).toBe(1);
+    expect(body.messages_limit).toBe(10);
+    expect(body.messages).toHaveLength(10);
+    expect(body.messages[0].id).toBe('m1');
+  });
+
+  test('limit caps at 100', async () => {
+    mockThreadQueries({ total: 0 });
+    const res = mockRes();
+    await conversationsAdminController.getThread(superReq({ query: { limit: '500' } }), res);
+
+    const body = res.json.mock.calls[0][0];
+    expect(body.messages_limit).toBe(100);
+    const pageCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM messages m'));
+    expect(pageCall[1]).toEqual(['conv-1', 100, 0]);
+  });
+
+  test('linked agreement cards carry no body text', async () => {
+    mockThreadQueries({ total: 0 });
+    const res = mockRes();
+    await conversationsAdminController.getThread(superReq(), res);
+
+    const body = res.json.mock.calls[0][0];
+    expect(body.agreements).toHaveLength(1);
+    expect(body.agreements[0].title).toBe('Terms');
+    expect(body.agreements[0].body_text).toBeUndefined();
+  });
+
+  test('guest inquiry history paginates and its agreement cards carry no body', async () => {
+    const guestRows = Array.from({ length: 65 }, (_, i) => ({ id: `g${i + 1}`, content: `guest ${i + 1}` }));
+    mockQuery.mockImplementation(async (sql, params) => {
+      const q = String(sql);
+      if (q.includes('FROM guest_profile_chat_inbound')) {
+        return { rows: [{ id: 'gs-1', guest_name: 'Guest' }] };
+      }
+      if (q.includes('COUNT(*)') && q.includes('guest_profile_chat_messages')) {
+        return { rows: [{ count: '65' }] };
+      }
+      if (q.includes('FROM guest_profile_chat_messages')) {
+        const [, limit, offset] = params;
+        return { rows: guestRows.slice(offset, offset + limit) };
+      }
+      if (q.includes('FROM chat_agreements')) {
+        return { rows: [{ id: 'ag-1', title: 'Terms', body_text: 'FULL AGREEMENT BODY', version: 1, status: 'shared', token: 'tok', guest_session_id: 'gs-1' }] };
+      }
+      if (q.includes('INSERT INTO')) return { rows: [{ id: 'log-1' }] };
+      return { rows: [], rowCount: 0 };
+    });
+    const res = mockRes();
+    await conversationsAdminController.getGuestInquiry(
+      { user: { id: 'super-1' }, params: { id: 'gs-1' }, query: {}, body: { reason: 'reviewing a guest inquiry' }, headers: {} },
+      res,
+    );
+
+    const body = res.json.mock.calls[0][0];
+    expect(body.messages_total).toBe(65);
+    expect(body.messages_page).toBe(2);
+    expect(body.messages_limit).toBe(50);
+    expect(body.messages).toHaveLength(15);
+    expect(body.messages[0].id).toBe('g51');
+    expect(body.agreements).toHaveLength(1);
+    expect(body.agreements[0].body_text).toBeUndefined();
   });
 });
 

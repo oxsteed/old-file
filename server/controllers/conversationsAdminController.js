@@ -15,6 +15,33 @@ const { maskEmail } = require('../utils/directQuote');
 // escaper (was a local copy in A15).
 const { escapeLikePattern } = require('../utils/likeEscape');
 
+// Dec 1 audit batch (B11, D-1141): thread / guest-inquiry message history
+// paginates. Limit defaults to 50 and caps at 100 (the A15 list cap); a
+// missing page serves the LAST page, so the admin client — which renders
+// the returned array and scrolls to the end — keeps showing the most
+// recent messages with no client change.
+const THREAD_MESSAGE_LIMIT_DEFAULT = 50;
+const THREAD_MESSAGE_LIMIT_MAX = 100;
+
+function parseMessagePage(req) {
+  const limit = Math.min(
+    Math.max(parseInt(req.query?.limit, 10) || THREAD_MESSAGE_LIMIT_DEFAULT, 1),
+    THREAD_MESSAGE_LIMIT_MAX,
+  );
+  const requestedPage = parseInt(req.query?.page, 10);
+  return { limit, requestedPage: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 0 };
+}
+
+async function pagedMessages({ countSql, pageSql, params, limit, requestedPage }) {
+  const { rows: countRows } = await db.query(countSql, params);
+  const total = parseInt(countRows[0]?.count, 10) || 0;
+  const lastPage = Math.max(1, Math.ceil(total / limit));
+  const page = requestedPage ? Math.min(requestedPage, lastPage) : lastPage;
+  const offset = (page - 1) * limit;
+  const { rows } = await db.query(pageSql, [...params, limit, offset]);
+  return { messages: rows, total, page, limit };
+}
+
 // Dec 1 audit batch (A15, D-1131): explicit guest-inquiry column list.
 // The two token hashes are deliberately excluded — a break-glass read
 // must never return credential material.
@@ -112,7 +139,11 @@ async function loadLinkedArtifacts(conversationId) {
       ...quotesHelper.rows.map((r) => toPublicQuoteCard('helper', r)),
     ].filter(Boolean),
     proof_of_payments: pops.rows.map((r) => toPublicPopCard(r)),
-    agreements: agreements.rows.map((r) => toPublicAgreementCard(r, { includeBody: true })),
+    // Dec 1 audit batch (B11, D-1141): linked agreement cards in the
+    // admin thread view carry no body text. The chat surfaces keep the
+    // default (includeBody true) because the customer/helper reads the
+    // agreement text there; the admin view links to the agreement itself.
+    agreements: agreements.rows.map((r) => toPublicAgreementCard(r, { includeBody: false })),
     payment_requests: paymentRequests.rows.map((r) => toPublicPaymentRequestCard(r)),
     bookings: bookings.rows,
   };
@@ -239,8 +270,10 @@ exports.getThread = async (req, res) => {
       req,
     });
 
-    const { rows: messages } = await db.query(
-      `
+    const { limit, requestedPage } = parseMessagePage(req);
+    const { messages, total, page } = await pagedMessages({
+      countSql: 'SELECT COUNT(*) AS count FROM messages WHERE conversation_id = $1',
+      pageSql: `
       SELECT m.id, m.content, m.message_type, m.is_read, m.created_at, m.attachments,
              u.id AS sender_id,
              u.first_name || ' ' || u.last_name AS sender_name,
@@ -249,15 +282,21 @@ exports.getThread = async (req, res) => {
         JOIN users u ON m.sender_id = u.id
        WHERE m.conversation_id = $1
        ORDER BY m.created_at ASC
+       LIMIT $2 OFFSET $3
     `,
-      [id],
-    );
+      params: [id],
+      limit,
+      requestedPage,
+    });
 
     const linked = await loadLinkedArtifacts(id);
 
     res.json({
       conversation: convRows[0],
       messages,
+      messages_total: total,
+      messages_page: page,
+      messages_limit: limit,
       ...linked,
       break_glass: {
         reason: normalized.reason,
@@ -367,15 +406,25 @@ exports.getGuestInquiry = async (req, res) => {
       req,
     });
 
-    const { rows: messages } = await db
-      .query(
-        `SELECT id, sender_type, sender_name, message AS content, created_at
+    const { limit, requestedPage } = parseMessagePage(req);
+    // The guest message table may not exist on older schemas; an empty
+    // history is returned instead of failing the inquiry read.
+    let paged = { messages: [], total: 0, page: 1 };
+    try {
+      paged = await pagedMessages({
+        countSql: 'SELECT COUNT(*) AS count FROM guest_profile_chat_messages WHERE session_id = $1',
+        pageSql: `
+        SELECT id, sender_type, sender_name, message AS content, created_at
            FROM guest_profile_chat_messages
           WHERE session_id = $1
-          ORDER BY created_at ASC`,
-        [id],
-      )
-      .catch(() => ({ rows: [] }));
+          ORDER BY created_at ASC
+          LIMIT $2 OFFSET $3`,
+        params: [id],
+        limit,
+        requestedPage,
+      });
+    } catch { /* missing table: empty history */ }
+    const { messages, total, page } = paged;
 
     const [pops, agreements, quotesH, quotesB, paymentRequests] = await Promise.all([
       db
@@ -400,8 +449,13 @@ exports.getGuestInquiry = async (req, res) => {
     res.json({
       guest_inquiry: rows[0],
       messages,
+      messages_total: total,
+      messages_page: page,
+      messages_limit: limit,
       proof_of_payments: pops.rows.map((r) => toPublicPopCard(r)),
-      agreements: agreements.rows.map((r) => toPublicAgreementCard(r)),
+      // Dec 1 audit batch (B11, D-1141): no body text on linked agreement
+      // cards in the admin view (see loadLinkedArtifacts).
+      agreements: agreements.rows.map((r) => toPublicAgreementCard(r, { includeBody: false })),
       payment_requests: paymentRequests.rows.map((r) => toPublicPaymentRequestCard(r)),
       quotes: [
         ...quotesB.rows.map((r) => toPublicQuoteCard('business', r)),
