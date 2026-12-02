@@ -7056,6 +7056,58 @@
         "historyRows": "{{count}} antre nan istwa",
         "files": "{{count}} fichye · {{kb}} KB"
       },
+      "grantChanges": {
+        "title": "Revize chanjman yo",
+        "subtitle": "Aksè ki sispann, k ap ekspire epi ki ekspire, swivi retablisman yo, ak dènye chanjman otorizasyon yo.",
+        "kind": "Montre",
+        "kinds": {
+          "suspended": "Sispann",
+          "expiring": "K ap ekspire",
+          "expired": "Ekspire",
+          "followups": "Swivi",
+          "recent": "Dènye chanjman yo"
+        },
+        "empty": "Pa gen anyen isit la.",
+        "select": "Chwazi yon otorizasyon pou wè istwa chanjman li.",
+        "changed": "Otorizasyon an mete ajou.",
+        "expires": "Li ekspire {{date}}",
+        "historyTitle": "Istwa chanjman yo",
+        "historyEmpty": "Pa gen chanjman ki anrejistre pou otorizasyon sa a.",
+        "followup": {
+          "pending": "Swivi an atant",
+          "done": "Swivi fini"
+        },
+        "followupTitle": "Swivi retablisman",
+        "followupHint": "Retablisman an pa retabli tout bagay: anons zouti yo rete pa pibliye jiskaske pwopriyetè a repibliye yo. Konfime detantè a ap travay ankò, epi fèmen swivi sa a ak yon nòt.",
+        "followupNotePlaceholder": "Kisa ou konfime?",
+        "followupComplete": "Fèmen swivi a",
+        "followupDone": "Swivi a fèmen.",
+        "relatedTitle": "Lòt aksè detantè sa a",
+        "relatedSummary": "{{total}} lòt otorizasyon: {{sameSubject}} sou menm sijè a, {{sameFamily}} nan menm fanmi an, {{unrelated}} san rapò.",
+        "sameSubject": "Menm sijè",
+        "sameFamily": "Menm fanmi",
+        "unrelated": "San rapò",
+        "previewTitle": "Apèsi revokasyon an",
+        "previewLoad": "Wè sa revokasyon an ta manyen",
+        "previewListings": "{{count}} anons zouti ta sispann pibliye",
+        "previewAudience": "Odyans envestisè a ta retire ({{datasets}}, {{count}} antite)",
+        "previewOtherGrants": "{{count}} lòt otorizasyon detantè sa a",
+        "previewSourceRequest": "Yo te bay li nan demann {{id}} ({{status}})",
+        "actionsTitle": "Chanje otorizasyon sa a",
+        "reasonLabel": "Rezon",
+        "actions": {
+          "suspend": "Sispann",
+          "revoke": "Revoke",
+          "reinstate": "Retabli",
+          "expire": "Make ekspire"
+        },
+        "status": {
+          "active": "Aktif",
+          "suspended": "Sispann",
+          "revoked": "Revoke",
+          "expired": "Ekspire"
+        }
+      },
       "duplicates": {
         "title": "Aplikasyon doub",
         "empty": "Pa gen aplikasyon doub.",

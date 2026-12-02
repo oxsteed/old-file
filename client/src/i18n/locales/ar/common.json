@@ -7056,6 +7056,58 @@
         "historyRows": "{{count}} من إدخالات السجل",
         "files": "{{count}} ملفات · {{kb}} كيلوبايت"
       },
+      "grantChanges": {
+        "title": "مراجعة التغييرات",
+        "subtitle": "الوصول الموقوف وقارب الانتهاء والمنتهي، ومتابعات إعادة التفعيل، وآخر تغييرات الأذونات.",
+        "kind": "عرض",
+        "kinds": {
+          "suspended": "الموقوف",
+          "expiring": "قارب الانتهاء",
+          "expired": "المنتهي",
+          "followups": "المتابعات",
+          "recent": "التغييرات الأخيرة"
+        },
+        "empty": "لا شيء هنا.",
+        "select": "اختر إذنًا لمراجعة سجل تغييراته.",
+        "changed": "تم تحديث الإذن.",
+        "expires": "ينتهي في {{date}}",
+        "historyTitle": "سجل التغييرات",
+        "historyEmpty": "لا توجد تغييرات مسجلة لهذا الإذن بعد.",
+        "followup": {
+          "pending": "متابعة معلقة",
+          "done": "اكتملت المتابعة"
+        },
+        "followupTitle": "متابعة إعادة التفعيل",
+        "followupHint": "إعادة التفعيل لا تستعيد كل شيء: تبقى إعلانات الأدوات غير منشورة حتى يعيد المالك نشرها. أكّد أن صاحب الإذن يعمل مجددًا، ثم أغلق هذه المتابعة بملاحظة.",
+        "followupNotePlaceholder": "ما الذي أكدته؟",
+        "followupComplete": "إغلاق المتابعة",
+        "followupDone": "أُغلقت المتابعة.",
+        "relatedTitle": "وصول آخر لهذا الحامل",
+        "relatedSummary": "{{total}} أذونات أخرى: {{sameSubject}} على الموضوع نفسه، و{{sameFamily}} من العائلة نفسها، و{{unrelated}} غير مرتبطة.",
+        "sameSubject": "الموضوع نفسه",
+        "sameFamily": "العائلة نفسها",
+        "unrelated": "غير مرتبطة",
+        "previewTitle": "معاينة الإلغاء",
+        "previewLoad": "عرض ما سيمسّه الإلغاء",
+        "previewListings": "سيُلغى نشر {{count}} من إعلانات الأدوات",
+        "previewAudience": "ستُزال قائمة المستثمرين ({{datasets}}، {{count}} كيانات)",
+        "previewOtherGrants": "{{count}} أذونات أخرى لهذا الحامل",
+        "previewSourceRequest": "مُنح بموجب الطلب {{id}} ({{status}})",
+        "actionsTitle": "تغيير هذا الإذن",
+        "reasonLabel": "السبب",
+        "actions": {
+          "suspend": "إيقاف",
+          "revoke": "إلغاء",
+          "reinstate": "إعادة تفعيل",
+          "expire": "تعليم كمنتهٍ"
+        },
+        "status": {
+          "active": "نشط",
+          "suspended": "موقوف",
+          "revoked": "ملغى",
+          "expired": "منتهٍ"
+        }
+      },
       "duplicates": {
         "title": "الطلبات المكررة",
         "empty": "لا توجد طلبات مكررة.",

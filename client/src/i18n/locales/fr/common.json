@@ -7056,6 +7056,58 @@
         "historyRows": "{{count}} entrées d'historique",
         "files": "{{count}} fichiers · {{kb}} Ko"
       },
+      "grantChanges": {
+        "title": "Examiner les modifications",
+        "subtitle": "Accès suspendus, expirant bientôt et expirés, suivis de rétablissement et modifications récentes des autorisations.",
+        "kind": "Afficher",
+        "kinds": {
+          "suspended": "Suspendus",
+          "expiring": "Expirant bientôt",
+          "expired": "Expirés",
+          "followups": "Suivis",
+          "recent": "Modifications récentes"
+        },
+        "empty": "Rien ici.",
+        "select": "Sélectionnez une autorisation pour examiner son historique.",
+        "changed": "Autorisation mise à jour.",
+        "expires": "Expire le {{date}}",
+        "historyTitle": "Historique des modifications",
+        "historyEmpty": "Aucune modification enregistrée pour cette autorisation.",
+        "followup": {
+          "pending": "Suivi en attente",
+          "done": "Suivi terminé"
+        },
+        "followupTitle": "Suivi de rétablissement",
+        "followupHint": "Le rétablissement ne restaure pas tout : les annonces d'outils restent non publiées jusqu'à ce que le propriétaire les republie. Confirmez que le titulaire travaille de nouveau, puis clôturez ce suivi avec une note.",
+        "followupNotePlaceholder": "Qu'avez-vous confirmé ?",
+        "followupComplete": "Clôturer le suivi",
+        "followupDone": "Suivi clôturé.",
+        "relatedTitle": "Autres accès de ce titulaire",
+        "relatedSummary": "{{total}} autres autorisations : {{sameSubject}} sur le même sujet, {{sameFamily}} de la même famille, {{unrelated}} sans rapport.",
+        "sameSubject": "Même sujet",
+        "sameFamily": "Même famille",
+        "unrelated": "Sans rapport",
+        "previewTitle": "Aperçu de la révocation",
+        "previewLoad": "Voir ce que la révocation toucherait",
+        "previewListings": "{{count}} annonces d'outils seraient retirées",
+        "previewAudience": "L'audience investisseurs serait supprimée ({{datasets}}, {{count}} entités)",
+        "previewOtherGrants": "{{count}} autres autorisations de ce titulaire",
+        "previewSourceRequest": "Accordée par la demande {{id}} ({{status}})",
+        "actionsTitle": "Modifier cette autorisation",
+        "reasonLabel": "Motif",
+        "actions": {
+          "suspend": "Suspendre",
+          "revoke": "Révoquer",
+          "reinstate": "Rétablir",
+          "expire": "Marquer comme expirée"
+        },
+        "status": {
+          "active": "Active",
+          "suspended": "Suspendue",
+          "revoked": "Révoquée",
+          "expired": "Expirée"
+        }
+      },
       "duplicates": {
         "title": "Demandes en double",
         "empty": "Aucune demande en double.",
