@@ -28,6 +28,17 @@ function employerName(opening) {
   return opening.employer_type === 'platform' ? 'OxSteed' : (opening.employer_name || opening.business_name || '');
 }
 
+// Dec 1 audit batch (B15, D-1145): the stored work-authorization status is
+// derived honestly from the two booleans. The old inference labelled "not
+// authorized and not asking for sponsorship" as visa_sponsorship; that
+// combination is not_authorized. Needs-sponsorship still means
+// visa_sponsorship whether or not the applicant is currently authorized.
+// The booleans stay the source of truth.
+function workAuthorizationStatus(authorizedToWork, needsSponsorship) {
+  if (needsSponsorship) return 'visa_sponsorship';
+  return authorizedToWork ? 'local_authorized' : 'not_authorized';
+}
+
 // The answers every applicant gives (C-15): two lawful questions, the
 // stores they prefer, languages, a note and an optional https résumé link.
 function parseApplicationAnswers(body, opening) {
@@ -144,7 +155,7 @@ async function applyAsUser(db, { opening, user, body, req }) {
         isValidTimeZone(body.timezone) ? body.timezone : null,
         normalizeLocale(body.locale || account.preferred_language || req?.headers?.['accept-language']),
         value.resume_url, profile?.resume_storage_key || null, value.cover_letter,
-        value.authorized_to_work && !value.needs_sponsorship ? 'local_authorized' : 'visa_sponsorship',
+        workAuthorizationStatus(value.authorized_to_work, value.needs_sponsorship),
         bool(body.willing_to_relocate),
         value.languages.length ? value.languages.map((l) => l.split(':')[0]) : (profile?.languages || []),
         body.invitation_id ? 'invitation' : 'careers',
@@ -268,7 +279,7 @@ async function confirmGuestApplication(db, { opening, token }) {
        RETURNING *`,
       [
         opening.id, request.email, p.first_name, p.last_name, p.phone, p.city, request.locale, p.resume_url, p.cover_letter,
-        p.authorized_to_work && !p.needs_sponsorship ? 'local_authorized' : 'visa_sponsorship',
+        workAuthorizationStatus(p.authorized_to_work, p.needs_sponsorship),
         (p.languages || []).map((l) => String(l).split(':')[0]), p.preferred_location_ids || [], opening.country_code || null,
         p.authorized_to_work, p.needs_sponsorship, p.accommodation_requested, Boolean(opening.ai_ranking_enabled), applicantNumber,
       ]
@@ -703,6 +714,7 @@ module.exports = {
   GUEST_IP_DAILY_LIMIT,
   BULK_NEUTRAL_STAGES,
   employerName,
+  workAuthorizationStatus,
   parseApplicationAnswers,
   recordEvent,
   applyAsUser,
