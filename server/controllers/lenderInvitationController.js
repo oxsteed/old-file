@@ -4,8 +4,10 @@ const service = require('../services/lender/inviteService');
 
 function fail(res, err) {
   const status = Number(err?.statusCode) || (err?.code === 'sign_in_required' ? 409 : 400);
+  const exposeMessage = ['sign_in_required', 'validation_failed', 'lender_identity_required', 'verification_delivery_failed']
+    .includes(err?.code);
   return res.status(status).json({
-    error: err?.code === 'sign_in_required' ? err.message : service.GENERIC_FAILURE,
+    error: exposeMessage ? err.message : service.GENERIC_FAILURE,
     code: err?.code || 'lender_invitation_invalid',
   });
 }

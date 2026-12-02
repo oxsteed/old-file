@@ -57,11 +57,35 @@ async function previewReturn(req, res, next) {
 async function fundRaise(req, res, next) {
   try {
     const raiseId = req.params.id;
+    const raise = await raiseService.getRaiseForLender(raiseId);
+    if (!raise) throw new AppError('Raise not found.', 404, 'not_found');
     const amountCents = Number(req.body?.amountCents);
     const payoutIntervalMonths = Number(req.body?.payoutIntervalMonths);
-    const paymentMethod = req.body?.paymentMethod;
+    const paymentMethod = String(req.body?.paymentMethod || '').toLowerCase();
     const idempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey;
     if (!idempotencyKey) throw new AppError('Idempotency-Key is required.', 400, 'idempotency_required');
+    if (!['card', 'ach', 'proof'].includes(paymentMethod)) {
+      throw new AppError('paymentMethod must be card, ach, or proof.', 400, 'validation_failed');
+    }
+    if (!Number.isInteger(amountCents) || amountCents <= 0) {
+      throw new AppError('amountCents must be a positive integer.', 400, 'validation_failed');
+    }
+    if (!Number.isInteger(payoutIntervalMonths) || payoutIntervalMonths <= 0 || payoutIntervalMonths > Number(raise.term_months)) {
+      throw new AppError('payoutIntervalMonths is invalid for this raise.', 400, 'validation_failed');
+    }
+    const remaining = Number(raise.goal_cents) - Number(raise.funded_cents) - Number(raise.reserved_cents);
+    const scheduleCheck = computeLenderInterestOnlyReturn({
+      principalCents: amountCents,
+      annualRateBps: Number(raise.annual_rate_bps),
+      termMonths: Number(raise.term_months),
+      payoutIntervalMonths,
+      interestStartDate: new Date().toISOString().slice(0, 10),
+      remainingRaiseCents: remaining,
+      minimumSliceCents: raise.minimum_slice_cents != null ? Number(raise.minimum_slice_cents) : null,
+    });
+    if (!scheduleCheck.ok) {
+      throw new AppError(scheduleCheck.error || 'Invalid funding parameters.', 400, 'validation_failed');
+    }
     const commitment = await fundingService.reserveSlice({
       raiseId,
       lenderUserId: req.user.id,
@@ -88,17 +112,6 @@ async function fundRaise(req, res, next) {
   } catch (err) { next(err); }
 }
 
-async function confirmStripeFunding(req, res, next) {
-  try {
-    const commitment = await fundingService.confirmFunds({
-      commitmentId: req.params.commitmentId,
-      interestStartsAt: new Date(),
-      stripeChargeId: req.body?.stripeChargeId || null,
-    });
-    res.json({ commitment });
-  } catch (err) { next(err); }
-}
-
 async function submitProofFunding(req, res, next) {
   try {
     const proofReference = String(req.body?.proofReference || '').trim().slice(0, 200);
@@ -111,6 +124,8 @@ async function submitProofFunding(req, res, next) {
               proof_submitted_at = NOW(),
               updated_at = NOW()
         WHERE id = $1 AND lender_user_id = $2
+          AND payment_method = 'proof'
+          AND status = 'reserved'
         RETURNING *`,
       [req.params.commitmentId, req.user.id, proofReference],
     );
@@ -187,7 +202,6 @@ module.exports = {
   getRaise,
   previewReturn,
   fundRaise,
-  confirmStripeFunding,
   submitProofFunding,
   getDashboard,
   requestWithdrawal,

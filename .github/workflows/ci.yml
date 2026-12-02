@@ -552,6 +552,7 @@ jobs:
           JOB_EDIT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           ACCESS_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           STATEMENT_REQUIRE_DB_TESTS: 'true'
+          LENDER_SECTOR_DB_TEST: '1'
           OXSTEED_MEDIA_LAUNCHED: 'true'
           MEDIA_PUBLIC_VIDEO_INTERIM: 'true'
         run: |

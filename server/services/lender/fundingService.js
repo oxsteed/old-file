@@ -3,7 +3,7 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const AppError = require('../../utils/appError');
-const { assertDistinctAdmins } = require('./dualApproval');
+const { assertDistinctAdmins, deriveProofFundingStage } = require('./dualApproval');
 const { recordLenderAudit } = require('./audit');
 const { seedScheduleForCommitment } = require('./scheduleService');
 const { notifyLender } = require('./notifications');
@@ -22,6 +22,9 @@ async function reserveSlice({
     if (!raise || raise.status !== 'open') {
       throw new AppError('This raise is not open for funding.', 409, 'lender_raise_not_open');
     }
+    if (raise.deadline_at && new Date(raise.deadline_at) <= new Date()) {
+      throw new AppError('This raise is past its funding deadline.', 409, 'lender_raise_deadline_passed');
+    }
     const remaining = Number(raise.goal_cents) - Number(raise.funded_cents) - Number(raise.reserved_cents);
     if (amountCents > remaining) {
       throw new AppError('Amount exceeds remaining raise capacity.', 409, 'lender_oversubscribe');
@@ -30,12 +33,12 @@ async function reserveSlice({
       throw new AppError('Amount is below the minimum slice.', 400, 'lender_below_minimum_slice');
     }
     const existing = await client.query(
-      'SELECT id, status FROM lender_commitments WHERE idempotency_key = $1',
-      [idempotencyKey],
+      'SELECT id, status FROM lender_commitments WHERE idempotency_key = $1 AND lender_user_id = $2',
+      [idempotencyKey, lenderUserId],
     );
     if (existing.rows[0]) return existing.rows[0];
 
-    const status = paymentMethod === 'proof' ? 'awaiting_proof_review' : 'reserved';
+    const status = 'reserved';
     const { rows } = await client.query(
       `INSERT INTO lender_commitments (
          raise_id, lender_user_id, amount_cents, payout_interval_months, status,
@@ -75,7 +78,6 @@ async function confirmFunds({
   interestStartsAt,
   stripeChargeId,
   confirmedByAdmin = null,
-  stage = null,
 }) {
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query('SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE', [commitmentId]);
@@ -83,25 +85,23 @@ async function confirmFunds({
     if (!commitment) throw new AppError('Commitment not found.', 404, 'not_found');
 
     if (commitment.payment_method === 'proof') {
-      if (commitment.status !== 'awaiting_proof_review') {
-        throw new AppError('Commitment is not awaiting proof confirmation.', 409, 'lender_commitment_not_confirmable');
-      }
+      const stage = deriveProofFundingStage(commitment);
       if (stage === 'first') {
         assertDistinctAdmins(commitment.lender_user_id, confirmedByAdmin);
         const { rows: u } = await client.query(
           `UPDATE lender_commitments SET proof_first_confirmed_by = $2, updated_at = NOW()
-            WHERE id = $1 RETURNING *`,
+            WHERE id = $1
+              AND status = 'awaiting_proof_review'
+              AND proof_first_confirmed_by IS NULL
+            RETURNING *`,
           [commitmentId, confirmedByAdmin],
         );
+        if (!u[0]) throw new AppError('Commitment is not awaiting first proof approval.', 409, 'lender_approval_wrong_state');
         return u[0];
       }
-      if (stage === 'second') {
-        assertDistinctAdmins(commitment.proof_first_confirmed_by, confirmedByAdmin);
-        assertDistinctAdmins(commitment.lender_user_id, confirmedByAdmin);
-      } else {
-        throw new AppError('Proof confirmation requires two administrator approvals.', 400, 'lender_proof_approval_required');
-      }
-    } else if (!['reserved', 'pending_payment'].includes(commitment.status)) {
+      assertDistinctAdmins(commitment.proof_first_confirmed_by, confirmedByAdmin);
+      assertDistinctAdmins(commitment.lender_user_id, confirmedByAdmin);
+    } else if (!['reserved', 'pending_payment', 'failed'].includes(commitment.status)) {
       throw new AppError('Commitment is not confirmable.', 409, 'lender_commitment_not_confirmable');
     }
 
@@ -157,17 +157,15 @@ async function markFundingFailed({ commitmentId, code, reason }) {
     const c = rows[0];
     if (!c) return null;
     if (c.status === 'active') return c;
+    if (['refunded', 'disputed', 'cancelled'].includes(c.status)) return c;
+    const recoverable = c.status === 'reserved' || c.status === 'pending_payment';
+    const nextStatus = recoverable ? 'pending_payment' : 'failed';
     await client.query(
-      `UPDATE lender_commitments SET status = 'failed', failure_code = $2, failure_reason = $3, updated_at = NOW() WHERE id = $1`,
-      [commitmentId, code || null, reason || null],
+      `UPDATE lender_commitments SET status = $2, failure_code = $3, failure_reason = $4, updated_at = NOW()
+        WHERE id = $1 AND status <> 'active'`,
+      [commitmentId, nextStatus, code || null, reason || null],
     );
-    if (c.status === 'reserved') {
-      await client.query(
-        `UPDATE lender_raises SET reserved_cents = GREATEST(0, reserved_cents - $2), updated_at = NOW() WHERE id = $1`,
-        [c.raise_id, c.amount_cents],
-      );
-    }
-    return { ...c, status: 'failed' };
+    return { ...c, status: nextStatus };
   }, 'lender_funding_failed');
 }
 

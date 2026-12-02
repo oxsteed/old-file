@@ -9,18 +9,27 @@ async function createCardOrAchPaymentIntent({ amountCents, currency = 'usd', len
   }
   const params = {
     amount: amountCents,
-    currency,
+    currency: String(currency || 'usd').toLowerCase(),
     metadata: {
       lender_commitment_id: String(commitmentId),
       lender_user_id: String(lenderUserId),
       lender_payment_method: method,
     },
-    automatic_payment_methods: { enabled: true },
   };
   if (method === 'ach') {
     params.payment_method_types = ['us_bank_account'];
+    params.payment_method_options = {
+      us_bank_account: {
+        financial_connections: { permissions: ['payment_method', 'balances'] },
+      },
+    };
+  } else if (method === 'card') {
+    params.payment_method_types = ['card'];
+  } else {
+    throw new AppError('Unsupported payment method.', 400, 'validation_failed');
   }
-  const pi = await stripe.paymentIntents.create(params);
+  const idempotencyKey = `lender-pi:${commitmentId}:${method}`;
+  const pi = await stripe.paymentIntents.create(params, { idempotencyKey });
   return { clientSecret: pi.client_secret, paymentIntentId: pi.id };
 }
 

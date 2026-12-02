@@ -9,7 +9,7 @@ function lenderPilotIds() {
 
 const isLenderPilot = (userId) => !!userId && lenderPilotIds().has(String(userId));
 
-const lenderEnabled = (userId) => envFlagEnabled('LENDER_ENABLED', true) || isLenderPilot(userId);
+const lenderEnabled = (userId) => envFlagEnabled('LENDER_ENABLED', false) || isLenderPilot(userId);
 
 function requireLenderEnabled(userId) {
   if (!lenderEnabled(userId)) {

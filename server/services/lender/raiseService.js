@@ -76,10 +76,13 @@ async function approveRaiseOpen({ raiseId, approverId, stage }) {
                 status = 'open',
                 opened_at = NOW(),
                 updated_at = NOW()
-          WHERE id = $1 AND open_first_approved_by IS NOT NULL
+          WHERE id = $1 AND status = 'pending_open_approval' AND open_first_approved_by IS NOT NULL
           RETURNING *`,
         [raiseId, approverId],
       );
+      if (!updated[0]) {
+        throw new AppError('First administrator approval is required before opening the raise.', 409, 'lender_first_approval_required');
+      }
       await recordLenderAudit(client, {
         eventType: 'lender_raise_opened',
         entityType: 'lender_raise',

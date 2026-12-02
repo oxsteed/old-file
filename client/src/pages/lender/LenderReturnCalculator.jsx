@@ -127,7 +127,7 @@ export default function LenderReturnCalculator({
                 </tbody>
               </table>
             </div>
-            <motionBars payouts={result.schedule.payouts} />
+            <MotionBars payouts={result.schedule.payouts} />
           </section>
         </div>
       ) : null}
@@ -135,7 +135,7 @@ export default function LenderReturnCalculator({
   );
 }
 
-function motionBars({ payouts }) {
+function MotionBars({ payouts }) {
   const max = Math.max(...payouts.map((p) => p.amountCents), 1);
   return (
     <div className="mt-4 flex h-24 items-end gap-1" aria-hidden="true">

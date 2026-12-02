@@ -10,12 +10,12 @@ const AppError = require('../utils/appError');
 
 async function proposeInvite(req, res, next) {
   try {
-    const { invitation, inviteCode } = await inviteService.proposeInvitation({
+    const { invitation } = await inviteService.proposeInvitation({
       email: req.body?.email,
       createdBy: req.user.id,
       expiresAt: req.body?.expiresAt,
     });
-    res.status(201).json({ invitation, inviteCodeForApprover: inviteCode });
+    res.status(201).json({ invitation });
   } catch (err) { next(err); }
 }
 
@@ -77,12 +77,10 @@ async function closeRaise(req, res, next) {
 
 async function confirmProofFunding(req, res, next) {
   try {
-    const stage = req.body?.stage;
     const commitment = await fundingService.confirmFunds({
       commitmentId: req.params.commitmentId,
       interestStartsAt: new Date(),
       confirmedByAdmin: req.user.id,
-      stage,
     });
     res.json({ commitment });
   } catch (err) { next(err); }
@@ -103,7 +101,6 @@ async function approvePayout(req, res, next) {
     const release = await payoutService.approvePayoutRelease({
       releaseId: req.params.releaseId,
       approverId: req.user.id,
-      stage: req.body?.stage,
     });
     res.json({ release });
   } catch (err) { next(err); }
@@ -114,7 +111,6 @@ async function approveWithdrawal(req, res, next) {
     const withdrawal = await withdrawalService.approveWithdrawal({
       withdrawalId: req.params.withdrawalId,
       approverId: req.user.id,
-      stage: req.body?.stage,
     });
     res.json({ withdrawal });
   } catch (err) { next(err); }

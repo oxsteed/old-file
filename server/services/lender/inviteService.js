@@ -8,7 +8,6 @@ const { sendEmail, sendOTPEmail } = require('../../utils/email');
 const AppError = require('../../utils/appError');
 const { assertDistinctAdmins } = require('./dualApproval');
 const { recordLenderAudit } = require('./audit');
-const { isDiditIdentitySatisfied } = require('../../utils/diditGate');
 
 const SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET || 'development-only-lender-invitation-secret';
 const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -57,14 +56,17 @@ async function proposeInvitation({ email, createdBy, expiresAt }) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized)) {
     throw new AppError('A valid email address is required.', 400, 'validation_failed');
   }
-  const inviteCode = code();
   const expiry = expiresAt ? new Date(expiresAt) : new Date(Date.now() + INVITE_TTL_MS);
+  if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= Date.now()) {
+    throw new AppError('A future invitation expiry is required.', 400, 'validation_failed');
+  }
+  const placeholderHash = hash(crypto.randomBytes(32).toString('hex'), 'lender-invite-pending');
   const { rows } = await pool.query(
     `INSERT INTO lender_invitations (
        email, invite_code_hash, expires_at, created_by, status
      ) VALUES ($1, $2, $3, $4, 'pending_send_approval')
      RETURNING id, email, expires_at, status, created_at`,
-    [normalized, hash(inviteCode, 'lender-invite'), expiry, createdBy],
+    [normalized, placeholderHash, expiry, createdBy],
   );
   await recordLenderAudit(null, {
     eventType: 'lender_invite_proposed',
@@ -73,7 +75,7 @@ async function proposeInvitation({ email, createdBy, expiresAt }) {
     actorUserId: createdBy,
     payload: { email: normalized, expiresAt: expiry.toISOString() },
   });
-  return { invitation: rows[0], inviteCode };
+  return { invitation: rows[0] };
 }
 
 async function approveInvitationSend({ invitationId, approverId }) {
@@ -148,10 +150,11 @@ async function verifyInvitation({ id, email, inviteCode } = {}) {
   return withTransaction(pool, async (client) => {
     const query = id
       ? ['SELECT * FROM lender_invitations WHERE id = $1 FOR UPDATE', [id]]
-      : ['SELECT * FROM lender_invitations WHERE email = $1 AND status IN (\'sent\', \'approved_to_send\') AND revoked_at IS NULL AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE', [normalized]];
+      : ['SELECT * FROM lender_invitations WHERE email = $1 AND status = \'sent\' AND revoked_at IS NULL AND consumed_at IS NULL AND send_approved_by IS NOT NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE', [normalized]];
     const { rows } = await client.query(query[0], query[1]);
     const row = rows[0];
-    if (!row || row.email !== normalized || row.revoked_at || row.status === 'consumed' || new Date(row.expires_at) <= new Date()) {
+    if (!row || row.email !== normalized || row.revoked_at || row.status !== 'sent' || !row.send_approved_by
+      || new Date(row.expires_at) <= new Date()) {
       if (row && row.email === normalized) {
         const attempts = Number(row.invite_attempts || 0) + 1;
         await client.query(
@@ -181,9 +184,8 @@ async function verifyInvitation({ id, email, inviteCode } = {}) {
     await client.query(
       `UPDATE lender_invitations SET proof_hash = $2, proof_expires_at = NOW() + interval '30 minutes',
           verification_code_hash = $3, verification_expires_at = NOW() + interval '15 minutes',
-          verification_sent_at = NOW(), verification_attempts = 0, locked_until = NULL,
-          status = CASE WHEN status = 'approved_to_send' THEN 'sent' ELSE status END
-        WHERE id = $1`,
+          verification_sent_at = NOW(), verification_attempts = 0, locked_until = NULL
+        WHERE id = $1 AND status = 'sent'`,
       [row.id, hash(proof, 'lender-proof'), hash(verificationCode, 'lender-verification')],
     );
     const delivery = await sendOTPEmail(normalized, verificationCode, 'en');
@@ -212,7 +214,8 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
     );
     const row = rows[0];
     checkAttempts(row, 'verification_attempts');
-    const valid = row && !row.revoked_at && row.status !== 'consumed' && new Date(row.expires_at) > new Date()
+    const valid = row && !row.revoked_at && row.status === 'sent' && row.send_approved_by != null
+      && new Date(row.expires_at) > new Date()
       && row.proof_expires_at && new Date(row.proof_expires_at) > new Date()
       && row.verification_expires_at && new Date(row.verification_expires_at) > new Date();
     if (!valid) throw genericError();
@@ -277,12 +280,6 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
       user = inserted.rows[0];
       created = true;
     }
-    if (!isDiditIdentitySatisfied(user)) {
-      const err = new Error('Complete identity verification before accepting a Lender invitation.');
-      err.statusCode = 403;
-      err.code = 'lender_identity_required';
-      throw err;
-    }
     await client.query(
       `UPDATE lender_invitations SET status = 'consumed', consumed_at = NOW(), accepted_by_user_id = $2 WHERE id = $1`,
       [row.id, user.id],
@@ -330,12 +327,13 @@ async function acceptInvitationCore({ email, proof, verificationCode, userId, ag
     if (!user || normalizeEmail(user.email) !== normalized) {
       throw new AppError('Sign in with the invited email to finish this invitation.', 409, 'sign_in_required');
     }
-    if (!isDiditIdentitySatisfied(user)) {
-      throw new AppError('Complete identity verification before accepting a Lender invitation.', 403, 'lender_identity_required');
+    if (row.status !== 'sent' || !row.send_approved_by) {
+      throw new AppError('The invitation could not be verified.', 400, 'lender_invitation_invalid');
     }
 
     await client.query(
-      `UPDATE lender_invitations SET status = 'consumed', consumed_at = NOW(), accepted_by_user_id = $2 WHERE id = $1`,
+      `UPDATE lender_invitations SET status = 'consumed', consumed_at = NOW(), accepted_by_user_id = $2
+        WHERE id = $1 AND status = 'sent'`,
       [row.id, userId],
     );
     await client.query(

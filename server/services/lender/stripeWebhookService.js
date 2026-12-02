@@ -32,10 +32,11 @@ async function recordWebhookEvent(eventType, commitmentId, stripeEventId) {
 /**
  * Returns true when the event was handled as a lender funding event.
  */
-async function applyLenderStripeWebhookEvent({ type, object: pi }) {
+async function applyLenderStripeWebhookEvent({ type, object: pi, livemode, account }) {
   // Only lender funding intents carry lender_commitment_id (see stripeFunding.js).
   // Do not probe lender_commitments by PI id for unrelated Stripe events — that
   // steals pg mocks in webhook unit tests and can mis-route marketplace/job flows.
+  if (account) return false;
   const commitmentId = pi?.metadata?.lender_commitment_id;
   if (!commitmentId) return false;
 
@@ -43,6 +44,11 @@ async function applyLenderStripeWebhookEvent({ type, object: pi }) {
   const commitment = rows[0];
   if (!commitment) return false;
   if (pi?.id && commitment.stripe_payment_intent_id && commitment.stripe_payment_intent_id !== pi.id) return false;
+  const receivedCents = Number(pi.amount_received ?? pi.amount ?? 0);
+  const currency = String(pi.currency || '').toLowerCase();
+  if (receivedCents > 0 && receivedCents !== Number(commitment.amount_cents)) return false;
+  if (currency && currency !== 'usd') return false;
+  if (process.env.NODE_ENV === 'production' && livemode !== true) return false;
 
   const eventId = pi?.id ? `${type}:${pi.id}` : type;
 
