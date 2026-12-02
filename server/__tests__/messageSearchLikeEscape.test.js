@@ -52,3 +52,23 @@ test('search keyword is LIKE-escaped', async () => {
   expect(searchCall[0]).toContain("m.content ILIKE $2 ESCAPE '\\'");
   expect(searchCall[1][1]).toBe('%100\\%\\_x%');
 });
+
+test('B8 (Dec 1 batch): search admits the booking site contact and the business owner', async () => {
+  mockQuery.mockImplementation(async (sql) => {
+    const text = String(sql);
+    if (text.includes('FROM conversations c')) {
+      return { rows: [{ customer_id: 'customer-1', helper_id: 'helper-1' }] };
+    }
+    if (text.includes('WITH filtered_messages')) return { rows: [] };
+    return { rows: [] };
+  });
+
+  const res = await request(buildApp())
+    .get('/api/messages/conversations/conv-1/search?q=hello');
+  expect(res.status).toBe(200);
+  const convCall = mockQuery.mock.calls.find(([sql]) =>
+    String(sql).includes('SELECT c.customer_id, c.helper_id FROM conversations c'));
+  expect(convCall).toBeDefined();
+  expect(convCall[0]).toContain('site_contact_user_id');
+  expect(convCall[0]).toContain('FROM businesses b');
+});

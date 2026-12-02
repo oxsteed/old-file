@@ -613,6 +613,10 @@ const getMessages = async (req, res, next) => {
            SELECT 1 FROM business_members bm
            WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
          ))
+         OR (c.business_id IS NOT NULL AND EXISTS(
+           SELECT 1 FROM businesses b
+           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+         ))
          ${bookingSiteContactClause('$1', '$2')}
        )`,
       [conversationId, userId]
@@ -707,6 +711,10 @@ const getConversationMeta = async (req, res) => {
            SELECT 1 FROM business_members bm
            WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
          ))
+         OR (c.business_id IS NOT NULL AND EXISTS(
+           SELECT 1 FROM businesses b
+           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+         ))
          ${bookingSiteContactClause('$1', '$2')}
        )`,
       [conversationId, userId]
@@ -749,6 +757,11 @@ const searchMessages = async (req, res) => {
            SELECT 1 FROM business_members bm
            WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
          ))
+         OR (c.business_id IS NOT NULL AND EXISTS(
+           SELECT 1 FROM businesses b
+           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+         ))
+         ${bookingSiteContactClause('c.id', '$2')}
        )`,
       [conversationId, userId]
     );
