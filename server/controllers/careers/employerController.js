@@ -34,7 +34,7 @@ const PLATFORM = 'platform';
 async function platformAccess(req) {
   const user = requireUser(req);
   if (!(await canManagePlatformHiring(user))) throw new AppError('Not found', 404, 'not_found');
-  return { kind: 'platform', isOwner: false, role: 'platform', canApproveAboveRange: true, scope: { mode: 'business' } };
+  return { kind: 'platform', isOwner: false, role: 'platform', canHire: true, canApproveAboveRange: true, scope: { mode: 'business' } };
 }
 
 const isPlatformRequest = (req) => (req.query.employer || req.body?.employer_type) === PLATFORM;
@@ -71,7 +71,9 @@ exports.listOpenings = handle(async (req, res) => {
   res.json({
     openings: rows,
     locations: platform ? [] : await storesInScope(access),
-    access: { kind: access.kind, role: access.role, is_owner: Boolean(access.isOwner), scope: access.scope, can_approve_above_range: access.canApproveAboveRange },
+    // Dec 1 audit batch (A12, D-1128): expose the hiring-access answer so
+    // the hub tab follows it instead of business.edit_profile.
+    access: { kind: access.kind, role: access.role, is_owner: Boolean(access.isOwner), scope: access.scope, can_hire: Boolean(access.canHire), can_approve_above_range: access.canApproveAboveRange },
   });
 });
 
