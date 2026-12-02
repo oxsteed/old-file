@@ -28,6 +28,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
       - name: Install client dependencies
         working-directory: client
@@ -59,6 +61,8 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Full history only here: the migration-history check diffs against the
+      # base commit. Every other job uses the default shallow checkout.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,6 +72,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
       - name: Download this run's client build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -126,6 +132,99 @@ jobs:
         with:
           chrome-version: stable
 
+      - name: PWA startup JavaScript budget
+        working-directory: client
+        run: node scripts/measurePwaStartup.mjs
+
+  client-browser-regression:
+    name: Client browser regression (shard ${{ matrix.shard }}/4)
+    needs: client-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Download this run's client build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ci-client-dist
+          path: client/dist
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Generate client locale shards
+        working-directory: client
+        run: node scripts/splitLocaleCatalogs.mjs
+
+      - name: Install Chrome for browser regression tests
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          chrome-version: stable
+
+      - name: Client browser regression tests (shard ${{ matrix.shard }}/4)
+        working-directory: client
+        run: |
+          # Balanced by measured duration; ciBrowserShards.test.mjs fails the
+          # build if any *.browser-check.cjs file is missing from or repeated
+          # across the shards.
+          mapfile -t files < <(node scripts/ci-browser-shard.cjs ${{ matrix.shard }} 4)
+          echo "Running ${#files[@]} browser check files"
+          test "${#files[@]}" -gt 0
+          node --test "${files[@]}"
+
+  client-pwa-matrix:
+    name: PWA installed-mode recovery matrix
+    needs: client-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Download this run's client build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ci-client-dist
+          path: client/dist
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Generate client locale shards
+        working-directory: client
+        run: node scripts/splitLocaleCatalogs.mjs
+
+      - name: Install Chrome for browser regression tests
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          chrome-version: stable
+
       - name: Restore Playwright browser cache
         uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
@@ -153,19 +252,12 @@ jobs:
             echo "::warning::WebKit PWA profile skipped because the runner lacks WebKit system dependencies"
           fi
 
-      - name: PWA startup JavaScript budget
-        working-directory: client
-        run: node scripts/measurePwaStartup.mjs
-
-      - name: Client browser regression tests
-        working-directory: client
-        run: node --test scripts/*.browser-check.cjs
-
       - name: PWA installed-mode recovery matrix
         working-directory: client
         env:
           PWA_WEBKIT_AVAILABLE: ${{ steps.webkit-runtime.outputs.available }}
         run: node --test scripts/pwaInstalledMatrix.installed-check.cjs
+
 
   # F-11: the authenticated admin matrix is the only job that receives an
   # admin login. It never runs for pull_request events (PR code and its
@@ -193,6 +285,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
       - name: Install client dependencies (no install scripts)
         working-directory: client
@@ -257,13 +351,130 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Download this run's client build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ci-client-dist
+          path: client/dist
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Configure static FFmpeg for video regression tests
+        working-directory: server
+        run: |
+          ffmpeg_path="$(node -p "require('ffmpeg-static')")"
+          ffprobe_path="$(node -p "require('ffprobe-static').path")"
+          test -x "$ffmpeg_path"
+          test -x "$ffprobe_path"
+          echo "FFMPEG_PATH=$ffmpeg_path" >> "$GITHUB_ENV"
+          echo "FFPROBE_PATH=$ffprobe_path" >> "$GITHUB_ENV"
+
+      - name: Install Chrome for browser regression tests
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          chrome-version: stable
+
+      - name: Migrate disposable statement test database
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          NODE_ENV: test
+        run: npm run migrate
+
+      - name: Server regression and security tests
+        working-directory: server
+        env:
+          NODE_ENV: test
+          # D-635: the in-band full suite OOMs at Node's default ~2 GB heap
+          # (run 45941671841 attempts 1-3, and PR #816's run 45938766993 with
+          # no LOW changes); local full suites already run at 4 GB.
+          NODE_OPTIONS: --max-old-space-size=4096
+          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          STATEMENT_JOB_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          STATEMENT_INVESTIGATION_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          ADMIN_GRANT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          JOB_EDIT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          ACCESS_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          STATEMENT_REQUIRE_DB_TESTS: 'true'
+          OXSTEED_MEDIA_LAUNCHED: 'true'
+          MEDIA_PUBLIC_VIDEO_INTERIM: 'true'
+        run: |
+          # Invoke Jest directly: npm test adds --forceExit in package.json.
+          # Sharded across the matrix legs (strategy.matrix.shard); each leg
+          # runs its quarter serially (--runInBand) against its own Postgres
+          # service, and writes its own results file. The required-suite
+          # assertions run in server-check-results against the merged report.
+          npx jest --shard=${{ matrix.shard }}/4 --runInBand --detectOpenHandles --json --outputFile=statement-test-results-shard${{ matrix.shard }}.json --testPathIgnorePatterns='statementExportJobs.millionRow|pr804Track[CE].*\.db\.test\.js'
+
+      - name: Upload shard test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: server-test-results-shard-${{ matrix.shard }}
+          path: server/statement-test-results-shard${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # The unsharded PostgreSQL regressions below used to run on all four
+  # server-check shards (~1.9 min of identical work each). They run once here,
+  # in parallel with the shards, and are folded into the required
+  # "Server and Client Verification" check through install-check.
+  server-db-tests:
+    name: Server unsharded PostgreSQL regression tests
+    needs: client-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        env:
+          POSTGRES_USER: oxsteed
+          POSTGRES_PASSWORD: statement-test-password
+          POSTGRES_DB: credit_statement_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U oxsteed -d credit_statement_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+      logistics-postgres:
+        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        env:
+          POSTGRES_USER: oxsteed
+          POSTGRES_PASSWORD: synthetic-logistics-test-password
+          POSTGRES_DB: credit_statement_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U oxsteed -d credit_statement_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
 
       - name: Download this run's client build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -537,40 +748,6 @@ jobs:
           STRIPE_WEBHOOK_SECRET: whsec_dummy
         run: node -e "require('./middleware/launchGate'); require('./utils/logger'); console.log('server boot-critical ok')"
 
-      - name: Server regression and security tests
-        working-directory: server
-        env:
-          NODE_ENV: test
-          # D-635: the in-band full suite OOMs at Node's default ~2 GB heap
-          # (run 45941671841 attempts 1-3, and PR #816's run 45938766993 with
-          # no LOW changes); local full suites already run at 4 GB.
-          NODE_OPTIONS: --max-old-space-size=4096
-          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
-          STATEMENT_JOB_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
-          STATEMENT_INVESTIGATION_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
-          ADMIN_GRANT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
-          JOB_EDIT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
-          ACCESS_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
-          STATEMENT_REQUIRE_DB_TESTS: 'true'
-          OXSTEED_MEDIA_LAUNCHED: 'true'
-          MEDIA_PUBLIC_VIDEO_INTERIM: 'true'
-        run: |
-          # Invoke Jest directly: npm test adds --forceExit in package.json.
-          # Sharded across the matrix legs (strategy.matrix.shard); each leg
-          # runs its quarter serially (--runInBand) against its own Postgres
-          # service, and writes its own results file. The required-suite
-          # assertions run in server-check-results against the merged report.
-          npx jest --shard=${{ matrix.shard }}/4 --runInBand --detectOpenHandles --json --outputFile=statement-test-results-shard${{ matrix.shard }}.json --testPathIgnorePatterns='statementExportJobs.millionRow|pr804Track[CE].*\.db\.test\.js'
-
-      - name: Upload shard test results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: server-test-results-shard-${{ matrix.shard }}
-          path: server/statement-test-results-shard${{ matrix.shard }}.json
-          if-no-files-found: error
-          retention-days: 1
-
       - name: Active job status checks (Jest + optional pg_enum)
         working-directory: server
         env:
@@ -664,6 +841,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
 
       - name: Install server dependencies
         working-directory: server
@@ -689,7 +868,7 @@ jobs:
   install-check:
     # The release verifier requires this exact check name.
     name: Server and Client Verification
-    needs: [client-build, client-browser, server-check, server-check-results, statement-capacity]
+    needs: [client-build, client-browser, client-browser-regression, client-pwa-matrix, server-check, server-db-tests, server-check-results, statement-capacity]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -835,6 +1014,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
 
       - name: Install server dependencies
         working-directory: server
@@ -868,6 +1049,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
 
       - name: Install server dependencies
         working-directory: server
