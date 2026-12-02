@@ -164,6 +164,11 @@ jest.mock('../services/chatThreadAccess', () => ({
   isCustomerOnConversation: jest.fn(),
 }));
 
+jest.mock('../services/creditSpendAdapter', () => ({
+  spendWithCreditInTransaction: jest.fn(),
+  resolveSpendParticipant: jest.fn(),
+}));
+
 describe('chat credit refund transaction binding (M10)', () => {
   const chatThreadAccess = require('../services/chatThreadAccess');
   const controller = require('../controllers/chatOxsteedCreditPaymentController');
@@ -237,5 +242,112 @@ describe('chat credit refund transaction binding (M10)', () => {
 
     expect(res.status).toHaveBeenCalledWith(409);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'credit_txn_mismatch' }));
+  });
+});
+
+describe('chat credit payee pin (Dec 1 batch A3, decision 3)', () => {
+  const chatThreadAccess = require('../services/chatThreadAccess');
+  const creditSpendAdapter = require('../services/creditSpendAdapter');
+  const controller = require('../controllers/chatOxsteedCreditPaymentController');
+  const { mockQuery, resetMocks } = require('./setup');
+
+  function mockReqRes(body) {
+    const res = {};
+    res.status = jest.fn().mockReturnValue(res);
+    res.json = jest.fn().mockReturnValue(res);
+    const req = {
+      params: {},
+      body,
+      query: {},
+      user: { id: 'cust-1', first_name: 'Casey', last_name: 'Customer' },
+      headers: {},
+      ip: '127.0.0.1',
+      socket: {},
+    };
+    return { req, res, next: jest.fn() };
+  }
+
+  const openRequest = (overrides = {}) => ({
+    id: 'pr-1',
+    conversation_id: 'conv-1',
+    guest_session_id: null,
+    business_id: null,
+    helper_id: 'help-1',
+    status: 'open',
+    amount_cents: 1000,
+    currency: 'USD',
+    expires_at: null,
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    resetMocks();
+    jest.clearAllMocks();
+    chatThreadAccess.assertConversationParticipant.mockResolvedValue({
+      id: 'conv-1',
+      customer_id: 'cust-1',
+      helper_id: 'help-1',
+      business_id: null,
+    });
+    const notFound = new Error('participant not found');
+    notFound.code = 'credit_participant_not_found';
+    creditSpendAdapter.resolveSpendParticipant.mockRejectedValue(notFound);
+  });
+
+  test('a bound request whose payee disagrees with the conversation is refused', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [openRequest({ helper_id: 'other-helper' })] });
+    const { req, res, next } = mockReqRes({
+      conversationId: 'conv-1',
+      amountCents: 1000,
+      currency: 'USD',
+      idempotencyKey: 'pay-key-a3-0001',
+      paymentRequestId: 'pr-1',
+    });
+
+    await controller.payWithOxsteedCredit(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'payee_mismatch' }));
+    expect(creditSpendAdapter.resolveSpendParticipant).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('client-supplied payee ids never reach participant resolution', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [openRequest()] }) // loadPaymentRequest
+      .mockResolvedValueOnce({ rows: [] }); // helper-businesses fallback
+    const { req, res, next } = mockReqRes({
+      conversationId: 'conv-1',
+      amountCents: 1000,
+      currency: 'USD',
+      idempotencyKey: 'pay-key-a3-0002',
+      paymentRequestId: 'pr-1',
+      payeeBusinessId: 999,
+      payeeHelperId: 'evil-helper',
+    });
+
+    await controller.payWithOxsteedCredit(req, res, next);
+
+    // The pinned payee (the request's helper) is the only subject ever
+    // resolved; the client-supplied override is ignored, so the handler
+    // fails here on enrolment, not on a payment to the wrong provider.
+    expect(creditSpendAdapter.resolveSpendParticipant).toHaveBeenCalledWith(
+      expect.anything(),
+      { type: 'helper', subjectId: 'help-1' },
+      'chat',
+    );
+    expect(creditSpendAdapter.resolveSpendParticipant).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ subjectId: 'evil-helper' }),
+      expect.anything(),
+    );
+    expect(creditSpendAdapter.resolveSpendParticipant).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ subjectId: '999' }),
+      expect.anything(),
+    );
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'credit_provider_not_eligible' }));
+    expect(next).not.toHaveBeenCalled();
   });
 });

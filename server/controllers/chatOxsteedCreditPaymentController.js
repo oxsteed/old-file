@@ -531,12 +531,25 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
       }
     }
 
-    const businessId =
-      normalized.payeeBusinessId ||
-      paymentRequest?.business_id ||
-      conv.business_id ||
-      null;
-    const helperId = normalized.payeeHelperId || paymentRequest?.helper_id || conv.helper_id || null;
+    // Dec 1 audit batch (A3, decision 3): the payee is pinned. Client-
+    // supplied payee ids are ignored entirely: the payment request's
+    // helper/business win when a request is bound, otherwise the
+    // conversation's. If the request and the conversation disagree on the
+    // payee, the payment is refused rather than paid to the wrong
+    // provider (fail closed, money path).
+    const businessId = paymentRequest?.business_id || conv.business_id || null;
+    const helperId = paymentRequest?.helper_id || conv.helper_id || null;
+    if (paymentRequest) {
+      const businessMismatch = paymentRequest.business_id != null
+        && conv.business_id != null
+        && String(paymentRequest.business_id) !== String(conv.business_id);
+      const helperMismatch = paymentRequest.helper_id != null
+        && conv.helper_id != null
+        && String(paymentRequest.helper_id) !== String(conv.helper_id);
+      if (businessMismatch || helperMismatch) {
+        return bad(res, 409, 'Payment request payee does not match this conversation', 'payee_mismatch');
+      }
+    }
     const quoteKind = normalized.quoteKind || paymentRequest?.quote_kind || null;
     const quoteId = normalized.quoteId || paymentRequest?.quote_id || null;
 
@@ -741,7 +754,13 @@ exports.requestPayment = async (req, res, next) => {
     if (normalized.error) return bad(res, 400, normalized.error, normalized.code);
 
     let helperId = null;
-    let businessId = req.body.businessId || req.body.business_id || null;
+    // Dec 1 audit batch (A3, MSG-X1): a client-supplied businessId is
+    // ignored. The request always names the conversation's (or guest
+    // inquiry's) business, so a provider can no longer file a payment
+    // request naming another business; at pay time that request's
+    // business_id is the payee fallback, so the override used to credit
+    // the named business.
+    let businessId = null;
     let conversationParticipants = null;
     const senderName =
       `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Provider';
