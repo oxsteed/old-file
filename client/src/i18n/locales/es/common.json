@@ -6644,7 +6644,19 @@
         "staff_reviewer": "Revisor interno",
         "staff_support": "Agente de soporte interno"
       },
-      "title": "Solicitudes de aprovisionamiento"
+      "title": "Solicitudes de aprovisionamiento",
+      "teams": {
+        "admin_accounts": "Cuentas de administrador",
+        "platform_credentials": "Credenciales de plataforma",
+        "partnerships": "Alianzas",
+        "operations": "Operaciones"
+      },
+      "issuance": {
+        "not_started": "Sin iniciar",
+        "pending": "Pendiente de emisión",
+        "issued": "Emitido",
+        "failed": "Fallido"
+      }
     },
     "resumes": {
       "creditStatus": {
@@ -6679,7 +6691,40 @@
     },
     "editTitle": "Solicitud: {{capability}}",
     "reviewerAsked": "El revisor preguntó:",
+    "infoDue": "El revisor pidió una respuesta antes del {{date}}.",
+    "questionTemplates": {
+      "missing_document": { "title": "Documento faltante", "body": "Proporcione el documento o comprobante que falta para esta solicitud, para que podamos verificarla." },
+      "clarify_answer": { "title": "Aclarar una respuesta", "body": "Aclare su respuesta para que podamos verificar los detalles." },
+      "identity_proof": { "title": "Prueba de identidad", "body": "Proporcione una prueba de identidad que coincida con el nombre de esta solicitud." },
+      "business_details": { "title": "Datos de la empresa", "body": "Confirme los datos de la empresa: el nombre legal, la dirección y quién puede actuar en su nombre." },
+      "payout_setup": { "title": "Configuración de pagos", "body": "Complete la configuración de pagos para que podamos pagarle si se aprueba esta solicitud." },
+      "reports_scope": { "title": "Alcance de los informes", "body": "Confirme exactamente qué informes necesita y para qué entidades." },
+      "franchise_territory": { "title": "Territorio de franquicia", "body": "Confirme el territorio que solicita y su plan de operaciones." },
+      "custom": { "title": "Escribir su propia pregunta" }
+    },
     "choose": "Elige…",
+    "decide": {
+      "confirm": {
+        "title": "Revise antes de confirmar",
+        "applicant": "Solicitante",
+        "access": "Acceso",
+        "request": "Solicitud",
+        "subject": "Asunto",
+        "policyVersion": "Versión de la política",
+        "reason": "Motivo",
+        "note": "Nota",
+        "retainedScope": "Alcance conservado",
+        "approve": "Confirmar aprobación",
+        "decline": "Confirmar rechazo",
+        "cancel": "Volver a la revisión"
+      },
+      "conflict": {
+        "title": "Este caso cambió",
+        "body": "Alguien cambió este caso mientras lo revisabas. Tu borrador sigue aquí. Recarga para ver la versión más reciente y luego decide de nuevo.",
+        "reload": "Recargar el caso más reciente",
+        "changed": "Ahora {{status}}, versión {{version}}"
+      }
+    },
     "listHint": "Separa los elementos con comas.",
     "withdrawTitle": "¿Retirar la solicitud?",
     "withdrawConfirm": "Tu solicitud de {{capability}} se cerrará. Puedes volver a solicitar más adelante.",
@@ -6742,6 +6787,21 @@
       "approved": "Aprobada",
       "declined": "Rechazada",
       "withdrawn": "Retirada"
+    },
+    "receipt": {
+      "title": "Recibo de la decisión",
+      "reference": "Referencia",
+      "decision": "Decisión",
+      "decidedAt": "Decidido el",
+      "capability": "Acceso",
+      "kind": "Solicitud",
+      "subject": "Asunto",
+      "reason": "Motivo",
+      "policyVersion": "Versión de la política",
+      "grantId": "Concesión",
+      "view": "Ver recibo",
+      "hide": "Ocultar recibo",
+      "loadFailed": "No se pudo cargar el recibo."
     },
     "reasons": {
       "review_complete": "Revisión completada.",
@@ -6812,6 +6872,7 @@
       "applyAgain": "Solicitar de nuevo",
       "retry": "Intentar de nuevo",
       "cancel": "Cancelar",
+      "remove": "Eliminar",
       "confirmWithdraw": "Retirar solicitud"
     },
     "toast": {
@@ -6832,14 +6893,94 @@
       "nav": "Solicitudes de acceso",
       "provisioning": {
         "empty": "No hay solicitudes de aprovisionamiento.",
+        "kind": "Tipo",
+        "outOfScope": "Las solicitudes de aprovisionamiento fuera de su ámbito de revisión están ocultas.",
+        "detail": "Detalles",
+        "timeline": "Cronología",
         "subtitle": "Solicitudes de personal, dispositivo, cuenta de servicio y socio desde el registro. Una decisión registra quién decidió; no otorga nada por sí misma.",
-        "title": "Solicitudes de aprovisionamiento de registro"
+        "title": "Solicitudes de aprovisionamiento de registro",
+        "routing": {
+          "title": "Enrutamiento de aprovisionamiento",
+          "team": "Equipo responsable",
+          "defaultTeam": "Predeterminado: {{team}}",
+          "handoff": "Entregar",
+          "handoffNote": "Nota de entrega",
+          "handoffNotePlaceholder": "Lo que el equipo necesita saber",
+          "handedOff": "Entregado al equipo responsable.",
+          "issuanceTitle": "Emisión",
+          "outcome": "Resultado",
+          "issued": "Emitido",
+          "failed": "Fallido",
+          "reference": "Referencia",
+          "referenceHelp": "La cuenta o el id de credencial que reporta el equipo.",
+          "note": "Nota",
+          "report": "Reportar emisión",
+          "reported": "Emisión reportada.",
+          "acknowledgeTitle": "Finalización",
+          "acknowledge": "Confirmar finalización",
+          "acknowledged": "Finalización confirmada.",
+          "acknowledgedLabel": "Confirmado",
+          "notAcknowledged": "Aún no confirmado"
+        },
+        "exceptions": {
+          "title": "Excepciones de aprovisionamiento",
+          "empty": "No hay excepciones en este caso.",
+          "file": "Registrar excepción",
+          "reason": "Motivo",
+          "reasonPlaceholder": "Qué salió mal",
+          "detail": "Detalle",
+          "resolve": "Resolver",
+          "resolution": "Resolución",
+          "resolutionPlaceholder": "Cómo se resolvió",
+          "resolved": "Excepción resuelta.",
+          "open": "Abierta",
+          "resolvedLabel": "Resuelta",
+          "filed": "Excepción registrada."
+        },
+        "tracker": {
+          "title": "Excepciones de aprovisionamiento",
+          "open": "Excepciones abiertas",
+          "stalled": "Atascados en emisión pendiente",
+          "stalledFor": "{{days}} días desde la entrega",
+          "empty": "Nada atascado: no hay excepciones abiertas ni casos atascados."
+        }
       },
       "title": "Solicitudes de acceso",
       "subtitle": "Revisa solicitudes de acceso como ayudante, negocio y más.",
       "status": "Estado",
       "capability": "Tipo de acceso",
+      "program": "Programa",
+      "triage": {
+        "total": "Total: {{count}}",
+        "priority": {
+          "urgent": "Urgente",
+          "high": "Prioridad alta",
+          "standard": "Estándar",
+          "waiting": "Esperando al solicitante"
+        }
+      },
       "all": "Todos",
+      "owner": "Responsable",
+      "ownerFilter": {
+        "all": "Todos",
+        "mine": "Míos",
+        "unassigned": "Sin asignar"
+      },
+      "unassigned": "Sin asignar",
+      "assignedTo": "Responsable: {{name}}",
+      "escalated": "Escalado: {{reason}}",
+      "transfer": {
+        "title": "Transferir caso",
+        "toReviewer": "Nuevo responsable",
+        "chooseReviewer": "Elige un revisor",
+        "note": "Nota para el nuevo responsable",
+        "submit": "Transferir",
+        "transferred": "Caso transferido"
+      },
+      "escalateReason": "Motivo de la escalación",
+      "escalatedToast": "Caso escalado",
+      "claim": "Reclamar",
+      "claimed": "Reclamado",
       "empty": "Ninguna solicitud coincide con estos filtros.",
       "loadMore": "Cargar más",
       "select": "Selecciona una solicitud para revisarla.",
@@ -6850,11 +6991,314 @@
       "no": "No",
       "answers": "Respuestas",
       "history": "Historial",
+      "fieldReview": {
+        "missing": "Campo obligatorio faltante",
+        "invalid": "No válido: {{issue}}",
+        "notInPolicy": "No está en la política actual",
+        "allValid": "Todas las respuestas son válidas según la política actual.",
+        "hasIssues": "Algunas respuestas necesitan atención antes de la aprobación."
+      },
+      "policyVersion": {
+        "title": "Versión de la política",
+        "submitted": "Enviada con",
+        "current": "Versión actual",
+        "changed": "La política cambió desde que se envió esta solicitud.",
+        "blocked": "La aprobación está bloqueada hasta que el solicitante vuelva a enviar con la política actual."
+      },
+      "timeline": {
+        "title": "Cronología",
+        "relatedRequest": "Solicitud relacionada:"
+      },
+      "attachments": {
+        "title": "Archivos adjuntos",
+        "empty": "No hay archivos adjuntos.",
+        "download": "Descargar",
+        "sizeKb": "{{kb}} KB",
+        "restrictedBadge": "Restringido",
+        "restrict": "Restringir",
+        "unrestrict": "Quitar restricción",
+        "restricted": "Archivo restringido.",
+        "unrestricted": "Restricción retirada.",
+        "restrictedDownload": "Restringido al revisor asignado"
+      },
+      "publicReason": {
+        "title": "Motivo público",
+        "help": "El motivo que se le comunicó al solicitante. Corríjalo aquí si es incorrecto; se le informa al solicitante sobre la corrección y el comprobante muestra el motivo corregido.",
+        "provHelp": "La nota es el motivo que ve el solicitante. Corrígala aquí si es incorrecta; el comprobante muestra la nota corregida.",
+        "save": "Guardar motivo",
+        "saved": "Motivo actualizado."
+      },
+      "privateNote": {
+        "title": "Nota privada",
+        "help": "Solo para revisores. El solicitante nunca ve esta nota. Déjela en blanco para borrarla.",
+        "placeholder": "Una nota para el próximo revisor…",
+        "save": "Guardar nota",
+        "saved": "Nota guardada."
+      },
+      "disclosure": {
+        "title": "Lo que ve el solicitante",
+        "help": "Vea exactamente lo que ve el solicitante, tomado de la misma vista y comprobante que lee el solicitante.",
+        "load": "Ver lo que ve el solicitante",
+        "status": "Estado",
+        "reason": "Motivo",
+        "reference": "Referencia del comprobante",
+        "withheld": "Se mantiene privado",
+        "withheldDetail": "Nota privada: {{privateNote}} · Entradas internas del historial: {{internal}} · Archivos restringidos: {{restricted}}"
+      },
+      "retention": {
+        "title": "Resumen de retención",
+        "help": "Qué se conserva en este caso y por cuánto tiempo.",
+        "load": "Mostrar resumen de retención",
+        "decisions": "Decisiones",
+        "attachments": "Archivos de respaldo",
+        "privateNote": "Nota privada",
+        "keptIndefinitely": "Se conserva indefinidamente para auditoría y retención legal",
+        "keptWithCase": "Se conserva con el caso",
+        "historyRows": "{{count}} entradas del historial",
+        "files": "{{count}} archivos · {{kb}} KB"
+      },
+      "grantChanges": {
+        "title": "Revisar cambios",
+        "subtitle": "Accesos suspendidos, por vencer y vencidos, seguimientos de restablecimiento y cambios recientes de permisos.",
+        "kind": "Mostrar",
+        "kinds": {
+          "suspended": "Suspendidos",
+          "expiring": "Por vencer",
+          "expired": "Vencidos",
+          "followups": "Seguimientos",
+          "recent": "Cambios recientes"
+        },
+        "empty": "No hay nada aquí.",
+        "select": "Selecciona un permiso para revisar su historial de cambios.",
+        "changed": "Permiso actualizado.",
+        "expires": "Vence el {{date}}",
+        "historyTitle": "Historial de cambios",
+        "historyEmpty": "Aún no hay cambios registrados para este permiso.",
+        "followup": {
+          "pending": "Seguimiento pendiente",
+          "done": "Seguimiento completado"
+        },
+        "followupTitle": "Seguimiento de restablecimiento",
+        "followupHint": "El restablecimiento no restaura todo: los anuncios de herramientas siguen sin publicarse hasta que el propietario los vuelva a publicar. Confirma que el titular vuelve a trabajar y cierra este seguimiento con una nota.",
+        "followupNotePlaceholder": "¿Qué confirmaste?",
+        "followupComplete": "Cerrar seguimiento",
+        "followupDone": "Seguimiento cerrado.",
+        "relatedTitle": "Otros accesos de este titular",
+        "relatedSummary": "{{total}} otros permisos: {{sameSubject}} sobre el mismo asunto, {{sameFamily}} de la misma familia, {{unrelated}} no relacionados.",
+        "sameSubject": "Mismo asunto",
+        "sameFamily": "Misma familia",
+        "unrelated": "No relacionado",
+        "previewTitle": "Vista previa de revocación",
+        "previewLoad": "Ver qué tocaría la revocación",
+        "previewListings": "{{count}} anuncios de herramientas se dejarían de publicar",
+        "previewAudience": "Se eliminaría la audiencia de inversores ({{datasets}}, {{count}} entidades)",
+        "previewOtherGrants": "{{count}} otros permisos de este titular",
+        "previewSourceRequest": "Otorgado por la solicitud {{id}} ({{status}})",
+        "actionsTitle": "Cambiar este permiso",
+        "reasonLabel": "Motivo",
+        "actions": {
+          "suspend": "Suspender",
+          "revoke": "Revocar",
+          "reinstate": "Restablecer",
+          "expire": "Marcar como vencido"
+        },
+        "status": {
+          "active": "Activo",
+          "suspended": "Suspendido",
+          "revoked": "Revocado",
+          "expired": "Vencido"
+        }
+      },
+      "policy": {
+        "title": "Gestionar política",
+        "subtitle": "Obtén una vista previa de un cambio de política, audita quién puede decidir cada tipo de acceso, registra instantáneas de versión, lee el texto del solicitante y planifica una reversión. La política en sí es código; nada aquí la edita.",
+        "tabs": {
+          "policies": "Política actual",
+          "preview": "Vista previa del cambio",
+          "eligibility": "Auditoría de elegibilidad",
+          "versions": "Versiones",
+          "copy": "Texto del solicitante",
+          "rollback": "Plan de reversión"
+        },
+        "policies": {
+          "empty": "No hay tipos de acceso en tu ámbito de revisión.",
+          "openRequests": "{{count}} solicitudes abiertas",
+          "activeGrants": "{{count}} permisos activos",
+          "decisions": "{{count}} decisiones",
+          "formFields": "Campos del formulario"
+        },
+        "preview": {
+          "hint": "Empieza desde la política actual, edita la versión propuesta y los campos, y luego obtén una vista previa de lo que tocaría el cambio. La vista previa no escribe nada.",
+          "proposedVersion": "Versión propuesta",
+          "required": "Obligatorio",
+          "fieldName": "Nombre del campo",
+          "fieldType": "Tipo de campo",
+          "addField": "Añadir campo",
+          "run": "Vista previa del cambio",
+          "versionChanged": "La versión cambiaría de {{from}} a {{to}}.",
+          "versionUnchanged": "La versión se mantiene en {{version}}.",
+          "added": "Añadidos: {{names}}",
+          "removed": "Eliminados: {{names}}",
+          "changed": "Cambiados: {{names}}",
+          "openRequests": "{{count}} solicitudes abiertas afectadas",
+          "activeGrants": "{{count}} permisos activos afectados",
+          "decisions": "{{count}} decisiones afectadas"
+        },
+        "eligibility": {
+          "gap": "Sin revisor elegible",
+          "empty": "No hay revisores elegibles.",
+          "decisions": "{{count}} decisiones",
+          "never": "nunca ha decidido",
+          "stale": "Decidió casos pero ya no es elegible"
+        },
+        "versions": {
+          "note": "Nota",
+          "notePlaceholder": "¿Por qué se registra esta versión?",
+          "record": "Registrar versión actual",
+          "recorded": "Versión registrada.",
+          "alreadyRecorded": "Esta versión ya está registrada.",
+          "empty": "Aún no hay versiones registradas para este tipo de acceso.",
+          "current": "actual",
+          "added": "Añadidos: {{names}}",
+          "removed": "Eliminados: {{names}}",
+          "changed": "Cambiados: {{names}}"
+        },
+        "copy": {
+          "locale": "Idioma de vista previa",
+          "capabilityLabel": "Lo que ve el solicitante",
+          "fields": "Campos de la solicitud",
+          "reasons": "Motivos de la decisión",
+          "statuses": "Estados",
+          "missing": "Traducciones faltantes",
+          "missingNone": "Cada clave de este texto existe en los cinco idiomas."
+        },
+        "rollback": {
+          "hint": "Un plan de reversión es un registro de lo que tocaría una reversión. La reversión en sí es un cambio de código; este plan no ejecuta nada.",
+          "target": "Revertir a la versión",
+          "noTarget": "Elige una versión",
+          "compute": "Calcular plan",
+          "noVersions": "Aún no hay una versión anterior registrada para este tipo de acceso. Registra la versión actual primero y vuelve a registrarla después de un cambio.",
+          "openRequests": "{{count}} solicitudes abiertas",
+          "activeGrants": "{{count}} permisos activos",
+          "decisions": "{{count}} decisiones",
+          "note": "Nota del plan",
+          "notePlaceholder": "¿Por qué se planifica esta reversión?",
+          "save": "Guardar plan",
+          "saved": "Plan de reversión guardado.",
+          "alreadySaved": "Ya hay un plan guardado para esta versión.",
+          "plans": "Planes guardados"
+        }
+      },
+      "reports": {
+        "delay": {
+          "delay": "Esperando {{wait}}",
+          "exceptions": "Excepciones abiertas: {{count}}",
+          "stalled": "Estancada",
+          "team": "Equipo: {{team}}",
+          "totals": "Retrasadas {{delayed}} · estancadas {{stalled}} · fallidas {{failed}}"
+        },
+        "empty": "Nada por aquí todavía.",
+        "pending": {
+          "byTemplate": "Por pregunta de plantilla",
+          "cases": "Casos",
+          "due": "Vence {{date}}",
+          "noDue": "Sin fecha límite",
+          "overdue": "Vencida",
+          "overdueLabel": "Vencida",
+          "reminders": "Recordatorios: {{count}}",
+          "totals": "En espera {{cases}} · vencidas {{overdue}}",
+          "untemplated": "Sin plantilla"
+        },
+        "queueAge": {
+          "accessTitle": "Solicitudes de acceso",
+          "buckets": {
+            "1_to_7_days": "1 a 7 días",
+            "7_to_30_days": "7 a 30 días",
+            "over_30_days": "Más de 30 días",
+            "under_1_day": "Menos de un día"
+          },
+          "capability": "Capacidad",
+          "kind": "Tipo",
+          "oldestTitle": "Más antiguas en espera",
+          "provisioningTitle": "Solicitudes de aprovisionamiento",
+          "total": "Total",
+          "totals": "Abiertas {{open}} · trabajo del revisor {{actionable}} · esperando al solicitante {{waiting}}",
+          "waitingTitle": "Esperando al solicitante"
+        },
+        "sampling": {
+          "chooseOutcome": "Elegir un resultado",
+          "create": "Tomar una muestra",
+          "note": "Nota de revisión",
+          "notePlaceholder": "¿Qué encontraste?",
+          "outcome": {
+            "concern": "Con reservas",
+            "confirmed": "Confirmada",
+            "pending": "Pendiente de revisión"
+          },
+          "perCapability": "Por capacidad",
+          "period": "Período en días",
+          "review": "Resultado de la revisión",
+          "reviewed": "Revisión registrada.",
+          "sampled": "Muestra de {{count}} decisiones.",
+          "submit": "Registrar revisión"
+        },
+        "subtitle": "Cómo avanzan las colas de revisión: tiempos de espera, decisiones, información pendiente, retrasos de aprovisionamiento y decisiones muestreadas.",
+        "tabs": {
+          "decisionVolume": "Volumen de decisiones",
+          "pendingInformation": "Información pendiente",
+          "provisioningDelay": "Retraso de aprovisionamiento",
+          "qualitySampling": "Muestreo de calidad",
+          "queueAge": "Antigüedad en cola"
+        },
+        "title": "Seguimiento de operaciones",
+        "volume": {
+          "approved": "Aprobadas",
+          "byCapability": "Por capacidad",
+          "byDay": "Por día",
+          "byReviewer": "Por revisor",
+          "declined": "Rechazadas",
+          "period": "Período en días",
+          "totals": "Total {{total}} · aprobadas {{approved}} · rechazadas {{declined}}",
+          "unknownReviewer": "Revisor desconocido"
+        }
+      },
+      "duplicates": {
+        "title": "Solicitudes duplicadas",
+        "empty": "No hay solicitudes duplicadas.",
+        "linkedTo": "Vinculada a:",
+        "link": "Vincular",
+        "unlink": "Desvincular",
+        "open": "Abrir",
+        "linked": "Vinculada a la solicitud duplicada.",
+        "unlinked": "Vínculo eliminado.",
+        "sameApplicant": "Mismo solicitante"
+      },
       "currentAccess": "Acceso actual",
       "policyChanged": "La política cambió después del envío. La aprobación verifica la política actual.",
       "reasonCode": "Motivo que verá el solicitante",
       "note": "Nota interna (el solicitante no la ve)",
       "informationRequest": "¿Qué debe agregar el solicitante?",
+      "infoRequest": {
+        "template": "Plantilla de pregunta",
+        "dueDate": "Fecha límite (opcional)"
+      },
+      "information": {
+        "title": "Solicitud de información",
+        "question": "Pregunta",
+        "askedBy": "Preguntado por",
+        "responded": "Respondido el {{date}}",
+        "waiting": "Esperando la respuesta del solicitante.",
+        "noChanges": "El solicitante no cambió las respuestas."
+      },
+      "reminder": {
+        "sent": "Recordatorios enviados: {{count}}",
+        "lastSent": "Último envío {{date}}",
+        "send": "Enviar recordatorio",
+        "sentToast": "Recordatorio enviado.",
+        "tooSoon": "Ya se envió un recordatorio recientemente. Espere antes de enviar otro."
+      },
+      "due": "Vence {{date}}",
+      "overdue": "Atrasado",
       "investorConfirm": "He revisado la audiencia y los informes solicitados; la aprobación solo crea este acceso de informes con alcance limitado.",
       "retainedScope": {
         "title": "Ámbito retenido",
@@ -6867,12 +7311,19 @@
         "claim": "Iniciar revisión",
         "request_information": "Pedir información",
         "approve": "Aprobar",
-        "decline": "Rechazar"
+        "decline": "Rechazar",
+        "escalate": "Escalar"
       },
       "decided": "Decisión guardada",
+      "declineNoteRequired": "Un rechazo necesita un motivo que el solicitante pueda leer.",
       "errors": {
         "selfReview": "No puedes revisar tu propia solicitud.",
-        "notPermitted": "No tienes permiso para decidir esta solicitud."
+        "notPermitted": "No tienes permiso para decidir esta solicitud.",
+        "notOwner": "Solo el responsable del caso o un superadministrador puede hacer eso.",
+        "alreadyClaimed": "Este caso ya lo reclamó otro revisor.",
+        "caseUnassigned": "Este caso aún no tiene responsable. Reclámalo primero.",
+        "duplicateCycle": "Esas dos solicitudes ya están vinculadas entre sí.",
+        "notDuplicate": "Esa solicitud no es un duplicado de este caso."
       }
     },
     "accessRequired": "Primero necesitas un acceso aprobado.",
@@ -6897,7 +7348,41 @@
       "claim": "Revisión iniciada",
       "request_information": "El revisor pidió información",
       "approve": "Aprobada",
-      "decline": "Rechazada"
+      "decline": "Rechazada",
+      "create": "Solicitud creada",
+      "create_and_submit": "Solicitud creada y enviada",
+      "transfer": "Caso transferido",
+      "escalate": "Caso escalado",
+      "attach": "Archivo adjunto",
+      "detach": "Archivo eliminado",
+      "link_duplicate": "Vinculada a una solicitud duplicada",
+      "unlink_duplicate": "Vínculo duplicado eliminado",
+      "created": "Solicitud creada",
+      "assigned": "Revisor asignado",
+      "escalated": "Escalado",
+      "approved": "Aprobada",
+      "declined": "Rechazada",
+      "remind": "Recordatorio enviado",
+      "edit_public_reason": "Motivo público corregido",
+      "restrict_attachment": "Archivo restringido",
+      "unrestrict_attachment": "Restricción del archivo retirada",
+      "decision_note_edited": "Nota de decisión corregida",
+      "handoff": "Entregado para aprovisionamiento",
+      "issuance_reported": "Emisión reportada",
+      "acknowledged": "Finalización confirmada"
+    },
+    "attachments": {
+      "title": "Archivos adjuntos",
+      "help": "Adjunta hasta 5 archivos, de 10 MB cada uno. PDF, imágenes, texto sin formato, CSV o documentos de Office.",
+      "choose": "Elegir un archivo",
+      "upload": "Subir",
+      "remove": "Eliminar",
+      "empty": "Aún no hay archivos adjuntos.",
+      "uploaded": "Archivo adjunto.",
+      "removed": "Archivo eliminado.",
+      "tooMany": "Esta solicitud ya tiene el número máximo de archivos.",
+      "typeNotAllowed": "Ese tipo de archivo no se puede adjuntar.",
+      "notEditable": "Esta solicitud ya no admite archivos."
     },
     "useNow": {
       "helper.offer_services": "Buscar trabajo en Jobs",

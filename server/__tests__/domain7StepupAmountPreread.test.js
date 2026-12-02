@@ -8,6 +8,10 @@
  * still proves fresh auth and the checker re-binds at decision time, but
  * the failure mode is fail-open on the binding. Fix: return 503 instead of
  * proceeding unbound when the amount pre-read errors.
+ *
+ * Email-audit batch, decision 1: the withdrawal-approve route is removed
+ * (410 credit_withdrawal_removed), so its pre-read is gone with it. The
+ * settlement-payout half of #19 is unchanged.
  */
 
 const { mockQuery, resetMocks } = require('./setup');
@@ -106,44 +110,14 @@ describe('Domain 7 #19: settlement payout amount pre-read', () => {
   });
 });
 
-describe('Domain 7 #19: withdrawal approve amount pre-read', () => {
+describe('Domain 7 #19: withdrawal approve removed (decision 1)', () => {
   const url = '/api/admin/super/oxsteed-credit/withdrawals/w-1/approve';
 
-  test('pre-read failure fails closed with 503; step-up is never verified unbound', async () => {
-    mockQuery.mockImplementation(async (sql) => {
-      const text = String(sql);
-      if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
-      }
-      if (text.includes('FROM oxsteed_credit_withdrawals')) throw new Error('db down');
-      return { rows: [], rowCount: 0 };
-    });
+  test('approve returns 410 without a pre-read, step-up, or pending action', async () => {
     const res = await request(buildApp()).post(url).set('Authorization', bearer()).send(STEPUP_BODY);
-    expect(res.status).toBe(503);
-    expect(res.body.code).toBe('credit_stepup_amount_preread_failed');
+    expect(res.status).toBe(410);
+    expect(res.body.code).toBe('credit_withdrawal_removed');
     expect(stepup.verifyStepupChallenge).not.toHaveBeenCalled();
     expect(requestPendingAction).not.toHaveBeenCalled();
-  });
-
-  test('pre-read success still binds the step-up to amount_cents and queues', async () => {
-    mockQuery.mockImplementation(async (sql) => {
-      const text = String(sql);
-      if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
-      }
-      if (text.includes('FROM oxsteed_credit_withdrawals')) {
-        return { rows: [{ amount_cents: 7500 }] };
-      }
-      return { rows: [], rowCount: 0 };
-    });
-    const res = await request(buildApp()).post(url).set('Authorization', bearer()).send(STEPUP_BODY);
-    expect(res.status).toBe(202);
-    expect(stepup.verifyStepupChallenge).toHaveBeenCalledWith(expect.objectContaining({
-      actionType: 'withdrawal',
-      expectedAmountCents: 7500,
-    }));
-    expect(requestPendingAction).toHaveBeenCalledWith(expect.objectContaining({
-      actionType: 'credit_withdrawal_approval',
-    }));
   });
 });

@@ -17,7 +17,9 @@ const {
   issueAccountLetter,
   resolveTransferRecipientByAccountNumber,
   resolveTransferRecipientByCardNumber,
+  resolveTransferRecipientByMemberCode,
   customerCreditStatementCsv,
+  creditLocaleFromHeader,
   MAX_STATEMENT_EXPORT_ROWS,
   MAX_TRANSACTION_CENTS,
   MAX_CUSTOMER_BALANCE_CENTS,
@@ -534,6 +536,7 @@ async function downloadMyAccountLetter(req, res, next) {
     const { filename, text } = await issueAccountLetter({
       customerId: req.user.id,
       currencyCode: req.body?.currencyCode || req.body?.currency_code || req.query.currencyCode || 'USD',
+      locale: creditLocaleFromHeader(req.get('Accept-Language')),
       challengeId: req.body?.stepupChallengeId || req.body?.stepup_challenge_id,
       code: req.body?.stepupCode || req.body?.stepup_code,
       correlationId: req.correlationId || req.get('X-Request-ID') || null,
@@ -570,7 +573,7 @@ async function downloadMyStatement(req, res, next) {
       'Content-Disposition': `attachment; filename="${filename}"`,
       'Cache-Control': 'no-store',
     });
-    res.send(customerCreditStatementCsv(statement));
+    res.send(customerCreditStatementCsv(statement, { locale: creditLocaleFromHeader(req.get('Accept-Language')) }));
   } catch (error) {
     next(error);
   }
@@ -597,7 +600,7 @@ async function downloadAdminCustomerStatement(req, res, next) {
       'Content-Disposition': `attachment; filename="${filename}"`,
       'Cache-Control': 'no-store',
     });
-    res.send(customerCreditStatementCsv(statement));
+    res.send(customerCreditStatementCsv(statement, { locale: creditLocaleFromHeader(req.get('Accept-Language')) }));
   } catch (error) {
     next(error);
   }
@@ -737,18 +740,24 @@ async function lookupTransferRecipient(req, res, next) {
 // Credit redesign (D-798): resolve a transfer recipient by account number
 // or by card number (a scanned card or QR code carries the same 16-digit
 // number), so the Send drawer accepts more than a pasted customer UUID.
+// Email-audit batch A4 (D-1003): member code joins them, so the 8-digit
+// code the Send hint tells users to ask for finally resolves.
 // Exactly one identifier is accepted; an unresolvable identifier is a
 // 404 with the same code as the UUID lookup, never a guessed recipient.
 async function resolveMyTransferRecipient(req, res, next) {
   try {
     const accountNumber = req.body?.accountNumber || req.body?.account_number || null;
     const cardNumber = req.body?.cardNumber || req.body?.card_number || null;
-    if (Boolean(accountNumber) === Boolean(cardNumber)) {
-      throw new AppError('Provide exactly one of accountNumber or cardNumber', 400, 'credit_recipient_identifier_required');
+    const memberCode = req.body?.memberCode || req.body?.member_code || null;
+    const provided = [accountNumber, cardNumber, memberCode].filter(Boolean).length;
+    if (provided !== 1) {
+      throw new AppError('Provide exactly one of accountNumber, cardNumber, or memberCode', 400, 'credit_recipient_identifier_required');
     }
     const recipient = accountNumber
       ? await resolveTransferRecipientByAccountNumber(accountNumber)
-      : await resolveTransferRecipientByCardNumber(cardNumber);
+      : cardNumber
+        ? await resolveTransferRecipientByCardNumber(cardNumber)
+        : await resolveTransferRecipientByMemberCode(memberCode);
     if (!recipient) {
       throw new AppError('Recipient customer was not found', 404, 'credit_recipient_not_found');
     }

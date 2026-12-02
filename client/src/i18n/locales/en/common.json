@@ -6644,7 +6644,19 @@
         "staff_reviewer": "Staff reviewer",
         "staff_support": "Staff support agent"
       },
-      "title": "Provisioning requests"
+      "title": "Provisioning requests",
+      "teams": {
+        "admin_accounts": "Admin accounts",
+        "platform_credentials": "Platform credentials",
+        "partnerships": "Partnerships",
+        "operations": "Operations"
+      },
+      "issuance": {
+        "not_started": "Not started",
+        "pending": "Pending issuance",
+        "issued": "Issued",
+        "failed": "Failed"
+      }
     },
     "resumes": {
       "creditStatus": {
@@ -6679,7 +6691,40 @@
     },
     "editTitle": "Application: {{capability}}",
     "reviewerAsked": "The reviewer asked:",
+    "infoDue": "The reviewer asked for a response by {{date}}.",
+    "questionTemplates": {
+      "missing_document": { "title": "Missing document", "body": "Please provide the missing document or proof for this application, so we can verify it." },
+      "clarify_answer": { "title": "Clarify an answer", "body": "Please clarify your answer so we can verify the details." },
+      "identity_proof": { "title": "Proof of identity", "body": "Please provide proof of identity matching the name on this application." },
+      "business_details": { "title": "Business details", "body": "Please confirm the business details: the legal name, the address, and who may act for the business." },
+      "payout_setup": { "title": "Payout setup", "body": "Please complete your payout setup so we can pay you if this application is approved." },
+      "reports_scope": { "title": "Reports scope", "body": "Please confirm exactly which reports you need and for which entities." },
+      "franchise_territory": { "title": "Franchise territory", "body": "Please confirm the territory you are applying for and your operating plan." },
+      "custom": { "title": "Write your own question" }
+    },
     "choose": "Choose…",
+    "decide": {
+      "confirm": {
+        "title": "Check before you confirm",
+        "applicant": "Applicant",
+        "access": "Access",
+        "request": "Request",
+        "subject": "Subject",
+        "policyVersion": "Policy version",
+        "reason": "Reason",
+        "note": "Note",
+        "retainedScope": "Retained scope",
+        "approve": "Confirm approval",
+        "decline": "Confirm decline",
+        "cancel": "Back to review"
+      },
+      "conflict": {
+        "title": "This case changed",
+        "body": "Someone changed this case while you were reviewing it. Your draft is still here. Reload to see the latest version, then decide again.",
+        "reload": "Reload latest case",
+        "changed": "Now {{status}}, version {{version}}"
+      }
+    },
     "listHint": "Separate items with commas.",
     "withdrawTitle": "Withdraw application?",
     "withdrawConfirm": "Your {{capability}} application will be closed. You can apply again later.",
@@ -6742,6 +6787,21 @@
       "approved": "Approved",
       "declined": "Declined",
       "withdrawn": "Withdrawn"
+    },
+    "receipt": {
+      "title": "Decision receipt",
+      "reference": "Reference",
+      "decision": "Decision",
+      "decidedAt": "Decided",
+      "capability": "Access",
+      "kind": "Request",
+      "subject": "Subject",
+      "reason": "Reason",
+      "policyVersion": "Policy version",
+      "grantId": "Grant",
+      "view": "View receipt",
+      "hide": "Hide receipt",
+      "loadFailed": "Could not load the receipt."
     },
     "reasons": {
       "review_complete": "Review complete.",
@@ -6812,6 +6872,7 @@
       "applyAgain": "Apply again",
       "retry": "Try again",
       "cancel": "Cancel",
+      "remove": "Remove",
       "confirmWithdraw": "Withdraw application"
     },
     "toast": {
@@ -6832,14 +6893,94 @@
       "nav": "Access applications",
       "provisioning": {
         "empty": "No provisioning requests.",
+        "kind": "Kind",
+        "outOfScope": "Provisioning requests outside your review scope are hidden.",
+        "detail": "Details",
+        "timeline": "Timeline",
         "subtitle": "Staff, device, service-account, and partner requests from signup. A decision records who decided; it grants nothing by itself.",
-        "title": "Signup provisioning requests"
+        "title": "Signup provisioning requests",
+        "routing": {
+          "title": "Provisioning routing",
+          "team": "Owning team",
+          "defaultTeam": "Default: {{team}}",
+          "handoff": "Hand off",
+          "handoffNote": "Handoff note",
+          "handoffNotePlaceholder": "What the team needs to know",
+          "handedOff": "Handed off to the owning team.",
+          "issuanceTitle": "Issuance",
+          "outcome": "Outcome",
+          "issued": "Issued",
+          "failed": "Failed",
+          "reference": "Reference",
+          "referenceHelp": "The account or credential id the team reports.",
+          "note": "Note",
+          "report": "Report issuance",
+          "reported": "Issuance reported.",
+          "acknowledgeTitle": "Completion",
+          "acknowledge": "Acknowledge completion",
+          "acknowledged": "Completion acknowledged.",
+          "acknowledgedLabel": "Acknowledged",
+          "notAcknowledged": "Not yet acknowledged"
+        },
+        "exceptions": {
+          "title": "Provisioning exceptions",
+          "empty": "No exceptions on this case.",
+          "file": "File exception",
+          "reason": "Reason",
+          "reasonPlaceholder": "What went wrong",
+          "detail": "Detail",
+          "resolve": "Resolve",
+          "resolution": "Resolution",
+          "resolutionPlaceholder": "How it was resolved",
+          "resolved": "Exception resolved.",
+          "open": "Open",
+          "resolvedLabel": "Resolved",
+          "filed": "Exception filed."
+        },
+        "tracker": {
+          "title": "Provisioning exceptions",
+          "open": "Open exceptions",
+          "stalled": "Stalled in pending issuance",
+          "stalledFor": "{{days}} days since handoff",
+          "empty": "Nothing stuck: no open exceptions and no stalled cases."
+        }
       },
       "title": "Access applications",
       "subtitle": "Review applications for helper, business and other access.",
       "status": "Status",
       "capability": "Access type",
+      "program": "Program",
+      "triage": {
+        "total": "Total: {{count}}",
+        "priority": {
+          "urgent": "Urgent",
+          "high": "High priority",
+          "standard": "Standard",
+          "waiting": "Waiting on applicant"
+        }
+      },
       "all": "All",
+      "owner": "Owner",
+      "ownerFilter": {
+        "all": "All owners",
+        "mine": "Mine",
+        "unassigned": "Unassigned"
+      },
+      "unassigned": "Unassigned",
+      "assignedTo": "Owner: {{name}}",
+      "escalated": "Escalated: {{reason}}",
+      "transfer": {
+        "title": "Transfer case",
+        "toReviewer": "New owner",
+        "chooseReviewer": "Choose a reviewer",
+        "note": "Note to the new owner",
+        "submit": "Transfer",
+        "transferred": "Case transferred"
+      },
+      "escalateReason": "Escalation reason",
+      "escalatedToast": "Case escalated",
+      "claim": "Claim",
+      "claimed": "Claimed",
       "empty": "No applications match these filters.",
       "loadMore": "Load more",
       "select": "Select an application to review it.",
@@ -6850,11 +6991,314 @@
       "no": "No",
       "answers": "Answers",
       "history": "History",
+      "fieldReview": {
+        "missing": "Required field missing",
+        "invalid": "Invalid: {{issue}}",
+        "notInPolicy": "Not in the current policy",
+        "allValid": "All answers are valid under the current policy.",
+        "hasIssues": "Some answers need attention before approval."
+      },
+      "policyVersion": {
+        "title": "Policy version",
+        "submitted": "Submitted under",
+        "current": "Current version",
+        "changed": "The policy changed since this application was submitted.",
+        "blocked": "Approval is blocked until the applicant resubmits under the current policy."
+      },
+      "timeline": {
+        "title": "Timeline",
+        "relatedRequest": "Related application:"
+      },
+      "attachments": {
+        "title": "Supporting files",
+        "empty": "No files attached.",
+        "download": "Download",
+        "sizeKb": "{{kb}} KB",
+        "restrictedBadge": "Restricted",
+        "restrict": "Restrict",
+        "unrestrict": "Lift restriction",
+        "restricted": "File restricted.",
+        "unrestricted": "Restriction lifted.",
+        "restrictedDownload": "Restricted to the assigned reviewer"
+      },
+      "publicReason": {
+        "title": "Public reason",
+        "help": "The reason the applicant was given. Correct it here if it is wrong; the applicant is told about the correction and the receipt shows the corrected reason.",
+        "provHelp": "The note is the reason the applicant sees. Correct it here if it is wrong; the receipt shows the corrected note.",
+        "save": "Save reason",
+        "saved": "Reason updated."
+      },
+      "privateNote": {
+        "title": "Private note",
+        "help": "Reviewers only. The applicant never sees this note. Leave it blank to clear the note.",
+        "placeholder": "A note for the next reviewer…",
+        "save": "Save note",
+        "saved": "Note saved."
+      },
+      "disclosure": {
+        "title": "What the applicant sees",
+        "help": "Preview exactly what the applicant sees, taken from the same view and receipt the applicant reads.",
+        "load": "Preview what the applicant sees",
+        "status": "Status",
+        "reason": "Reason",
+        "reference": "Receipt reference",
+        "withheld": "Kept private",
+        "withheldDetail": "Private note: {{privateNote}} · Internal history entries: {{internal}} · Restricted files: {{restricted}}"
+      },
+      "retention": {
+        "title": "Retention summary",
+        "help": "What is kept for this case, and for how long.",
+        "load": "Show retention summary",
+        "decisions": "Decisions",
+        "attachments": "Supporting files",
+        "privateNote": "Private note",
+        "keptIndefinitely": "Kept indefinitely for audit and legal retention",
+        "keptWithCase": "Kept with the case",
+        "historyRows": "{{count}} history entries",
+        "files": "{{count}} files · {{kb}} KB"
+      },
+      "grantChanges": {
+        "title": "Review changes",
+        "subtitle": "Suspended, expiring and expired access, reinstatement follow-ups, and recent grant changes.",
+        "kind": "Show",
+        "kinds": {
+          "suspended": "Suspended",
+          "expiring": "Expiring soon",
+          "expired": "Expired",
+          "followups": "Follow-ups",
+          "recent": "Recent changes"
+        },
+        "empty": "Nothing here.",
+        "select": "Select a grant to review its change history.",
+        "changed": "Grant updated.",
+        "expires": "Expires {{date}}",
+        "historyTitle": "Change history",
+        "historyEmpty": "No recorded changes for this grant yet.",
+        "followup": {
+          "pending": "Follow-up pending",
+          "done": "Follow-up done"
+        },
+        "followupTitle": "Reinstatement follow-up",
+        "followupHint": "Reinstatement does not restore everything: tool listings stay unpublished until the owner re-publishes them. Confirm the holder is working again, then close this follow-up with a note.",
+        "followupNotePlaceholder": "What did you confirm?",
+        "followupComplete": "Close follow-up",
+        "followupDone": "Follow-up closed.",
+        "relatedTitle": "Other access for this holder",
+        "relatedSummary": "{{total}} other grants: {{sameSubject}} on the same subject, {{sameFamily}} in the same family, {{unrelated}} unrelated.",
+        "sameSubject": "Same subject",
+        "sameFamily": "Same family",
+        "unrelated": "Unrelated",
+        "previewTitle": "Revocation preview",
+        "previewLoad": "Preview what revoking would touch",
+        "previewListings": "{{count}} tool listings would be unpublished",
+        "previewAudience": "Investor audience would be removed ({{datasets}}, {{count}} entities)",
+        "previewOtherGrants": "{{count}} other grants for this holder",
+        "previewSourceRequest": "Granted by request {{id}} ({{status}})",
+        "actionsTitle": "Change this grant",
+        "reasonLabel": "Reason",
+        "actions": {
+          "suspend": "Suspend",
+          "revoke": "Revoke",
+          "reinstate": "Reinstate",
+          "expire": "Mark expired"
+        },
+        "status": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "revoked": "Revoked",
+          "expired": "Expired"
+        }
+      },
+      "policy": {
+        "title": "Manage policy",
+        "subtitle": "Preview a policy change, audit who can decide each access type, record version snapshots, read the applicant copy, and plan a rollback. Policy itself is code; nothing here edits it.",
+        "tabs": {
+          "policies": "Current policy",
+          "preview": "Change preview",
+          "eligibility": "Eligibility audit",
+          "versions": "Versions",
+          "copy": "Applicant copy",
+          "rollback": "Rollback plan"
+        },
+        "policies": {
+          "empty": "No access types in your review scope.",
+          "openRequests": "{{count}} open requests",
+          "activeGrants": "{{count}} active grants",
+          "decisions": "{{count}} decisions",
+          "formFields": "Form fields"
+        },
+        "preview": {
+          "hint": "Start from the live policy, edit the proposed version and fields, then preview what the change would touch. The preview writes nothing.",
+          "proposedVersion": "Proposed version",
+          "required": "Required",
+          "fieldName": "Field name",
+          "fieldType": "Field type",
+          "addField": "Add field",
+          "run": "Preview change",
+          "versionChanged": "Version would change from {{from}} to {{to}}.",
+          "versionUnchanged": "Version stays {{version}}.",
+          "added": "Added: {{names}}",
+          "removed": "Removed: {{names}}",
+          "changed": "Changed: {{names}}",
+          "openRequests": "{{count}} open requests affected",
+          "activeGrants": "{{count}} active grants affected",
+          "decisions": "{{count}} decisions affected"
+        },
+        "eligibility": {
+          "gap": "No eligible reviewer",
+          "empty": "No eligible reviewers.",
+          "decisions": "{{count}} decisions",
+          "never": "never decided",
+          "stale": "Decided cases but no longer eligible"
+        },
+        "versions": {
+          "note": "Note",
+          "notePlaceholder": "Why is this version being recorded?",
+          "record": "Record current version",
+          "recorded": "Version recorded.",
+          "alreadyRecorded": "This version is already recorded.",
+          "empty": "No versions recorded for this access type yet.",
+          "current": "current",
+          "added": "Added: {{names}}",
+          "removed": "Removed: {{names}}",
+          "changed": "Changed: {{names}}"
+        },
+        "copy": {
+          "locale": "Preview language",
+          "capabilityLabel": "What the applicant sees",
+          "fields": "Application fields",
+          "reasons": "Decision reasons",
+          "statuses": "Statuses",
+          "missing": "Missing translations",
+          "missingNone": "Every key in this copy exists in all five languages."
+        },
+        "rollback": {
+          "hint": "A rollback plan is a record of what a rollback would touch. The rollback itself is a code change; this plan executes nothing.",
+          "target": "Roll back to version",
+          "noTarget": "Choose a version",
+          "compute": "Compute plan",
+          "noVersions": "No earlier version is recorded for this access type yet. Record the current version first, then record again after a change.",
+          "openRequests": "{{count}} open requests",
+          "activeGrants": "{{count}} active grants",
+          "decisions": "{{count}} decisions",
+          "note": "Plan note",
+          "notePlaceholder": "Why is this rollback planned?",
+          "save": "Save plan",
+          "saved": "Rollback plan saved.",
+          "alreadySaved": "A plan for this version is already saved.",
+          "plans": "Saved plans"
+        }
+      },
+      "reports": {
+        "delay": {
+          "delay": "Waiting {{wait}}",
+          "exceptions": "Open exceptions: {{count}}",
+          "stalled": "Stalled",
+          "team": "Team: {{team}}",
+          "totals": "Delayed {{delayed}} · stalled {{stalled}} · failed {{failed}}"
+        },
+        "empty": "Nothing here yet.",
+        "pending": {
+          "byTemplate": "By template question",
+          "cases": "Cases",
+          "due": "Due {{date}}",
+          "noDue": "No due date",
+          "overdue": "Overdue",
+          "overdueLabel": "Overdue",
+          "reminders": "Reminders: {{count}}",
+          "totals": "Waiting {{cases}} · overdue {{overdue}}",
+          "untemplated": "No template"
+        },
+        "queueAge": {
+          "accessTitle": "Access applications",
+          "buckets": {
+            "1_to_7_days": "1 to 7 days",
+            "7_to_30_days": "7 to 30 days",
+            "over_30_days": "Over 30 days",
+            "under_1_day": "Under a day"
+          },
+          "capability": "Capability",
+          "kind": "Kind",
+          "oldestTitle": "Oldest waiting",
+          "provisioningTitle": "Provisioning requests",
+          "total": "Total",
+          "totals": "Open {{open}} · reviewer work {{actionable}} · waiting on the applicant {{waiting}}",
+          "waitingTitle": "Waiting on the applicant"
+        },
+        "sampling": {
+          "chooseOutcome": "Choose an outcome",
+          "create": "Draw a sample",
+          "note": "Review note",
+          "notePlaceholder": "What did you find?",
+          "outcome": {
+            "concern": "Concern",
+            "confirmed": "Confirmed",
+            "pending": "Awaiting review"
+          },
+          "perCapability": "Per capability",
+          "period": "Period in days",
+          "review": "Review outcome",
+          "reviewed": "Review recorded.",
+          "sampled": "Sampled {{count}} decisions.",
+          "submit": "Record review"
+        },
+        "subtitle": "How the review queues are moving: waiting time, decision counts, information still owed, provisioning delays, and sampled decisions.",
+        "tabs": {
+          "decisionVolume": "Decision volume",
+          "pendingInformation": "Pending information",
+          "provisioningDelay": "Provisioning delay",
+          "qualitySampling": "Quality sampling",
+          "queueAge": "Queue age"
+        },
+        "title": "Track operations",
+        "volume": {
+          "approved": "Approved",
+          "byCapability": "By capability",
+          "byDay": "By day",
+          "byReviewer": "By reviewer",
+          "declined": "Declined",
+          "period": "Period in days",
+          "totals": "Total {{total}} · approved {{approved}} · declined {{declined}}",
+          "unknownReviewer": "Unknown reviewer"
+        }
+      },
+      "duplicates": {
+        "title": "Duplicate requests",
+        "empty": "No duplicate requests.",
+        "linkedTo": "Linked to:",
+        "link": "Link",
+        "unlink": "Unlink",
+        "open": "Open",
+        "linked": "Linked to the duplicate request.",
+        "unlinked": "Link removed.",
+        "sameApplicant": "Same applicant"
+      },
       "currentAccess": "Current access",
       "policyChanged": "The policy changed after this was submitted. Approval checks the current policy.",
       "reasonCode": "Reason shown to the applicant",
       "note": "Internal note (not shown to the applicant)",
       "informationRequest": "What should the applicant add?",
+      "infoRequest": {
+        "template": "Question template",
+        "dueDate": "Due date (optional)"
+      },
+      "information": {
+        "title": "Information request",
+        "question": "Question",
+        "askedBy": "Asked by",
+        "responded": "Answered on {{date}}",
+        "waiting": "Waiting for the applicant to respond.",
+        "noChanges": "The applicant made no changes to the answers."
+      },
+      "reminder": {
+        "sent": "Reminders sent: {{count}}",
+        "lastSent": "Last sent {{date}}",
+        "send": "Send reminder",
+        "sentToast": "Reminder sent.",
+        "tooSoon": "A reminder was already sent recently. Please wait before sending another."
+      },
+      "due": "Due {{date}}",
+      "overdue": "Overdue",
       "investorConfirm": "I reviewed the requested audience and datasets; approval creates only this scoped reporting access.",
       "retainedScope": {
         "title": "Retained scope",
@@ -6867,12 +7311,19 @@
         "claim": "Start review",
         "request_information": "Ask for information",
         "approve": "Approve",
-        "decline": "Decline"
+        "decline": "Decline",
+        "escalate": "Escalate"
       },
       "decided": "Decision saved",
+      "declineNoteRequired": "A decline needs a reason the applicant can read.",
       "errors": {
         "selfReview": "You cannot review your own application.",
-        "notPermitted": "You do not have permission to decide this application."
+        "notPermitted": "You do not have permission to decide this application.",
+        "notOwner": "Only the case owner or a super admin can do that.",
+        "alreadyClaimed": "This case is already claimed by another reviewer.",
+        "caseUnassigned": "This case has no owner yet. Claim it first.",
+        "duplicateCycle": "Those two requests already link to each other.",
+        "notDuplicate": "That request is not a duplicate of this case."
       }
     },
     "accessRequired": "This needs approved access first.",
@@ -6897,7 +7348,41 @@
       "claim": "Review started",
       "request_information": "Reviewer asked for information",
       "approve": "Approved",
-      "decline": "Declined"
+      "decline": "Declined",
+      "create": "Application created",
+      "create_and_submit": "Application created and submitted",
+      "transfer": "Case transferred",
+      "escalate": "Case escalated",
+      "attach": "File attached",
+      "detach": "File removed",
+      "link_duplicate": "Linked to a duplicate request",
+      "unlink_duplicate": "Duplicate link removed",
+      "created": "Request created",
+      "assigned": "Reviewer assigned",
+      "escalated": "Escalated",
+      "approved": "Approved",
+      "declined": "Declined",
+      "remind": "Reminder sent",
+      "edit_public_reason": "Public reason corrected",
+      "restrict_attachment": "File restricted",
+      "unrestrict_attachment": "File restriction lifted",
+      "decision_note_edited": "Decision note corrected",
+      "handoff": "Handed off for provisioning",
+      "issuance_reported": "Issuance reported",
+      "acknowledged": "Completion acknowledged"
+    },
+    "attachments": {
+      "title": "Supporting files",
+      "help": "Attach up to 5 files, 10 MB each. PDF, images, plain text, CSV, or office documents.",
+      "choose": "Choose a file",
+      "upload": "Upload",
+      "remove": "Remove",
+      "empty": "No files attached yet.",
+      "uploaded": "File attached.",
+      "removed": "File removed.",
+      "tooMany": "This application already has the maximum number of files.",
+      "typeNotAllowed": "That file type cannot be attached.",
+      "notEditable": "This application can no longer take files."
     },
     "useNow": {
       "helper.offer_services": "Find work on Jobs",

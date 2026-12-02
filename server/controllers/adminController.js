@@ -114,6 +114,33 @@ exports.getReports = async (req, res) => {
   }
 };
 
+// ─── Content Reports: Detail (C10, D-1025, P2-10) ───────────────
+// The list page had no single-report read, so the detail route had no
+// backend leg. Same guard as the review PUT; 404 when the id is unknown.
+exports.getReport = async (req, res) => {
+  try {
+    if (!(await tableExists('content_reports'))) {
+      return res.status(400).json({ error: 'Content reports table not available.' });
+    }
+    const { rows } = await db.query(`
+      SELECT
+        cr.*,
+        u_reporter.first_name || ' ' || u_reporter.last_name AS reporter_name,
+        u_reporter.email AS reporter_email,
+        u_reviewed.first_name || ' ' || u_reviewed.last_name AS reviewed_by_name
+      FROM content_reports cr
+      LEFT JOIN users u_reporter ON cr.reporter_id = u_reporter.id
+      LEFT JOIN users u_reviewed ON cr.reviewed_by = u_reviewed.id
+      WHERE cr.id = $1
+    `, [req.params.reportId]);
+    if (!rows.length) return res.status(404).json({ error: 'Report not found.' });
+    res.json({ report: rows[0] });
+  } catch (err) {
+    logger.error('getReport error', { err });
+    res.status(500).json({ error: 'Failed to fetch report.' });
+  }
+};
+
 // ─── Content Reports: Review ──────────────────────────────────
 exports.reviewReport = async (req, res, next) => {
   if (!(await tableExists('content_reports'))) {

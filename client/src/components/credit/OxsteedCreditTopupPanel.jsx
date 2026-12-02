@@ -320,7 +320,22 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   };
 
   const viewingTopup = step === 'viewing' ? viewedTopup : null;
-  if (!stripePromise) return null;
+  // C8 (D-1023, P2-3): when the Stripe publishable key is missing the
+  // drawer rendered an empty panel. Show a real error instead.
+  if (!stripePromise) {
+    return (
+      <section className="ox-credit-panel" aria-labelledby="wallet-topup-heading" data-testid="wallet-topup">
+        <div className="ox-credit-panel-heading">
+          <div>
+            <h2 id="wallet-topup-heading">{t('walletTopup.title')}</h2>
+            <p className="ox-credit-panel-copy">{t('walletTopup.intro')}</p>
+          </div>
+        </div>
+        <p role="alert" className="credit-field-error">{t('walletTopup.unavailableTitle')}</p>
+        <p className="credit-modal-subtitle">{t('walletTopup.unavailableCopy')}</p>
+      </section>
+    );
+  }
 
   return (
     <section className="ox-credit-panel" aria-labelledby="wallet-topup-heading" data-testid="wallet-topup">

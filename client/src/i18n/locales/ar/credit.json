@@ -134,6 +134,7 @@
   "creditApplyChecklistDetailApproved": "تمت الموافقة من مسؤول ثانٍ.",
   "creditApplyChecklistDetailAwaitingReview": "بانتظار مراجعة فريقنا.",
   "creditApplyChecklistDetailAwaitingVerification": "أكمل التحقق من الهوية للمتابعة.",
+  "creditApplyVerifyIdentityLink": "تحقق من هويتك",
   "creditApplyChecklistDetailClosed": "التفعيل مغلق لهذا الطلب.",
   "creditApplyChecklistDetailNeedsApplication": "أرسل الطلب أولا. الموافقة تتبع طلبك.",
   "creditApplyChecklistDetailNeedsVerification": "الموافقة تحتاج إلى التحقق من الهوية أولا.",
@@ -220,7 +221,7 @@
     "from": "من",
     "to": "إلى",
     "apply": "تطبيق",
-    "periodHelp": "تستخدم التواريخ UTC. تنشئ الأشهر المكتملة مستندات شهرية ثابتة عند الطلب. الفترات الحالية أو المخصصة تقارير مؤقتة.",
+    "periodHelp": "تُعرض التواريخ بتوقيت UTC، وأشهر الكشوف هي أشهر تقويمية بتوقيت UTC. تُنشئ الأشهر المكتملة مستندات شهرية ثابتة عند الطلب. الفترات الحالية أو المخصصة تقارير مؤقتة.",
     "invalidPeriod": "اختر تواريخ صحيحة؛ يجب ألا يسبق تاريخ النهاية البداية وألا يتجاوز اليوم.",
     "loadingAccounts": "جارٍ تحميل حسابات الائتمان…",
     "accountsError": "تعذر تحميل حساباتك. حاول مجددًا.",
@@ -1025,6 +1026,7 @@
   "statusCompleted": "مكتملة",
   "statusCompletedWithFindings": "مكتملة مع ملاحظات",
   "backToRestaurants": "العودة إلى المطاعم",
+  "backToCredit": "العودة إلى OxSteed Credit",
   "partnerEyebrow": "رصيد شركاء OxSteed",
   "heroDescription": "رصيد مقيد يمكنك استخدامه في المطاعم المشاركة وفق اتفاقيات الشركاء الحالية.",
   "currency": "العملة",
@@ -1327,6 +1329,16 @@
   "withdrawalRequested": "تم طلب السحب.",
   "withdrawalRequestedCopy": "جارٍ سحب {{amount}}. تستلم {{net}} بعد الرسوم. سيراجعه المسؤول قريبا.",
   "withdrawalHistory": "سجل السحوبات",
+  "withdrawalStatus": {
+    "requested": "مطلوب",
+    "approved": "معتمد",
+    "processing": "قيد المعالجة",
+    "paid": "مدفوع",
+    "failed": "فشل",
+    "rejected": "مرفوض",
+    "cancelled": "ملغى",
+    "requires_attention": "يحتاج إلى انتباه"
+  },
   "withdrawalStatusLabel": "الحالة: {{status}}",
   "feeLabel": "الرسوم {{fee}}",
   "cancelling": "جارٍ الإلغاء...",
@@ -2621,7 +2633,7 @@
     "noConversionTargets": "لا توجد عملة أخرى متاحة للتحويل إليها حاليًا.",
     "adminQuoteTitle": "هل لديك عرض سعر صادر عن مسؤول؟",
     "adminQuoteCopy": "أدخل معرّف عرض السعر الذي قدّمه لك المسؤول. يجب أن يتطابق المبلغ مع عرض السعر.",
-    "transferRecipientPlaceholder": "معرّف العميل أو رقم الحساب أو رقم البطاقة",
+    "transferRecipientPlaceholder": "رمز العضو أو رقم الحساب أو رقم البطاقة أو معرّف العميل",
     "transferRecipientHint": "اطلب من المستلم رمز العضو أو رقم الحساب أو رقم البطاقة. التحويلات تذهب إلى حسابات العملاء فقط."
   },
   "restaurantWallet": {
@@ -2936,6 +2948,8 @@
     }
   },
   "walletTopup": {
+    "unavailableTitle": "إضافة الرصيد غير متاحة حالياً",
+    "unavailableCopy": "مدفوعات البطاقات غير مهيأة لهذا التطبيق بعد. حاول مرة أخرى لاحقاً أو تواصل مع الدعم.",
     "title": "إضافة رصيد",
     "intro": "أضف رصيدًا إلى OxSteed Credit بالبطاقة. تتم إضافته بعد تأكيد الدفع.",
     "credited": "تمت إضافة الرصيد إلى OxSteed Credit",
@@ -3005,6 +3019,7 @@
     "requestedTier": "المستوى المطلوب",
     "tierOption": "المستوى {{tier}}",
     "requestVerification": "طلب التحقق",
+    "verifyWithDidit": "تحقق من هويتك عبر Didit",
     "requestSubmitted": "تم إرسال طلب التحقق",
     "requestFailed": "تعذر إرسال طلب التحقق",
     "rejectedTitle": "لم يتم اعتماد التحقق",

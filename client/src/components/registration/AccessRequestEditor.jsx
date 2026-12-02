@@ -171,6 +171,11 @@ export default function RequestEditor({ t, request, policy, defaultAnswers, onCh
       {request.informationRequest && (
         <p className="rounded-lg bg-amber-500/10 p-3 text-sm text-content" role="note">
           <span className="font-medium">{t('progressiveAccess.reviewerAsked', { ns: NS })}</span> {request.informationRequest}
+          {request.informationDueAt && (
+            <span className="block text-xs">
+              {t('progressiveAccess.infoDue', { ns: NS, date: new Date(request.informationDueAt).toLocaleDateString() })}
+            </span>
+          )}
         </p>
       )}
       {stale && (

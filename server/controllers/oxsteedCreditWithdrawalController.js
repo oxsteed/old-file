@@ -38,31 +38,10 @@ function parseAmountCents(value) {
 
 async function requestWithdrawal(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can withdraw OxSteed Credit', 403, 'credit_withdrawal_customer_only');
-    }
-    const amountCents = parseAmountCents(req.body?.amountCents ?? req.body?.amount_cents);
-    // Large withdrawals need a fresh step-up challenge before any money
-    // moves (same bar as large top-ups).
-    if (amountRequiresStepup(amountCents)) {
-      await verifyStepupChallenge({
-        challengeId: req.body?.stepupChallengeId || req.body?.stepup_challenge_id,
-        actorUserId: req.user.id,
-        actionType: 'withdrawal',
-        code: req.body?.stepupCode || req.body?.stepup_code,
-        // Auth audit item 6: bind to the parsed withdrawal amount.
-        expectedAmountCents: amountCents,
-      });
-    }
-    const result = await withdrawalService.requestWithdrawal({
-      customerId: req.user.id,
-      amountCents,
-      currencyCode: req.body?.currencyCode || req.body?.currency_code || 'USD',
-      idempotencyKey: getIdempotencyKey(req, 'withdrawal'),
-      actorUserId: req.user.id,
-      ...getRequestContext(req),
-    });
-    res.status(result.replayed ? 200 : 201).json({ withdrawal: result.withdrawal, replayed: result.replayed });
+    // Email-audit batch, decision 1: customer withdraw-to-bank is removed.
+    // The route stays mounted so clients get an explicit 410 instead of a
+    // bare 404; the service refuses too, so no caller can create one.
+    throw new AppError('Customer withdraw to bank is no longer available', 410, 'credit_withdrawal_removed');
   } catch (error) {
     next(error);
   }

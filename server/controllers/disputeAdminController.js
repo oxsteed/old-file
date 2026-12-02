@@ -411,6 +411,7 @@ exports.resolveDispute = async (req, res) => {
       req,
       dualApproval: refundResolution ? {
         movementType: 'dispute_refund',
+        forceQueue: true,
         referenceKey: `dispute:${disputeId}`,
         requestedBy: adminId,
         idempotencyKey: `dispute-refund-${disputeId}-${disputeRefundCents}`,

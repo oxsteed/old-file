@@ -287,6 +287,9 @@ describe('item 16: admin card issuance guards', () => {
   });
 
   test('the card issuance routes reject impersonated sessions', () => {
+    // Email-audit batch B4 (D-1011): the issuance routes are grant-gated
+    // (manage_financials), with rejectImpersonated ahead of the grant
+    // check so an impersonated session is denied as impersonated.
     const source = fs.readFileSync(require.resolve('../routes/admin'), 'utf8');
     for (const path of [
       '/super/oxsteed-credit/cards/issue-virtual',
@@ -295,7 +298,7 @@ describe('item 16: admin card issuance guards', () => {
       '/super/oxsteed-credit/cards/:cardId/revoke',
     ]) {
       const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      expect(source).toMatch(new RegExp(`router\\.post\\('${escaped}',\\s*requireSuperAdmin,\\s*rejectImpersonated`));
+      expect(source).toMatch(new RegExp(`router\\.post\\('${escaped}',\\s*requireAdmin,\\s*rejectImpersonated,\\s*requirePermission\\('manage_financials'\\)`));
     }
   });
 });

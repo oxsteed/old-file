@@ -14,6 +14,8 @@ const { liftExpiredSuspension } = require('../utils/suspension');
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
 const REFRESH_EXPIRES_IN = process.env.REFRESH_EXPIRES_IN || '7d';
+// B6 (D-1013): admin refresh tokens are shorter-lived (12h default).
+const { isAdminRole, adminRefreshExpiresIn } = require('../utils/adminSessionPolicy');
 
 // Review P2-7-F12: warn-once flag for the unconfigured-Didit fail-open.
 let diditUnconfiguredWarned = false;
@@ -37,10 +39,11 @@ function generateTokens(user, extraClaims = {}) {
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN, algorithm: 'HS256' }
   );
+  // B6 (D-1013): admin/super_admin refresh tokens expire in 12h, not 7d.
   const refreshToken = jwt.sign(
     { id: user.id, type: 'refresh' },
     JWT_SECRET,
-    { expiresIn: REFRESH_EXPIRES_IN, algorithm: 'HS256' }
+    { expiresIn: isAdminRole(user.role) ? adminRefreshExpiresIn() : REFRESH_EXPIRES_IN, algorithm: 'HS256' }
   );
   return { accessToken, refreshToken, sid };
 }
@@ -416,6 +419,18 @@ async function authenticate(req, res, next) {
     req.user = user;
     req.isAdmin = ['admin', 'super_admin'].includes(user.role);
     req.isSuperAdmin = user.role === 'super_admin';
+    // B6 (D-1013) idle clock: NO per-request touch here. An earlier form
+    // of this code issued a throttled UPDATE sessions SET last_activity_at
+    // on every authenticated admin request; that extra pool.query consumed
+    // one mockResolvedValueOnce from every mock-based suite's queue and
+    // broke 16 suites wholesale (the touch's result is ignored, but the
+    // queued mock value it consumed was not). The idle gate does not need
+    // it: refresh rotates the session row, so the row's created_at already
+    // tracks the last refresh, and the client only refreshes on activity
+    // (401 interceptor) with 15-minute access tokens, comfortably inside
+    // the 30-minute idle timeout. last_activity_at still advances when a
+    // login or refresh mints a row; the refresh idle check below reads
+    // COALESCE(last_activity_at, created_at) as before.
     next();
   } catch (err) {
     if (err?.code === 'membership_expiry_unavailable') return res.status(503).json({error:'Access checks temporarily unavailable',code:err.code,retryable:true});

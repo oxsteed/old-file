@@ -241,7 +241,7 @@ describe('finding 12: rejectImpersonated on participant activation / agreement r
     expectGuarded(adminRouter, routePath);
   });
 
-  test('the guard runs after requireSuperAdmin and before the limiter on each route', () => {
+  test('the guard runs after requireAdmin and before the limiter on each route', () => {
     for (const routePath of routes) {
       const handlers = routeHandlers(adminRouter, routePath);
       const guardIdx = handlers.indexOf(rejectImpersonated);

@@ -108,9 +108,12 @@ test('cash-out panel uses a verified destination, step-up and idempotency keys',
   assert.match(client, /export function newIdempotencyKey/);
 });
 
-test('licence page is a super-only admin route reachable from the credit nav', () => {
+test('licence page is a grant-gated admin route reachable from the credit nav', () => {
+  // Email-audit batch B4 (D-1011): Credit finance surfaces moved from
+  // super-only onto grants; the licence page is view_financials. The
+  // pre-B4 form of this test asserted superOnly: true.
   const manifest = readClient('src/admin/adminRouteManifest.js');
-  assert.match(manifest, /oxsteedCreditLicence:\s*defineRoute\('\/admin\/super\/oxsteed-credit\/licence',\s*\{\s*superOnly:\s*true/);
+  assert.match(manifest, /oxsteedCreditLicence:\s*defineRoute\('\/admin\/super\/oxsteed-credit\/licence',\s*\{\s*grant:\s*'view_financials'/);
   const app = readClient('src/admin/AdminApp.jsx');
   assert.match(app, /oxsteedCredit\/LicencePage/);
   assert.match(readClient('src/admin/pages/super/oxsteedCredit/shared.jsx'), /routeKey:\s*'oxsteedCreditLicence'/);

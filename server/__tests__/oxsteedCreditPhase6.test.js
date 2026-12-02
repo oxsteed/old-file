@@ -8,9 +8,11 @@
  *    env-override precedence, unknown operation types rejected.
  *  - Step-up: money-out action types registered; amount threshold shared
  *    across top-ups, withdrawals, transfers, and conversions.
- *  - Withdrawals: rail kill switch fails closed, tier-0 blocked, no connected
- *    account rejected, successful request stores the quoted fee, approval
- *    fails closed before Stripe when the rail is disabled.
+ *  - Withdrawals: the customer withdraw-to-bank product is removed
+ *    (email-audit batch, decision 1). Request and approval both refuse
+ *    with 410 credit_withdrawal_removed before any guard, destination
+ *    resolution, reservation, or Stripe call. In-flight transfers still
+ *    resolve through the webhook confirmation path.
  *  - Customer transfers: a sanctions hit on EITHER side blocks the transfer;
  *    the full success path posts both the transfer leg and the transfer_fee
  *    leg, and the posted fee equals the quote.
@@ -158,89 +160,36 @@ describe('step-up money-out coverage', () => {
   });
 });
 
-describe('withdrawal request guards', () => {
-  test('fails closed when the credit rail is disabled', async () => {
-    stubQueries([{ match: 'FROM feature_flags', rows: [{ is_enabled: false }] }]);
+describe('withdrawal request removed (decision 1)', () => {
+  test('requestWithdrawal refuses with 410 before any guard or DB read', async () => {
     await expect(withdrawalService.requestWithdrawal({
       customerId: CUSTOMER_ID, amountCents: 5000, currencyCode: 'USD', idempotencyKey: 'idem-w1',
-    })).rejects.toMatchObject({ code: 'credit_rail_suspended', status: 503 });
+    })).rejects.toMatchObject({ code: 'credit_withdrawal_removed', status: 410 });
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  test('tier-0 customers cannot withdraw', async () => {
-    identityService.assertIdentityVerificationTier.mockRejectedValueOnce(
-      new AppError('Identity verification is required before fiat withdrawals', 403, 'credit_identity_verification_required')
-    );
-    stubQueries([{ match: 'FROM feature_flags', rows: [{ is_enabled: true }] }]);
-    await expect(withdrawalService.requestWithdrawal({
-      customerId: CUSTOMER_ID, amountCents: 5000, currencyCode: 'USD', idempotencyKey: 'idem-w2',
-    })).rejects.toMatchObject({ code: 'credit_identity_verification_required' });
-  });
-
-  test('a sanctions hit blocks the request', async () => {
-    sanctionsService.assertSanctionsClear.mockRejectedValueOnce(
-      new AppError('Sanctions screening failed', 403, 'credit_sanctions_blocked')
-    );
-    stubQueries([{ match: 'FROM feature_flags', rows: [{ is_enabled: true }] }]);
-    await expect(withdrawalService.requestWithdrawal({
-      customerId: CUSTOMER_ID, amountCents: 5000, currencyCode: 'USD', idempotencyKey: 'idem-w3',
-    })).rejects.toMatchObject({ code: 'credit_sanctions_blocked' });
-  });
-
-  test('no connected payout destination is rejected', async () => {
-    stubQueries([
-      { match: 'FROM feature_flags', rows: [{ is_enabled: true }] },
-      { match: 'FROM connect_accounts', rows: [] },
-    ]);
-    await expect(withdrawalService.requestWithdrawal({
-      customerId: CUSTOMER_ID, amountCents: 5000, currencyCode: 'USD', idempotencyKey: 'idem-w4',
-    })).rejects.toMatchObject({ code: 'credit_withdrawal_no_connected_account', status: 409 });
-  });
-
-  test('a successful request stores the quoted fee and the net amount', async () => {
-    const requestedAt = '2026-10-01T14:00:00.000Z';
-    const inserted = {
-      id: 'wd-1', customer_id: CUSTOMER_ID, amount_cents: 5000, fee_cents: 75,
-      net_cents: 4925, currency_code: 'USD', status: 'requested',
-      destination_account_ref: 'acct_1', idempotency_key: 'idem-w5',
-      created_at: requestedAt, updated_at: requestedAt,
-    };
+  test('requestWithdrawal refuses with 410 even when the rail is on and a destination exists', async () => {
+    // NOTE: no identity/sanctions mocks are queued here on purpose: the
+    // service 410s before any guard runs, and a queued mockResolvedValueOnce
+    // that is never consumed leaks into the next test's Once queue.
     stubQueries([
       { match: 'FROM feature_flags', rows: [{ is_enabled: true }] },
       { match: 'FROM connect_accounts', rows: [{ stripe_account_id: 'acct_1' }] },
-      { match: 'FROM oxsteed_credit_withdrawals', rows: [{ day_total: '0' }] },
-      { match: 'FROM oxsteed_credit_fee_schedule', rows: [feeScheduleRow('withdrawal')] },
-      { match: 'INSERT INTO oxsteed_credit_withdrawals', rows: [inserted] },
-      // Phase 7 (gap 11): the request reserves the gross amount on the wallet.
-      { match: 'SELECT a.* FROM oxsteed_credit_accounts', rows: [{ id: 11, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, balance_cents: 100000, reserved_cents: 0, status: 'active', currency_code: 'USD' }] },
-      { match: 'SELECT id, balance_cents, reserved_cents, status', rows: [{ id: 11, balance_cents: 100000, reserved_cents: 0, status: 'active' }] },
-      { match: 'INSERT INTO oxsteed_credit_reservations', rows: [{ id: 'res-w1', account_id: 11, status: 'active' }] },
     ]);
-    const { withdrawal, replayed } = await withdrawalService.requestWithdrawal({
-      customerId: CUSTOMER_ID, amountCents: 5000, currencyCode: 'USD', idempotencyKey: 'idem-w5',
-    });
-    expect(replayed).toBe(false);
-    expect(withdrawal.feeCents).toBe(75);
-    expect(withdrawal.netCents).toBe(4925);
-    expect(withdrawal.status).toBe('requested');
+    await expect(withdrawalService.requestWithdrawal({
+      customerId: CUSTOMER_ID, amountCents: 5000, currencyCode: 'USD', idempotencyKey: 'idem-w2',
+    })).rejects.toMatchObject({ code: 'credit_withdrawal_removed', status: 410 });
   });
 });
 
-describe('withdrawal approval', () => {
-  test('fails closed before Stripe when the rail is disabled', async () => {
+describe('withdrawal approval removed (decision 1)', () => {
+  test('approveWithdrawal refuses with 410 and never touches Stripe', async () => {
     const getStripe = jest.fn();
-    const row = {
-      id: 'wd-2', customer_id: CUSTOMER_ID, amount_cents: 5000, fee_cents: 75,
-      net_cents: 4925, currency_code: 'USD', status: 'requested',
-      expires_at: new Date(Date.now() + 3600_000).toISOString(),
-    };
-    stubQueries([
-      { match: /FROM oxsteed_credit_withdrawals WHERE id/, rows: [row] },
-      { match: 'FROM feature_flags', rows: [{ is_enabled: false }] },
-    ]);
     await expect(withdrawalService.approveWithdrawal({
       withdrawalId: 'wd-2', actorUserId: ADMIN_ID, idempotencyKey: 'idem-a1', getStripe,
-    })).rejects.toMatchObject({ code: 'credit_rail_suspended', status: 503 });
+    })).rejects.toMatchObject({ code: 'credit_withdrawal_removed', status: 410 });
     expect(getStripe).not.toHaveBeenCalled();
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 });
 

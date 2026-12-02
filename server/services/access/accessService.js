@@ -19,6 +19,7 @@ const AppError = require('../../utils/appError');
 const registry = require('./policyRegistry');
 const lifecycle = require('./lifecycle');
 const resolver = require('./resolver');
+const rounds = require('./informationRounds');
 
 const MAX_PAGE = 50;
 
@@ -514,10 +515,24 @@ async function applicantTransition(applicantId, id, action, { expectedVersion, a
               version = version + 1, updated_at = NOW(),
               submitted_at = CASE WHEN $2::varchar = 'submitted' THEN NOW() ELSE submitted_at END,
               information_request = CASE WHEN $2::varchar = 'submitted' THEN NULL ELSE information_request END,
-              assigned_reviewer_id = CASE WHEN $2::varchar IN ('submitted','withdrawn') THEN NULL ELSE assigned_reviewer_id END
+              -- D-1048 (Group 17 slice 4, 870): a resubmission returns the
+              -- case to the reviewer who asked, so the owner is kept;
+              -- only a withdrawal releases it.
+              assigned_reviewer_id = CASE WHEN $2::varchar = 'withdrawn' THEN NULL ELSE assigned_reviewer_id END
         WHERE id = $1 RETURNING *`,
       [row.id, toStatus, JSON.stringify(nextAnswers), evidenceRevision, policyVersion],
     );
+    // D-1048: a resubmission answers the open information round on the
+    // same case. The controller tells the owner from this, after commit.
+    let resubmission = null;
+    if (action === 'resubmit') {
+      const answered = await rounds.answerRound(client, row.id, nextAnswers);
+      resubmission = {
+        roundId: answered ? answered.id : null,
+        ownerId: rows[0].assigned_reviewer_id ? String(rows[0].assigned_reviewer_id) : null,
+        version: rows[0].version,
+      };
+    }
     if (toStatus === 'submitted') {
       await enqueue(client, { eventType: 'access_request.submitted', userId: applicantId, requestId: row.id, payload: { capability: row.capability }, dedupeKey: `submitted:${row.id}:${rows[0].version}` });
       // G-2/G-32: the signup intent that opened this application is
@@ -538,7 +553,7 @@ async function applicantTransition(applicantId, id, action, { expectedVersion, a
       }
     }
     await bumpProjection(client, applicantId);
-    return { status: 200, body: { request: toApplicantView(rows[0]) } };
+    return { status: 200, body: { request: toApplicantView(rows[0]), ...(resubmission ? { resubmission } : {}) } };
   });
 }
 
@@ -579,10 +594,72 @@ async function getMine(applicantId, id) {
        FROM access_request_decisions WHERE request_id = $1 ORDER BY request_version`,
     [id],
   );
+  // D-1046 (Group 17 slice 4, 868): the applicant sees the due date on
+  // the open information round next to the question.
+  const openRound = await rounds.openRound(pool, rows[0].id);
   return {
-    request: toApplicantView(rows[0]),
+    request: {
+      ...toApplicantView(rows[0]),
+      informationDueAt: openRound ? openRound.dueAt : null,
+      informationTemplateKey: openRound ? openRound.templateKey : null,
+    },
     history: history.map((h) => ({ action: h.action, fromStatus: h.from_status, toStatus: h.to_status, publicReasonCode: h.public_reason_code, at: h.created_at })),
   };
+}
+
+/**
+ * D-1053 (Group 17 slice 5, 875): the applicant's receipt for a decided
+ * request. It reads the immutable decision history, never the mutable
+ * row alone, so the quoted reference, reason code and policy version
+ * are the ones recorded at decision time. No terminal decision yet is a
+ * 404. The deciding reviewer is never named to the applicant.
+ *
+ * D-1054 (Group 17 slice 6, 876): the reason is the latest one recorded
+ * among the decision and any later `edit_public_reason` rows, so a
+ * corrected reason is the one the receipt quotes. The reference stays
+ * the decision row itself.
+ */
+async function buildReceipt(row, db = pool) {
+  const { rows: decisions } = await db.query(
+    `SELECT d.id, d.action, d.to_status, d.request_version, d.policy_version, d.public_reason_code, d.created_at,
+            g.id AS grant_id
+       FROM access_request_decisions d
+       LEFT JOIN access_grants g ON g.source_decision_id = d.id
+      WHERE d.request_id = $1 AND d.action IN ('approve', 'decline')
+      ORDER BY d.request_version DESC LIMIT 1`,
+    [row.id],
+  );
+  const decision = decisions[0] || null;
+  const { rows: reasonRows } = await db.query(
+    `SELECT public_reason_code FROM access_request_decisions
+      WHERE request_id = $1 AND action IN ('approve', 'decline', 'edit_public_reason')
+        AND public_reason_code IS NOT NULL
+      ORDER BY request_version DESC LIMIT 1`,
+    [row.id],
+  );
+  const view = toApplicantView(row);
+  return {
+    reference: decision ? String(decision.id) : String(row.id),
+    decision: row.status,
+    decidedAt: row.decided_at || (decision ? decision.created_at : null),
+    capability: row.capability,
+    subject: view.subject,
+    subjectDisplay: view.subjectDisplay,
+    reason: reasonRows[0] ? reasonRows[0].public_reason_code : (decision ? decision.public_reason_code : row.public_reason_code),
+    policyVersion: decision ? decision.policy_version : row.policy_version,
+    grantId: decision && decision.grant_id ? String(decision.grant_id) : null,
+  };
+}
+
+async function getReceipt(applicantId, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1 AND applicant_id = $2', [id, applicantId]);
+  if (!rows.length) throw err(404, 'access_request_not_found', 'Application not found.');
+  const row = rows[0];
+  if (row.status !== 'approved' && row.status !== 'declined') {
+    throw err(404, 'access_request_not_found', 'This application has not been decided yet.');
+  }
+  return { receipt: await buildReceipt(row) };
 }
 
 // G-33: the applicant's own grants, every status, with the reason a grant
@@ -706,9 +783,10 @@ module.exports = {
   applicantTransition,
   listMine,
   getMine,
+  getReceipt,
   listOwnGrants,
   listAccessHistory,
   // shared internals for reviewer service / tests
-  _internal: { tx, idempotent, writeDecision, enqueue, assertVersion, toApplicantView, toApplicantSummary, err, safeReturnTo, subjectKey },
+  _internal: { tx, idempotent, writeDecision, enqueue, assertVersion, toApplicantView, toApplicantSummary, buildReceipt, err, safeReturnTo, subjectKey },
   safeReturnTo,
 };

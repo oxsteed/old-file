@@ -3312,8 +3312,8 @@ async function runAffiliatePayout({ payoutId, adminId, req, skipDualApproval = f
       throw new AppError('Payout not found', 404, 'payout_not_found');
     }
 
-    // ADM-016: above-threshold payouts queue for a second admin instead of
-    // moving money on this single approval. The executor re-runs with
+    // ADM-016: every payout queues for a second admin (forceQueue) instead
+    // of moving money on this single approval. The executor re-runs with
     // skipDualApproval: true. The queued amount is the payable net, the
     // same figure the legacy route and the Stripe transfer use.
     const payableCents = affiliatePayableCents(payout);
@@ -3321,6 +3321,7 @@ async function runAffiliatePayout({ payoutId, adminId, req, skipDualApproval = f
       const { requestMoneyMovementApproval } = require('../services/dualApprovalService');
       const gate = await requestMoneyMovementApproval({
         movementType: 'affiliate_payout',
+        forceQueue: true,
         referenceKey: `affiliate-payout:${payoutId}`,
         amountCents: payableCents,
         currencyCode: 'USD',

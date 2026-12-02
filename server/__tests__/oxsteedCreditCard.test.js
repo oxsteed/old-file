@@ -213,10 +213,14 @@ describe('admin card issuance', () => {
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  it('keeps the admin issuance HTTP routes behind requireSuperAdmin, not the customer-facing pipeline', () => {
+  it('keeps the admin issuance HTTP routes behind the finance grant and the impersonation guard, not the customer-facing pipeline', () => {
+    // Email-audit batch B4 (D-1011): Credit finance surfaces moved from
+    // super-only onto grants; the issuance routes are manage_financials
+    // behind requireAdmin, with rejectImpersonated ahead of the grant
+    // check so an impersonated session is denied as impersonated.
     const adminRoutesSource = require('fs').readFileSync(require.resolve('../routes/admin'), 'utf8');
-    expect(adminRoutesSource).toMatch(/router\.post\('\/super\/oxsteed-credit\/cards\/issue-virtual',\s*requireSuperAdmin/);
-    expect(adminRoutesSource).toMatch(/router\.post\('\/super\/oxsteed-credit\/cards\/issue-physical',\s*requireSuperAdmin/);
+    expect(adminRoutesSource).toMatch(/router\.post\('\/super\/oxsteed-credit\/cards\/issue-virtual',\s*requireAdmin,\s*rejectImpersonated,\s*requirePermission\('manage_financials'\)/);
+    expect(adminRoutesSource).toMatch(/router\.post\('\/super\/oxsteed-credit\/cards\/issue-physical',\s*requireAdmin,\s*rejectImpersonated,\s*requirePermission\('manage_financials'\)/);
     // The customer-facing router must never expose the admin-issuance handlers.
     const customerRoutesSource = require('fs').readFileSync(require.resolve('../routes/oxsteedCredit'), 'utf8');
     expect(customerRoutesSource).not.toContain('adminIssueVirtualCard');

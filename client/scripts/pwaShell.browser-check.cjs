@@ -53,7 +53,7 @@ test(
       }
       res.setHeader('Content-Type', 'text/html');
       res.end(
-        '<div id="root"></div><script type="module" src="/app.js"></script>',
+        '<link rel="icon" href="data:,"><div id="root"></div><script type="module" src="/app.js"></script>',
       );
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -172,54 +172,40 @@ test(
       );
       assert.equal(await second.evaluate(() => window.keepOpen), true);
       // Leaving the guarded form (input cleared) and navigating in-app
-      // applies the waiting worker silently: the tab reloads fresh.
-      // The apply is async end to end: pushState posts SKIP_WAITING, the
-      // worker activates, controllerchange fires, the tab reloads, and only
-      // then is the new release live. Under CI load each hop can stall, and
-      // a reload landing mid-evaluate destroys the execution context, so a
-      // load-event wait (or a single state read after it times out) can
-      // miss an apply that did happen. Poll the applied state itself,
-      // tolerating destroyed contexts, until it holds or the budget runs
-      // out. (CI: test 118 failed run 46294323110 attempts 1 and 2 on the
-      // old 6x2s load-event loop with no PWA file changed; the 9th failure
-      // of this assertion across recent runs. The earlier D-565 retry loop
-      // kept the same load-event shape, so it kept missing the same way.)
-      // S-H2 (D-908), accepted as a known flake: the D-871 poll above
-      // reduced but did NOT eliminate it (PR #845 run 46354475389 attempt
-      // 1 failed this assertion identically with no PWA file changed;
-      // attempt 2 passed). Emile accepted the flake as a known cost on
-      // 2026-11-30: no investigation, no further hardening. A failure
-      // here is re-run once per the CI re-run rule, then reported.
+      // applies the waiting worker silently: pushState posts SKIP_WAITING,
+      // the worker activates, controllerchange fires and the tab reloads, and
+      // only then is the new release live. Nothing here is timing based.
+      // A marker on the current window proves the apply ends in a fresh
+      // document: it can only disappear when this tab reloads.
+      //
+      // Root cause of the old CI flake (the 'waiting worker applies ...'
+      // assertion, ~25% of runs under load): Chrome stops the active worker
+      // while it hands over to a waiting worker that called skipWaiting().
+      // pushState makes the tab re-request its favicon, which is dispatched
+      // to the worker as a fetch event; if that lands while the old worker
+      // is stopping, Chrome restarts it and the handover never completes (no
+      // statechange, no controllerchange, re-posting SKIP_WAITING does
+      // nothing). The page served by this harness therefore declares an
+      // inline data: favicon so no fetch event races the handover, and the
+      // test performs exactly one navigation and waits on the observable
+      // outcome (this window is replaced, the new worker controls the page)
+      // instead of re-navigating on a timer until it happens.
       await page.getByRole('textbox', { name: 'Order notes' }).fill('');
-      const workerApplied = async () => {
-        try {
-          return await page.evaluate(async () => {
-            const registration = await navigator.serviceWorker.getRegistration();
-            return !registration?.waiting && !!navigator.serviceWorker.controller;
-          });
-        } catch {
-          return false;
-        }
-      };
-      const waitForApplied = async (budgetMs) => {
-        const started = Date.now();
-        while (Date.now() - started < budgetMs) {
-          if (await workerApplied()) return true;
-          await page.waitForTimeout(250);
-        }
-        return workerApplied();
-      };
-      let reloaded = false;
-      for (let attempt = 0; attempt < 6 && !reloaded; attempt++) {
-        try {
-          await page.evaluate(() => history.pushState({}, '', '/discover'));
-        } catch {
-          // The tab is mid-reload from an earlier push: the apply is
-          // already in flight, so skip straight to polling for it.
-        }
-        reloaded = await waitForApplied(5000);
-      }
-      assert.ok(reloaded, 'waiting worker applies after leaving the form and navigating');
+      await page.evaluate(() => { window.applyMarker = true; });
+      assert.equal(await page.evaluate(() => window.applyMarker), true);
+      await page.evaluate(() => history.pushState({}, '', '/discover'));
+      await page.waitForFunction(() => window.applyMarker === undefined, undefined, { timeout: 30000 });
+      await page.waitForFunction(
+        async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return !registration?.waiting && registration?.active?.state === 'activated'
+            && navigator.serviceWorker.controller?.state === 'activated';
+        },
+        undefined,
+        { timeout: 30000 },
+      );
+      assert.equal(new URL(page.url()).pathname, '/discover');
+      await page.getByRole('textbox', { name: 'Order notes' }).waitFor();
       assert.equal(
         await page.getByRole('textbox', { name: 'Order notes' }).inputValue(),
         '',

@@ -343,10 +343,11 @@ async function processRefund(req, res) {
       reason,
       actorUserId: adminId,
       requestId: req.get('Idempotency-Key') || req.body?.idempotencyKey,
-      // ADM-016: above-threshold refunds queue for a second admin instead
+      // ADM-016: every refund queues for a second admin (forceQueue) instead
       // of moving money on this single approval.
       dualApproval: {
         movementType: 'marketplace_refund',
+        forceQueue: true,
         referenceKey: `order:${orderId}`,
         requestedBy: adminId,
         idempotencyKey: req.get('Idempotency-Key') || req.body?.idempotencyKey,

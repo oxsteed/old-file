@@ -21,7 +21,7 @@ jest.mock('../services/incidentStore', () => ({
 
 const { sendNotification } = require('../services/notificationService');
 const { recordIncident } = require('../services/incidentStore');
-const { processPayout } = require('../controllers/affiliatePayoutsController');
+const { processPayout, runAffiliatePayout } = require('../controllers/affiliatePayoutsController');
 const { voidClaimedCommissionsForRefund, notifyVoidedAffiliates } = require('../services/affiliatePayoutVoidOnRefund');
 const { tNotif } = require('../utils/i18n');
 
@@ -48,14 +48,56 @@ beforeEach(() => {
   mockTransfers.create.mockReset();
 });
 
-test('a completed affiliate payout notifies the affiliate (in-app + email leg)', async () => {
-  route([...base, [/SET status = 'completed'/, { rows: [{ id: 7, status: 'completed' }] }]]);
+// A3 (D-1002): affiliate payouts force-queue for dual approval. The
+// maker path (processPayout) returns 202 with the pending approval and
+// notifies nobody; the second admin's executor runs runAffiliatePayout
+// with skipDualApproval, and the completion notice fires there.
+const pendingApproval = {
+  id: 'approval-1',
+  movement_type: 'affiliate_payout',
+  reference_key: 'affiliate-payout:7',
+  amount_cents: 1500,
+  currency_code: 'USD',
+  status: 'pending',
+  requested_by: 'admin',
+  requested_at: '2026-12-01T00:00:00.000Z',
+  decided_by: null,
+  decided_at: null,
+  executed_at: null,
+};
+const queueHandlers = [
+  [/FROM money_movement_approvals WHERE idempotency_key/, { rows: [] }],
+  [/INSERT INTO money_movement_approvals/, { rows: [pendingApproval] }],
+];
+
+function gateRes() {
+  const res = { status: jest.fn(), json: jest.fn() };
+  res.status.mockReturnValue(res);
+  return res;
+}
+
+test('maker queues the payout and notifies nobody yet', async () => {
+  route([...base, ...queueHandlers]);
   mockTransfers.create.mockResolvedValue({ id: 'tr_1' });
-  const res = { json: jest.fn() };
+  const res = gateRes();
   const next = jest.fn();
   await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, res, next);
   expect(next).not.toHaveBeenCalled();
-  expect(res.json).toHaveBeenCalledWith({ success: true, data: { id: 7, status: 'completed' } });
+  expect(res.status).toHaveBeenCalledWith(202);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'money_movement_pending_approval',
+  }));
+  expect(mockTransfers.create).not.toHaveBeenCalled();
+  expect(sendNotification).not.toHaveBeenCalled();
+});
+
+test('a completed affiliate payout notifies the affiliate (in-app + email leg)', async () => {
+  route([...base, [/SET status = 'completed'/, { rows: [{ id: 7, status: 'completed' }] }]]);
+  mockTransfers.create.mockResolvedValue({ id: 'tr_1' });
+  const updated = await runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  });
+  expect(updated).toEqual({ id: 7, status: 'completed' });
   expect(sendNotification).toHaveBeenCalledTimes(1);
   expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
     userId: 'owner',
@@ -73,9 +115,9 @@ test('a completed affiliate payout notifies the affiliate (in-app + email leg)',
 test('a failed transfer sends no payout-processed notice', async () => {
   route(base);
   mockTransfers.create.mockRejectedValue(new Error('insufficient funds'));
-  const next = jest.fn();
-  await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, { json: jest.fn() }, next);
-  expect(next.mock.calls[0][0].code).toBe('stripe_error');
+  await expect(runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  })).rejects.toMatchObject({ code: 'stripe_error' });
   expect(sendNotification).not.toHaveBeenCalled();
 });
 
@@ -83,11 +125,10 @@ test('item 54: a failed processed-payout notice records an incident, and the pay
   route([...base, [/SET status = 'completed'/, { rows: [{ id: 7, status: 'completed' }] }]]);
   mockTransfers.create.mockResolvedValue({ id: 'tr_1' });
   sendNotification.mockResolvedValueOnce({ success: false, error: 'provider down' });
-  const res = { json: jest.fn() };
-  const next = jest.fn();
-  await processPayout({ user: { id: 'admin' }, params: { payoutId: 7 } }, res, next);
-  expect(next).not.toHaveBeenCalled();
-  expect(res.json).toHaveBeenCalledWith({ success: true, data: { id: 7, status: 'completed' } });
+  const updated = await runAffiliatePayout({
+    payoutId: 7, adminId: 'checker', skipDualApproval: true, expectedAmountCents: 1500,
+  });
+  expect(updated).toEqual({ id: 7, status: 'completed' });
   expect(recordIncident).toHaveBeenCalledWith(expect.objectContaining({
     type: 'affiliate_payout_processed_notice_failed',
     severity: 'medium',

@@ -12,7 +12,7 @@ import RequestEditor from '../../components/registration/AccessRequestEditor';
 import Footer from '../../components/Footer';
 import { accessAPI } from '../../api/access';
 import api from '../../api/axios';
-import { listMyProvisioningRequests, createPartnerApplicationRequest } from '../../api/signupProvisioning';
+import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest } from '../../api/signupProvisioning';
 import { listMyInvitations, acceptInvitation, declineInvitation } from '../../api/businesses';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { useAuth } from '../../context/AuthContext';
@@ -77,6 +77,207 @@ function RequestHistory({ t, language, history }) {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+// D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for a
+// decided request, loaded on demand. The reference is the immutable
+// decision id, so the applicant can quote it; the deciding reviewer is
+// never named. An access receipt carries the public reason code; a
+// provisioning receipt carries the decision note as the reason.
+function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
+  const [open, setOpen] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (!next || receipt || loading) return;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const d = await loadReceipt(requestId);
+      setReceipt(d.receipt || null);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={toggle}
+        className="text-sm font-medium text-primary hover:underline"
+        data-track="ui.access.applications.view_receipt"
+      >
+        {t(open ? 'progressiveAccess.receipt.hide' : 'progressiveAccess.receipt.view', { ns: NS })}
+      </button>
+      {open && (
+        <div className="mt-2 rounded-xl border border-border bg-surface p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.receipt.title', { ns: NS })}</p>
+          {loading ? (
+            <p className="mt-2 text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : failed || !receipt ? (
+            <p className="mt-2 text-sm text-muted" role="alert">{t('progressiveAccess.receipt.loadFailed', { ns: NS })}</p>
+          ) : (
+            <dl className="mt-2 space-y-1 text-sm">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted">{t('progressiveAccess.receipt.reference', { ns: NS })}</dt>
+                <dd className="font-medium text-content">{receipt.reference}</dd>
+              </div>
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted">{t('progressiveAccess.receipt.decision', { ns: NS })}</dt>
+                <dd className="font-medium text-content">{t(`progressiveAccess.status.${receipt.decision}`, { ns: NS, defaultValue: receipt.decision })}</dd>
+              </div>
+              {receipt.decidedAt && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.decidedAt', { ns: NS })}</dt>
+                  <dd className="text-content">{formatDate(receipt.decidedAt, language)}</dd>
+                </div>
+              )}
+              {receipt.capability && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.capability', { ns: NS })}</dt>
+                  <dd className="text-content">{capabilityLabel(t, receipt.capability)}</dd>
+                </div>
+              )}
+              {receipt.kind && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.kind', { ns: NS })}</dt>
+                  <dd className="text-content">{t(`progressiveAccess.provisioning.kinds.${receipt.kind}`, { ns: NS })}</dd>
+                </div>
+              )}
+              {receipt.subjectDisplay?.name && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.subject', { ns: NS })}</dt>
+                  <dd className="max-w-full truncate text-content" title={receipt.subjectDisplay.name}>{receipt.subjectDisplay.name}</dd>
+                </div>
+              )}
+              {receipt.reason && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.reason', { ns: NS })}</dt>
+                  <dd className="text-content">
+                    {kind === 'access'
+                      ? t(`progressiveAccess.reasons.${receipt.reason}`, { ns: NS, defaultValue: receipt.reason })
+                      : <span dir="auto">{receipt.reason}</span>}
+                  </dd>
+                </div>
+              )}
+              {receipt.policyVersion && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.policyVersion', { ns: NS })}</dt>
+                  <dd className="text-content">{receipt.policyVersion}</dd>
+                </div>
+              )}
+              {receipt.grantId && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.grantId', { ns: NS })}</dt>
+                  <dd className="text-content">{receipt.grantId}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RequestAttachments({ t, language, request, onChanged }) {
+  const [attachments, setAttachments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(null);
+  const loadAttachments = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const d = await accessAPI.listMyAttachments(request.id);
+      setAttachments(d.attachments || []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [request.id]);
+  useEffect(() => { loadAttachments(); }, [loadAttachments]);
+  const upload = async () => {
+    if (!file || busy) return;
+    setBusy(true);
+    try {
+      await accessAPI.addMyAttachment(request.id, file);
+      toast.success(t('progressiveAccess.attachments.uploaded', { ns: NS }));
+      setFile(null);
+      await loadAttachments();
+      await onChanged();
+    } catch (err) {
+      const code = errorCode(err);
+      const key = code === 'attachments_full' ? 'attachments.tooMany'
+        : code === 'validation_failed' ? 'attachments.typeNotAllowed'
+          : code === 'invalid_transition' ? 'attachments.notEditable'
+            : 'errors.generic';
+      toast.error(t(`progressiveAccess.${key}`, { ns: NS }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (attachmentId) => {
+    if (removing) return;
+    setRemoving(attachmentId);
+    try {
+      await accessAPI.deleteMyAttachment(request.id, attachmentId);
+      toast.success(t('progressiveAccess.attachments.removed', { ns: NS }));
+      await loadAttachments();
+      await onChanged();
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setRemoving(null);
+    }
+  };
+  return (
+    <div className="mt-3 rounded-xl border border-border bg-surface p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.attachments.title', { ns: NS })}</p>
+      <p className="mt-1 text-xs text-muted">{t('progressiveAccess.attachments.help', { ns: NS })}</p>
+      {loading ? (
+        <p className="mt-2 text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+      ) : failed ? (
+        <p className="mt-2 text-sm text-muted" role="alert">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+      ) : attachments.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">{t('progressiveAccess.attachments.empty', { ns: NS })}</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {attachments.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="min-w-0 break-words text-content" dir="auto">
+                {a.fileName}
+                <span className="ml-2 text-xs text-muted">
+                  {Math.max(1, Math.round((a.sizeBytes || 0) / 1024))} KB
+                  {a.createdAt ? ` · ${formatDate(a.createdAt, language)}` : ''}
+                </span>
+              </span>
+              <button type="button" disabled={removing === a.id} onClick={() => remove(a.id)} className="ox-text-error text-sm hover:underline disabled:opacity-50" data-track="ui.access.applications.attachment_remove">
+                {t('progressiveAccess.attachments.remove', { ns: NS })}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="text-sm text-muted">
+          {t('progressiveAccess.attachments.choose', { ns: NS })}
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx" onChange={(e) => setFile(e.target.files?.[0] || null)} className="mt-1 block text-sm text-content" />
+        </label>
+        <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.attachment_upload">
+          {t('progressiveAccess.attachments.upload', { ns: NS })}
+        </button>
+      </div>
     </div>
   );
 }
@@ -457,8 +658,17 @@ function AccountApplications({ accountId, epoch }) {
                         <li key={req.id} className="rounded-xl bg-surface-2/80 p-3">
                           <p className="text-sm font-medium text-content">{t(`progressiveAccess.provisioning.kinds.${req.kind}`, { ns: NS })}</p>
                           <p className="text-xs text-muted">{t(`progressiveAccess.status.${req.status}`, { ns: NS })}</p>
+                          {req.status === 'approved' && (
+                            <p className="text-xs text-muted">
+                              {req.owningTeam ? `${t(`progressiveAccess.provisioning.teams.${req.owningTeam}`, { ns: NS, defaultValue: req.owningTeam })} · ` : ''}
+                              {t(`progressiveAccess.provisioning.issuance.${req.issuanceStatus}`, { ns: NS, defaultValue: req.issuanceStatus })}
+                            </p>
+                          )}
                           {req.decisionNote && (
                             <p className="mt-1 text-xs text-muted">{req.decisionNote}</p>
+                          )}
+                          {['approved', 'declined'].includes(req.status) && (
+                            <RequestReceipt t={t} language={language} kind="provisioning" requestId={req.id} loadReceipt={getMyProvisioningReceipt} />
                           )}
                         </li>
                       ))}
@@ -627,9 +837,15 @@ function AccountApplications({ accountId, epoch }) {
                               </button>
                             )}
                           </div>
+                          {['approved', 'declined'].includes(r.status) && (
+                            <RequestReceipt t={t} language={language} kind="access" requestId={r.id} loadReceipt={accessAPI.getRequestReceipt} />
+                          )}
                           {openId === r.id && detail?.request && (
                             <>
                               <RequestHistory t={t} language={language} history={detail.history} />
+                              {EDITABLE.includes(detail.request.status) && (
+                                <RequestAttachments t={t} language={language} request={detail.request} onChanged={onChanged} />
+                              )}
                               {EDITABLE.includes(detail.request.status) && (
                                 <RequestEditor
                                   key={detail.request.id}

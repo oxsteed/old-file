@@ -1,0 +1,134 @@
+'use strict';
+
+// Email-audit batch, notifications addition (D-1028; approved by Emile
+// 2026-11-30 ~21:09 EST): whenever a super-admin is created, an account
+// is promoted to admin/super-admin, demoted, or disabled/enabled, every
+// OTHER active super-admin is notified in-app AND by email. The actor is
+// never notified of their own action.
+//
+// Delivery rides notificationService.sendNotification, which delivers
+// in-app and email (Resend) by default. Delivery is best-effort: a
+// notification failure must never roll back or fail the lifecycle change
+// itself, so every send is contained here and failures are logged.
+const db = require('../db');
+const logger = require('../utils/logger');
+const { sendNotification } = require('./notificationService');
+
+const TYPE = 'super_admin_lifecycle';
+const ADMIN_ACCOUNTS_URL = '/admin/super/admin-accounts';
+
+const COPY = {
+  super_admin_created: (target, actor) => ({
+    title: 'New super admin created',
+    body: `${target.email} was created as a super admin by ${actor}.`,
+  }),
+  admin_created: (target, actor) => ({
+    title: 'New admin created',
+    body: `${target.email} was created as an admin by ${actor}.`,
+  }),
+  promoted_to_admin: (target, actor) => ({
+    title: 'Account promoted to admin',
+    body: `${target.email} was promoted to admin by ${actor}.`,
+  }),
+  demoted: (target, actor, extra) => ({
+    title: 'Admin demoted',
+    body: `${target.email} was demoted from ${extra.fromRole} to ${extra.toRole} by ${actor}.`,
+  }),
+  admin_disabled: (target, actor) => ({
+    title: 'Admin account disabled',
+    body: `${target.email} (${target.role}) was disabled by ${actor}.`,
+  }),
+  admin_enabled: (target, actor) => ({
+    title: 'Admin account enabled',
+    body: `${target.email} (${target.role}) was enabled by ${actor}.`,
+  }),
+  admin_restored: (target, actor) => ({
+    title: 'Admin account restored',
+    body: `${target.email} (${target.role}) was restored by ${actor}.`,
+  }),
+};
+
+// Map an approved A2 admin-account request to its lifecycle event. The
+// target's current role decides the create variant: a super-admin creation
+// notifies as such, an admin creation as an admin creation.
+function eventForApprovedRequest(actionType, targetRole) {
+  switch (actionType) {
+    case 'create_admin_account':
+      return targetRole === 'super_admin' ? 'super_admin_created' : 'admin_created';
+    case 'promote_to_admin':
+      return 'promoted_to_admin';
+    case 'enable_admin_account':
+      return 'admin_enabled';
+    case 'restore_admin_account':
+      return 'admin_restored';
+    default:
+      return null;
+  }
+}
+
+async function notifyOtherSuperAdmins({ event, targetUserId, actorId, extra = {} }) {
+  try {
+    if (!COPY[event]) return { notified: 0, reason: 'unknown_event' };
+    const { rows: targetRows } = await db.query(
+      'SELECT id, email, role FROM users WHERE id = $1',
+      [targetUserId],
+    );
+    if (!targetRows.length) return { notified: 0, reason: 'target_missing' };
+    const target = targetRows[0];
+    const { rows: actorRows } = await db.query('SELECT email FROM users WHERE id = $1', [actorId]);
+    const actor = actorRows[0]?.email || 'a super admin';
+    const { rows: recipients } = await db.query(
+      `SELECT id FROM users
+        WHERE role = 'super_admin' AND is_active = TRUE AND id <> $1`,
+      [actorId],
+    );
+    const copy = COPY[event](target, actor, extra);
+    let notified = 0;
+    for (const { id } of recipients) {
+      try {
+        await sendNotification({
+          userId: id,
+          type: TYPE,
+          title: copy.title,
+          body: copy.body,
+          data: {
+            event,
+            targetUserId: target.id,
+            targetEmail: target.email,
+            targetRole: target.role,
+            actorId,
+            ...extra,
+          },
+          action_url: ADMIN_ACCOUNTS_URL,
+        });
+        notified += 1;
+      } catch (err) {
+        logger.warn('super_admin_lifecycle notification failed for one recipient', {
+          err, recipientId: id, event,
+        });
+      }
+    }
+    return { notified, recipients: recipients.length };
+  } catch (err) {
+    logger.warn('super_admin_lifecycle notification failed', { err, event, targetUserId });
+    return { notified: 0, reason: 'failed' };
+  }
+}
+
+// Notify for an approved A2 admin-account request. Call after the approval
+// transaction commits; the target role is read fresh so the create variant
+// matches the account that was actually created.
+async function notifyForApprovedRequest({ actionType, targetUserId, actorId }) {
+  const { rows } = await db.query('SELECT role FROM users WHERE id = $1', [targetUserId]);
+  if (!rows.length) return { notified: 0, reason: 'target_missing' };
+  const event = eventForApprovedRequest(actionType, rows[0].role);
+  if (!event) return { notified: 0, reason: 'unknown_action' };
+  return notifyOtherSuperAdmins({ event, targetUserId, actorId });
+}
+
+module.exports = {
+  TYPE,
+  notifyOtherSuperAdmins,
+  notifyForApprovedRequest,
+  eventForApprovedRequest,
+};
