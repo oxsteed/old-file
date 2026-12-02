@@ -1134,45 +1134,21 @@ async function recordUniqueCountedEvent({ postId, viewerUserId, viewerHash, tabl
     );
     if (!posts[0]) throw new AppError('Post not found', 404, 'media_post_not_found');
 
+    // Dec 2 audit batch (C4, P3-17): a view or share counts once per viewer,
+    // for the life of the row — there is deliberately no re-increment after
+    // 24h. The old refresh path re-counted a repeat view a day later AND
+    // bumped view_count by 1 without inserting a row, so view_count drifted
+    // above COUNT(*) of the views table: one viewer re-viewing daily
+    // inflated the count without bound. Views now match shares (lifetime
+    // unique), so view_count always equals the row count below.
     const actorValue = viewerUserId || null;
-    let recorded = false;
-    if (table === 'media_post_views') {
-      const { rows: inserted = [] } = await client.query(
-        `INSERT INTO ${table} (post_id, ${actorColumn}, viewer_hash)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (post_id, viewer_hash) DO NOTHING RETURNING 1`,
-        [postId, actorValue, viewerHash]
-      );
-      if (inserted.length > 0) {
-        recorded = true;
-      } else {
-        const { rows: refreshed = [] } = await client.query(
-          `UPDATE ${table}
-              SET created_at = NOW(), ${actorColumn} = $3
-            WHERE post_id = $1 AND viewer_hash = $2
-              AND created_at < NOW() - INTERVAL '24 hours'
-            RETURNING 1`,
-          [postId, viewerHash, actorValue]
-        );
-        recorded = refreshed.length > 0;
-        if (recorded) {
-          const { rows: bumped } = await client.query(
-            `UPDATE media_posts SET view_count = view_count + 1 WHERE id = $1 RETURNING view_count`,
-            [postId]
-          );
-          await client.query('COMMIT');
-          return { recorded: true, count: Number(bumped[0]?.view_count || 0) };
-        }
-      }
-    } else {
-      const { rows: inserted = [] } = await client.query(
-        `INSERT INTO ${table} (post_id, ${actorColumn}, viewer_hash)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (post_id, viewer_hash) DO NOTHING RETURNING 1`,
-        [postId, actorValue, viewerHash]
-      );
-      recorded = inserted.length > 0;
-    }
+    const { rows: inserted = [] } = await client.query(
+      `INSERT INTO ${table} (post_id, ${actorColumn}, viewer_hash)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (post_id, viewer_hash) DO NOTHING RETURNING 1`,
+      [postId, actorValue, viewerHash]
+    );
+    const recorded = inserted.length > 0;
     const { rows: counts } = await client.query(
       `UPDATE media_posts SET ${countColumn} = (
           SELECT COUNT(*)::int FROM ${table} WHERE post_id = $1
@@ -1988,6 +1964,39 @@ async function publishPost(req, res) {
         RETURNING *`,
       [req.params.id]
     );
+    // Dec 2 audit batch (C4 follow-up on A7): createPost recomputes the
+    // parent's reply/quote counts at creation, but a new post is an
+    // unlisted draft then, so the count excludes it — and publishPost never
+    // recomputed. Publishing a reply or quote left the parent's counters
+    // at 0 forever. Publish is the moment the reply/quote becomes public,
+    // so recompute here with the same public-and-ready predicate.
+    const countEvents = [];
+    if (published[0].parent_id) {
+      const { rows: parentCounts } = await client.query(
+        `UPDATE media_posts parent
+            SET reply_count = (
+              SELECT COUNT(*)::int FROM media_posts reply
+               WHERE reply.parent_id = parent.id AND reply.deleted_at IS NULL
+                 AND reply.visibility = 'public' AND reply.processing_status = 'ready'
+            )
+          WHERE parent.id = $1 RETURNING parent.reply_count`,
+        [published[0].parent_id]
+      );
+      countEvents.push([published[0].parent_id, { reply_count: parentCounts[0]?.reply_count }]);
+    }
+    if (published[0].quoted_post_id) {
+      const { rows: quoteCounts } = await client.query(
+        `UPDATE media_posts quoted
+            SET quote_count = (
+              SELECT COUNT(*)::int FROM media_posts quote
+               WHERE quote.quoted_post_id = quoted.id AND quote.deleted_at IS NULL
+                 AND quote.visibility = 'public' AND quote.processing_status = 'ready'
+            )
+          WHERE quoted.id = $1 RETURNING quoted.quote_count`,
+        [published[0].quoted_post_id]
+      );
+      countEvents.push([published[0].quoted_post_id, { quote_count: quoteCounts[0]?.quote_count }]);
+    }
     const csamMode = mediaSafety.mode();
     if (hasVideo && mediaSafety.publicVideoWithoutCsamOverride()) {
       await client.query(
@@ -2015,6 +2024,7 @@ async function publishPost(req, res) {
       });
     }
     await client.query('COMMIT');
+    for (const [id, counts] of countEvents) broadcastMediaPostCounts(id, counts);
     res.json({ post: await hydratePost(published[0], req.user.id), published: true });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

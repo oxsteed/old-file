@@ -465,6 +465,30 @@ const invoiceLimiter = rateLimit({
   },
 });
 
+// Media view/share recording limiter: 60 per 15 minutes per actor.
+// Dec 2 audit batch (C4, P3-17): guest view/share counts key on a hash of
+// IP + user-agent, which is trivially rotatable — a new UA mints a new
+// count. The hash cannot be hardened server-side without a client device
+// id, so the count is bounded here instead: the limiter keys by verified
+// user id when signed in and by IP otherwise, so rotating the UA does not
+// buy a new budget. 60 per 15 minutes leaves ample headroom for real
+// browsing (one view per post viewed) while capping inflation from one
+// actor. Views and shares share one budget because both feed public
+// counts from the same guest hash.
+const mediaEngagementLimiter = rateLimit({
+  ...createStoreOption('rl:media_engagement:'),
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => req.user?.id ? `user:${req.user.id}` : req.ip,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many Media view/share requests. Please try again later.',
+    code: 'media_engagement_rate_limited',
+    retryAfter: '15 minutes',
+  },
+});
+
 // Report submission limiter: 10 per hour per user
 // Prevents spam reports and abuse of reporting system
 const reportLimiter = rateLimit({
@@ -1025,6 +1049,7 @@ module.exports = {
   directoryLimiter,
   invoiceLimiter,
   reportLimiter,
+  mediaEngagementLimiter,
   termsLimiter,
   paymentsLimiter,
   connectAccountLimiter,

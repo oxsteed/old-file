@@ -5,6 +5,7 @@
 const router = require('express').Router();
 const { scopeExempt } = require('../middleware/scopeGates');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
+const { mediaEngagementLimiter } = require('../middleware/rateLimiter');
 const rateLimit = require('express-rate-limit');
 const ctrl = require('../controllers/mediaController');
 const assetCtrl = require('../controllers/mediaAssetController');
@@ -104,8 +105,8 @@ router.put('/posts/:id/links', requireAuth, ctrl.replacePostLinks);
 router.post('/posts/:id/like', requireAuth, ctrl.toggleLike);
 router.post('/posts/:id/bookmark', requireAuth, ctrl.toggleBookmark);
 router.post('/posts/:id/repost', requireAuth, ctrl.toggleRepost);
-router.post('/posts/:id/share', ctrl.recordShare);
-router.post('/posts/:id/view', ctrl.recordView);
+router.post('/posts/:id/share', mediaEngagementLimiter, ctrl.recordShare);
+router.post('/posts/:id/view', mediaEngagementLimiter, ctrl.recordView);
 router.post('/posts/:id/flags', requireAuth, ctrl.flagPost);
 
 // Asset uploads. enforceUploadQuota runs after the multer handler so the
