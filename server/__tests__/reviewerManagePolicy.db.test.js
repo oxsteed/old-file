@@ -164,7 +164,7 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
 
     const all = await as(superAdmin).get('/api/admin/access-requests/policy');
     expect(all.status).toBe(200);
-    expect(all.body.policies).toHaveLength(9);
+    expect(all.body.policies).toHaveLength(10);
     const helper = all.body.policies.find((p) => p.capability === 'helper.offer_services');
     expect(helper.version).toBe('helper-policy-1');
     expect(helper.reviewPermission).toBe('review_access_requests');
@@ -173,11 +173,12 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
     expect(helper.counts.openRequestsByStatus.submitted).toBeGreaterThanOrEqual(1);
 
     // An admin holding only review_access_requests sees the six
-    // capabilities under that permission, never investor or franchise.
+    // capabilities under that permission, never investor, lender, or franchise.
     const scoped = await as(reviewer).get('/api/admin/access-requests/policy');
     expect(scoped.status).toBe(200);
     expect(scoped.body.policies).toHaveLength(6);
     expect(scoped.body.policies.some((p) => p.capability === 'investor.reporting')).toBe(false);
+    expect(scoped.body.policies.some((p) => p.capability === 'lender.participate')).toBe(false);
     expect(scoped.body.policies.some((p) => p.capability === 'franchise.operate')).toBe(false);
 
     const denied = await as(plainCustomer).get('/api/admin/access-requests/policy');
@@ -254,7 +255,7 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
 
     const audit = await as(superAdmin).get('/api/admin/access-requests/policy/eligibility');
     expect(audit.status).toBe(200);
-    expect(audit.body.capabilities).toHaveLength(9);
+    expect(audit.body.capabilities).toHaveLength(10);
     const helper = audit.body.capabilities.find((c) => c.capability === 'helper.offer_services');
     expect(helper.reviewPermission).toBe('review_access_requests');
     expect(helper.gap).toBe(false);
