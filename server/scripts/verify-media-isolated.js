@@ -41,7 +41,8 @@ async function main() {
   }
   try {
     await fixtures.seed(pool);
-    const { admin, helper, business, restaurant, customer, blocked } = fixtures.personas;
+    const { approveIsolatedPendingAction } = require('./media-isolated-pending-approve');
+    const { admin, checker, helper, business, restaurant, customer, blocked } = fixtures.personas;
     // Real ownership, request, resubmission and administrator review, rather
     // than treating seeded verification flags as evidence of that journey.
     for (const [type,owner,entityId,table,flag] of [
@@ -58,7 +59,16 @@ async function main() {
       const resubmitted=await api('/verification/requests',owner,{ entity_type:type,entity_id:String(entityId),details:{ notes:'Synthetic revised ownership evidence' } },'POST');
       assert.equal(resubmitted.status,201);
       assert.equal(resubmitted.data.request.id,requestId);
-      assert.equal((await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'approved' },'POST')).status,200);
+      const queued=await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'approved' },'POST');
+      assert.equal(queued.status,202);
+      assert.equal(queued.data.pendingAction.actionType,'media_verification_approve');
+      assert.equal(queued.data.pendingAction.status,'pending');
+      const pending=await api('/verification',owner);
+      assert.equal(pending.status,200);
+      assert(!pending.data[type==='business'?'businesses':'restaurants'].some(entity=>String(entity.id)===String(entityId)&&entity.is_verified),
+        'entity must stay unverified until a second admin approves the queued action');
+      const decided=await approveIsolatedPendingAction(pool,{ actionId:queued.data.pendingAction.id, decidedBy:checker, oversight:true });
+      assert.equal(decided.pendingAction.status,'approved');
       const center=await api('/verification',owner);
       assert.equal(center.status,200);
       assert(center.data[type==='business'?'businesses':'restaurants'].some(entity=>String(entity.id)===String(entityId)&&entity.is_verified));
