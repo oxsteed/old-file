@@ -3586,6 +3586,21 @@
     "errorMinLength": "Modpas dwe gen omwen 8 karaktè",
     "errorMismatch": "Modpas yo pa matche"
   },
+  "confirmEmailChange": {
+    "title": "Konfime chanjman imel",
+    "subtitle": "N ap konfime chanjman imel ou…",
+    "confirming": "N ap konfime…",
+    "confirmedTitle": "Yon bò konfime",
+    "confirmedAwaitingNew": "Konfime depi adrès aktyèl ou. Koulye a louvri lyen yo voye nan nouvo adrès ou pou fini.",
+    "confirmedAwaitingOld": "Konfime depi nouvo adrès ou. Koulye a louvri lyen yo voye nan adrès aktyèl ou pou fini.",
+    "confirmedHint": "Tcheke lòt bwat resepsyon an pou dezyèm lyen konfimasyon an. Tou de yo valab pou 24 èdtan.",
+    "changedTitle": "Imèl chanje!",
+    "changedSubtitle": "Adrès imèl ou mete ajou. N ap redireksyone ou nan paramèt yo...",
+    "successToast": "Imèl chanje avèk siksè!",
+    "errorTitle": "Lyen envalid oswa ekspire",
+    "errorInvalidLink": "Lyen konfimasyon sa a envalid oswa li ekspire. Mande yon nouvo chanjman imel nan paramèt yo.",
+    "goToSettings": "Ale nan Paramèt"
+  },
   "register": {
     "captcha": {
       "label": "Ti verifikasyon sekirite",

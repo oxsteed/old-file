@@ -3285,6 +3285,21 @@
     "errorMinLength": "Password must be at least 8 characters",
     "errorMismatch": "Passwords do not match"
   },
+  "confirmEmailChange": {
+    "title": "Confirm Email Change",
+    "subtitle": "Confirming your email change…",
+    "confirming": "Confirming…",
+    "confirmedTitle": "One Side Confirmed",
+    "confirmedAwaitingNew": "Confirmed from your current address. Now open the link sent to your new address to finish.",
+    "confirmedAwaitingOld": "Confirmed from your new address. Now open the link sent to your current address to finish.",
+    "confirmedHint": "Check the other inbox for the second confirmation link. Both are valid for 24 hours.",
+    "changedTitle": "Email Changed!",
+    "changedSubtitle": "Your email address has been updated. Redirecting to settings...",
+    "successToast": "Email changed successfully!",
+    "errorTitle": "Link Invalid or Expired",
+    "errorInvalidLink": "This confirmation link is invalid or expired. Request a new email change from settings.",
+    "goToSettings": "Go to Settings"
+  },
   "register": {
     "captcha": {
       "label": "Quick security check",

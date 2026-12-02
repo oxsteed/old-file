@@ -660,7 +660,7 @@ const EMAIL_COPY = {
       intro: 'Please confirm the email change requested for your OxSteed account.',
       oldEmailLabel: 'Current email',
       newEmailLabel: 'New email',
-      body: 'Click the button below to confirm this change. The link expires in 1 hour.',
+      body: 'Click the button below to confirm this change. The link expires in 24 hours.',
       cta: 'Confirm email change',
     },
     fr: {
@@ -668,7 +668,7 @@ const EMAIL_COPY = {
       intro: 'Veuillez confirmer le changement d’e-mail demandé pour votre compte OxSteed.',
       oldEmailLabel: 'Email actuel',
       newEmailLabel: 'Nouvel e-mail',
-      body: 'Cliquez sur le bouton ci-dessous pour confirmer ce changement. Ce lien expire dans 1 heure.',
+      body: 'Cliquez sur le bouton ci-dessous pour confirmer ce changement. Ce lien expire dans 24 heures.',
       cta: 'Confirmer le changement',
     },
     es: {
@@ -676,7 +676,7 @@ const EMAIL_COPY = {
       intro: 'Confirma el cambio de correo solicitado para tu cuenta de OxSteed.',
       oldEmailLabel: 'Correo actual',
       newEmailLabel: 'Nuevo correo',
-      body: 'Haz clic en el botón de abajo para confirmar este cambio. Este enlace caduca en 1 hora.',
+      body: 'Haz clic en el botón de abajo para confirmar este cambio. Este enlace caduca en 24 horas.',
       cta: 'Confirmar cambio',
     },
     ht: {
@@ -684,7 +684,7 @@ const EMAIL_COPY = {
       intro: 'Tanpri konfime chanjman imel ou mande pou kont OxSteed ou.',
       oldEmailLabel: 'Imèl aktyèl',
       newEmailLabel: 'Nouvo imel',
-      body: 'Klike bouton ki anba a pou konfime chanjman sa a. Lyen an ekspire nan 1 èdtan.',
+      body: 'Klike bouton ki anba a pou konfime chanjman sa a. Lyen an ekspire nan 24 èdtan.',
       cta: 'Konfime chanjman an',
     },
     ar: {
@@ -692,7 +692,7 @@ const EMAIL_COPY = {
       intro: 'يرجى تأكيد تغيير البريد الإلكتروني المطلوب لحسابك في OxSteed.',
       oldEmailLabel: 'البريد الإلكتروني الحالي',
       newEmailLabel: 'البريد الإلكتروني الجديد',
-      body: 'انقر على الزر أدناه لتأكيد هذا التغيير. تنتهي صلاحية هذا الرابط خلال ساعة واحدة.',
+      body: 'انقر على الزر أدناه لتأكيد هذا التغيير. تنتهي صلاحية هذا الرابط خلال 24 ساعة.',
       cta: 'تأكيد تغيير البريد الإلكتروني',
     },
     zh: {
@@ -700,7 +700,7 @@ const EMAIL_COPY = {
       intro: '请确认您为 OxSteed 账户请求的邮箱更改。',
       oldEmailLabel: '当前邮箱',
       newEmailLabel: '新邮箱',
-      body: '点击下方按钮确认此更改。链接将在 1 小时后过期。',
+      body: '点击下方按钮确认此更改。链接将在 24 小时后过期。',
       cta: '确认邮箱更改',
     },
     ko: {
@@ -708,7 +708,7 @@ const EMAIL_COPY = {
       intro: 'OxSteed 계정의 이메일 변경 요청을 확인해 주세요.',
       oldEmailLabel: '현재 이메일',
       newEmailLabel: '새 이메일',
-      body: '아래 버튼을 클릭하여 변경을 확인하세요. 링크는 1시간 후에 만료됩니다.',
+      body: '아래 버튼을 클릭하여 변경을 확인하세요. 링크는 24시간 후에 만료됩니다.',
       cta: '이메일 변경 확인',
     },
     sw: {
@@ -716,7 +716,7 @@ const EMAIL_COPY = {
       intro: 'Tafadhali thibitisha mabadiliko ya barua pepe yaliyoombwa kwa akaunti yako ya OxSteed.',
       oldEmailLabel: 'Barua pepe ya sasa',
       newEmailLabel: 'Barua pepe mpya',
-      body: 'Bofya kitufe hapa chini kuthibitisha mabadiliko haya. Kiungo kitaisha muda baada ya saa 1.',
+      body: 'Bofya kitufe hapa chini kuthibitisha mabadiliko haya. Kiungo kitaisha muda baada ya saa 24.',
       cta: 'Thibitisha mabadiliko ya barua pepe',
     },
     pt: {
@@ -724,7 +724,7 @@ const EMAIL_COPY = {
       intro: 'Confirme a alteração de e-mail solicitada para sua conta OxSteed.',
       oldEmailLabel: 'E-mail atual',
       newEmailLabel: 'Novo e-mail',
-      body: 'Clique no botão abaixo para confirmar esta alteração. O link expira em 1 hora.',
+      body: 'Clique no botão abaixo para confirmar esta alteração. O link expira em 24 horas.',
       cta: 'Confirmar alteração',
     },
     hi: {
@@ -732,7 +732,7 @@ const EMAIL_COPY = {
       intro: 'कृपया अपने OxSteed खाते के लिए अनुरोधित ईमेल परिवर्तन की पुष्टि करें।',
       oldEmailLabel: 'वर्तमान ईमेल',
       newEmailLabel: 'नया ईमेल',
-      body: 'इस परिवर्तन की पुष्टि के लिए नीचे दिए बटन पर क्लिक करें। लिंक 1 घंटे में समाप्त हो जाएगा।',
+      body: 'इस परिवर्तन की पुष्टि के लिए नीचे दिए बटन पर क्लिक करें। लिंक 24 घंटे में समाप्त हो जाएगा।',
       cta: 'ईमेल परिवर्तन की पुष्टि करें',
     },
     vi: {
@@ -740,7 +740,7 @@ const EMAIL_COPY = {
       intro: 'Vui lòng xác nhận yêu cầu thay đổi email cho tài khoản OxSteed của bạn.',
       oldEmailLabel: 'Email hiện tại',
       newEmailLabel: 'Email mới',
-      body: 'Nhấp vào nút bên dưới để xác nhận thay đổi này. Liên kết hết hạn sau 1 giờ.',
+      body: 'Nhấp vào nút bên dưới để xác nhận thay đổi này. Liên kết hết hạn sau 24 giờ.',
       cta: 'Xác nhận thay đổi',
     },
     ru: {
@@ -748,7 +748,7 @@ const EMAIL_COPY = {
       intro: 'Подтвердите смену адреса электронной почты, запрошенную для вашего аккаунта OxSteed.',
       oldEmailLabel: 'Текущий адрес',
       newEmailLabel: 'Новый адрес',
-      body: 'Нажмите кнопку ниже, чтобы подтвердить изменение. Срок действия ссылки — 1 час.',
+      body: 'Нажмите кнопку ниже, чтобы подтвердить изменение. Срок действия ссылки — 24 часа.',
       cta: 'Подтвердить изменение',
     },
     ja: {
@@ -756,7 +756,7 @@ const EMAIL_COPY = {
       intro: 'OxSteedアカウントのメールアドレス変更リクエストを確認してください。',
       oldEmailLabel: '現在のメールアドレス',
       newEmailLabel: '新しいメールアドレス',
-      body: '下のボタンをクリックして変更を確認してください。リンクは1時間で有効期限が切れます。',
+      body: '下のボタンをクリックして変更を確認してください。リンクは24時間で有効期限が切れます。',
       cta: '変更を確認',
     },
     de: {
@@ -764,7 +764,7 @@ const EMAIL_COPY = {
       intro: 'Bitte bestätigen Sie die für Ihr OxSteed-Konto angeforderte E-Mail-Änderung.',
       oldEmailLabel: 'Aktuelle E-Mail',
       newEmailLabel: 'Neue E-Mail',
-      body: 'Klicken Sie unten auf die Schaltfläche, um diese Änderung zu bestätigen. Der Link läuft in 1 Stunde ab.',
+      body: 'Klicken Sie unten auf die Schaltfläche, um diese Änderung zu bestätigen. Der Link läuft in 24 Stunden ab.',
       cta: 'Änderung bestätigen',
     },
     id: {
@@ -772,7 +772,7 @@ const EMAIL_COPY = {
       intro: 'Harap konfirmasi perubahan email yang diminta untuk akun OxSteed Anda.',
       oldEmailLabel: 'Email saat ini',
       newEmailLabel: 'Email baru',
-      body: 'Klik tombol di bawah untuk mengonfirmasi perubahan ini. Tautan kedaluwarsa dalam 1 jam.',
+      body: 'Klik tombol di bawah untuk mengonfirmasi perubahan ini. Tautan kedaluwarsa dalam 24 jam.',
       cta: 'Konfirmasi perubahan',
     },
     ur: {
@@ -780,7 +780,7 @@ const EMAIL_COPY = {
       intro: 'براہ کرم اپنے OxSteed اکاؤنٹ کے لیے درخواست کردہ ای میل تبدیلی کی تصدیق کریں۔',
       oldEmailLabel: 'موجودہ ای میل',
       newEmailLabel: 'نئی ای میل',
-      body: 'اس تبدیلی کی تصدیق کے لیے نیچے دیے گئے بٹن پر کلک کریں۔ لنک 1 گھنٹے میں ختم ہو جائے گا۔',
+      body: 'اس تبدیلی کی تصدیق کے لیے نیچے دیے گئے بٹن پر کلک کریں۔ لنک 24 گھنٹے میں ختم ہو جائے گا۔',
       cta: 'ای میل تبدیلی کی تصدیق کریں',
     },
     bn: {
@@ -788,7 +788,7 @@ const EMAIL_COPY = {
       intro: 'আপনার OxSteed অ্যাকাউন্টের জন্য অনুরোধ করা ইমেল পরিবর্তনটি নিশ্চিত করুন।',
       oldEmailLabel: 'বর্তমান ইমেল',
       newEmailLabel: 'নতুন ইমেল',
-      body: 'এই পরিবর্তনটি নিশ্চিত করতে নিচের বোতামে ক্লিক করুন। লিঙ্কটি 1 ঘণ্টার মধ্যে মেয়াদ শেষ হবে।',
+      body: 'এই পরিবর্তনটি নিশ্চিত করতে নিচের বোতামে ক্লিক করুন। লিঙ্কটি 24 ঘণ্টার মধ্যে মেয়াদ শেষ হবে।',
       cta: 'ইমেল পরিবর্তন নিশ্চিত করুন',
     },
     it: {
@@ -796,7 +796,7 @@ const EMAIL_COPY = {
       intro: 'Conferma la modifica dell’e-mail richiesta per il tuo account OxSteed.',
       oldEmailLabel: 'E-mail attuale',
       newEmailLabel: 'Nuova e-mail',
-      body: 'Fai clic sul pulsante qui sotto per confermare questa modifica. Il link scade tra 1 ora.',
+      body: 'Fai clic sul pulsante qui sotto per confermare questa modifica. Il link scade tra 24 ore.',
       cta: 'Conferma modifica',
     },
     tr: {
@@ -804,7 +804,7 @@ const EMAIL_COPY = {
       intro: 'OxSteed hesabınız için talep edilen e-posta değişikliğini onaylayın.',
       oldEmailLabel: 'Mevcut e-posta',
       newEmailLabel: 'Yeni e-posta',
-      body: 'Bu değişikliği onaylamak için aşağıdaki düğmeye tıklayın. Bağlantı 1 saat içinde sona erer.',
+      body: 'Bu değişikliği onaylamak için aşağıdaki düğmeye tıklayın. Bağlantı 24 saat içinde sona erer.',
       cta: 'Değişikliği onayla',
     },
     th: {
@@ -812,7 +812,7 @@ const EMAIL_COPY = {
       intro: 'โปรดยืนยันคำขอเปลี่ยนอีเมลสำหรับบัญชี OxSteed ของคุณ',
       oldEmailLabel: 'อีเมลปัจจุบัน',
       newEmailLabel: 'อีเมลใหม่',
-      body: 'คลิกปุ่มด้านล่างเพื่อยืนยันการเปลี่ยนแปลงนี้ ลิงก์จะหมดอายุใน 1 ชั่วโมง',
+      body: 'คลิกปุ่มด้านล่างเพื่อยืนยันการเปลี่ยนแปลงนี้ ลิงก์จะหมดอายุใน 24 ชั่วโมง',
       cta: 'ยืนยันการเปลี่ยนอีเมล',
     },
   },
@@ -1327,6 +1327,14 @@ async function sendPasswordResetEmail(email, resetInput, language = FALLBACK_LAN
     payload.oldEmail ? { label: copy.oldEmailLabel, value: payload.oldEmail } : null,
     payload.newEmail ? { label: copy.newEmailLabel, value: payload.newEmail } : null,
   ].filter(Boolean) : [];
+  // Dec 2 audit batch (A4/D-1100): the email-change link is valid 24 hours,
+  // not 1 hour, and the notice title is localized (five shipped locales,
+  // English fallback elsewhere — same pattern as the OTP labels below).
+  const emailChangeNoticeTitle = localLanguage === 'fr' ? 'Ce lien expire dans 24 heures'
+    : localLanguage === 'es' ? 'Este enlace caduca en 24 horas'
+    : localLanguage === 'ht' ? 'Lyen an ekspire nan 24 èdtan'
+    : localLanguage === 'ar' ? 'تنتهي صلاحية هذا الرابط خلال 24 ساعة'
+    : 'This link expires in 24 hours';
   const rendered = renderOxSteedEmail({
     language: localLanguage,
     preheader: copy.intro,
@@ -1337,7 +1345,7 @@ async function sendPasswordResetEmail(email, resetInput, language = FALLBACK_LAN
     bodyHtml: `<p style="margin:0 0 16px;color:#334155;font-size:16px;line-height:1.65;">${escapeHtml(copy.body)}</p>`,
     details,
     cta: { label: ctaText, url: resetUrl },
-    notice: { title: isEmailChange ? 'This link expires in 1 hour' : 'Keep your account safe', body: isEmailChange ? copy.body : 'If you did not request a password reset, you can ignore this email.', tone: 'warning' },
+    notice: { title: isEmailChange ? emailChangeNoticeTitle : 'Keep your account safe', body: isEmailChange ? copy.body : 'If you did not request a password reset, you can ignore this email.', tone: 'warning' },
   });
 
   return sendEmail({

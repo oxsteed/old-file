@@ -3285,6 +3285,21 @@
     "errorMinLength": "Le mot de passe doit comporter au moins 8 caractères",
     "errorMismatch": "Les mots de passe ne correspondent pas"
   },
+  "confirmEmailChange": {
+    "title": "Confirmer le changement d’e-mail",
+    "subtitle": "Confirmation de votre changement d’e-mail…",
+    "confirming": "Confirmation…",
+    "confirmedTitle": "Un côté confirmé",
+    "confirmedAwaitingNew": "Confirmé depuis votre adresse actuelle. Ouvrez maintenant le lien envoyé à votre nouvelle adresse pour terminer.",
+    "confirmedAwaitingOld": "Confirmé depuis votre nouvelle adresse. Ouvrez maintenant le lien envoyé à votre adresse actuelle pour terminer.",
+    "confirmedHint": "Vérifiez l’autre boîte de réception pour le deuxième lien de confirmation. Les deux sont valables 24 heures.",
+    "changedTitle": "E-mail modifié !",
+    "changedSubtitle": "Votre adresse e-mail a été mise à jour. Redirection vers les paramètres...",
+    "successToast": "E-mail modifié avec succès !",
+    "errorTitle": "Lien invalide ou expiré",
+    "errorInvalidLink": "Ce lien de confirmation est invalide ou a expiré. Demandez un nouveau changement d’e-mail depuis les paramètres.",
+    "goToSettings": "Aller aux paramètres"
+  },
   "register": {
     "captcha": {
       "label": "Vérification de sécurité rapide",

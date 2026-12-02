@@ -3285,6 +3285,21 @@
     "errorMinLength": "La contraseña debe tener al menos 8 caracteres",
     "errorMismatch": "Las contraseñas no coinciden"
   },
+  "confirmEmailChange": {
+    "title": "Confirmar cambio de correo",
+    "subtitle": "Confirmando tu cambio de correo…",
+    "confirming": "Confirmando…",
+    "confirmedTitle": "Un lado confirmado",
+    "confirmedAwaitingNew": "Confirmado desde tu correo actual. Ahora abre el enlace enviado a tu nuevo correo para terminar.",
+    "confirmedAwaitingOld": "Confirmado desde tu nuevo correo. Ahora abre el enlace enviado a tu correo actual para terminar.",
+    "confirmedHint": "Revisa la otra bandeja de entrada para el segundo enlace de confirmación. Ambos son válidos por 24 horas.",
+    "changedTitle": "¡Correo cambiado!",
+    "changedSubtitle": "Tu dirección de correo ha sido actualizada. Redirigiendo a la configuración...",
+    "successToast": "¡Correo cambiado con éxito!",
+    "errorTitle": "Enlace inválido o caducado",
+    "errorInvalidLink": "Este enlace de confirmación es inválido o caducó. Solicita un nuevo cambio de correo desde la configuración.",
+    "goToSettings": "Ir a Configuración"
+  },
   "register": {
     "captcha": {
       "label": "Verificación de seguridad rápida",
