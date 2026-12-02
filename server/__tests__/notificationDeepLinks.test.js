@@ -46,6 +46,29 @@ function serverSources() {
   return out;
 }
 
+describe('franchise-apply Create account goes to /join (Dec 2 B3)', () => {
+  test('no bare /register link survives in client sources', () => {
+    // No bare /register route exists (only /register/:mode, which
+    // redirects legacy modes). The franchise-apply sign-in panel linked
+    // to it and 404d; /join is the account-creation route.
+    const hits = [];
+    const walk = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (e.name === 'node_modules') continue;
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.(jsx?|tsx?)$/.test(e.name)) {
+          const src = codeOnly(fs.readFileSync(p, 'utf8'));
+          if (/(to|href)=["']\/register["']/.test(src)) hits.push(path.relative(REPO_ROOT, p));
+        }
+      }
+    };
+    walk(CLIENT_DIR);
+    expect(hits).toEqual([]);
+    expect(read('client/src/pages/FranchiseIntakePage.jsx')).toContain('to="/join"');
+  });
+});
+
 describe('launch-bounced links point at /dashboard directly (Dec 2 B2)', () => {
   test('no server link still targets a launch-bounced page', () => {
     // /planned-needs, /car-care and /upgrade all exist as routes but are
