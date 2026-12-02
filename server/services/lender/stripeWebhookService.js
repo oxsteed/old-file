@@ -33,15 +33,16 @@ async function recordWebhookEvent(eventType, commitmentId, stripeEventId) {
  * Returns true when the event was handled as a lender funding event.
  */
 async function applyLenderStripeWebhookEvent({ type, object: pi }) {
+  // Only lender funding intents carry lender_commitment_id (see stripeFunding.js).
+  // Do not probe lender_commitments by PI id for unrelated Stripe events — that
+  // steals pg mocks in webhook unit tests and can mis-route marketplace/job flows.
   const commitmentId = pi?.metadata?.lender_commitment_id;
-  if (!commitmentId && !pi?.id) return false;
+  if (!commitmentId) return false;
 
-  let commitment = commitmentId
-    ? (await pool.query('SELECT * FROM lender_commitments WHERE id = $1', [commitmentId])).rows[0]
-     : await findCommitmentByIntent(pi.id);
-
+  const { rows } = await pool.query('SELECT * FROM lender_commitments WHERE id = $1', [commitmentId]);
+  const commitment = rows[0];
   if (!commitment) return false;
-  if (!pi?.metadata?.lender_commitment_id && commitment.stripe_payment_intent_id !== pi.id) return false;
+  if (pi?.id && commitment.stripe_payment_intent_id && commitment.stripe_payment_intent_id !== pi.id) return false;
 
   const eventId = pi?.id ? `${type}:${pi.id}` : type;
 

@@ -624,6 +624,8 @@ ddescribe('Track C preference toggles (DB)', () => {
         // its callers pass (reveal, security-code reset, limits set).
         { file: 'services/oxsteedCreditCardService.js', name: 'type', expansions: ['credit_card_revealed', 'credit_card_security_code_reset', 'credit_card_limits_updated'] },
         { file: 'services/paymentRefundService.js', name: 'type', expansions: ['refund', 'refund_failed'] },
+        // Lender sector: notifyLender fan-out in services/lender/notifications.js.
+        { file: 'services/lender/notifications.js', name: 'type', expansions: ['lender_funds_confirmed', 'lender_payout_released', 'lender_funding_failed', 'lender_funding_disputed', 'lender_funding_refunded', 'lender_withdrawal_requested', 'lender_withdrawal_released', 'lender_raise_opened', 'lender_invite_sent'] },
         { file: 'services/pooledOrderService.js', name: 'type', expansions: ['logistics_campaign_approved', 'logistics_campaign_revisions_requested', 'logistics_campaign_rejected'] },
         // G7-13: the notifyPayoutOwner fan-out also sends
         // payout_draft_created (manager draft, line 265); the expansions
