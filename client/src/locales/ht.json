@@ -2579,7 +2579,7 @@
     "sectionLearnEarn": "Aprann epi genyen",
     "sectionAccount": "Kont",
     "household": "Kay",
-    "lender": "Lender"
+    "lender": "Prête"
   },
   "superModeApprovals": {
     "allModes": "Tout mòd yo",
@@ -38604,7 +38604,7 @@
     "mediaFlags": "Drapò medya",
     "franchiseStatus": "Eta aplikasyon an",
     "customer360Ops": "Operasyon Customer 360",
-    "lenderOversight": "Lender oversight"
+    "lenderOversight": "Siveyans prête"
   },
   "adminProfileVisibility": {
     "title": "Vizibilite pwofil",
@@ -50346,22 +50346,22 @@
   "lender": {
     "common": {
       "loading": "Loading…",
-      "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "notAvailable": "Sektè Prête a poko disponib pou kont ou.",
+      "inviteRequired": "Aksè prête se sèlman sou envitasyon. Ou bezwen yon envitasyon apwouve anvan ou wè leve lajan oswa finanse pati."
     },
     "calculator": {
-      "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
-      "withdrawalNotice": "Any withdrawal requires 30 days’ notice and approval from two distinct administrators before release to your bank account.",
+      "interestStartNotice": "Enterè kòmanse lè OxSteed konfime lajan ou, pa lè ou rezève yon pati.",
+      "withdrawalNotice": "Chak retrè mande yon avi 30 jou ak apwobasyon de administratè diferan anvan lage lajan nan kont labank ou.",
       "amountLabel": "Your lending amount",
-      "amountHint": "Remaining capacity {{remaining}}. Minimum slice {{minimum}}.",
+      "amountHint": "Kapasite ki rete {{remaining}}. Pati minimòm {{minimum}}.",
       "noMinimum": "none",
       "intervalLabel": "Payout interval (months)",
-      "interestStartLabel": "Illustrative interest start date",
+      "interestStartLabel": "Dat egzanp pou kòmansman enterè",
       "summaryTitle": "Return summary",
-      "paymentPerPayout": "Payment per full interval",
-      "payoutCount": "Number of interest payouts",
+      "paymentPerPayout": "Peman pou chak entèval konplè",
+      "payoutCount": "Kantite peman enterè",
       "totalInterest": "Total interest",
-      "totalReturned": "Total returned (principal + interest)",
+      "totalReturned": "Total ranbouse (kapital + enterè)",
       "effectiveYield": "Effective annual yield",
       "maturityDate": "Maturity date",
       "scheduleTitle": "Payout schedule",
@@ -50375,27 +50375,27 @@
         "principal": "Principal return"
       },
       "errors": {
-        "invalid_principal": "Enter a valid lending amount.",
-        "invalid_rate": "This raise has an invalid rate.",
-        "invalid_term": "This raise has an invalid term.",
-        "invalid_interval": "Choose a valid payout interval.",
-        "interval_exceeds_term": "The payout interval cannot be longer than the term.",
-        "invalid_start_date": "Choose a valid interest start date.",
-        "raise_fully_funded": "This raise is fully funded.",
-        "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
-        "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
+        "invalid_principal": "Antre yon montan prete ki valab.",
+        "invalid_rate": "Leve lajan sa a gen yon to ki pa valab.",
+        "invalid_term": "Leve lajan sa a gen yon delè ki pa valab.",
+        "invalid_interval": "Chwazi yon entèval peman ki valab.",
+        "interval_exceeds_term": "Entèval peman an pa ka pi long pase delè a.",
+        "invalid_start_date": "Chwazi yon dat kòmansman enterè ki valab.",
+        "raise_fully_funded": "Leve lajan sa a finanse nèt.",
+        "below_minimum_slice": "Montan ou anba pati minimòm pou leve lajan sa a.",
+        "exceeds_remaining": "Montan ou depase kapasite ki rete pou leve lajan an."
       }
     },
     "dashboard": {
       "title": "Lender dashboard",
-      "intro": "Review your positions, scheduled payouts, withdrawals, and tax exports.",
+      "intro": "Gade pozisyon ou, peman pwograme, retrè, ak ekspòtasyon taks.",
       "balanceTitle": "Active principal balance",
       "viewRaises": "Browse open raises",
       "positionsTitle": "Positions",
       "openRaise": "Open raise calculator",
       "nextPayoutTitle": "Next payout",
       "withdrawalsTitle": "Withdrawal requests",
-      "earliestRelease": "Earliest release {{date}}",
+      "earliestRelease": "Pi bonè lage {{date}}",
       "taxTitle": "Year-end tax statements",
       "interestLabel": "interest",
       "status": {
@@ -50411,9 +50411,9 @@
       }
     },
     "raise": {
-      "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
+      "terms": "{{rate}}% APR · {{term}} mwa · objektif {{goal}}",
       "fundTitle": "Fund a slice",
-      "fundNotice": "Your slice stays reserved until payment is confirmed. Proof-of-payment slices require two administrator confirmations.",
+      "fundNotice": "Pati ou rete rezève jiska peman konfime. Pati ak prèv peman mande de konfirmasyon administratè.",
       "paymentMethod": "Payment method",
       "methods": {
         "card": "Card (Stripe)",
@@ -50421,15 +50421,15 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Pati rezève. Angajman {{id}}."
     },
     "admin": {
       "title": "Lender oversight",
-      "intro": "Maker-checker queues for invites, raises, funding confirmations, payouts, and withdrawals.",
+      "intro": "Fil doub-kontwòl pou envitasyon, ouvèti leve, konfirmasyon, peman, ak retrè.",
       "proposeInvite": "Propose invitation",
       "proposeInviteBtn": "Submit for send approval",
       "inviteEmailPlaceholder": "Invited email",
-      "approveSend": "Approve send (second admin)",
+      "approveSend": "Apwouve voye (dezyèm administratè)",
       "firstApproval": "First approval",
       "secondApproval": "Second approval",
       "actionOk": "Action completed.",
@@ -50439,7 +50439,7 @@
       "queues": {
         "invite": "Invite send approvals",
         "raiseOpen": "Raise open approvals",
-        "proof": "Proof funding confirmations",
+        "proof": "Konfirmasyon finansman ak prèv",
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
@@ -50448,28 +50448,28 @@
     "invite": {
       "eyebrow": "Private invitation",
       "title": "OxSteed Lender",
-      "inviteStepIntro": "Enter the email address the administrator invited and the one-time code from the invitation email.",
-      "verifyStepIntro": "We sent a separate verification code to {{email}}.",
+      "inviteStepIntro": "Antre imèl administratè a envite a ak kòd yon sèl fwa ki nan imèl envitasyon an.",
+      "verifyStepIntro": "Nou voye yon kòd verifikasyon apa nan {{email}}.",
       "emailPlaceholder": "Invited email",
       "codePlaceholder": "Invitation code",
       "verificationPlaceholder": "Email verification code",
       "firstName": "First name",
       "lastName": "Last name",
-      "passwordPlaceholder": "Create your customer password",
-      "ageConfirm": "I confirm I am at least 18 years old.",
-      "termsConfirm": "I agree to the Terms of Service and Privacy Policy.",
-      "lenderAgreementConfirm": "I agree to the Lender participation agreement.",
+      "passwordPlaceholder": "Kreye modpas kliyan ou",
+      "ageConfirm": "Mwen konfime mwen gen omwen 18 an.",
+      "termsConfirm": "Mwen dakò ak Kondisyon Sèvis ak Règleman sou vi prive.",
+      "lenderAgreementConfirm": "Mwen dakò ak akò patisipasyon Prête a.",
       "continue": "Continue",
       "checking": "Checking…",
       "creating": "Creating account…",
       "createAccount": "Create customer account",
-      "doneIntro": "Your customer account is ready. Link a bank account and complete activation on the Lender dashboard when you sign in.",
+      "doneIntro": "Kont kliyan ou pare. Lye yon kont labank epi fini aktivasyon nan tablo Prête a lè ou konekte.",
       "signIn": "Sign in",
-      "signInToFinish": "Sign in with the invited email, then return here to finish",
-      "noInvite": "Do not have an invitation?",
-      "createCustomer": "Create a customer account",
+      "signInToFinish": "Konekte ak imèl envite a, epi retounen isit pou fini",
+      "noInvite": "Ou pa gen envitasyon?",
+      "createCustomer": "Kreye yon kont kliyan",
       "errors": {
-        "verify": "The invitation could not be verified."
+        "verify": "Nou pa t kapab verifye envitasyon an."
       }
     }
   }

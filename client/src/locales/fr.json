@@ -2579,7 +2579,7 @@
     "sectionLearnEarn": "Apprendre et gagner",
     "sectionAccount": "Compte",
     "household": "Foyer",
-    "lender": "Lender"
+    "lender": "Prêteur"
   },
   "superModeApprovals": {
     "allModes": "Tous les modes",
@@ -38604,7 +38604,7 @@
     "mediaFlags": "Signalements médias",
     "franchiseStatus": "Statut de la demande",
     "customer360Ops": "Opérations Customer 360",
-    "lenderOversight": "Lender oversight"
+    "lenderOversight": "Supervision des prêteurs"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",
@@ -50346,22 +50346,22 @@
   "lender": {
     "common": {
       "loading": "Loading…",
-      "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "notAvailable": "Le secteur Prêteur n’est pas encore disponible pour votre compte.",
+      "inviteRequired": "L’accès prêteur est sur invitation uniquement. Vous avez besoin d’une invitation approuvée avant de voir les levées ou de financer des parts."
     },
     "calculator": {
-      "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
-      "withdrawalNotice": "Any withdrawal requires 30 days’ notice and approval from two distinct administrators before release to your bank account.",
+      "interestStartNotice": "Les intérêts commencent lorsque OxSteed confirme vos fonds, et non lorsque vous réservez une part.",
+      "withdrawalNotice": "Tout retrait exige un préavis de 30 jours et l’approbation de deux administrateurs distincts avant le versement sur votre compte bancaire.",
       "amountLabel": "Your lending amount",
-      "amountHint": "Remaining capacity {{remaining}}. Minimum slice {{minimum}}.",
+      "amountHint": "Capacité restante {{remaining}}. Part minimale {{minimum}}.",
       "noMinimum": "none",
       "intervalLabel": "Payout interval (months)",
-      "interestStartLabel": "Illustrative interest start date",
+      "interestStartLabel": "Date illustrative de début des intérêts",
       "summaryTitle": "Return summary",
-      "paymentPerPayout": "Payment per full interval",
-      "payoutCount": "Number of interest payouts",
+      "paymentPerPayout": "Paiement par intervalle complet",
+      "payoutCount": "Nombre de versements d’intérêts",
       "totalInterest": "Total interest",
-      "totalReturned": "Total returned (principal + interest)",
+      "totalReturned": "Total restitué (capital + intérêts)",
       "effectiveYield": "Effective annual yield",
       "maturityDate": "Maturity date",
       "scheduleTitle": "Payout schedule",
@@ -50375,27 +50375,27 @@
         "principal": "Principal return"
       },
       "errors": {
-        "invalid_principal": "Enter a valid lending amount.",
-        "invalid_rate": "This raise has an invalid rate.",
-        "invalid_term": "This raise has an invalid term.",
-        "invalid_interval": "Choose a valid payout interval.",
-        "interval_exceeds_term": "The payout interval cannot be longer than the term.",
-        "invalid_start_date": "Choose a valid interest start date.",
-        "raise_fully_funded": "This raise is fully funded.",
-        "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
-        "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
+        "invalid_principal": "Saisissez un montant de prêt valide.",
+        "invalid_rate": "Cette levée a un taux invalide.",
+        "invalid_term": "Cette levée a une durée invalide.",
+        "invalid_interval": "Choisissez un intervalle de paiement valide.",
+        "interval_exceeds_term": "L’intervalle de paiement ne peut pas dépasser la durée.",
+        "invalid_start_date": "Choisissez une date de début des intérêts valide.",
+        "raise_fully_funded": "Cette levée est entièrement financée.",
+        "below_minimum_slice": "Votre montant est inférieur à la part minimale de cette levée.",
+        "exceeds_remaining": "Votre montant dépasse la capacité restante de la levée."
       }
     },
     "dashboard": {
       "title": "Lender dashboard",
-      "intro": "Review your positions, scheduled payouts, withdrawals, and tax exports.",
+      "intro": "Consultez vos positions, versements programmés, retraits et exports fiscaux.",
       "balanceTitle": "Active principal balance",
       "viewRaises": "Browse open raises",
       "positionsTitle": "Positions",
       "openRaise": "Open raise calculator",
       "nextPayoutTitle": "Next payout",
       "withdrawalsTitle": "Withdrawal requests",
-      "earliestRelease": "Earliest release {{date}}",
+      "earliestRelease": "Libération au plus tôt {{date}}",
       "taxTitle": "Year-end tax statements",
       "interestLabel": "interest",
       "status": {
@@ -50411,9 +50411,9 @@
       }
     },
     "raise": {
-      "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
+      "terms": "{{rate}}% TAEG · {{term}} mois · objectif {{goal}}",
       "fundTitle": "Fund a slice",
-      "fundNotice": "Your slice stays reserved until payment is confirmed. Proof-of-payment slices require two administrator confirmations.",
+      "fundNotice": "Votre part reste réservée jusqu’à confirmation du paiement. Les parts avec preuve exigent deux validations administrateur.",
       "paymentMethod": "Payment method",
       "methods": {
         "card": "Card (Stripe)",
@@ -50421,15 +50421,15 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Part réservée. Engagement {{id}}."
     },
     "admin": {
       "title": "Lender oversight",
-      "intro": "Maker-checker queues for invites, raises, funding confirmations, payouts, and withdrawals.",
+      "intro": "Files à quatre yeux pour invitations, ouvertures, confirmations de fonds, paiements et retraits.",
       "proposeInvite": "Propose invitation",
       "proposeInviteBtn": "Submit for send approval",
       "inviteEmailPlaceholder": "Invited email",
-      "approveSend": "Approve send (second admin)",
+      "approveSend": "Approuver l’envoi (second administrateur)",
       "firstApproval": "First approval",
       "secondApproval": "Second approval",
       "actionOk": "Action completed.",
@@ -50439,7 +50439,7 @@
       "queues": {
         "invite": "Invite send approvals",
         "raiseOpen": "Raise open approvals",
-        "proof": "Proof funding confirmations",
+        "proof": "Confirmations de financement par preuve",
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
@@ -50448,28 +50448,28 @@
     "invite": {
       "eyebrow": "Private invitation",
       "title": "OxSteed Lender",
-      "inviteStepIntro": "Enter the email address the administrator invited and the one-time code from the invitation email.",
-      "verifyStepIntro": "We sent a separate verification code to {{email}}.",
+      "inviteStepIntro": "Saisissez l’adresse invitée par l’administrateur et le code à usage unique reçu par e-mail.",
+      "verifyStepIntro": "Nous avons envoyé un code de vérification séparé à {{email}}.",
       "emailPlaceholder": "Invited email",
       "codePlaceholder": "Invitation code",
       "verificationPlaceholder": "Email verification code",
       "firstName": "First name",
       "lastName": "Last name",
-      "passwordPlaceholder": "Create your customer password",
-      "ageConfirm": "I confirm I am at least 18 years old.",
-      "termsConfirm": "I agree to the Terms of Service and Privacy Policy.",
-      "lenderAgreementConfirm": "I agree to the Lender participation agreement.",
+      "passwordPlaceholder": "Créez votre mot de passe client",
+      "ageConfirm": "Je confirme avoir au moins 18 ans.",
+      "termsConfirm": "J’accepte les Conditions d’utilisation et la Politique de confidentialité.",
+      "lenderAgreementConfirm": "J’accepte l’accord de participation en tant que prêteur.",
       "continue": "Continue",
       "checking": "Checking…",
       "creating": "Creating account…",
       "createAccount": "Create customer account",
-      "doneIntro": "Your customer account is ready. Link a bank account and complete activation on the Lender dashboard when you sign in.",
+      "doneIntro": "Votre compte client est prêt. Liez un compte bancaire et terminez l’activation dans l’espace prêteur après connexion.",
       "signIn": "Sign in",
-      "signInToFinish": "Sign in with the invited email, then return here to finish",
-      "noInvite": "Do not have an invitation?",
-      "createCustomer": "Create a customer account",
+      "signInToFinish": "Connectez-vous avec l’e-mail invité, puis revenez ici pour terminer",
+      "noInvite": "Vous n’avez pas d’invitation ?",
+      "createCustomer": "Créer un compte client",
       "errors": {
-        "verify": "The invitation could not be verified."
+        "verify": "L’invitation n’a pas pu être vérifiée."
       }
     }
   }

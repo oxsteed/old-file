@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = new URL('../src/locales/', import.meta.url);
+const overrides = JSON.parse(fs.readFileSync(new URL('./lender-locale-overrides.json', import.meta.url), 'utf8'));
 const langs = ['ar', 'bn', 'de', 'en', 'es', 'fr', 'hi', 'ht', 'id', 'it', 'ja', 'ko', 'pt', 'ru', 'sw', 'th', 'tr', 'ur', 'vi', 'zh'];
 
 const lenderPack = {
@@ -125,9 +126,14 @@ const lenderPack = {
 for (const lang of langs) {
   const file = path.join(root.pathname, `${lang}.json`);
   const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
-  catalog.nav = { ...(catalog.nav || {}), lender: 'Lender' };
-  catalog.adminNav = { ...(catalog.adminNav || {}), lenderOversight: 'Lender oversight' };
-  catalog.lender = deepMerge(catalog.lender || {}, lenderPack);
+  const localeOverride = overrides[lang] || {};
+  catalog.nav = { ...(catalog.nav || {}), lender: localeOverride.nav?.lender || 'Lender' };
+  catalog.adminNav = {
+    ...(catalog.adminNav || {}),
+    lenderOversight: localeOverride.adminNav?.lenderOversight || 'Lender oversight',
+  };
+  const mergedPack = deepMerge(structuredClone(lenderPack), localeOverride.lender || {});
+  catalog.lender = deepMerge(catalog.lender || {}, mergedPack);
   fs.writeFileSync(file, `${JSON.stringify(catalog, null, 2)}\n`);
 }
 console.log(`Deep-merged lender locales into ${langs.length} catalogs`);
