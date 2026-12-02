@@ -46,6 +46,9 @@ jest.mock('../controllers/ccpaController', () => ({
   bulkMarkCCPACompleted: jest.fn(),
   updateCCPARequest: jest.fn(),
   sendCCPANotification: jest.fn(),
+  // Dec 2 audit batch (A11, D-1104): the download handler the new
+  // /ccpa-requests/:requestId/download route references.
+  downloadCCPAExport: jest.fn(),
 }));
 jest.mock('../services/auditService', () => ({
   logAdminAction: jest.fn().mockResolvedValue(undefined),

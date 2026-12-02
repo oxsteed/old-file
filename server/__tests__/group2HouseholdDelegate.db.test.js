@@ -737,7 +737,14 @@ ddescribe('Group 2 household delegate', () => {
     return { id, email };
   }
 
-  test('Wave 4 (52): emailed invite carries an accept token; token accept works', async () => {
+  // Dec 2 audit batch (B6): the invite mail no longer carries the bearer
+  // token — the invitee signs in with the invited email and accepts from
+  // the invitations list on /household. The token is still stored and
+  // returned to the inviter, and acceptDelegationByToken still honors
+  // links already sent. This test pins the mail carrying no token, and
+  // the issued token still working for both a stranger (403) and the
+  // invitee (200).
+  test('Wave 4 (52): emailed invite carries no token; token accept still works for issued links', async () => {
     const email = require('../utils/email');
     const freshEmail = `g2-token-${crypto.randomUUID().slice(0, 8)}@example.invalid`;
     const { res } = await invite({ body: { delegateEmail: freshEmail, scopes: ['book'] } });
@@ -746,8 +753,10 @@ ddescribe('Group 2 household delegate', () => {
     expect(token).toBeTruthy();
     expect(email.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       to: freshEmail,
-      text: expect.stringContaining(token),
+      text: expect.stringContaining('https://oxsteed.com/household'),
     }));
+    const mailed = email.sendEmail.mock.calls.find(([opts]) => opts.to === freshEmail);
+    expect(mailed[0].text).not.toContain(token);
     const strangerTry = await call(householdCtrl.acceptDelegationByToken, {
       user: { id: stranger }, body: { token },
     });

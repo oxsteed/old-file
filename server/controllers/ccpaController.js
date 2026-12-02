@@ -481,6 +481,9 @@ async function sendCCPANotification(req, res, next) {
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
           [requestId, request.user_id, tokenHash, sha256, content, expiresAt]
         );
+        // Fail closed with a clear error instead of a TypeError on
+        // exportRow.id below when the store returns no row (Dec 2 C9 gate).
+        if (!exportRow) throw new AppError('The privacy export could not be stored', 503, 'ccpa_export_store_failed');
         const downloadPath = `/privacy/data-download?request=${encodeURIComponent(requestId)}&token=${token}`;
         const subjects = { en: 'Your requested privacy data', es: 'Tus datos de privacidad solicitados', fr: 'Vos données personnelles demandées', ht: 'Done konfidansyalite ou te mande yo', ar: 'بيانات الخصوصية التي طلبتها' };
         const rendered = renderOxSteedEmail({

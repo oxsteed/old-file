@@ -22,7 +22,11 @@ test('delivers a localized digest and marks rows sent only after provider succes
     to: 'a@example.com',
     idempotencyKey: expect.stringMatching(/^email-digest:daily:user-1:/),
   }));
-  expect(mockQuery.mock.calls[2][0]).toContain('UPDATE email_digest_queue');
+  // Dec 2 audit batch (A12): the digest mints a per-recipient
+  // List-Unsubscribe token before sending, so the token INSERT lands
+  // between the digest-row load and the queue UPDATE.
+  expect(mockQuery.mock.calls[2][0]).toContain('INSERT INTO email_unsubscribe_tokens');
+  expect(mockQuery.mock.calls[3][0]).toContain('UPDATE email_digest_queue');
 });
 
 test('leaves digest rows queued when delivery fails', async () => {
@@ -32,10 +36,13 @@ test('leaves digest rows queued when delivery fails', async () => {
     .mockResolvedValueOnce({ rows: [{ id: 4, title: 'Update', body: 'Body', created_at: new Date().toISOString() }] });
 
   await expect(processSingleUserDigest('user-1', 'daily')).resolves.toBe(false);
-  // Item 28: the failed send now also records a delivery attempt (third
+  // Item 28: the failed send now also records a delivery attempt (fourth
   // query) toward the dead-letter threshold; the rows stay unsent.
-  expect(mockQuery).toHaveBeenCalledTimes(3);
-  expect(mockQuery.mock.calls[2][0]).toContain('attempt_count');
+  // Dec 2 audit batch (A12): the token INSERT is the third call, so the
+  // attempt-count UPDATE is now the fourth.
+  expect(mockQuery).toHaveBeenCalledTimes(4);
+  expect(mockQuery.mock.calls[2][0]).toContain('INSERT INTO email_unsubscribe_tokens');
+  expect(mockQuery.mock.calls[3][0]).toContain('attempt_count');
   expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('SET sent_at = CURRENT_TIMESTAMP'))).toBe(false);
 });
 
