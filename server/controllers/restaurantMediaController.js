@@ -34,6 +34,9 @@ const { stripExif } = require('../utils/stripExif');
 // Canonical grant predicate (audit item 7): direct grants PLUS delegation
 // grants with grantor-standing verification.
 const { hasGlobalGrant } = require('../middleware/adminAuth');
+// Dec 2 audit batch (A8): restaurant video links need the same fresh
+// Didit identity as Media video uploads.
+const { checkDidit } = require('./mediaAssetController');
 
 const MAX_IMAGE_PIXELS = 40_000_000;
 
@@ -383,6 +386,14 @@ exports.postRestaurantMedia = async (req, res, next) => {
       return next(err);
     }
 
+    // Dec 2 audit batch (A8): a fresh Didit record is required before a
+    // restaurant video link is accepted — an external link is still video,
+    // and the platform never screens the third-party content. Checked
+    // after input validation, before any restaurant row is loaded.
+    if (!await checkDidit(req.user.id)) {
+      return next(new AppError('Identity verification required to upload video.', 403, 'media_video_didit_required'));
+    }
+
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     if (!restaurantId) {
       return next(new AppError('Restaurant not found', 404, 'restaurant_not_found'));
@@ -556,7 +567,10 @@ async function dualWriteToMedia(client, {
         caption || '',
         isVideoUpload ? 'unlisted' : 'public',
         isVideoUpload ? 'quarantine' : 'ready',
-        isVideoUpload ? 'pending' : 'passed',
+        // Dec 2 audit batch (A8): an unscanned external link is never
+        // stamped 'passed' — 'not_required' is the honest verdict for
+        // third-party content the platform never screened.
+        isVideoUpload ? 'pending' : 'not_required',
         sourceRestaurantMediaId || null,
       ]
     );

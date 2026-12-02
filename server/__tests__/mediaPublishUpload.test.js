@@ -154,6 +154,23 @@ describeDatabase('media publish: attachment upload journey', () => {
     expect(() => attachments.externalVideo('not a url')).toThrow();
   });
 
+  test('video_link attach without a fresh Didit record is refused (Dec 2 A8)', async () => {
+    const unverifiedUser = randomUUID();
+    const unverifiedActor = randomUUID();
+    const draft = randomUUID();
+    await db.query('INSERT INTO users (id) VALUES ($1)', [unverifiedUser]);
+    // No Didit record: didit_status stays 'pending' from the column default.
+    await db.query(`INSERT INTO media_actors (id, actor_type, owner_user_id, handle, display_name)
+      VALUES ($1, 'helper', $2, 'synthetic-unverified', 'Synthetic unverified')`, [unverifiedActor, unverifiedUser]);
+    await db.query(`INSERT INTO media_posts (id, actor_id, body, visibility, processing_status)
+      VALUES ($1, $2, 'Synthetic draft', 'unlisted', 'draft')`, [draft, unverifiedActor]);
+    await expect(attachments.attach({ postId: draft, userId: unverifiedUser,
+      asset: { asset_type: 'video_link', provider: 'youtube', external_url: 'https://youtu.be/dQw4w9WgXcQ' } }))
+      .rejects.toMatchObject({ statusCode: 403, code: 'media_video_didit_required' });
+    const { rows } = await db.query('SELECT COUNT(*)::int AS n FROM media_post_assets WHERE post_id = $1', [draft]);
+    expect(rows[0].n).toBe(0);
+  });
+
   test('duplicate upload returns the durable attachment without a new row', async () => {
     const sha = 'b'.repeat(64);
     const first = await attachments.attach({ postId: post, userId: user,

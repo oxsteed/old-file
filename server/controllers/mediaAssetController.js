@@ -374,6 +374,7 @@ module.exports = {
   mediaVideoUpload,
   mediaVideoUploadHandler,
   requireVideoIdentity,
+  checkDidit,
   linkAsset,
   removeAsset,
   updateAsset,

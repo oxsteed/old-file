@@ -54,6 +54,9 @@ const { isRestaurantOwner } = require('../services/scopeModel');
 const storage = require('../utils/storage');
 const fileScanService = require('../services/fileScanService');
 const auditService = require('../services/auditService');
+// Dec 2 audit batch (A8): restaurant video uploads need the same fresh
+// Didit identity as Media video uploads.
+const { checkDidit } = require('./mediaAssetController');
 // Canonical grant predicate (audit item 7): direct grants PLUS delegation
 // grants with grantor-standing verification.
 const { hasGlobalGrant } = require('../middleware/adminAuth');
@@ -247,6 +250,12 @@ async function postVideoUpload(req, res, next) {
   const tempPath = req.file?.path || null;
   let storedKey = null;
   try {
+    // Dec 2 audit batch (A8): a fresh Didit record is required before a
+    // restaurant video upload is accepted — checked first, before the file
+    // is read, scanned, or stored.
+    if (!await checkDidit(req.user.id)) {
+      throw new AppError('Identity verification required to upload video.', 403, 'media_video_didit_required');
+    }
     if (!req.file || !tempPath) {
       throw new AppError('Attach a video file in the "file" field.', 400, 'media_file_required');
     }

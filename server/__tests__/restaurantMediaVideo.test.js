@@ -78,6 +78,13 @@ function mockRestaurantFound() {
   return [['discovery_status', () => ({ rows: [RESTAURANT_ROW], rowCount: 1 })]];
 }
 
+// Dec 2 audit batch (A8): restaurant video uploads need the uploader's
+// fresh Didit record. The default mock is verified; the rejection test
+// below overrides it with a pending record.
+function mockDiditVerified() {
+  return [['didit_status', () => ({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }], rowCount: 1 })]];
+}
+
 function mockUploadInsert() {
   return [
     ['INSERT INTO restaurant_media\n', () => ({
@@ -128,6 +135,7 @@ function tinyMp4Buffer(size = 512) {
 describe('POST video-uploads', () => {
   function mockUploadDb() {
     routeQueries([
+      ...mockDiditVerified(),
       ...mockRestaurantFound(),
       ...mockUploadInsert(),
       ['FROM food_menu_items', () => ({
@@ -179,6 +187,23 @@ describe('POST video-uploads', () => {
     uploadSpy.mockRestore();
   });
 
+  test('upload without a fresh Didit record is refused before any scan or storage', async () => {
+    routeQueries([
+      ['didit_status', () => ({ rows: [{ didit_status: 'pending', didit_verified_at: null }], rowCount: 1 })],
+      ...mockRestaurantFound(),
+    ]);
+    const uploadSpy = jest.spyOn(storage, 'uploadFile').mockResolvedValue('restaurant-media/videos/abc.mp4');
+    const app = buildApp({ user: { id: 'uploader-unverified' } });
+    const res = await request(app)
+      .post('/api/restaurants/42/media/video-uploads')
+      .attach('file', tinyMp4Buffer(), { filename: 'clip.mp4', contentType: 'video/mp4' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('media_video_didit_required');
+    expect(uploadSpy).not.toHaveBeenCalled();
+    expect(fileScanService.scanBuffer).not.toHaveBeenCalled();
+    uploadSpy.mockRestore();
+  });
+
   test('storage returning no key fails before any media row is created', async () => {
     mockUploadDb();
     const uploadSpy = jest.spyOn(storage, 'uploadFile').mockResolvedValue(null);
@@ -205,6 +230,7 @@ describe('POST video-uploads', () => {
     expect(tooMany.body.code).toBe('media_too_many_dishes');
 
     routeQueries([
+      ...mockDiditVerified(),
       ...mockRestaurantFound(),
       ['FROM food_menu_items', () => ({ rows: [{ id: 7 }], rowCount: 1 })],
     ]);

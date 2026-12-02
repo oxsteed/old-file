@@ -30075,7 +30075,8 @@
           "media_caption_too_long": "The caption is too long.",
           "media_forbidden": "You do not have permission to do that.",
           "media_not_found": "That video no longer exists.",
-          "media_dish_invalid": "One of the selected dishes is invalid."
+          "media_dish_invalid": "One of the selected dishes is invalid.",
+          "media_video_didit_required": "Video uploads need identity verification. Please verify your identity first, then try again."
         }
       },
       "timeSlots": {

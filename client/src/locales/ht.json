@@ -30075,7 +30075,8 @@
           "media_caption_too_long": "Teks la twò long.",
           "media_forbidden": "Ou pa gen pèmisyon pou fè sa.",
           "media_not_found": "Videyo sa a pa egziste ankò.",
-          "media_dish_invalid": "Youn nan plat ou chwazi yo pa valid."
+          "media_dish_invalid": "Youn nan plat ou chwazi yo pa valid.",
+          "media_video_didit_required": "Pou w telechaje videyo, ou dwe verifye idantite w. Verifye l anvan, apre sa eseye ankò."
         }
       },
       "timeSlots": {

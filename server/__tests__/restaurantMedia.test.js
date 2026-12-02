@@ -130,6 +130,7 @@ describe('postRestaurantMedia', () => {
 
   test('rejects dishes that do not belong to this restaurant', async () => {
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }) // Dec 2 A8: fresh-Didit gate
       .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
       .mockResolvedValueOnce({ rows: [{ id: 10 }] }); // only one of the two dishes exists
 
@@ -147,6 +148,7 @@ describe('postRestaurantMedia', () => {
       external_video_id: 'dQw4w9WgXcQ', caption: 'Great noodles', created_at: new Date().toISOString(),
     };
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }) // Dec 2 A8: fresh-Didit gate
       .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
       .mockResolvedValueOnce({
         rows: [{ id: 10, name: 'Ramen', price_cents: 1250, currency_code: 'USD' }],
@@ -163,9 +165,10 @@ describe('postRestaurantMedia', () => {
     expect(res.status).toBe(201);
     expect(res.body.media.provider).toBe('youtube');
     expect(res.body.media.external_video_id).toBe('dQw4w9WgXcQ');
-    expect(mockQuery.mock.calls[0][0]).toMatch(/JOIN users owner ON owner\.id = b\.user_id/);
-    expect(mockQuery.mock.calls[0][0]).toMatch(/owner\.email_verified = TRUE/);
-    expect(mockQuery.mock.calls[0][0]).toMatch(/owner\.onboarding_completed = TRUE/);
+    const restaurantQuery = mockQuery.mock.calls.find((c) => c[0].includes('FROM food_restaurants'))[0];
+    expect(restaurantQuery).toMatch(/JOIN users owner ON owner\.id = b\.user_id/);
+    expect(restaurantQuery).toMatch(/owner\.email_verified = TRUE/);
+    expect(restaurantQuery).toMatch(/owner\.onboarding_completed = TRUE/);
     const insertCall = mockQuery.mock.calls.find(
       (c) => c[0].includes('INSERT INTO restaurant_media') && !c[0].includes('restaurant_media_items')
     );
@@ -174,14 +177,29 @@ describe('postRestaurantMedia', () => {
     expect(itemCall[1]).toEqual(['media-1', 10, 'Ramen', 1250, 'USD']);
   });
 
+  test('rejects a link without a fresh Didit record before any media row', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'pending', didit_verified_at: null }] }) // Dec 2 A8: no fresh Didit
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }); // getPublicRestaurant (never reached)
+    const res = await request(buildApp())
+      .post('/api/restaurants/42/media')
+      .send({ video_url: 'https://youtu.be/dQw4w9WgXcQ', caption: 'Great noodles' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('media_video_didit_required');
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO restaurant_media'))).toBe(false);
+  });
+
   test('enforces 10 posts per day per user through the real limiter', async () => {
     // A dedicated user id keeps this bucket independent of the other tests,
     // since the limiter store is module-level.
     const app = buildApp({ user: { id: 'user-rate' } });
     const payload = { video_url: 'https://youtu.be/dQw4w9WgXcQ' };
     // Default mock: every DB call returns the restaurant row (enough for the
-    // controller to proceed through BEGIN/COMMIT on mock data).
-    mockQuery.mockImplementation(async () => ({ rows: [RESTAURANT_ROW] }));
+    // controller to proceed through BEGIN/COMMIT on mock data), except the
+    // Dec 2 A8 Didit gate, which returns a fresh verified record.
+    mockQuery.mockImplementation(async (sql) => (String(sql).includes('didit_status')
+      ? { rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }
+      : { rows: [RESTAURANT_ROW] }));
     let lastStatus = null;
     for (let i = 0; i < 11; i++) {
       const res = await request(app).post('/api/restaurants/42/media').send(payload);

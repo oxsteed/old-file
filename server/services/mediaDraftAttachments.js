@@ -51,9 +51,11 @@ async function attach({ postId, userId, asset, replace = false, replaceAssetId =
   try {
     await db.query('BEGIN');
     const draft = await requireDraft(db, postId, userId, true);
-    // Dec 2 audit batch (D-1101): video attach needs a fresh Didit record,
-    // never the super-admin-flippable users.is_verified flag.
-    if (asset.asset_type === 'video' && !draft.didit_verified) {
+    // Dec 2 audit batch (D-1101/A8): video attach needs a fresh Didit
+    // record, never the super-admin-flippable users.is_verified flag.
+    // An external video link is still video: it skips the platform CSAM
+    // scan by nature (third-party content), but it must not skip identity.
+    if ((asset.asset_type === 'video' || asset.asset_type === 'video_link') && !draft.didit_verified) {
       throw new AppError('Identity verification required to upload video', 403, 'media_video_didit_required');
     }
     const { rows: current } = await db.query('SELECT * FROM media_post_assets WHERE post_id = $1 FOR UPDATE', [postId]);

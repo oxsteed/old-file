@@ -30075,7 +30075,8 @@
           "media_caption_too_long": "La descripción es muy larga.",
           "media_forbidden": "No tienes permiso para hacer eso.",
           "media_not_found": "Ese video ya no existe.",
-          "media_dish_invalid": "Uno de los platos seleccionados no es válido."
+          "media_dish_invalid": "Uno de los platos seleccionados no es válido.",
+          "media_video_didit_required": "Para subir videos es necesario verificar tu identidad. Verifícala primero y vuelve a intentarlo."
         }
       },
       "timeSlots": {
