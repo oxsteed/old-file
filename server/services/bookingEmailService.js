@@ -1,6 +1,7 @@
 const emailService = require('./emailService');
 const logger = require('../utils/logger');
 const { tNotif } = require('../utils/i18n');
+const { absoluteUrl } = require('../utils/publicSiteUrl');
 
 const ALLOWED_LANGS = new Set(['en', 'es', 'fr', 'ht', 'ar']);
 const DEFAULT_LANGUAGE = 'en';
@@ -196,7 +197,7 @@ async function sendBookingConfirmation(booking, tool, customer, owner) {
           <li><strong>${escape(localizeLabel('totalPrice', customerLanguage))}:</strong> $${escape(totalPrice)}</li>
         </ul>
 
-        <p><a href="${process.env.CLIENT_URL}/my-bookings">${escape(localizeLabel('myBookings', customerLanguage))}</a></p>
+        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', customerLanguage))}</a></p>
 
         <p>${escape(localizeLabel('bestRegards', customerLanguage))},<br>${escape(localizeLabel('oxTeam', customerLanguage))}</p>
       `,
@@ -219,7 +220,7 @@ async function sendBookingConfirmation(booking, tool, customer, owner) {
           <li><strong>${escape(localizeLabel('totalPrice', ownerLanguage))}:</strong> $${escape(totalPrice)}</li>
         </ul>
 
-        <p><a href="${process.env.CLIENT_URL}/my-bookings">${escape(localizeLabel('myBookings', ownerLanguage))}</a></p>
+        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', ownerLanguage))}</a></p>
 
         <p>${escape(localizeLabel('bestRegards', ownerLanguage))},<br>${escape(localizeLabel('oxTeam', ownerLanguage))}</p>
       `,
@@ -292,7 +293,7 @@ async function sendBookingDeclined(booking, tool, customer, ownerLanguage = DEFA
         <p>${escape(localizeLabel('hi', language))} ${escape(customer.first_name)},</p>
         <p>${escape(body)}</p>
 
-        <p><a href="${process.env.CLIENT_URL}/tool-rentals">${escape(localizeLabel('toolRentals', language))}</a></p>
+        <p><a href="${absoluteUrl('/tool-rentals')}">${escape(localizeLabel('toolRentals', language))}</a></p>
 
         <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
       `,
@@ -340,7 +341,7 @@ async function sendPaymentProofReceived(booking, tool, owner, proof) {
           <li><strong>Amount recorded:</strong> $${escape(formatMoney(proof?.amount))}</li>
         </ul>
 
-        <p><a href="${process.env.CLIENT_URL}/my-bookings">${escape(localizeLabel('myBookings', language))}</a></p>
+        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
 
         <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
       `,
@@ -385,7 +386,7 @@ async function sendPaymentConfirmed(booking, tool, customer) {
           <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
         </ul>
 
-        <p><a href="${process.env.CLIENT_URL}/my-bookings">${escape(localizeLabel('myBookings', language))}</a></p>
+        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
 
         <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
       `,
@@ -430,7 +431,7 @@ async function sendPaymentConfirmedToOwner(booking, tool, owner) {
           <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
         </ul>
 
-        <p><a href="${process.env.CLIENT_URL}/my-bookings">${escape(localizeLabel('myBookings', language))}</a></p>
+        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
 
         <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
       `,
@@ -475,7 +476,7 @@ async function sendBookingCancelledToOwner(booking, tool, owner) {
           <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
         </ul>
 
-        <p><a href="${process.env.CLIENT_URL}/my-bookings">${escape(localizeLabel('myBookings', language))}</a></p>
+        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
 
         <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
       `,

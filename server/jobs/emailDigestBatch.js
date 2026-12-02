@@ -5,6 +5,8 @@ const { purgeStaleDigestQueueRows, purgeUserDigestQueueRows, recordDigestDeliver
 const { mapBounded } = require('../utils/boundedBatch');
 const crypto = require('crypto');
 const { maskEmail } = require('../utils/directQuote');
+const { absoluteUrl } = require('../utils/publicSiteUrl');
+const { generateUnsubscribeToken } = require('../controllers/emailPreferencesController');
 
 const FALLBACK_LANGUAGE = 'en';
 const SUPPORTED_LANGUAGES = new Set(['en', 'es', 'fr', 'ht', 'ar']);
@@ -191,12 +193,29 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     const frequencyText = digestType === 'daily' ? DIGEST_COPY[language].daily : DIGEST_COPY[language].weekly;
     const subject = interpolate(DIGEST_COPY[language].title, { frequency: frequencyText });
     const window = getDigestWindowKey(new Date(), digestType);
+    // Dec 2 audit batch (A12, P1-5): RFC 8058 one-click unsubscribe, same
+    // pattern as broadcasts/reengagement. Best-effort: a token failure
+    // sends the digest without the headers rather than dropping it.
+    let unsubscribeHeaders = null;
+    try {
+      const token = await generateUnsubscribeToken(userId, 'bulk');
+      if (token) {
+        const oneClickUrl = absoluteUrl(`/api/notifications/email/unsubscribe-one-click?token=${token}`);
+        unsubscribeHeaders = {
+          'List-Unsubscribe': `<${oneClickUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        };
+      }
+    } catch (err) {
+      logger.warn('Digest unsubscribe token mint failed; sending without List-Unsubscribe', { userId, error: err.message });
+    }
     const message = {
       to: email,
       subject,
       text: digestText,
       html: digestHtml,
       idempotencyKey: `email-digest:${digestType}:${userId}:${window}`,
+      ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
     };
     if (prepareOnly) {
       const { idempotencyKey, ...batchMessage } = message;
@@ -241,7 +260,7 @@ function buildDigestEmailHtml(firstName, notifications, digestType, language = F
   const copy = DIGEST_COPY[lang] || DIGEST_COPY[FALLBACK_LANGUAGE];
   const frequencyText = digestType === 'daily' ? copy.daily : copy.weekly;
   const safeName = firstName || 'there';
-  const notificationCenterLink = `<a href="https://oxsteed.com/notifications" style="color: #3b82f6;">${escapeHtml(copy.notificationCenter)}</a>`;
+  const notificationCenterLink = `<a href="${absoluteUrl('/settings/notifications')}" style="color: #3b82f6;">${escapeHtml(copy.notificationCenter)}</a>`;
   const direction = lang === 'ar' ? 'rtl' : 'ltr';
   const textAlign = lang === 'ar' ? 'right' : 'left';
   const dateFormatter = new Intl.DateTimeFormat(lang, {
@@ -284,7 +303,7 @@ function buildDigestEmailHtml(firstName, notifications, digestType, language = F
         <hr style="margin: 20px 0; border: none; border-top: 1px solid #e5e7eb;">
 
         <p style="font-size: 12px; color: #999; text-align: center;">
-          © 2026 OxSteed. <a href="https://oxsteed.com/email-preferences" style="color: #3b82f6; text-decoration: none;">${escapeHtml(copy.managePreferences)}</a>
+          © ${new Date().getFullYear()} OxSteed. <a href="${absoluteUrl('/settings/notifications')}" style="color: #3b82f6; text-decoration: none;">${escapeHtml(copy.managePreferences)}</a>
         </p>
       </div>
     </body>
