@@ -49,6 +49,8 @@ if (CAN_RUN_DB) {
   process.env.LOG_LEVEL = 'error';
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'careers-test-secret';
   process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'a'.repeat(64);
+  // Dec 1 audit batch (B18): guest-IP hashing requires the pepper.
+  process.env.CAREERS_IP_PEPPER = process.env.CAREERS_IP_PEPPER || 'test-careers-ip-pepper-32-chars!!';
   for (const k of ['CAREERS_CHECKR_ENABLED', 'CAREERS_EOR_ENABLED', 'CAREERS_BILLING_ENABLED', 'CAREERS_AI_RANKING_ENABLED', 'CAREERS_CHECKR_WEBHOOK_SECRET', 'CAREERS_EOR_WEBHOOK_SECRET', 'CAREERS_STRIPE_WEBHOOK_SECRET']) delete process.env[k];
 }
 

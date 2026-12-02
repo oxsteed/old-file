@@ -24,7 +24,12 @@ function requireUser(req) {
 function ipHash(req) {
   const ip = String(req.ip || req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
   if (!ip) return null;
-  const pepper = process.env.CAREERS_IP_PEPPER || process.env.JWT_SECRET || 'careers-ip';
+  // Dec 1 audit batch (B18, D-1148): no fallback. The pepper is required
+  // at boot (validateEnv); a worker or test that bypasses boot validation
+  // fails closed here instead of hashing with the JWT secret or a
+  // hardcoded literal.
+  const pepper = process.env.CAREERS_IP_PEPPER;
+  if (!pepper) throw new Error('CAREERS_IP_PEPPER is required');
   return crypto.createHmac('sha256', pepper).update(ip).digest('hex');
 }
 
