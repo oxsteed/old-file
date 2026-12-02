@@ -76,6 +76,14 @@ jest.mock('../middleware/adminAuth', () => {
       req.isSuper = req.user.role === 'super_admin';
       return next();
     }),
+    // Dec 1 audit batch (B13): faithful stub of the real requireSuperAdmin
+    // (role super_admin only, sets req.isSuper) for the payout/market
+    // write routes.
+    requireSuperAdmin: (req, res, next) => mockFakeAuth(req, res, () => {
+      if (req.user.role !== 'super_admin') return res.status(403).json({ error: 'Super Admin access required.' });
+      req.isSuper = true;
+      return next();
+    }),
     requireAdminTotp: (_req, _res, next) => next(),
   };
 });
@@ -631,6 +639,18 @@ ddescribe('careers (real database)', () => {
     expect(low.status).toBe(400);
     const ok = await as(ids.superAdmin).put('/api/careers/admin/retention-rules', { country: 'US', region: 'TX', applies_to: 'application', keep_months: 24, legal_source: 'Counsel memo 2026-10' });
     expect(ok.status).toBe(200);
+  });
+
+  // Dec 1 audit batch (B13, D-1143): the money/market writes require a
+  // super-admin. A plain admin (even one who could hold manage_hiring)
+  // is refused before the handler runs.
+  test('non-super admins cannot write retention rules, EOR markets or pay rules', async () => {
+    const retention = await as(ids.admin).put('/api/careers/admin/retention-rules', { country: 'US', region: 'TX', applies_to: 'application', keep_months: 24, legal_source: 'Counsel memo 2026-10' });
+    expect(retention.status).toBe(403);
+    const eor = await as(ids.admin).put('/api/careers/admin/eor/markets', { country: 'US', region: 'TX', enabled: true });
+    expect(eor.status).toBe(403);
+    const pay = await as(ids.admin).put('/api/careers/admin/pay-rules/TEST-CODE', { enabled: true });
+    expect(pay.status).toBe(403);
   });
 
   test('vendor webhooks are off until configured', async () => {

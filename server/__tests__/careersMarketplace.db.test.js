@@ -73,6 +73,14 @@ jest.mock('../middleware/adminAuth', () => {
       req.isSuper = req.user.role === 'super_admin';
       return next();
     }),
+    // Dec 1 audit batch (B13): faithful stub of the real requireSuperAdmin
+    // (role super_admin only, sets req.isSuper) for the payout/market
+    // write routes.
+    requireSuperAdmin: (req, res, next) => mockFakeAuth(req, res, () => {
+      if (req.user.role !== 'super_admin') return res.status(403).json({ error: 'Super Admin access required.' });
+      req.isSuper = true;
+      return next();
+    }),
     requireAdminTotp: (_req, _res, next) => next(),
   };
 });
