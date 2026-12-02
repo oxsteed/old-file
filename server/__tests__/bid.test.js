@@ -64,6 +64,7 @@ function mockGrantFacts(user = MOCK_HELPER) {
   mockQuery.mockResolvedValueOnce({ rows: [user] }); // activation evidence
   mockQuery.mockResolvedValueOnce({ rows: [] }); // active restaurants
   mockQuery.mockResolvedValueOnce({ rows: [] }); // launched franchises
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // lender_profiles (activation evidence)
 }
 
 // Auth lookup + gate facts, then the handler's own mock sequence. Use for

@@ -4,6 +4,13 @@ concurrency:
 
 name: CI
 
+# PostGIS containers use Docker Hub postgis/postgis:16-3.4-alpine (same image
+# as local compose and scripts). CI previously pulled the public
+# cloudnative-pg PostGIS image from ghcr to avoid Docker Hub rate limits, but
+# Actions auto-logs into ghcr.io as the workflow actor before starting
+# service containers. That login fails for cursor[bot] PR pushes and blocks
+# even public pulls, so the Postgres jobs never start.
+
 on:
   push:
     branches: [old-files-claude, backup]
@@ -321,7 +328,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: oxsteed
           POSTGRES_PASSWORD: statement-test-password
@@ -335,7 +342,7 @@ jobs:
           --health-retries 20
 
       logistics-postgres:
-        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: oxsteed
           POSTGRES_PASSWORD: synthetic-logistics-test-password
@@ -438,7 +445,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: oxsteed
           POSTGRES_PASSWORD: statement-test-password
@@ -452,7 +459,7 @@ jobs:
           --health-retries 20
 
       logistics-postgres:
-        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: oxsteed
           POSTGRES_PASSWORD: synthetic-logistics-test-password
@@ -821,7 +828,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: oxsteed
           POSTGRES_PASSWORD: statement-test-password
@@ -904,7 +911,7 @@ jobs:
           CREDIT_TEST_PROJECT=oxsteed-credit-test-ci-${{ github.run_id }}-${{ github.run_attempt }}
           CREDIT_TEST_POSTGRES_VOLUME=oxsteed-media-ci-${{ github.run_id }}-${{ github.run_attempt }}-postgres
           CREDIT_TEST_REDIS_VOLUME=oxsteed-media-ci-${{ github.run_id }}-${{ github.run_attempt }}-redis
-          CREDIT_TEST_POSTGRES_IMAGE=ghcr.io/cloudnative-pg/postgis:16-3.4
+          CREDIT_TEST_POSTGRES_IMAGE=postgis/postgis:16-3.4-alpine
           CREDIT_TEST_REDIS_IMAGE=oxsteed-ci-redis:7
           CLAMAV_IMAGE=oxsteed-ci-clamav
           CREDIT_TEST_DB_PASSWORD=$(openssl rand -hex 24)
@@ -994,7 +1001,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: ghcr.io/cloudnative-pg/postgis:16-3.4
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: oxsteed
           POSTGRES_PASSWORD: migration-rehearsal-password

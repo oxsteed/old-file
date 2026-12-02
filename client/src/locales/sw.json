@@ -443,7 +443,8 @@
     "businessWorkspace": "Eneo la Kazi la Biashara",
     "foodOrders": "Oda za Chakula",
     "account": "Akaunti",
-    "help": "Msaada"
+    "help": "Msaada",
+    "lender": "Lender"
   },
   "supportAgentPortal": {
     "title": "Eneo la kazi la msaada",
@@ -27974,7 +27975,8 @@
     "supportAuditLog": "Kumbukumbu ya Ukaguzi",
     "moneyApprovals": "Idhinisho za pesa",
     "oxsteedCreditLicence": "Leseni ya Credit",
-    "customer360Ops": "Shughuli za Customer 360"
+    "customer360Ops": "Shughuli za Customer 360",
+    "lenderOversight": "Lender oversight"
   },
   "adminProfileVisibility": {
     "title": "Mwonekano wa wasifu",
@@ -35105,9 +35107,9 @@
       }
     },
     "protection": {
-      "3": "Ulinzi wa juu zaidi",
+      "1": "Haifunikwi na OxSteed",
       "2": "Imelindwa na OxSteed Credit",
-      "1": "Haifunikwi na OxSteed"
+      "3": "Ulinzi wa juu zaidi"
     },
     "chargedNowHeld": "Kwa sababu kazi ni zaidi ya siku 5, kadi yako inatozwa sasa na OxSteed inashikilia pesa hadi kazi ikamilike.",
     "localMethods": "Pia zinapatikana: {{methods}}",
@@ -38324,6 +38326,199 @@
       "escalatedTo": "Escalated to",
       "followUpAt": "Follow up at",
       "handoffToUser": "Hand off to (member ID)"
+    }
+  },
+  "lender": {
+    "common": {
+      "loading": "Loading…",
+      "notAvailable": "The Lender sector is not available for your account yet.",
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+    },
+    "calculator": {
+      "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
+      "withdrawalNotice": "Any withdrawal requires 30 days’ notice and approval from two distinct administrators before release to your bank account.",
+      "amountLabel": "Your lending amount",
+      "amountHint": "Remaining capacity {{remaining}}. Minimum slice {{minimum}}.",
+      "noMinimum": "none",
+      "intervalLabel": "Payout interval (months)",
+      "interestStartLabel": "Illustrative interest start date",
+      "summaryTitle": "Return summary",
+      "paymentPerPayout": "Payment per full interval",
+      "payoutCount": "Number of interest payouts",
+      "totalInterest": "Total interest",
+      "totalReturned": "Total returned (principal + interest)",
+      "effectiveYield": "Effective annual yield",
+      "maturityDate": "Maturity date",
+      "scheduleTitle": "Payout schedule",
+      "table": {
+        "date": "Date",
+        "kind": "Type",
+        "amount": "Amount"
+      },
+      "kind": {
+        "interest": "Interest",
+        "principal": "Principal return"
+      },
+      "errors": {
+        "invalid_principal": "Enter a valid lending amount.",
+        "invalid_rate": "This raise has an invalid rate.",
+        "invalid_term": "This raise has an invalid term.",
+        "invalid_interval": "Choose a valid payout interval.",
+        "interval_exceeds_term": "The payout interval cannot be longer than the term.",
+        "invalid_start_date": "Choose a valid interest start date.",
+        "raise_fully_funded": "This raise is fully funded.",
+        "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
+        "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
+      }
+    },
+    "dashboard": {
+      "title": "Lender dashboard",
+      "intro": "Review your positions, scheduled payouts, withdrawals, and tax exports.",
+      "balanceTitle": "Active principal balance",
+      "viewRaises": "Browse open raises",
+      "positionsTitle": "Positions",
+      "openRaise": "Open raise calculator",
+      "nextPayoutTitle": "Next payout",
+      "withdrawalsTitle": "Withdrawal requests",
+      "earliestRelease": "Earliest release {{date}}",
+      "taxTitle": "Year-end tax statements",
+      "interestLabel": "interest",
+      "status": {
+        "pending_payment": "Pending payment",
+        "reserved": "Reserved",
+        "awaiting_proof_review": "Awaiting proof review",
+        "active": "Active",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "refunded": "Refunded",
+        "disputed": "Disputed",
+        "matured": "Matured"
+      }
+    },
+    "raise": {
+      "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
+      "fundTitle": "Fund a slice",
+      "fundNotice": "Your slice stays reserved until payment is confirmed. Proof-of-payment slices require two administrator confirmations.",
+      "paymentMethod": "Payment method",
+      "methods": {
+        "card": "Card (Stripe)",
+        "ach": "ACH (Stripe)",
+        "proof": "Proof of payment"
+      },
+      "reserveSlice": "Reserve slice",
+      "fundReserved": "Slice reserved. Commitment {{id}}."
+    },
+    "admin": {
+      "title": "Lender oversight",
+      "intro": "Maker-checker queues for invites, raises, funding confirmations, payouts, and withdrawals.",
+      "proposeInvite": "Propose invitation",
+      "proposeInviteBtn": "Submit for send approval",
+      "inviteEmailPlaceholder": "Invited email",
+      "approveSend": "Approve send (second admin)",
+      "firstApproval": "First approval",
+      "secondApproval": "Second approval",
+      "actionOk": "Action completed.",
+      "commitment": "Commitment {{id}}",
+      "payoutRelease": "Payout release {{id}}",
+      "withdrawal": "Withdrawal {{id}}",
+      "queues": {
+        "invite": "Invite send approvals",
+        "raiseOpen": "Raise open approvals",
+        "proof": "Proof funding confirmations",
+        "payout": "Payout releases",
+        "withdrawal": "Withdrawals",
+        "empty": "Nothing in this queue."
+      }
+    },
+    "invite": {
+      "eyebrow": "Private invitation",
+      "title": "OxSteed Lender",
+      "inviteStepIntro": "Enter the email address the administrator invited and the one-time code from the invitation email.",
+      "verifyStepIntro": "We sent a separate verification code to {{email}}.",
+      "emailPlaceholder": "Invited email",
+      "codePlaceholder": "Invitation code",
+      "verificationPlaceholder": "Email verification code",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "passwordPlaceholder": "Create your customer password",
+      "ageConfirm": "I confirm I am at least 18 years old.",
+      "termsConfirm": "I agree to the Terms of Service and Privacy Policy.",
+      "lenderAgreementConfirm": "I agree to the Lender participation agreement.",
+      "continue": "Continue",
+      "checking": "Checking…",
+      "creating": "Creating account…",
+      "createAccount": "Create customer account",
+      "doneIntro": "Your customer account is ready. Link a bank account and complete activation on the Lender dashboard when you sign in.",
+      "signIn": "Sign in",
+      "signInToFinish": "Sign in with the invited email, then return here to finish",
+      "noInvite": "Do not have an invitation?",
+      "createCustomer": "Create a customer account",
+      "errors": {
+        "verify": "The invitation could not be verified."
+      }
+    },
+    "email": {
+      "ctaDashboard": "Open Lender dashboard",
+      "lifecycle": {
+        "lender_invite_sent": {
+          "title": "Your OxSteed Lender invitation",
+          "eyebrow": "LENDER",
+          "intro": "An administrator approved and sent your invite-only Lender workspace invitation."
+        },
+        "lender_funds_confirmed": {
+          "title": "Your lender funding is confirmed",
+          "eyebrow": "LENDER",
+          "intro": "Interest accrues from today. Review your payout schedule on the Lender dashboard."
+        },
+        "lender_payout_released": {
+          "title": "A lender payout was released",
+          "eyebrow": "LENDER",
+          "intro": "A scheduled payout was released to your linked bank destination after administrator approval."
+        },
+        "lender_funding_failed": {
+          "title": "Lender funding could not be completed",
+          "eyebrow": "LENDER",
+          "intro": "A card or ACH attempt for your lender slice did not complete. Your reservation may have been released.",
+          "tone": "warning"
+        },
+        "lender_funding_disputed": {
+          "title": "Lender funding dispute opened",
+          "eyebrow": "LENDER",
+          "intro": "A payment dispute was opened on your lender funding. OxSteed administrators are reviewing the commitment.",
+          "tone": "danger"
+        },
+        "lender_funding_refunded": {
+          "title": "Lender funding was refunded",
+          "eyebrow": "LENDER",
+          "intro": "A refund was applied to your lender funding. Scheduled payouts for this slice were cancelled.",
+          "tone": "warning"
+        },
+        "lender_withdrawal_requested": {
+          "title": "Withdrawal notice started",
+          "eyebrow": "LENDER",
+          "intro": "Your withdrawal request is in the 30-day notice period before administrators can approve release."
+        },
+        "lender_withdrawal_released": {
+          "title": "Withdrawal released",
+          "eyebrow": "LENDER",
+          "intro": "Your withdrawal was approved by two administrators and marked released."
+        },
+        "lender_raise_opened": {
+          "title": "A lender raise is now open",
+          "eyebrow": "LENDER",
+          "intro": "A raise you are eligible to view is now open for funding."
+        }
+      },
+      "invite": {
+        "title": "Your private OxSteed Lender invitation",
+        "eyebrow": "PRIVATE INVITATION",
+        "preheader": "Use your one-time code to open the invite-only Lender workspace.",
+        "intro": "You have been invited to OxSteed's invite-only Lender sector.",
+        "codeLabel": "ONE-TIME CODE",
+        "bodyHtml": "<p>Enter this code on the invitation page after you open the link below.</p>",
+        "ctaLabel": "Open your invitation",
+        "expiresNote": "Expires {{expiresAt}}"
+      }
     }
   }
 }

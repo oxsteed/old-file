@@ -1,0 +1,230 @@
+{
+  "es": {
+    "nav": { "lender": "Prestamista" },
+    "adminNav": { "lenderOversight": "Supervisión de prestamistas" },
+    "lender": {
+      "common": {
+        "notAvailable": "El sector Prestamista aún no está disponible para su cuenta.",
+        "inviteRequired": "El acceso como prestamista es solo por invitación. Necesita una invitación aprobada antes de ver fondos o financiar participaciones."
+      },
+      "calculator": {
+        "interestStartNotice": "El interés comienza cuando OxSteed confirma sus fondos, no cuando reserva una participación.",
+        "withdrawalNotice": "Cada retiro requiere un aviso de 30 días y la aprobación de dos administradores distintos antes de liberar fondos a su cuenta bancaria.",
+        "amountHint": "Capacidad restante {{remaining}}. Participación mínima {{minimum}}.",
+        "interestStartLabel": "Fecha ilustrativa de inicio de interés",
+        "paymentPerPayout": "Pago por intervalo completo",
+        "payoutCount": "Número de pagos de interés",
+        "totalReturned": "Total devuelto (capital + interés)",
+        "errors": {
+          "invalid_principal": "Ingrese un monto de préstamo válido.",
+          "invalid_rate": "Este fondo tiene una tasa no válida.",
+          "invalid_term": "Este fondo tiene un plazo no válido.",
+          "invalid_interval": "Elija un intervalo de pago válido.",
+          "interval_exceeds_term": "El intervalo de pago no puede ser mayor que el plazo.",
+          "invalid_start_date": "Elija una fecha de inicio de interés válida.",
+          "raise_fully_funded": "Este fondo ya está totalmente financiado.",
+          "below_minimum_slice": "Su monto está por debajo de la participación mínima de este fondo.",
+          "exceeds_remaining": "Su monto supera la capacidad restante del fondo."
+        }
+      },
+      "dashboard": {
+        "intro": "Revise sus posiciones, pagos programados, retiros y exportaciones fiscales.",
+        "earliestRelease": "Liberación más temprana {{date}}"
+      },
+      "raise": {
+        "terms": "{{rate}}% TAE · {{term}} meses · meta {{goal}}",
+        "fundNotice": "Su participación permanece reservada hasta que se confirme el pago. Las participaciones con comprobante requieren dos confirmaciones de administrador.",
+        "fundReserved": "Participación reservada. Compromiso {{id}}."
+      },
+      "admin": {
+        "intro": "Colas de doble control para invitaciones, apertura de fondos, confirmaciones, pagos y retiros.",
+        "approveSend": "Aprobar envío (segundo administrador)",
+        "queues": { "proof": "Confirmaciones de fondos con comprobante" }
+      },
+      "invite": {
+        "inviteStepIntro": "Ingrese el correo que el administrador invitó y el código de un solo uso del correo de invitación.",
+        "verifyStepIntro": "Enviamos un código de verificación independiente a {{email}}.",
+        "passwordPlaceholder": "Cree su contraseña de cliente",
+        "ageConfirm": "Confirmo que tengo al menos 18 años.",
+        "termsConfirm": "Acepto los Términos de servicio y la Política de privacidad.",
+        "lenderAgreementConfirm": "Acepto el acuerdo de participación como prestamista.",
+        "doneIntro": "Su cuenta de cliente está lista. Vincule una cuenta bancaria y complete la activación en el panel de prestamista al iniciar sesión.",
+        "signInToFinish": "Inicie sesión con el correo invitado y vuelva aquí para terminar",
+        "noInvite": "¿No tiene una invitación?",
+        "createCustomer": "Crear una cuenta de cliente",
+        "errors": { "verify": "No se pudo verificar la invitación." }
+      }
+    }
+  },
+  "fr": {
+    "nav": { "lender": "Prêteur" },
+    "adminNav": { "lenderOversight": "Supervision des prêteurs" },
+    "lender": {
+      "common": {
+        "notAvailable": "Le secteur Prêteur n’est pas encore disponible pour votre compte.",
+        "inviteRequired": "L’accès prêteur est sur invitation uniquement. Vous avez besoin d’une invitation approuvée avant de voir les levées ou de financer des parts."
+      },
+      "calculator": {
+        "interestStartNotice": "Les intérêts commencent lorsque OxSteed confirme vos fonds, et non lorsque vous réservez une part.",
+        "withdrawalNotice": "Tout retrait exige un préavis de 30 jours et l’approbation de deux administrateurs distincts avant le versement sur votre compte bancaire.",
+        "amountHint": "Capacité restante {{remaining}}. Part minimale {{minimum}}.",
+        "interestStartLabel": "Date illustrative de début des intérêts",
+        "paymentPerPayout": "Paiement par intervalle complet",
+        "payoutCount": "Nombre de versements d’intérêts",
+        "totalReturned": "Total restitué (capital + intérêts)",
+        "errors": {
+          "invalid_principal": "Saisissez un montant de prêt valide.",
+          "invalid_rate": "Cette levée a un taux invalide.",
+          "invalid_term": "Cette levée a une durée invalide.",
+          "invalid_interval": "Choisissez un intervalle de paiement valide.",
+          "interval_exceeds_term": "L’intervalle de paiement ne peut pas dépasser la durée.",
+          "invalid_start_date": "Choisissez une date de début des intérêts valide.",
+          "raise_fully_funded": "Cette levée est entièrement financée.",
+          "below_minimum_slice": "Votre montant est inférieur à la part minimale de cette levée.",
+          "exceeds_remaining": "Votre montant dépasse la capacité restante de la levée."
+        }
+      },
+      "dashboard": {
+        "intro": "Consultez vos positions, versements programmés, retraits et exports fiscaux.",
+        "earliestRelease": "Libération au plus tôt {{date}}"
+      },
+      "raise": {
+        "terms": "{{rate}}% TAEG · {{term}} mois · objectif {{goal}}",
+        "fundNotice": "Votre part reste réservée jusqu’à confirmation du paiement. Les parts avec preuve exigent deux validations administrateur.",
+        "fundReserved": "Part réservée. Engagement {{id}}."
+      },
+      "admin": {
+        "intro": "Files à quatre yeux pour invitations, ouvertures, confirmations de fonds, paiements et retraits.",
+        "approveSend": "Approuver l’envoi (second administrateur)",
+        "queues": { "proof": "Confirmations de financement par preuve" }
+      },
+      "invite": {
+        "inviteStepIntro": "Saisissez l’adresse invitée par l’administrateur et le code à usage unique reçu par e-mail.",
+        "verifyStepIntro": "Nous avons envoyé un code de vérification séparé à {{email}}.",
+        "passwordPlaceholder": "Créez votre mot de passe client",
+        "ageConfirm": "Je confirme avoir au moins 18 ans.",
+        "termsConfirm": "J’accepte les Conditions d’utilisation et la Politique de confidentialité.",
+        "lenderAgreementConfirm": "J’accepte l’accord de participation en tant que prêteur.",
+        "doneIntro": "Votre compte client est prêt. Liez un compte bancaire et terminez l’activation dans l’espace prêteur après connexion.",
+        "signInToFinish": "Connectez-vous avec l’e-mail invité, puis revenez ici pour terminer",
+        "noInvite": "Vous n’avez pas d’invitation ?",
+        "createCustomer": "Créer un compte client",
+        "errors": { "verify": "L’invitation n’a pas pu être vérifiée." }
+      }
+    }
+  },
+  "ht": {
+    "nav": { "lender": "Prête" },
+    "adminNav": { "lenderOversight": "Siveyans prête" },
+    "lender": {
+      "common": {
+        "notAvailable": "Sektè Prête a poko disponib pou kont ou.",
+        "inviteRequired": "Aksè prête se sèlman sou envitasyon. Ou bezwen yon envitasyon apwouve anvan ou wè leve lajan oswa finanse pati."
+      },
+      "calculator": {
+        "interestStartNotice": "Enterè kòmanse lè OxSteed konfime lajan ou, pa lè ou rezève yon pati.",
+        "withdrawalNotice": "Chak retrè mande yon avi 30 jou ak apwobasyon de administratè diferan anvan lage lajan nan kont labank ou.",
+        "amountHint": "Kapasite ki rete {{remaining}}. Pati minimòm {{minimum}}.",
+        "interestStartLabel": "Dat egzanp pou kòmansman enterè",
+        "paymentPerPayout": "Peman pou chak entèval konplè",
+        "payoutCount": "Kantite peman enterè",
+        "totalReturned": "Total ranbouse (kapital + enterè)",
+        "errors": {
+          "invalid_principal": "Antre yon montan prete ki valab.",
+          "invalid_rate": "Leve lajan sa a gen yon to ki pa valab.",
+          "invalid_term": "Leve lajan sa a gen yon delè ki pa valab.",
+          "invalid_interval": "Chwazi yon entèval peman ki valab.",
+          "interval_exceeds_term": "Entèval peman an pa ka pi long pase delè a.",
+          "invalid_start_date": "Chwazi yon dat kòmansman enterè ki valab.",
+          "raise_fully_funded": "Leve lajan sa a finanse nèt.",
+          "below_minimum_slice": "Montan ou anba pati minimòm pou leve lajan sa a.",
+          "exceeds_remaining": "Montan ou depase kapasite ki rete pou leve lajan an."
+        }
+      },
+      "dashboard": {
+        "intro": "Gade pozisyon ou, peman pwograme, retrè, ak ekspòtasyon taks.",
+        "earliestRelease": "Pi bonè lage {{date}}"
+      },
+      "raise": {
+        "terms": "{{rate}}% APR · {{term}} mwa · objektif {{goal}}",
+        "fundNotice": "Pati ou rete rezève jiska peman konfime. Pati ak prèv peman mande de konfirmasyon administratè.",
+        "fundReserved": "Pati rezève. Angajman {{id}}."
+      },
+      "admin": {
+        "intro": "Fil doub-kontwòl pou envitasyon, ouvèti leve, konfirmasyon, peman, ak retrè.",
+        "approveSend": "Apwouve voye (dezyèm administratè)",
+        "queues": { "proof": "Konfirmasyon finansman ak prèv" }
+      },
+      "invite": {
+        "inviteStepIntro": "Antre imèl administratè a envite a ak kòd yon sèl fwa ki nan imèl envitasyon an.",
+        "verifyStepIntro": "Nou voye yon kòd verifikasyon apa nan {{email}}.",
+        "passwordPlaceholder": "Kreye modpas kliyan ou",
+        "ageConfirm": "Mwen konfime mwen gen omwen 18 an.",
+        "termsConfirm": "Mwen dakò ak Kondisyon Sèvis ak Règleman sou vi prive.",
+        "lenderAgreementConfirm": "Mwen dakò ak akò patisipasyon Prête a.",
+        "doneIntro": "Kont kliyan ou pare. Lye yon kont labank epi fini aktivasyon nan tablo Prête a lè ou konekte.",
+        "signInToFinish": "Konekte ak imèl envite a, epi retounen isit pou fini",
+        "noInvite": "Ou pa gen envitasyon?",
+        "createCustomer": "Kreye yon kont kliyan",
+        "errors": { "verify": "Nou pa t kapab verifye envitasyon an." }
+      }
+    }
+  },
+  "ar": {
+    "nav": { "lender": "مُقرِض" },
+    "adminNav": { "lenderOversight": "إشراف المُقرِضين" },
+    "lender": {
+      "common": {
+        "notAvailable": "قطاع المُقرِض غير متاح لحسابك بعد.",
+        "inviteRequired": "الوصول كمُقرِض بالدعوة فقط. تحتاج دعوة معتمدة قبل عرض الطروحات أو تمويل الحصص."
+      },
+      "calculator": {
+        "interestStartNotice": "يبدأ احتساب الفائدة عندما يؤكد OxSteed أموالك، وليس عند حجز الحصة.",
+        "withdrawalNotice": "يتطلب أي سحب إشعارًا لمدة 30 يومًا وموافقة مسؤولين إداريين مختلفين قبل التحويل إلى حسابك البنكي.",
+        "amountHint": "السعة المتبقية {{remaining}}. الحد الأدنى للحصة {{minimum}}.",
+        "interestStartLabel": "تاريخ توضيحي لبدء الفائدة",
+        "paymentPerPayout": "الدفع لكل فترة كاملة",
+        "payoutCount": "عدد دفعات الفائدة",
+        "totalReturned": "الإجمالي المُسترد (أصل المال + الفائدة)",
+        "errors": {
+          "invalid_principal": "أدخل مبلغ إقراض صالحًا.",
+          "invalid_rate": "هذه الطرح لها سعر غير صالح.",
+          "invalid_term": "هذه الطرح لها مدة غير صالحة.",
+          "invalid_interval": "اختر فترة دفع صالحة.",
+          "interval_exceeds_term": "لا يمكن أن تكون فترة الدفع أطول من المدة.",
+          "invalid_start_date": "اختر تاريخ بدء فائدة صالحًا.",
+          "raise_fully_funded": "تم تمويل هذه الطرح بالكامل.",
+          "below_minimum_slice": "مبلغك أقل من الحد الأدنى للحصة في هذه الطرح.",
+          "exceeds_remaining": "مبلغك يتجاوز السعة المتبقية للطرح."
+        }
+      },
+      "dashboard": {
+        "intro": "راجع مراكزك والدفعات المجدولة وطلبات السحب وتصدير الضرائب.",
+        "earliestRelease": "أقرب موعد إفراج {{date}}"
+      },
+      "raise": {
+        "terms": "{{rate}}٪ APR · {{term}} شهرًا · الهدف {{goal}}",
+        "fundNotice": "تبقى حصتك محجوزة حتى يُؤكد الدفع. حصص إثبات الدفع تتطلب موافقتين إداريتين.",
+        "fundReserved": "تم حجز الحصة. الالتزام {{id}}."
+      },
+      "admin": {
+        "intro": "قوائم تحقق مزدوج للدعوات وفتح الطروحات وتأكيد التمويل والمدفوعات والسحوبات.",
+        "approveSend": "اعتماد الإرسال (مسؤول ثانٍ)",
+        "queues": { "proof": "تأكيدات تمويل بإثبات دفع" }
+      },
+      "invite": {
+        "inviteStepIntro": "أدخل البريد الذي دعاه المسؤول ورمز الاستخدام الواحد من رسالة الدعوة.",
+        "verifyStepIntro": "أرسلنا رمز تحقق منفصلًا إلى {{email}}.",
+        "passwordPlaceholder": "أنشئ كلمة مرور حساب العميل",
+        "ageConfirm": "أؤكد أن عمري 18 عامًا على الأقل.",
+        "termsConfirm": "أوافق على شروط الخدمة وسياسة الخصوصية.",
+        "lenderAgreementConfirm": "أوافق على اتفاقية المشاركة كمُقرِض.",
+        "doneIntro": "حساب العميل جاهز. اربط حسابًا بنكيًا وأكمل التفعيل من لوحة المُقرِض بعد تسجيل الدخول.",
+        "signInToFinish": "سجّل الدخول بالبريد المدعو ثم عد هنا لإكمال العملية",
+        "noInvite": "ليس لديك دعوة؟",
+        "createCustomer": "إنشاء حساب عميل",
+        "errors": { "verify": "تعذر التحقق من الدعوة." }
+      }
+    }
+  }
+}

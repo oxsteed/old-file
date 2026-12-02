@@ -89,6 +89,7 @@ function mockGatedAuthAs(user, ...extras) {
   mockQuery.mockResolvedValueOnce({ rows: [user] }); // activation evidence
   mockQuery.mockResolvedValueOnce({ rows: [] }); // active restaurants
   mockQuery.mockResolvedValueOnce({ rows: [] }); // launched franchises
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // lender_profiles (activation evidence)
   extras.forEach(e => mockQuery.mockResolvedValueOnce(e));
 }
 

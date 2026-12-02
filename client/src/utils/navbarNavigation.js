@@ -1,5 +1,6 @@
 import { businessHubLandingPath } from './businessProfileForm.js';
 import { investNavLinks } from './invest.js';
+import { lenderNavLinks } from './lender.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
 
 export function navbarWorkspacePath(pathname = '', savedBusinessId) {
@@ -37,6 +38,10 @@ export function navbarNavigation(user, { dashboardPath = '/dashboard', workspace
   // (projection.invest.investEnabled). They are additive: customer links
   // are never removed, and no role or mode is read here.
   for (const item of investNavLinks(projection)) {
+    if (!item.section) item.section = 'money';
+    if (![...primary, ...account].some((x) => x.id === item.id || x.to === item.to)) account.push(item);
+  }
+  for (const item of lenderNavLinks(projection)) {
     if (!item.section) item.section = 'money';
     if (![...primary, ...account].some((x) => x.id === item.id || x.to === item.to)) account.push(item);
   }
