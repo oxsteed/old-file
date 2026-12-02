@@ -13,7 +13,7 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../lib/suggestDropdownAdmin.css';
 import { useHasGrant } from '../lib/GrantGuard';
-import { adminDate } from '../lib/formatters';
+import { adminDate, adminDateTime, adminNumber } from '../lib/formatters';
 import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 
 // ---------------------------------------------------------------------------
@@ -21,28 +21,41 @@ import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 // ---------------------------------------------------------------------------
 const ROLES    = ['', 'customer', 'helper', 'helper_pro', 'broker'];
 const PLANS    = ['', 'starter', 'pro', 'elite', 'broker'];
-const STATUSES = ['', 'active', 'banned'];
+const STATUSES = ['', 'active', 'banned', 'suspended_until', 'suspended', 'scheduled_deletion', 'soft_deleted'];
+
+// Dec 1 audit batch (B1, D-1132): the real account state, matching the
+// server's split status filters. Precedence: soft-deleted > scheduled
+// deletion > suspension > banned > active.
+function userStatusKey(user) {
+  if (!user) return 'active';
+  if (user.deleted_at) return 'soft_deleted';
+  if (user.deletion_scheduled_at) return 'scheduled_deletion';
+  if (user.is_suspended && user.suspended_until) return 'suspended_until';
+  if (user.is_suspended) return 'suspended';
+  if (!user.is_active) return 'banned';
+  return 'active';
+}
 const PAGE_SIZES = [25, 50, 100];
 const QUICK_CREATE_ACCOUNT_TYPES = [
-  { value: 'customer', label: 'Customer' },
-  { value: 'helper', label: 'Helper' },
-  { value: 'helper_pro', label: 'Helper Pro' },
-  { value: 'broker', label: 'Broker' },
-  { value: 'logistics', label: 'Logistics' },
-  { value: 'business_owner', label: 'Business Owner' },
-  { value: 'consultant', label: 'Consultant' },
-  { value: 'tool_owner', label: 'Tool Owner' },
-  { value: 'franchise_applicant', label: 'Franchise Applicant' },
-  { value: 'life_only', label: 'Life Only' },
-  { value: 'business_manager', label: 'Business Manager' },
-  { value: 'business_representative', label: 'Business Representative' },
-  { value: 'business_employee', label: 'Business Employee' },
-  { value: 'business_support_agent', label: 'Business Support Agent' },
-  { value: 'employee', label: 'Employee' },
-  { value: 'operations_employee', label: 'Operations Employee' },
-  { value: 'compliance_employee', label: 'Compliance Employee' },
-  { value: 'admin', label: 'Admin' },
-  { value: 'super_admin', label: 'Super Admin' },
+  { value: 'customer' },
+  { value: 'helper' },
+  { value: 'helper_pro' },
+  { value: 'broker' },
+  { value: 'logistics' },
+  { value: 'business_owner' },
+  { value: 'consultant' },
+  { value: 'tool_owner' },
+  { value: 'franchise_applicant' },
+  { value: 'life_only' },
+  { value: 'business_manager' },
+  { value: 'business_representative' },
+  { value: 'business_employee' },
+  { value: 'business_support_agent' },
+  { value: 'employee' },
+  { value: 'operations_employee' },
+  { value: 'compliance_employee' },
+  { value: 'admin' },
+  { value: 'super_admin' },
 ];
 
 const SORT_COLS = [
@@ -103,24 +116,96 @@ function CreateUserModal({ onClose, onCreated }) {
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', password: '', account_type: 'customer' });
   const [error, setError] = useState('');
   const [busy, setBusy]   = useState(false);
+  const [filed, setFiled] = useState(false);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepUpVerifying, setStepUpVerifying] = useState(false);
+  const [stepUpError, setStepUpError] = useState('');
+  const stepUpResolverRef = useRef(null);
+  const promptStepUpCode = () => new Promise((resolve) => {
+    stepUpResolverRef.current = resolve;
+    setStepUpError('');
+    setStepUpOpen(true);
+  });
+  const closeStepUp = (result) => {
+    setStepUpOpen(false);
+    const resolve = stepUpResolverRef.current;
+    stepUpResolverRef.current = null;
+    if (resolve) resolve(result);
+  };
+  const submitStepUpCode = async (code) => {
+    setStepUpVerifying(true); setStepUpError('');
+    try {
+      await adminApi.post('/admin/super/stepup/verify', { code, purpose: 'admin_account_request' });
+      closeStepUp(code);
+    } catch (err) {
+      setStepUpError(err.response?.data?.error || t('adminUsers.list.resetStepupFailed'));
+    } finally { setStepUpVerifying(false); }
+  };
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
     try {
-      const { data } = await adminApi.post('/admin/super/users/create-full', {
-        ...form,
-        role: form.account_type,
-      });
-      onCreated(data.user);
+      // Dec 1 audit batch (D-1114): creating an admin or super-admin files
+      // a two-person request (202) instead of creating directly. The maker
+      // proves fresh step-up first; a 401 fresh_auth_required re-prompts
+      // instead of failing silently. Cancelling the prompt abandons the
+      // create.
+      const isAdminType = form.account_type === 'admin' || form.account_type === 'super_admin';
+      if (isAdminType) {
+        const firstCode = await promptStepUpCode();
+        if (!firstCode) return;
+      }
+      for (;;) {
+        try {
+          const { data } = await adminApi.post('/admin/super/users/create-full', {
+            ...form,
+            role: form.account_type,
+          });
+          if (data.request) {
+            setFiled(true);
+          } else {
+            onCreated(data.user);
+          }
+          break;
+        } catch (err) {
+          if (isAdminType && err.response?.status === 401 && err.response?.data?.code === 'fresh_auth_required') {
+            const code = await promptStepUpCode();
+            if (!code) break;
+            continue;
+          }
+          throw err;
+        }
+      }
     } catch (err) {
       setError(err.response?.data?.error || t('adminUsers.list.createFailed'));
     } finally { setBusy(false); }
   };
 
+  if (filed) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        onClick={onClose}>
+        <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl"
+          onClick={e => e.stopPropagation()}>
+          <h3 className="font-bold text-gray-900 dark:text-white text-base mb-2">{t('adminUsers.list.createRequestFiledTitle')}</h3>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('adminUsers.list.createRequestFiledBody')}</p>
+          <div className="flex gap-3 pt-4">
+            <button type="button" onClick={onClose}
+              className="flex-1 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold transition">
+              {t('adminUsers.list.close')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={() => !busy && onClose()}>
+      <TotpStepUpDialog open={stepUpOpen} verifying={stepUpVerifying} error={stepUpError}
+        onSubmit={submitStepUpCode} onCancel={() => closeStepUp(null)} />
       <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
@@ -153,7 +238,7 @@ function CreateUserModal({ onClose, onCreated }) {
               className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
               {QUICK_CREATE_ACCOUNT_TYPES.map((accountType) => (
                 <option key={accountType.value} value={accountType.value}>
-                  {t(`adminUsers.list.accountTypes.${accountType.value}`, { defaultValue: accountType.label })}
+                  {t(`adminUsers.list.accountTypes.${accountType.value}`)}
                 </option>
               ))}
             </select>
@@ -242,6 +327,7 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel }) {
 function ResetPasswordModal({ user, onClose }) {
   const { t } = useTranslation();
   const [pw, setPw]     = useState('');
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr]   = useState('');
@@ -249,6 +335,11 @@ function ResetPasswordModal({ user, onClose }) {
   const [stepUpVerifying, setStepUpVerifying] = useState(false);
   const [stepUpError, setStepUpError] = useState('');
   const stepUpResolverRef = useRef(null);
+  // Dec 1 audit batch (A7): the list-page reset posted { newPassword }
+  // while the server reads { password, reason } and requires a reason for
+  // admin targets (ADM-142), so every list reset 400d. Mirror the detail
+  // page: post `password` plus `reason` for admin targets.
+  const targetIsAdmin = ['admin', 'super_admin'].includes(user?.role);
   const promptStepUpCode = () => new Promise((resolve) => {
     stepUpResolverRef.current = resolve;
     setStepUpError('');
@@ -272,6 +363,13 @@ function ResetPasswordModal({ user, onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
+    // ADM-142: resetting a fellow admin's password requires a mandatory
+    // reason, recorded in the audit trail.
+    if (targetIsAdmin && !reason.trim()) {
+      setErr(t('admin.setPasswordReasonRequired'));
+      setBusy(false);
+      return;
+    }
     try {
       // Audit item 1: the password route requires a fresh
       // 'super_admin_password_set' step-up; without it the call 401s.
@@ -282,7 +380,10 @@ function ResetPasswordModal({ user, onClose }) {
       if (!firstCode) return;
       for (;;) {
         try {
-          await adminApi.post(`/admin/users/${user.id}/password`, { newPassword: pw });
+          await adminApi.post(`/admin/users/${user.id}/password`, {
+            password: pw,
+            ...(targetIsAdmin ? { reason: reason.trim() } : {}),
+          });
           setDone(true);
           break;
         } catch (error) {
@@ -332,7 +433,23 @@ function ResetPasswordModal({ user, onClose }) {
               <input type="password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)}
                 className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
             </div>
-            {err && <p className="text-red-400 text-xs">{err}</p>}
+            {targetIsAdmin ? (
+              <div>
+                <input type="text" required maxLength={500} value={reason} onChange={e => setReason(e.target.value)}
+                  placeholder={t('admin.setPasswordReasonPlaceholder')}
+                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
+              </div>
+            ) : null}
+            {err && (
+              <>
+                <p className="text-red-400 text-xs">{err}</p>
+                <p className="text-xs">
+                  <Link to={`/admin/users/${user.id}`} className="text-orange-400 hover:underline">
+                    {t('adminUsers.list.viewProfile')}
+                  </Link>
+                </p>
+              </>
+            )}
             <div className="flex gap-3">
               <button type="button" onClick={onClose} disabled={busy}
                 className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50">
@@ -431,24 +548,46 @@ function QuickActionsMenu({ user, isSuper, canMessage, onMessage, onToggleBan, o
 // ---------------------------------------------------------------------------
 // StatsBar
 // ---------------------------------------------------------------------------
-function StatsBar({ summary, t }) {
+function StatsBar({ summary, t, onSelectStatus }) {
   if (!summary) return null;
   const stats = [
-    { label: t('adminUsers.list.totalUsers'), value: Number(summary.total).toLocaleString(), color: 'text-white' },
-    { label: t('adminUsers.list.active'), value: Number(summary.active).toLocaleString(), color: 'text-green-400' },
-    { label: t('adminUsers.list.suspended'), value: Number(summary.suspended).toLocaleString(), color: 'text-red-400' },
-    { label: t('adminUsers.list.helpers'), value: Number(summary.helpers).toLocaleString(), color: 'text-orange-400' },
-    { label: t('adminUsers.list.customers'), value: Number(summary.customers).toLocaleString(), color: 'text-blue-400' },
-    { label: t('adminUsers.list.newThisWeek'), value: Number(summary.new_this_week).toLocaleString(), color: 'text-purple-400' },
+    { label: t('adminUsers.list.totalUsers'), value: adminNumber(summary.total), color: 'text-white' },
+    { label: t('adminUsers.list.active'), value: adminNumber(summary.active), color: 'text-green-400' },
+    { label: t('adminUsers.list.suspended'), value: adminNumber(summary.suspended), color: 'text-red-400' },
+    { label: t('adminUsers.list.helpers'), value: adminNumber(summary.helpers), color: 'text-orange-400' },
+    { label: t('adminUsers.list.customers'), value: adminNumber(summary.customers), color: 'text-blue-400' },
+    { label: t('adminUsers.list.newThisWeek'), value: adminNumber(summary.new_this_week), color: 'text-purple-400' },
+  ];
+  // Dec 1 audit batch (B1, D-1132): the suspended total split by real
+  // state. Each tile filters the list to that state.
+  const splitStats = [
+    { key: 'banned', value: adminNumber(summary.banned || 0) },
+    { key: 'suspended_until', value: adminNumber(summary.suspended_until || 0) },
+    { key: 'suspended', value: adminNumber(summary.suspended_indefinite || 0) },
+    { key: 'scheduled_deletion', value: adminNumber(summary.scheduled_deletion || 0) },
+    { key: 'soft_deleted', value: adminNumber(summary.soft_deleted || 0) },
   ];
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 mb-6">
-      {stats.map(({ label, value, color }) => (
-        <div key={label} className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-3 text-center">
-          <p className={`text-lg font-bold ${color}`}>{value}</p>
-          <p className="text-gray-500 text-xs mt-0.5">{label}</p>
-        </div>
-      ))}
+    <div className="mb-6">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+        {stats.map(({ label, value, color }) => (
+          <div key={label} className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-3 text-center">
+            <p className={`text-lg font-bold ${color}`}>{value}</p>
+            <p className="text-gray-500 text-xs mt-0.5">{label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-3">
+        {splitStats.map(({ key, value }) => (
+          <button key={key} type="button" onClick={() => onSelectStatus?.(key)}
+            title={t('adminUsers.list.statusLabels.' + key)}
+            className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-2 text-center hover:border-orange-500 transition">
+            <p className="text-base font-bold text-red-400">{value}</p>
+            <p className="text-gray-500 text-xs mt-0.5">{t('adminUsers.list.statusLabels.' + key)}</p>
+          </button>
+        ))}
+      </div>
+      <p className="text-gray-500 text-xs mt-2">{t('adminUsers.list.summaryCacheNote')}</p>
     </div>
   );
 }
@@ -540,6 +679,15 @@ export default function UsersList() {
   useEffect(() => {
     if (usersData) setLastUpdated(new Date());
   }, [usersData]);
+
+  // Dec 1 audit batch (C1, D-1157): poll so another admin's ban, delete or
+  // promotion shows without a manual refresh. Visible tab only, every 30 s;
+  // the reload is sequence-guarded, so a slow poll never clobbers a fresh
+  // filter change, and modal state is untouched (modals post by id).
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden) reload(); }, 30000);
+    return () => clearInterval(id);
+  }, [reload]);
 
   // Selection state for bulk actions
   const [selected, setSelected]       = useState(new Set());
@@ -639,14 +787,30 @@ export default function UsersList() {
     });
   };
 
-  // Toggle ban (single user) — backend clears admin scheduled deletion when unbanning
-  const handleToggleBan = async (user) => {
+  // Toggle ban (single user) — explicit desired state + reason, via the
+  // reason modal. Backend clears admin scheduled deletion when unbanning.
+  // Dec 1 audit batch (A14, D-1130): the endpoint requires both, so the
+  // list can no longer toggle from a stale row or ban without a reason.
+  const [banTarget, setBanTarget] = useState(null);
+  const [banReason, setBanReason] = useState('');
+  const [banSaving, setBanSaving] = useState(false);
+  const openBan = (user) => { setBanTarget(user); setBanReason(''); };
+  const closeBan = () => { setBanTarget(null); setBanReason(''); };
+  const handleToggleBan = (user) => openBan(user);
+  const handleConfirmBan = async (e) => {
+    e.preventDefault();
+    if (!banReason.trim() || !banTarget) return;
+    setBanSaving(true);
     try {
-      await adminApi.post(`/admin/users/${user.id}/ban`);
-      showToast(t('adminUsers.list.userStatusChanged', { name: user.first_name, status: user.is_active ? t('adminUsers.list.suspended').toLowerCase() : t('adminUsers.list.reactivated').toLowerCase() }));
+      const nextActive = !banTarget.is_active;
+      await adminApi.post(`/admin/users/${banTarget.id}/ban`, { is_active: nextActive, reason: banReason.trim() });
+      showToast(t('adminUsers.list.userStatusChanged', { name: banTarget.first_name, status: nextActive ? t('adminUsers.list.reactivated').toLowerCase() : t('adminUsers.list.suspended').toLowerCase() }));
+      closeBan();
       fetchUsers();
     } catch (err) {
       showToast(err.response?.data?.error || t('adminUsers.list.actionFailed'), 'error');
+    } finally {
+      setBanSaving(false);
     }
   };
 
@@ -665,7 +829,24 @@ export default function UsersList() {
   // The old client loop passed is_active backwards (suspend sent true, so
   // the Suspend button unbanned and the Reactivate button banned); the
   // server now takes is_active false to suspend, true to reactivate.
-  const bulkToggleBan = async (suspend) => {
+  // Dec 1 audit batch (C1, D-1157): bulk goes through the same reason
+  // modal as the single-user ban — no reasonless bulk status change.
+  const [bulkBan, setBulkBan] = useState(null); // { suspend: boolean, count: number } | null
+  const [bulkBanReason, setBulkBanReason] = useState('');
+  const openBulkBan = (suspend) => {
+    const count = [...selected].filter(id => {
+      const u = users.find(x => x.id === id);
+      return u && (suspend ? u.is_active : !u.is_active);
+    }).length;
+    if (!count) return;
+    setBulkBan({ suspend, count });
+    setBulkBanReason('');
+  };
+  const closeBulkBan = () => { setBulkBan(null); setBulkBanReason(''); };
+  const handleConfirmBulkBan = async (e) => {
+    e.preventDefault();
+    if (!bulkBanReason.trim() || !bulkBan) return;
+    const { suspend } = bulkBan;
     setBulkBusy(true);
     const ids = [...selected].filter(id => {
       const u = users.find(x => x.id === id);
@@ -674,7 +855,7 @@ export default function UsersList() {
     let done = 0;
     let failed = [];
     try {
-      const { data } = await adminApi.post('/admin/users/bulk-ban', { userIds: ids, is_active: !suspend });
+      const { data } = await adminApi.post('/admin/users/bulk-ban', { userIds: ids, is_active: !suspend, reason: bulkBanReason.trim() });
       done = (data?.succeeded || []).length;
       failed = (data?.failed || []).map((entry) => entry.userId);
     } catch {
@@ -682,6 +863,7 @@ export default function UsersList() {
     }
     setBulkBusy(false);
     setSelected(new Set(failed));
+    closeBulkBan();
     fetchUsers();
     if (failed.length) showToast(t('adminOpsAudit.bulkFailed', { ids: failed.join(', ') }), 'error');
     else if (done) showToast(t('adminUsers.list.bulkStatusChanged', { count: done, status: suspend ? t('adminUsers.list.suspended').toLowerCase() : t('adminUsers.list.reactivated').toLowerCase() }));
@@ -719,7 +901,7 @@ export default function UsersList() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminUsers.list.title')}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminUsers.list.matchingFilters', { count: total.toLocaleString() })}</p>
+          <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminUsers.list.matchingFilters', { count: adminNumber(total) })}</p>
           {lastUpdated && <p className="mt-1 text-xs text-gray-600">{t('adminUsers.list.updated', { time: lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}</p>}
         </div>
         <div className="flex items-center gap-2">
@@ -752,7 +934,7 @@ export default function UsersList() {
       )}
 
       {/* ── Summary Stats ── */}
-      <StatsBar summary={summary} t={t} />
+      <StatsBar summary={summary} t={t} onSelectStatus={(s) => update('status', s)} />
 
       {/* ── Filters ── */}
       <div className="flex flex-wrap gap-2.5 mb-4">
@@ -777,10 +959,9 @@ export default function UsersList() {
             className="w-full pl-8 pr-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500" />
         </div>
 
-        {/* Role / Status / Plan dropdowns */}
+        {/* Role / Plan dropdowns */}
         {[
           { key: 'role', options: ROLES, label: t('adminUsers.list.allRoles') },
-          { key: 'status', options: STATUSES, label: t('adminUsers.list.allStatus') },
           { key: 'plan', options: PLANS, label: t('adminUsers.list.allPlans') },
         ].map(({ key, options, label }) => (
           <select key={key} value={filters[key]} onChange={e => update(key, e.target.value)}
@@ -789,6 +970,15 @@ export default function UsersList() {
             {options.filter(Boolean).map(o => <option key={o} value={o} className="capitalize">{o}</option>)}
           </select>
         ))}
+
+        {/* Status: translated labels (Dec 1 audit batch B1, D-1132) */}
+        <select value={filters.status} onChange={e => update('status', e.target.value)}
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+          <option value="">{t('adminUsers.list.allStatus')}</option>
+          {STATUSES.filter(Boolean).map(o => (
+            <option key={o} value={o}>{o === 'active' ? t('adminUsers.list.active') : t('adminUsers.list.statusLabels.' + o)}</option>
+          ))}
+        </select>
 
         {/* Verified: identity OR background verified (dashboard stats parity) */}
         <select value={filters.verified} onChange={e => update('verified', e.target.value)}
@@ -816,11 +1006,11 @@ export default function UsersList() {
       {someSelected && (
         <div className="flex items-center gap-3 mb-3 px-4 py-2.5 bg-orange-500/10 border border-orange-500/30 rounded-xl">
           <span className="text-orange-300 text-sm font-medium">{t('adminUsers.list.selected', { count: selected.size })}</span>
-          <button onClick={() => bulkToggleBan(true)} disabled={bulkBusy}
+          <button onClick={() => openBulkBan(true)} disabled={bulkBusy}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-red-900/50 text-red-300 rounded-lg text-xs font-medium hover:bg-red-900 transition disabled:opacity-50">
             <Ban size={12} /> {t('adminUsers.list.suspendSelected')}
           </button>
-          <button onClick={() => bulkToggleBan(false)} disabled={bulkBusy}
+          <button onClick={() => openBulkBan(false)} disabled={bulkBusy}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-green-900/50 text-green-300 rounded-lg text-xs font-medium hover:bg-green-900 transition disabled:opacity-50">
             <CheckCircle size={12} /> {t('adminUsers.list.reactivateSelected')}
           </button>
@@ -979,7 +1169,7 @@ export default function UsersList() {
 
                     {/* Status */}
                     <td className="px-4 py-3">
-                      {user.deletion_scheduled_at ? (
+                      {user.deletion_scheduled_at && !user.deleted_at ? (
                         <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-900/50 text-orange-400 border border-orange-500/30" title={`Deletion scheduled: ${adminDate(user.deletion_scheduled_at)}`}>
                           {user.deletion_type === 'self' ? t('adminUsers.list.selfDeleted') : t('adminUsers.list.pendingDeletion')}
                         </span>
@@ -987,7 +1177,7 @@ export default function UsersList() {
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                           user.is_active ? 'bg-green-900 text-green-400' : 'bg-red-900 text-red-400'
                         }`}>
-                          {user.is_active ? t('adminUsers.list.active') : t('adminUsers.list.suspended')}
+                          {user.is_active ? t('adminUsers.list.active') : t('adminUsers.list.statusLabels.' + userStatusKey(user))}
                         </span>
                       )}
                     </td>
@@ -999,7 +1189,7 @@ export default function UsersList() {
 
                     {/* Last Active */}
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs whitespace-nowrap">
-                      <span title={user.last_login_at ? new Date(user.last_login_at).toLocaleString() : 'Never'}>
+                      <span title={user.last_login_at ? adminDateTime(user.last_login_at) : t('adminUsers.list.never')}>
                         {user.last_login_at ? fmtRelative(user.last_login_at, t) : <span className="text-gray-600">{t('adminUsers.list.never')}</span>}
                       </span>
                     </td>
@@ -1028,7 +1218,7 @@ export default function UsersList() {
         {pages > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-gray-300 dark:border-gray-700">
             <p className="text-xs text-gray-500">
-              {t('adminUsers.list.pageSummary', { page: filters.page, pages, count: total.toLocaleString() })}
+              {t('adminUsers.list.pageSummary', { page: filters.page, pages, count: adminNumber(total) })}
             </p>
             <div className="flex items-center gap-1">
               <button onClick={() => setPage(1)} disabled={filters.page <= 1}
@@ -1096,6 +1286,83 @@ export default function UsersList() {
                   <button type="submit" disabled={msgSending || !msgText.trim()}
                     className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition font-medium">
                     {msgSending ? t('adminUsers.list.sending') : t('adminUsers.list.sendMessage')}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Ban / reactivate modal ── */}
+      {banTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
+              <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
+                <Ban size={15} className={banTarget.is_active ? 'text-red-400' : 'text-green-400'} />
+                {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')} {banTarget.first_name}
+              </h2>
+              <button onClick={closeBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+            </div>
+            <form onSubmit={handleConfirmBan} className="p-5">
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+                {t('adminUsers.list.banReasonAudit')}
+              </p>
+              <textarea autoFocus required rows={3} maxLength={500} value={banReason}
+                onChange={e => setBanReason(e.target.value)}
+                placeholder={t('adminUsers.list.banReasonPlaceholder')}
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none" />
+              <div className="flex justify-between items-center mt-4">
+                <span className="text-xs text-gray-500">{banReason.length} / 500</span>
+                <div className="flex gap-2">
+                  <button type="button" onClick={closeBan} disabled={banSaving}
+                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600 disabled:opacity-50 transition">
+                    {t('adminUsers.list.cancel')}
+                  </button>
+                  <button type="submit" disabled={banSaving || !banReason.trim()}
+                    className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 transition font-medium ${banTarget.is_active ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                    {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Bulk suspend / reactivate reason modal (C1, D-1157) ── */}
+      {bulkBan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
+              <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
+                <Ban size={15} className={bulkBan.suspend ? 'text-red-400' : 'text-green-400'} />
+                {bulkBan.suspend ? t('adminUsers.list.suspendSelected') : t('adminUsers.list.reactivateSelected')}
+              </h2>
+              <button onClick={closeBulkBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+            </div>
+            <form onSubmit={handleConfirmBulkBan} className="p-5">
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">
+                {t('adminUsers.list.selected', { count: bulkBan.count })}
+              </p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+                {t('adminUsers.list.banReasonAudit')}
+              </p>
+              <textarea autoFocus required rows={3} maxLength={500} value={bulkBanReason}
+                onChange={e => setBulkBanReason(e.target.value)}
+                placeholder={t('adminUsers.list.banReasonPlaceholder')}
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none" />
+              <div className="flex justify-between items-center mt-4">
+                <span className="text-xs text-gray-500">{bulkBanReason.length} / 500</span>
+                <div className="flex gap-2">
+                  <button type="button" onClick={closeBulkBan} disabled={bulkBusy}
+                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600 disabled:opacity-50 transition">
+                    {t('adminUsers.list.cancel')}
+                  </button>
+                  <button type="submit" disabled={bulkBusy || !bulkBanReason.trim()}
+                    className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 transition font-medium ${bulkBan.suspend ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                    {bulkBan.suspend ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')}
                   </button>
                 </div>
               </div>

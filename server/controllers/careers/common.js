@@ -24,7 +24,12 @@ function requireUser(req) {
 function ipHash(req) {
   const ip = String(req.ip || req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
   if (!ip) return null;
-  const pepper = process.env.CAREERS_IP_PEPPER || process.env.JWT_SECRET || 'careers-ip';
+  // Dec 1 audit batch (B18, D-1148): no fallback. The pepper is required
+  // at boot (validateEnv); a worker or test that bypasses boot validation
+  // fails closed here instead of hashing with the JWT secret or a
+  // hardcoded literal.
+  const pepper = process.env.CAREERS_IP_PEPPER;
+  if (!pepper) throw new Error('CAREERS_IP_PEPPER is required');
   return crypto.createHmac('sha256', pepper).update(ip).digest('hex');
 }
 
@@ -36,19 +41,19 @@ function businessIdFrom(req) {
 }
 
 /** Hiring access for a business-level employer route (no record yet). */
-async function businessAccess(req, { requireHire = true, agencyPermission = null } = {}) {
+async function businessAccess(req, { agencyPermission = null } = {}) {
   const user = requireUser(req);
   const businessId = businessIdFrom(req);
   try {
     const access = await requireHiringAccess(user, businessId);
-    return { kind: 'business', ...access, requireHire };
+    return { kind: 'business', ...access };
   } catch (err) {
     // A linked staffing agency acting for this client (marketplace §12).
     if (!agencyPermission) throw err;
     const agencyId = Number(req.query.agency_business_id ?? req.body?.agency_business_id);
     const agency = await resolveAgencyAccess(user, businessId, agencyPermission, { agencyBusinessId: Number.isInteger(agencyId) && agencyId > 0 ? agencyId : null });
     if (!agency) throw err;
-    return { kind: 'business', ...agency, requireHire };
+    return { kind: 'business', ...agency };
   }
 }
 

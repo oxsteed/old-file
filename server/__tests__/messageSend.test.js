@@ -162,6 +162,27 @@ describe('direct message delivery', () => {
     expect(res.body.code).toBe('recipient_inactive');
   });
 
+  // Dec 1 audit batch (C4, D-1156): the counterpart check tests only
+  // soft-deletion. Suspension, restriction and ban are reversible and
+  // messages persist, so they must not refuse the send.
+  test('counterpart check tests only deletion, not suspension or restriction', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [conversation] })
+      .mockResolvedValueOnce({ rows: [] }) // no blocks
+      .mockResolvedValueOnce({ rows: [] }) // counterpart not deleted
+      .mockResolvedValueOnce({ rows: [message] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .post('/api/messages/conversations/conversation-1')
+      .send({ content: 'I need help.' });
+
+    expect(res.status).toBe(201);
+    const check = mockQuery.mock.calls.find(([sql]) => String(sql).includes('deleted_at IS NOT NULL'));
+    expect(check).toBeDefined();
+    expect(check[0]).not.toMatch(/is_suspended|is_restricted|is_banned|is_active/);
+  });
+
   test('masks phone numbers in stored content and returns the warning', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [conversation] })
@@ -212,5 +233,25 @@ describe('direct message delivery', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.warnings).toEqual([]);
+  });
+});
+
+describe('blocked conversations refuse new messages (Dec 1 batch A8)', () => {
+  test('a blocked thread cannot accept a new message', async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ ...conversation, status: 'blocked', archived_at: null }],
+    });
+
+    const res = await request(buildApp())
+      .post('/api/messages/conversations/conversation-1')
+      .send({
+        content: 'I need help.',
+        clientMessageId: message.client_message_id,
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('conversation_blocked');
+    // No message insert was attempted after the refusal.
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO messages/.test(sql))).toHaveLength(0);
   });
 });

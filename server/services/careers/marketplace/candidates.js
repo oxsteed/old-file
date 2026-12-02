@@ -15,6 +15,7 @@ const { businessPoint, isKnownTo } = require('../talent');
 const { logAccess } = require('../shareLedger');
 const plans = require('./plans');
 const { deliver } = require('./delivery');
+const { hiringWorkspaceUrl } = require('../notify');
 const { cleanUserText, requireId, notFound } = require('./common');
 
 const MAX_RADIUS_KM = 100;
@@ -159,7 +160,7 @@ async function runCandidateAlerts(db, { limit = 200 } = {}) {
           userId: alert.created_by,
           type: 'career_candidate_alert',
           params: { count: hits.length, alertName: alert.name },
-          actionUrl: `/business/${alert.business_id}/careers?tab=talent&alert=${alert.id}`,
+          actionUrl: hiringWorkspaceUrl({ businessId: alert.business_id, hireTab: 'talent', alert: alert.id }),
           deliveryKey: `career_cand_alert:${alert.id}:${startedAt.toISOString().slice(0, 13)}`,
           channels: ['in_app', 'email', 'push'],
         });

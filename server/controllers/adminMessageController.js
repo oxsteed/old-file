@@ -17,6 +17,8 @@ const socketService  = require('../services/socketService');
 const { logAdminAction } = require('../services/auditService');
 const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { enqueueMessageNotification } = require('../services/messageNotificationService');
+// Dec 1 audit batch (B2, D-1133): conversation user search uses the shared LIKE escaper.
+const { likeContains } = require('../utils/likeEscape');
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -74,10 +76,10 @@ exports.listConversations = async (req, res) => {
        JOIN users u ON u.id = c.helper_id  AND u.role NOT IN ('admin','super_admin')
        WHERE c.job_id IS NULL
          AND ($2 OR c.customer_id = $1)
-         AND ($3 = '' OR u.first_name ILIKE $4 OR u.last_name ILIKE $4 OR u.email ILIKE $4)
+         AND ($3 = '' OR u.first_name ILIKE $4 ESCAPE '\\' OR u.last_name ILIKE $4 ESCAPE '\\' OR u.email ILIKE $4 ESCAPE '\\')
        ORDER BY c.last_message_at DESC NULLS LAST
        LIMIT $5 OFFSET $6`,
-      [adminId, isSuper, q, `%${q}%`, limitN, offsetN]
+      [adminId, isSuper, q, likeContains(q), limitN, offsetN]
     );
 
     const total = await db.query(
@@ -86,8 +88,8 @@ exports.listConversations = async (req, res) => {
        JOIN users u ON u.id = c.helper_id  AND u.role NOT IN ('admin','super_admin')
        WHERE c.job_id IS NULL
          AND ($1 OR c.customer_id = $2)
-         AND ($3 = '' OR u.first_name ILIKE $4 OR u.last_name ILIKE $4 OR u.email ILIKE $4)`,
-      [isSuper, adminId, q, `%${q}%`]
+         AND ($3 = '' OR u.first_name ILIKE $4 ESCAPE '\\' OR u.last_name ILIKE $4 ESCAPE '\\' OR u.email ILIKE $4 ESCAPE '\\')`,
+      [isSuper, adminId, q, likeContains(q)]
     );
 
     res.json({

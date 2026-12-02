@@ -42,3 +42,5 @@
 .admin-settings-session { flex-wrap: wrap; gap: 12px; min-inline-size: 0; }
 .admin-settings-session > div { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
 .admin-settings-page button:focus-visible, .admin-settings-page input:focus-visible, .admin-settings-page select:focus-visible { outline: 2px solid var(--color-primary, #b83f08); outline-offset: 2px; }
+
+.admin-settings-error { color: #dc2626; font-size: 13px; margin: 0 0 12px; }

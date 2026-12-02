@@ -26,3 +26,12 @@ export function adminMoney(value, currency = 'USD') {
     ? new Intl.NumberFormat(adminLocale(), { style: 'currency', currency }).format(amount)
     : '—';
 }
+
+// Dec 1 audit batch (B5, D-1136): plain numbers (tiles, counts) follow the
+// resolved admin locale instead of the browser default.
+export function adminNumber(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? new Intl.NumberFormat(adminLocale()).format(amount)
+    : '—';
+}

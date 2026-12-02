@@ -3,10 +3,17 @@
 /**
  * Fix 6 (guest-chat spam cannon), Fix 15 (getSession column list),
  * Fix 21 (dead resolveSession guest branch).
+ * Dec 1 audit batch (A10): the broadcast gate is session-scoped — a
+ * session broadcasts only once THIS session's email is verified by OTP.
+ * An email verified on an earlier session proves nothing about this one,
+ * so creation never broadcasts; the OTP starts at creation and the verify
+ * endpoint broadcasts the stored messages on a fresh verification.
  *
  * - POST /api/guest-chat/sessions and follow-up messages must not broadcast
- *   to helpers/admins (or fire push notifications) while the guest email is
+ *   to helpers/admins (or fire push notifications) while this session is
  *   unverified. Sessions stay functional for the guest.
+ * - Creation requires a valid guest email and binds an optional
+ *   helper/business target (unbound sessions are support-queue sessions).
  * - GET /api/guest-chat/sessions/:sessionId returns an explicit guest-facing
  *   column list, never SELECT *.
  * - resolveSession no longer has a guest branch: only the assigned helper
@@ -31,10 +38,23 @@ jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue({ success: true }),
 }));
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+jest.mock('../services/guestProfileChatVerification', () => {
+  const actual = jest.requireActual('../services/guestProfileChatVerification');
+  return {
+    ...actual,
+    sendVerificationCode: jest.fn().mockResolvedValue({}),
+    resolveHelperTargets: jest.fn(async ({ helperId, businessId }) => ({
+      resolvedHelperId: helperId || null,
+      resolvedBusinessId: businessId ? parseInt(businessId, 10) || null : null,
+    })),
+    assertGuestContactAllowed: jest.fn().mockResolvedValue(undefined),
+  };
+});
 
 const guestChatController = require('../controllers/guestChatController');
 const socketService = require('../services/socketService');
 const { sendNotification } = require('../services/notificationService');
+const guestProfileVerify = require('../services/guestProfileChatVerification');
 
 function responseDouble() {
   return {
@@ -48,12 +68,11 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('guest-chat broadcast gate (verified email required)', () => {
+describe('guest-chat broadcast gate (this session must be verified)', () => {
   test('createGuestSession does not broadcast for an unverified email', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] }) // session insert
-      .mockResolvedValueOnce({ rows: [{ id: 'msg-1' }] }) // message insert
-      .mockResolvedValueOnce({ rows: [] }); // verification check: not verified
+      .mockResolvedValueOnce({ rows: [{ id: 'msg-1' }] }); // message insert
 
     const req = {
       body: { guestName: 'Guest', guestEmail: 'new@example.com', message: 'Hello?' },
@@ -64,16 +83,23 @@ describe('guest-chat broadcast gate (verified email required)', () => {
 
     // The endpoint still works for the guest (older clients unaffected)...
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'waiting_for_helper' }));
-    // ...but nothing is broadcast to helpers/admins.
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'waiting_for_helper',
+      verificationRequired: true,
+      verificationEmailSent: true,
+    }));
+    // ...but nothing is broadcast to helpers/admins, and the OTP for this
+    // session is started instead.
     expect(socketService.broadcastNewGuestSession).not.toHaveBeenCalled();
+    expect(guestProfileVerify.sendVerificationCode).toHaveBeenCalledWith(
+      expect.any(String), 'new@example.com', 'Guest', expect.anything(), 'en'
+    );
   });
 
-  test('createGuestSession broadcasts when the guest email is verified', async () => {
+  test('createGuestSession never broadcasts at creation, even for a previously verified email', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'session-9' }] }) // session insert
-      .mockResolvedValueOnce({ rows: [{ id: 'msg-9' }] }) // message insert
-      .mockResolvedValueOnce({ rows: [{ '1': 1 }] }); // verification check: verified
+      .mockResolvedValueOnce({ rows: [{ id: 'msg-9' }] }); // message insert
 
     const req = {
       body: { guestName: 'Guest', guestEmail: 'verified@example.com', message: 'Hello?' },
@@ -83,12 +109,68 @@ describe('guest-chat broadcast gate (verified email required)', () => {
     await guestChatController.createGuestSession(req, res, jest.fn());
 
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(socketService.broadcastNewGuestSession).toHaveBeenCalledWith(
-      expect.objectContaining({ guestEmail: 'verified@example.com' })
-    );
+    // A verification on an earlier session proves nothing about this one.
+    expect(socketService.broadcastNewGuestSession).not.toHaveBeenCalled();
+    expect(guestProfileVerify.sendVerificationCode).toHaveBeenCalled();
   });
 
-  test('sendGuestMessage stores the message but stays silent for unverified email', async () => {
+  test('createGuestSession rejects a missing or malformed guest email', async () => {
+    for (const guestEmail of [undefined, '', 'not-an-email']) {
+      resetMocks();
+      jest.clearAllMocks();
+      const req = { body: { guestName: 'Guest', guestEmail, message: 'Hello?' } };
+      const res = responseDouble();
+      const next = jest.fn();
+      await guestChatController.createGuestSession(req, res, next);
+      expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 400 }));
+      expect(mockQuery).not.toHaveBeenCalled();
+      expect(res.status).not.toHaveBeenCalled();
+    }
+  });
+
+  test('createGuestSession binds a supplied helper target', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'session-2' }] }) // session insert
+      .mockResolvedValueOnce({ rows: [{ id: 'msg-2' }] }); // message insert
+
+    const req = {
+      body: { guestName: 'Guest', guestEmail: 'g@example.com', message: 'Hello?', helperId: 'helper-1' },
+    };
+    const res = responseDouble();
+
+    await guestChatController.createGuestSession(req, res, jest.fn());
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(guestProfileVerify.resolveHelperTargets).toHaveBeenCalledWith(
+      expect.objectContaining({ helperId: 'helper-1' })
+    );
+    expect(guestProfileVerify.assertGuestContactAllowed).toHaveBeenCalledWith('helper-1');
+    const insertCall = mockQuery.mock.calls[0];
+    expect(insertCall[0]).toMatch(/helper_id/);
+    expect(insertCall[1][1]).toBe('helper-1');
+    expect(insertCall[1][2]).toBeNull();
+  });
+
+  test('createGuestSession stores a support-queue session with no helper when no target is given', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'session-3' }] }) // session insert
+      .mockResolvedValueOnce({ rows: [{ id: 'msg-3' }] }); // message insert
+
+    const req = {
+      body: { guestName: 'Guest', guestEmail: 'g@example.com', message: 'Hello?' },
+    };
+    const res = responseDouble();
+
+    await guestChatController.createGuestSession(req, res, jest.fn());
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(guestProfileVerify.resolveHelperTargets).not.toHaveBeenCalled();
+    const insertCall = mockQuery.mock.calls[0];
+    expect(insertCall[1][1]).toBeNull();
+    expect(insertCall[1][2]).toBeNull();
+  });
+
+  test('sendGuestMessage stores the message but stays silent for this unverified session', async () => {
     const token = guestChatController.createGuestToken('session-1');
     mockQuery
       .mockResolvedValueOnce({ rows: [{ // session lock
@@ -118,7 +200,7 @@ describe('guest-chat broadcast gate (verified email required)', () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  test('sendGuestMessage broadcasts and pushes once the email is verified', async () => {
+  test('sendGuestMessage broadcasts and pushes once this session is verified', async () => {
     const token = guestChatController.createGuestToken('session-1');
     mockQuery
       .mockResolvedValueOnce({ rows: [{ // session lock

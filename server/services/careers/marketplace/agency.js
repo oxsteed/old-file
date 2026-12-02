@@ -12,7 +12,7 @@
 
 const { AppError } = require('../../../middleware/errorHandler');
 const { AGENCY_PERMISSIONS } = require('../../careerCatalog');
-const { notifyUser } = require('../notify');
+const { notifyUser, hiringWorkspaceUrl } = require('../notify');
 const plans = require('./plans');
 const { requireId, notFound } = require('./common');
 
@@ -50,7 +50,7 @@ async function requestLink(db, { agencyAccess, actor, body }) {
     userId: client.user_id,
     type: 'career_agency_link_requested',
     params: { agencyName: agencyAccess.businessName },
-    actionUrl: `/business/${clientId}/careers?tab=agencies`,
+    actionUrl: hiringWorkspaceUrl({ businessId: clientId, hireTab: 'agencies' }),
     deliveryKey: `career_agency_link:${link.id}`,
   });
   return link;
@@ -93,7 +93,7 @@ async function decide(db, { access, actor, linkId, decision, permissions }) {
       userId: link.requested_by,
       type: decision === 'approve' ? 'career_agency_link_approved' : 'career_agency_link_declined',
       params: { clientName: access.businessName },
-      actionUrl: `/business/${link.agency_business_id}/careers?tab=agencies`,
+      actionUrl: hiringWorkspaceUrl({ businessId: link.agency_business_id, hireTab: 'agencies' }),
       deliveryKey: `career_agency_link_decided:${id}`,
     });
   }

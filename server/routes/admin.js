@@ -264,10 +264,10 @@ router.post('/investigations/access/:id/approve',     requireAdmin, requirePermi
 router.post('/investigations/access/:id/revoke',      requireAdmin, requirePermission('manage_users'), investigationCtrl.revokeAccess);
 router.get('/investigations/access',                  requireAdmin, requirePermission('manage_users'), investigationCtrl.listAccess);
 router.get('/investigations/users/:userId/profile',   requireAdmin, requirePermission('manage_users'), investigationCtrl.readInvestigationProfile);
-router.put('/users/:userId/name',  requireAdmin, requirePermission('manage_users'), superCtrl.updateUserName);
-router.put('/users/:userId/didit-enforcement', requireAdmin, requirePermission('verify_users'), superCtrl.setUserDiditEnforcement);
-router.post('/users/bulk-ban',    requireAdmin, requirePermission('manage_users'), superCtrl.bulkToggleUserBan);
-router.post('/users/:userId/ban',  requireAdmin, requirePermission('manage_users'), superCtrl.toggleUserBan);
+router.put('/users/:userId/name',  requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.updateUserName);
+router.put('/users/:userId/didit-enforcement', requireAdmin, rejectImpersonated, requirePermission('verify_users'), strictLimiter, superCtrl.setUserDiditEnforcement);
+router.post('/users/bulk-ban',    requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.bulkToggleUserBan);
+router.post('/users/:userId/ban',  requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.toggleUserBan);
 router.post(
   '/users/:userId/phone-verification-code',
   requireAdmin,
@@ -428,17 +428,18 @@ router.post('/super/restaurant-credit/load-requests/:requestId/decline', require
 router.post('/super/oxsteed-credit/holds/:holdId/capture', requireAdmin, requirePermission('manage_financials'), noStoreCreditResponse, creditAdminMutationLimiter, oxsteedCreditCtrl.adminCaptureHold);
 
 // User management (privileged write)
-// ID / background "confirm" is super-admin only (trust & compliance).
-router.post('/users/:userId/verify', requireSuperAdmin, superCtrl.verifyUser);
+// Dec 1 audit batch (A2, decision 2): POST /users/:userId/verify is
+// REMOVED. The manual Verify action is gone; the Didit webhook is the
+// only writer of didit_status='verified'.
 // B6 (D-1013): role changes on staff accounts (promote/demote) need fresh
 // step-up. A2's two-person request flow still governs admin creation; the
 // middleware passes genuine promotions through to the handler's inline check.
 const { requireStaffChangeStepUp } = require('../middleware/requireFreshAuth');
-router.put('/users/:userId/role',    requireSuperAdmin, requireStaffChangeStepUp, superCtrl.updateUserRole);
-router.delete('/users/:userId',      requireSuperAdmin, superCtrl.deleteUser);
-router.post('/users/:userId/cancel-pending-deletion', requireSuperAdmin, superCtrl.cancelPendingDeletion);
-router.post('/users/:userId/restore', requireSuperAdmin, superCtrl.restoreUser);
-router.post('/super/force-logout/:userId', requireSuperAdmin, superCtrl.forceLogout);
+router.put('/users/:userId/role',    requireSuperAdmin, rejectImpersonated, strictLimiter, requireStaffChangeStepUp, superCtrl.updateUserRole);
+router.delete('/users/:userId',      requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.deleteUser);
+router.post('/users/:userId/cancel-pending-deletion', requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.cancelPendingDeletion);
+router.post('/users/:userId/restore', requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.restoreUser);
+router.post('/super/force-logout/:userId', requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.forceLogout);
 router.get('/super/users/:userId/sessions', requireSuperAdmin, superCtrl.listUserSessions);
 // Audit finding 1 (2026-10-31): setting another user's password revokes the
 // victim's tokens, sessions, passkeys, and TOTP, then sets a caller-chosen
@@ -447,7 +448,7 @@ router.get('/super/users/:userId/sessions', requireSuperAdmin, superCtrl.listUse
 // with their current TOTP code and purpose 'super_admin_password_set',
 // which records a 15-minute fresh-auth event; this route then requires it.
 const requirePasswordSetStepUp = requireFreshAuth('super_admin_password_set');
-router.post('/users/:userId/password', requireSuperAdmin, requirePasswordSetStepUp, superCtrl.setUserPasswordBySuperAdmin);
+router.post('/users/:userId/password', requireSuperAdmin, rejectImpersonated, strictLimiter, requirePasswordSetStepUp, superCtrl.setUserPasswordBySuperAdmin);
 
 // Impersonation (super-admin only)
 // Audit finding 9: starting an impersonation mints a 30-minute token that
@@ -465,9 +466,9 @@ router.post('/users/:userId/impersonate/end', requireSuperAdmin, superCtrl.endIm
 // Activity log & admin notes (all admins can read; super-admin can delete any note)
 router.get('/users/:userId/activity',               requireAdmin, requirePermission('manage_users'), superCtrl.getUserActivityLog);
 router.get('/users/:userId/notes',                  requireAdmin, requirePermission('manage_users'), superCtrl.getUserNotes);
-router.post('/users/:userId/notes',                 requireAdmin, requirePermission('manage_users'), superCtrl.addUserNote);
-router.put('/users/:userId/notes/:noteId',          requireAdmin, requirePermission('manage_users'), superCtrl.updateUserNote);
-router.delete('/users/:userId/notes/:noteId',       requireAdmin, requirePermission('manage_users'), superCtrl.deleteUserNote);
+router.post('/users/:userId/notes',                 requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.addUserNote);
+router.put('/users/:userId/notes/:noteId',          requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.updateUserNote);
+router.delete('/users/:userId/notes/:noteId',       requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.deleteUserNote);
 
 // Customer 360 second wave (all read/write behind manage_users)
 const c360Ctrl = require('../controllers/customer360Controller');
@@ -530,13 +531,13 @@ router.put('/users/:userId/case-owner',             requireAdmin, requirePermiss
 router.delete('/users/:userId/case-owner',          requireAdmin, requirePermission('manage_users'), c360Ctrl.clearCaseOwner);
 
 // Granular status controls (super-admin only)
-router.post('/users/:userId/suspend',    requireSuperAdmin, superCtrl.suspendUser);
-router.post('/users/:userId/restrict',   requireSuperAdmin, superCtrl.restrictUser);
-router.post('/users/:userId/warn',       requireSuperAdmin, superCtrl.warnUser);
-router.post('/users/:userId/reactivate', requireSuperAdmin, superCtrl.reactivateUser);
+router.post('/users/:userId/suspend',    requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.suspendUser);
+router.post('/users/:userId/restrict',   requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.restrictUser);
+router.post('/users/:userId/warn',       requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.warnUser);
+router.post('/users/:userId/reactivate', requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.reactivateUser);
 
 // Extended profile editing (super-admin only)
-router.put('/users/:userId/profile', requireSuperAdmin, superCtrl.updateUserProfile);
+router.put('/users/:userId/profile', requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.updateUserProfile);
 
 // Support tickets for a user (all admins) - E05: region-scoped detail.
 router.get('/users/:userId/support-tickets', requireAdmin, requirePermission('manage_support'), loadAssignedRegions, requireRegionAccessForUser('userId'), superCtrl.getUserSupportTickets);
@@ -544,12 +545,15 @@ router.get('/users/:userId/support-tickets', requireAdmin, requirePermission('ma
 // Conversations (super-admin only - every read is audited)
 // ADM-124: reading a full private thread requires the
 // investigate_conversations grant, same as the break-glass POST.
-router.get('/super/conversations',              requireSuperAdmin, convAdminCtrl.listConversations);
+// Dec 1 audit batch (A15, D-1131): the list and the guest-inquiry read
+// carry the same grant (super-admins pass unconditionally today, so this
+// binds if either route is ever widened to non-super-admins).
+router.get('/super/conversations',              requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.listConversations);
 router.get('/super/conversations/:id',          requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.getThread);
 router.post('/super/conversations/:id/break-glass', requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.breakGlass);
 router.put('/super/conversations/:id/status', requireSuperAdmin, convAdminCtrl.setConversationStatus);
 router.post('/super/conversations/:id/status', requireSuperAdmin, convAdminCtrl.setConversationStatus);
-router.get('/super/guest-inquiries/:id',        requireSuperAdmin, convAdminCtrl.getGuestInquiry);
+router.get('/super/guest-inquiries/:id',        requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.getGuestInquiry);
 
 // Admin account management - delegatable via manage_admin_accounts grant
 // Email-audit batch A2 (D-1001): creating, enabling, restoring, or
@@ -563,9 +567,11 @@ router.get('/super/admin-accounts',             requireAdmin, requirePermission(
 router.get('/super/internal-staff',             requireSuperAdmin, superCtrl.getInternalStaffAccounts);
 router.post('/super/admin-accounts',            requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountCreate);
 router.post('/super/admin-accounts/:id/enable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountEnable);
-// B6 (D-1013): disabling (or re-enabling) an admin account needs fresh
-// step-up. The second-approver rule for disable/demote is NOT built here
-// (proposed to Emile, not decided); the single actor proves fresh TOTP.
+// Dec 1 audit batch (D-1113): disabling a super-admin needs a second
+// super-admin approval. The maker files a disable request here; the PUT
+// /status toggle refuses super-admin targets and stays direct for plain
+// admins. Both paths still need fresh step-up (B6, D-1013).
+router.post('/super/admin-accounts/:id/disable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountDisable);
 router.put('/super/admin-accounts/:id/status',  requireAdmin, requirePermission('manage_admin_accounts'), requireFreshAuth('admin_account_change'), superCtrl.toggleAdminAccountStatus);
 router.get('/super/admin-activity/:adminId',    requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminActivity);
 router.get('/super/admin-accounts/requests',    requireSuperAdmin, superCtrl.listAdminAccountRequests);

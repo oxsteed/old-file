@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getCareerSettings, listEmployerOpenings } from '../../api/careers';
+import { getCareerApplication, getCareerSettings, listEmployerOpenings } from '../../api/careers';
 import { formatPayRange } from '../../features/careers/careersModel';
 import { Empty, Loading, LoadError, Notice, Tabs, useLoad } from './ui';
 import OpeningEditor from './employer/OpeningEditor';
@@ -28,12 +28,44 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
   const { t, i18n } = useTranslation();
   const ctx = useMemo(() => ({ employerType, businessId }), [employerType, businessId]);
   const platform = employerType === 'platform';
+  // Dec 1 audit batch (A4, CAR-X4): notification links deep-link here with
+  // ?application=<id> (and ?offer=<id> for offer notices) or ?hire_tab=.
+  // A deep-linked application opens the pipeline tab with its card
+  // selected; the opening is resolved via the application endpoint.
+  // An ?offer= without an application falls back to the pipeline tab
+  // with no selection (notifications always send both ids).
+  const [deepLink, setDeepLink] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const applicationId = params.get('application');
+    const offerId = params.get('offer');
+    if (!applicationId && !offerId) return null;
+    return { applicationId: applicationId ? Number(applicationId) || null : null, offerId: offerId ? Number(offerId) || null : null };
+  });
+  const [linkResolved, setLinkResolved] = useState(() => !deepLink?.applicationId);
   const [tab, setTab] = useState(() => {
     const wanted = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('hire_tab') : null;
+    if (deepLink?.applicationId || deepLink?.offerId) return 'pipeline';
     return HIRE_TABS.includes(wanted) ? wanted : 'openings';
   });
   const [editing, setEditing] = useState(null); // null | 'new' | id
   const [pipelineFor, setPipelineFor] = useState(null);
+  useEffect(() => {
+    if (!deepLink?.applicationId) return undefined;
+    let cancelled = false;
+    getCareerApplication(deepLink.applicationId)
+      .then((card) => {
+        if (cancelled) return;
+        if (card?.opening_id) setPipelineFor(Number(card.opening_id));
+        setLinkResolved(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setDeepLink(null);
+        setLinkResolved(true);
+      });
+    return () => { cancelled = true; };
+  }, [deepLink?.applicationId]);
   const list = useLoad(() => listEmployerOpenings(ctx), [employerType, businessId]);
   const settings = useLoad(() => (platform ? Promise.resolve(null) : getCareerSettings(businessId).catch(() => null)), [platform, businessId]);
   const openings = list.data?.openings || [];
@@ -109,14 +141,16 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
       ) : null}
 
       {tab === 'pipeline' ? (
-        pipelineOpening ? (
+        !linkResolved ? (
+          <Loading />
+        ) : pipelineOpening ? (
           <>
             <div className="ox-careers-filters">
               <select aria-label={t('careers.talent.opening')} value={pipelineOpening.id} onChange={(e) => setPipelineFor(Number(e.target.value))}>
                 {openings.map((o) => <option key={o.id} value={o.id}>{o.title} · {t(`careers.openingStatus.${o.status}`)}</option>)}
               </select>
             </div>
-            <Pipeline key={pipelineOpening.id} ctx={ctx} opening={pipelineOpening} locations={locations} canApprove={access.can_approve_above_range} onChanged={list.reload} />
+            <Pipeline key={pipelineOpening.id} ctx={ctx} opening={pipelineOpening} locations={locations} canApprove={access.can_approve_above_range} onChanged={list.reload} initialSelectedId={deepLink?.applicationId || null} />
           </>
         ) : <Empty>{t('careers.employer.noOpenings')}</Empty>
       ) : null}

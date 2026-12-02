@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { authenticate, optionalAuth } = require('../middleware/auth');
-const { requireAdmin, requirePermission, requireAdminTotp } = require('../middleware/adminAuth');
+const { requireAdmin, requireSuperAdmin, requirePermission, requireAdminTotp } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { scopeExempt } = require('../middleware/scopeGates');
 const { verifyCaptcha } = require('../middleware/verifyCaptcha');
@@ -221,24 +221,31 @@ adm.get('/fairness/reports', moderate, admin.listFairnessReports);
 adm.post('/fairness/run', moderate, admin.runFairness);
 adm.post('/fairness/reports/:id(\\d+)/review', moderate, admin.reviewFairnessReport);
 adm.get('/eor/markets', hiring, admin.listEorMarkets);
-adm.put('/eor/markets', hiring, admin.upsertEorMarket);
-adm.delete('/eor/markets/:country/:region', hiring, admin.revokeEorMarket);
+// Dec 1 audit batch (B13, D-1143): EOR market, retention-rule and
+// pay-rule writes move money or set legal posture, so they require a
+// super-admin (replacing the manage_hiring grant, which any delegated
+// admin can hold). Reads keep the grant.
+adm.put('/eor/markets', requireSuperAdmin, admin.upsertEorMarket);
+adm.delete('/eor/markets/:country/:region', requireSuperAdmin, admin.revokeEorMarket);
 adm.get('/retention-rules', hiring, admin.listRetentionRules);
-adm.put('/retention-rules', hiring, admin.upsertRetentionRule);
+adm.put('/retention-rules', requireSuperAdmin, admin.upsertRetentionRule);
 adm.get('/pay-rules', hiring, admin.listPayRules);
-adm.put('/pay-rules/:code', hiring, admin.upsertPayRule);
+adm.put('/pay-rules/:code', requireSuperAdmin, admin.upsertPayRule);
 adm.get('/opening-reports', moderate, mk.openingReports);
 adm.post('/opening-reports/:openingId(\\d+)/resolve', moderate, mk.resolveOpeningReports);
 adm.get('/message-reports', moderate, mk.messageReports);
 adm.post('/message-reports/:messageId(\\d+)/resolve', moderate, mk.resolveMessageReport);
 adm.get('/content', moderate, mk.contentQueue);
 adm.post('/content/:kind(review|question|answer|salary)/:id(\\d+)/moderate', moderate, mk.moderateContent);
-// Referral payouts move money: hiring permission + admin 2FA, and the
+// Referral payouts move money: super-admin + admin 2FA, and the
 // service requires two distinct approvers before anything is marked paid.
+// Dec 1 audit batch (B13, D-1143): the manage_hiring grant is replaced by
+// requireSuperAdmin — a delegated admin with the grant must no longer be
+// able to approve, pay or void a payout.
 adm.get('/referral-commissions', hiring, mk.referralCommissions);
-adm.post('/referral-commissions/:id(\\d+)/approve', hiring, requireAdminTotp, mk.approveCommission);
-adm.post('/referral-commissions/:id(\\d+)/paid', hiring, requireAdminTotp, mk.markCommissionPaid);
-adm.post('/referral-commissions/:id(\\d+)/void', hiring, requireAdminTotp, mk.voidCommission);
+adm.post('/referral-commissions/:id(\\d+)/approve', requireSuperAdmin, requireAdminTotp, mk.approveCommission);
+adm.post('/referral-commissions/:id(\\d+)/paid', requireSuperAdmin, requireAdminTotp, mk.markCommissionPaid);
+adm.post('/referral-commissions/:id(\\d+)/void', requireSuperAdmin, requireAdminTotp, mk.voidCommission);
 router.use('/admin', adm);
 
 module.exports = router;

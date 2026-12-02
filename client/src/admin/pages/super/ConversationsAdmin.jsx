@@ -7,6 +7,7 @@ import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
 import '../../lib/suggestDropdownAdmin.css';
 import MessageOutboxFailures from './MessageOutboxFailures';
+import { adminMoney } from '../../lib/formatters';
 
 const STATUS_TABS = [
   { key: 'all', labelKey: 'superConversations.tabAll' },
@@ -22,6 +23,42 @@ function convStatusBadge(status) {
     case 'archived': return 'bg-gray-500/20 text-gray-600 dark:text-gray-400';
     default:         return 'bg-gray-500/20 text-gray-600 dark:text-gray-400';
   }
+}
+
+// Dec 1 audit batch (A8): blocking or unblocking a thread needs fresh
+// step-up (purpose conversation_block). Local TOTP dialog, same pattern
+// as the admin user pages.
+function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel, title, body, codeLabel, cancelLabel, verifyLabel }) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState('');
+  const inputRef = useRef(null);
+  useEffect(() => {
+    if (open) {
+      setCode('');
+      const id = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(id);
+    }
+    return undefined;
+  }, [open ]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => !verifying && onCancel()}>
+      <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-sm shadow-2xl" onClick={e => e.stopPropagation()}>
+        <h3 className="font-bold text-gray-900 dark:text-white text-sm">{title}</h3>
+        {body ? <p className="text-gray-600 dark:text-gray-400 text-xs mt-2">{body}</p> : null}
+        <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && !verifying) onSubmit(code.trim()); }} className="mt-4 space-y-3">
+          <input ref={inputRef} value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" disabled={verifying}
+            placeholder={codeLabel || t('superConversations.blockStepupCode')}
+            className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
+          {error && <p role="alert" className="text-red-400 text-xs">{error}</p>}
+          <div className="flex gap-3">
+            <button type="button" onClick={onCancel} disabled={verifying} className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50">{cancelLabel || t('superConversations.cancel')}</button>
+            <button type="submit" disabled={verifying || !code.trim()} className="flex-1 px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50">{verifying ? '…' : (verifyLabel || t('superConversations.confirm'))}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 }
 
 // Human-readable, translated status label. Unknown statuses fall back to the
@@ -288,7 +325,7 @@ function LinkedArtifacts({ thread }) {
           <span className="text-orange-300">{t('superConversations.popsCount', { count: pops.length })}</span>
           <ul className="mt-1 space-y-1">
             {pops.slice(0, 8).map((p) => (
-              <li key={p.id}>{(p.amount_cents / 100).toFixed(2)} {p.currency} · {p.status}</li>
+              <li key={p.id}>{adminMoney(p.amount_cents / 100, p.currency)} · {p.status}</li>
             ))}
           </ul>
         </div>
@@ -326,6 +363,31 @@ export default function ConversationsAdmin() {
   const [showDetail, setShowDetail] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
+  // Dec 1 audit batch (A8): blocking / unblocking needs fresh step-up.
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepUpVerifying, setStepUpVerifying] = useState(false);
+  const [stepUpError, setStepUpError] = useState('');
+  const stepUpResolverRef = useRef(null);
+  const promptStepUpCode = () => new Promise((resolve) => {
+    stepUpResolverRef.current = resolve;
+    setStepUpError('');
+    setStepUpOpen(true);
+  });
+  const closeStepUp = (result) => {
+    setStepUpOpen(false);
+    const resolve = stepUpResolverRef.current;
+    stepUpResolverRef.current = null;
+    if (resolve) resolve(result);
+  };
+  const submitStepUpCode = async (code) => {
+    setStepUpVerifying(true); setStepUpError('');
+    try {
+      await adminApi.post('/admin/super/stepup/verify', { code, purpose: 'conversation_block' });
+      closeStepUp(code);
+    } catch (error) {
+      setStepUpError(error.response?.data?.error || t('superConversations.actionFailed'));
+    } finally { setStepUpVerifying(false); }
+  };
 
   const [search,     setSearch]     = useState('');
   const [statusTab,  setStatusTab]  = useState('all');
@@ -339,6 +401,14 @@ export default function ConversationsAdmin() {
   }, [search, statusTab]);
   const convs = data?.conversations || [];
   const total = data?.total || 0;
+
+  // Dec 1 audit batch (C2, D-1158): poll the list so a new conversation
+  // or a status change shows without a manual refresh. Visible tab only,
+  // every 30 s; the thread view (reloadThread) is not polled.
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden) reload(); }, 30000);
+    return () => clearInterval(id);
+  }, [reload]);
 
   // Typeahead suggestions from the latest loaded conversation rows.
   const superConvSuggestItems = useMemo(() => {
@@ -363,7 +433,28 @@ export default function ConversationsAdmin() {
   const handleStatusChange = async (convId, status, reason) => {
     setActionBusy(true);
     try {
-      await adminApi.post(`/admin/super/conversations/${convId}/status`, { status, reason });
+      // Dec 1 audit batch (A8): blocking or unblocking a thread needs
+      // fresh step-up (purpose conversation_block). Prompt first, then
+      // post; a 401 fresh_auth_required re-prompts instead of failing.
+      // Cancelling the prompt abandons the change.
+      const touchesBlock = status === 'blocked' || selected?.status === 'blocked';
+      if (touchesBlock) {
+        const firstCode = await promptStepUpCode();
+        if (!firstCode) return;
+      }
+      for (;;) {
+        try {
+          await adminApi.post(`/admin/super/conversations/${convId}/status`, { status, reason });
+          break;
+        } catch (err) {
+          if (touchesBlock && err?.response?.status === 401 && err?.response?.data?.code === 'fresh_auth_required') {
+            const code = await promptStepUpCode();
+            if (!code) return;
+            continue;
+          }
+          throw err;
+        }
+      }
       if (selected?.id === convId) {
         setSelected(prev => ({ ...prev, status }));
       }
@@ -564,6 +655,17 @@ export default function ConversationsAdmin() {
           </div>
         </div>
       )}
+
+      <TotpStepUpDialog
+        open={stepUpOpen}
+        verifying={stepUpVerifying}
+        error={stepUpError}
+        onSubmit={submitStepUpCode}
+        onCancel={() => closeStepUp(null)}
+        title={t('superConversations.blockStepupTitle')}
+        body={t('superConversations.blockStepupBody')}
+        codeLabel={t('superConversations.blockStepupCode')}
+      />
     </div>
   );
 }

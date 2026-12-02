@@ -27,6 +27,7 @@ const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); //
 const { grantFreeTrialToUser } = require('./templateController');
 const { checkAndAlertNewLogin } = require('../services/loginAlertService');
 const { claimGuestQuoteRequestsForUser } = require('../services/quoteRequestClaim'); // Review P1-4-F01
+const { claimGuestApplications } = require('../services/careers/applications'); // Dec 1 audit batch A5: claim guest career applications on verified registration / login
 const { invalidateGuestHistoryAccessCodesForEmail } = require('../services/guestProfileChatVerification');
 const { logSecurityEvent, extractRequestDetails } = require('../services/auditLoggerService');
 const { recordLoginAgreement } = require('../services/loginAgreementService'); // Review P1-1-F05
@@ -688,6 +689,9 @@ async function login(req, res, next) {
     // Review P1-4-F01: attach the customer's prior guest quote requests so
     // they can manage them. Fire-and-forget; the helper never throws.
     claimGuestQuoteRequestsForUser(user.id, user.email);
+    // Dec 1 audit batch (A5): attach the customer's prior guest career
+    // applications the same way. Fire-and-forget; the helper never throws.
+    claimGuestApplications(pool, user);
 
     // Audit fix: set the access token as an httpOnly cookie. The token is
     // no longer only in localStorage (XSS vector). The response still
@@ -924,6 +928,8 @@ async function loginWith2FA(req, res, next) {
     // Review P1-4-F01: attach the customer's prior guest quote requests so
     // they can manage them. Fire-and-forget; the helper never throws.
     if (fullRows[0]) claimGuestQuoteRequestsForUser(fullRows[0].id, fullRows[0].email);
+    // Dec 1 audit batch (A5): attach prior guest career applications too.
+    if (fullRows[0]) claimGuestApplications(pool, fullRows[0]);
     res.json({
       success: true,
       message: 'Login successful',
@@ -1883,6 +1889,9 @@ async function verifyRegistrationOTP(req, res) {
     // they can manage them (my requests, accept/schedule/change). The helper
     // never throws, so signup cannot break here.
     claimGuestQuoteRequestsForUser(user.id, user.email);
+    // Dec 1 audit batch (A5): attach prior guest career applications the
+    // same way, once the email is verified on the account.
+    claimGuestApplications(pool, user);
     const { rows: delRows } = await pool.query('DELETE FROM pending_registrations WHERE token = $1 RETURNING id', [token]);
     if (delRows.length === 0) {
       // Pentest fix: the pending-registration token is bearer-equivalent;

@@ -97,3 +97,24 @@ test('getThread rejects malformed conversation identity before querying', async 
   expect(res.status).toHaveBeenCalledWith(400);
   expect(mockQuery).not.toHaveBeenCalled();
 });
+
+// Dec 1 audit batch (B2, D-1133): the admin conversation user search
+// escapes LIKE wildcards.
+test('listConversations escapes the user search term', async () => {
+  mockQuery.mockImplementation(async (sql) => {
+    const text = String(sql);
+    if (text.includes('SELECT COUNT(*) FROM conversations c')) return { rows: [{ count: '0' }] };
+    if (text.includes('FROM conversations c')) return { rows: [] };
+    return { rows: [], rowCount: 0 };
+  });
+  const res = makeRes();
+  await controller.listConversations(
+    { user: { id: 'admin-1', role: 'admin' }, query: { q: '100%_x' } },
+    res,
+  );
+  const listCall = mockQuery.mock.calls.find(([sql]) =>
+    String(sql).includes('FROM conversations c') && !String(sql).includes('SELECT COUNT(*) FROM conversations c'));
+  expect(listCall).toBeDefined();
+  expect(listCall[0]).toContain("ESCAPE '\\'");
+  expect(listCall[1][3]).toBe('%100\\%\\_x%');
+});

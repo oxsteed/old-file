@@ -30,6 +30,10 @@ const COPY = {
     title: 'Account promoted to admin',
     body: `${target.email} was promoted to admin by ${actor}.`,
   }),
+  promoted_to_super_admin: (target, actor) => ({
+    title: 'Account promoted to super admin',
+    body: `${target.email} was promoted to super admin by ${actor}.`,
+  }),
   demoted: (target, actor, extra) => ({
     title: 'Admin demoted',
     body: `${target.email} was demoted from ${extra.fromRole} to ${extra.toRole} by ${actor}.`,
@@ -57,10 +61,16 @@ function eventForApprovedRequest(actionType, targetRole) {
       return targetRole === 'super_admin' ? 'super_admin_created' : 'admin_created';
     case 'promote_to_admin':
       return 'promoted_to_admin';
+    case 'promote_to_super_admin':
+      return 'promoted_to_super_admin';
     case 'enable_admin_account':
       return 'admin_enabled';
     case 'restore_admin_account':
       return 'admin_restored';
+    case 'disable_super_admin':
+      return 'admin_disabled';
+    case 'demote_super_admin':
+      return 'demoted';
     default:
       return null;
   }
@@ -117,13 +127,14 @@ async function notifyOtherSuperAdmins({ event, targetUserId, actorId, extra = {}
 
 // Notify for an approved A2 admin-account request. Call after the approval
 // transaction commits; the target role is read fresh so the create variant
-// matches the account that was actually created.
-async function notifyForApprovedRequest({ actionType, targetUserId, actorId }) {
+// matches the account that was actually created. `extra` carries the
+// from/to roles for demotions, whose copy needs them.
+async function notifyForApprovedRequest({ actionType, targetUserId, actorId, extra = {} }) {
   const { rows } = await db.query('SELECT role FROM users WHERE id = $1', [targetUserId]);
   if (!rows.length) return { notified: 0, reason: 'target_missing' };
   const event = eventForApprovedRequest(actionType, rows[0].role);
   if (!event) return { notified: 0, reason: 'unknown_action' };
-  return notifyOtherSuperAdmins({ event, targetUserId, actorId });
+  return notifyOtherSuperAdmins({ event, targetUserId, actorId, extra });
 }
 
 module.exports = {

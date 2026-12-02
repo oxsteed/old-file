@@ -12,6 +12,8 @@ const { AppError } = require('../middleware/errorHandler');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
 const { canCrewMessageJob, isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
+// Dec 1 audit batch (B2, D-1133): message search uses the shared LIKE escaper.
+const { likeContains } = require('../utils/likeEscape');
 
 function normalizeMessageAttachments(value, { conversationId } = {}) {
   if (!Array.isArray(value)) return [];
@@ -476,9 +478,11 @@ const getOrCreateConversation = async (req, res) => {
     // Audit fix: if a businessId is supplied, verify the helper is actually
     // a member of that business. Otherwise a caller could bind a
     // conversation to a foreign business and inherit its ACL.
+    // Dec 1 audit batch (A10, D-1126): only an ACTIVE member binds; a
+    // removed or suspended member no longer opens a thread.
     if (bizId) {
       const { rows: [membership] } = await pool.query(
-        `SELECT 1 FROM business_members WHERE business_id = $1 AND member_id = $2 LIMIT 1`,
+        `SELECT 1 FROM business_members WHERE business_id = $1 AND member_id = $2 AND status = 'active' LIMIT 1`,
         [bizId, helperId]
       ).catch(() => ({ rows: [] }));
       if (!membership) {
@@ -491,6 +495,49 @@ const getOrCreateConversation = async (req, res) => {
           return res.status(403).json({ error: 'Helper is not a member of this business' });
         }
       }
+    }
+
+    // Dec 1 audit batch (B7, D-1137): a supplied jobId binds the thread
+    // to that job, so verify the caller is a party to it first. The two
+    // sides of the conversation must be the two sides of the job;
+    // otherwise a caller could attach their thread to a foreign job and
+    // inherit its context (crew access, payment requests).
+    if (jobIdParam) {
+      if (!isUuid(String(jobIdParam))) {
+        return res.status(400).json({ error: 'Invalid job ID' });
+      }
+      const { rows: [jobParty] } = await pool.query(
+        `SELECT 1 FROM jobs WHERE id = $1
+          AND ((client_id = $2 AND assigned_helper_id = $3)
+            OR (client_id = $3 AND assigned_helper_id = $2)) LIMIT 1`,
+        [jobIdParam, userId, helperId],
+      ).catch(() => ({ rows: [] }));
+      if (!jobParty) {
+        return res.status(403).json({ error: 'You are not a party to this job.', code: 'job_party_required' });
+      }
+    }
+
+    // Dec 1 audit batch (A10, D-1126): send/edit/delete already refuse
+    // blocked pairs, but create did not check at all, so a blocked pair
+    // could open the thread and only fail later at send. Refuse up front
+    // when a block exists in either direction between the caller and the
+    // helper, or between the caller and any active member of the bound
+    // business (mirrors hasConversationBlock).
+    const { rows: [blocked] } = await pool.query(
+      `SELECT 1 FROM user_blocks ub
+        WHERE (ub.blocker_id = $1 AND ub.blocked_id = $2)
+           OR (ub.blocked_id = $1 AND ub.blocker_id = $2)
+           OR (ub.blocker_id = $1 AND ub.blocked_id IN (
+                 SELECT member_id FROM business_members
+                  WHERE business_id = $3 AND status = 'active'))
+           OR (ub.blocked_id = $1 AND ub.blocker_id IN (
+                 SELECT member_id FROM business_members
+                  WHERE business_id = $3 AND status = 'active'))
+        LIMIT 1`,
+      [userId, helperId, bizId]
+    ).catch(() => ({ rows: [] }));
+    if (blocked) {
+      return res.status(403).json({ error: 'Cannot start a conversation with this user.', code: 'conversation_blocked' });
     }
 
     // Use a single consolidated query that handles all three cases with conditional WHERE
@@ -565,6 +612,10 @@ const getMessages = async (req, res, next) => {
          OR (c.business_id IS NOT NULL AND EXISTS(
            SELECT 1 FROM business_members bm
            WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
+         ))
+         OR (c.business_id IS NOT NULL AND EXISTS(
+           SELECT 1 FROM businesses b
+           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
          ))
          ${bookingSiteContactClause('$1', '$2')}
        )`,
@@ -660,6 +711,10 @@ const getConversationMeta = async (req, res) => {
            SELECT 1 FROM business_members bm
            WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
          ))
+         OR (c.business_id IS NOT NULL AND EXISTS(
+           SELECT 1 FROM businesses b
+           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+         ))
          ${bookingSiteContactClause('$1', '$2')}
        )`,
       [conversationId, userId]
@@ -702,6 +757,11 @@ const searchMessages = async (req, res) => {
            SELECT 1 FROM business_members bm
            WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
          ))
+         OR (c.business_id IS NOT NULL AND EXISTS(
+           SELECT 1 FROM businesses b
+           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+         ))
+         ${bookingSiteContactClause('c.id', '$2')}
        )`,
       [conversationId, userId]
     );
@@ -726,8 +786,8 @@ const searchMessages = async (req, res) => {
 
     // Filter by keyword if provided
     if (q) {
-      params.push(`%${q}%`);
-      whereClause += ` AND m.content ILIKE $${params.length}`;
+      params.push(likeContains(q));
+      whereClause += ` AND m.content ILIKE $${params.length} ESCAPE '\\'`;
     }
 
     // Filter by sender if specified (me = current user, helper = the other helper/customer)
@@ -857,6 +917,11 @@ const sendMessage = async (req, res, next) => {
       if (conv.status === 'archived' || conv.archived_at) {
         throw new AppError('Conversation is archived', 409, 'conversation_archived');
       }
+      // Dec 1 audit batch (A8): a blocked conversation refuses new
+      // messages exactly like an archived one.
+      if (conv.status === 'blocked') {
+        throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
+      }
 
       // Contact details are hidden until a hire; gentle reminder after.
       const masking = await contactMasking.evaluate(client, conv);
@@ -873,7 +938,11 @@ const sendMessage = async (req, res, next) => {
         throw new AppError('Access denied', 403, 'blocked_by_user');
       }
 
-      // The counterpart's account must still exist and be active.
+      // The counterpart's account must not be soft-deleted. Suspension,
+      // restriction and ban are reversible and messages persist in the
+      // thread, so they do not make the recipient unreachable (Dec 1 audit
+      // batch C4, D-1156: the old comment claimed "exist and be active",
+      // which the query never tested).
       const counterpartId = String(userId) === String(conv.customer_id)
         ? conv.helper_id
         : conv.customer_id;
@@ -932,15 +1001,18 @@ const sendMessage = async (req, res, next) => {
              WHERE business_id = $1 AND status = 'active'`,
           [conv.business_id]
         );
-        repIds = repsResult.rows.map(row => row.member_id).filter(id => id !== userId);
+        repIds = repsResult.rows.map(row => row.member_id).filter(id => String(id) !== String(userId));
       }
 
       const notificationRecipients = new Set();
       const addRecipient = (recipientId) => {
         if (recipientId && String(recipientId) !== String(userId)) notificationRecipients.add(recipientId);
       };
-      if (userId === conv.customer_id) addRecipient(conv.helper_id);
-      else if (userId === conv.helper_id) addRecipient(conv.customer_id);
+      // Dec 1 audit batch (C3, D-1155): id comparisons normalized with
+      // String() on both sides (Messenger #15 hardening; the sender was
+      // already filtered by addRecipient, so this changes no behavior).
+      if (String(userId) === String(conv.customer_id)) addRecipient(conv.helper_id);
+      else if (String(userId) === String(conv.helper_id)) addRecipient(conv.customer_id);
       else {
         addRecipient(conv.customer_id);
         addRecipient(conv.helper_id);
@@ -1909,7 +1981,7 @@ async function uploadAttachment(req, res) {
 
     // Verify the user is a participant of this conversation
     const conv = await pool.query(
-      `SELECT c.customer_id, c.helper_id, c.business_id
+      `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
        FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
@@ -1922,6 +1994,10 @@ async function uploadAttachment(req, res) {
       [conversationId, userId]
     );
     if (conv.rows.length === 0) return res.status(403).json({ error: 'Access denied' });
+    // Dec 1 audit batch (A8): no attachments into a blocked or archived
+    // thread. Checked before the upload so no file is stored for it.
+    if (conv.rows[0].status === 'blocked') return res.status(409).json({ error: 'Conversation is blocked', code: 'conversation_blocked' });
+    if (conv.rows[0].status === 'archived' || conv.rows[0].archived_at) return res.status(409).json({ error: 'Conversation is archived', code: 'conversation_archived' });
 
     const { buffer, originalname, mimetype, size } = req.file;
     uploadedKey = await uploadFile(buffer, chatAttachmentFolder(conversationId), originalname, mimetype);

@@ -130,6 +130,16 @@ test('resolveSendErrorState classifies recipient_inactive', () => {
   );
 });
 
+// Dec 1 audit batch (C2, D-1158): an admin-blocked conversation refuses
+// writes with 409 conversation_blocked; it is a terminal state with a
+// customer-facing explanation, not a generic send failure.
+test('resolveSendErrorState classifies conversation_blocked', () => {
+  assert.equal(
+    resolveSendErrorState({ response: { status: 409, data: { code: 'conversation_blocked' } } }),
+    'conversation_blocked',
+  );
+});
+
 test('resolveSendErrorState returns null for ordinary failures', () => {
   assert.equal(resolveSendErrorState({ response: { status: 403, data: { error: 'Forbidden' } } }), null);
   assert.equal(resolveSendErrorState({ response: { status: 500, data: {} } }), null);

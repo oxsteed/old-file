@@ -267,7 +267,7 @@ export default function ApplicationDetail({ applicationId, opening, locations = 
         ) : null}
       </div>
       {app.cover_letter ? <div className="ox-careers-section"><h3>{t('careers.fields.coverLetter')}</h3><p className="ox-careers-prose">{app.cover_letter}</p></div> : null}
-      {app.has_resume ? (
+      {app.has_resume && !app.identity_hidden ? (
         <ActionButton onClick={async () => { const r = await getApplicantResumeUrl(app.id); if (r.url) window.open(r.url, '_blank', 'noopener'); }}>{t('careers.employer.openResume')}</ActionButton>
       ) : null}
 

@@ -11,6 +11,8 @@ const { invalidateAllTokens: invalidateAllCsrfTokens } = require('../middleware/
 const { withTransaction } = require('../utils/transaction');
 const { enqueueMessageNotification } = require('../services/messageNotificationService');
 const { parseBoundedPagination } = require('../utils/pagination');
+// Dec 1 audit batch (B2, D-1133): user search/location use the shared LIKE escaper.
+const { likeContains } = require('../utils/likeEscape');
 const { cancelJobTransaction, finalizeJobCancellation } = require('../services/jobCancellationService');
 const AppError = require('../utils/appError');
 const { issueStepupChallenge, verifyStepupChallenge } = require('../services/stepupChallengeService');
@@ -630,15 +632,13 @@ exports.getUsers = async (req, res) => {
     ];
 
     if (search) {
-      baseConditions.push(`(u.first_name ILIKE $${paramIdx} OR u.last_name ILIKE $${paramIdx} OR u.email ILIKE $${paramIdx} OR u.phone ILIKE $${paramIdx})`);
-      params.push(`%${search}%`); paramIdx++;
+      baseConditions.push(`(u.first_name ILIKE $${paramIdx} ESCAPE '\\' OR u.last_name ILIKE $${paramIdx} ESCAPE '\\' OR u.email ILIKE $${paramIdx} ESCAPE '\\' OR u.phone ILIKE $${paramIdx} ESCAPE '\\')`);
+      params.push(likeContains(search)); paramIdx++;
     }
     if (role) { baseConditions.push(`u.role = $${paramIdx++}`); params.push(role); }
-    if (status === 'active') baseConditions.push(`u.is_active = true`);
-    else if (status === 'banned') baseConditions.push(`u.is_active = false`);
     if (location) {
-      baseConditions.push(`(u.city ILIKE $${paramIdx} OR u.state ILIKE $${paramIdx} OR u.zip_code ILIKE $${paramIdx})`);
-      params.push(`%${location}%`); paramIdx++;
+      baseConditions.push(`(u.city ILIKE $${paramIdx} ESCAPE '\\' OR u.state ILIKE $${paramIdx} ESCAPE '\\' OR u.zip_code ILIKE $${paramIdx} ESCAPE '\\')`);
+      params.push(likeContains(location)); paramIdx++;
     }
 
     // Check which optional tables/columns exist
@@ -650,6 +650,23 @@ exports.getUsers = async (req, res) => {
       columnExists('users', 'deletion_scheduled_at'),
     ]);
     const hasPlanTable = hasSubs && await tableExists('plans');
+
+    // Dec 1 audit batch (B1, D-1132): the old `banned` filter mixed every
+    // inactive state. The five statuses below partition the inactive set
+    // with precedence soft-deleted > scheduled deletion > suspension >
+    // banned, so each filter and its summary tile count the same users.
+    const notDeleted = `u.deleted_at IS NULL`;
+    const notScheduled = hasDeletionCols ? ` AND u.deletion_scheduled_at IS NULL` : '';
+    if (status === 'active') baseConditions.push(`u.is_active = true`);
+    else if (status === 'banned') baseConditions.push(
+      `u.is_active = false AND COALESCE(u.is_suspended, FALSE) = FALSE AND ${notDeleted}${notScheduled}`);
+    else if (status === 'suspended_until') baseConditions.push(
+      `COALESCE(u.is_suspended, FALSE) = TRUE AND u.suspended_until IS NOT NULL AND ${notDeleted}`);
+    else if (status === 'suspended') baseConditions.push(
+      `COALESCE(u.is_suspended, FALSE) = TRUE AND u.suspended_until IS NULL AND ${notDeleted}`);
+    else if (status === 'scheduled_deletion') baseConditions.push(
+      hasDeletionCols ? `u.deletion_scheduled_at IS NOT NULL AND ${notDeleted}` : 'FALSE');
+    else if (status === 'soft_deleted') baseConditions.push(`u.deleted_at IS NOT NULL`);
 
     if (plan && hasPlanTable) { baseConditions.push(`p.slug = $${paramIdx++}`); params.push(plan); }
 
@@ -681,7 +698,7 @@ exports.getUsers = async (req, res) => {
       'u.id, u.first_name, u.last_name, u.email, u.role, u.is_active, u.phone, u.created_at, u.email_verified, u.is_verified, u.last_login_at',
       'u.city, u.state, u.zip_code',
       'u.subscription_status AS user_sub_status',
-      'u.deleted_at',
+      'u.deleted_at, COALESCE(u.is_suspended, FALSE) AS is_suspended, u.suspended_until, COALESCE(u.is_banned, FALSE) AS is_banned',
       // Migration-165 deletion scheduling columns (only when present)
       ...(hasDeletionCols ? ['u.deletion_scheduled_at, u.deletion_type, u.deletion_reason'] : []),
     ];
@@ -734,16 +751,34 @@ exports.getUsers = async (req, res) => {
     // ADM-060: filter-independent, so cache for 60s instead of re-scanning the
     // whole users table on every list request (including debounced keystrokes
     // and pagination).
+    // Dec 1 audit batch (B1, D-1132): the old `suspended` bucket mixed
+    // bans, suspensions, scheduled deletions and soft-deletes. The five
+    // split counts below use the same conditions as the status filters,
+    // so a tile and its filter always agree; `suspended` keeps its old
+    // is_active=false meaning for compatibility. The `helpers` bucket now
+    // applies the placeholder/internal-email exclusions every other
+    // bucket applies.
     const now = Date.now();
     if (!getUsersSummaryCache.data || now - getUsersSummaryCache.at > 60000) {
+      const excl = `role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}'`;
+      const splitFilters = [
+        `COUNT(*) FILTER (WHERE ${excl} AND is_active = false AND COALESCE(is_suspended, FALSE) = FALSE AND deleted_at IS NULL${hasDeletionCols ? ' AND deletion_scheduled_at IS NULL' : ''}) AS banned`,
+        `COUNT(*) FILTER (WHERE ${excl} AND COALESCE(is_suspended, FALSE) = TRUE AND suspended_until IS NOT NULL AND deleted_at IS NULL) AS suspended_until`,
+        `COUNT(*) FILTER (WHERE ${excl} AND COALESCE(is_suspended, FALSE) = TRUE AND suspended_until IS NULL AND deleted_at IS NULL) AS suspended_indefinite`,
+        ...(hasDeletionCols
+          ? [`COUNT(*) FILTER (WHERE ${excl} AND deletion_scheduled_at IS NOT NULL AND deleted_at IS NULL) AS scheduled_deletion`]
+          : []),
+        `COUNT(*) FILTER (WHERE ${excl} AND deleted_at IS NOT NULL) AS soft_deleted`,
+      ];
       const { rows: summaryRows } = await db.query(`
       SELECT
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}')                             AS total,
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}' AND is_active = true)        AS active,
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}' AND is_active = false)       AS suspended,
-        COUNT(*) FILTER (WHERE role IN ('helper','helper_pro'))                                 AS helpers,
+        COUNT(*) FILTER (WHERE ${excl})                             AS total,
+        COUNT(*) FILTER (WHERE ${excl} AND is_active = true)        AS active,
+        COUNT(*) FILTER (WHERE ${excl} AND is_active = false)       AS suspended,
+        COUNT(*) FILTER (WHERE role IN ('helper','helper_pro') AND ${excl}) AS helpers,
         COUNT(*) FILTER (WHERE role = 'customer' AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}')                                               AS customers,
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}' AND created_at >= now() - interval '7 days') AS new_this_week
+        COUNT(*) FILTER (WHERE ${excl} AND created_at >= now() - interval '7 days') AS new_this_week,
+        ${splitFilters.join(',\n        ')}
       FROM users
     `);
       getUsersSummaryCache = { data: summaryRows[0], at: now };
@@ -1026,24 +1061,22 @@ exports.setUserDiditEnforcement = async (req, res) => {
 
 // C10 (D-1025, P2-11): the per-user ban core shared by the single and
 // bulk endpoints. Returns a result object instead of writing the response
-// so the bulk endpoint can report per-user outcomes. A ban revokes existing
-// tokens before the state change; if revocation is unavailable the throw
-// propagates and the caller fails closed instead of committing a ban that
-// still has live sessions.
+// so the bulk endpoint can report per-user outcomes.
+// Dec 1 audit batch (B3, D-1134): token revocation runs inside the
+// transaction, after the compare-and-set matched a row. A 409 race returns
+// before revocation, so a concurrent change can no longer log the user out
+// without banning them; a revocation outage throws here and rolls the ban
+// back (fail closed: no ban with live sessions).
 async function applyUserBanState({ userId, newStatus, adminId, reason, req, beforeRow = null }) {
-  // Callers that already read the user's current state (the single-user
-  // toggle, which needs it to compute the legacy toggle) pass it in so
-  // the state is not re-read: a second SELECT here would double the
-  // lookup and, under a concurrent change, could act on a stale row.
+  // Callers that already read the user's current state pass it in so the
+  // state is not re-read: a second SELECT here would double the lookup
+  // and, under a concurrent change, could act on a stale row.
   const before = beforeRow ? [{ is_active: beforeRow.is_active, role: beforeRow.role }] : (await db.query(
     `SELECT is_active, role FROM users WHERE id::text = $1`,
     [String(userId)],
   )).rows;
   if (!before.length) return { ok: false, status: 404, error: 'User not found.' };
   if (['admin', 'super_admin'].includes(before[0].role)) return { ok: false, status: 403, error: 'Cannot ban admin accounts.' };
-  if (!newStatus) {
-    await tokenRevocationService.revokeAllUserTokens(String(userId));
-  }
   const { rows: updateRows } = await withTransaction(db, async (client) => {
     const result = await client.query(
       `UPDATE users SET is_active = $1, updated_at = NOW()
@@ -1051,6 +1084,10 @@ async function applyUserBanState({ userId, newStatus, adminId, reason, req, befo
       [newStatus, before[0].is_active, String(userId)],
     );
     if (result.rows.length === 0) return result;
+    // Dec 1 audit batch (B3, D-1134): revoke only now that the CAS won.
+    if (!newStatus) {
+      await tokenRevocationService.revokeAllUserTokens(String(userId));
+    }
     if (newStatus) {
       await reinstateAfterPendingAdminDeletion(userId, client);
     }
@@ -1087,18 +1124,25 @@ exports.toggleUserBan = async (req, res) => {
   try {
     const { userId } = req.params;
     const { reason } = req.body;
-    // Single-user callers may retain the legacy toggle behavior, but bulk
-    // actions must send an explicit desired state so a stale list cannot
-    // accidentally reverse another operator's newer decision.
-    const requestedActive = typeof req.body?.is_active === 'boolean' ? req.body.is_active : null;
+    // Dec 1 audit batch (A14, D-1130): the single-user ban takes the same
+    // explicit contract as bulk ban (C10) — an is_active boolean, no
+    // toggle-by-omission from a possibly stale list — plus a non-blank
+    // reason, so no ban lands with a reasonless audit row.
+    if (typeof req.body?.is_active !== 'boolean') {
+      return res.status(400).json({ error: 'is_active must be an explicit boolean: false to suspend, true to reactivate.', code: 'ban_state_required' });
+    }
+    if (typeof reason !== 'string' || !reason.trim()) {
+      return res.status(400).json({ error: 'A reason is required for suspending or reactivating a user.', code: 'ban_reason_required' });
+    }
+    const requestedActive = req.body.is_active;
     const adminId = req.user.id;
     const { rows: before } = await db.query(
       `SELECT is_active, role FROM users WHERE id::text = $1`,
       [String(userId)],
     );
     if (!before.length) return res.status(404).json({ error: 'User not found.' });
-    const newStatus = requestedActive === null ? !before[0].is_active : requestedActive;
-    const result = await applyUserBanState({ userId, newStatus, adminId, reason, req, beforeRow: before[0] });
+    const newStatus = requestedActive;
+    const result = await applyUserBanState({ userId, newStatus, adminId, reason: reason.trim(), req, beforeRow: before[0] });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json({ message: `User ${newStatus ? 'unbanned' : 'banned'} successfully.`, is_active: newStatus });
   } catch (err) { logger.error('toggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user status.' }); }
@@ -1142,100 +1186,11 @@ exports.bulkToggleUserBan = async (req, res) => {
   } catch (err) { logger.error('bulkToggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user statuses.' }); }
 };
 
-/**
- * POST /admin/users/:userId/verify - super-admin only (route).
- * Body: { field: 'is_identity_verified' | 'is_background_checked' }
- * Confirms ID or background at the platform level (users + helper_profiles).
- */
-exports.verifyUser = async (req, res) => {
-  try {
-    const { userId } = req.params;
-    const { field } = req.body;
-    const adminId = req.user.id;
-    const allowed = ['is_identity_verified', 'is_background_checked'];
-    if (!allowed.includes(field)) return res.status(400).json({ error: 'Invalid verification field.' });
+// POST /admin/users/:userId/verify - REMOVED (Dec 1 audit batch, A2,
+// decision 2). The manual Verify action is gone: the Didit webhook is the
+// only writer of didit_status='verified'. A super-admin can no longer
+// mint Didit state by hand.
 
-    const { rows: targets } = await db.query(
-      'SELECT id, role FROM users WHERE id = $1',
-      [userId]
-    );
-    if (!targets.length) return res.status(404).json({ error: 'User not found.' });
-    if (['admin', 'super_admin'].includes(targets[0].role)) {
-      return res.status(403).json({ error: 'Cannot modify verification flags for admin accounts.' });
-    }
-
-    const isHelperRole = ['helper', 'helper_pro', 'broker'].includes(targets[0].role);
-    const hasHelperProfiles = isHelperRole && await tableExists('helper_profiles');
-    const { rows: verificationRows } = await withTransaction(db, async (client) => {
-      let result;
-      if (field === 'is_identity_verified') {
-        result = await client.query(
-          `UPDATE users SET
-             didit_status = 'verified',
-             is_verified = TRUE,
-             identity_verified = TRUE,
-             id_verified = TRUE,
-             identity_verified_at = NOW(),
-             didit_verified_at = COALESCE(didit_verified_at, NOW()),
-             didit_enforcement_required = FALSE,
-             updated_at = NOW()
-           WHERE id = $1 RETURNING id`,
-          [userId]
-        );
-        if (result.rows.length && hasHelperProfiles) {
-          await client.query(
-            `INSERT INTO helper_profiles (user_id, is_identity_verified, tier, is_listed, created_at, updated_at)
-             VALUES ($1, TRUE, 'tier1', FALSE, NOW(), NOW())
-             ON CONFLICT (user_id) DO UPDATE SET
-               is_identity_verified = TRUE,
-               updated_at = NOW()`,
-            [userId]
-          );
-        }
-      } else {
-        result = await client.query(
-          `UPDATE users SET
-             background_check_status = 'passed',
-             background_check_passed = TRUE,
-             background_check_passed_at = COALESCE(background_check_passed_at, NOW()),
-             background_check_expiry = COALESCE(background_check_expiry, NOW() + INTERVAL '1 year'),
-             updated_at = NOW()
-           WHERE id = $1 RETURNING id`,
-          [userId]
-        );
-        if (result.rows.length && hasHelperProfiles) {
-          await client.query(
-            `INSERT INTO helper_profiles (user_id, is_background_checked, tier, is_listed, created_at, updated_at)
-             VALUES ($1, TRUE, 'tier1', FALSE, NOW(), NOW())
-             ON CONFLICT (user_id) DO UPDATE SET
-               is_background_checked = TRUE,
-               updated_at = NOW()`,
-            [userId]
-          );
-        }
-      }
-      if (!result.rows.length) return result;
-      await logAdminAction({
-        client,
-        adminId,
-        action: 'user_verified',
-        targetType: 'user',
-        targetId: userId,
-        description: `Super-admin confirmed ${field}`,
-        req,
-      });
-      return result;
-    }, 'admin_verify_user');
-    if (verificationRows.length === 0) {
-      return res.status(409).json({ error: 'User state changed during verification - operation may have been concurrent.' });
-    }
-
-    res.json({ message: `${field} confirmed successfully.` });
-  } catch (err) {
-    logger.error('verifyUser error', { err });
-    res.status(500).json({ error: 'Failed to verify user.' });
-  }
-};
 
 exports.updateUserRole = async (req, res) => {
   try {
@@ -1250,8 +1205,10 @@ exports.updateUserRole = async (req, res) => {
     // Email-audit batch A2 (D-1001): promoting an account to admin is a
     // two-person action (it creates an admin account in effect). The maker
     // presents fresh step-up (checked inline; this route also handles
-    // demotions and non-admin role changes directly). Demoting stays
-    // direct: the two-person rule for demote was proposed, not decided.
+    // demotions of plain admins and non-admin role changes directly).
+    // Dec 1 audit batch (D-1113): demoting a super-admin is a two-person
+    // action too (see the branch below); the last-active-super-admin lock
+    // is enforced again at execution time.
     if (role === 'admin' && !['admin', 'super_admin'].includes(before[0].role)) {
       const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
       if (!freshAuth) {
@@ -1267,6 +1224,27 @@ exports.updateUserRole = async (req, res) => {
         req,
       });
       return res.status(202).json({ request, message: 'Promotion request filed. A second super-admin must approve it before the account becomes an admin.' });
+    }
+    // Dec 1 audit batch (D-1113): demoting a super-admin needs the other
+    // super-admin's approval plus fresh step-up. The maker presents fresh
+    // step-up (checked inline, same as the promote path); the server files
+    // the request and a second super-admin approves it. Demoting a plain
+    // admin stays direct below.
+    if (before[0].role === 'super_admin' && role !== 'super_admin') {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+      const request = await adminAccountRequestService.createRequest({
+        actionType: 'demote_super_admin',
+        payload: { user_id: userId, role },
+        requestedBy: adminId,
+        req,
+      });
+      return res.status(202).json({ request, message: 'Demotion request filed. A second super-admin must approve it before the super-admin is demoted.' });
     }
     let updateRows;
     try {
@@ -1299,34 +1277,15 @@ exports.updateUserRole = async (req, res) => {
         // re-promotion with no fresh grant decision. The lookup layer
         // fails closed while demoted, but the rows must not stay live.
         // Promotion and admin-to-admin role changes revoke nothing.
+        // Dec 1 audit batch (D-1116): the revocation lives in the shared
+        // helper so edit-full demotions run exactly the same logic.
         const isDemotion = ['admin', 'super_admin'].includes(before[0].role)
           && !['admin', 'super_admin'].includes(role);
         let revokedDirectGrants = 0;
         let revokedDelegations = 0;
         if (isDemotion) {
-          ({ rowCount: revokedDirectGrants } = await client.query(
-            `UPDATE admin_permission_grants
-                SET revoked_at = NOW(), revoked_by = $2
-              WHERE grantee_id = $1 AND revoked_at IS NULL`,
-            [userId, adminId]
-          ));
-          // Delegations in both directions: as grantor their delegated
-          // authority dies with their standing (mirrors the disable path
-          // and the 99983 trigger, which only fires on is_active), and as
-          // grantee their received delegations die too.
-          const { rowCount: asGrantor } = await client.query(
-            `UPDATE delegation_grants SET status = 'revoked', revoked_at = NOW(),
-                    revoked_by = $2, revoke_reason = 'Grantor demoted from admin role'
-              WHERE grantor_admin_id = $1 AND status = 'active'`,
-            [userId, adminId]
-          );
-          const { rowCount: asGrantee } = await client.query(
-            `UPDATE delegation_grants SET status = 'revoked', revoked_at = NOW(),
-                    revoked_by = $2, revoke_reason = 'Grantee demoted from admin role'
-              WHERE grantee_admin_id = $1 AND status = 'active'`,
-            [userId, adminId]
-          );
-          revokedDelegations = asGrantor + asGrantee;
+          const { revokeGrantsOnDemotion } = require('../services/adminAccountLifecycle');
+          ({ revokedDirectGrants, revokedDelegations } = await revokeGrantsOnDemotion(client, userId, adminId));
         }
         await logAdminAction({
           client,
@@ -3315,6 +3274,21 @@ exports.deleteUser = async (req, res) => {
     ).catch(() => ({ rows: [{ count: 0 }] }));
     const memberCount = parseInt(teamMembers[0]?.count || 0);
 
+    // Dec 1 audit batch (A13, D-1129): force-overriding the job/payment
+    // blocks is a destructive, unreviewable act, so it requires fresh
+    // step-up. Checked here, after every guard: the step-up event is
+    // single-use, so it is only consumed when the delete will proceed
+    // (financial blockers above already refused without touching it).
+    if (force) {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'super_admin_delete_force');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+    }
+
     // ── Lock the account immediately ──────────────────────────────────────
 
     try {
@@ -3339,42 +3313,47 @@ exports.deleteUser = async (req, res) => {
 
     const thirtyDaysFromNow = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    if (hasMig165) {
-      // Full soft-delete with 30-day scheduling (migration 165 columns present)
-      const originalEmailHash = crypto
-        .createHash('sha256')
-        .update(user.email.toLowerCase().trim())
-        .digest('hex');
+    // Dec 1 audit batch (A13, D-1129): the lock and the audit row write in
+    // one transaction. The old code swallowed audit failures, so a delete
+    // could land with no record of who ordered it; now an audit failure
+    // rolls the delete back.
+    await withTransaction(db, async (client) => {
+      if (hasMig165) {
+        // Full soft-delete with 30-day scheduling (migration 165 columns present)
+        const originalEmailHash = crypto
+          .createHash('sha256')
+          .update(user.email.toLowerCase().trim())
+          .digest('hex');
 
-      // Build SET clause for only columns that exist
-      const sets = [
-        'is_active = FALSE',
-        'deleted_at = NOW()',
-        'updated_at = NOW()',
-      ];
-      const params = [String(userId)];
-      let pi = 2;
+        // Build SET clause for only columns that exist
+        const sets = [
+          'is_active = FALSE',
+          'deleted_at = NOW()',
+          'updated_at = NOW()',
+        ];
+        const params = [String(userId)];
+        let pi = 2;
 
-      if (hasDeletionScheduled) { sets.push(`deletion_scheduled_at = $${pi++}`); params.push(thirtyDaysFromNow); }
-      if (hasDeletionType)      { sets.push(`deletion_type = $${pi++}`); params.push('admin'); }
-      if (hasDeletionReason)    { sets.push(`deletion_reason = $${pi++}`); params.push(reason || null); }
-      if (hasDeletionAdminId)   { sets.push(`deletion_admin_id = $${pi++}`); params.push(adminId); }
-      if (hasWasBanned)         { sets.push(`was_banned_at_deletion = $${pi++}`); params.push(user.is_banned || false); }
-      if (hasOriginalEmailHash) { sets.push(`original_email_hash = $${pi++}`); params.push(originalEmailHash); }
+        if (hasDeletionScheduled) { sets.push(`deletion_scheduled_at = $${pi++}`); params.push(thirtyDaysFromNow); }
+        if (hasDeletionType)      { sets.push(`deletion_type = $${pi++}`); params.push('admin'); }
+        if (hasDeletionReason)    { sets.push(`deletion_reason = $${pi++}`); params.push(reason || null); }
+        if (hasDeletionAdminId)   { sets.push(`deletion_admin_id = $${pi++}`); params.push(adminId); }
+        if (hasWasBanned)         { sets.push(`was_banned_at_deletion = $${pi++}`); params.push(user.is_banned || false); }
+        if (hasOriginalEmailHash) { sets.push(`original_email_hash = $${pi++}`); params.push(originalEmailHash); }
 
-      await db.query(`UPDATE users SET ${sets.join(', ')} WHERE ${userIdEq('id')}`, params);
-    } else {
-      // Fallback: migration 165 not yet applied — use only pre-existing columns
-      // Still locks the account and marks deleted_at; no 30-day scheduling yet
-      logger.warn('deleteUser: migration 165 columns not present — using legacy soft-delete fallback', { userId });
-      await db.query(
-        `UPDATE users SET is_active = FALSE, deleted_at = NOW(), updated_at = NOW() WHERE ${userIdEq('id')}`,
-        [String(userId)]
-      );
-    }
+        await client.query(`UPDATE users SET ${sets.join(', ')} WHERE ${userIdEq('id')}`, params);
+      } else {
+        // Fallback: migration 165 not yet applied — use only pre-existing columns
+        // Still locks the account and marks deleted_at; no 30-day scheduling yet
+        logger.warn('deleteUser: migration 165 columns not present — using legacy soft-delete fallback', { userId });
+        await client.query(
+          `UPDATE users SET is_active = FALSE, deleted_at = NOW(), updated_at = NOW() WHERE ${userIdEq('id')}`,
+          [String(userId)]
+        );
+      }
 
-    try {
       await logAdminAction({
+        client,
         adminId,
         action: 'user_deletion_scheduled',
         targetType: 'user',
@@ -3384,7 +3363,7 @@ exports.deleteUser = async (req, res) => {
         after: { deleted_at: new Date().toISOString(), ...(hasMig165 ? { deletion_scheduled_at: thirtyDaysFromNow.toISOString() } : {}) },
         req,
       });
-    } catch { /* audit non-fatal */ }
+    }, 'admin_delete_user');
 
     const graceEndIso = hasMig165 ? thirtyDaysFromNow.toISOString() : null;
     await notifyUserAccountEvent(userId, {
@@ -3755,6 +3734,44 @@ exports.requestAdminAccountEnable = async (req, res) => {
   }
 };
 
+// POST /admin/super/admin-accounts/:id/disable  - request disabling a super-admin
+// Dec 1 audit batch (D-1113): disabling a super-admin is a two-person
+// action. The PUT /status toggle refuses super-admin targets; the maker
+// files a disable request here (fresh step-up on the route) and a second
+// super-admin approves it. The last-active-super-admin lock is enforced
+// again at execution time.
+exports.requestAdminAccountDisable = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (reason.length > 500) {
+      return res.status(400).json({ error: 'Reason must be 500 characters or fewer.' });
+    }
+    const { rows } = await db.query("SELECT id, role, is_active, email FROM users WHERE id = $1 AND role IN ('admin','super_admin')", [id]);
+    if (!rows.length) return res.status(404).json({ error: 'Admin account not found.' });
+    if (rows[0].role !== 'super_admin') {
+      return res.status(409).json({
+        error: 'Only super-admin disables need a second approval. Disable a plain admin directly.',
+        code: 'super_admin_disable_requires_request',
+      });
+    }
+    if (!rows[0].is_active) return res.status(409).json({ error: 'Super-admin account is already disabled.' });
+    const request = await adminAccountRequestService.createRequest({
+      actionType: 'disable_super_admin',
+      payload: { user_id: id, reason: reason || undefined },
+      requestedBy: req.user.id,
+      req,
+    });
+    res.status(202).json({ request, message: 'Super-admin disable request filed. A second super-admin must approve it before the account is disabled.' });
+  } catch (err) {
+    if (err.code === 'admin_account_request_duplicate') {
+      return res.status(409).json({ error: err.message, code: err.code });
+    }
+    logger.error('requestAdminAccountDisable error', { err });
+    res.status(500).json({ error: 'Failed to file super-admin disable request.' });
+  }
+};
+
 // GET /admin/super/admin-accounts/requests  - pending + recently decided requests
 exports.listAdminAccountRequests = async (req, res) => {
   try {
@@ -3846,52 +3863,37 @@ exports.toggleAdminAccountStatus = async (req, res) => {
     // Email-audit batch A2 (D-1001): enabling an admin account is a
     // two-person action. This toggle only disables; enabling goes through
     // POST /super/admin-accounts/:id/enable, which files an approval
-    // request. (Disabling is NOT two-person: the safeguard extension for
-    // disable/demote was proposed, not decided.)
+    // request.
     if (!rows[0].is_active) {
       return res.status(409).json({
         error: 'Enabling an admin account needs a second super-admin approval. File an enable request instead.',
         code: 'admin_account_enable_requires_approval',
       });
     }
+    // Dec 1 audit batch (D-1113): disabling a super-admin is a two-person
+    // action too. The direct toggle refuses; file a disable request
+    // (POST /super/admin-accounts/:id/disable) and a second super-admin
+    // approves it. Disabling a plain admin stays direct below.
+    if (rows[0].role === 'super_admin') {
+      return res.status(409).json({
+        error: 'Disabling a super-admin needs a second super-admin approval. File a disable request instead.',
+        code: 'super_admin_disable_requires_request',
+      });
+    }
     const newStatus = !rows[0].is_active;
     try {
       await withTransaction(db, async (client) => {
-        const result = await client.query(
-          'UPDATE users SET is_active = $1, updated_at = NOW() WHERE id = $2 AND is_active = $3 RETURNING id',
-          [newStatus, id, rows[0].is_active],
-        );
-        if (!result.rows.length) {
-          const err = new Error('Admin status changed during update.');
-          err.code = 'admin_state_changed';
-          throw err;
-        }
-        if (!newStatus) {
-          await client.query(
-            `UPDATE delegation_grants SET status = 'revoked', revoked_at = NOW(),
-                    revoked_by = $2, revoke_reason = 'Grantor account disabled'
-              WHERE grantor_admin_id = $1 AND status = 'active'`,
-            [id, req.user.id]
-          );
-        }
-        // Invalidate all sessions for this admin in the same unit of work.
-        await client.query(
-          `UPDATE sessions SET is_valid = false, is_revoked = true WHERE ${userIdEq('user_id')}`,
-          [String(id)],
-        );
-        await logAdminAction({
-          client,
-          adminId: req.user.id,
-          action: newStatus ? 'admin_account_enabled' : 'admin_account_disabled',
-          targetType: 'user',
-          targetId: id,
-          description: reason || null,
-          before: { is_active: rows[0].is_active, email: rows[0].email },
-          after: { is_active: newStatus },
+        // Dec 1 audit batch (D-1116): the disable side effects live in one
+        // shared helper (CAS flip, grant/delegation revocation both
+        // directions, token revocation, session invalidation, audit row).
+        const { disableAdminAccountInTransaction } = require('../services/adminAccountLifecycle');
+        return disableAdminAccountInTransaction(client, {
+          userId: id,
+          actorId: req.user.id,
+          reason,
           req,
         });
-        return result;
-      }, newStatus ? 'admin_account_enable' : 'admin_account_disable');
+      }, 'admin_account_disable');
     } catch (err) {
       if (err.code === 'admin_state_changed') {
         return res.status(409).json({ error: 'Admin status changed during update - concurrent modification detected.' });
@@ -5097,6 +5099,13 @@ exports.reactivateUser = async (req, res) => {
  * PUT /admin/users/:userId/profile
  * Body: { email, phone, bio, city, state, country }
  * Logs each changed field individually to admin_user_action_log.
+ *
+ * Dec 1 audit batch (A9, D-1124): admin/super-admin targets are refused
+ * outright (no profile-edit request type exists, so staff edits do not
+ * go through the two-person flow; this endpoint is for non-staff users
+ * only). An email change validates format, resets email_verified, revokes
+ * tokens before the write, invalidates sessions in the transaction, and
+ * notifies the old address by email after commit.
  */
 exports.updateUserProfile = async (req, res) => {
   try {
@@ -5113,10 +5122,33 @@ exports.updateUserProfile = async (req, res) => {
       return res.status(400).json({ error: 'No updatable fields provided.' });
     }
 
+    // Validate email format before normalizing (same shape as
+    // createUserFull/editUserFull).
+    if (updates.email !== undefined && updates.email !== null && String(updates.email).trim() !== '') {
+      if (typeof updates.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.email.trim())) {
+        return res.status(400).json({ error: 'Valid email is required.' });
+      }
+    }
+
+    const { rows: before } = await db.query(
+      `SELECT ${allowed.join(',')}, role, preferred_language FROM users WHERE id = $1`,
+      [userId]
+    );
+    if (!before.length) return res.status(404).json({ error: 'User not found.' });
+    if (['admin', 'super_admin'].includes(before[0].role)) {
+      return res.status(403).json({
+        error: 'Cannot edit the profile of an admin account from this endpoint.',
+        code: 'admin_profile_edit_forbidden',
+      });
+    }
+
     // Validate email uniqueness if changing.
     // ADM-140: normalize (trim + lowercase) and compare case-insensitively,
     // matching createUserFull/editUserFull, so case-variant duplicates
     // (Foo@x.com vs foo@x.com) cannot slip through.
+    const oldEmail = String(before[0].email || '').toLowerCase();
+    const emailChanged = Boolean(updates.email)
+      && String(updates.email).trim().toLowerCase() !== oldEmail;
     if (updates.email) {
       updates.email = String(updates.email).trim().toLowerCase();
       const { rows } = await db.query(
@@ -5126,10 +5158,27 @@ exports.updateUserProfile = async (req, res) => {
       if (rows.length) return res.status(409).json({ error: 'Email already in use by another account.' });
     }
 
-    const { rows: before } = await db.query(`SELECT ${allowed.join(',')} FROM users WHERE id = $1`, [userId]);
-    if (!before.length) return res.status(404).json({ error: 'User not found.' });
+    // An email change is credential-adjacent: the old sessions and tokens
+    // must not survive it. Revoke before the write; a revocation-store
+    // outage blocks the change rather than leaving the old session usable
+    // after the admin believes the identity rotated.
+    if (emailChanged) {
+      try {
+        await tokenRevocationService.revokeAllUserTokens(String(userId));
+      } catch (err) {
+        if (err?.code === 'token_revocation_unavailable') {
+          return res.status(503).json({
+            error: 'Profile change is temporarily unavailable. Please retry.',
+            code: 'token_revocation_unavailable',
+            retryable: true,
+          });
+        }
+        throw err;
+      }
+    }
 
     const setClauses = Object.keys(updates).map((k, i) => `${k} = $${i + 1}`);
+    if (emailChanged) setClauses.push('email_verified = FALSE');
     setClauses.push(`updated_at = NOW()`);
     const vals = [...Object.values(updates), userId];
 
@@ -5142,6 +5191,13 @@ exports.updateUserProfile = async (req, res) => {
         const err = new Error('User disappeared during profile update.');
         err.code = 'user_state_changed';
         throw err;
+      }
+
+      if (emailChanged) {
+        await client.query(
+          `UPDATE sessions SET is_valid = false, is_revoked = true WHERE ${userIdEq('user_id')}`,
+          [String(userId)],
+        );
       }
 
       // Log every changed field in the same transaction as the profile write.
@@ -5164,6 +5220,21 @@ exports.updateUserProfile = async (req, res) => {
       }
       await logAdminAction({ client, adminId, action: 'user_profile_updated', targetType: 'user', targetId: userId, req });
     }, 'admin_update_user_profile');
+
+    // Notify the old address after commit. Best-effort: a mail outage
+    // must not fail the profile update; the audit rows above are the
+    // record.
+    if (emailChanged && oldEmail) {
+      try {
+        const { sendAdminEmailChangedEmail } = require('../utils/email');
+        await sendAdminEmailChangedEmail(oldEmail, {
+          newEmail: updates.email,
+          language: before[0].preferred_language || 'en',
+        });
+      } catch (err) {
+        logger.warn('admin email-changed notice failed', { userId, error: err.message });
+      }
+    }
 
     res.json({ message: 'Profile updated successfully.', updated: Object.keys(updates) });
   } catch (err) {

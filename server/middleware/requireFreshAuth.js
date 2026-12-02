@@ -91,18 +91,24 @@ function requireFreshAuth(purpose = 'logistics_refund_approve') {
  * B6 (D-1013): step-up for staff role changes (PUT /users/:userId/role).
  * A promotion TO admin is governed by the handler's inline
  * 'admin_account_request' check (A2 two-person flow), so this middleware
- * passes it through untouched. Every other role change — demotions,
- * super-admin changes, non-admin role changes — needs a fresh
- * 'admin_account_change' proof, consumed single-use like all step-ups.
+ * passes it through untouched. Dec 1 audit batch (D-1113): a demotion OF
+ * a super-admin is governed the same way (the handler files a
+ * demote_super_admin request under the inline 'admin_account_request'
+ * check), so it passes through untouched too. Every other role change —
+ * demotions of plain admins, super-admin changes, non-admin role changes
+ * — needs a fresh 'admin_account_change' proof, consumed single-use like
+ * all step-ups.
  */
 async function requireStaffChangeStepUp(req, res, next) {
   try {
     if (!req.user || !req.user.id) {
       return res.status(401).json({ error: 'Authentication required', code: 'auth_required' });
     }
-    if (req.body?.role === 'admin' && req.params?.userId) {
+    if (req.params?.userId && typeof req.body?.role === 'string') {
       const { rows } = await pool.query('SELECT role FROM users WHERE id = $1', [req.params.userId]);
-      if (rows[0] && !['admin', 'super_admin'].includes(rows[0].role)) return next();
+      const currentRole = rows[0]?.role;
+      if (req.body.role === 'admin' && currentRole && !['admin', 'super_admin'].includes(currentRole)) return next();
+      if (currentRole === 'super_admin' && req.body.role !== 'super_admin') return next();
     }
     const event = await latestFreshAuthEvent(req.user.id, 'admin_account_change');
     if (!event) {

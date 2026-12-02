@@ -123,6 +123,23 @@ dbDescribe('updateUserRole revokes grants and delegations on demotion', () => {
     return decided;
   }
 
+  // Dec 1 audit batch (A1, D-1113): demoting a super-admin is a two-person
+  // action too. File the demote_super_admin request as the maker, have a
+  // second super-admin approve it; the role changes in the executor.
+  async function demoteViaQueue(targetId) {
+    await freshAuthEvent(superAdminId, 'admin_account_request');
+    const res = await changeRole(targetId, 'admin');
+    expect(res.status).toHaveBeenCalledWith(202);
+    const request = res.json.mock.calls[0][0].request;
+    expect(request).toBeDefined();
+    expect(request.action_type).toBe('demote_super_admin');
+    const decided = await adminAccountRequestService.approveRequest({
+      requestId: request.id, approverId: grantorId, req: null,
+    });
+    expect(decided.status).toBe('approved');
+    return decided;
+  }
+
   beforeAll(async () => {
     superAdminId = await makeUser('super_admin');
     demotedId = await makeUser('admin');
@@ -212,8 +229,12 @@ dbDescribe('updateUserRole revokes grants and delegations on demotion', () => {
   test('admin-to-admin role change revokes nothing', async () => {
     const grantId = await grantDirect(superDemotedId);
     const delegationId = await delegate(grantorId, superDemotedId);
-    const res = await changeRole(superDemotedId, 'admin');
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/role updated/i) }));
+    // Dec 1 audit batch (A1, D-1113): super_admin to admin files a
+    // demote_super_admin request; the role changes only on approval, and
+    // admin standing (grants intact) is preserved by the executor.
+    await demoteViaQueue(superDemotedId);
+    const { rows: [user] } = await pool.query('SELECT role FROM users WHERE id = $1', [superDemotedId]);
+    expect(user.role).toBe('admin');
     const { rows: [grant] } = await pool.query(
       'SELECT revoked_at FROM admin_permission_grants WHERE id = $1', [grantId]);
     expect(grant.revoked_at).toBeNull();

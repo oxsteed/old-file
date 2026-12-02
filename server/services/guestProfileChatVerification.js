@@ -519,6 +519,8 @@ module.exports = {
   startGuestVerification,
   verifyGuestCode,
   resendGuestCode,
+  resolveHelperTargets,
+  assertGuestContactAllowed,
   invalidateGuestHistoryAccessCodesForEmail,
   loadVerifiedGuestSession,
   extractGuestAuth,

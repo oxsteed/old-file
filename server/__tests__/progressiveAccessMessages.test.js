@@ -23,6 +23,9 @@ describe('progressive access Messages boundary (WP-034)', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'helper-1' }] })
       .mockResolvedValueOnce({ rows: [{ member_id: 'helper-1' }] })
+      // Dec 1 audit batch (A10, D-1126): create now checks for a block
+      // before the conversation lookup; no block exists here.
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: 42 }] });
 
     const res = await request(buildApp())
@@ -33,5 +36,6 @@ describe('progressive access Messages boundary (WP-034)', () => {
     expect(res.body.id).toBe('conversation-1');
     expect(mockQuery.mock.calls[1][0]).toMatch(/business_members\s+WHERE business_id = \$1 AND member_id = \$2/);
     expect(mockQuery.mock.calls[1][0]).not.toMatch(/business_members\s+WHERE business_id = \$1 AND user_id = \$2/);
+    expect(mockQuery.mock.calls[2][0]).toMatch(/FROM user_blocks/);
   });
 });

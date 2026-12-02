@@ -7,9 +7,15 @@ const { mockQuery, resetMocks } = require('./setup');
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue({ success: true }),
 }));
+jest.mock('../services/guestProfileChatVerification', () => {
+  const actual = jest.requireActual('../services/guestProfileChatVerification');
+  return { ...actual, verifyGuestCode: jest.fn() };
+});
 
 const chatController = require('../controllers/chatController');
 const socketService = require('../services/socketService');
+const { sendNotification } = require('../services/notificationService');
+const guestProfileVerify = require('../services/guestProfileChatVerification');
 
 const clientMessageId = '11111111-1111-4111-8111-111111111111';
 const message = {
@@ -30,6 +36,7 @@ function buildApp() {
   app.post('/api/chat/profile-message', chatController.profileChatMessage);
   app.post('/api/chat/sessions/guest', chatController.guestProfileChatSession);
   app.post('/api/chat/sessions/guest/claim', chatController.claimGuestProfileChatSessions);
+  app.post('/api/chat/sessions/guest/verify', chatController.verifyGuestProfileChatCode);
   app.use((error, _req, res, _next) => {
     res.status(error.status || 500).json({ error: error.message, code: error.code });
   });
@@ -41,6 +48,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   socketService.isOnline = jest.fn().mockReturnValue(true);
   socketService.broadcastToUser = jest.fn();
+  socketService.broadcastNewGuestSession = jest.fn();
 });
 
 describe('profile chat delivery', () => {
@@ -236,5 +244,82 @@ describe('profile chat delivery', () => {
     expect(retry.status).toBe(200);
     expect(retry.body).toEqual(expect.objectContaining({ id: 'guest-inquiry-1', idempotent: true }));
     expect(socketService.broadcastToUser).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('A10 (Dec 1 batch): verify broadcasts stored legacy messages', () => {
+  const verifyBody = { sessionId: 'session-1', guestEmail: 'g@example.com', code: '123456' };
+
+  test('fresh verification of a queue session broadcasts it to the waiting room', async () => {
+    guestProfileVerify.verifyGuestCode.mockResolvedValue({
+      guestToken: 'tok', sessionId: 'session-1', helperId: null, businessId: null,
+      expiresInSeconds: 86400, historyAccessExpiresAt: null,
+    });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ guest_verified_at: null }] }) // was unverified
+      .mockResolvedValueOnce({ rows: [{ guest_name: 'Guest', guest_email: 'g@example.com', helper_id: null, business_id: null }] })
+      .mockResolvedValueOnce({ rows: [{ message: 'Hello?', created_at: '2026-12-02T12:00:00.000Z' }] });
+
+    const res = await request(buildApp()).post('/api/chat/sessions/guest/verify').send(verifyBody);
+
+    expect(res.status).toBe(200);
+    expect(socketService.broadcastNewGuestSession).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: 'session-1', initialMessage: 'Hello?' })
+    );
+    expect(sendNotification).not.toHaveBeenCalled();
+  });
+
+  test('fresh verification of a targeted session notifies its provider directly', async () => {
+    guestProfileVerify.verifyGuestCode.mockResolvedValue({
+      guestToken: 'tok', sessionId: 'session-1', helperId: 'helper-1', businessId: null,
+      expiresInSeconds: 86400, historyAccessExpiresAt: null,
+    });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ guest_verified_at: null }] }) // was unverified
+      .mockResolvedValueOnce({ rows: [{ guest_name: 'Guest', guest_email: 'g@example.com', helper_id: 'helper-1', business_id: null }] })
+      .mockResolvedValueOnce({ rows: [{ message: 'Hello?', created_at: '2026-12-02T12:00:00.000Z' }] });
+
+    const res = await request(buildApp()).post('/api/chat/sessions/guest/verify').send(verifyBody);
+
+    expect(res.status).toBe(200);
+    expect(socketService.broadcastNewGuestSession).not.toHaveBeenCalled();
+    expect(socketService.broadcastToUser).toHaveBeenCalledWith(
+      'helper-1', 'profile_chat:new_message', expect.objectContaining({ guestSessionId: 'session-1' })
+    );
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: 'helper-1', type: 'new_message' }));
+  });
+
+  test('fresh verification of a modern session (no stored messages) stays silent', async () => {
+    guestProfileVerify.verifyGuestCode.mockResolvedValue({
+      guestToken: 'tok', sessionId: 'session-1', helperId: 'helper-1', businessId: null,
+      expiresInSeconds: 86400, historyAccessExpiresAt: null,
+    });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ guest_verified_at: null }] }) // was unverified
+      .mockResolvedValueOnce({ rows: [{ guest_name: 'Guest', guest_email: 'g@example.com', helper_id: 'helper-1', business_id: null }] })
+      .mockResolvedValueOnce({ rows: [] }); // no stored guest messages
+
+    const res = await request(buildApp()).post('/api/chat/sessions/guest/verify').send(verifyBody);
+
+    expect(res.status).toBe(200);
+    expect(socketService.broadcastNewGuestSession).not.toHaveBeenCalled();
+    expect(socketService.broadcastToUser).not.toHaveBeenCalled();
+    expect(sendNotification).not.toHaveBeenCalled();
+  });
+
+  test('re-verify does not re-broadcast', async () => {
+    guestProfileVerify.verifyGuestCode.mockResolvedValue({
+      guestToken: 'tok', sessionId: 'session-1', helperId: null, businessId: null,
+      expiresInSeconds: 86400, historyAccessExpiresAt: null,
+    });
+    mockQuery.mockResolvedValueOnce({ rows: [{ guest_verified_at: '2026-12-02T11:00:00.000Z' }] });
+
+    const res = await request(buildApp()).post('/api/chat/sessions/guest/verify').send(verifyBody);
+
+    expect(res.status).toBe(200);
+    expect(socketService.broadcastNewGuestSession).not.toHaveBeenCalled();
+    expect(socketService.broadcastToUser).not.toHaveBeenCalled();
+    expect(sendNotification).not.toHaveBeenCalled();
+    expect(mockQuery).toHaveBeenCalledTimes(1); // only the before-read
   });
 });
