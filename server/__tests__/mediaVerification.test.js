@@ -38,11 +38,29 @@ describe('OxSteed Media verification paths', () => {
       businesses: expect.arrayContaining([expect.objectContaining({ id: '12' })]),
       restaurants: expect.arrayContaining([expect.objectContaining({ id: '7', is_verified: true })]),
       publishers: expect.arrayContaining([
-        expect.objectContaining({ actor_type: 'user', verified: false }),
+        // Dec 2 audit batch (B10): an unverified personal publisher is
+        // unavailable (Compose must not offer a Publish button that
+        // publishPost then refuses); verification_required flags it.
+        expect.objectContaining({ actor_type: 'user', verified: false, available: false, verification_required: true, eligibility: { text: false, photo: false, video: false } }),
         expect.objectContaining({ actor_type: 'restaurant', entity_id: '7', verified: true }),
       ]),
     });
     expect(pool.query).toHaveBeenCalledTimes(3);
+  });
+
+  test('a fresh Didit record makes the personal publisher available (Dec 2 B10)', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 'user-1', is_verified: false, didit_status: 'verified', didit_verified_at: new Date().toISOString() }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    const res = resMock();
+
+    await verification.getCenter({ user: { id: 'user-1' } }, res);
+
+    const publishers = res.json.mock.calls[0][0].publishers;
+    expect(publishers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ actor_type: 'user', verified: true, available: true, verification_required: false, eligibility: { text: true, photo: true, video: true } }),
+    ]));
   });
 
   test('preserves an operational verification dependency error', async () => {

@@ -91,9 +91,18 @@ async function getCenter(req, res) {
       actor_type: 'user',
       display_name: memberName,
       avatar_url: normalizeStoredPublicUrl(member.profile_photo_url || null),
-      available: true,
+      // Dec 2 audit batch (B10): the personal publisher used to report
+      // available: true with text/photo eligibility for everyone, so
+      // Compose offered a Publish button that publishPost then refused
+      // with media_not_verified_poster (publishPost requires a current
+      // verified actor). It now mirrors the business/restaurant branches:
+      // available only while the owner holds a fresh Didit record.
+      // Replies are unaffected: they carry no publisher selection and
+      // getOrCreateReplyActor runs server-side in createPost.
+      available: memberDiditVerified,
       verified: memberDiditVerified,
-      eligibility: { text: true, photo: true, video: memberDiditVerified },
+      verification_required: memberDiditVerified !== true,
+      eligibility: { text: memberDiditVerified, photo: memberDiditVerified, video: memberDiditVerified },
       location: { city: member.city || null, region: member.state || null },
     }];
     if (memberDiditVerified) publishers.push({
