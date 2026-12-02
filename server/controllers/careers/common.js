@@ -41,19 +41,19 @@ function businessIdFrom(req) {
 }
 
 /** Hiring access for a business-level employer route (no record yet). */
-async function businessAccess(req, { requireHire = true, agencyPermission = null } = {}) {
+async function businessAccess(req, { agencyPermission = null } = {}) {
   const user = requireUser(req);
   const businessId = businessIdFrom(req);
   try {
     const access = await requireHiringAccess(user, businessId);
-    return { kind: 'business', ...access, requireHire };
+    return { kind: 'business', ...access };
   } catch (err) {
     // A linked staffing agency acting for this client (marketplace §12).
     if (!agencyPermission) throw err;
     const agencyId = Number(req.query.agency_business_id ?? req.body?.agency_business_id);
     const agency = await resolveAgencyAccess(user, businessId, agencyPermission, { agencyBusinessId: Number.isInteger(agencyId) && agencyId > 0 ? agencyId : null });
     if (!agency) throw err;
-    return { kind: 'business', ...agency, requireHire };
+    return { kind: 'business', ...agency };
   }
 }
 
