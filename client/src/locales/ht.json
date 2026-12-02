@@ -50397,6 +50397,9 @@
       "withdrawalsTitle": "Demann retrè",
       "earliestRelease": "Pi bonè lage {{date}}",
       "taxTitle": "Deklarasyon taks fen ane",
+      "loadTax": "Preview pou ane {{year}}",
+      "loadingTax": "Ap chaje…",
+      "principalLabel": "prentipal ranmase",
       "interestLabel": "enterè",
       "status": {
         "pending_payment": "Peman annatant",

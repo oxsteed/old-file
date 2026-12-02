@@ -44,6 +44,10 @@ export function completeLenderBankSession(sessionId) {
   return api.post('/lender/bank/complete', { sessionId }).then((r) => r.data);
 }
 
+export function getLenderTaxStatement(year) {
+  return api.get(`/lender/tax-statements/${year}`).then((r) => r.data);
+}
+
 export function submitLenderProof(commitmentId, formData) {
   return api.post(`/lender/commitments/${commitmentId}/proof`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

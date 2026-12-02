@@ -50397,6 +50397,9 @@
       "withdrawalsTitle": "Demandes de retrait",
       "earliestRelease": "Libération au plus tôt {{date}}",
       "taxTitle": "Relevés fiscaux de fin d’année",
+      "loadTax": "Aperçu de l’année {{year}}",
+      "loadingTax": "Chargement…",
+      "principalLabel": "capital remboursé",
       "interestLabel": "intérêts",
       "status": {
         "pending_payment": "Paiement en attente",

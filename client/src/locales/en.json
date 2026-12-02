@@ -50397,6 +50397,9 @@
       "withdrawalsTitle": "Withdrawal requests",
       "earliestRelease": "Earliest release {{date}}",
       "taxTitle": "Year-end tax statements",
+      "loadTax": "Preview {{year}} statement",
+      "loadingTax": "Loading…",
+      "principalLabel": "principal returned",
       "interestLabel": "interest",
       "status": {
         "pending_payment": "Pending payment",

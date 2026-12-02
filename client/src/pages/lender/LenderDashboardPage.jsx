@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import useAccessProjection from '../../hooks/useAccessProjection';
 import PageShell from '../../components/PageShell';
 import { lenderAccessFromProjection } from '../../utils/lender';
-import { getLenderDashboard } from '../../api/lender';
+import { getLenderDashboard, getLenderTaxStatement } from '../../api/lender';
 import { formatUsdCents, LenderNotice, lenderButtonClassName } from './LenderShared';
 import LenderSetupPanel from '../../components/lender/LenderSetupPanel';
 
@@ -17,6 +17,8 @@ export default function LenderDashboardPage() {
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [taxPreview, setTaxPreview] = useState(null);
+  const [taxBusy, setTaxBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,6 +97,31 @@ export default function LenderDashboardPage() {
 
             <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
               <h2 className="text-base font-semibold text-white">{t('lender.dashboard.taxTitle')}</h2>
+              <button
+                type="button"
+                className={`${lenderButtonClassName} mt-3`}
+                disabled={taxBusy}
+                onClick={async () => {
+                  setTaxBusy(true);
+                  try {
+                    const year = new Date().getFullYear() - 1;
+                    const { statement } = await getLenderTaxStatement(year);
+                    setTaxPreview(statement);
+                  } catch (e) {
+                    setError(e?.response?.data?.error || e.message);
+                  } finally {
+                    setTaxBusy(false);
+                  }
+                }}
+              >
+                {taxBusy ? t('lender.dashboard.loadingTax') : t('lender.dashboard.loadTax', { year: new Date().getFullYear() - 1 })}
+              </button>
+              {taxPreview ? (
+                <p className="mt-3 text-sm text-gray-300">
+                  {taxPreview.tax_year}: {formatUsdCents(taxPreview.total_interest_cents)} {t('lender.dashboard.interestLabel')},{' '}
+                  {formatUsdCents(taxPreview.total_principal_returned_cents)} {t('lender.dashboard.principalLabel')}
+                </p>
+              ) : null}
               <ul className="mt-3 space-y-2 text-sm text-gray-300">
                 {(dashboard.taxStatements || []).map((s) => (
                   <li key={s.id}>{s.tax_year}: {formatUsdCents(s.total_interest_cents)} {t('lender.dashboard.interestLabel')}</li>

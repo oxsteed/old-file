@@ -50397,6 +50397,9 @@
       "withdrawalsTitle": "Solicitudes de retiro",
       "earliestRelease": "Liberación más temprana {{date}}",
       "taxTitle": "Declaraciones fiscales de fin de año",
+      "loadTax": "Vista previa del año {{year}}",
+      "loadingTax": "Cargando…",
+      "principalLabel": "capital devuelto",
       "interestLabel": "interés",
       "status": {
         "pending_payment": "Pago pendiente",

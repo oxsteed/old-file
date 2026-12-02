@@ -50511,6 +50511,9 @@
       "withdrawalsTitle": "طلبات السحب",
       "earliestRelease": "أقرب موعد إفراج {{date}}",
       "taxTitle": "بيانات ضريبية نهاية العام",
+      "loadTax": "معاينة سنة {{year}}",
+      "loadingTax": "جارٍ التحميل…",
+      "principalLabel": "أصل مُسترد",
       "interestLabel": "فائدة",
       "status": {
         "pending_payment": "في انتظار الدفع",
