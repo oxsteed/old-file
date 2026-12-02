@@ -279,6 +279,11 @@ const ENTRIES = [
     classification: 'ephemeral', shared: 'none',
     rationale: 'Cost audit 2026-11-04 item 7: per-process Postgres NOTIFY subscriber registry (channel to callbacks) for outbox wakeups. Subscriptions die with the process; correctness never depends on them because the interval safety sweeps keep running.',
   },
+  {
+    file: 'utils/lenderEmailI18n.js', name: 'catalogCache',
+    classification: 'cache', shared: 'none',
+    rationale: 'Lender lifecycle email copy: parses client locale JSON lender.email once per language per process. Immutable on disk except deploys; clearLenderEmailCatalogCache exists for tests.',
+  },
 ];
 
 for (const entry of ENTRIES) registerProcessState(entry);
