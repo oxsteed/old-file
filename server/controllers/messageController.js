@@ -12,6 +12,8 @@ const { AppError } = require('../middleware/errorHandler');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
 const { canCrewMessageJob, isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
+// Dec 1 audit batch (B2, D-1133): message search uses the shared LIKE escaper.
+const { likeContains } = require('../utils/likeEscape');
 
 function normalizeMessageAttachments(value, { conversationId } = {}) {
   if (!Array.isArray(value)) return [];
@@ -751,8 +753,8 @@ const searchMessages = async (req, res) => {
 
     // Filter by keyword if provided
     if (q) {
-      params.push(`%${q}%`);
-      whereClause += ` AND m.content ILIKE $${params.length}`;
+      params.push(likeContains(q));
+      whereClause += ` AND m.content ILIKE $${params.length} ESCAPE '\\'`;
     }
 
     // Filter by sender if specified (me = current user, helper = the other helper/customer)

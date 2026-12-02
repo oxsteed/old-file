@@ -11,6 +11,8 @@ const { invalidateAllTokens: invalidateAllCsrfTokens } = require('../middleware/
 const { withTransaction } = require('../utils/transaction');
 const { enqueueMessageNotification } = require('../services/messageNotificationService');
 const { parseBoundedPagination } = require('../utils/pagination');
+// Dec 1 audit batch (B2, D-1133): user search/location use the shared LIKE escaper.
+const { likeContains } = require('../utils/likeEscape');
 const { cancelJobTransaction, finalizeJobCancellation } = require('../services/jobCancellationService');
 const AppError = require('../utils/appError');
 const { issueStepupChallenge, verifyStepupChallenge } = require('../services/stepupChallengeService');
@@ -630,13 +632,13 @@ exports.getUsers = async (req, res) => {
     ];
 
     if (search) {
-      baseConditions.push(`(u.first_name ILIKE $${paramIdx} OR u.last_name ILIKE $${paramIdx} OR u.email ILIKE $${paramIdx} OR u.phone ILIKE $${paramIdx})`);
-      params.push(`%${search}%`); paramIdx++;
+      baseConditions.push(`(u.first_name ILIKE $${paramIdx} ESCAPE '\\' OR u.last_name ILIKE $${paramIdx} ESCAPE '\\' OR u.email ILIKE $${paramIdx} ESCAPE '\\' OR u.phone ILIKE $${paramIdx} ESCAPE '\\')`);
+      params.push(likeContains(search)); paramIdx++;
     }
     if (role) { baseConditions.push(`u.role = $${paramIdx++}`); params.push(role); }
     if (location) {
-      baseConditions.push(`(u.city ILIKE $${paramIdx} OR u.state ILIKE $${paramIdx} OR u.zip_code ILIKE $${paramIdx})`);
-      params.push(`%${location}%`); paramIdx++;
+      baseConditions.push(`(u.city ILIKE $${paramIdx} ESCAPE '\\' OR u.state ILIKE $${paramIdx} ESCAPE '\\' OR u.zip_code ILIKE $${paramIdx} ESCAPE '\\')`);
+      params.push(likeContains(location)); paramIdx++;
     }
 
     // Check which optional tables/columns exist

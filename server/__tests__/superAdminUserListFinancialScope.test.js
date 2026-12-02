@@ -117,3 +117,18 @@ describe('Dec 1 audit batch B1: suspended-bucket split', () => {
     }
   });
 });
+
+describe('Dec 1 audit batch B2: user search/location LIKE escaping', () => {
+  test('search and location params are escaped and every ILIKE carries ESCAPE', async () => {
+    const res = makeRes();
+    await superCtrl.getUsers(
+      { user: { id: 'admin-1', role: 'admin' }, query: { search: '100%_x', location: 'A\\B' } },
+      res,
+    );
+    const listCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('SELECT u.id'));
+    expect(listCall).toBeDefined();
+    expect(listCall[0]).toContain("ESCAPE '\\'");
+    expect(listCall[1]).toContain('%100\\%\\_x%');
+    expect(listCall[1]).toContain('%A\\\\B%');
+  });
+});

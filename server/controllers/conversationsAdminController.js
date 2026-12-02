@@ -11,12 +11,9 @@ const { toPublicPopCard } = require('../services/chatProofOfPayment');
 const { toPublicAgreementCard } = require('../services/chatAgreements');
 const { toPublicPaymentRequestCard } = require('../services/chatOxsteedCreditPayment');
 const { maskEmail } = require('../utils/directQuote');
-
-// Dec 1 audit batch (A15, D-1131): escape LIKE wildcards in the admin
-// conversation search (same shape as statementSearchService.escapeLike).
-function escapeLike(value) {
-  return String(value).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
-}
+// Dec 1 audit batch (B2, D-1133): the list search uses the shared LIKE
+// escaper (was a local copy in A15).
+const { escapeLikePattern } = require('../utils/likeEscape');
 
 // Dec 1 audit batch (A15, D-1131): explicit guest-inquiry column list.
 // The two token hashes are deliberately excluded — a break-glass read
@@ -138,7 +135,7 @@ exports.listConversations = async (req, res) => {
       conds.push(
         `(cu.email ILIKE $${p} ESCAPE '\\' OR hu.email ILIKE $${p} ESCAPE '\\' OR cu.first_name || ' ' || cu.last_name ILIKE $${p} ESCAPE '\\' OR hu.first_name || ' ' || hu.last_name ILIKE $${p} ESCAPE '\\')`,
       );
-      params.push(`%${escapeLike(search)}%`);
+      params.push(`%${escapeLikePattern(search)}%`);
       p++;
     }
     if (status) {
