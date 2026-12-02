@@ -322,6 +322,20 @@ describe('ADM-142: setUserPasswordBySuperAdmin target-role guard', () => {
     }));
   });
 
+  test('Dec 1 audit batch (A7): the old list-page body { newPassword } is rejected; the server reads `password`', async () => {
+    const revokeCallsBefore = revokeAllUserTokens.mock.calls.length;
+    const res = mockRes();
+    await superCtrl.setUserPasswordBySuperAdmin(
+      pwReq('customer', { newPassword: 'NewSecurePass123!' }),
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: expect.stringContaining('password is required'),
+    }));
+    expect(revokeAllUserTokens.mock.calls.length).toBe(revokeCallsBefore);
+  });
+
   // Dec 1 audit batch (A2, decision 2): the manual verifyUser action is
   // removed; the Didit webhook is the only writer of
   // didit_status='verified'. No test pins the removed endpoint.

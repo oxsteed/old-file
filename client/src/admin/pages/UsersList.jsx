@@ -314,6 +314,7 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel }) {
 function ResetPasswordModal({ user, onClose }) {
   const { t } = useTranslation();
   const [pw, setPw]     = useState('');
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr]   = useState('');
@@ -321,6 +322,11 @@ function ResetPasswordModal({ user, onClose }) {
   const [stepUpVerifying, setStepUpVerifying] = useState(false);
   const [stepUpError, setStepUpError] = useState('');
   const stepUpResolverRef = useRef(null);
+  // Dec 1 audit batch (A7): the list-page reset posted { newPassword }
+  // while the server reads { password, reason } and requires a reason for
+  // admin targets (ADM-142), so every list reset 400d. Mirror the detail
+  // page: post `password` plus `reason` for admin targets.
+  const targetIsAdmin = ['admin', 'super_admin'].includes(user?.role);
   const promptStepUpCode = () => new Promise((resolve) => {
     stepUpResolverRef.current = resolve;
     setStepUpError('');
@@ -344,6 +350,13 @@ function ResetPasswordModal({ user, onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
+    // ADM-142: resetting a fellow admin's password requires a mandatory
+    // reason, recorded in the audit trail.
+    if (targetIsAdmin && !reason.trim()) {
+      setErr(t('admin.setPasswordReasonRequired'));
+      setBusy(false);
+      return;
+    }
     try {
       // Audit item 1: the password route requires a fresh
       // 'super_admin_password_set' step-up; without it the call 401s.
@@ -354,7 +367,10 @@ function ResetPasswordModal({ user, onClose }) {
       if (!firstCode) return;
       for (;;) {
         try {
-          await adminApi.post(`/admin/users/${user.id}/password`, { newPassword: pw });
+          await adminApi.post(`/admin/users/${user.id}/password`, {
+            password: pw,
+            ...(targetIsAdmin ? { reason: reason.trim() } : {}),
+          });
           setDone(true);
           break;
         } catch (error) {
@@ -404,6 +420,13 @@ function ResetPasswordModal({ user, onClose }) {
               <input type="password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)}
                 className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
             </div>
+            {targetIsAdmin ? (
+              <div>
+                <input type="text" required maxLength={500} value={reason} onChange={e => setReason(e.target.value)}
+                  placeholder={t('admin.setPasswordReasonPlaceholder')}
+                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
+              </div>
+            ) : null}
             {err && <p className="text-red-400 text-xs">{err}</p>}
             <div className="flex gap-3">
               <button type="button" onClick={onClose} disabled={busy}
