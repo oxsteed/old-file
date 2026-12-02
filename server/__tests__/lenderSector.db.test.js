@@ -1,5 +1,14 @@
 'use strict';
 
+jest.unmock('pg');
+jest.unmock('../utils/transaction');
+
+const { disposableDatabaseOptIn } = require('./helpers/statementTestDatabase');
+
+const sectorOptIn = process.env.LENDER_SECTOR_DB_TEST === '1';
+const database = sectorOptIn ? disposableDatabaseOptIn('LENDER_SECTOR_TEST_DATABASE_URL') : '';
+if (database) process.env.DATABASE_URL = database;
+
 const request = require('supertest');
 const express = require('express');
 const db = require('../db');
@@ -18,8 +27,7 @@ function auth(app, user) {
   };
 }
 
-// Opt-in: jest setup always sets DATABASE_URL; this suite needs a live migrated DB.
-const dbReady = process.env.LENDER_SECTOR_DB_TEST === '1';
+const dbReady = sectorOptIn && Boolean(database);
 
 (dbReady ? describe : describe.skip)('lender sector', () => {
   let adminA;
