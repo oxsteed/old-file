@@ -57,7 +57,8 @@ async function expireInvitations({ limit = 500 } = {}) {
   return { expired: rowCount || 0 };
 }
 
-async function sweepDueInterestPayouts({ limit = 100, requesterId = null } = {}) {
+async function sweepDueInterestPayouts({ limit = 100, requesterId = process.env.LENDER_PAYOUT_WORKER_REQUESTER_ID || null } = {}) {
+  if (!requesterId) return { queued: 0, skipped: true };
   const { rows } = await pool.query(
     `SELECT sp.id
        FROM lender_scheduled_payouts sp

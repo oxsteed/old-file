@@ -59,6 +59,29 @@ async function createFinancialConnectionsSession({ userId }) {
   }
 }
 
+async function ensureConnectExpressAccount(userId) {
+  const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
+  const email = rows[0]?.email;
+  if (!email) throw new AppError('User not found.', 404, 'not_found');
+  const existing = await pool.query('SELECT stripe_account_id, payouts_enabled FROM connect_accounts WHERE user_id = $1', [userId]);
+  if (existing.rows[0]?.stripe_account_id) return existing.rows[0].stripe_account_id;
+  const stripe = await ensureStripe();
+  const account = await stripe.accounts.create({
+    type: 'express',
+    country: 'US',
+    email,
+    capabilities: { transfers: { requested: true } },
+    metadata: { oxsteed_user_id: String(userId), oxsteed_lender_payout: 'true' },
+  }, { idempotencyKey: `lender-connect:${userId}` });
+  await pool.query(
+    `INSERT INTO connect_accounts (user_id, stripe_account_id)
+     VALUES ($1, $2)
+     ON CONFLICT (user_id) DO UPDATE SET stripe_account_id = COALESCE(connect_accounts.stripe_account_id, EXCLUDED.stripe_account_id)`,
+    [userId, account.id],
+  );
+  return account.id;
+}
+
 async function completeFinancialConnectionsLink({ userId, sessionId }) {
   const stripe = await ensureStripe();
   const session = await stripe.financialConnections.sessions.retrieve(sessionId, { expand: ['accounts'] });
@@ -77,6 +100,7 @@ async function completeFinancialConnectionsLink({ userId, sessionId }) {
     throw new AppError('Verified bank payment method was not found.', 409, 'lender_bank_not_ready');
   }
   const lastFour = pm.us_bank_account?.last4 || '????';
+  await ensureConnectExpressAccount(userId);
   const { rows } = await pool.query(
     `UPDATE lender_profiles
         SET stripe_fc_account_id = $2,

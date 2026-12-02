@@ -8,6 +8,16 @@ const withdrawalService = require('../services/lender/withdrawalService');
 const adminOverviewService = require('../services/lender/adminOverviewService');
 const AppError = require('../utils/appError');
 
+async function revokeInvite(req, res, next) {
+  try {
+    const invitation = await inviteService.revokeInvitation({
+      invitationId: req.params.id,
+      actorId: req.user.id,
+    });
+    res.json({ invitation });
+  } catch (err) { next(err); }
+}
+
 async function proposeInvite(req, res, next) {
   try {
     const { invitation } = await inviteService.proposeInvitation({
@@ -138,6 +148,7 @@ async function listAudit(req, res, next) {
 
 module.exports = {
   proposeInvite,
+  revokeInvite,
   approveInviteSend,
   createRaise,
   submitRaiseOpen,

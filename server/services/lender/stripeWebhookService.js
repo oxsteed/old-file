@@ -8,13 +8,24 @@ const logger = require('../../utils/logger');
 async function findCommitmentByIntent(paymentIntentId) {
   if (!paymentIntentId) return null;
   const { rows } = await pool.query(
-    `SELECT id, lender_user_id, status, payment_method, stripe_payment_intent_id
+    `SELECT id, lender_user_id, status, payment_method, stripe_payment_intent_id, amount_cents
        FROM lender_commitments
       WHERE stripe_payment_intent_id = $1
       LIMIT 1`,
     [paymentIntentId],
   );
   return rows[0] || null;
+}
+
+async function findCommitmentForPaymentIntent({ commitmentId, paymentIntentId }) {
+  if (commitmentId) {
+    const { rows } = await pool.query('SELECT * FROM lender_commitments WHERE id = $1', [commitmentId]);
+    const c = rows[0];
+    if (!c) return null;
+    if (c.stripe_payment_intent_id && paymentIntentId && c.stripe_payment_intent_id !== paymentIntentId) return null;
+    return c;
+  }
+  return findCommitmentByIntent(paymentIntentId);
 }
 
 async function recordWebhookEvent(eventType, commitmentId, stripeEventId) {
@@ -34,16 +45,15 @@ async function recordWebhookEvent(eventType, commitmentId, stripeEventId) {
  */
 async function applyLenderStripeWebhookEvent({ type, object: pi, livemode, account }) {
   // Only lender funding intents carry lender_commitment_id (see stripeFunding.js).
-  // Do not probe lender_commitments by PI id for unrelated Stripe events — that
-  // steals pg mocks in webhook unit tests and can mis-route marketplace/job flows.
   if (account) return false;
   const commitmentId = pi?.metadata?.lender_commitment_id;
   if (!commitmentId) return false;
 
-  const { rows } = await pool.query('SELECT * FROM lender_commitments WHERE id = $1', [commitmentId]);
-  const commitment = rows[0];
+  const commitment = await findCommitmentForPaymentIntent({
+    commitmentId,
+    paymentIntentId: pi?.id,
+  });
   if (!commitment) return false;
-  if (pi?.id && commitment.stripe_payment_intent_id && commitment.stripe_payment_intent_id !== pi.id) return false;
   const receivedCents = Number(pi.amount_received ?? pi.amount ?? 0);
   const currency = String(pi.currency || '').toLowerCase();
   if (receivedCents > 0 && receivedCents !== Number(commitment.amount_cents)) return false;
@@ -106,16 +116,22 @@ async function applyLenderChargeDisputeWebhook({ type, dispute, charge }) {
     return true;
   }
 
-  if (type === 'charge.dispute.closed' && dispute?.status === 'lost') {
-    await fundingService.markDisputedOrRefunded({
-      commitmentId: commitment.id,
-      status: 'refunded',
-      code: 'dispute_lost',
-    });
-    await notifyLender(commitment.lender_user_id, 'lender_funding_refunded', {
-      context: { commitmentId: commitment.id, linkUrl: '/lender/dashboard' },
-    });
-    return true;
+  if (type === 'charge.dispute.closed') {
+    if (dispute?.status === 'lost') {
+      await fundingService.markDisputedOrRefunded({
+        commitmentId: commitment.id,
+        status: 'refunded',
+        code: 'dispute_lost',
+      });
+      await notifyLender(commitment.lender_user_id, 'lender_funding_refunded', {
+        context: { commitmentId: commitment.id, linkUrl: '/lender/dashboard' },
+      });
+      return true;
+    }
+    if (dispute?.status === 'won') {
+      await fundingService.recoverDisputeWon({ commitmentId: commitment.id });
+      return true;
+    }
   }
 
   return false;
@@ -125,6 +141,16 @@ async function applyLenderRefundWebhook(charge) {
   const commitment = await findCommitmentByIntent(charge?.payment_intent);
   if (!commitment) return false;
   if (charge.refunded !== true && !(charge.amount_refunded > 0)) return false;
+  const refunded = Number(charge.amount_refunded || 0);
+  const charged = Number(charge.amount || commitment.amount_cents);
+  if (refunded > 0 && refunded < charged) {
+    logger.warn('[lender] partial refund ignored for commitment ledger', {
+      commitmentId: commitment.id,
+      refunded,
+      charged,
+    });
+    return false;
+  }
   await fundingService.markDisputedOrRefunded({
     commitmentId: commitment.id,
     status: 'refunded',

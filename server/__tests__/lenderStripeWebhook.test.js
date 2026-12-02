@@ -8,6 +8,7 @@ jest.mock('../services/lender/fundingService', () => ({
   confirmFunds: jest.fn(async () => ({})),
   markFundingFailed: jest.fn(async () => ({})),
   markDisputedOrRefunded: jest.fn(async () => ({})),
+  recoverDisputeWon: jest.fn(async () => ({})),
 }));
 
 jest.mock('../services/lender/notifications', () => ({

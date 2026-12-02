@@ -34,7 +34,7 @@ async function reserveSlice({
     }
     const scopedKey = `${lenderUserId}:${idempotencyKey}`;
     const existing = await client.query(
-      'SELECT id, status FROM lender_commitments WHERE idempotency_key = $1',
+      'SELECT * FROM lender_commitments WHERE idempotency_key = $1',
       [scopedKey],
     );
     if (existing.rows[0]) return existing.rows[0];
@@ -123,6 +123,12 @@ async function confirmFunds({
 
     const { rows: raiseRows } = await client.query('SELECT * FROM lender_raises WHERE id = $1 FOR UPDATE', [commitment.raise_id]);
     const raise = raiseRows[0];
+    if (commitment.status === 'failed') {
+      const remaining = Number(raise.goal_cents) - Number(raise.funded_cents) - Number(raise.reserved_cents);
+      if (Number(commitment.amount_cents) > remaining) {
+        throw new AppError('Raise has no remaining capacity for this payment.', 409, 'lender_oversubscribe');
+      }
+    }
     await client.query(
       `UPDATE lender_raises
           SET reserved_cents = GREATEST(0, reserved_cents - $2),
@@ -166,11 +172,12 @@ async function markFundingFailed({ commitmentId, code, reason }) {
     if (['refunded', 'disputed', 'cancelled'].includes(c.status)) return c;
     const recoverable = c.status === 'reserved' || c.status === 'pending_payment';
     const nextStatus = recoverable ? 'pending_payment' : 'failed';
-    await client.query(
+    const { rowCount } = await client.query(
       `UPDATE lender_commitments SET status = $2, failure_code = $3, failure_reason = $4, updated_at = NOW()
-        WHERE id = $1 AND status <> 'active'`,
+        WHERE id = $1 AND status IN ('reserved', 'pending_payment', 'failed')`,
       [commitmentId, nextStatus, code || null, reason || null],
     );
+    if (rowCount === 0) return c;
     return { ...c, status: nextStatus };
   }, 'lender_funding_failed');
 }
@@ -182,13 +189,26 @@ async function markDisputedOrRefunded({ commitmentId, status, code }) {
     const { rows } = await client.query('SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE', [commitmentId]);
     const c = rows[0];
     if (!c) throw new AppError('Commitment not found.', 404, 'not_found');
+    if (['refunded', 'disputed'].includes(c.status) && status === 'refunded' && c.status === 'disputed') {
+      // allow dispute -> refunded
+    } else if (['refunded', 'disputed', 'cancelled'].includes(c.status)) {
+      return { ...c, status: c.status };
+    }
     await client.query(
-      `UPDATE lender_commitments SET status = $2, failure_code = $3, updated_at = NOW() WHERE id = $1`,
+      `UPDATE lender_commitments SET status = $2, failure_code = $3, updated_at = NOW()
+        WHERE id = $1 AND status NOT IN ('refunded', 'cancelled')`,
       [commitmentId, status, code || null],
     );
     if (c.status === 'active') {
       await client.query(
-        `UPDATE lender_raises SET funded_cents = GREATEST(0, funded_cents - $2), updated_at = NOW() WHERE id = $1`,
+        `UPDATE lender_raises
+            SET funded_cents = GREATEST(0, funded_cents - $2),
+                status = CASE
+                  WHEN status = 'fully_funded' AND funded_cents - $2 < goal_cents THEN 'open'
+                  ELSE status
+                END,
+                updated_at = NOW()
+          WHERE id = $1`,
         [c.raise_id, c.amount_cents],
       );
       await client.query(
@@ -202,8 +222,37 @@ async function markDisputedOrRefunded({ commitmentId, status, code }) {
         [c.raise_id, c.amount_cents],
       );
     }
+    await recordLenderAudit(client, {
+      eventType: `lender_funding_${status}`,
+      entityType: 'lender_commitment',
+      entityId: commitmentId,
+      actorUserId: c.lender_user_id,
+      payload: { code: code || null, priorStatus: c.status },
+    });
     return { ...c, status };
   }, 'lender_funding_dispute');
+}
+
+async function recoverDisputeWon({ commitmentId }) {
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query('SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE', [commitmentId]);
+    const c = rows[0];
+    if (!c || c.status !== 'disputed') return c;
+    const { rows: updated } = await client.query(
+      `UPDATE lender_commitments SET status = 'active', failure_code = NULL, updated_at = NOW()
+        WHERE id = $1 AND status = 'disputed'
+        RETURNING *`,
+      [commitmentId],
+    );
+    await recordLenderAudit(client, {
+      eventType: 'lender_funding_dispute_won',
+      entityType: 'lender_commitment',
+      entityId: commitmentId,
+      actorUserId: c.lender_user_id,
+      payload: {},
+    });
+    return updated[0] || c;
+  }, 'lender_funding_dispute_won');
 }
 
 module.exports = {
@@ -212,4 +261,5 @@ module.exports = {
   confirmFunds,
   markFundingFailed,
   markDisputedOrRefunded,
+  recoverDisputeWon,
 };

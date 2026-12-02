@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
+import PageShell from '../../components/PageShell';
 
 const inputClass = 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white';
 
@@ -69,15 +70,21 @@ export default function LenderInvitePage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-950 px-4 py-16 text-white">
-      <div className="mx-auto w-full max-w-lg rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-2xl">
+    <PageShell>
+      <div className="mx-auto w-full max-w-lg rounded-2xl border border-gray-800 bg-gray-900 p-6 text-white shadow-2xl">
         <p className="text-xs uppercase tracking-widest text-orange-400">{t('lender.invite.eyebrow')}</p>
         <h1 className="mt-2 text-2xl font-bold">{t('lender.invite.title')}</h1>
         {step === 'invite' && (
           <form onSubmit={verify} className="mt-6 space-y-4">
             <p className="text-sm text-gray-400">{t('lender.invite.inviteStepIntro')}</p>
-            <input className={inputClass} type="email" required placeholder={t('lender.invite.emailPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input className={inputClass} inputMode="numeric" required placeholder={t('lender.invite.codePlaceholder')} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
+            <label className="block text-sm text-gray-300" htmlFor="lender-invite-email">
+              {t('lender.invite.emailLabel')}
+              <input id="lender-invite-email" className={`${inputClass} mt-1`} type="email" required autoComplete="email" placeholder={t('lender.invite.emailPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <label className="block text-sm text-gray-300" htmlFor="lender-invite-code">
+              {t('lender.invite.codeLabel')}
+              <input id="lender-invite-code" className={`${inputClass} mt-1`} inputMode="numeric" required placeholder={t('lender.invite.codePlaceholder')} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
+            </label>
             <button className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950" disabled={busy}>
               {busy ? t('lender.invite.checking') : t('lender.invite.continue')}
             </button>
@@ -86,12 +93,24 @@ export default function LenderInvitePage() {
         {step === 'email' && (
           <form onSubmit={complete} className="mt-6 space-y-4">
             <p className="text-sm text-gray-400">{t('lender.invite.verifyStepIntro', { email })}</p>
-            <input className={inputClass} inputMode="numeric" required placeholder={t('lender.invite.verificationPlaceholder')} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value)} />
+            <label className="block text-sm text-gray-300" htmlFor="lender-invite-otp">
+              {t('lender.invite.verificationLabel')}
+              <input id="lender-invite-otp" className={`${inputClass} mt-1`} inputMode="numeric" required placeholder={t('lender.invite.verificationPlaceholder')} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value)} />
+            </label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <input className={inputClass} required placeholder={t('lender.invite.firstName')} value={account.firstName} onChange={(e) => setAccount({ ...account, firstName: e.target.value })} />
-              <input className={inputClass} required placeholder={t('lender.invite.lastName')} value={account.lastName} onChange={(e) => setAccount({ ...account, lastName: e.target.value })} />
+              <label className="block text-sm text-gray-300" htmlFor="lender-invite-first">
+                {t('lender.invite.firstName')}
+                <input id="lender-invite-first" className={`${inputClass} mt-1`} required autoComplete="given-name" value={account.firstName} onChange={(e) => setAccount({ ...account, firstName: e.target.value })} />
+              </label>
+              <label className="block text-sm text-gray-300" htmlFor="lender-invite-last">
+                {t('lender.invite.lastName')}
+                <input id="lender-invite-last" className={`${inputClass} mt-1`} required autoComplete="family-name" value={account.lastName} onChange={(e) => setAccount({ ...account, lastName: e.target.value })} />
+              </label>
             </div>
-            <input className={inputClass} type="password" minLength="8" required placeholder={t('lender.invite.passwordPlaceholder')} value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} />
+            <label className="block text-sm text-gray-300" htmlFor="lender-invite-password">
+              {t('lender.invite.passwordLabel')}
+              <input id="lender-invite-password" className={`${inputClass} mt-1`} type="password" minLength="8" required autoComplete="new-password" placeholder={t('lender.invite.passwordPlaceholder')} value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} />
+            </label>
             <label className="flex items-start gap-2 text-sm text-gray-300">
               <input type="checkbox" required checked={account.ageConfirmed} onChange={(e) => setAccount({ ...account, ageConfirmed: e.target.checked })} />
               {t('lender.invite.ageConfirm')}
@@ -131,6 +150,6 @@ export default function LenderInvitePage() {
           .
         </p>
       </div>
-    </main>
+    </PageShell>
   );
 }

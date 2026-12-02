@@ -96,17 +96,30 @@ async function fundRaise(req, res, next) {
     });
     let payment = null;
     if (paymentMethod === 'card' || paymentMethod === 'ach') {
-      payment = await createCardOrAchPaymentIntent({
-        amountCents,
-        lenderUserId: req.user.id,
-        commitmentId: commitment.id,
-        method: paymentMethod,
-      });
-      await fundingService.attachStripePayment({
-        commitmentId: commitment.id,
-        lenderUserId: req.user.id,
-        stripePaymentIntentId: payment.paymentIntentId,
-      });
+      if (
+        commitment.stripe_payment_intent_id
+        && ['reserved', 'pending_payment', 'failed'].includes(commitment.status)
+        && process.env.STRIPE_SECRET_KEY
+      ) {
+        const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+        const existingPi = await stripe.paymentIntents.retrieve(commitment.stripe_payment_intent_id);
+        payment = {
+          clientSecret: existingPi.client_secret,
+          paymentIntentId: existingPi.id,
+        };
+      } else {
+        payment = await createCardOrAchPaymentIntent({
+          amountCents,
+          lenderUserId: req.user.id,
+          commitmentId: commitment.id,
+          method: paymentMethod,
+        });
+        await fundingService.attachStripePayment({
+          commitmentId: commitment.id,
+          lenderUserId: req.user.id,
+          stripePaymentIntentId: payment.paymentIntentId,
+        });
+      }
     }
     res.status(201).json({ commitment, payment });
   } catch (err) { next(err); }
@@ -184,7 +197,10 @@ async function linkBank(req, res, next) {
 async function getTaxStatement(req, res, next) {
   try {
     const taxYear = Number(req.params.year);
-    const statement = await dashboardService.generateTaxStatement({
+    if (!Number.isInteger(taxYear) || taxYear < 2000 || taxYear > 2100) {
+      throw new AppError('tax year must be a valid calendar year.', 400, 'validation_failed');
+    }
+    const statement = await dashboardService.getTaxStatementForYear({
       userId: req.user.id,
       taxYear,
     });
@@ -206,6 +222,14 @@ async function signAgreement(req, res, next) {
         RETURNING *`,
       [req.user.id, version],
     );
+    const { recordLenderAudit } = require('../services/lender/audit');
+    await recordLenderAudit(null, {
+      eventType: 'lender_agreement_signed',
+      entityType: 'lender_profile',
+      entityId: req.user.id,
+      actorUserId: req.user.id,
+      payload: { agreementVersion: version },
+    });
     res.json({ profile: rows[0] });
   } catch (err) { next(err); }
 }

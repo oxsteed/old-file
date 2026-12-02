@@ -10,6 +10,23 @@ async function createRaise({ title, goalCents, annualRateBps, termMonths, deadli
   if (!title || !Number.isSafeInteger(goalCents) || goalCents <= 0) {
     throw new AppError('Raise title and goal amount are required.', 400, 'validation_failed');
   }
+  if (!Number.isSafeInteger(annualRateBps) || annualRateBps < 0 || annualRateBps > 100_000) {
+    throw new AppError('annualRateBps is invalid.', 400, 'validation_failed');
+  }
+  if (!Number.isSafeInteger(termMonths) || termMonths <= 0 || termMonths > 600) {
+    throw new AppError('termMonths is invalid.', 400, 'validation_failed');
+  }
+  if (minimumSliceCents != null) {
+    if (!Number.isSafeInteger(minimumSliceCents) || minimumSliceCents <= 0 || minimumSliceCents > goalCents) {
+      throw new AppError('minimumSliceCents is invalid.', 400, 'validation_failed');
+    }
+  }
+  if (deadlineAt) {
+    const deadline = new Date(deadlineAt);
+    if (Number.isNaN(deadline.getTime()) || deadline <= new Date()) {
+      throw new AppError('deadlineAt must be a future date.', 400, 'validation_failed');
+    }
+  }
   const { rows } = await pool.query(
     `INSERT INTO lender_raises (
        title, goal_cents, annual_rate_bps, term_months, deadline_at, minimum_slice_cents,
@@ -47,6 +64,13 @@ async function submitRaiseForOpen({ raiseId, requesterId }) {
     [raiseId, requesterId],
   );
   if (!rows[0]) throw new AppError('Raise cannot be submitted for opening.', 409, 'lender_raise_not_submittable');
+  await recordLenderAudit(null, {
+    eventType: 'lender_raise_submitted_for_open',
+    entityType: 'lender_raise',
+    entityId: raiseId,
+    actorUserId: requesterId,
+    payload: {},
+  });
   return rows[0];
 }
 

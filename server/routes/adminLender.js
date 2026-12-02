@@ -13,6 +13,7 @@ router.get('/audit', authenticate, requireAdmin, requirePermission('review_lende
 
 router.post('/invites', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.proposeInvite);
 router.post('/invites/:id/approve-send', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.approveInviteSend);
+router.post('/invites/:id/revoke', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.revokeInvite);
 
 router.post('/raises', authenticate, requireAdmin, requirePermission('review_lender_raises'), rejectImpersonated, ctrl.createRaise);
 router.post('/raises/:id/submit-open', authenticate, requireAdmin, requirePermission('review_lender_raises'), rejectImpersonated, ctrl.submitRaiseOpen);

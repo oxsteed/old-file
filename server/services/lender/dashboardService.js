@@ -41,7 +41,8 @@ async function getDashboard(userId) {
   );
 
   const { rows: withdrawals } = await pool.query(
-    `SELECT *
+    `SELECT id, commitment_id, kind, amount_cents, status, notice_started_at,
+            earliest_release_at, released_at, created_at
        FROM lender_withdrawal_requests
       WHERE lender_user_id = $1
       ORDER BY created_at DESC
@@ -78,42 +79,38 @@ async function getDashboard(userId) {
   };
 }
 
-async function generateTaxStatement({ userId, taxYear }) {
+async function getTaxStatementForYear({ userId, taxYear }) {
   const { rows: interestRows } = await pool.query(
     `SELECT COALESCE(SUM(sp.amount_cents), 0)::bigint AS total_interest_cents
        FROM lender_scheduled_payouts sp
        JOIN lender_commitments c ON c.id = sp.commitment_id
-      WHERE c.lender_user_id = $1 AND sp.kind = 'interest' AND sp.status = 'released'
-        AND EXTRACT(YEAR FROM sp.due_date) = $2`,
+       JOIN lender_payout_releases pr ON pr.scheduled_payout_id = sp.id AND pr.status = 'released'
+      WHERE c.lender_user_id = $1 AND sp.kind = 'interest'
+        AND EXTRACT(YEAR FROM COALESCE(pr.released_at, sp.due_date)) = $2`,
     [userId, taxYear],
   );
   const { rows: principalRows } = await pool.query(
-    `SELECT COALESCE(SUM(sp.amount_cents), 0)::bigint AS total_principal_returned_cents
-       FROM lender_scheduled_payouts sp
-       JOIN lender_commitments c ON c.id = sp.commitment_id
-      WHERE c.lender_user_id = $1 AND sp.kind = 'principal' AND sp.status = 'released'
-        AND EXTRACT(YEAR FROM sp.due_date) = $2`,
+    `SELECT COALESCE(SUM(w.amount_cents), 0)::bigint AS total_principal_returned_cents
+       FROM lender_withdrawal_requests w
+      WHERE w.lender_user_id = $1
+        AND w.status = 'released'
+        AND EXTRACT(YEAR FROM w.released_at) = $2`,
     [userId, taxYear],
   );
-  const payload = {
-    taxYear,
-    generatedAt: new Date().toISOString(),
-    interestCents: Number(interestRows[0].total_interest_cents || 0),
-    principalReturnedCents: Number(principalRows[0].total_principal_returned_cents || 0),
+  const interestCents = Number(interestRows[0].total_interest_cents || 0);
+  const principalReturnedCents = Number(principalRows[0].total_principal_returned_cents || 0);
+  return {
+    tax_year: taxYear,
+    total_interest_cents: interestCents,
+    total_principal_returned_cents: principalReturnedCents,
+    generated_at: new Date().toISOString(),
+    payload_json: {
+      taxYear,
+      interestCents,
+      principalReturnedCents,
+      basis: 'released_at',
+    },
   };
-  const { rows } = await pool.query(
-    `INSERT INTO lender_tax_statements (
-       lender_user_id, tax_year, total_interest_cents, total_principal_returned_cents, payload_json
-     ) VALUES ($1, $2, $3, $4, $5::jsonb)
-     ON CONFLICT (lender_user_id, tax_year) DO UPDATE
-       SET total_interest_cents = EXCLUDED.total_interest_cents,
-           total_principal_returned_cents = EXCLUDED.total_principal_returned_cents,
-           payload_json = EXCLUDED.payload_json,
-           generated_at = NOW()
-     RETURNING *`,
-    [userId, taxYear, payload.interestCents, payload.principalReturnedCents, JSON.stringify(payload)],
-  );
-  return rows[0];
 }
 
-module.exports = { getDashboard, generateTaxStatement };
+module.exports = { getDashboard, getTaxStatementForYear };

@@ -6,7 +6,7 @@ const AppError = require('../../utils/appError');
 const { assertDistinctAdmins, derivePayoutReleaseStage } = require('./dualApproval');
 const { recordLenderAudit } = require('./audit');
 const { notifyLender } = require('./notifications');
-const { executePayoutToBank } = require('./stripePayoutRelease');
+const { executePayoutReleaseTransfer } = require('./stripePayoutRelease');
 
 async function queuePayoutRelease({ scheduledPayoutId, requesterId }) {
   return withTransaction(pool, async (client) => {
@@ -27,22 +27,11 @@ async function queuePayoutRelease({ scheduledPayoutId, requesterId }) {
       throw new AppError('Commitment is not active.', 409, 'lender_commitment_not_active');
     }
     if (payout.kind === 'principal') {
-      const { rows: wd } = await client.query(
-        `SELECT id, status, earliest_release_at
-           FROM lender_withdrawal_requests
-          WHERE commitment_id = $1
-            AND (scheduled_payout_id = $2 OR scheduled_payout_id IS NULL)
-            AND status IN ('pending_second_approval', 'released')
-          ORDER BY created_at DESC
-          LIMIT 1`,
-        [payout.commitment_id, scheduledPayoutId],
+      throw new AppError(
+        'Principal is released only through the withdrawal approval flow.',
+        409,
+        'lender_principal_via_withdrawal',
       );
-      if (!wd[0]) {
-        throw new AppError('Principal release requires a withdrawal in approval or released.', 409, 'lender_withdrawal_required');
-      }
-      if (wd[0].status !== 'released' && new Date(wd[0].earliest_release_at) > new Date()) {
-        throw new AppError('The 30-day notice period has not ended.', 409, 'lender_withdrawal_notice_active');
-      }
     }
     const { rows } = await client.query(
       `INSERT INTO lender_payout_releases (scheduled_payout_id, status, requested_by)
@@ -75,7 +64,8 @@ async function queuePayoutRelease({ scheduledPayoutId, requesterId }) {
 }
 
 async function approvePayoutRelease({ releaseId, approverId }) {
-  return withTransaction(pool, async (client) => {
+  let notifyAfter = null;
+  const releaseRow = await withTransaction(pool, async (client) => {
     const { rows } = await client.query('SELECT * FROM lender_payout_releases WHERE id = $1 FOR UPDATE', [releaseId]);
     const release = rows[0];
     if (!release) throw new AppError('Payout release not found.', 404, 'not_found');
@@ -109,6 +99,13 @@ async function approvePayoutRelease({ releaseId, approverId }) {
         [releaseId, approverId],
       );
       if (!updated[0]) throw new AppError('Payout release is not awaiting first approval.', 409, 'lender_approval_wrong_state');
+      await recordLenderAudit(client, {
+        eventType: 'lender_payout_release_first_approved',
+        entityType: 'lender_payout_release',
+        entityId: releaseId,
+        actorUserId: approverId,
+        payload: { scheduledPayoutId: release.scheduled_payout_id },
+      });
       return updated[0];
     }
 
@@ -142,23 +139,30 @@ async function approvePayoutRelease({ releaseId, approverId }) {
       actorUserId: approverId,
       payload: { amountCents: payout?.amount_cents },
     });
-    await executePayoutToBank(client, {
+    await executePayoutReleaseTransfer(client, {
       lenderUserId: payout.lender_user_id,
       amountCents: payout.amount_cents,
       releaseId,
     });
-    if (payout?.lender_user_id) {
-      await notifyLender(payout.lender_user_id, 'lender_payout_released', {
-        context: {
-          scheduledPayoutId: release.scheduled_payout_id,
-          commitmentId: payout.commitment_id,
-          userId: payout.lender_user_id,
-          linkUrl: '/lender/dashboard',
-        },
-      });
-    }
+    notifyAfter = payout?.lender_user_id ? {
+      userId: payout.lender_user_id,
+      scheduledPayoutId: release.scheduled_payout_id,
+      commitmentId: payout.commitment_id,
+    } : null;
     return updated[0];
   }, 'lender_payout_release');
+  if (notifyAfter) {
+    await notifyLender(notifyAfter.userId, 'lender_payout_released', {
+      context: {
+        scheduledPayoutId: notifyAfter.scheduledPayoutId,
+        commitmentId: notifyAfter.commitmentId,
+        userId: notifyAfter.userId,
+        linkUrl: '/lender/dashboard',
+        idempotencyKey: `lender_payout_released:${notifyAfter.scheduledPayoutId}`,
+      },
+    });
+  }
+  return releaseRow;
 }
 
 module.exports = { queuePayoutRelease, approvePayoutRelease };
