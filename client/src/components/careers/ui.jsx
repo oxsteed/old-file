@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+// Dec 1 audit batch (B17, D-1147): the destructive-confirm pattern is
+// shared with the admin area (AdminUserSettingsPage already imports from
+// ../../admin); ActionButton confirms through it instead of window.confirm.
+import useDestructiveConfirm from '../../admin/hooks/useDestructiveConfirm';
 
 // Shared building blocks for the Careers screens.
 
@@ -125,20 +129,35 @@ export function Empty({ children }) {
 export function ActionButton({ onClick, children, primary, danger, disabled, confirm }) {
   const [busy, setBusy] = useState(false);
   const errorText = useCareerErrors();
+  // Dec 1 audit batch (B17, D-1147): a confirm prop goes through the
+  // shared destructive-confirm dialog instead of window.confirm. Each
+  // button owns its hook instance and renders its dialog, so the call
+  // sites keep their confirm={...} prop unchanged: the confirm string
+  // becomes the dialog description and the button label becomes the
+  // dialog confirm label.
+  const { confirmDestructive, dialog } = useDestructiveConfirm();
   return (
-    <button
-      type="button"
-      className={`ox-careers-btn${primary ? ' primary' : ''}${danger ? ' danger' : ''}`}
-      disabled={disabled || busy}
-     
-      onClick={async () => {
-        if (confirm && !window.confirm(confirm)) return;
-        setBusy(true);
-        try { await onClick(); } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }
-      }} data-track="ui.effb090bb8.6"
-    >
-      {children}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`ox-careers-btn${primary ? ' primary' : ''}${danger ? ' danger' : ''}`}
+        disabled={disabled || busy}
+        onClick={async () => {
+          if (confirm) {
+            const ok = await confirmDestructive({
+              description: confirm,
+              confirmLabel: typeof children === 'string' ? children : undefined,
+            });
+            if (!ok) return;
+          }
+          setBusy(true);
+          try { await onClick(); } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }
+        }} data-track="ui.effb090bb8.6"
+      >
+        {children}
+      </button>
+      {dialog}
+    </>
   );
 }
 

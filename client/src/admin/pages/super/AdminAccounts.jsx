@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../hooks/useAuth';
 import { UserPlus, Power, PowerOff, Activity, X, CheckCircle2, ShieldCheck } from 'lucide-react';
@@ -7,6 +8,7 @@ import SessionAllowlistManager from '../../components/SessionAllowlistManager';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import useDestructiveConfirm from '../../hooks/useDestructiveConfirm';
+import { adminDate, adminDateTime } from '../../lib/formatters';
 
 // ─── Create Admin Modal ──────────────────────────────────────
 function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
@@ -172,7 +174,7 @@ function ActivityDrawer({ admin, onClose }) {
                     {entry.action}
                   </span>
                   <span className="text-gray-500 text-xs">
-                    {new Date(entry.created_at).toLocaleString()}
+                    {adminDateTime(entry.created_at)}
                   </span>
                 </div>
                 {entry.description && (
@@ -350,9 +352,22 @@ export default function AdminAccounts() {
     }
     const reason = window.prompt(t('adminAdminAccounts.disableReasonPrompt', { email: admin.email }));
     if (reason === null) return; // cancelled
-    // B6 (D-1013): disabling an admin account needs fresh step-up. The
-    // second-approver rule for disable was proposed, not decided, so the
-    // single actor proves fresh TOTP instead.
+    // Dec 1 audit batch (D-1113): disabling a super-admin needs a second
+    // super-admin approval, so it files a disable request instead of
+    // toggling. Disabling a plain admin stays direct below (B6, D-1013:
+    // fresh step-up with purpose 'admin_account_change').
+    if (admin.role === 'super_admin') {
+      const code = await promptStepUp('admin_account_request', '/admin/super/admin-accounts/stepup/verify');
+      if (!code) return;
+      try {
+        await adminApi.post(`/admin/super/admin-accounts/${admin.id}/disable`, { reason: reason || undefined });
+        showToast(t('adminAdminAccounts.disableRequestFiled'));
+        reloadRequests();
+      } catch (e) {
+        showToast(e?.response?.data?.error || t('adminAdminAccounts.updateStatusFailed'));
+      }
+      return;
+    }
     const code = await promptStepUp('admin_account_change', '/admin/super/admin-accounts/stepup/verify');
     if (!code) return;
     try {
@@ -429,7 +444,9 @@ export default function AdminAccounts() {
                 <tr key={admin.id} className="border-b border-gray-700/50 hover:bg-gray-200/20 dark:hover:bg-gray-700/20">
                   <td className="px-4 py-3">
                     <p className="text-gray-900 dark:text-white font-medium">
-                      {admin.first_name} {admin.last_name}
+                      <Link to={`/admin/users/${admin.id}`} className="hover:underline">
+                        {admin.first_name} {admin.last_name}
+                      </Link>
                       {isMe && <span className="ml-2 text-xs text-orange-400">{t('adminAdminAccounts.youLabel')}</span>}
                     </p>
                     <p className="text-gray-500 text-xs">{admin.email}</p>
@@ -452,7 +469,7 @@ export default function AdminAccounts() {
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{admin.action_count || 0}</td>
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">
-                    {admin.last_action_at ? new Date(admin.last_action_at).toLocaleDateString() : '-'}
+                    {admin.last_action_at ? adminDate(admin.last_action_at) : '-'}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -520,7 +537,7 @@ export default function AdminAccounts() {
                         {t(`adminAdminAccounts.requestAction_${request.action_type}`)}: {request.payload?.email || request.payload?.user_id}
                       </p>
                       <p className="text-gray-600 dark:text-gray-400 text-xs mt-0.5">
-                        {t('adminAdminAccounts.requestedByLabel', { email: request.requested_by_email })} · {new Date(request.requested_at).toLocaleString()} · {t('adminAdminAccounts.expiresLabel', { date: new Date(request.expires_at).toLocaleDateString() })}
+                        {t('adminAdminAccounts.requestedByLabel', { email: request.requested_by_email })} · {adminDateTime(request.requested_at)} · {t('adminAdminAccounts.expiresLabel', { date: adminDate(request.expires_at) })}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

@@ -14,6 +14,10 @@ const REQUIRED = [
   // Dedicated signed-download secret (key separation): storage must never
   // fall back to the JWT secret or a hardcoded constant.
   'SIGNED_URL_SECRET',
+  // Dec 1 audit batch (B18, D-1148): the Careers guest-IP pepper. The old
+  // fallbacks (JWT_SECRET, then the literal 'careers-ip') made guest-IP
+  // hashes effectively unkeyed; the pepper is required at boot.
+  'CAREERS_IP_PEPPER',
 ];
 
 // Missing these disables the corresponding feature, not the entire API.
@@ -137,6 +141,18 @@ module.exports = function validateEnv() {
     console.error('');
     console.error('╔══════════════════════════════════════════════════════╗');
     console.error('║  [FATAL] JWT_SECRET must be at least 32 characters   ║');
+    console.error('╚══════════════════════════════════════════════════════╝');
+    console.error('');
+    process.exit(1);
+  }
+
+  // Dec 1 audit batch (B18, D-1148): the pepper must be a real secret, not
+  // a short placeholder.
+  if (process.env.CAREERS_IP_PEPPER.length < 32) {
+    logger.error('CAREERS_IP_PEPPER must be at least 32 characters');
+    console.error('');
+    console.error('╔══════════════════════════════════════════════════════╗');
+    console.error('║  [FATAL] CAREERS_IP_PEPPER must be at least 32 chars ║');
     console.error('╚══════════════════════════════════════════════════════╝');
     console.error('');
     process.exit(1);

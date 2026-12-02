@@ -19,6 +19,10 @@ process.env.NODE_ENV        = 'test';
 process.env.JWT_SECRET      = 'test-jwt-secret-min-32-chars-long!!';
 process.env.ENCRYPTION_KEY  = 'a'.repeat(64); // 32-byte key encoded as 64 hex characters
 process.env.SIGNED_URL_SECRET = 'test-only-signed-url-secret-0123456789'; // dedicated storage signing secret (required at boot)
+// Dec 1 audit batch (B18, D-1148): validateEnv requires the Careers guest-IP
+// pepper at boot (>= 32 chars); without it, any suite that loads the server
+// (workerMain) or calls validateEnv directly (twoFactorEnrollment) fails.
+process.env.CAREERS_IP_PEPPER = 'test-careers-ip-pepper-32-chars!!';
 process.env.DATABASE_URL    = 'postgresql://test:test@localhost/test_db';
 process.env.STRIPE_SECRET_KEY    = 'sk_test_dummy';
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_dummy';

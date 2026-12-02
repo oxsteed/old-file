@@ -10,7 +10,7 @@ const { FieldErrors, text, idList, isValidTimeZone } = require('./validation');
 const provider = require('./providers/billing');
 const { locationsInScope } = require('./access');
 const { recordEvent } = require('./applications');
-const { notifyApplicant } = require('./notify');
+const { notifyApplicant, hiringWorkspaceUrl } = require('./notify');
 
 const BOOST_PLANS = Object.freeze({ boost_7d: 7, boost_30d: 30 });
 const HIRING_EVENT_MAX_DAYS = 120;
@@ -66,8 +66,8 @@ async function createBoost(db, { access, actor, body, idempotencyKey, checkoutIm
   try {
     checkout = await checkoutImpl({
       plan, kind: 'boost', recordId: boost.id, businessId: access.businessId, idempotencyKey: key || `boost-${boost.id}`,
-      successUrl: appUrl(`/business/${access.businessId}/careers?boost=${boost.id}&paid=1`),
-      cancelUrl: appUrl(`/business/${access.businessId}/careers?boost=${boost.id}`),
+      successUrl: appUrl(hiringWorkspaceUrl({ businessId: access.businessId, hireTab: 'paid', boost: boost.id, paid: 1 })),
+      cancelUrl: appUrl(hiringWorkspaceUrl({ businessId: access.businessId, hireTab: 'paid', boost: boost.id })),
     });
   } catch (err) {
     throw notConfigured(err);
@@ -119,8 +119,8 @@ async function createHiringEvent(db, { access, actor, body, checkoutImpl = provi
   try {
     checkout = await checkoutImpl({
       plan: 'hiring_event', kind: 'hiring_event', recordId: event.id, businessId: access.businessId, idempotencyKey: `event-${event.id}`,
-      successUrl: appUrl(`/business/${access.businessId}/careers?hiring_event=${event.id}&paid=1`),
-      cancelUrl: appUrl(`/business/${access.businessId}/careers?hiring_event=${event.id}`),
+      successUrl: appUrl(hiringWorkspaceUrl({ businessId: access.businessId, hireTab: 'paid', hiring_event: event.id, paid: 1 })),
+      cancelUrl: appUrl(hiringWorkspaceUrl({ businessId: access.businessId, hireTab: 'paid', hiring_event: event.id })),
     });
   } catch (err) {
     throw notConfigured(err);

@@ -531,12 +531,25 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
       }
     }
 
-    const businessId =
-      normalized.payeeBusinessId ||
-      paymentRequest?.business_id ||
-      conv.business_id ||
-      null;
-    const helperId = normalized.payeeHelperId || paymentRequest?.helper_id || conv.helper_id || null;
+    // Dec 1 audit batch (A3, decision 3): the payee is pinned. Client-
+    // supplied payee ids are ignored entirely: the payment request's
+    // helper/business win when a request is bound, otherwise the
+    // conversation's. If the request and the conversation disagree on the
+    // payee, the payment is refused rather than paid to the wrong
+    // provider (fail closed, money path).
+    const businessId = paymentRequest?.business_id || conv.business_id || null;
+    const helperId = paymentRequest?.helper_id || conv.helper_id || null;
+    if (paymentRequest) {
+      const businessMismatch = paymentRequest.business_id != null
+        && conv.business_id != null
+        && String(paymentRequest.business_id) !== String(conv.business_id);
+      const helperMismatch = paymentRequest.helper_id != null
+        && conv.helper_id != null
+        && String(paymentRequest.helper_id) !== String(conv.helper_id);
+      if (businessMismatch || helperMismatch) {
+        return bad(res, 409, 'Payment request payee does not match this conversation', 'payee_mismatch');
+      }
+    }
     const quoteKind = normalized.quoteKind || paymentRequest?.quote_kind || null;
     const quoteId = normalized.quoteId || paymentRequest?.quote_id || null;
 
@@ -600,14 +613,13 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
                 ? String(purchase.id)
                 : null;
 
-          // chat_proof_of_payments.business_id is UUID-typed in migration 534;
-          // conversations.business_id is INT — only store UUID-shaped values here.
+          // Dec 1 audit batch (B9, D-1139): chat_proof_of_payments
+          // .business_id is BIGINT since migration 20261202130100, so the
+          // integer business id is stored directly (the old UUID-shape
+          // gate silently wrote NULL for every real business).
           const popBusinessId =
-            businessId != null &&
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-              String(businessId),
-            )
-              ? String(businessId)
+            businessId != null && Number.isFinite(Number(businessId))
+              ? Number(businessId)
               : null;
 
           const { rows: popRows } = await client.query(
@@ -741,7 +753,13 @@ exports.requestPayment = async (req, res, next) => {
     if (normalized.error) return bad(res, 400, normalized.error, normalized.code);
 
     let helperId = null;
-    let businessId = req.body.businessId || req.body.business_id || null;
+    // Dec 1 audit batch (A3, MSG-X1): a client-supplied businessId is
+    // ignored. The request always names the conversation's (or guest
+    // inquiry's) business, so a provider can no longer file a payment
+    // request naming another business; at pay time that request's
+    // business_id is the payee fallback, so the override used to credit
+    // the named business.
+    let businessId = null;
     let conversationParticipants = null;
     const senderName =
       `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Provider';
@@ -952,9 +970,13 @@ exports.getCreditPayHint = async (req, res, next) => {
     const conv = await assertConversationParticipant(userId, conversationId, { writable: true });
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
 
-    // The conversation's own business wins over a client-supplied id (Area 4).
-    const businessId = conv.business_id || req.query.businessId || req.query.business_id || null;
-    const helperId = req.query.helperId || req.query.helper_id || conv.helper_id || null;
+    // Dec 1 audit batch (B10, D-1140): the hint answers for the thread's
+    // pinned payee only (decision 3). Client-supplied payee ids are
+    // ignored, matching payWithOxsteedCredit: a client helperId must not
+    // make the hint report eligibility for a provider the pay path would
+    // never pay.
+    const businessId = conv.business_id || null;
+    const helperId = conv.helper_id || null;
     let partnerEligible = false;
     let partnerError = null;
     let partnerCode = null;
@@ -1059,7 +1081,9 @@ exports.refundChatCreditPayment = async (req, res, next) => {
       }
     }
 
-    const conv = await assertConversationParticipant(userId, conversationId);
+    // Dec 1 audit batch (A8): a refund is a write, so a blocked or
+    // archived thread refuses it like every other write path.
+    const conv = await assertConversationParticipant(userId, conversationId, { writable: true });
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
 
     const isProvider =

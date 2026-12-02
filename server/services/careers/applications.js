@@ -4,6 +4,7 @@
 // §4.4, §7; fixes C-02, C-03, C-07, C-08, C-09, C-13, C-14, C-15).
 
 const crypto = require('crypto');
+const logger = require('../../utils/logger');
 const { AppError } = require('../../middleware/errorHandler');
 const {
   STAGE_TRANSITIONS, BULK_NEUTRAL_STAGES, REJECTION_REASONS, ACTIVE_STAGES, FINAL_STAGES, INTERVIEW_MODES, FACT_TYPES,
@@ -14,7 +15,7 @@ const { factsForViewer } = require('./profileFacts');
 const { shareWithApplication, logAccess, hash: sha256 } = require('./shareLedger');
 const { saveResponses } = require('./eeo');
 const { stampDecision } = require('./retention');
-const { notifyApplicant, notifyHiringTeam } = require('./notify');
+const { notifyApplicant, notifyHiringTeam, hiringWorkspaceUrl } = require('./notify');
 const { buildInterviewIcs, icsAttachment } = require('./ics');
 const { locationsInScope } = require('./access');
 
@@ -25,6 +26,17 @@ const GUEST_TOKEN_TTL_HOURS = 24;
 
 function employerName(opening) {
   return opening.employer_type === 'platform' ? 'OxSteed' : (opening.employer_name || opening.business_name || '');
+}
+
+// Dec 1 audit batch (B15, D-1145): the stored work-authorization status is
+// derived honestly from the two booleans. The old inference labelled "not
+// authorized and not asking for sponsorship" as visa_sponsorship; that
+// combination is not_authorized. Needs-sponsorship still means
+// visa_sponsorship whether or not the applicant is currently authorized.
+// The booleans stay the source of truth.
+function workAuthorizationStatus(authorizedToWork, needsSponsorship) {
+  if (needsSponsorship) return 'visa_sponsorship';
+  return authorizedToWork ? 'local_authorized' : 'not_authorized';
 }
 
 // The answers every applicant gives (C-15): two lawful questions, the
@@ -143,7 +155,7 @@ async function applyAsUser(db, { opening, user, body, req }) {
         isValidTimeZone(body.timezone) ? body.timezone : null,
         normalizeLocale(body.locale || account.preferred_language || req?.headers?.['accept-language']),
         value.resume_url, profile?.resume_storage_key || null, value.cover_letter,
-        value.authorized_to_work && !value.needs_sponsorship ? 'local_authorized' : 'visa_sponsorship',
+        workAuthorizationStatus(value.authorized_to_work, value.needs_sponsorship),
         bool(body.willing_to_relocate),
         value.languages.length ? value.languages.map((l) => l.split(':')[0]) : (profile?.languages || []),
         body.invitation_id ? 'invitation' : 'careers',
@@ -175,7 +187,7 @@ async function applyAsUser(db, { opening, user, body, req }) {
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },
-    actionUrl: opening.employer_type === 'platform' ? '/admin/super/careers' : `/business/${opening.business_id}/careers`,
+    actionUrl: hiringWorkspaceUrl({ businessId: opening.business_id, employerType: opening.employer_type, applicationId: application.id }),
     deliveryKey: `career_new_applicant:${application.id}`,
   });
   return {
@@ -267,7 +279,7 @@ async function confirmGuestApplication(db, { opening, token }) {
        RETURNING *`,
       [
         opening.id, request.email, p.first_name, p.last_name, p.phone, p.city, request.locale, p.resume_url, p.cover_letter,
-        p.authorized_to_work && !p.needs_sponsorship ? 'local_authorized' : 'visa_sponsorship',
+        workAuthorizationStatus(p.authorized_to_work, p.needs_sponsorship),
         (p.languages || []).map((l) => String(l).split(':')[0]), p.preferred_location_ids || [], opening.country_code || null,
         p.authorized_to_work, p.needs_sponsorship, p.accommodation_requested, Boolean(opening.ai_ranking_enabled), applicantNumber,
       ]
@@ -296,7 +308,7 @@ async function confirmGuestApplication(db, { opening, token }) {
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },
-    actionUrl: opening.employer_type === 'platform' ? '/admin/super/careers' : `/business/${opening.business_id}/careers`,
+    actionUrl: hiringWorkspaceUrl({ businessId: opening.business_id, employerType: opening.employer_type, applicationId: application.id }),
     deliveryKey: `career_new_applicant:${application.id}`,
   });
   return { application_id: application.id, replayed: false };
@@ -304,16 +316,74 @@ async function confirmGuestApplication(db, { opening, token }) {
 
 /**
  * A guest claims their applications by signing up with the same email,
- * once that email is verified on the account.
+ * once that email is verified on the account. (Dec 1 audit batch, A5.)
+ * Never throws: claiming must not break signup or sign-in flows.
+ *
+ * On claim the application stops being a guest application
+ * (is_guest = FALSE, so the employer sees the account label and the
+ * shared facts, and /careers/me lists it), the profile resume is copied
+ * in when the application has none, and the profile snapshot is rebuilt
+ * from the account's profile, mirroring applyAsUser.
  */
 async function claimGuestApplications(db, user) {
-  if (!user?.email || !user.email_verified) return 0;
-  const { rowCount } = await db.query(
-    `UPDATE career_applications SET user_id = $1, updated_at = NOW()
-      WHERE user_id IS NULL AND is_guest = TRUE AND lower(applicant_email) = lower($2) AND anonymized_at IS NULL`,
-    [user.id, user.email]
+  try {
+    if (!user?.email || !user.email_verified) return 0;
+    const { rows: claimed } = await db.query(
+      `UPDATE career_applications SET user_id = $1, is_guest = FALSE, updated_at = NOW()
+        WHERE user_id IS NULL AND is_guest = TRUE AND lower(applicant_email) = lower($2) AND anonymized_at IS NULL
+        RETURNING id, opening_id, stage`,
+      [user.id, user.email]
+    );
+    for (const app of claimed) {
+      try {
+        await refreshClaimedApplication(db, user, app);
+      } catch (err) {
+        logger.warn('Failed to refresh a claimed guest application', { userId: user.id, applicationId: app.id, error: err.message });
+      }
+    }
+    if (claimed.length) {
+      logger.info('Claimed guest career applications for new account', { userId: user.id, count: claimed.length });
+    }
+    return claimed.length;
+  } catch (err) {
+    logger.warn('Failed to claim guest career applications', { userId: user?.id, error: err.message });
+    return 0;
+  }
+}
+
+// Rebuild a claimed application's profile snapshot from the account's
+// career profile, mirroring applyAsUser, and copy the profile resume in
+// when the guest application has none.
+async function refreshClaimedApplication(db, user, app) {
+  const { rows: [opening] } = await db.query(
+    'SELECT id, business_id FROM career_openings WHERE id = $1',
+    [app.opening_id]
   );
-  return rowCount || 0;
+  if (!opening) return;
+  const { rows: [profile] } = await db.query(
+    'SELECT headline, summary, skill_codes, languages, desired_roles, visibility, resume_storage_key FROM career_profiles WHERE user_id = $1',
+    [user.id]
+  );
+  const viewer = await factsForViewer(db, user.id, { businessId: opening.business_id });
+  const shared = viewer.facts || [];
+  const factTypes = [...new Set(shared.map((f) => f.fact_type))];
+  const snapshot = {
+    captured_at: new Date().toISOString(),
+    facts: shared.map((f) => ({ fact_type: f.fact_type, category: f.category, value: f.value, sample_size: f.sample_size, source: f.source, verified: true })),
+    added_by_you: profile ? { headline: profile.headline, summary: profile.summary } : null,
+    skill_codes: profile?.skill_codes || [],
+  };
+  await db.query(
+    `UPDATE career_applications
+        SET resume_storage_key = COALESCE(resume_storage_key, $2),
+            profile_snapshot = $3, updated_at = NOW()
+      WHERE id = $1`,
+    [app.id, profile?.resume_storage_key || null, JSON.stringify(snapshot)]
+  );
+  await shareWithApplication(db, user.id, {
+    applicationId: app.id, businessId: opening.business_id, openingId: opening.id, factTypes, req: undefined,
+  });
+  await recordEvent(db, { applicationId: app.id, actorId: user.id, from: app.stage, to: app.stage, note: null, metadata: { claimed: true } });
 }
 
 // ── Worker views ─────────────────────────────────────────────────────────────
@@ -393,6 +463,7 @@ async function withdrawMine(db, { applicationId, userId }) {
   await notifyHiringTeam(db, { employer_type: app.employer_type, business_id: app.business_id, created_by: app.opening_created_by, location_ids: app.opening_location_ids }, {
     type: 'career_application_withdrawn',
     params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+    actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id }),
     deliveryKey: `career_withdrawn:${app.id}`,
   });
   return { application: updated, offersWithdrawn: offers.length };
@@ -449,8 +520,16 @@ function applicationInScope(access, app) {
 /**
  * Employer card for one application. Identity is hidden until an offer
  * when the opening says so (Q8); EEO answers are never included.
+ *
+ * Dec 1 audit batch (A11, D-1127): while identity is hidden the card
+ * strips everything that can identify the applicant or carry their
+ * words — city, cover letter, headline/summary (added_by_applicant)
+ * and shared facts — alongside the name/email/phone/resume_url the
+ * presenter already nulled. Screener answers are attached only through
+ * this presenter (detail view) and are withheld while hidden; the
+ * pass/fail signal (screener_passed) stays, it carries no identity.
  */
-function presentForEmployer(app, { checklist = null, interviews = [], offers = [], events = [] } = {}) {
+function presentForEmployer(app, { checklist = null, interviews = [], offers = [], events = [], includeScreenerAnswers = false } = {}) {
   const hide = app.hide_identity_until_offer && !['offer', 'hired', 'offer_declined'].includes(app.stage);
   const label = `#${app.applicant_number || app.id}`;
   return {
@@ -461,7 +540,7 @@ function presentForEmployer(app, { checklist = null, interviews = [], offers = [
     identity_hidden: hide,
     email: hide ? null : app.applicant_email,
     phone: hide ? null : app.phone,
-    city: app.city,
+    city: hide ? null : app.city,
     country_code: app.country_code,
     timezone: app.timezone,
     languages: app.languages,
@@ -473,15 +552,16 @@ function presentForEmployer(app, { checklist = null, interviews = [], offers = [
     needs_sponsorship: app.needs_sponsorship,
     work_auth_country: app.work_auth_country,
     preferred_location_ids: app.preferred_location_ids,
-    cover_letter: app.cover_letter,
+    cover_letter: hide ? null : app.cover_letter,
     has_resume: Boolean(app.resume_storage_key || app.resume_url),
     resume_url: hide ? null : app.resume_url,
     accommodation_requested: app.accommodation_requested,
-    shared_facts: app.is_guest ? [] : (app.profile_snapshot?.facts || []),
-    added_by_applicant: app.profile_snapshot?.added_by_you || null,
+    shared_facts: hide ? [] : (app.is_guest ? [] : (app.profile_snapshot?.facts || [])),
+    added_by_applicant: hide ? null : (app.profile_snapshot?.added_by_you || null),
     checklist,
     rejection_reason_code: app.rejection_reason_code,
     screener_passed: app.screener_passed ?? null,
+    ...(includeScreenerAnswers ? { screener_answers: hide ? null : (app.screener_answers || null) } : {}),
     created_at: app.created_at,
     updated_at: app.updated_at,
     interviews,
@@ -634,6 +714,7 @@ module.exports = {
   GUEST_IP_DAILY_LIMIT,
   BULK_NEUTRAL_STAGES,
   employerName,
+  workAuthorizationStatus,
   parseApplicationAnswers,
   recordEvent,
   applyAsUser,

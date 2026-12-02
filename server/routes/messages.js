@@ -6,6 +6,7 @@ const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { logUserAction } = require('../services/auditService');
 const { getClientRequestId } = require('../utils/idempotency');
 const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const {
@@ -111,6 +112,14 @@ router.post('/users/:userId/block', strictLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Invalid user ID' });
   }
   try {
+    // Dec 1 audit batch (B20, D-1150): the target must exist. Without
+    // this the INSERT only fails as a 500 foreign-key violation, and the
+    // block leaves no audit row.
+    const { rows: [target] } = await pool.query(
+      'SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL',
+      [blockedId]
+    );
+    if (!target) return res.status(404).json({ error: 'User not found', code: 'user_not_found' });
     await pool.query(
       `INSERT INTO user_blocks (blocker_id, blocked_id)
        VALUES ($1, $2)
@@ -118,6 +127,15 @@ router.post('/users/:userId/block', strictLimiter, async (req, res) => {
       [blockerId, blockedId]
     );
     logger.info('User blocked', { blockerId, blockedId });
+    // Best-effort after commit (PayoutController precedent): an audit
+    // outage is logged, never blocks the safety action.
+    await logUserAction({
+      adminId: blockerId,
+      targetUserId: blockedId,
+      actionType: 'user_blocked',
+      ipAddress: req?.ip || null,
+      impersonatedBy: req?.impersonatedBy || null,
+    });
     res.json({ success: true });
   } catch (err) {
     logger.error('Block user error', { message: err.message });
@@ -133,10 +151,24 @@ router.delete('/users/:userId/block', strictLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Invalid user ID' });
   }
   try {
+    // Dec 1 audit batch (B20, D-1150): same existence check as block —
+    // without it an unblock of a nonexistent id succeeds silently.
+    const { rows: [target] } = await pool.query(
+      'SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL',
+      [blockedId]
+    );
+    if (!target) return res.status(404).json({ error: 'User not found', code: 'user_not_found' });
     await pool.query(
       'DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2',
       [blockerId, blockedId]
     );
+    await logUserAction({
+      adminId: blockerId,
+      targetUserId: blockedId,
+      actionType: 'user_unblocked',
+      ipAddress: req?.ip || null,
+      impersonatedBy: req?.impersonatedBy || null,
+    });
     res.json({ success: true });
   } catch (err) {
     logger.error('Unblock user error', { message: err.message });
@@ -145,10 +177,12 @@ router.delete('/users/:userId/block', strictLimiter, async (req, res) => {
 });
 
 // GET /api/messages/users/blocked - List blocked users
+// Dec 1 audit batch (B6): id + name only. A blocked user's email is not
+// needed to render the list and must not leak to the blocker.
 router.get('/users/blocked', async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT ub.blocked_id AS id, u.first_name, u.last_name, u.email, ub.created_at AS blocked_at
+      `SELECT ub.blocked_id AS id, u.first_name, u.last_name, ub.created_at AS blocked_at
        FROM user_blocks ub
        JOIN users u ON u.id = ub.blocked_id
        WHERE ub.blocker_id = $1

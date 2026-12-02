@@ -13,9 +13,11 @@ test('bulk user status actions send explicit desired state', () => {
   // { is_active: suspend } to /admin/users/:id/ban, so Suspend unbanned
   // and Reactivate banned. Bulk actions now make one call to the bulk-ban
   // endpoint with the explicit desired state (is_active: !suspend).
+  // Dec 1 audit batch (C1, D-1157): the same call now carries the reason
+  // from the bulk reason modal, so the audit row is not reasonless.
   assert.match(
     source,
-    /adminApi\.post\('\/admin\/users\/bulk-ban',\s*\{\s*userIds:\s*ids,\s*is_active:\s*!suspend\s*\}\)/,
+    /adminApi\.post\('\/admin\/users\/bulk-ban',\s*\{\s*userIds:\s*ids,\s*is_active:\s*!suspend,\s*reason:\s*bulkBanReason\.trim\(\)\s*\}\)/,
   );
   assert.doesNotMatch(source, /\/admin\/users\/\$\{id\}\/ban/);
 });

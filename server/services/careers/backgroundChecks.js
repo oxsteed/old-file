@@ -8,7 +8,7 @@
 const { AppError } = require('../../middleware/errorHandler');
 const checkr = require('./providers/checkr');
 const { recordEvent } = require('./applications');
-const { notifyApplicant, notifyHiringTeam } = require('./notify');
+const { notifyApplicant, notifyHiringTeam, hiringWorkspaceUrl } = require('./notify');
 
 // v1 markets for employment checks. EU/UK need a lawful, proportionate
 // role AND the DPIA (outside work), so they stay off until legal adds them.
@@ -184,6 +184,7 @@ async function applyWebhook(db, event, { finalize }) {
   await notifyHiringTeam(db, openingShape(app), {
     type: 'career_background_check_update',
     params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number, statusCode: mapped.status },
+    actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id }),
     deliveryKey: `career_bgc:${check.id}:${mapped.status}`,
   });
   if (mapped.status === 'pre_adverse_sent') {

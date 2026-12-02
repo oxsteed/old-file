@@ -8,6 +8,13 @@ const STAGE_KEYS = ['received', 'screening', 'interview', 'assessment', 'offer',
 
 function scopeClause(access, params) {
   if (!access || access.kind === 'platform' || access.isOwner || ['business', 'brand'].includes(access.scope?.mode)) return '';
+  // Dec 1 audit batch (B12, D-1142): an agency reports only on the
+  // openings it posted (its locationIds are null, so the store filter
+  // below matched nothing and the report came back empty).
+  if (access.scope?.mode === 'agency') {
+    params.push(access.agencyBusinessId);
+    return ` AND o.posted_by_agency_id = $${params.length}`;
+  }
   params.push(access.scope.locationIds || []);
   return ` AND o.location_ids && $${params.length}::bigint[]`;
 }

@@ -35,8 +35,8 @@ Vendor-backed features answer `503 provider_not_configured` and send nothing.
 | `CAREERS_SMS_ENABLED` | `false` | Careers texts (alerts, interview reminders) through the existing `smsNotificationService` (§15) | Twilio 10DLC/toll-free registration, TCPA consent copy reviewed |
 | `CAREERS_AI_RESUME_PARSE_ENABLED` | `false` | Résumé parsing on the self-hosted Ollama, contact details removed first (§8.2) | `CAREERS_OLLAMA_MODEL` and digest |
 | `CAREERS_AI_MATCH_ENABLED` | `false` | Advisory résumé-to-job match; also needs the AI ranking gate below (§9) | `CAREERS_OLLAMA_RANK_MODEL` and digest, bias audit per market |
-| `CAREERS_IP_PEPPER` | falls back to `JWT_SECRET` | Pepper for hashing guest IPs in rate limits | Set a dedicated secret |
-| `CAPTCHA_ENABLED`, `CAPTCHA_PROVIDER`, `CAPTCHA_SECRET` | `false` | Existing `verifyCaptcha` middleware, already in front of guest apply | **There is no client captcha widget yet** (see §5); leave off until one ships |
+| `CAREERS_IP_PEPPER` | required, min 32 chars (boot fails without it) | Pepper for hashing guest IPs in rate limits | Set a dedicated secret |
+| `CAPTCHA_ENABLED`, `CAPTCHA_PROVIDER`, `CAPTCHA_SECRET` | `false` | Existing `verifyCaptcha` middleware, already in front of guest apply | Client widget shipped: `TurnstileWidget` (`client/src/components/TurnstileWidget.jsx`), rendered on the guest apply form (`CareerOpeningPage.jsx`); enable only with a captcha provider configured |
 
 Identity verification uses the existing Didit integration (`DIDIT_*`). Email uses Resend through `server/utils/email.js`.
 
@@ -79,7 +79,7 @@ Run through `server/migrate.js` (numeric-prefix order, timestamp names, Q11):
 - Stripe prices for the 7-day and 30-day boosts and for hiring events, the webhook endpoint and final pricing (Q20).
 - A self-hosted Ollama host with pinned models and digests for extraction and ranking.
 - A Didit production workflow for identity checks before offer acceptance.
-- A captcha provider (Turnstile, hCaptcha or reCAPTCHA) **and a client widget** for guest apply, before `CAPTCHA_ENABLED` is turned on.
+- A captcha provider (Turnstile, hCaptcha or reCAPTCHA) for guest apply, before `CAPTCHA_ENABLED` is turned on. The client widget (`TurnstileWidget`) has shipped.
 
 **Legal reviews and sign-offs**
 - FCRA counsel: the disclosure and authorization, the adverse-action templates and the permissible-purpose certification text. Also each state and city fair-chance law.

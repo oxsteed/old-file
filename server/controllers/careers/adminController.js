@@ -9,6 +9,8 @@
 const { AppError } = require('../../middleware/errorHandler');
 const { handle, tx, pool, requireUser } = require('./common');
 const logger = require('../../utils/logger');
+// Dec 1 audit batch (B2, D-1133): openings title/business search uses the shared LIKE escaper.
+const { likeContains } = require('../../utils/likeEscape');
 const { logAdminAction } = require('../../services/auditService');
 const { text, bool, normalizeCountry } = require('../../services/careers/validation');
 
@@ -35,7 +37,7 @@ exports.listOpenings = handle(async (req, res) => {
   let where = 'TRUE';
   if (req.query.moderation_status) { params.push(String(req.query.moderation_status)); where += ` AND o.moderation_status = $${params.length}`; }
   if (req.query.status) { params.push(String(req.query.status)); where += ` AND o.status = $${params.length}`; }
-  if (req.query.q) { params.push(`%${String(req.query.q).slice(0, 80)}%`); where += ` AND (o.title ILIKE $${params.length} OR b.business_name ILIKE $${params.length})`; }
+  if (req.query.q) { params.push(likeContains(String(req.query.q).slice(0, 80))); where += ` AND (o.title ILIKE $${params.length} ESCAPE '\\' OR b.business_name ILIKE $${params.length} ESCAPE '\\')`; }
   const { rows } = await pool.query(
     `SELECT o.id, o.title, o.status, o.moderation_status, o.employer_type, o.business_id, b.business_name,
             o.country_code, o.region, o.city, o.compensation_min, o.compensation_max, o.compensation_period, o.currency_code, o.removed_reason,

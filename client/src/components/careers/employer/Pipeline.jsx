@@ -8,16 +8,31 @@ import ApplicationDetail from './ApplicationDetail';
 
 const BULK = ['screening', 'interview', 'assessment'];
 
-export default function Pipeline({ ctx, opening, locations, canApprove, onChanged }) {
+export default function Pipeline({ ctx, opening, locations, canApprove, onChanged, initialSelectedId = null }) {
   const { t, i18n } = useTranslation();
   const [sort, setSort] = useState('applied');
   const [stage, setStage] = useState('');
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(initialSelectedId);
   const [picked, setPicked] = useState([]);
   const [bulkTo, setBulkTo] = useState('screening');
   const [view, setView] = useState('list');
+  const [loadingMore, setLoadingMore] = useState(false);
   const list = useLoad(() => listCareerApplications(opening.id, { sort, stage: stage || undefined }), [opening.id, sort, stage]);
   const apps = list.data?.applications || [];
+  const nextCursor = list.data?.next_cursor || null;
+  // Dec 1 audit batch (B16, D-1146): the application list is keyset
+  // paginated server-side; Load more appends the next page. Sort, stage
+  // or opening changes reload from the first page via useLoad.
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await listCareerApplications(opening.id, { sort, stage: stage || undefined, cursor: nextCursor });
+      list.setData({ ...list.data, applications: [...apps, ...(page.applications || [])], next_cursor: page.next_cursor || null });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
   const notice = rankingNotice(list.data?.ranking);
   const counts = groupByStage(apps);
 
@@ -56,7 +71,6 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
         <div className="ox-careers-filters">
           <select aria-label={t('careers.employer.sort')} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="applied">{t('careers.employer.sortApplied')}</option>
-            <option value="distance">{t('careers.employer.sortStore')}</option>
             <option value="ai">{t('careers.employer.sortAi')}</option>
           </select>
           <select aria-label={t('careers.employer.stageFilter')} value={stage} onChange={(e) => setStage(e.target.value)}>
@@ -111,6 +125,13 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
             </li>
           ))}
         </ul>
+        {nextCursor ? (
+          <div className="ox-careers-row">
+            <ActionButton onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? t('common.loading') : t('careers.loadMore')}
+            </ActionButton>
+          </div>
+        ) : null}
       </div>
       <div>
         {selected ? (

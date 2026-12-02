@@ -206,6 +206,28 @@ async function notifyApplicant(db, application, { type, params = {}, actionUrl =
   return { inserted: false };
 }
 
+/**
+ * Dec 1 audit batch (A4, D-1122): the one hiring-workspace URL builder.
+ * Every hiring-team notification link lands on the hiring workspace,
+ * never the public job board: /business/:id/workspace/hiring for
+ * business openings, /admin/super/careers for platform openings, with
+ * the subject in the query (?application=, ?offer=, ?hire_tab=). The
+ * board reads those params to open the pipeline tab and select the
+ * card. Any other query params are appended verbatim.
+ */
+function hiringWorkspaceUrl({ businessId, employerType = 'business', applicationId = null, offerId = null, hireTab = null, ...rest }) {
+  const base = employerType === 'platform' ? '/admin/super/careers' : `/business/${businessId}/workspace/hiring`;
+  const params = new URLSearchParams();
+  if (applicationId != null) params.set('application', String(applicationId));
+  if (offerId != null) params.set('offer', String(offerId));
+  if (hireTab) params.set('hire_tab', hireTab);
+  for (const [key, value] of Object.entries(rest)) {
+    if (value != null) params.set(key, String(value));
+  }
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
 module.exports = {
   escapeHtml,
   emailHtml,
@@ -216,4 +238,5 @@ module.exports = {
   hiringTeamRecipients,
   notifyHiringTeam,
   notifyApplicant,
+  hiringWorkspaceUrl,
 };

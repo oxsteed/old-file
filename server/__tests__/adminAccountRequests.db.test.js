@@ -352,4 +352,95 @@ dbDescribe('admin account requests against the real database', () => {
     expect(res.body.active_super_admin_count).toBeGreaterThanOrEqual(2);
     expect(Array.isArray(res.body.requests)).toBe(true);
   });
+
+  // Dec 1 audit batch (C8, D-1159): create-full / edit-full cannot mint
+  // or promote an admin directly — both file a two-person request.
+  test('create-full cannot mint an admin without a two-person request', async () => {
+    const email = `a2req-createfull-${Date.now()}@example.invalid`;
+    const body = {
+      email, password: 'TempPass123!', first_name: 'Mint', last_name: 'Attempt', role: 'admin',
+    };
+    const noStepUp = await auth(request(app).post('/api/admin/super/users/create-full'), super1).send(body);
+    expect(noStepUp.status).toBe(401);
+    expect(noStepUp.body.code).toBe('fresh_auth_required');
+    await freshAuth(super1.id, 'admin_account_request');
+    const filed = await auth(request(app).post('/api/admin/super/users/create-full'), super1).send(body);
+    expect(filed.status).toBe(202);
+    expect(filed.body.request.action_type).toBe('create_admin_account');
+    const { rows: none } = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    expect(none).toHaveLength(0);
+    const approved = await approve(filed.body.request.id, super2);
+    expect(approved.status).toBe(200);
+    const { rows: created } = await pool.query('SELECT role, is_active FROM users WHERE email = $1', [email]);
+    expect(created).toHaveLength(1);
+    expect(created[0].role).toBe('admin');
+    expect(created[0].is_active).toBe(true);
+    await pool.query('UPDATE users SET is_active = false WHERE email = $1', [email]);
+  });
+
+  test('edit-full cannot promote a customer without a two-person request', async () => {
+    const target = await makeUser('EditTarget', 'customer');
+    await freshAuth(super1.id, 'admin_account_request');
+    const res = await auth(
+      request(app).put(`/api/admin/super/users/${target.id}/edit-full`),
+      super1,
+    ).send({ first_name: 'Renamed', role: 'admin' });
+    expect(res.status).toBe(202);
+    expect(res.body.request.action_type).toBe('promote_to_admin');
+    const { rows } = await pool.query('SELECT first_name, role FROM users WHERE id = $1', [target.id]);
+    expect(rows[0].role).toBe('customer');
+    expect(rows[0].first_name).toBe('Renamed');
+    await pool.query(
+      "UPDATE admin_account_requests SET status = 'cancelled' WHERE id = $1",
+      [res.body.request.id],
+    );
+  });
+
+  test('a disable request cannot be self-approved while two super-admins exist', async () => {
+    const super3 = await makeUser('SuperThree', 'super_admin');
+    try {
+      await freshAuth(super1.id, 'admin_account_request');
+      const filed = await auth(
+        request(app).post(`/api/admin/super/admin-accounts/${super2.id}/disable`),
+        super1,
+      ).send({ reason: 'test disable chain' });
+      expect(filed.status).toBe(202);
+      expect(filed.body.request.action_type).toBe('disable_super_admin');
+      const self = await approve(filed.body.request.id, super1);
+      expect(self.status).toBe(403);
+      expect(self.body.code).toBe('admin_account_second_approver_required');
+      const { rows: pending } = await pool.query('SELECT status FROM admin_account_requests WHERE id = $1', [filed.body.request.id]);
+      expect(pending[0].status).toBe('pending');
+      const approved = await approve(filed.body.request.id, super3);
+      expect(approved.status).toBe(200);
+      const { rows: target } = await pool.query('SELECT is_active FROM users WHERE id = $1', [super2.id]);
+      expect(target[0].is_active).toBe(false);
+    } finally {
+      await pool.query('UPDATE users SET is_active = true WHERE id = $1', [super2.id]);
+      await pool.query('UPDATE users SET is_active = false WHERE id = $1', [super3.id]);
+    }
+  });
+
+  test('a demote request cannot be self-approved while two super-admins exist', async () => {
+    const super3 = await makeUser('SuperThree', 'super_admin');
+    try {
+      await freshAuth(super1.id, 'admin_account_request');
+      const filed = await auth(
+        request(app).put(`/api/admin/super/users/${super2.id}/edit-full`),
+        super1,
+      ).send({ role: 'admin' });
+      expect(filed.status).toBe(202);
+      expect(filed.body.request.action_type).toBe('demote_super_admin');
+      const self = await approve(filed.body.request.id, super1);
+      expect(self.status).toBe(403);
+      expect(self.body.code).toBe('admin_account_second_approver_required');
+      const approved = await approve(filed.body.request.id, super3);
+      expect(approved.status).toBe(200);
+      const { rows } = await pool.query('SELECT role FROM users WHERE id = $1', [super2.id]);
+      expect(rows[0].role).toBe('admin');
+    } finally {
+      await pool.query("UPDATE users SET role = 'super_admin', is_active = true WHERE id = $1", [super2.id]);
+      await pool.query('UPDATE users SET is_active = false WHERE id = $1', [super3.id]);
+    }
+  });
 });

@@ -46,6 +46,8 @@ if (CAN_RUN_DB) {
   process.env.LOG_LEVEL = 'error';
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'careers-test-secret';
   process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'a'.repeat(64);
+  // Dec 1 audit batch (B18): guest-IP hashing requires the pepper.
+  process.env.CAREERS_IP_PEPPER = process.env.CAREERS_IP_PEPPER || 'test-careers-ip-pepper-32-chars!!';
   for (const k of ['CAREERS_PLANS_ENABLED', 'CAREERS_REFERRALS_ENABLED', 'CAREERS_AI_MATCH_ENABLED', 'CAREERS_AI_RESUME_PARSE_ENABLED', 'CAREERS_VIDEO_ROOM_ENABLED', 'CAREERS_CALENDAR_GOOGLE_ENABLED', 'CAREERS_CALENDAR_MICROSOFT_ENABLED', 'CAREERS_SMS_ENABLED', 'CAREERS_CHECKR_ENABLED', 'CAREERS_EOR_ENABLED', 'CAREERS_BILLING_ENABLED', 'CAREERS_AI_RANKING_ENABLED', 'CAREERS_CHECKR_WEBHOOK_SECRET', 'CAREERS_EOR_WEBHOOK_SECRET', 'CAREERS_STRIPE_WEBHOOK_SECRET']) delete process.env[k];
 }
 
@@ -71,6 +73,14 @@ jest.mock('../middleware/adminAuth', () => {
     requireAdmin: (req, res, next) => mockFakeAuth(req, res, () => {
       if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admins only' });
       req.isSuper = req.user.role === 'super_admin';
+      return next();
+    }),
+    // Dec 1 audit batch (B13): faithful stub of the real requireSuperAdmin
+    // (role super_admin only, sets req.isSuper) for the payout/market
+    // write routes.
+    requireSuperAdmin: (req, res, next) => mockFakeAuth(req, res, () => {
+      if (req.user.role !== 'super_admin') return res.status(403).json({ error: 'Super Admin access required.' });
+      req.isSuper = true;
       return next();
     }),
     requireAdminTotp: (_req, _res, next) => next(),

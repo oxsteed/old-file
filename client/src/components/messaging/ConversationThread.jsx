@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw } from 'lucide-react';
@@ -48,6 +48,7 @@ import api from '../../api/axios';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 import { uploadBusinessMessageAttachment } from '../../api/businessMessaging';
 import toast from 'react-hot-toast';
+import useDestructiveConfirm from '../../admin/hooks/useDestructiveConfirm';
 
 function formatTime(ts) {
   if (!ts) return '';
@@ -125,6 +126,7 @@ export default function ConversationThread({
     otherName, helperBusiness, jobTitle, otherUserId, jobId, helperId, businessId,
     legacyConversationId, businessConversationType,
     newMessage, loading, loadError, sending, notFound, sendBlocked, counterpartInactive,
+    conversationBlocked, resetSendBlocked,
     otherTyping, showSeen, lastSentByMe,
     stickToBottom, messagesEndRef, threadRef, inputRef, isArchived,
     handleInputChange, handleBlur, sendMessage, retryMessage,
@@ -139,9 +141,13 @@ export default function ConversationThread({
     && Boolean(artifactConversationId);
   const archiveAction = isArchived ? onRestore : onArchive;
 
+  // Dec 1 audit batch (C2, D-1158): block/delete confirms go through the
+  // shared destructive-confirm dialog instead of window.confirm.
+  const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
+
   const handleDeleteMessage = async (messageId) => {
     if (isBusinessConversation) return;
-    if (!window.confirm(t('messages.deleteConfirm'))) return;
+    if (!(await confirmDestructive({ description: t('messages.deleteConfirm') }))) return;
     try {
       await api.delete(`/messages/conversations/${conversationId}/${messageId}`);
     } catch (error) {
@@ -174,13 +180,44 @@ export default function ConversationThread({
     }
   };
 
+  // Dec 1 audit batch (C2, D-1158): the thread offers Unblock when the
+  // viewer already blocked the other party (loaded from the blocked list
+  // once per thread; a block refuses the blocker's own sends too, so
+  // unblocking re-enables the composer via resetSendBlocked).
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  useEffect(() => {
+    if (!otherUserId || isBusinessConversation) { setBlockedByMe(false); return undefined; }
+    let cancelled = false;
+    api.get('/messages/users/blocked')
+      .then(({ data }) => {
+        if (!cancelled) setBlockedByMe((data?.blockedUsers || []).some((u) => String(u.id) === String(otherUserId)));
+      })
+      .catch(() => { /* non-fatal: the menu keeps offering Block */ });
+    return () => { cancelled = true; };
+  }, [otherUserId, isBusinessConversation]);
+
   const handleBlockUser = async () => {
-    if (!otherUserId || !window.confirm(t('messages.blockConfirm', { defaultValue: 'Block this person from messaging you?' }))) return;
+    if (!otherUserId) return;
+    if (!(await confirmDestructive({ description: t('messages.blockConfirm') }))) return;
     try {
       await api.post(`/messages/users/${otherUserId}/block`);
-      toast.success(t('messages.userBlocked', { defaultValue: 'User blocked.' }));
+      toast.success(t('messages.userBlocked'));
+      setBlockedByMe(true);
     } catch (error) {
-      toast.error(error.response?.data?.error || t('messages.blockFailed', { defaultValue: 'Could not block this user.' }));
+      toast.error(error.response?.data?.error || t('messages.blockFailed'));
+    }
+  };
+
+  const handleUnblockUser = async () => {
+    if (!otherUserId) return;
+    if (!(await confirmDestructive({ description: t('messages.unblockConfirm') }))) return;
+    try {
+      await api.delete(`/messages/users/${otherUserId}/block`);
+      toast.success(t('messages.userUnblocked'));
+      setBlockedByMe(false);
+      resetSendBlocked();
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('messages.unblockFailed'));
     }
   };
 
@@ -251,10 +288,11 @@ export default function ConversationThread({
     );
   }
 
-  const composerDisabled = sendBlocked || counterpartInactive;
+  const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked;
 
   return (
     <section className="messages-thread" aria-label={t('messages.chatWith', { name: otherName || '...' })}>
+      {confirmDialog}
       <header className="messages-thread-head">
         <button type="button" className="messages-back mobile-only" onClick={onBack} data-track="ui.5e3226263f.4">
           <ArrowLeft size={16} aria-hidden />
@@ -551,6 +589,8 @@ export default function ConversationThread({
                       onDelete={() => handleDeleteMessage(msg.id)}
                       onReport={() => setReportUserOpen(true)}
                       onBlock={handleBlockUser}
+                      onUnblock={handleUnblockUser}
+                      isBlockedByMe={blockedByMe}
                       canEdit={isMe && !isBusinessConversation}
                       canDelete={isMe && !isBusinessConversation}
                       canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
@@ -789,7 +829,9 @@ export default function ConversationThread({
           <p>
             {sendBlocked
               ? t('messages.blockedSendText')
-              : t('messages.recipientInactiveText')}
+              : conversationBlocked
+                ? t('messages.conversationBlockedText')
+                : t('messages.recipientInactiveText')}
           </p>
         </div>
       )}
