@@ -250,6 +250,19 @@ const CAPABILITIES = Object.freeze({
     // alone never prevented one.
     form: Object.freeze({ fields: Object.freeze([]) }),
   }),
+  'lender.participate': Object.freeze({
+    key: 'lender.participate',
+    version: 'lender-participate-policy-1',
+    intent: 'lend_on_platform_raises',
+    subjectTypes: Object.freeze(['self']),
+    reviewerClass: 'platform',
+    reviewPermission: 'review_lender_participation',
+    applicantMayRequest: false,
+    legacyModes: Object.freeze([]),
+    legacyRoles: Object.freeze([]),
+    activationRequirements: Object.freeze(['identity_verified', 'bank_account_linked', 'lender_agreement_signed']),
+    form: Object.freeze({ fields: Object.freeze([]) }),
+  }),
   'franchise.operate': Object.freeze({
     key: 'franchise.operate',
     version: 'franchise-policy-1',

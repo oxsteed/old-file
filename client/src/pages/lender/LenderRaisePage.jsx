@@ -1,0 +1,100 @@
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../hooks/useAuth';
+import useAccessProjection from '../../hooks/useAccessProjection';
+import PageShell from '../../components/PageShell';
+import { lenderAccessFromProjection } from '../../utils/lender';
+import { fundLenderRaise, getLenderRaise } from '../../api/lender';
+import LenderReturnCalculator from './LenderReturnCalculator';
+import { formatUsdCents, LenderNotice, lenderButtonClassName } from './LenderShared';
+
+export default function LenderRaisePage() {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const projection = useAccessProjection(user);
+  const access = lenderAccessFromProjection(projection);
+  const [raise, setRaise] = useState(null);
+  const [amountText, setAmountText] = useState('100000');
+  const [intervalMonths, setIntervalMonths] = useState(1);
+  const [interestStartDate, setInterestStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentMethod, setPaymentMethod] = useState('card');
+  const [message, setMessage] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!access.lenderEnabled || !access.canParticipate) return;
+    getLenderRaise(id).then((data) => setRaise(data.raise)).catch(() => setRaise(null));
+  }, [id, access]);
+
+  const fund = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const amountCents = Math.round(Number(amountText.replace(/[^\d.]/g, '')) * 100);
+      const result = await fundLenderRaise(
+        id,
+        { amountCents, payoutIntervalMonths: intervalMonths, paymentMethod },
+        crypto.randomUUID(),
+      );
+      setMessage(t('lender.raise.fundReserved', { id: result.commitment?.id }));
+    } catch (e) {
+      setMessage(e?.response?.data?.error || e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!raise) {
+    return (
+      <PageShell>
+        <p className="px-4 py-16 text-sm text-gray-400">{t('lender.common.loading')}</p>
+      </PageShell>
+    );
+  }
+
+  return (
+    <PageShell>
+      <div className="mx-auto max-w-6xl px-4 py-8">
+        <h1 className="text-2xl font-bold text-white">{raise.title}</h1>
+        <p className="mt-2 text-sm text-gray-400">
+          {t('lender.raise.terms', {
+            rate: (Number(raise.annual_rate_bps) / 100).toFixed(2),
+            term: raise.term_months,
+            goal: formatUsdCents(raise.goal_cents),
+          })}
+        </p>
+
+        <div className="mt-6">
+          <LenderReturnCalculator
+            raise={raise}
+            amountText={amountText}
+            onAmountTextChange={setAmountText}
+            intervalMonths={intervalMonths}
+            onIntervalMonthsChange={setIntervalMonths}
+            interestStartDate={interestStartDate}
+            onInterestStartDateChange={setInterestStartDate}
+          />
+        </div>
+
+        <section className="mt-8 rounded-2xl border border-gray-700 bg-gray-900 p-5">
+          <h2 className="text-base font-semibold text-white">{t('lender.raise.fundTitle')}</h2>
+          <LenderNotice tone="info">{t('lender.raise.fundNotice')}</LenderNotice>
+          <label className="mt-4 block text-sm text-gray-200">
+            {t('lender.raise.paymentMethod')}
+            <select className="mt-2 w-full max-w-xs rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+              <option value="card">{t('lender.raise.methods.card')}</option>
+              <option value="ach">{t('lender.raise.methods.ach')}</option>
+              <option value="proof">{t('lender.raise.methods.proof')}</option>
+            </select>
+          </label>
+          <button type="button" className={`${lenderButtonClassName} mt-4`} disabled={busy || raise.status !== 'open'} onClick={fund}>
+            {busy ? t('lender.common.loading') : t('lender.raise.reserveSlice')}
+          </button>
+          {message ? <p className="mt-3 text-sm text-gray-300" role="status">{message}</p> : null}
+        </section>
+      </div>
+    </PageShell>
+  );
+}

@@ -1,0 +1,19 @@
+// Lender client helpers (projection-only for flags; server enforces access).
+import { computeLenderInterestOnlyReturn } from '../shared/lenderInterestOnlyReturn.js';
+
+export function lenderAccessFromProjection(projection) {
+  const lender = projection?.lender || projection?.access?.lender || projection?.flags || {};
+  const personal = projection?.access?.personal || projection?.personal || [];
+  return {
+    lenderEnabled: lender.lenderEnabled === true,
+    lenderPilot: lender.lenderPilot === true,
+    canParticipate: personal.includes('lender.participate'),
+  };
+}
+
+export function lenderNavLinks(projection) {
+  if (!lenderAccessFromProjection(projection).lenderEnabled) return [];
+  return [{ id: 'lender', to: '/lender/dashboard', labelKey: 'nav.lender', primary: false }];
+}
+
+export { computeLenderInterestOnlyReturn };

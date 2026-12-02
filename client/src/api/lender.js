@@ -1,0 +1,37 @@
+import api from './axios';
+
+export function listLenderRaises() {
+  return api.get('/lender/raises').then((r) => r.data);
+}
+
+export function getLenderRaise(id) {
+  return api.get(`/lender/raises/${id}`).then((r) => r.data);
+}
+
+export function previewLenderReturn(id, body) {
+  return api.post(`/lender/raises/${id}/preview-return`, body).then((r) => r.data);
+}
+
+export function fundLenderRaise(id, body, idempotencyKey) {
+  return api.post(`/lender/raises/${id}/fund`, body, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  }).then((r) => r.data);
+}
+
+export function getLenderDashboard() {
+  return api.get('/lender/dashboard').then((r) => r.data);
+}
+
+export function requestLenderWithdrawal(body, idempotencyKey) {
+  return api.post('/lender/withdrawals', body, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  }).then((r) => r.data);
+}
+
+export function signLenderAgreement(agreementVersion) {
+  return api.post('/lender/agreement', { agreementVersion }).then((r) => r.data);
+}
+
+export function linkLenderBank(body) {
+  return api.post('/lender/bank', body).then((r) => r.data);
+}

@@ -235,6 +235,10 @@ const requireInvestorParticipationCapability = requireCapability('investor.parti
   modeFn: () => 'enforce',
   allowActivationIncomplete: true,
 });
+const requireLenderParticipationCapability = requireCapability('lender.participate', {
+  modeFn: () => 'enforce',
+  allowActivationIncomplete: true,
+});
 const requireFranchiseCapability = requireCapability('franchise.operate', {
   modeFn: flags.franchiseEnforcement,
   // G-26: franchise.operate is granted per territory; holding any active
@@ -282,4 +286,4 @@ const toolOwnerCapabilityGate = async function toolOwnerCapabilityGate(req, res,
   }
 };
 
-module.exports = { requireCapability, requireAnyCapability, requireHelperCapability, requireHelperSetupCapability, requireInvestorCapability, requireInvestorParticipationCapability, requireFranchiseCapability, toolOwnerCapabilityGate, isHelperActor, hasCapability };
+module.exports = { requireCapability, requireAnyCapability, requireHelperCapability, requireHelperSetupCapability, requireInvestorCapability, requireInvestorParticipationCapability, requireLenderParticipationCapability, requireFranchiseCapability, toolOwnerCapabilityGate, isHelperActor, hasCapability };

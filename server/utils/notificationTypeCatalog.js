@@ -591,6 +591,9 @@ const NOTIFICATION_TYPES = [
   { type: 'restaurant_incident_assigned', group: 'work' },
   { type: 'restaurant_access_change_handoff', group: 'work' },
   // <<< Groups 5-6
+  { type: 'lender_funds_confirmed', group: 'payments' },
+  { type: 'lender_payout_released', group: 'payments' },
+  { type: 'lender_invite_sent', group: 'account' },
 ];
 
 const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'support', 'account', 'other'];

@@ -296,6 +296,9 @@ const InvestCommitPage = lazyWithRetry(() => import('./pages/invest/InvestCommit
 const InvestMyInvestmentsPage = lazyWithRetry(() => import('./pages/invest/InvestMyInvestmentsPage'));
 const InvestEntityRaisePage = lazyWithRetry(() => import('./pages/invest/InvestEntityRaisePage'));
 const InvestEntityRaiseEditPage = lazyWithRetry(() => import('./pages/invest/InvestEntityRaiseEditPage'));
+const LenderDashboardPage = lazyWithRetry(() => import('./pages/lender/LenderDashboardPage'));
+const LenderRaisesPage = lazyWithRetry(() => import('./pages/lender/LenderRaisesPage'));
+const LenderRaisePage = lazyWithRetry(() => import('./pages/lender/LenderRaisePage'));
 const InvestEntityRaisesPage = lazyWithRetry(() => import('./pages/invest/InvestEntityRaisesPage'));
 const InvestEntityManagePage = lazyWithRetry(() => import('./pages/invest/InvestEntityManagePage'));
 const AffiliateDashboardPage = lazyWithRetry(() => import('./pages/AffiliateDashboardPage'));
@@ -747,6 +750,9 @@ export default function App() {
                     <Route path="/invest/opportunities/:id/commit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><InvestCommitPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/invest/apply"                 element={<Guarded><ProtectedRoute><RouteErrorBoundary><InvestApplicationPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/invest/my-investments"        element={<Guarded><ProtectedRoute><RouteErrorBoundary><InvestMyInvestmentsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/lender/dashboard"            element={<Guarded><ProtectedRoute><RouteErrorBoundary><LenderDashboardPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/lender/raises"               element={<Guarded><ProtectedRoute><RouteErrorBoundary><LenderRaisesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/lender/raises/:id"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><LenderRaisePage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* OxSteed Invest: entity fundraising. "Raise capital"
                         lives in the business workspace (BusinessHubPage
                         links here); these pages manage the entity's own
