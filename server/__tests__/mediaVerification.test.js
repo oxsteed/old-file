@@ -63,6 +63,24 @@ describe('OxSteed Media verification paths', () => {
     ]));
   });
 
+  test('a managed business appears as a publisher (Dec 2 B11)', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 'manager-1', is_verified: false, didit_status: 'pending' }] })
+      .mockResolvedValueOnce({ rows: [{ id: '12', business_name: 'Managed Works', is_verified: true }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const res = resMock();
+
+    await verification.getCenter({ user: { id: 'manager-1' } }, res);
+
+    const publishers = res.json.mock.calls[0][0].publishers;
+    expect(publishers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ actor_type: 'business', entity_id: '12', available: true, verified: true }),
+    ]));
+    // The business lookup includes the manager-membership predicate.
+    expect(pool.query.mock.calls[1][0]).toContain('business_members');
+    expect(pool.query.mock.calls[1][0]).toContain("bm.role = 'manager'");
+  });
+
   test('preserves an operational verification dependency error', async () => {
     pool.query.mockRejectedValueOnce({
       status: 503,

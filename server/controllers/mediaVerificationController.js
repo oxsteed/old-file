@@ -51,7 +51,17 @@ async function getCenter(req, res) {
               ORDER BY r.updated_at DESC
               LIMIT 1
            ) req ON TRUE
-          WHERE b.user_id = $1 AND COALESCE(b.deleted_at IS NULL, TRUE)
+          WHERE (b.user_id = $1 OR EXISTS (
+            -- Dec 2 audit batch (B11, D-1109): a business manager sees
+            -- the business publisher in Compose, with the same
+            -- owner/manager grant the Business Hub uses (an active
+            -- manager membership; see canEditProfile in
+            -- utils/businessOwnership.js).
+            SELECT 1 FROM business_members bm
+             WHERE bm.business_id = b.id AND bm.member_id = $1
+               AND bm.role = 'manager' AND bm.status = 'active'
+               AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+          )) AND COALESCE(b.deleted_at IS NULL, TRUE)
           ORDER BY b.is_primary DESC, b.created_at ASC`,
         [userId]
       ),

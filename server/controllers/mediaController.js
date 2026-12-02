@@ -20,6 +20,25 @@ const feedContext = require('../services/mediaFeedContext');
 const socketService = require('../services/socketService');
 const { sendMediaError } = require('../utils/mediaError');
 const auditService = require('../services/auditService');
+const { canEditProfile } = require('../utils/businessOwnership');
+
+// Dec 2 audit batch (B11, D-1109): a business manager may act for the
+// business's Media actor the same way the owner can. The actor itself
+// stays owned by the business owner; the manager's right comes from an
+// active manager membership. This SQL fragment is the same rule
+// `canEditProfile` in utils/businessOwnership.js applies in JS (owner or
+// effective_role 'manager' via resolveBusinessAccess): an active
+// business_members row with role 'manager' whose access has not expired.
+// Used in every actor-ownership WHERE in this file so a manager can
+// create, list, edit, publish, and delete business drafts end to end.
+function businessManagerAccessSql(actorAlias, userParam) {
+  return `(${actorAlias}.owner_user_id = ${userParam} OR (${actorAlias}.actor_type = 'business' AND ${actorAlias}.business_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM business_members bm
+     WHERE bm.business_id = ${actorAlias}.business_id AND bm.member_id = ${userParam}
+       AND bm.role = 'manager' AND bm.status = 'active'
+       AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+  )))`;
+}
 
 const MAX_LINKS_PER_POST = 5;
 const POSTS_PER_DAY = 10;
@@ -229,7 +248,14 @@ async function getOrCreateActor(userId, requested = {}, db = pool) {
     actorFilters.push(`id = $${actorParams.length}`);
   }
   const { rows } = await db.query(
-    `SELECT * FROM media_actors WHERE owner_user_id = $1
+    // Dec 2 audit batch (B11): when a business actor is explicitly
+    // requested, an active manager of that business may use it too — the
+    // actor stays owned by the business owner. Bare calls (no requested
+    // actor) keep the owner-only lookup so the fallback actor selection
+    // is unchanged.
+    `SELECT * FROM media_actors WHERE ${(requestedActorId || requestedType === 'business')
+      ? businessManagerAccessSql('media_actors', '$1')
+      : 'media_actors.owner_user_id = $1'}
        ${actorFilters.length ? `AND ${actorFilters.join(' AND ')}` : ''}
        ORDER BY created_at, id`,
     actorParams
@@ -250,10 +276,16 @@ async function getOrCreateActor(userId, requested = {}, db = pool) {
       if (!verified[0]) continue;
     } else if (existing.actor_type === 'business') {
       const { rows: verified } = await db.query(
-        `SELECT 1 FROM businesses WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL
-          AND is_active = TRUE AND is_business_verified = TRUE LIMIT 1`, [userId, existing.business_id]
+        `SELECT user_id FROM businesses WHERE id = $1 AND deleted_at IS NULL
+          AND is_active = TRUE AND is_business_verified = TRUE LIMIT 1`, [existing.business_id]
       );
       if (!verified[0]) continue;
+      // Dec 2 audit batch (B11): the business actor belongs to the
+      // business owner; an active manager of that business may use it too.
+      if (String(verified[0].user_id) !== String(userId)) {
+        const access = await canEditProfile(userId, existing.business_id);
+        if (!access) continue;
+      }
     } else if (existing.actor_type === 'restaurant') {
       const { rows: verified } = await db.query(
         `SELECT 1 FROM food_restaurants r WHERE r.owner_user_id = $1 AND r.id = $2
@@ -1205,7 +1237,7 @@ async function getDrafts(req, res) {
          JOIN media_actors a ON a.id = p.actor_id
         WHERE p.deleted_at IS NULL AND p.visibility = 'unlisted'
           AND p.processing_status IN ('draft', 'quarantine', 'failed', 'blocked', 'ready')
-          AND a.owner_user_id = $1 ${after}
+          AND ${businessManagerAccessSql('a', '$1')} ${after}
         ORDER BY p.updated_at DESC, p.id DESC
         LIMIT $${params.length}`,
       params
@@ -1234,7 +1266,7 @@ async function getDraft(req, res) {
          JOIN media_actors a ON a.id = p.actor_id
         WHERE p.id = $1 AND p.deleted_at IS NULL AND p.visibility = 'unlisted'
           AND p.processing_status IN ('draft', 'quarantine', 'failed', 'blocked', 'ready')
-          AND a.owner_user_id = $2
+          AND ${businessManagerAccessSql('a', '$2')}
         LIMIT 1`,
       [req.params.id, req.user.id]
     );
@@ -1514,22 +1546,28 @@ async function createPost(req, res) {
         return res.status(403).json({ error: 'That publisher is no longer available.', code: 'media_publisher_unavailable' });
       }
     } else if (businessId) {
-      // Verify user owns/manages this business.
+      // Dec 2 audit batch (B11, D-1109): verify the caller owns or manages
+      // this business, with the same owner/manager grant the Business Hub
+      // uses (canEditProfile). The business must still be verified.
       const { rows: biz } = await pool.query(
-        `SELECT id, business_name, profile_slug, logo_url, is_business_verified
+        `SELECT id, user_id, business_name, profile_slug, logo_url, is_business_verified
            FROM businesses
-          WHERE id::text = $1 AND user_id = $2 AND deleted_at IS NULL
+          WHERE id::text = $1 AND deleted_at IS NULL
             AND is_business_verified = TRUE`,
-        [businessId, userId]
+        [businessId]
       );
-      if (!biz[0]) return res.status(403).json({ error: 'Not authorized for this business' });
-      // Get or create business actor.
+      const bizAccess = biz[0] ? await canEditProfile(userId, businessId) : null;
+      if (!biz[0] || !bizAccess) return res.status(403).json({ error: 'Not authorized for this business' });
+      // Get or create business actor. The actor belongs to the business
+      // owner, never to whichever owner-or-manager is posting now — a
+      // manager who created it must not lock the owner out of their own
+      // actor, and the owner must not lock a manager out either.
       const { rows: actors } = await pool.query(
         `SELECT * FROM media_actors WHERE business_id = $1 AND actor_type = 'business'`,
         [businessId]
       );
       if (actors[0]) {
-        if (String(actors[0].owner_user_id) !== String(userId)) {
+        if (String(actors[0].owner_user_id) !== String(biz[0].user_id)) {
           return res.status(403).json({ error: 'The Media actor is not owned by this business owner', code: 'media_post_forbidden' });
         }
         actor = actors[0];
@@ -1537,7 +1575,7 @@ async function createPost(req, res) {
         const { rows: created } = await pool.query(
           `INSERT INTO media_actors (actor_type, owner_user_id, business_id, handle, display_name, avatar_url, verified_kind)
            VALUES ('business', $1, $2, $3, $4, $5, 'business') RETURNING *`,
-          [userId, businessId, biz[0].profile_slug || `business-${businessId}`, biz[0].business_name, biz[0].logo_url]
+          [biz[0].user_id, businessId, biz[0].profile_slug || `business-${businessId}`, biz[0].business_name, biz[0].logo_url]
         );
         actor = created[0];
       }
@@ -1806,7 +1844,7 @@ async function updateDraft(req, res) {
       `SELECT p.*, a.owner_user_id
          FROM media_posts p
          JOIN media_actors a ON a.id = p.actor_id
-        WHERE p.id = $1 AND a.owner_user_id = $2 AND p.deleted_at IS NULL
+        WHERE p.id = $1 AND ${businessManagerAccessSql('a', '$2')} AND p.deleted_at IS NULL
         FOR UPDATE`,
       [req.params.id, req.user.id]
     );
@@ -1870,7 +1908,7 @@ async function publishPost(req, res) {
          FROM media_posts p
          JOIN media_actors a ON a.id = p.actor_id
          JOIN users u ON u.id = a.owner_user_id
-        WHERE p.id = $1 AND a.owner_user_id = $2 AND p.deleted_at IS NULL
+        WHERE p.id = $1 AND ${businessManagerAccessSql('a', '$2')} AND p.deleted_at IS NULL
           AND u.deleted_at IS NULL AND u.is_active = TRUE AND u.is_banned = FALSE
         FOR UPDATE`,
       [req.params.id, req.user.id]
@@ -1996,7 +2034,7 @@ async function updatePost(req, res) {
       `UPDATE media_posts p
           SET body = $1, edited_at = NOW()
         FROM media_actors a
-       WHERE p.id = $2 AND p.actor_id = a.id AND a.owner_user_id = $3
+       WHERE p.id = $2 AND p.actor_id = a.id AND ${businessManagerAccessSql('a', '$3')}
          AND p.deleted_at IS NULL AND p.visibility = 'public'
          AND (a.actor_type = 'user' OR (${verifiedActorSql('a')}) = TRUE)
        RETURNING p.*`,
@@ -2025,7 +2063,7 @@ async function deletePost(req, res) {
       `UPDATE media_posts p
           SET deleted_at = NOW(), visibility = 'removed'
         FROM media_actors a
-       WHERE p.id = $1 AND p.actor_id = a.id AND a.owner_user_id = $2
+       WHERE p.id = $1 AND p.actor_id = a.id AND ${businessManagerAccessSql('a', '$2')}
          AND p.deleted_at IS NULL
       RETURNING p.id, p.parent_id, p.quoted_post_id`,
       [req.params.id, req.user.id]
