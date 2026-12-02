@@ -89,3 +89,30 @@ describe('shared email layout (Dec 2 B4)', () => {
     expect(text).not.toContain('&zwnj;');
   });
 });
+
+// Dec 2 audit batch (C8): EMAIL_LOGO_URL is documented in
+// docs/email-template-system.md and server/.env.example. The layout falls
+// back to the hosted brand icon on the app domain when the var is unset,
+// so branded mail never degrades to the "Ox" text badge.
+describe('email logo fallback (Dec 2 C8)', () => {
+  const prev = process.env.EMAIL_LOGO_URL;
+
+  afterEach(() => {
+    if (prev === undefined) delete process.env.EMAIL_LOGO_URL;
+    else process.env.EMAIL_LOGO_URL = prev;
+  });
+
+  test('unset EMAIL_LOGO_URL uses the hosted brand icon on the app domain', () => {
+    delete process.env.EMAIL_LOGO_URL;
+    const { html } = renderOxSteedEmail({ title: 'T', intro: 'Hi' });
+    expect(html).toContain('<img src="https://oxsteed.com/icons/icon-512.png" alt="OxSteed"');
+    expect(html).not.toContain('>Ox</span>');
+  });
+
+  test('EMAIL_LOGO_URL overrides the default logo', () => {
+    process.env.EMAIL_LOGO_URL = 'https://cdn.example.invalid/brand.png';
+    const { html } = renderOxSteedEmail({ title: 'T', intro: 'Hi' });
+    expect(html).toContain('<img src="https://cdn.example.invalid/brand.png" alt="OxSteed"');
+    expect(html).not.toContain('icon-512.png');
+  });
+});

@@ -134,7 +134,15 @@ function renderOxSteedEmail(options = {}) {
     ? `<p class="email-muted" style="margin:0 0 8px;color:#64748b;font-size:12px;line-height:1.55;">${[...footerLinks, ...(unsubscribeLink ? [unsubscribeLink] : [])].map((link) => `<a href="${escapeHtml(absoluteUrl(link.url))}" style="color:#c2410c;text-decoration:none;">${escapeHtml(textSafe(link.label))}</a>`).join(' &nbsp;·&nbsp; ')}</p>`
     : '';
   const footerLinksText = [...footerLinks, ...(unsubscribeLink ? [unsubscribeLink] : [])].map((link) => `${textSafe(link.label)}: ${absoluteUrl(link.url)}`).join('\n');
-  const logoUrl = process.env.EMAIL_LOGO_URL ? String(process.env.EMAIL_LOGO_URL) : '';
+  // Dec 2 audit batch (C8): the logo falls back to the hosted brand icon
+  // on the app domain (/icons/icon-512.png — the canonical share/SEO image,
+  // same mark as icons/icon.svg) when EMAIL_LOGO_URL is unset, so branded
+  // mail never degrades to the "Ox" text badge. Set EMAIL_LOGO_URL to
+  // override with a different hosted absolute URL (Coolify env, Emile's
+  // domain); see docs/email-template-system.md.
+  const logoUrl = process.env.EMAIL_LOGO_URL
+    ? String(process.env.EMAIL_LOGO_URL)
+    : absoluteUrl('/icons/icon-512.png');
   const logoHtml = logoUrl
     ? `<img src="${escapeHtml(logoUrl)}" alt="OxSteed" width="40" height="40" style="display:block;border:0;border-radius:10px;">`
     : `<span style="display:inline-block;width:40px;height:40px;border-radius:10px;background:#f97316;color:#ffffff;font-size:17px;font-weight:800;line-height:40px;text-align:center;">Ox</span>`;

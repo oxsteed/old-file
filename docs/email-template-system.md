@@ -19,6 +19,22 @@ Guest-chat verification emails now preserve the selected interface language and
 show the short-lived verification code separately from the 30-day conversation
 access code.
 
+## Logo
+
+The branded header shows the OxSteed logo above the wordmark
+(`server/utils/emailTemplate.js`).
+
+- `EMAIL_LOGO_URL` (optional, Coolify env, Emile's domain): an absolute
+  hosted URL for the logo image. Set it to override the default, e.g. a
+  CDN-hosted brand mark.
+- Default (no var set): `https://oxsteed.com/icons/icon-512.png` — the
+  hosted brand icon on the app domain (the canonical share/SEO image, the
+  same mark as `client/public/icons/icon.svg`), resolved through
+  `absoluteUrl` so it follows the site URL. The old "Ox" text badge
+  fallback is gone; branded mail never degrades to it.
+- The value is escaped before it is embedded in the `<img src>`; a relative
+  or malformed value is used as-is, so keep it an absolute `https://` URL.
+
 ## Delivery safeguards
 
 `sendEmail` continues to use Resend's `Idempotency-Key` when a caller supplies
@@ -39,8 +55,9 @@ keeps its subject, plain-text part, idempotency key and delivery semantics;
 only the HTML body moves onto the branded layout.
 
 - Booking mail (`server/services/bookingEmailService.js`): raw `<h2>`/`<ul>`
-  HTML, no branded layout. Also fix the double-escaping at `:168-169, 189`
-  (C7 leg) when it moves.
+  HTML, no branded layout. The double-escaping at `:168-169, 189` was fixed
+  in C7 (escape exactly once, at the HTML boundary); only the layout move
+  is still pending.
 - Careers notifications (`server/services/careers/notify.js:48-52`): own
   `<!doctype html>`; `dir` is `ar`-only.
 - Credit compliance notices (`server/services/creditCompliance/notices.js`,
@@ -54,7 +71,9 @@ only the HTML body moves onto the branded layout.
   HTML-only (no `text` part). Resolved/reply already use the branded helper
   (`server/utils/supportTicketEmail.js`).
 - Household invites (`server/controllers/householdController.js:233-238,
-  866-872`): text-only, raw token in the invite URL (B6 leg).
+  866-872`): text-only. The invite token was removed from the mail in B6
+  (the invitee accepts from the invitations list after signing in); only
+  the layout move is still pending.
 - Investor invite / OTP (`server/services/investorInvitationService.js:71-75,
   117`): unbranded HTML+text, OTP forced `'en'`.
 - Audit invites (`server/routes/auditRequests.js:829-833`): unbranded.
