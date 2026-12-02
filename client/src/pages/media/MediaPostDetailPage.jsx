@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import useDestructiveConfirm from '../../admin/hooks/useDestructiveConfirm';
 import { createPost, deletePost, getPost, getQuotes, getReplies, publishPost, recordView, replacePostLinks, searchMediaEntities, updatePost } from '../../api/media';
 import './MediaStyles.css';
 import MediaPostCard from './MediaPostCard';
@@ -15,6 +16,9 @@ export default function MediaPostDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  // Dec 2 audit batch (B15, P2-11): post delete goes through the app's
+  // confirmDestructive dialog, not a native browser confirm.
+  const { confirmDestructive, dialog: destructiveDialog } = useDestructiveConfirm();
   const [moderationUnavailable, setModerationUnavailable] = useState(false);
   const markModerationUnavailable = useCallback(() => setModerationUnavailable(true), []);
   useEffect(() => { setModerationUnavailable(false); }, [id]);
@@ -194,7 +198,12 @@ export default function MediaPostDetailPage() {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(t('media.post.deleteConfirm', { defaultValue: 'Delete this post?' }))) return;
+    const confirmed = await confirmDestructive({
+      title: t('media.post.deleteTitle'),
+      description: t('media.post.deleteConfirm'),
+      confirmLabel: t('media.post.deleteConfirmLabel'),
+    });
+    if (!confirmed) return;
     try {
       await deletePost(id);
       navigate('/media');
@@ -205,6 +214,7 @@ export default function MediaPostDetailPage() {
 
   return (
       <div className="media-post-detail">
+        {destructiveDialog}
         <PageMeta
           title={post?.body ? `${post.display_name}: ${post.body.slice(0, 70)}` : t('media.post.metaTitle')}
           description={post?.body || t('media.post.metaDescription')}

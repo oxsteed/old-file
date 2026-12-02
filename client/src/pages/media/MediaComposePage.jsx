@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import useDestructiveConfirm from '../../admin/hooks/useDestructiveConfirm';
 import { getCreditMinorUnits } from '../../lib/creditCurrency';
 import {
   AlertTriangle, ArrowDown, ArrowUp, Check, ChevronRight, CircleUserRound,
@@ -78,6 +79,9 @@ export default function MediaComposePage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
+  // Dec 2 audit batch (B15, P2-11): destructive guards go through the app's
+  // confirmDestructive dialog, not a native browser confirm.
+  const { confirmDestructive, dialog: destructiveDialog } = useDestructiveConfirm();
   const draftStorageKey = `${DRAFT_STORAGE_KEY}:${user?.id || 'anonymous'}`;
   const requestStorageKey = `${REQUEST_STORAGE_KEY}:${user?.id || 'anonymous'}`;
   const recoveredCreation = useRef(readPendingCreation(requestStorageKey));
@@ -247,19 +251,28 @@ export default function MediaComposePage() {
   }, [dirty, uploads.length, pendingUpload]);
 
   useEffect(() => {
-    const warnLinkNavigation = event => {
+    const warnLinkNavigation = async (event) => {
       if ((!dirtyRef.current && !uploads.length && !pendingUpload) || event.defaultPrevented || event.button !== 0) return;
       const link = event.target.closest?.('a[href]');
       if (!link || link.hasAttribute('download')) return;
       const target = new URL(link.href, window.location.href);
       if (target.origin === window.location.origin && target.pathname === window.location.pathname && target.search === window.location.search) return;
-      if (!window.confirm(t('media.compose.switchDraftConfirm'))) {
-        event.preventDefault(); event.stopImmediatePropagation();
-      }
+      // A modifier click opens a new tab and leaves this tab's draft intact,
+      // so it needs no guard. A plain click must be stopped first: the
+      // confirm dialog is async, so the original click cannot be resumed;
+      // on confirm, navigate to the link's destination directly.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      const leave = await confirmDestructive({
+        title: t('media.compose.unsavedChangesTitle'),
+        description: t('media.compose.switchDraftConfirm'),
+        confirmLabel: t('media.compose.leaveWithoutSaving'),
+      });
+      if (leave) window.location.assign(link.href);
     };
     document.addEventListener('click', warnLinkNavigation, true);
     return () => document.removeEventListener('click', warnLinkNavigation, true);
-  }, [pendingUpload, uploads.length, t]);
+  }, [pendingUpload, uploads.length, t, confirmDestructive]);
 
   useEffect(() => {
     if (!draftId || !pollingProcessing) {
@@ -544,18 +557,32 @@ export default function MediaComposePage() {
 
   const startNew = async () => {
     if (pendingUpload || submitting || transitioning) return;
-    if (uploads.length && !window.confirm(t('media.compose.switchDraftConfirm'))) return;
+    if (uploads.length && !(await confirmDestructive({
+      title: t('media.compose.switchDraftTitle'),
+      description: t('media.compose.switchDraftConfirm'),
+      confirmLabel: t('media.compose.switchDraftConfirmLabel'),
+    }))) return;
     setTransitioning(true);
     try {
       if ((dirty || creatingRef.current) && (!await saveDraft() || dirtyRef.current)
-          && !window.confirm(t('media.compose.switchDraftConfirm'))) return;
+          && !(await confirmDestructive({
+            title: t('media.compose.switchDraftTitle'),
+            description: t('media.compose.switchDraftConfirm'),
+            confirmLabel: t('media.compose.switchDraftConfirmLabel'),
+          }))) return;
       await saveQueueRef.current;
       resetDraft();
     } finally { setTransitioning(false); }
   };
 
   const discard = async () => {
-    if (!draftId || pendingUpload || transitioning || !window.confirm(t('media.compose.discardConfirm'))) return;
+    if (!draftId || pendingUpload || transitioning) return;
+    const confirmed = await confirmDestructive({
+      title: t('media.compose.discardTitle'),
+      description: t('media.compose.discardConfirm'),
+      confirmLabel: t('media.compose.discardConfirmLabel'),
+    });
+    if (!confirmed) return;
     setTransitioning(true);
     try { await saveQueueRef.current; await deletePost(draftId); resetDraft(); await refreshDrafts(); }
     catch (err) { setError(err.response?.data?.error || t('media.compose.discardFailed')); }
@@ -564,7 +591,11 @@ export default function MediaComposePage() {
 
   const selectDraft = async id => {
     if (pendingUpload || submitting || transitioning) return;
-    if ((dirty || uploads.length) && !window.confirm(t('media.compose.switchDraftConfirm'))) return;
+    if ((dirty || uploads.length) && !(await confirmDestructive({
+      title: t('media.compose.switchDraftTitle'),
+      description: t('media.compose.switchDraftConfirm'),
+      confirmLabel: t('media.compose.switchDraftConfirmLabel'),
+    }))) return;
     setTransitioning(true);
     try {
       await saveQueueRef.current;
@@ -615,6 +646,7 @@ export default function MediaComposePage() {
 
   return (
     <div className="media-compose-page">
+      {destructiveDialog}
       <header className="media-compose-page-heading">
         <div><p className="media-page-kicker">{t('media.compose.kicker')}</p><h1>{t('media.compose.title')}</h1><p>{t('media.compose.subtitle')}</p></div>
         <button type="button" className="media-icon-button" onClick={() => refreshDrafts()} aria-label={t('media.compose.refreshDrafts')} data-track="ui.404e9b230a.1"><RefreshCw size={19} /></button>
