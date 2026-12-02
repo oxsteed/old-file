@@ -593,3 +593,41 @@ describe('Dec 1 audit batch A15: admin conversation list hardening', () => {
     expect(guestLine).toContain("requirePermission('investigate_conversations')");
   });
 });
+
+// ─── Dec 1 audit batch B4 (D-1135) ─────────────────────────────────────────
+
+describe('Dec 1 audit batch B4: admin user write routes carry rejectImpersonated + strictLimiter', () => {
+  // Route: [method, path] — the audit's ranges, minus the verify route
+  // (deleted in A2) and plus the force-logout route in the same span.
+  const ROUTES = [
+    ['put', '/users/:userId/name'],
+    ['put', '/users/:userId/didit-enforcement'],
+    ['post', '/users/bulk-ban'],
+    ['post', '/users/:userId/ban'],
+    ['put', '/users/:userId/role'],
+    ['delete', '/users/:userId'],
+    ['post', '/users/:userId/cancel-pending-deletion'],
+    ['post', '/users/:userId/restore'],
+    ['post', '/super/force-logout/:userId'],
+    ['post', '/users/:userId/password'],
+    ['post', '/users/:userId/notes'],
+    ['put', '/users/:userId/notes/:noteId'],
+    ['delete', '/users/:userId/notes/:noteId'],
+    ['post', '/users/:userId/suspend'],
+    ['post', '/users/:userId/restrict'],
+    ['post', '/users/:userId/warn'],
+    ['post', '/users/:userId/reactivate'],
+    ['put', '/users/:userId/profile'],
+  ];
+
+  test.each(ROUTES)('%s %s carries both middlewares', (method, path) => {
+    const fs = require('fs');
+    const src = fs.readFileSync(
+      require('path').join(__dirname, '..', 'routes', 'admin.js'), 'utf8');
+    const line = src.split('\n').find((l) =>
+      l.includes(`router.${method}('${path}'`));
+    expect(line).toBeDefined();
+    expect(line).toContain('rejectImpersonated');
+    expect(line).toContain('strictLimiter');
+  });
+});
