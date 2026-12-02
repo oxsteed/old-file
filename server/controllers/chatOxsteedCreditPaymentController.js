@@ -970,9 +970,13 @@ exports.getCreditPayHint = async (req, res, next) => {
     const conv = await assertConversationParticipant(userId, conversationId, { writable: true });
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
 
-    // The conversation's own business wins over a client-supplied id (Area 4).
-    const businessId = conv.business_id || req.query.businessId || req.query.business_id || null;
-    const helperId = req.query.helperId || req.query.helper_id || conv.helper_id || null;
+    // Dec 1 audit batch (B10, D-1140): the hint answers for the thread's
+    // pinned payee only (decision 3). Client-supplied payee ids are
+    // ignored, matching payWithOxsteedCredit: a client helperId must not
+    // make the hint report eligibility for a provider the pay path would
+    // never pay.
+    const businessId = conv.business_id || null;
+    const helperId = conv.helper_id || null;
     let partnerEligible = false;
     let partnerError = null;
     let partnerCode = null;
