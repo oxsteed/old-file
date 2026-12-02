@@ -2,7 +2,8 @@
 
 const { sendNotification } = require('../notificationService');
 const { sendEmail } = require('../../utils/email');
-const { renderLenderLifecycleEmail, LIFECYCLE } = require('../../utils/lenderEmailTemplates');
+const { renderLenderLifecycleEmail } = require('../../utils/lenderEmailTemplates');
+const { getLifecycleCopy } = require('../../utils/lenderEmailI18n');
 const logger = require('../../utils/logger');
 const pool = require('../../db');
 
@@ -22,12 +23,14 @@ async function notifyLender(userId, type, { context = {}, details = [] } = {}) {
     details,
     ctaPath: context.linkUrl || '/lender/dashboard',
   });
+  const title = getLifecycleCopy(type, language).title || 'Lender update';
   try {
     const notif = await sendNotification({
       userId: String(userId),
       type,
+      title,
       body: rendered.text,
-      data: { title: LIFECYCLE[type]?.title || 'Lender update', html: rendered.html, ...context },
+      data: { title, html: rendered.html, ...context },
       action_url: context.linkUrl || '/lender/dashboard',
       idempotencyKey: context.idempotencyKey || `${type}:${userId}:${context.commitmentId || context.scheduledPayoutId || Date.now()}`,
     });
@@ -36,7 +39,7 @@ async function notifyLender(userId, type, { context = {}, details = [] } = {}) {
     if (email) {
       await sendEmail({
         to: email,
-        subject: LIFECYCLE[type]?.title || 'Lender update',
+        subject: title,
         text: rendered.text,
         html: rendered.html,
         idempotencyKey: `lender-email:${type}:${userId}:${context.commitmentId || context.withdrawalId || ''}`,
