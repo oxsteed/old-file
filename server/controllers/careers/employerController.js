@@ -201,7 +201,7 @@ exports.getApplication = handle(async (req, res) => {
   const opening = (await pool.query('SELECT * FROM career_openings WHERE id = $1', [app.opening_id])).rows[0];
   // The room key is a capability secret; the team only needs to know a room exists.
   const safeInterviews = interviews.map(({ video_room_key: roomKey, ...i }) => ({ ...i, has_video_room: Boolean(roomKey) }));
-  const card = applications.presentForEmployer(app, { checklist: checklistFor(opening, app), interviews: safeInterviews, offers: offerRows, events });
+  const card = applications.presentForEmployer(app, { checklist: checklistFor(opening, app), interviews: safeInterviews, offers: offerRows, events, includeScreenerAnswers: true });
   // Employer-only facts (rehire eligibility from this business's records,
   // and the status of a check this business ordered), §9.1.
   if (app.user_id && access.kind === 'business') {
@@ -213,8 +213,6 @@ exports.getApplication = handle(async (req, res) => {
   card.onboarding_run = run || null;
   // "Application viewed" for the candidate's tracker (docs/careers/marketplace.md §3).
   await pool.query('UPDATE career_applications SET employer_viewed_at = NOW() WHERE id = $1 AND employer_viewed_at IS NULL', [app.id]);
-  card.screener_answers = app.screener_answers || null;
-  card.screener_passed = app.screener_passed;
   card.ai_match = await aiMatch.matchForEmployer(pool, app.id);
   res.json({ application: card });
 });

@@ -509,8 +509,16 @@ function applicationInScope(access, app) {
 /**
  * Employer card for one application. Identity is hidden until an offer
  * when the opening says so (Q8); EEO answers are never included.
+ *
+ * Dec 1 audit batch (A11, D-1127): while identity is hidden the card
+ * strips everything that can identify the applicant or carry their
+ * words — city, cover letter, headline/summary (added_by_applicant)
+ * and shared facts — alongside the name/email/phone/resume_url the
+ * presenter already nulled. Screener answers are attached only through
+ * this presenter (detail view) and are withheld while hidden; the
+ * pass/fail signal (screener_passed) stays, it carries no identity.
  */
-function presentForEmployer(app, { checklist = null, interviews = [], offers = [], events = [] } = {}) {
+function presentForEmployer(app, { checklist = null, interviews = [], offers = [], events = [], includeScreenerAnswers = false } = {}) {
   const hide = app.hide_identity_until_offer && !['offer', 'hired', 'offer_declined'].includes(app.stage);
   const label = `#${app.applicant_number || app.id}`;
   return {
@@ -521,7 +529,7 @@ function presentForEmployer(app, { checklist = null, interviews = [], offers = [
     identity_hidden: hide,
     email: hide ? null : app.applicant_email,
     phone: hide ? null : app.phone,
-    city: app.city,
+    city: hide ? null : app.city,
     country_code: app.country_code,
     timezone: app.timezone,
     languages: app.languages,
@@ -533,15 +541,16 @@ function presentForEmployer(app, { checklist = null, interviews = [], offers = [
     needs_sponsorship: app.needs_sponsorship,
     work_auth_country: app.work_auth_country,
     preferred_location_ids: app.preferred_location_ids,
-    cover_letter: app.cover_letter,
+    cover_letter: hide ? null : app.cover_letter,
     has_resume: Boolean(app.resume_storage_key || app.resume_url),
     resume_url: hide ? null : app.resume_url,
     accommodation_requested: app.accommodation_requested,
-    shared_facts: app.is_guest ? [] : (app.profile_snapshot?.facts || []),
-    added_by_applicant: app.profile_snapshot?.added_by_you || null,
+    shared_facts: hide ? [] : (app.is_guest ? [] : (app.profile_snapshot?.facts || [])),
+    added_by_applicant: hide ? null : (app.profile_snapshot?.added_by_you || null),
     checklist,
     rejection_reason_code: app.rejection_reason_code,
     screener_passed: app.screener_passed ?? null,
+    ...(includeScreenerAnswers ? { screener_answers: hide ? null : (app.screener_answers || null) } : {}),
     created_at: app.created_at,
     updated_at: app.updated_at,
     interviews,
