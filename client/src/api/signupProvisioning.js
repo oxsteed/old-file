@@ -74,6 +74,45 @@ export const adminGetProvisioningDisclosurePreview = (id) =>
 export const adminGetProvisioningRetention = (id) =>
   api.get(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/retention`).then((r) => r.data);
 
+// D-1059..D-1063 (Group 17 slice 7): route an approved request to its
+// owning team, record the issuance the team reports, acknowledge
+// completion, and file / resolve provisioning exceptions. The tracker
+// lists open exceptions plus cases stalled in pending issuance.
+export const adminHandoffProvisioningRequest = (id, team, note, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/handoff`, {
+    ...(team ? { team } : {}),
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
+export const adminReportProvisioningIssuance = (id, outcome, reference, note, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/issuance`, {
+    outcome,
+    ...(reference ? { reference } : {}),
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
+export const adminAcknowledgeProvisioningRequest = (id, note, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/acknowledge`, {
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
+export const adminFileProvisioningException = (id, reason, detail) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/exceptions`, {
+    reason,
+    ...(detail ? { detail } : {}),
+  }).then((r) => r.data);
+
+export const adminResolveProvisioningException = (exceptionId, resolution) =>
+  api.post(`/admin/signup-provisioning-requests/exceptions/${encodeURIComponent(exceptionId)}/resolve`, {
+    resolution,
+  }).then((r) => r.data);
+
+export const adminListProvisioningExceptions = () =>
+  api.get('/admin/signup-provisioning-requests/exceptions').then((r) => r.data);
+
 export default {
   listMyProvisioningRequests,
   getMyProvisioningReceipt,
@@ -91,4 +130,10 @@ export default {
   adminSaveProvisioningPrivateNote,
   adminGetProvisioningDisclosurePreview,
   adminGetProvisioningRetention,
+  adminHandoffProvisioningRequest,
+  adminReportProvisioningIssuance,
+  adminAcknowledgeProvisioningRequest,
+  adminFileProvisioningException,
+  adminResolveProvisioningException,
+  adminListProvisioningExceptions,
 };

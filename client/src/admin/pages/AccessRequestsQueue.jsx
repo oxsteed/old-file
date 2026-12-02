@@ -7,13 +7,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { accessAPI } from '../../api/access';
-import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention } from '../../api/signupProvisioning';
+import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention, adminHandoffProvisioningRequest, adminReportProvisioningIssuance, adminAcknowledgeProvisioningRequest, adminFileProvisioningException, adminResolveProvisioningException, adminListProvisioningExceptions } from '../../api/signupProvisioning';
 
 const NS = 'common';
 const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
 // D-1030: provisioning program filter. Kinds are the provisioning half's
 // program dimension, localized via progressiveAccess.provisioning.kinds.*.
 const PROV_KINDS = ['staff_reviewer', 'staff_support', 'staff_operations', 'device', 'service_account', 'partner_application'];
+// D-1060 (Group 17 slice 7, 882): the owning-team registry, mirrored
+// from server/services/access/provisioningTeams.js.
+const PROV_TEAMS = ['admin_accounts', 'platform_credentials', 'partnerships', 'operations'];
+// D-1060: the default team per kind, mirrored from the same server file.
+const DEFAULT_TEAM_BY_KIND = {
+  staff_reviewer: 'admin_accounts', staff_support: 'admin_accounts', staff_operations: 'admin_accounts',
+  device: 'platform_credentials', service_account: 'platform_credentials', partner_application: 'partnerships',
+};
 const REASONS = ['review_complete', 'service_area_required', 'service_categories_required', 'identity_verification_required',
   'business_details_required', 'ownership_not_verified', 'duplicate_request', 'not_eligible_in_market', 'policy_not_met', 'other_contact_support'];
 const errorCode = (err) => err?.response?.data?.code || null;
@@ -1109,6 +1117,84 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
     finally { setProvRetentionBusy(false); }
   };
+  // D-1059..D-1063 (Group 17 slice 7, 881-885): route an approved request
+  // to its owning team, record the issuance the team reports, acknowledge
+  // completion, and file / resolve provisioning exceptions. A version
+  // conflict reloads the queue and the detail, like the decision-note
+  // save above; the server re-checks authority on every call.
+  const [handoffTeam, setHandoffTeam] = useState('');
+  const [handoffNote, setHandoffNote] = useState('');
+  const [issuanceOutcome, setIssuanceOutcome] = useState('issued');
+  const [issuanceReference, setIssuanceReference] = useState('');
+  const [issuanceNote, setIssuanceNote] = useState('');
+  const [ackNote, setAckNote] = useState('');
+  const [exReason, setExReason] = useState('');
+  const [exDetail, setExDetail] = useState('');
+  const [exResolutions, setExResolutions] = useState({});
+  const routeFail = (err) => {
+    const code = errorCode(err);
+    if (code === 'request_version_conflict') {
+      toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
+      onChanged();
+    } else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+  };
+  const doHandoff = async () => {
+    if (busy === 'handoff') return;
+    setBusy('handoff');
+    try {
+      await adminHandoffProvisioningRequest(req.id, handoffTeam || undefined, handoffNote.trim() || undefined, req.version);
+      toast.success(t('progressiveAccess.admin.provisioning.routing.handedOff', { ns: NS }));
+      setHandoffNote('');
+      await loadDetail();
+      onChanged();
+    } catch (err) { routeFail(err); } finally { setBusy(null); }
+  };
+  const doIssuance = async () => {
+    if (busy === 'issuance') return;
+    setBusy('issuance');
+    try {
+      await adminReportProvisioningIssuance(req.id, issuanceOutcome, issuanceReference.trim() || undefined, issuanceNote.trim() || undefined, req.version);
+      toast.success(t('progressiveAccess.admin.provisioning.routing.reported', { ns: NS }));
+      setIssuanceReference('');
+      setIssuanceNote('');
+      await loadDetail();
+      onChanged();
+    } catch (err) { routeFail(err); } finally { setBusy(null); }
+  };
+  const doAcknowledge = async () => {
+    if (busy === 'acknowledge') return;
+    setBusy('acknowledge');
+    try {
+      await adminAcknowledgeProvisioningRequest(req.id, ackNote.trim() || undefined, req.version);
+      toast.success(t('progressiveAccess.admin.provisioning.routing.acknowledged', { ns: NS }));
+      setAckNote('');
+      await loadDetail();
+      onChanged();
+    } catch (err) { routeFail(err); } finally { setBusy(null); }
+  };
+  const doFileException = async () => {
+    if (busy === 'exception' || !exReason.trim()) return;
+    setBusy('exception');
+    try {
+      await adminFileProvisioningException(req.id, exReason.trim(), exDetail.trim() || undefined);
+      toast.success(t('progressiveAccess.admin.provisioning.exceptions.filed', { ns: NS }));
+      setExReason('');
+      setExDetail('');
+      await loadDetail();
+    } catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); } finally { setBusy(null); }
+  };
+  const doResolveException = async (exceptionId) => {
+    const resolution = (exResolutions[exceptionId] || '').trim();
+    if (busy === 'exception-resolve' || !resolution) return;
+    setBusy('exception-resolve');
+    try {
+      await adminResolveProvisioningException(exceptionId, resolution);
+      toast.success(t('progressiveAccess.admin.provisioning.exceptions.resolved', { ns: NS }));
+      setExResolutions((current) => ({ ...current, [exceptionId]: '' }));
+      await loadDetail();
+      onChanged();
+    } catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); } finally { setBusy(null); }
+  };
   const inputCls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 
   const loadDetail = async () => {
@@ -1386,6 +1472,13 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
           {req.decisionNote ? ` · ${req.decisionNote}` : ''}
         </p>
       )}
+      {req.status === 'approved' && (
+        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+          {req.owningTeam ? `${t(`progressiveAccess.provisioning.teams.${req.owningTeam}`, { ns: NS, defaultValue: req.owningTeam })} · ` : ''}
+          {t(`progressiveAccess.provisioning.issuance.${req.issuanceStatus}`, { ns: NS, defaultValue: req.issuanceStatus })}
+          {req.acknowledgedAt ? ` · ${t('progressiveAccess.admin.provisioning.routing.acknowledgedLabel', { ns: NS })}` : ''}
+        </p>
+      )}
       <div className="mt-3">
         <button
           type="button"
@@ -1564,6 +1657,157 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     </dl>
                   )}
                 </div>
+                {req.status === 'approved' && (
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.routing.title', { ns: NS })}</p>
+                    <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.routing.team', { ns: NS })}</dt>
+                        <dd>{req.owningTeam ? t(`progressiveAccess.provisioning.teams.${req.owningTeam}`, { ns: NS, defaultValue: req.owningTeam }) : '—'}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.routing.issuanceTitle', { ns: NS })}</dt>
+                        <dd>{t(`progressiveAccess.provisioning.issuance.${req.issuanceStatus}`, { ns: NS, defaultValue: req.issuanceStatus })}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.routing.acknowledgeTitle', { ns: NS })}</dt>
+                        <dd>{req.acknowledgedAt ? t('progressiveAccess.admin.provisioning.routing.acknowledgedLabel', { ns: NS }) : t('progressiveAccess.admin.provisioning.routing.notAcknowledged', { ns: NS })}</dd>
+                      </div>
+                    </dl>
+                    {req.canHandoff && (
+                      <div className="mt-2 space-y-2">
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.routing.team', { ns: NS })}
+                          <select className={inputCls} value={handoffTeam} onChange={(e) => setHandoffTeam(e.target.value)}>
+                            <option value="">{t('progressiveAccess.admin.provisioning.routing.defaultTeam', { ns: NS, team: t(`progressiveAccess.provisioning.teams.${DEFAULT_TEAM_BY_KIND[req.kind] || 'operations'}`, { ns: NS, defaultValue: DEFAULT_TEAM_BY_KIND[req.kind] || 'operations' }) })}</option>
+                            {PROV_TEAMS.map((tm) => <option key={tm} value={tm}>{t(`progressiveAccess.provisioning.teams.${tm}`, { ns: NS, defaultValue: tm })}</option>)}
+                          </select>
+                        </label>
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.routing.handoffNote', { ns: NS })}
+                          <input className={inputCls} maxLength={2000} value={handoffNote} placeholder={t('progressiveAccess.admin.provisioning.routing.handoffNotePlaceholder', { ns: NS })} onChange={(e) => setHandoffNote(e.target.value)} />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={busy === 'handoff'}
+                          onClick={doHandoff}
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          data-track="ui.admin.access_requests.provisioning_handoff"
+                        >
+                          {t('progressiveAccess.admin.provisioning.routing.handoff', { ns: NS })}
+                        </button>
+                      </div>
+                    )}
+                    {req.canReportIssuance && (
+                      <div className="mt-2 space-y-2">
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.routing.outcome', { ns: NS })}
+                          <select className={inputCls} value={issuanceOutcome} onChange={(e) => setIssuanceOutcome(e.target.value)}>
+                            <option value="issued">{t('progressiveAccess.admin.provisioning.routing.issued', { ns: NS })}</option>
+                            <option value="failed">{t('progressiveAccess.admin.provisioning.routing.failed', { ns: NS })}</option>
+                          </select>
+                        </label>
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.routing.reference', { ns: NS })}
+                          <input className={inputCls} maxLength={200} value={issuanceReference} onChange={(e) => setIssuanceReference(e.target.value)} />
+                          <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.routing.referenceHelp', { ns: NS })}</span>
+                        </label>
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.routing.note', { ns: NS })}
+                          <input className={inputCls} maxLength={2000} value={issuanceNote} onChange={(e) => setIssuanceNote(e.target.value)} />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={busy === 'issuance'}
+                          onClick={doIssuance}
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          data-track="ui.admin.access_requests.provisioning_issuance_report"
+                        >
+                          {t('progressiveAccess.admin.provisioning.routing.report', { ns: NS })}
+                        </button>
+                      </div>
+                    )}
+                    {req.canAcknowledge && (
+                      <div className="mt-2 space-y-2">
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.routing.note', { ns: NS })}
+                          <input className={inputCls} maxLength={2000} value={ackNote} onChange={(e) => setAckNote(e.target.value)} />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={busy === 'acknowledge'}
+                          onClick={doAcknowledge}
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          data-track="ui.admin.access_requests.provisioning_acknowledge"
+                        >
+                          {t('progressiveAccess.admin.provisioning.routing.acknowledge', { ns: NS })}
+                        </button>
+                      </div>
+                    )}
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.exceptions.title', { ns: NS })}</p>
+                      {(provDetail.exceptions || []).length === 0 ? (
+                        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.exceptions.empty', { ns: NS })}</p>
+                      ) : (
+                        <ul className="mt-1 space-y-2 text-xs">
+                          {(provDetail.exceptions || []).map((ex) => (
+                            <li key={ex.id} className="space-y-1">
+                              <span className="text-gray-900 dark:text-gray-100" dir="auto">
+                                {ex.reason}
+                                {ex.detail ? ` · ${ex.detail}` : ''}
+                                {' · '}
+                                {ex.status === 'open'
+                                  ? t('progressiveAccess.admin.provisioning.exceptions.open', { ns: NS })
+                                  : t('progressiveAccess.admin.provisioning.exceptions.resolvedLabel', { ns: NS })}
+                                {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                              </span>
+                              {ex.status === 'open' && (
+                                <span className="flex flex-wrap items-center gap-2">
+                                  <input
+                                    className={inputCls}
+                                    maxLength={2000}
+                                    value={exResolutions[ex.id] || ''}
+                                    placeholder={t('progressiveAccess.admin.provisioning.exceptions.resolutionPlaceholder', { ns: NS })}
+                                    onChange={(e) => setExResolutions((current) => ({ ...current, [ex.id]: e.target.value }))}
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={busy === 'exception-resolve' || !(exResolutions[ex.id] || '').trim()}
+                                    onClick={() => doResolveException(ex.id)}
+                                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                                    data-track="ui.admin.access_requests.provisioning_exception_resolve"
+                                  >
+                                    {t('progressiveAccess.admin.provisioning.exceptions.resolve', { ns: NS })}
+                                  </button>
+                                </span>
+                              )}
+                              {ex.resolution && <span className="block text-gray-600 dark:text-gray-300" dir="auto">{ex.resolution}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="mt-2 space-y-2">
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.exceptions.reason', { ns: NS })}
+                          <input className={inputCls} maxLength={200} value={exReason} placeholder={t('progressiveAccess.admin.provisioning.exceptions.reasonPlaceholder', { ns: NS })} onChange={(e) => setExReason(e.target.value)} />
+                        </label>
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.exceptions.detail', { ns: NS })}
+                          <input className={inputCls} maxLength={2000} value={exDetail} onChange={(e) => setExDetail(e.target.value)} />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={busy === 'exception' || !exReason.trim()}
+                          onClick={doFileException}
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          data-track="ui.admin.access_requests.provisioning_exception_file"
+                        >
+                          {t('progressiveAccess.admin.provisioning.exceptions.file', { ns: NS })}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -1592,6 +1836,10 @@ export default function AccessRequestsQueue() {
   const [provRequests, setProvRequests] = useState([]);
   const [provStatus, setProvStatus] = useState('pending');
   const [provKind, setProvKind] = useState('');
+  // D-1060/D-1063 (Group 17 slice 7, 882/885): the owning-team filter and
+  // the exception tracker for the provisioning half.
+  const [provTeam, setProvTeam] = useState('');
+  const [provTracker, setProvTracker] = useState(null);
   // D-1036 (Group 17 slice 2, 858): owner filter for the provisioning half.
   const [provOwner, setProvOwner] = useState('all');
   const [provCursor, setProvCursor] = useState(null);
@@ -1618,14 +1866,20 @@ export default function AccessRequestsQueue() {
     });
   }, []);
 
+  const loadProvTracker = useCallback(async () => {
+    try { setProvTracker(await adminListProvisioningExceptions()); }
+    catch { setProvTracker(null); }
+  }, []);
+
   const loadProvisioning = useCallback(async (after = null) => {
     setProvFailed(false);
     setProvOutOfScope(false);
     try {
-      const d = await adminListProvisioningRequests({ status: provStatus, kind: provKind || undefined, assigned: provOwner === 'all' ? undefined : provOwner, after: after || undefined, limit: 25 });
+      const d = await adminListProvisioningRequests({ status: provStatus, kind: provKind || undefined, assigned: provOwner === 'all' ? undefined : provOwner, team: provTeam || undefined, after: after || undefined, limit: 25 });
       setProvRequests((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
       setProvCursor(d.nextCursor || null);
       setProvTotal(typeof d.total === 'number' ? d.total : null);
+      loadProvTracker();
     } catch (err) {
       // D-1029: a reviewer with no provisioning scope gets 403. That is a
       // scope answer, not a load failure: show an empty list plus a note.
@@ -1638,7 +1892,7 @@ export default function AccessRequestsQueue() {
         setProvFailed(true);
       }
     }
-  }, [provStatus, provKind, provOwner]);
+  }, [provStatus, provKind, provOwner, provTeam, loadProvTracker]);
 
   useEffect(() => { loadProvisioning(); }, [loadProvisioning]);
 
@@ -1839,7 +2093,54 @@ export default function AccessRequestsQueue() {
               {['all', 'mine', 'unassigned'].map((o) => <option key={o} value={o}>{t(`progressiveAccess.admin.ownerFilter.${o}`, { ns: NS })}</option>)}
             </select>
           </label>
+          <label className="text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.provisioning.routing.team', { ns: NS })}
+            <select className={`${selectCls} block`} value={provTeam} onChange={(e) => setProvTeam(e.target.value)} data-track="ui.admin.access_requests.provisioning_team_filter">
+              <option value="">{t('progressiveAccess.admin.all', { ns: NS })}</option>
+              {PROV_TEAMS.map((tm) => <option key={tm} value={tm}>{t(`progressiveAccess.provisioning.teams.${tm}`, { ns: NS, defaultValue: tm })}</option>)}
+            </select>
+          </label>
         </div>
+        {provTracker && (
+          <div className="mb-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.tracker.title', { ns: NS })}</p>
+            {provTracker.exceptions.length === 0 && provTracker.stalled.length === 0 ? (
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.empty', { ns: NS })}</p>
+            ) : (
+              <>
+                {provTracker.exceptions.length > 0 && (
+                  <div className="mt-2">
+                    <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.open', { ns: NS })}</p>
+                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                      {provTracker.exceptions.map((ex) => (
+                        <li key={ex.id} dir="auto">
+                          {ex.reason}
+                          {` · ${t(`progressiveAccess.provisioning.kinds.${ex.kind}`, { ns: NS, defaultValue: ex.kind })}`}
+                          {ex.applicantName ? ` · ${ex.applicantName}` : ''}
+                          {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {provTracker.stalled.length > 0 && (
+                  <div className="mt-2">
+                    <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.stalled', { ns: NS })}</p>
+                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                      {provTracker.stalled.map((r) => (
+                        <li key={r.id}>
+                          {t(`progressiveAccess.provisioning.kinds.${r.kind}`, { ns: NS, defaultValue: r.kind })}
+                          {r.applicantName ? ` · ${r.applicantName}` : ''}
+                          {r.handoffAt ? ` · ${t('progressiveAccess.admin.provisioning.tracker.stalledFor', { ns: NS, days: Math.max(0, Math.floor((Date.now() - new Date(r.handoffAt).getTime()) / 86400000)) })}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
         {provOutOfScope && (
           <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.outOfScope', { ns: NS })}</p>
         )}

@@ -6644,7 +6644,19 @@
         "staff_reviewer": "Revizè anplwaye",
         "staff_support": "Ajan sipò anplwaye"
       },
-      "title": "Demann pwovizyon"
+      "title": "Demann pwovizyon",
+      "teams": {
+        "admin_accounts": "Kont administratè",
+        "platform_credentials": "Idantifyan platfòm",
+        "partnerships": "Patenarya",
+        "operations": "Operasyon"
+      },
+      "issuance": {
+        "not_started": "Poko kòmanse",
+        "pending": "Emisyon an atant",
+        "issued": "Emèt",
+        "failed": "Echwe"
+      }
     },
     "resumes": {
       "creditStatus": {
@@ -6885,7 +6897,52 @@
         "detail": "Detay",
         "timeline": "Kwoloji",
         "subtitle": "Demann anplwaye, aparèy, kont sèvis, ak patnè ki soti nan enskripsyon. Yon desizyon anrejistre ki moun ki deside; li pa bay anyen poukont li.",
-        "title": "Demann pwovizyon enskripsyon"
+        "title": "Demann pwovizyon enskripsyon",
+        "routing": {
+          "title": "Wout aprovizyonman",
+          "team": "Ekip responsab",
+          "defaultTeam": "Pa defo: {{team}}",
+          "handoff": "Remèt",
+          "handoffNote": "Nòt remiz",
+          "handoffNotePlaceholder": "Sa ekip la bezwen konnen",
+          "handedOff": "Remèt bay ekip responsab la.",
+          "issuanceTitle": "Emisyon",
+          "outcome": "Rezilta",
+          "issued": "Emèt",
+          "failed": "Echwe",
+          "reference": "Referans",
+          "referenceHelp": "Kont lan oswa id idantifyan ekip la rapòte.",
+          "note": "Nòt",
+          "report": "Rapòte emisyon an",
+          "reported": "Emisyon an rapòte.",
+          "acknowledgeTitle": "Konplèman",
+          "acknowledge": "Konfime konplèman an",
+          "acknowledged": "Konplèman an konfime.",
+          "acknowledgedLabel": "Konfime",
+          "notAcknowledged": "Poko konfime"
+        },
+        "exceptions": {
+          "title": "Eksepsyon aprovizyonman",
+          "empty": "Pa gen eksepsyon sou dosye sa a.",
+          "file": "Anrejistre yon eksepsyon",
+          "reason": "Rezon",
+          "reasonPlaceholder": "Sa ki pa t mache",
+          "detail": "Detay",
+          "resolve": "Rezoud",
+          "resolution": "Rezolisyon",
+          "resolutionPlaceholder": "Kijan li te rezoud",
+          "resolved": "Eksepsyon an rezoud.",
+          "open": "Louvri",
+          "resolvedLabel": "Rezoud",
+          "filed": "Eksepsyon an anrejistre."
+        },
+        "tracker": {
+          "title": "Eksepsyon aprovizyonman",
+          "open": "Eksepsyon ki louvri",
+          "stalled": "Bloke nan emisyon an atant",
+          "stalledFor": "{{days}} jou depi remiz la",
+          "empty": "Anyen pa bloke: pa gen eksepsyon ki louvri ni dosye ki bloke."
+        }
       },
       "title": "Aplikasyon pou aksè",
       "subtitle": "Revize aplikasyon pou aksè èd, biznis ak lòt aksè.",
@@ -7103,7 +7160,10 @@
       "edit_public_reason": "Rezon piblik korije",
       "restrict_attachment": "Fichye a gen restriksyon",
       "unrestrict_attachment": "Restriksyon fichye a retire",
-      "decision_note_edited": "Nòt desizyon an korije"
+      "decision_note_edited": "Nòt desizyon an korije",
+      "handoff": "Remèt pou aprovizyonman",
+      "issuance_reported": "Emisyon an rapòte",
+      "acknowledged": "Konplèman an konfime"
     },
     "attachments": {
       "title": "Dokiman yo tache",

@@ -20,6 +20,7 @@ const triage = require('./access/triage');
 const reviewService = require('./access/reviewService');
 const privateNotes = require('./access/privateNotes');
 const retention = require('./access/retention');
+const provisioningTeams = require('./access/provisioningTeams');
 
 // D-1029/D-1032: the kind list lives in triage.js (one definition shared
 // by the scope check, the priority derivation and this service).
@@ -42,6 +43,9 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
   const isOwner = !!(reviewer && assignedId && String(reviewer.id) === assignedId);
   const isSuper = !!(scope && scope.isSuper);
   const canAct = row.status === 'pending' && !!reviewer;
+  // D-1059..D-1062: routing acts on approved cases, where canAct (which
+  // gates the pending-case actions) is false by definition.
+  const canRoute = row.status === 'approved' && !!reviewer;
   return {
     id: String(row.id),
     userId: String(row.user_id),
@@ -75,6 +79,24 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     // D-1043 (Group 17 slice 3, 865): the linked duplicate, if any, so a
     // link/unlink response shows the link state without a refetch.
     duplicateOfId: row.duplicate_of_id ? String(row.duplicate_of_id) : null,
+    // D-1059..D-1062 (Group 17 slice 7, 881-884): the routing state. The
+    // flags say what this reviewer may do next; the server re-checks on
+    // every call. An applicant sees the same fields on their own list, so
+    // they can watch their case move after approval.
+    owningTeam: row.owning_team || null,
+    handoffAt: row.handoff_at || null,
+    handoffBy: row.handoff_by ? String(row.handoff_by) : null,
+    handoffNote: row.handoff_note || null,
+    issuanceStatus: row.issuance_status || 'not_started',
+    issuedAt: row.issued_at || null,
+    issuedBy: row.issued_by ? String(row.issued_by) : null,
+    issuedReference: row.issued_reference || null,
+    acknowledgedAt: row.acknowledged_at || null,
+    acknowledgedBy: row.acknowledged_by ? String(row.acknowledged_by) : null,
+    acknowledgementNote: row.acknowledgement_note || null,
+    canHandoff: canRoute && ['not_started', 'failed'].includes(row.issuance_status || 'not_started'),
+    canReportIssuance: canRoute && row.issuance_status === 'pending',
+    canAcknowledge: canRoute && row.issuance_status === 'issued' && !row.acknowledged_at,
   };
 }
 
@@ -203,7 +225,7 @@ function decodeProvCursor(value) {
  * counted under the exact same scope and filters. No reviewer scope means
  * no cases: 403, never an empty list that looks like "nothing waiting".
  */
-async function listQueue({ status = 'pending', kind = null, assigned = null, limit = 50, after = null, reviewer = null } = {}) {
+async function listQueue({ status = 'pending', kind = null, assigned = null, team = null, limit = 50, after = null, reviewer = null } = {}) {
   if (!reviewer || !reviewer.id) throw err(403, 'decision_not_permitted', 'You cannot review provisioning requests.');
   const scope = await reviewService.loadReviewer(reviewer);
   const visible = triage.visibleProvisioningKinds(scope);
@@ -229,6 +251,15 @@ async function listQueue({ status = 'pending', kind = null, assigned = null, lim
     where.push(`r.assigned_reviewer_id = $${params.length}::uuid`);
   } else if (assigned === 'unassigned') {
     where.push('r.assigned_reviewer_id IS NULL');
+  }
+  // D-1060 (Group 17 slice 7, 882): the owning-team filter, so a team
+  // finds its handed-off cases. An unknown code is a client bug.
+  if (team != null && team !== '') {
+    if (!provisioningTeams.isTeam(team)) {
+      throw err(400, 'validation_failed', 'Invalid owning team.', { fields: { team: 'invalid' } });
+    }
+    params.push(team);
+    where.push(`r.owning_team = $${params.length}`);
   }
   // The total counts every row matching scope and filters, not just the
   // rows after the cursor: it is the queue size, not the remainder.
@@ -614,6 +645,11 @@ const PROVISIONING_TIMELINE_KINDS = {
   // D-1054 (Group 17 slice 6, 876): a corrected decision note shows in
   // the timeline like any other reviewer act on the case.
   edit_decision_note: 'decision_note_edited',
+  // D-1059..D-1062 (Group 17 slice 7, 881-884): the routing acts show in
+  // the timeline like any other reviewer act on the case.
+  handoff: 'handoff',
+  issuance_reported: 'issuance_reported',
+  acknowledge: 'acknowledged',
 };
 
 function provisioningTimelineFromHistory(historyRows, row) {
@@ -727,6 +763,8 @@ async function getForReview({ reviewerId, id }) {
     duplicates, duplicateOf, timeline: await provisioningTimeline(row),
     // D-1055 (Group 17 slice 6, 877): the reviewer-only private note.
     privateNote: await privateNotes.getNote('provisioning', row.id),
+    // D-1063 (Group 17 slice 7, 885): the case's provisioning exceptions.
+    exceptions: await listCaseExceptions(row.id),
   };
 }
 
@@ -817,6 +855,324 @@ async function editDecisionNote({ reviewerId, id, note, expectedVersion }) {
     });
     return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
   });
+}
+
+/**
+ * D-1059..D-1062 (Group 17 slice 7, 881-884): route an approved request
+ * to the team that will provision it out of band, track the issuance the
+ * team reports, and acknowledge completion. Every routing mutation runs
+ * in one transaction with its history row (D-1052's pattern) under the
+ * row lock with an expectedVersion check (D-1051's pattern), so a stale
+ * read 409s with the current row. Nothing here provisions anything: the
+ * system mints no credential and creates no account; the owning team's
+ * report is only recorded (G-4 still holds).
+ */
+async function handoff({ reviewerId, id, team = null, note = null, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  return withTx(async (client) => {
+    const row = await loadJoinedClient(client, id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    // D-1060: an omitted team falls back to the kind's default team; an
+    // unknown code is a 400, never a stored typo.
+    const cleanTeam = team == null || team === '' ? provisioningTeams.defaultTeamForKind(row.kind) : String(team);
+    if (!provisioningTeams.isTeam(cleanTeam)) {
+      const error = err(400, 'validation_failed', 'Unknown owning team.');
+      error.fields = { team: 'invalid' };
+      throw error;
+    }
+    if (note != null && (typeof note !== 'string' || note.length > 2000)) {
+      const error = err(400, 'validation_failed', 'Note too long.');
+      error.fields = { note: 'too_long' };
+      throw error;
+    }
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
+    if (row.status !== 'approved') {
+      const error = err(409, 'invalid_transition', 'Only an approved request can be handed off for provisioning.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    if (!['not_started', 'failed'].includes(row.issuance_status)) {
+      const error = err(409, 'invalid_transition', 'This request has already been handed off.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    const cleanNote = note ? String(note).slice(0, 2000) : null;
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET owning_team = $2, handoff_at = NOW(), handoff_by = $3, handoff_note = $4,
+              issuance_status = 'pending', version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $5
+        RETURNING *`,
+      [id, cleanTeam, reviewerId, cleanNote, expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    await writeHistory(client, rows[0], {
+      action: 'handoff', fromStatus: row.status, toStatus: row.status,
+      actorId: reviewerId, actorType: 'reviewer', note: cleanNote,
+    });
+    return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
+  });
+}
+
+/**
+ * D-1061: record what the owning team reports about the issuance. Issued
+ * records the reference the team reports (the account or credential id);
+ * failed records the note and auto-opens an exception (D-1063) so a failed
+ * issuance is never a silent dead end. The auto-opened exception writes
+ * no history row: the issuance_reported history row already records the
+ * failure, and the exception carries its own audit.
+ */
+async function reportIssuance({ reviewerId, id, outcome, reference = null, note = null, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  if (!['issued', 'failed'].includes(outcome)) {
+    const error = err(400, 'validation_failed', 'Outcome must be issued or failed.');
+    error.fields = { outcome: 'invalid' };
+    throw error;
+  }
+  if (reference != null && (typeof reference !== 'string' || reference.length > 200)) {
+    const error = err(400, 'validation_failed', 'Reference too long.');
+    error.fields = { reference: 'too_long' };
+    throw error;
+  }
+  if (note != null && (typeof note !== 'string' || note.length > 2000)) {
+    const error = err(400, 'validation_failed', 'Note too long.');
+    error.fields = { note: 'too_long' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const row = await loadJoinedClient(client, id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
+    if (row.status !== 'approved' || row.issuance_status !== 'pending') {
+      const error = err(409, 'invalid_transition', 'Only a handed-off request can report its issuance.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    const cleanReference = reference ? String(reference).slice(0, 200) : null;
+    const cleanNote = note ? String(note).slice(0, 2000) : null;
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET issuance_status = $2, issued_at = CASE WHEN $2 = 'issued' THEN NOW() ELSE issued_at END,
+              issued_by = CASE WHEN $2 = 'issued' THEN $3 ELSE issued_by END,
+              issued_reference = CASE WHEN $2 = 'issued' THEN $4 ELSE issued_reference END,
+              version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $5
+        RETURNING *`,
+      [id, outcome, reviewerId, cleanReference, expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    await writeHistory(client, rows[0], {
+      action: 'issuance_reported', fromStatus: row.status, toStatus: row.status,
+      actorId: reviewerId, actorType: 'reviewer', note: cleanNote,
+    });
+    let exception = null;
+    if (outcome === 'failed') {
+      const { rows: exRows } = await client.query(
+        `INSERT INTO provisioning_exceptions (request_id, reason, detail, reported_by)
+         VALUES ($1, 'issuance_failed', $2, $3)
+         RETURNING *`,
+        [id, cleanNote, reviewerId],
+      );
+      exception = formatException(exRows[0]);
+    }
+    return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }), exception };
+  });
+}
+
+/**
+ * D-1062: acknowledge that the reported issuance is actually complete.
+ * Once only: a second acknowledgment 409s, so the completion record can
+ * never be overwritten by a later click.
+ */
+async function acknowledge({ reviewerId, id, note = null, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  if (note != null && (typeof note !== 'string' || note.length > 2000)) {
+    const error = err(400, 'validation_failed', 'Note too long.');
+    error.fields = { note: 'too_long' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const row = await loadJoinedClient(client, id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
+    if (row.status !== 'approved' || row.issuance_status !== 'issued') {
+      const error = err(409, 'invalid_transition', 'Only a request whose issuance was reported can be acknowledged.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    if (row.acknowledged_at) {
+      const error = err(409, 'invalid_transition', 'This request has already been acknowledged.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    const cleanNote = note ? String(note).slice(0, 2000) : null;
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET acknowledged_at = NOW(), acknowledged_by = $2, acknowledgement_note = $3,
+              version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $4
+        RETURNING *`,
+      [id, reviewerId, cleanNote, expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    await writeHistory(client, rows[0], {
+      action: 'acknowledge', fromStatus: row.status, toStatus: row.status,
+      actorId: reviewerId, actorType: 'reviewer', note: cleanNote,
+    });
+    return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
+  });
+}
+
+function formatException(row) {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    requestId: String(row.request_id),
+    reason: row.reason,
+    detail: row.detail || null,
+    status: row.status,
+    reportedBy: row.reported_by ? String(row.reported_by) : null,
+    reportedAt: row.reported_at || null,
+    resolvedBy: row.resolved_by ? String(row.resolved_by) : null,
+    resolvedAt: row.resolved_at || null,
+    resolution: row.resolution || null,
+  };
+}
+
+async function listCaseExceptions(requestId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT * FROM provisioning_exceptions WHERE request_id = $1 ORDER BY reported_at ASC, id ASC`,
+    [requestId],
+  );
+  return rows.map(formatException);
+}
+
+/**
+ * D-1063: file an exception on an approved case. Exceptions are child
+ * records with their own audit; they write no history row and bump no
+ * request version (D-1055's reasoning), so filing one never invalidates
+ * an in-progress decision.
+ */
+async function fileException({ reviewerId, id, reason, detail = null }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  if (typeof reason !== 'string' || !reason.trim() || reason.length > 200) {
+    const error = err(400, 'validation_failed', 'An exception reason is required.');
+    error.fields = { reason: 'required' };
+    throw error;
+  }
+  if (detail != null && (typeof detail !== 'string' || detail.length > 2000)) {
+    const error = err(400, 'validation_failed', 'Detail too long.');
+    error.fields = { detail: 'too_long' };
+    throw error;
+  }
+  const row = await loadJoined(id);
+  if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+  await loadProvisioningScope(reviewerId, row);
+  if (row.status !== 'approved') {
+    throw err(409, 'invalid_transition', 'Only an approved request can carry a provisioning exception.');
+  }
+  const { rows } = await pool.query(
+    `INSERT INTO provisioning_exceptions (request_id, reason, detail, reported_by)
+     VALUES ($1, $2, $3, $4) RETURNING *`,
+    [id, reason.trim(), detail ? String(detail).slice(0, 2000) : null, reviewerId],
+  );
+  return { exception: formatException(rows[0]) };
+}
+
+/** D-1063: resolve an open exception with a resolution note. */
+async function resolveException({ reviewerId, exceptionId, resolution }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(exceptionId))) throw err(404, 'not_found', 'Provisioning exception not found.');
+  if (typeof resolution !== 'string' || !resolution.trim() || resolution.length > 2000) {
+    const error = err(400, 'validation_failed', 'A resolution is required.');
+    error.fields = { resolution: 'required' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const existing = (await client.query('SELECT * FROM provisioning_exceptions WHERE id = $1 FOR UPDATE', [exceptionId])).rows[0];
+    if (!existing) throw err(404, 'not_found', 'Provisioning exception not found.');
+    const row = await loadJoinedClient(client, existing.request_id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    await loadProvisioningScopeClient(client, reviewerId, row);
+    if (existing.status !== 'open') {
+      throw err(409, 'invalid_transition', 'This exception has already been resolved.');
+    }
+    const { rows } = await client.query(
+      `UPDATE provisioning_exceptions
+          SET status = 'resolved', resolved_by = $2, resolved_at = NOW(),
+              resolution = $3, updated_at = NOW()
+        WHERE id = $1 AND status = 'open'
+        RETURNING *`,
+      [exceptionId, reviewerId, resolution.trim()],
+    );
+    if (!rows.length) throw err(409, 'invalid_transition', 'This exception has already been resolved.');
+    return { exception: formatException(rows[0]) };
+  });
+}
+
+/**
+ * D-1063: the exception tracker. Open exceptions on in-scope cases, plus
+ * cases stalled in pending issuance for more than 7 days since handoff
+ * (STALLED_DAYS mirrors the triage escalation window in triage.js),
+ * derived live from stored facts. Scoped to the kinds the reviewer may
+ * see; a reviewer with no visible kinds gets a 403, never an empty
+ * tracker that looks like "nothing is stuck".
+ */
+const STALLED_DAYS = 7;
+
+async function listExceptions({ reviewer = null } = {}) {
+  if (!reviewer || !reviewer.id) throw err(403, 'decision_not_permitted', 'You cannot review provisioning requests.');
+  const scope = await reviewService.loadReviewer(reviewer);
+  const visible = triage.visibleProvisioningKinds(scope);
+  if (!visible.length) throw err(403, 'decision_not_permitted', 'You cannot review provisioning requests.');
+  const { rows: exRows } = await pool.query(
+    `SELECT e.*, r.kind, r.status AS request_status, r.issuance_status,
+            u.first_name || ' ' || u.last_name AS applicant_name
+       FROM provisioning_exceptions e
+       JOIN signup_provisioning_requests r ON r.id = e.request_id
+       LEFT JOIN users u ON u.id = r.user_id
+      WHERE e.status = 'open' AND r.kind = ANY($1::text[])
+      ORDER BY e.reported_at ASC, e.id ASC
+      LIMIT 100`,
+    [visible],
+  );
+  const { rows: stalledRows } = await pool.query(
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email
+       FROM signup_provisioning_requests r
+       LEFT JOIN users u ON u.id = r.user_id
+      WHERE r.status = 'approved' AND r.issuance_status = 'pending'
+        AND r.handoff_at < NOW() - ($1 || ' days')::interval
+        AND r.kind = ANY($2::text[])
+      ORDER BY r.handoff_at ASC, r.id ASC
+      LIMIT 100`,
+    [String(STALLED_DAYS), visible],
+  );
+  return {
+    exceptions: exRows.map((r) => ({
+      ...formatException(r),
+      kind: r.kind, requestStatus: r.request_status, issuanceStatus: r.issuance_status,
+      applicantName: r.applicant_name || null,
+    })),
+    stalled: stalledRows.map((r) => formatRow(r, { reviewer, scope })),
+    stalledDays: STALLED_DAYS,
+  };
 }
 
 /**
@@ -943,4 +1299,4 @@ async function unlinkDuplicate({ reviewerId, id }) {
   });
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention };
+module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, reportIssuance, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };

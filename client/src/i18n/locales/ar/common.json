@@ -6644,7 +6644,19 @@
         "staff_reviewer": "مراجع موظفين",
         "staff_support": "وكيل دعم موظفين"
       },
-      "title": "طلبات التوفير"
+      "title": "طلبات التوفير",
+      "teams": {
+        "admin_accounts": "حسابات المسؤولين",
+        "platform_credentials": "بيانات اعتماد المنصة",
+        "partnerships": "الشراكات",
+        "operations": "العمليات"
+      },
+      "issuance": {
+        "not_started": "لم يبدأ",
+        "pending": "الإصدار معلّق",
+        "issued": "تم الإصدار",
+        "failed": "فشل"
+      }
     },
     "resumes": {
       "creditStatus": {
@@ -6885,7 +6897,52 @@
         "detail": "التفاصيل",
         "timeline": "الخط الزمني",
         "subtitle": "طلبات الموظفين والأجهزة وحسابات الخدمة والشركاء من التسجيل. القرار يسجّل من بتّ فيه؛ وهو لا يمنح شيئًا بمفرده.",
-        "title": "طلبات توفير التسجيل"
+        "title": "طلبات توفير التسجيل",
+        "routing": {
+          "title": "توجيه التوفير",
+          "team": "الفريق المسؤول",
+          "defaultTeam": "الافتراضي: {{team}}",
+          "handoff": "تسليم",
+          "handoffNote": "ملاحظة التسليم",
+          "handoffNotePlaceholder": "ما يحتاج الفريق إلى معرفته",
+          "handedOff": "تم التسليم إلى الفريق المسؤول.",
+          "issuanceTitle": "الإصدار",
+          "outcome": "النتيجة",
+          "issued": "تم الإصدار",
+          "failed": "فشل",
+          "reference": "المرجع",
+          "referenceHelp": "الحساب أو معرّف بيانات الاعتماد الذي يبلغ عنه الفريق.",
+          "note": "ملاحظة",
+          "report": "الإبلاغ عن الإصدار",
+          "reported": "تم الإبلاغ عن الإصدار.",
+          "acknowledgeTitle": "الإكمال",
+          "acknowledge": "تأكيد الإكمال",
+          "acknowledged": "تم تأكيد الإكمال.",
+          "acknowledgedLabel": "تم التأكيد",
+          "notAcknowledged": "لم يتم التأكيد بعد"
+        },
+        "exceptions": {
+          "title": "استثناءات التوفير",
+          "empty": "لا توجد استثناءات في هذه الحالة.",
+          "file": "تسجيل استثناء",
+          "reason": "السبب",
+          "reasonPlaceholder": "ما الخطأ الذي حدث",
+          "detail": "التفاصيل",
+          "resolve": "حلّ",
+          "resolution": "الحل",
+          "resolutionPlaceholder": "كيف تم حلّها",
+          "resolved": "تم حلّ الاستثناء.",
+          "open": "مفتوح",
+          "resolvedLabel": "تم الحلّ",
+          "filed": "تم تسجيل الاستثناء."
+        },
+        "tracker": {
+          "title": "استثناءات التوفير",
+          "open": "الاستثناءات المفتوحة",
+          "stalled": "متوقفة في إصدار معلّق",
+          "stalledFor": "{{days}} أيام منذ التسليم",
+          "empty": "لا شيء عالق: لا استثناءات مفتوحة ولا حالات متوقفة."
+        }
       },
       "title": "طلبات الوصول",
       "subtitle": "راجع طلبات الوصول كمساعد أو نشاط تجاري وغير ذلك.",
@@ -7103,7 +7160,10 @@
       "edit_public_reason": "تم تصحيح السبب العام",
       "restrict_attachment": "تم تقييد الملف",
       "unrestrict_attachment": "تم رفع تقييد الملف",
-      "decision_note_edited": "تم تصحيح ملاحظة القرار"
+      "decision_note_edited": "تم تصحيح ملاحظة القرار",
+      "handoff": "تم التسليم للتوفير",
+      "issuance_reported": "تم الإبلاغ عن الإصدار",
+      "acknowledged": "تم تأكيد الإكمال"
     },
     "attachments": {
       "title": "الملفات المرفقة",

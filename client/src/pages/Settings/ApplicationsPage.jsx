@@ -658,6 +658,12 @@ function AccountApplications({ accountId, epoch }) {
                         <li key={req.id} className="rounded-xl bg-surface-2/80 p-3">
                           <p className="text-sm font-medium text-content">{t(`progressiveAccess.provisioning.kinds.${req.kind}`, { ns: NS })}</p>
                           <p className="text-xs text-muted">{t(`progressiveAccess.status.${req.status}`, { ns: NS })}</p>
+                          {req.status === 'approved' && (
+                            <p className="text-xs text-muted">
+                              {req.owningTeam ? `${t(`progressiveAccess.provisioning.teams.${req.owningTeam}`, { ns: NS, defaultValue: req.owningTeam })} · ` : ''}
+                              {t(`progressiveAccess.provisioning.issuance.${req.issuanceStatus}`, { ns: NS, defaultValue: req.issuanceStatus })}
+                            </p>
+                          )}
                           {req.decisionNote && (
                             <p className="mt-1 text-xs text-muted">{req.decisionNote}</p>
                           )}

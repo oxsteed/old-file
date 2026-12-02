@@ -6644,7 +6644,19 @@
         "staff_reviewer": "Réviseur interne",
         "staff_support": "Agent de support interne"
       },
-      "title": "Demandes d’approvisionnement"
+      "title": "Demandes d’approvisionnement",
+      "teams": {
+        "admin_accounts": "Comptes administrateurs",
+        "platform_credentials": "Identifiants de plateforme",
+        "partnerships": "Partenariats",
+        "operations": "Opérations"
+      },
+      "issuance": {
+        "not_started": "Non démarré",
+        "pending": "Émission en attente",
+        "issued": "Émis",
+        "failed": "Échoué"
+      }
     },
     "resumes": {
       "creditStatus": {
@@ -6885,7 +6897,52 @@
         "detail": "Détails",
         "timeline": "Chronologie",
         "subtitle": "Demandes du personnel, d’appareil, de compte de service et de partenariat issues de l’inscription. Une décision enregistre qui a décidé ; elle n’accorde rien par elle-même.",
-        "title": "Demandes d’approvisionnement d’inscription"
+        "title": "Demandes d’approvisionnement d’inscription",
+        "routing": {
+          "title": "Acheminement de l'approvisionnement",
+          "team": "Équipe responsable",
+          "defaultTeam": "Par défaut : {{team}}",
+          "handoff": "Transmettre",
+          "handoffNote": "Note de transmission",
+          "handoffNotePlaceholder": "Ce que l'équipe doit savoir",
+          "handedOff": "Transmis à l'équipe responsable.",
+          "issuanceTitle": "Émission",
+          "outcome": "Résultat",
+          "issued": "Émis",
+          "failed": "Échoué",
+          "reference": "Référence",
+          "referenceHelp": "Le compte ou l'identifiant d'accès signalé par l'équipe.",
+          "note": "Note",
+          "report": "Signaler l'émission",
+          "reported": "Émission signalée.",
+          "acknowledgeTitle": "Achèvement",
+          "acknowledge": "Confirmer l'achèvement",
+          "acknowledged": "Achèvement confirmé.",
+          "acknowledgedLabel": "Confirmé",
+          "notAcknowledged": "Pas encore confirmé"
+        },
+        "exceptions": {
+          "title": "Exceptions d'approvisionnement",
+          "empty": "Aucune exception sur ce dossier.",
+          "file": "Signaler une exception",
+          "reason": "Motif",
+          "reasonPlaceholder": "Ce qui n'a pas fonctionné",
+          "detail": "Détail",
+          "resolve": "Résoudre",
+          "resolution": "Résolution",
+          "resolutionPlaceholder": "Comment cela a été résolu",
+          "resolved": "Exception résolue.",
+          "open": "Ouverte",
+          "resolvedLabel": "Résolue",
+          "filed": "Exception signalée."
+        },
+        "tracker": {
+          "title": "Exceptions d'approvisionnement",
+          "open": "Exceptions ouvertes",
+          "stalled": "Bloqués en émission en attente",
+          "stalledFor": "{{days}} jours depuis la transmission",
+          "empty": "Rien de bloqué : aucune exception ouverte ni aucun dossier bloqué."
+        }
       },
       "title": "Demandes d'accès",
       "subtitle": "Examinez les demandes d'accès prestataire, entreprise et autres.",
@@ -7103,7 +7160,10 @@
       "edit_public_reason": "Motif public corrigé",
       "restrict_attachment": "Fichier restreint",
       "unrestrict_attachment": "Restriction du fichier levée",
-      "decision_note_edited": "Note de décision corrigée"
+      "decision_note_edited": "Note de décision corrigée",
+      "handoff": "Transmis pour approvisionnement",
+      "issuance_reported": "Émission signalée",
+      "acknowledged": "Achèvement confirmé"
     },
     "attachments": {
       "title": "Pièces jointes",
