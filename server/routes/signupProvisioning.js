@@ -69,7 +69,14 @@ adminRouter.use(authenticate, requireAdmin);
 
 adminRouter.get('/', wrap('admin.provisioning.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return res.json(await service.listQueue({ status: req.query.status || 'pending', kind: req.query.kind || null, assigned: req.query.assigned || null, limit: req.query.limit, after: req.query.after || null, reviewer: req.user }));
+  return res.json(await service.listQueue({ status: req.query.status || 'pending', kind: req.query.kind || null, assigned: req.query.assigned || null, team: req.query.team || null, limit: req.query.limit, after: req.query.after || null, reviewer: req.user }));
+}));
+
+// D-1063 (Group 17 slice 7, 885): the exception tracker. Registered
+// above /:id so the literal path is never read as an id.
+adminRouter.get('/exceptions', wrap('admin.provisioning.exceptions', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.listExceptions({ reviewer: req.user }));
 }));
 
 adminRouter.get('/:id/reviewers', wrap('admin.provisioning.reviewers', async (req, res) => {
@@ -140,6 +147,34 @@ adminRouter.post('/:id/transfer', rejectImpersonated, wrap('admin.provisioning.t
 // D-1038 (Group 17 slice 2, 860): escalate a pending request with a reason.
 adminRouter.post('/:id/escalate', rejectImpersonated, wrap('admin.provisioning.escalate', async (req, res) => {
   const result = await service.escalate({ reviewerId: req.user.id, id: req.params.id, reason: req.body?.reason });
+  return res.json(result);
+}));
+
+// D-1059..D-1063 (Group 17 slice 7): hand an approved request off to
+// its owning team, record the issuance the team reports, acknowledge
+// completion, and file / resolve provisioning exceptions.
+adminRouter.post('/:id/handoff', rejectImpersonated, wrap('admin.provisioning.handoff', async (req, res) => {
+  const result = await service.handoff({ reviewerId: req.user.id, id: req.params.id, team: req.body?.team, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.post('/:id/issuance', rejectImpersonated, wrap('admin.provisioning.issuance', async (req, res) => {
+  const result = await service.reportIssuance({ reviewerId: req.user.id, id: req.params.id, outcome: req.body?.outcome, reference: req.body?.reference, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.post('/:id/acknowledge', rejectImpersonated, wrap('admin.provisioning.acknowledge', async (req, res) => {
+  const result = await service.acknowledge({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.post('/:id/exceptions', rejectImpersonated, wrap('admin.provisioning.exception-file', async (req, res) => {
+  const result = await service.fileException({ reviewerId: req.user.id, id: req.params.id, reason: req.body?.reason, detail: req.body?.detail });
+  return res.json(result);
+}));
+
+adminRouter.post('/exceptions/:exceptionId/resolve', rejectImpersonated, wrap('admin.provisioning.exception-resolve', async (req, res) => {
+  const result = await service.resolveException({ reviewerId: req.user.id, exceptionId: req.params.exceptionId, resolution: req.body?.resolution });
   return res.json(result);
 }));
 
