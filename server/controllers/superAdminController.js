@@ -1061,10 +1061,12 @@ exports.setUserDiditEnforcement = async (req, res) => {
 
 // C10 (D-1025, P2-11): the per-user ban core shared by the single and
 // bulk endpoints. Returns a result object instead of writing the response
-// so the bulk endpoint can report per-user outcomes. A ban revokes existing
-// tokens before the state change; if revocation is unavailable the throw
-// propagates and the caller fails closed instead of committing a ban that
-// still has live sessions.
+// so the bulk endpoint can report per-user outcomes.
+// Dec 1 audit batch (B3, D-1134): token revocation runs inside the
+// transaction, after the compare-and-set matched a row. A 409 race returns
+// before revocation, so a concurrent change can no longer log the user out
+// without banning them; a revocation outage throws here and rolls the ban
+// back (fail closed: no ban with live sessions).
 async function applyUserBanState({ userId, newStatus, adminId, reason, req, beforeRow = null }) {
   // Callers that already read the user's current state pass it in so the
   // state is not re-read: a second SELECT here would double the lookup
@@ -1075,9 +1077,6 @@ async function applyUserBanState({ userId, newStatus, adminId, reason, req, befo
   )).rows;
   if (!before.length) return { ok: false, status: 404, error: 'User not found.' };
   if (['admin', 'super_admin'].includes(before[0].role)) return { ok: false, status: 403, error: 'Cannot ban admin accounts.' };
-  if (!newStatus) {
-    await tokenRevocationService.revokeAllUserTokens(String(userId));
-  }
   const { rows: updateRows } = await withTransaction(db, async (client) => {
     const result = await client.query(
       `UPDATE users SET is_active = $1, updated_at = NOW()
@@ -1085,6 +1084,10 @@ async function applyUserBanState({ userId, newStatus, adminId, reason, req, befo
       [newStatus, before[0].is_active, String(userId)],
     );
     if (result.rows.length === 0) return result;
+    // Dec 1 audit batch (B3, D-1134): revoke only now that the CAS won.
+    if (!newStatus) {
+      await tokenRevocationService.revokeAllUserTokens(String(userId));
+    }
     if (newStatus) {
       await reinstateAfterPendingAdminDeletion(userId, client);
     }

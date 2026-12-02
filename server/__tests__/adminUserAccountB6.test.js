@@ -168,6 +168,49 @@ describe('ADM-109: ban/reactivate revoke tokens', () => {
     expect(updateCall[1][0]).toBe(false);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ is_active: false }));
   });
+
+  // Dec 1 audit batch (B3, D-1134): revocation runs only after the CAS
+  // matched, so a lost race logs nobody out.
+  test('a 409 race does not revoke tokens', async () => {
+    mockQuery.mockImplementation(async (sql) => {
+      const text = String(sql);
+      if (text.includes('SELECT is_active, role FROM users')) {
+        return { rows: [{ is_active: true, role: 'customer' }] };
+      }
+      if (text.includes('UPDATE users SET is_active')) return { rows: [] }; // CAS lost the race
+      return { rows: [], rowCount: 0 };
+    });
+    const res = mockRes();
+    await superCtrl.toggleUserBan(
+      adminReq({ params: { userId: 'u1' }, body: { is_active: false, reason: 'spam' } }),
+      res,
+    );
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(revokeAllUserTokens).not.toHaveBeenCalled();
+  });
+
+  test('a revocation outage after a won CAS fails closed without a ban response', async () => {
+    revokeAllUserTokens.mockRejectedValueOnce(
+      Object.assign(new Error('revocation store down'), { code: 'token_revocation_unavailable' }));
+    mockQuery.mockImplementation(async (sql) => {
+      const text = String(sql);
+      if (text.includes('SELECT is_active, role FROM users')) {
+        return { rows: [{ is_active: true, role: 'customer' }] };
+      }
+      if (text.includes('UPDATE users SET is_active')) return { rows: [{ id: 'u1' }] };
+      return { rows: [], rowCount: 0 };
+    });
+    const res = mockRes();
+    await superCtrl.toggleUserBan(
+      adminReq({ params: { userId: 'u1' }, body: { is_active: false, reason: 'spam' } }),
+      res,
+    );
+    // The revoke throws inside the transaction, so withTransaction rolls
+    // the ban back and the caller reports failure instead of a ban.
+    expect(revokeAllUserTokens).toHaveBeenCalledWith('u1');
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({ is_active: false }));
+  });
 });
 
 describe('ADM-140: updateUserProfile normalizes email', () => {
