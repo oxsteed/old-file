@@ -205,7 +205,7 @@ async function sendBusinessInvoiceEmail({
       to: recipientEmail,
       subject: copy.subject(invoiceNumber, fromName),
       text,
-      html: renderOxSteedEmail({ preheader: copy.subject(invoiceNumber, fromName), bodyHtml: htmlBody, language: lang }),
+      html: renderOxSteedEmail({ preheader: copy.subject(invoiceNumber, fromName), bodyHtml: htmlBody, language: lang }).html,
       idempotencyKey: idempotencyKey
         || `business-invoice:${invoice.id}:${recipientEmail.toLowerCase()}`,
     });
@@ -354,7 +354,7 @@ async function sendBusinessInvoicePreDueReminder({
     to: recipientEmail,
     subject: copy.subject(invoiceNumber, fromName, days),
     text,
-    html: renderOxSteedEmail({ preheader: copy.subject(invoiceNumber, fromName, days), bodyHtml: htmlBody, language: lang }),
+    html: renderOxSteedEmail({ preheader: copy.subject(invoiceNumber, fromName, days), bodyHtml: htmlBody, language: lang }).html,
     idempotencyKey: `business-invoice-predue:${days}:${invoice.id}:${recipientEmail.toLowerCase()}`,
   });
 
@@ -491,7 +491,7 @@ async function sendBusinessInvoiceOverdueReminder({
     to: recipientEmail,
     subject: copy.subject(invoiceNumber, fromName),
     text,
-    html: renderOxSteedEmail({ preheader: copy.subject(invoiceNumber, fromName), bodyHtml: htmlBody, language: lang }),
+    html: renderOxSteedEmail({ preheader: copy.subject(invoiceNumber, fromName), bodyHtml: htmlBody, language: lang }).html,
     idempotencyKey: `business-invoice-overdue:${invoice.id}:${recipientEmail.toLowerCase()}`,
   });
 

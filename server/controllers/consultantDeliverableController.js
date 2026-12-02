@@ -236,8 +236,10 @@ async function notifyUser({ userId, type, title, body, data, actionUrl }) {
 async function emailParty(email, subject, heading, body) {
   if (!email) return;
   try {
-    const html = renderOxSteedEmail({ subject, heading, body });
-    await sendEmail({ to: email, subject, html });
+    const rendered = renderOxSteedEmail({ title: heading, intro: body, preheader: subject });
+    const html = rendered.html;
+    const text = rendered.text;
+    await sendEmail({ to: email, subject, html, text });
   } catch (err) {
     logger.warn('Consulting deliverable email failed', { email, subject, error: err.message });
   }

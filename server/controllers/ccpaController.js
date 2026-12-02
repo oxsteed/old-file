@@ -5,6 +5,8 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { validate, rules } = require('../utils/validate');
 const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
+const escapeHtml = require('../utils/escapeHtml');
 
 const VALID_REQUEST_TYPES = ['access', 'deletion', 'opt_out'];
 const CCPA_DEADLINE_DAYS = 45;
@@ -77,16 +79,29 @@ async function createCCPARequest(req, res, next) {
       daysToRespond: CCPA_DEADLINE_DAYS
     });
 
-    // Send confirmation email to user
+    // Send confirmation email to user (Dec 2 audit batch, A2/D-1101: object
+    // signature — the old positional call never delivered).
     const userEmail = email.toLowerCase();
     try {
-      await sendEmail(userEmail, 'CCPA Request Confirmation', {
-        template: 'ccpa_request_confirmation',
-        subject: 'Your CCPA Request Has Been Submitted',
-        requestType,
-        dueDate: dueAt.toLocaleDateString(),
-        requestId: request.id
+      const rendered = renderOxSteedEmail({
+        title: 'Your CCPA Request Has Been Submitted',
+        intro: `We received your ${requestType} request and will respond within ${CCPA_DEADLINE_DAYS} days.`,
+        details: [
+          { label: 'Request type', value: requestType },
+          { label: 'Respond by', value: dueAt.toLocaleDateString() },
+          { label: 'Request ID', value: String(request.id) },
+        ],
       });
+      const sent = await sendEmail({
+        to: userEmail,
+        subject: 'Your CCPA Request Has Been Submitted',
+        html: rendered.html,
+        text: rendered.text,
+        idempotencyKey: `ccpa-confirmation:${request.id}`,
+      });
+      if (!sent?.success) {
+        logger.error('CCPA confirmation email was not accepted', { userId, requestId: request.id, error: sent?.error });
+      }
     } catch (emailErr) {
       logger.error('Failed to send CCPA confirmation email', { userId, error: emailErr.message });
     }
@@ -453,13 +468,22 @@ async function sendCCPANotification(req, res, next) {
         await pool.query(`UPDATE ccpa_data_requests SET data_provided=jsonb_set(COALESCE(data_provided,'{}'::jsonb),'{delivery}',$2::jsonb),updated_at=NOW() WHERE id=$1`,
           [requestId, JSON.stringify({ status: 'accepted', provider_reference: sent.id, accepted_at: new Date().toISOString(), sha256 })]);
       } else if (denialReason) {
-        // Send denial notification
-        await sendEmail(userEmail, 'CCPA Request Status Update', {
-          template: 'ccpa_request_denied',
-          subject: 'Your CCPA Request Status',
-          denialReason,
-          requestId
+        // Send denial notification (Dec 2 audit batch, A2/D-1101: object
+        // signature; a rejected send must fail loudly, not log success).
+        const rendered = renderOxSteedEmail({
+          title: 'Your CCPA Request Status',
+          intro: 'Your CCPA request was denied.',
+          bodyHtml: `<p style="margin:0 0 16px;color:#334155;font-size:16px;line-height:1.65;">Reason: ${escapeHtml(String(denialReason))}</p>`,
+          details: [{ label: 'Request ID', value: String(requestId) }],
         });
+        const sent = await sendEmail({
+          to: userEmail,
+          subject: 'Your CCPA Request Status',
+          html: rendered.html,
+          text: rendered.text,
+          idempotencyKey: `ccpa-denial:${requestId}`,
+        });
+        if (!sent?.success) throw new AppError('CCPA denial email was not accepted', 503, 'ccpa_email_failed');
 
         // Update request status
         await pool.query(
@@ -467,13 +491,21 @@ async function sendCCPANotification(req, res, next) {
           ['denied', denialReason, requestId]
         );
       } else if (message) {
-        // Send custom message
-        await sendEmail(userEmail, 'CCPA Request Status Update', {
-          template: 'ccpa_generic_message',
-          subject: 'Your CCPA Request Status',
-          message,
-          requestId
+        // Send custom message (Dec 2 audit batch, A2/D-1101: object
+        // signature; a rejected send must fail loudly, not log success).
+        const rendered = renderOxSteedEmail({
+          title: 'Your CCPA Request Status',
+          intro: String(message),
+          details: [{ label: 'Request ID', value: String(requestId) }],
         });
+        const sent = await sendEmail({
+          to: userEmail,
+          subject: 'Your CCPA Request Status',
+          html: rendered.html,
+          text: rendered.text,
+          idempotencyKey: `ccpa-message:${requestId}`,
+        });
+        if (!sent?.success) throw new AppError('CCPA status email was not accepted', 503, 'ccpa_email_failed');
       }
 
       logger.info('CCPA notification email sent', { requestId, sentBy: adminId });
