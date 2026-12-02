@@ -108,4 +108,49 @@ describe('getOrCreateConversation', () => {
     expect(res.status).toBe(200);
     expect(res.body.id).toBe('conv-11');
   });
+
+  test('B7 (Dec 1 batch): refuses creation when the caller is not a party to the supplied job', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'helper-1' }] })
+      .mockResolvedValueOnce({ rows: [] }); // no job party row
+
+    const res = await request(buildApp())
+      .post('/api/messages/conversations')
+      .send({ helperId: 'helper-1', jobId: '11111111-1111-4111-8111-111111111111' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('job_party_required');
+    expect(mockQuery.mock.calls[1][0]).toMatch(/FROM jobs WHERE id/);
+    expect(mockQuery.mock.calls[1][1]).toEqual(
+      ['11111111-1111-4111-8111-111111111111', 'user-123', 'helper-1']);
+    expect(mockQuery.mock.calls.some(([sql]) => /FROM conversations/.test(sql))).toBe(false);
+  });
+
+  test('B7 (Dec 1 batch): allows creation when the caller is the job client', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'helper-1' }] })
+      .mockResolvedValueOnce({ rows: [{ '1': 1 }] }) // caller is a job party
+      .mockResolvedValueOnce({ rows: [] }) // no block either way
+      .mockResolvedValueOnce({
+        rows: [{ id: 'conv-12', customer_id: 'user-123', helper_id: 'helper-1', job_id: '11111111-1111-4111-8111-111111111111' }],
+      });
+
+    const res = await request(buildApp())
+      .post('/api/messages/conversations')
+      .send({ helperId: 'helper-1', jobId: '11111111-1111-4111-8111-111111111111' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe('conv-12');
+  });
+
+  test('B7 (Dec 1 batch): malformed job id 400s without a job lookup', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 'helper-1' }] });
+
+    const res = await request(buildApp())
+      .post('/api/messages/conversations')
+      .send({ helperId: 'helper-1', jobId: 'not-a-uuid' });
+
+    expect(res.status).toBe(400);
+    expect(mockQuery.mock.calls.some(([sql]) => /FROM jobs WHERE id/.test(sql))).toBe(false);
+  });
 });

@@ -497,6 +497,26 @@ const getOrCreateConversation = async (req, res) => {
       }
     }
 
+    // Dec 1 audit batch (B7, D-1137): a supplied jobId binds the thread
+    // to that job, so verify the caller is a party to it first. The two
+    // sides of the conversation must be the two sides of the job;
+    // otherwise a caller could attach their thread to a foreign job and
+    // inherit its context (crew access, payment requests).
+    if (jobIdParam) {
+      if (!isUuid(String(jobIdParam))) {
+        return res.status(400).json({ error: 'Invalid job ID' });
+      }
+      const { rows: [jobParty] } = await pool.query(
+        `SELECT 1 FROM jobs WHERE id = $1
+          AND ((client_id = $2 AND assigned_helper_id = $3)
+            OR (client_id = $3 AND assigned_helper_id = $2)) LIMIT 1`,
+        [jobIdParam, userId, helperId],
+      ).catch(() => ({ rows: [] }));
+      if (!jobParty) {
+        return res.status(403).json({ error: 'You are not a party to this job.', code: 'job_party_required' });
+      }
+    }
+
     // Dec 1 audit batch (A10, D-1126): send/edit/delete already refuse
     // blocked pairs, but create did not check at all, so a blocked pair
     // could open the thread and only fail later at send. Refuse up front
