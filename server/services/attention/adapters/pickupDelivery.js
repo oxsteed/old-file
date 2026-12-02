@@ -44,8 +44,7 @@ async function collect(business, ctx) {
       : null;
     const dest = {
       type: 'route',
-      route: `/business/${business.id}/deliveries`,
-      params: { orderId: String(o.id) },
+      route: `/delivery`, // Dec 2 A13 (D-1106): was /business/:id/deliveries?orderId= (404); DeliveryPage reads no order id, so the surface itself is the target
     };
     const base = {
       category: 'pickup_delivery',

@@ -36,7 +36,7 @@ async function collect(business, ctx) {
     track.touch(q.updated_at || q.created_at);
     const dest = {
       type: 'route',
-      route: `/business/${business.id}/quotes`,
+      route: `/business/${business.id}/workspace/quotes`, // Dec 2 A13 (D-1106): was /business/:id/quotes (404); tab made launchable in launchScope.js
       params: { quoteId: String(q.id) },
     };
     const base = {

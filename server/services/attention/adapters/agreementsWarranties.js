@@ -69,8 +69,7 @@ async function collect(business, ctx) {
         deadlineAt: null,
         taskDestination: {
           type: 'route',
-          route: `/business/${business.id}/agreements`,
-          params: { agreementId: String(a.id) },
+          route: `/agreements/${a.id}`, // Dec 2 A13 (D-1106): was /business/:id/agreements?... (404); WorkAgreementPage reads the path param
         },
       }, ctx));
     }
@@ -106,8 +105,7 @@ async function collect(business, ctx) {
         deadlineAt: null,
         taskDestination: {
           type: 'route',
-          route: `/business/${business.id}/agreements`,
-          params: { agreementId: String(w.agreement_id), claimId: String(w.id) },
+          route: `/agreements/${w.agreement_id}`, // Dec 2 A13 (D-1106): was /business/:id/agreements?... (404); WorkAgreementPage reads the path param
         },
       }, ctx));
     }

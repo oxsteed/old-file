@@ -70,6 +70,14 @@ export const LAUNCH_BUSINESS_HUB_TABS = new Set([
   'invoices',
   'team',
   'hiring',
+  // Dec 2 audit batch (A13, D-1106): the Integrations and Quotes tabs
+  // have render branches and RoleMenu entries but were never launchable —
+  // isBusinessHubTabLaunched bounced their URLs to overview. Adding them
+  // here makes /business/:id/workspace/integrations and .../quotes
+  // resolve (the visibleTabs permission filters still apply: owner-only
+  // for integrations, canEditBizProfile for quotes).
+  'integrations',
+  'quotes',
   // Review P2-9-F04: intake triage tabs. Submitted intakes notify the owner
   // with a deep link to the matching operations tab; without these entries
   // isBusinessHubTabLaunched bounced the link to overview and owners could

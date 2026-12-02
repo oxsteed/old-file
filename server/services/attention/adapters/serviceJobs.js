@@ -31,8 +31,7 @@ async function collect(business, ctx) {
       jobTrack.touch(j.updated_at || j.created_at);
       const dest = {
         type: 'route',
-        route: `/business/${business.id}/jobs`,
-        params: { jobId: String(j.id) },
+        route: `/jobs/${j.id}`, // Dec 2 A13 (D-1106): was /business/:id/jobs?jobId= (404); JobDetailPage reads the path param
       };
       const base = {
         category: 'service_jobs',
@@ -118,8 +117,7 @@ async function collect(business, ctx) {
         deadlineAt: null,
         taskDestination: {
           type: 'route',
-          route: `/business/${business.id}/agreements`,
-          params: { agreementId: String(v.agreement_id), versionId: String(v.id) },
+          route: `/agreements/${v.agreement_id}`, // Dec 2 A13 (D-1106): was /business/:id/agreements?... (404); WorkAgreementPage reads the path param and derives the version
         },
       }, ctx));
     }
