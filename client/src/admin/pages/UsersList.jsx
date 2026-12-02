@@ -37,25 +37,25 @@ function userStatusKey(user) {
 }
 const PAGE_SIZES = [25, 50, 100];
 const QUICK_CREATE_ACCOUNT_TYPES = [
-  { value: 'customer', label: 'Customer' },
-  { value: 'helper', label: 'Helper' },
-  { value: 'helper_pro', label: 'Helper Pro' },
-  { value: 'broker', label: 'Broker' },
-  { value: 'logistics', label: 'Logistics' },
-  { value: 'business_owner', label: 'Business Owner' },
-  { value: 'consultant', label: 'Consultant' },
-  { value: 'tool_owner', label: 'Tool Owner' },
-  { value: 'franchise_applicant', label: 'Franchise Applicant' },
-  { value: 'life_only', label: 'Life Only' },
-  { value: 'business_manager', label: 'Business Manager' },
-  { value: 'business_representative', label: 'Business Representative' },
-  { value: 'business_employee', label: 'Business Employee' },
-  { value: 'business_support_agent', label: 'Business Support Agent' },
-  { value: 'employee', label: 'Employee' },
-  { value: 'operations_employee', label: 'Operations Employee' },
-  { value: 'compliance_employee', label: 'Compliance Employee' },
-  { value: 'admin', label: 'Admin' },
-  { value: 'super_admin', label: 'Super Admin' },
+  { value: 'customer' },
+  { value: 'helper' },
+  { value: 'helper_pro' },
+  { value: 'broker' },
+  { value: 'logistics' },
+  { value: 'business_owner' },
+  { value: 'consultant' },
+  { value: 'tool_owner' },
+  { value: 'franchise_applicant' },
+  { value: 'life_only' },
+  { value: 'business_manager' },
+  { value: 'business_representative' },
+  { value: 'business_employee' },
+  { value: 'business_support_agent' },
+  { value: 'employee' },
+  { value: 'operations_employee' },
+  { value: 'compliance_employee' },
+  { value: 'admin' },
+  { value: 'super_admin' },
 ];
 
 const SORT_COLS = [
@@ -238,7 +238,7 @@ function CreateUserModal({ onClose, onCreated }) {
               className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
               {QUICK_CREATE_ACCOUNT_TYPES.map((accountType) => (
                 <option key={accountType.value} value={accountType.value}>
-                  {t(`adminUsers.list.accountTypes.${accountType.value}`, { defaultValue: accountType.label })}
+                  {t(`adminUsers.list.accountTypes.${accountType.value}`)}
                 </option>
               ))}
             </select>
