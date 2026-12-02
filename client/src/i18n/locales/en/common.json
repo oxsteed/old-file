@@ -6644,7 +6644,19 @@
         "staff_reviewer": "Staff reviewer",
         "staff_support": "Staff support agent"
       },
-      "title": "Provisioning requests"
+      "title": "Provisioning requests",
+      "teams": {
+        "admin_accounts": "Admin accounts",
+        "platform_credentials": "Platform credentials",
+        "partnerships": "Partnerships",
+        "operations": "Operations"
+      },
+      "issuance": {
+        "not_started": "Not started",
+        "pending": "Pending issuance",
+        "issued": "Issued",
+        "failed": "Failed"
+      }
     },
     "resumes": {
       "creditStatus": {
@@ -6885,7 +6897,52 @@
         "detail": "Details",
         "timeline": "Timeline",
         "subtitle": "Staff, device, service-account, and partner requests from signup. A decision records who decided; it grants nothing by itself.",
-        "title": "Signup provisioning requests"
+        "title": "Signup provisioning requests",
+        "routing": {
+          "title": "Provisioning routing",
+          "team": "Owning team",
+          "defaultTeam": "Default: {{team}}",
+          "handoff": "Hand off",
+          "handoffNote": "Handoff note",
+          "handoffNotePlaceholder": "What the team needs to know",
+          "handedOff": "Handed off to the owning team.",
+          "issuanceTitle": "Issuance",
+          "outcome": "Outcome",
+          "issued": "Issued",
+          "failed": "Failed",
+          "reference": "Reference",
+          "referenceHelp": "The account or credential id the team reports.",
+          "note": "Note",
+          "report": "Report issuance",
+          "reported": "Issuance reported.",
+          "acknowledgeTitle": "Completion",
+          "acknowledge": "Acknowledge completion",
+          "acknowledged": "Completion acknowledged.",
+          "acknowledgedLabel": "Acknowledged",
+          "notAcknowledged": "Not yet acknowledged"
+        },
+        "exceptions": {
+          "title": "Provisioning exceptions",
+          "empty": "No exceptions on this case.",
+          "file": "File exception",
+          "reason": "Reason",
+          "reasonPlaceholder": "What went wrong",
+          "detail": "Detail",
+          "resolve": "Resolve",
+          "resolution": "Resolution",
+          "resolutionPlaceholder": "How it was resolved",
+          "resolved": "Exception resolved.",
+          "open": "Open",
+          "resolvedLabel": "Resolved",
+          "filed": "Exception filed."
+        },
+        "tracker": {
+          "title": "Provisioning exceptions",
+          "open": "Open exceptions",
+          "stalled": "Stalled in pending issuance",
+          "stalledFor": "{{days}} days since handoff",
+          "empty": "Nothing stuck: no open exceptions and no stalled cases."
+        }
       },
       "title": "Access applications",
       "subtitle": "Review applications for helper, business and other access.",
@@ -7103,7 +7160,10 @@
       "edit_public_reason": "Public reason corrected",
       "restrict_attachment": "File restricted",
       "unrestrict_attachment": "File restriction lifted",
-      "decision_note_edited": "Decision note corrected"
+      "decision_note_edited": "Decision note corrected",
+      "handoff": "Handed off for provisioning",
+      "issuance_reported": "Issuance reported",
+      "acknowledged": "Completion acknowledged"
     },
     "attachments": {
       "title": "Supporting files",
