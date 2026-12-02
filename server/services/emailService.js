@@ -102,6 +102,11 @@ async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey,
     to,
     subject,
     html,
+    // Dec 2 audit batch (B6/B7): the SMTP branch used to send HTML only,
+    // so a step-up code (and any other SMTP-path mail) had no plain-text
+    // part — text-only clients could not read it. Synthesize the text
+    // part from the HTML exactly like the Resend branch does.
+    text: text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
   });
 
   // Review P3-852: mask the recipient address in logs (PII).

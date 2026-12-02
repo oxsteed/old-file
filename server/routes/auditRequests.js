@@ -826,6 +826,13 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         [request.id, email, hashInviteCode(code), req.user.id, String(ttl)],
       );
       const link = `${safeBaseUrl()}/statements/audit-requests/invite?id=${encodeURIComponent(row.id)}`;
+      // Dec 2 audit batch (B6): the one-time code stays in this email BY
+      // DESIGN. The invitee is an external accountant with no OxSteed
+      // account, so there is no in-app delivery for the code; the email
+      // is its only channel, and the link alone (a public invitation id)
+      // must not be enough to accept. Mitigations: single-use, 7-day
+      // default expiry (1h-30d range), hash-stored code, revocation on
+      // delivery failure.
       const delivery = await sendEmail({
         to: email,
         subject: 'Your OxSteed audit invitation',

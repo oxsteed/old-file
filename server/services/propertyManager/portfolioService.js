@@ -2,6 +2,7 @@
 // Group 7 items 301-310 (portfolio, delegation) and 346-350 (transfer).
 const pool = require('../../db');
 const logger = require('../../utils/logger');
+const { maskEmail } = require('../../utils/directQuote');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
 const { ACTIVE_ASSIGNMENT, cents, oneOf, property, propertyAccess } = require('./access');
@@ -255,7 +256,7 @@ async function inviteAssignment(businessId, p, actor, { role, unitId, inviteEmai
     emailUtils.sendBusinessInviteEmail(inviteEmail, {
       businessName, inviterName: actorName, role: 'employee', language: null,
       inviteId: memberInvite.id, jobRole: null,
-    }).catch((err) => logger.warn('property invite email failed', { err: err?.message, inviteId: memberInvite.id, email: inviteEmail }));
+    }).catch((err) => logger.warn('property invite email failed', { err: err?.message, inviteId: memberInvite.id, email: maskEmail(inviteEmail) })); // Dec 2 B6: never log a full address
   } else if (inviteeId) {
     await notify(inviteeId, 'property_assigned', { property: p.label }, `property_assigned:${row.id}`, url(businessId));
   }

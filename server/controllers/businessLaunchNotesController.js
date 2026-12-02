@@ -1,5 +1,6 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+const { maskEmail } = require('../utils/directQuote');
 const { sendEmail } = require('../utils/email');
 
 /**
@@ -156,7 +157,7 @@ async function sendCustomMessage(req, res) {
 
     // Send email (non-blocking)
     sendEmailWithTracking(messageId, request.email, subject, message_html).catch(err => {
-      logger.error('Failed to send custom message', { messageId, email: request.email, err });
+      logger.error('Failed to send custom message', { messageId, email: maskEmail(request.email), err }); // Dec 2 B6
     });
 
     logger.info('Custom message queued', {

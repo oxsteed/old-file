@@ -5,6 +5,7 @@ const pool   = require('../db');
 const AppError = require('../utils/appError');
 const workforce = require('../services/restaurantWorkforceScope');
 const logger = require('../utils/logger');
+const { maskEmail } = require('../utils/directQuote');
 const { ownedBusiness, canAccessBusinessTeam } = require('../utils/businessOwnership');
 const { enrichBusinessesWithRestaurantFields } = require('../utils/businessListRestaurantEnrichment');
 const { withTransaction } = require('../utils/transaction');
@@ -328,7 +329,7 @@ async function inviteMember(req, res) {
         inviteId: record.id,
         jobRole: jobRolePreset ? jobRolePreset.name : null,
       }).catch((err) => logger.warn('inviteMember email failed', {
-        err: err?.message, inviteId: record.id, email: normalizedEmail,
+        err: err?.message, inviteId: record.id, email: maskEmail(normalizedEmail), // Dec 2 B6
       }));
     }
 
@@ -511,7 +512,7 @@ async function resendMemberInvite(req, res) {
         language: req.user.preferred_language,
         inviteId: updated.id,
       }).catch((err) => logger.warn('resendMemberInvite email failed', {
-        err: err?.message, inviteId: updated.id, email: member.invite_email,
+        err: err?.message, inviteId: updated.id, email: maskEmail(member.invite_email), // Dec 2 B6
       }));
     }
 

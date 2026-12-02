@@ -1,4 +1,5 @@
 const logger = require('../utils/logger');
+const { maskEmail } = require('../utils/directQuote');
 const pool = require('../db');
 
 // Import email sending utility (Resend or similar)
@@ -43,7 +44,7 @@ async function sendOrderConfirmationEmail(orderId) {
     //   html: emailContent
     // });
 
-    logger.info('Order confirmation email queued', { orderId, email: order.email });
+    logger.info('Order confirmation email queued', { orderId, email: maskEmail(order.email) }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending order confirmation email', { error, orderId });
@@ -80,7 +81,7 @@ async function sendPaymentReceivedEmail(orderId) {
     //   html: emailContent
     // });
 
-    logger.info('Payment received email queued', { orderId, email: order.email });
+    logger.info('Payment received email queued', { orderId, email: maskEmail(order.email) }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending payment received email', { error, orderId });
@@ -117,7 +118,7 @@ async function sendOrderShippedEmail(orderId, trackingNumber = null, carrier = n
     //   html: emailContent
     // });
 
-    logger.info('Order shipped email queued', { orderId, email: order.email, trackingNumber });
+    logger.info('Order shipped email queued', { orderId, email: maskEmail(order.email), trackingNumber }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending order shipped email', { error, orderId });
@@ -154,7 +155,7 @@ async function sendOrderCancelledEmail(orderId, reason = null) {
     //   html: emailContent
     // });
 
-    logger.info('Order cancelled email queued', { orderId, email: order.email });
+    logger.info('Order cancelled email queued', { orderId, email: maskEmail(order.email) }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending order cancelled email', { error, orderId });
