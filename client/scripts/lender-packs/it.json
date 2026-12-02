@@ -1,0 +1,201 @@
+{
+  "nav": {
+    "lender": "Creditore"
+  },
+  "adminNav": {
+    "lenderOversight": "Supervisione creditori"
+  },
+  "lender": {
+    "common": {
+      "loading": "Caricamento…",
+      "notAvailable": "Il settore Creditore non è ancora disponibile per il tuo account.",
+      "inviteRequired": "L'accesso come creditore è solo su invito. Ti serve un invito approvato prima di vedere le raccolte o finanziare quote."
+    },
+    "calculator": {
+      "interestStartNotice": "Gli interessi iniziano quando OxSteed conferma i tuoi fondi, non quando riservi una quota.",
+      "withdrawalNotice": "Qualsiasi prelievo richiede un preavviso di 30 giorni e l'approvazione di due amministratori distinti prima del versamento sul conto bancario.",
+      "amountLabel": "Importo del prestito",
+      "amountHint": "Capacità residua {{remaining}}. Quota minima {{minimum}}.",
+      "noMinimum": "nessuna",
+      "intervalLabel": "Intervallo di pagamento (mesi)",
+      "interestStartLabel": "Data indicativa di inizio interessi",
+      "summaryTitle": "Riepilogo rendimento",
+      "paymentPerPayout": "Pagamento per intervallo completo",
+      "payoutCount": "Numero di pagamenti di interessi",
+      "totalInterest": "Interessi totali",
+      "totalReturned": "Totale restituito (capitale + interessi)",
+      "effectiveYield": "Rendimento annuo effettivo",
+      "maturityDate": "Data di scadenza",
+      "scheduleTitle": "Calendario dei pagamenti",
+      "table": {
+        "date": "Data",
+        "kind": "Tipo",
+        "amount": "Importo"
+      },
+      "kind": {
+        "interest": "Interessi",
+        "principal": "Restituzione capitale"
+      },
+      "errors": {
+        "invalid_principal": "Inserisci un importo di prestito valido.",
+        "invalid_rate": "Questa raccolta ha un tasso non valido.",
+        "invalid_term": "Questa raccolta ha una durata non valida.",
+        "invalid_interval": "Scegli un intervallo di pagamento valido.",
+        "interval_exceeds_term": "L'intervallo di pagamento non può essere più lungo della durata.",
+        "invalid_start_date": "Scegli una data di inizio interessi valida.",
+        "raise_fully_funded": "Questa raccolta è interamente finanziata.",
+        "below_minimum_slice": "Il tuo importo è inferiore alla quota minima di questa raccolta.",
+        "exceeds_remaining": "Il tuo importo supera la capacità residua della raccolta."
+      }
+    },
+    "dashboard": {
+      "title": "Dashboard creditore",
+      "intro": "Consulta le posizioni, i pagamenti programmati, i prelievi e le esportazioni fiscali.",
+      "balanceTitle": "Saldo capitale attivo",
+      "viewRaises": "Sfoglia raccolte aperte",
+      "positionsTitle": "Posizioni",
+      "openRaise": "Apri calcolatore raccolta",
+      "nextPayoutTitle": "Prossimo pagamento",
+      "withdrawalsTitle": "Richieste di prelievo",
+      "earliestRelease": "Rilascio più vicino {{date}}",
+      "taxTitle": "Certificazioni fiscali di fine anno",
+      "interestLabel": "interessi",
+      "status": {
+        "pending_payment": "Pagamento in sospeso",
+        "reserved": "Riservato",
+        "awaiting_proof_review": "In attesa di revisione della prova",
+        "active": "Attivo",
+        "failed": "Non riuscito",
+        "cancelled": "Annullato",
+        "refunded": "Rimborsato",
+        "disputed": "Contestato",
+        "matured": "Scaduto"
+      }
+    },
+    "raise": {
+      "terms": "{{rate}}% APR · {{term}} mesi · obiettivo {{goal}}",
+      "fundTitle": "Finanzia una quota",
+      "fundNotice": "La quota resta riservata finché il pagamento non è confermato. Le quote con prova di pagamento richiedono due conferme amministrative.",
+      "paymentMethod": "Metodo di pagamento",
+      "methods": {
+        "card": "Carta (Stripe)",
+        "ach": "ACH (Stripe)",
+        "proof": "Prova di pagamento"
+      },
+      "reserveSlice": "Riserva quota",
+      "fundReserved": "Quota riservata. Impegno {{id}}."
+    },
+    "admin": {
+      "title": "Supervisione creditori",
+      "intro": "Code a doppio controllo per inviti, aperture, conferme di finanziamento, pagamenti e prelievi.",
+      "proposeInvite": "Proponi invito",
+      "proposeInviteBtn": "Invia per approvazione d'invio",
+      "inviteEmailPlaceholder": "Email invitata",
+      "approveSend": "Approva invio (secondo amministratore)",
+      "firstApproval": "Prima approvazione",
+      "secondApproval": "Seconda approvazione",
+      "actionOk": "Azione completata.",
+      "commitment": "Impegno {{id}}",
+      "payoutRelease": "Rilascio pagamento {{id}}",
+      "withdrawal": "Prelievo {{id}}",
+      "queues": {
+        "invite": "Approvazioni invio inviti",
+        "raiseOpen": "Approvazioni apertura raccolte",
+        "proof": "Conferme finanziamento con prova",
+        "payout": "Rilasci pagamenti",
+        "withdrawal": "Prelievi",
+        "empty": "Niente in questa coda."
+      }
+    },
+    "invite": {
+      "eyebrow": "Invito privato",
+      "title": "OxSteed Creditore",
+      "inviteStepIntro": "Inserisci l'email invitata dall'amministratore e il codice monouso dall'email di invito.",
+      "verifyStepIntro": "Abbiamo inviato un codice di verifica separato a {{email}}.",
+      "emailPlaceholder": "Email invitata",
+      "codePlaceholder": "Codice invito",
+      "verificationPlaceholder": "Codice di verifica email",
+      "firstName": "Nome",
+      "lastName": "Cognome",
+      "passwordPlaceholder": "Crea la password cliente",
+      "ageConfirm": "Confermo di avere almeno 18 anni.",
+      "termsConfirm": "Accetto i Termini di servizio e l'Informativa sulla privacy.",
+      "lenderAgreementConfirm": "Accetto l'accordo di partecipazione come creditore.",
+      "continue": "Continua",
+      "checking": "Verifica in corso…",
+      "creating": "Creazione account…",
+      "createAccount": "Crea account cliente",
+      "doneIntro": "Il tuo account cliente è pronto. Collega un conto bancario e completa l'attivazione nella dashboard creditore dopo l'accesso.",
+      "signIn": "Accedi",
+      "signInToFinish": "Accedi con l'email invitata, poi torna qui per completare",
+      "noInvite": "Non hai un invito?",
+      "createCustomer": "Crea un account cliente",
+      "errors": {
+        "verify": "L'invito non è stato verificato."
+      }
+    },
+    "email": {
+      "ctaDashboard": "Apri dashboard creditore",
+      "lifecycle": {
+        "lender_invite_sent": {
+          "title": "Il tuo invito OxSteed Creditore",
+          "eyebrow": "CREDITORE",
+          "intro": "Un amministratore ha approvato e inviato il tuo invito all'area creditore su invito."
+        },
+        "lender_funds_confirmed": {
+          "title": "Il tuo finanziamento creditore è confermato",
+          "eyebrow": "CREDITORE",
+          "intro": "Gli interessi decorrono da oggi. Consulta il calendario dei pagamenti nella dashboard creditore."
+        },
+        "lender_payout_released": {
+          "title": "È stato rilasciato un pagamento creditore",
+          "eyebrow": "CREDITORE",
+          "intro": "Un pagamento programmato è stato versato sul conto bancario collegato dopo l'approvazione amministrativa."
+        },
+        "lender_funding_failed": {
+          "title": "Il finanziamento creditore non è stato completato",
+          "eyebrow": "CREDITORE",
+          "intro": "Un tentativo con carta o ACH per la tua quota creditore non è andato a buon fine. La prenotazione potrebbe essere stata rilasciata.",
+          "tone": "warning"
+        },
+        "lender_funding_disputed": {
+          "title": "Aperta contestazione sul finanziamento creditore",
+          "eyebrow": "CREDITORE",
+          "intro": "È stata aperta una contestazione sul pagamento del tuo finanziamento creditore. Gli amministratori OxSteed stanno esaminando l'impegno.",
+          "tone": "danger"
+        },
+        "lender_funding_refunded": {
+          "title": "Finanziamento creditore rimborsato",
+          "eyebrow": "CREDITORE",
+          "intro": "È stato applicato un rimborso al tuo finanziamento creditore. I pagamenti programmati per questa quota sono stati annullati.",
+          "tone": "warning"
+        },
+        "lender_withdrawal_requested": {
+          "title": "Preavviso di prelievo avviato",
+          "eyebrow": "CREDITORE",
+          "intro": "La tua richiesta di prelievo è nel periodo di preavviso di 30 giorni prima che gli amministratori possano approvare il rilascio."
+        },
+        "lender_withdrawal_released": {
+          "title": "Prelievo rilasciato",
+          "eyebrow": "CREDITORE",
+          "intro": "Il tuo prelievo è stato approvato da due amministratori e contrassegnato come rilasciato."
+        },
+        "lender_raise_opened": {
+          "title": "Una raccolta creditore è ora aperta",
+          "eyebrow": "CREDITORE",
+          "intro": "Una raccolta che puoi visualizzare è ora aperta al finanziamento."
+        }
+      },
+      "invite": {
+        "title": "Il tuo invito privato OxSteed Creditore",
+        "eyebrow": "INVITO PRIVATO",
+        "preheader": "Usa il codice monouso per aprire l'area creditore su invito.",
+        "intro": "Sei stato invitato nel settore creditore su invito di OxSteed.",
+        "codeLabel": "CODICE MONOUSO",
+        "bodyHtml": "<p>Inserisci questo codice nella pagina d'invito dopo aver aperto il link qui sotto.</p>",
+        "ctaLabel": "Apri il tuo invito",
+        "expiresNote": "Scade {{expiresAt}}"
+      }
+    }
+  }
+}

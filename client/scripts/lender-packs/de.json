@@ -1,0 +1,201 @@
+{
+  "nav": {
+    "lender": "Kreditgeber"
+  },
+  "adminNav": {
+    "lenderOversight": "Kreditgeber-Aufsicht"
+  },
+  "lender": {
+    "common": {
+      "loading": "Wird geladen…",
+      "notAvailable": "Der Kreditgeber-Bereich ist für Ihr Konto noch nicht verfügbar.",
+      "inviteRequired": "Der Zugang als Kreditgeber erfolgt nur auf Einladung. Sie benötigen eine genehmigte Kreditgeber-Einladung, bevor Sie Emissionen einsehen oder Anteile finanzieren können."
+    },
+    "calculator": {
+      "interestStartNotice": "Die Verzinsung beginnt, wenn OxSteed Ihre Mittel bestätigt hat, nicht wenn Sie einen Anteil reservieren.",
+      "withdrawalNotice": "Jede Auszahlung erfordert eine Frist von 30 Tagen und die Genehmigung zweier unterschiedlicher Administratoren, bevor Mittel auf Ihr Bankkonto überwiesen werden.",
+      "amountLabel": "Ihr Kreditbetrag",
+      "amountHint": "Verbleibende Kapazität {{remaining}}. Mindestanteil {{minimum}}.",
+      "noMinimum": "keiner",
+      "intervalLabel": "Auszahlungsintervall (Monate)",
+      "interestStartLabel": "Beispielhaftes Verzinsungsbeginn-Datum",
+      "summaryTitle": "Rückgabeübersicht",
+      "paymentPerPayout": "Zahlung pro vollem Intervall",
+      "payoutCount": "Anzahl der Zinsauszahlungen",
+      "totalInterest": "Zinsen gesamt",
+      "totalReturned": "Gesamtrückgabe (Kapital + Zinsen)",
+      "effectiveYield": "Effektive Jahresrendite",
+      "maturityDate": "Fälligkeitsdatum",
+      "scheduleTitle": "Auszahlungsplan",
+      "table": {
+        "date": "Datum",
+        "kind": "Art",
+        "amount": "Betrag"
+      },
+      "kind": {
+        "interest": "Zinsen",
+        "principal": "Kapitalrückzahlung"
+      },
+      "errors": {
+        "invalid_principal": "Geben Sie einen gültigen Kreditbetrag ein.",
+        "invalid_rate": "Diese Emission hat einen ungültigen Zinssatz.",
+        "invalid_term": "Diese Emission hat eine ungültige Laufzeit.",
+        "invalid_interval": "Wählen Sie ein gültiges Auszahlungsintervall.",
+        "interval_exceeds_term": "Das Auszahlungsintervall darf nicht länger als die Laufzeit sein.",
+        "invalid_start_date": "Wählen Sie ein gültiges Verzinsungsbeginn-Datum.",
+        "raise_fully_funded": "Diese Emission ist vollständig finanziert.",
+        "below_minimum_slice": "Ihr Betrag liegt unter dem Mindestanteil für diese Emission.",
+        "exceeds_remaining": "Ihr Betrag übersteigt die verbleibende Emissionskapazität."
+      }
+    },
+    "dashboard": {
+      "title": "Kreditgeber-Dashboard",
+      "intro": "Überprüfen Sie Ihre Positionen, geplanten Auszahlungen, Auszahlungsanfragen und Steuerexporte.",
+      "balanceTitle": "Aktive Kapitalbilanz",
+      "viewRaises": "Offene Emissionen durchsuchen",
+      "positionsTitle": "Positionen",
+      "openRaise": "Emissionsrechner öffnen",
+      "nextPayoutTitle": "Nächste Auszahlung",
+      "withdrawalsTitle": "Auszahlungsanfragen",
+      "earliestRelease": "Früheste Freigabe {{date}}",
+      "taxTitle": "Steuerbescheinigungen zum Jahresende",
+      "interestLabel": "Zinsen",
+      "status": {
+        "pending_payment": "Zahlung ausstehend",
+        "reserved": "Reserviert",
+        "awaiting_proof_review": "Warten auf Prüfung des Zahlungsnachweises",
+        "active": "Aktiv",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Storniert",
+        "refunded": "Erstattet",
+        "disputed": "Beanstandet",
+        "matured": "Fällig"
+      }
+    },
+    "raise": {
+      "terms": "{{rate}} % APR · {{term}} Monate · Ziel {{goal}}",
+      "fundTitle": "Einen Anteil finanzieren",
+      "fundNotice": "Ihr Anteil bleibt reserviert, bis die Zahlung bestätigt ist. Anteile mit Zahlungsnachweis erfordern zwei Administratorbestätigungen.",
+      "paymentMethod": "Zahlungsmethode",
+      "methods": {
+        "card": "Karte (Stripe)",
+        "ach": "ACH (Stripe)",
+        "proof": "Zahlungsnachweis"
+      },
+      "reserveSlice": "Anteil reservieren",
+      "fundReserved": "Anteil reserviert. Verpflichtung {{id}}."
+    },
+    "admin": {
+      "title": "Kreditgeber-Aufsicht",
+      "intro": "Vier-Augen-Warteschlangen für Einladungen, Emissionen, Finanzierungsbestätigungen, Auszahlungen und Entnahmen.",
+      "proposeInvite": "Einladung vorschlagen",
+      "proposeInviteBtn": "Zur Sendefreigabe einreichen",
+      "inviteEmailPlaceholder": "Eingeladene E-Mail",
+      "approveSend": "Versand genehmigen (zweiter Administrator)",
+      "firstApproval": "Erste Genehmigung",
+      "secondApproval": "Zweite Genehmigung",
+      "actionOk": "Aktion abgeschlossen.",
+      "commitment": "Verpflichtung {{id}}",
+      "payoutRelease": "Auszahlungsfreigabe {{id}}",
+      "withdrawal": "Auszahlung {{id}}",
+      "queues": {
+        "invite": "Freigaben für Einladungsversand",
+        "raiseOpen": "Freigaben für Emissionseröffnung",
+        "proof": "Bestätigungen Finanzierung mit Nachweis",
+        "payout": "Auszahlungsfreigaben",
+        "withdrawal": "Auszahlungen",
+        "empty": "In dieser Warteschlange ist nichts."
+      }
+    },
+    "invite": {
+      "eyebrow": "Private Einladung",
+      "title": "OxSteed Kreditgeber",
+      "inviteStepIntro": "Geben Sie die vom Administrator eingeladene E-Mail-Adresse und den Einmalcode aus der Einladungs-E-Mail ein.",
+      "verifyStepIntro": "Wir haben einen separaten Bestätigungscode an {{email}} gesendet.",
+      "emailPlaceholder": "Eingeladene E-Mail",
+      "codePlaceholder": "Einladungscode",
+      "verificationPlaceholder": "E-Mail-Bestätigungscode",
+      "firstName": "Vorname",
+      "lastName": "Nachname",
+      "passwordPlaceholder": "Kundenpasswort erstellen",
+      "ageConfirm": "Ich bestätige, dass ich mindestens 18 Jahre alt bin.",
+      "termsConfirm": "Ich stimme den Nutzungsbedingungen und der Datenschutzrichtlinie zu.",
+      "lenderAgreementConfirm": "Ich stimme der Kreditgeber-Teilnahmevereinbarung zu.",
+      "continue": "Weiter",
+      "checking": "Wird geprüft…",
+      "creating": "Konto wird erstellt…",
+      "createAccount": "Kundenkonto erstellen",
+      "doneIntro": "Ihr Kundenkonto ist bereit. Verknüpfen Sie ein Bankkonto und schließen Sie die Aktivierung im Kreditgeber-Dashboard nach der Anmeldung ab.",
+      "signIn": "Anmelden",
+      "signInToFinish": "Melden Sie sich mit der eingeladenen E-Mail an und kehren Sie hierher zurück, um abzuschließen",
+      "noInvite": "Keine Einladung?",
+      "createCustomer": "Kundenkonto erstellen",
+      "errors": {
+        "verify": "Die Einladung konnte nicht verifiziert werden."
+      }
+    },
+    "email": {
+      "ctaDashboard": "Kreditgeber-Dashboard öffnen",
+      "lifecycle": {
+        "lender_invite_sent": {
+          "title": "Ihre OxSteed-Kreditgeber-Einladung",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Ein Administrator hat Ihre Einladung in den exklusiven Kreditgeber-Bereich genehmigt und versendet."
+        },
+        "lender_funds_confirmed": {
+          "title": "Ihre Kreditgeber-Finanzierung wurde bestätigt",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Die Verzinsung beginnt ab heute. Prüfen Sie Ihren Auszahlungsplan im Kreditgeber-Dashboard."
+        },
+        "lender_payout_released": {
+          "title": "Eine Kreditgeber-Auszahlung wurde freigegeben",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Eine geplante Auszahlung wurde nach Administratorgenehmigung an Ihr verknüpftes Bankkonto überwiesen."
+        },
+        "lender_funding_failed": {
+          "title": "Kreditgeber-Finanzierung konnte nicht abgeschlossen werden",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Ein Karten- oder ACH-Versuch für Ihren Kreditgeber-Anteil wurde nicht abgeschlossen. Ihre Reservierung wurde möglicherweise freigegeben.",
+          "tone": "warning"
+        },
+        "lender_funding_disputed": {
+          "title": "Streitfall zur Kreditgeber-Finanzierung eröffnet",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Zu Ihrer Kreditgeber-Finanzierung wurde ein Zahlungsstreit eröffnet. OxSteed-Administratoren prüfen die Verpflichtung.",
+          "tone": "danger"
+        },
+        "lender_funding_refunded": {
+          "title": "Kreditgeber-Finanzierung wurde erstattet",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Für Ihre Kreditgeber-Finanzierung wurde eine Erstattung vorgenommen. Geplante Auszahlungen für diesen Anteil wurden storniert.",
+          "tone": "warning"
+        },
+        "lender_withdrawal_requested": {
+          "title": "Auszahlungsfrist gestartet",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Ihre Auszahlungsanfrage befindet sich in der 30-tägigen Frist, bevor Administratoren eine Freigabe genehmigen können."
+        },
+        "lender_withdrawal_released": {
+          "title": "Auszahlung freigegeben",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Ihre Auszahlung wurde von zwei Administratoren genehmigt und als freigegeben markiert."
+        },
+        "lender_raise_opened": {
+          "title": "Eine Kreditgeber-Emission ist jetzt offen",
+          "eyebrow": "KREDITGEBER",
+          "intro": "Eine Emission, für die Sie berechtigt sind, ist jetzt zur Finanzierung geöffnet."
+        }
+      },
+      "invite": {
+        "title": "Ihre private OxSteed-Kreditgeber-Einladung",
+        "eyebrow": "PRIVATE EINLADUNG",
+        "preheader": "Verwenden Sie Ihren Einmalcode, um den exklusiven Kreditgeber-Bereich zu öffnen.",
+        "intro": "Sie wurden in den exklusiven Kreditgeber-Bereich von OxSteed eingeladen.",
+        "codeLabel": "EINMALCODE",
+        "bodyHtml": "<p>Geben Sie diesen Code auf der Einladungsseite ein, nachdem Sie den Link unten geöffnet haben.</p>",
+        "ctaLabel": "Einladung öffnen",
+        "expiresNote": "Läuft ab {{expiresAt}}"
+      }
+    }
+  }
+}
