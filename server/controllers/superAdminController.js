@@ -634,8 +634,6 @@ exports.getUsers = async (req, res) => {
       params.push(`%${search}%`); paramIdx++;
     }
     if (role) { baseConditions.push(`u.role = $${paramIdx++}`); params.push(role); }
-    if (status === 'active') baseConditions.push(`u.is_active = true`);
-    else if (status === 'banned') baseConditions.push(`u.is_active = false`);
     if (location) {
       baseConditions.push(`(u.city ILIKE $${paramIdx} OR u.state ILIKE $${paramIdx} OR u.zip_code ILIKE $${paramIdx})`);
       params.push(`%${location}%`); paramIdx++;
@@ -650,6 +648,23 @@ exports.getUsers = async (req, res) => {
       columnExists('users', 'deletion_scheduled_at'),
     ]);
     const hasPlanTable = hasSubs && await tableExists('plans');
+
+    // Dec 1 audit batch (B1, D-1132): the old `banned` filter mixed every
+    // inactive state. The five statuses below partition the inactive set
+    // with precedence soft-deleted > scheduled deletion > suspension >
+    // banned, so each filter and its summary tile count the same users.
+    const notDeleted = `u.deleted_at IS NULL`;
+    const notScheduled = hasDeletionCols ? ` AND u.deletion_scheduled_at IS NULL` : '';
+    if (status === 'active') baseConditions.push(`u.is_active = true`);
+    else if (status === 'banned') baseConditions.push(
+      `u.is_active = false AND COALESCE(u.is_suspended, FALSE) = FALSE AND ${notDeleted}${notScheduled}`);
+    else if (status === 'suspended_until') baseConditions.push(
+      `COALESCE(u.is_suspended, FALSE) = TRUE AND u.suspended_until IS NOT NULL AND ${notDeleted}`);
+    else if (status === 'suspended') baseConditions.push(
+      `COALESCE(u.is_suspended, FALSE) = TRUE AND u.suspended_until IS NULL AND ${notDeleted}`);
+    else if (status === 'scheduled_deletion') baseConditions.push(
+      hasDeletionCols ? `u.deletion_scheduled_at IS NOT NULL AND ${notDeleted}` : 'FALSE');
+    else if (status === 'soft_deleted') baseConditions.push(`u.deleted_at IS NOT NULL`);
 
     if (plan && hasPlanTable) { baseConditions.push(`p.slug = $${paramIdx++}`); params.push(plan); }
 
@@ -681,7 +696,7 @@ exports.getUsers = async (req, res) => {
       'u.id, u.first_name, u.last_name, u.email, u.role, u.is_active, u.phone, u.created_at, u.email_verified, u.is_verified, u.last_login_at',
       'u.city, u.state, u.zip_code',
       'u.subscription_status AS user_sub_status',
-      'u.deleted_at',
+      'u.deleted_at, COALESCE(u.is_suspended, FALSE) AS is_suspended, u.suspended_until, COALESCE(u.is_banned, FALSE) AS is_banned',
       // Migration-165 deletion scheduling columns (only when present)
       ...(hasDeletionCols ? ['u.deletion_scheduled_at, u.deletion_type, u.deletion_reason'] : []),
     ];
@@ -734,16 +749,34 @@ exports.getUsers = async (req, res) => {
     // ADM-060: filter-independent, so cache for 60s instead of re-scanning the
     // whole users table on every list request (including debounced keystrokes
     // and pagination).
+    // Dec 1 audit batch (B1, D-1132): the old `suspended` bucket mixed
+    // bans, suspensions, scheduled deletions and soft-deletes. The five
+    // split counts below use the same conditions as the status filters,
+    // so a tile and its filter always agree; `suspended` keeps its old
+    // is_active=false meaning for compatibility. The `helpers` bucket now
+    // applies the placeholder/internal-email exclusions every other
+    // bucket applies.
     const now = Date.now();
     if (!getUsersSummaryCache.data || now - getUsersSummaryCache.at > 60000) {
+      const excl = `role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}'`;
+      const splitFilters = [
+        `COUNT(*) FILTER (WHERE ${excl} AND is_active = false AND COALESCE(is_suspended, FALSE) = FALSE AND deleted_at IS NULL${hasDeletionCols ? ' AND deletion_scheduled_at IS NULL' : ''}) AS banned`,
+        `COUNT(*) FILTER (WHERE ${excl} AND COALESCE(is_suspended, FALSE) = TRUE AND suspended_until IS NOT NULL AND deleted_at IS NULL) AS suspended_until`,
+        `COUNT(*) FILTER (WHERE ${excl} AND COALESCE(is_suspended, FALSE) = TRUE AND suspended_until IS NULL AND deleted_at IS NULL) AS suspended_indefinite`,
+        ...(hasDeletionCols
+          ? [`COUNT(*) FILTER (WHERE ${excl} AND deletion_scheduled_at IS NOT NULL AND deleted_at IS NULL) AS scheduled_deletion`]
+          : []),
+        `COUNT(*) FILTER (WHERE ${excl} AND deleted_at IS NOT NULL) AS soft_deleted`,
+      ];
       const { rows: summaryRows } = await db.query(`
       SELECT
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}')                             AS total,
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}' AND is_active = true)        AS active,
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}' AND is_active = false)       AS suspended,
-        COUNT(*) FILTER (WHERE role IN ('helper','helper_pro'))                                 AS helpers,
+        COUNT(*) FILTER (WHERE ${excl})                             AS total,
+        COUNT(*) FILTER (WHERE ${excl} AND is_active = true)        AS active,
+        COUNT(*) FILTER (WHERE ${excl} AND is_active = false)       AS suspended,
+        COUNT(*) FILTER (WHERE role IN ('helper','helper_pro') AND ${excl}) AS helpers,
         COUNT(*) FILTER (WHERE role = 'customer' AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}')                                               AS customers,
-        COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}' AND created_at >= now() - interval '7 days') AS new_this_week
+        COUNT(*) FILTER (WHERE ${excl} AND created_at >= now() - interval '7 days') AS new_this_week,
+        ${splitFilters.join(',\n        ')}
       FROM users
     `);
       getUsersSummaryCache = { data: summaryRows[0], at: now };

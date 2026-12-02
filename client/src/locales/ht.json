@@ -8777,10 +8777,18 @@
       "totalUsers": "Total itilizatè",
       "active": "Aktif",
       "suspended": "Sispann",
+      "statusLabels": {
+        "banned": "Entèdi",
+        "suspended_until": "Sispann jousk yon dat",
+        "suspended": "Sispann",
+        "scheduled_deletion": "Sipresyon pwograme",
+        "soft_deleted": "Efase"
+      },
       "reactivated": "Reaktive",
       "helpers": "Èdè",
       "customers": "Kliyan",
       "newThisWeek": "Nouvo semèn sa a",
+      "summaryCacheNote": "Konte rezime yo mete ajou chak 60 segonn.",
       "userStatusChanged": "{{name}}: {{status}}.",
       "banReasonPlaceholder": "Rezon pou sispansyon oswa reyaktivasyon an (obligatwa)",
       "banReasonAudit": "Rezon an anrejistre nan jounal odit la.",

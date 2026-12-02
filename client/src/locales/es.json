@@ -8476,10 +8476,18 @@
       "totalUsers": "Usuarios totales",
       "active": "Activo",
       "suspended": "Suspendido",
+      "statusLabels": {
+        "banned": "Bloqueado",
+        "suspended_until": "Suspendido hasta una fecha",
+        "suspended": "Suspendido",
+        "scheduled_deletion": "Eliminación programada",
+        "soft_deleted": "Eliminado"
+      },
       "reactivated": "Reactivado",
       "helpers": "Ayudantes",
       "customers": "Clientes",
       "newThisWeek": "Nuevos esta semana",
+      "summaryCacheNote": "Los recuentos del resumen se actualizan cada 60 segundos.",
       "userStatusChanged": "{{name}}: {{status}}.",
       "banReasonPlaceholder": "Motivo de la suspensión o reactivación (obligatorio)",
       "banReasonAudit": "El motivo queda registrado en el registro de auditoría.",

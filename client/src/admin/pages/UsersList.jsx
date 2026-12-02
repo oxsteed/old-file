@@ -21,7 +21,20 @@ import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 // ---------------------------------------------------------------------------
 const ROLES    = ['', 'customer', 'helper', 'helper_pro', 'broker'];
 const PLANS    = ['', 'starter', 'pro', 'elite', 'broker'];
-const STATUSES = ['', 'active', 'banned'];
+const STATUSES = ['', 'active', 'banned', 'suspended_until', 'suspended', 'scheduled_deletion', 'soft_deleted'];
+
+// Dec 1 audit batch (B1, D-1132): the real account state, matching the
+// server's split status filters. Precedence: soft-deleted > scheduled
+// deletion > suspension > banned > active.
+function userStatusKey(user) {
+  if (!user) return 'active';
+  if (user.deleted_at) return 'soft_deleted';
+  if (user.deletion_scheduled_at) return 'scheduled_deletion';
+  if (user.is_suspended && user.suspended_until) return 'suspended_until';
+  if (user.is_suspended) return 'suspended';
+  if (!user.is_active) return 'banned';
+  return 'active';
+}
 const PAGE_SIZES = [25, 50, 100];
 const QUICK_CREATE_ACCOUNT_TYPES = [
   { value: 'customer', label: 'Customer' },
@@ -526,7 +539,7 @@ function QuickActionsMenu({ user, isSuper, canMessage, onMessage, onToggleBan, o
 // ---------------------------------------------------------------------------
 // StatsBar
 // ---------------------------------------------------------------------------
-function StatsBar({ summary, t }) {
+function StatsBar({ summary, t, onSelectStatus }) {
   if (!summary) return null;
   const stats = [
     { label: t('adminUsers.list.totalUsers'), value: Number(summary.total).toLocaleString(), color: 'text-white' },
@@ -536,14 +549,36 @@ function StatsBar({ summary, t }) {
     { label: t('adminUsers.list.customers'), value: Number(summary.customers).toLocaleString(), color: 'text-blue-400' },
     { label: t('adminUsers.list.newThisWeek'), value: Number(summary.new_this_week).toLocaleString(), color: 'text-purple-400' },
   ];
+  // Dec 1 audit batch (B1, D-1132): the suspended total split by real
+  // state. Each tile filters the list to that state.
+  const splitStats = [
+    { key: 'banned', value: Number(summary.banned || 0).toLocaleString() },
+    { key: 'suspended_until', value: Number(summary.suspended_until || 0).toLocaleString() },
+    { key: 'suspended', value: Number(summary.suspended_indefinite || 0).toLocaleString() },
+    { key: 'scheduled_deletion', value: Number(summary.scheduled_deletion || 0).toLocaleString() },
+    { key: 'soft_deleted', value: Number(summary.soft_deleted || 0).toLocaleString() },
+  ];
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 mb-6">
-      {stats.map(({ label, value, color }) => (
-        <div key={label} className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-3 text-center">
-          <p className={`text-lg font-bold ${color}`}>{value}</p>
-          <p className="text-gray-500 text-xs mt-0.5">{label}</p>
-        </div>
-      ))}
+    <div className="mb-6">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+        {stats.map(({ label, value, color }) => (
+          <div key={label} className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-3 text-center">
+            <p className={`text-lg font-bold ${color}`}>{value}</p>
+            <p className="text-gray-500 text-xs mt-0.5">{label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-3">
+        {splitStats.map(({ key, value }) => (
+          <button key={key} type="button" onClick={() => onSelectStatus?.(key)}
+            title={t('adminUsers.list.statusLabels.' + key)}
+            className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-2 text-center hover:border-orange-500 transition">
+            <p className="text-base font-bold text-red-400">{value}</p>
+            <p className="text-gray-500 text-xs mt-0.5">{t('adminUsers.list.statusLabels.' + key)}</p>
+          </button>
+        ))}
+      </div>
+      <p className="text-gray-500 text-xs mt-2">{t('adminUsers.list.summaryCacheNote')}</p>
     </div>
   );
 }
@@ -863,7 +898,7 @@ export default function UsersList() {
       )}
 
       {/* ── Summary Stats ── */}
-      <StatsBar summary={summary} t={t} />
+      <StatsBar summary={summary} t={t} onSelectStatus={(s) => update('status', s)} />
 
       {/* ── Filters ── */}
       <div className="flex flex-wrap gap-2.5 mb-4">
@@ -888,10 +923,9 @@ export default function UsersList() {
             className="w-full pl-8 pr-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500" />
         </div>
 
-        {/* Role / Status / Plan dropdowns */}
+        {/* Role / Plan dropdowns */}
         {[
           { key: 'role', options: ROLES, label: t('adminUsers.list.allRoles') },
-          { key: 'status', options: STATUSES, label: t('adminUsers.list.allStatus') },
           { key: 'plan', options: PLANS, label: t('adminUsers.list.allPlans') },
         ].map(({ key, options, label }) => (
           <select key={key} value={filters[key]} onChange={e => update(key, e.target.value)}
@@ -900,6 +934,15 @@ export default function UsersList() {
             {options.filter(Boolean).map(o => <option key={o} value={o} className="capitalize">{o}</option>)}
           </select>
         ))}
+
+        {/* Status: translated labels (Dec 1 audit batch B1, D-1132) */}
+        <select value={filters.status} onChange={e => update('status', e.target.value)}
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+          <option value="">{t('adminUsers.list.allStatus')}</option>
+          {STATUSES.filter(Boolean).map(o => (
+            <option key={o} value={o}>{o === 'active' ? t('adminUsers.list.active') : t('adminUsers.list.statusLabels.' + o)}</option>
+          ))}
+        </select>
 
         {/* Verified: identity OR background verified (dashboard stats parity) */}
         <select value={filters.verified} onChange={e => update('verified', e.target.value)}
@@ -1090,7 +1133,7 @@ export default function UsersList() {
 
                     {/* Status */}
                     <td className="px-4 py-3">
-                      {user.deletion_scheduled_at ? (
+                      {user.deletion_scheduled_at && !user.deleted_at ? (
                         <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-900/50 text-orange-400 border border-orange-500/30" title={`Deletion scheduled: ${adminDate(user.deletion_scheduled_at)}`}>
                           {user.deletion_type === 'self' ? t('adminUsers.list.selfDeleted') : t('adminUsers.list.pendingDeletion')}
                         </span>
@@ -1098,7 +1141,7 @@ export default function UsersList() {
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                           user.is_active ? 'bg-green-900 text-green-400' : 'bg-red-900 text-red-400'
                         }`}>
-                          {user.is_active ? t('adminUsers.list.active') : t('adminUsers.list.suspended')}
+                          {user.is_active ? t('adminUsers.list.active') : t('adminUsers.list.statusLabels.' + userStatusKey(user))}
                         </span>
                       )}
                     </td>
