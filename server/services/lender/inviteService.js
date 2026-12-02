@@ -47,6 +47,19 @@ function hash(value, purpose) {
 
 function code() { return crypto.randomInt(10000000, 100000000).toString(); }
 
+async function recordFailedInviteAttempt(invitationId, attemptColumn) {
+  await pool.query(
+    `UPDATE lender_invitations
+        SET ${attemptColumn} = COALESCE(${attemptColumn}, 0) + 1,
+            locked_until = CASE
+              WHEN COALESCE(${attemptColumn}, 0) + 1 >= $2 THEN NOW() + interval '1 hour'
+              ELSE locked_until
+            END
+      WHERE id = $1`,
+    [invitationId, MAX_ATTEMPTS],
+  );
+}
+
 function safeBaseUrl() {
   return String(process.env.PUBLIC_APP_URL || process.env.APP_URL || 'https://oxsteed.com').replace(/\/$/, '');
 }
@@ -156,13 +169,7 @@ async function verifyInvitation({ id, email, inviteCode } = {}) {
     if (!row || row.email !== normalized || row.revoked_at || row.status !== 'sent' || !row.send_approved_by
       || new Date(row.expires_at) <= new Date()) {
       if (row && row.email === normalized) {
-        const attempts = Number(row.invite_attempts || 0) + 1;
-        await client.query(
-          `UPDATE lender_invitations SET invite_attempts = $2,
-              locked_until = CASE WHEN $2 >= $3 THEN NOW() + interval '1 hour' ELSE locked_until END
-            WHERE id = $1`,
-          [row.id, attempts, MAX_ATTEMPTS],
-        );
+        await recordFailedInviteAttempt(row.id, 'invite_attempts');
       }
       throw genericError();
     }
@@ -170,13 +177,7 @@ async function verifyInvitation({ id, email, inviteCode } = {}) {
     const presented = hash(inviteCode, 'lender-invite');
     const ok = crypto.timingSafeEqual(Buffer.from(presented), Buffer.from(row.invite_code_hash));
     if (!ok) {
-      const attempts = Number(row.invite_attempts || 0) + 1;
-      await client.query(
-        `UPDATE lender_invitations SET invite_attempts = $2,
-            locked_until = CASE WHEN $2 >= $3 THEN NOW() + interval '1 hour' ELSE locked_until END
-          WHERE id = $1`,
-        [row.id, attempts, MAX_ATTEMPTS],
-      );
+      await recordFailedInviteAttempt(row.id, 'invite_attempts');
       throw genericError();
     }
     const proof = crypto.randomBytes(32).toString('hex');
@@ -221,13 +222,7 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
     if (!valid) throw genericError();
     const ok = crypto.timingSafeEqual(Buffer.from(hash(verificationCode, 'lender-verification')), Buffer.from(row.verification_code_hash));
     if (!ok) {
-      const attempts = Number(row.verification_attempts || 0) + 1;
-      await client.query(
-        `UPDATE lender_invitations SET verification_attempts = $2,
-            locked_until = CASE WHEN $2 >= $3 THEN NOW() + interval '1 hour' ELSE locked_until END
-          WHERE id = $1`,
-        [row.id, attempts, MAX_ATTEMPTS],
-      );
+      await recordFailedInviteAttempt(row.id, 'verification_attempts');
       throw genericError();
     }
     let user = (await client.query('SELECT * FROM users WHERE email = $1 AND deleted_at IS NULL FOR UPDATE', [normalized])).rows[0];
