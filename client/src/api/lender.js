@@ -35,3 +35,9 @@ export function signLenderAgreement(agreementVersion) {
 export function linkLenderBank(body) {
   return api.post('/lender/bank', body).then((r) => r.data);
 }
+
+export function submitLenderProof(commitmentId, formData) {
+  return api.post(`/lender/commitments/${commitmentId}/proof`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }).then((r) => r.data);
+}

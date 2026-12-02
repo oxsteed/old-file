@@ -7,6 +7,7 @@ import PageShell from '../../components/PageShell';
 import { lenderAccessFromProjection } from '../../utils/lender';
 import { getLenderDashboard } from '../../api/lender';
 import { formatUsdCents, LenderNotice, lenderButtonClassName } from './LenderShared';
+import LenderSetupPanel from '../../components/lender/LenderSetupPanel';
 
 export default function LenderDashboardPage() {
   const { user } = useAuth();
@@ -78,6 +79,8 @@ export default function LenderDashboardPage() {
                 </p>
               </section>
             ) : null}
+
+            <LenderSetupPanel positions={dashboard.positions || []} onRefresh={load} />
 
             <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
               <h2 className="text-base font-semibold text-white">{t('lender.dashboard.withdrawalsTitle')}</h2>

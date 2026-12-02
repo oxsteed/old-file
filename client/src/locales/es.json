@@ -50421,7 +50421,43 @@
         "proof": "Comprobante de pago"
       },
       "reserveSlice": "Reservar participación",
-      "fundReserved": "Participación reservada. Compromiso {{id}}."
+      "fundReserved": "Participación reservada. Compromiso {{id}}.",
+      "payNext": "Complete el pago abajo para activar su participación.",
+      "proofNext": "Suba el comprobante de pago para revisión administrativa."
+    },
+    "payment": {
+      "confirm": "Confirmar pago",
+      "success": "Pago enviado. Los fondos se activan tras la confirmación de Stripe.",
+      "failed": "No se pudo completar el pago.",
+      "stripeUnavailable": "Los pagos con tarjeta y ACH no están configurados aquí."
+    },
+    "proof": {
+      "fileLabel": "Archivo de comprobante (PDF o imagen)",
+      "fileHint": "Máximo 10 MB. Solo JPEG, PNG, WebP o PDF.",
+      "referenceLabel": "Referencia de transferencia (opcional)",
+      "referencePlaceholder": "Referencia de giro o cheque",
+      "submit": "Enviar comprobante",
+      "submitted": "Comprobante enviado. Los administradores revisarán su participación."
+    },
+    "setup": {
+      "agreementTitle": "Acuerdo de prestamista",
+      "agreementIntro": "Firme el acuerdo de participación para completar la activación.",
+      "agreementSign": "Firmar acuerdo",
+      "bankTitle": "Cuenta bancaria de pagos",
+      "bankIntro": "Vincule la cuenta que recibirá pagos y retiros.",
+      "bankLabel": "Etiqueta de cuenta",
+      "bankLastFour": "Últimos cuatro dígitos",
+      "bankLink": "Guardar cuenta",
+      "withdrawalTitle": "Solicitar retiro",
+      "withdrawalIntro": "Los retiros anticipados inician un aviso de 30 días.",
+      "withdrawalPosition": "Posición",
+      "withdrawalPick": "Elija una posición",
+      "withdrawalKind": "Tipo",
+      "withdrawalEarly": "Anticipado",
+      "withdrawalMaturity": "Al vencimiento",
+      "withdrawalAmount": "Monto (USD)",
+      "withdrawalSubmit": "Solicitar retiro",
+      "saved": "Guardado."
     },
     "admin": {
       "title": "Supervisión de prestamistas",
@@ -50436,6 +50472,14 @@
       "commitment": "Compromiso {{id}}",
       "payoutRelease": "Liberación de pago {{id}}",
       "withdrawal": "Retiro {{id}}",
+      "raiseSummaryLine": "{{status}}: meta {{goal}} · financiado {{funded}} · reservado {{reserved}}",
+      "createRaiseTitle": "Crear levantamiento",
+      "createRaiseBtn": "Crear borrador",
+      "submitOpenBtn": "Enviar a apertura",
+      "closeRaiseBtn": "Cerrar antes",
+      "duePayouts": "Pagos programados vencidos",
+      "queuePayoutBtn": "Encolar liberación",
+      "viewProof": "Ver comprobante",
       "queues": {
         "invite": "Aprobaciones de envío de invitación",
         "raiseOpen": "Aprobaciones de apertura de fondo",

@@ -50421,7 +50421,43 @@
         "proof": "Preuve de paiement"
       },
       "reserveSlice": "Réserver une part",
-      "fundReserved": "Part réservée. Engagement {{id}}."
+      "fundReserved": "Part réservée. Engagement {{id}}.",
+      "payNext": "Complétez le paiement ci-dessous pour activer votre part.",
+      "proofNext": "Téléversez une preuve de paiement pour l’examen administrateur."
+    },
+    "payment": {
+      "confirm": "Confirmer le paiement",
+      "success": "Paiement envoyé. Les fonds s’activent après confirmation Stripe.",
+      "failed": "Le paiement n’a pas pu être effectué.",
+      "stripeUnavailable": "Les paiements par carte et ACH ne sont pas configurés ici."
+    },
+    "proof": {
+      "fileLabel": "Fichier de preuve (PDF ou image)",
+      "fileHint": "Maximum 10 Mo. JPEG, PNG, WebP ou PDF uniquement.",
+      "referenceLabel": "Référence de virement (facultatif)",
+      "referencePlaceholder": "Référence virement ou chèque",
+      "submit": "Envoyer la preuve",
+      "submitted": "Preuve envoyée. Les administrateurs examinent votre part."
+    },
+    "setup": {
+      "agreementTitle": "Contrat prêteur",
+      "agreementIntro": "Signez le contrat de participation prêteur pour terminer l’activation.",
+      "agreementSign": "Signer le contrat",
+      "bankTitle": "Compte bancaire de paiement",
+      "bankIntro": "Liez le compte qui recevra les paiements et retraits.",
+      "bankLabel": "Libellé du compte",
+      "bankLastFour": "Quatre derniers chiffres",
+      "bankLink": "Enregistrer le compte",
+      "withdrawalTitle": "Demande de retrait",
+      "withdrawalIntro": "Les retraits anticipés déclenchent un délai de préavis de 30 jours.",
+      "withdrawalPosition": "Position",
+      "withdrawalPick": "Choisir une position",
+      "withdrawalKind": "Type",
+      "withdrawalEarly": "Anticipé",
+      "withdrawalMaturity": "À l’échéance",
+      "withdrawalAmount": "Montant (USD)",
+      "withdrawalSubmit": "Demander le retrait",
+      "saved": "Enregistré."
     },
     "admin": {
       "title": "Supervision des prêteurs",
@@ -50436,6 +50472,14 @@
       "commitment": "Engagement {{id}}",
       "payoutRelease": "Libération de versement {{id}}",
       "withdrawal": "Retrait {{id}}",
+      "raiseSummaryLine": "{{status}} : objectif {{goal}} · financé {{funded}} · réservé {{reserved}}",
+      "createRaiseTitle": "Créer une levée",
+      "createRaiseBtn": "Créer un brouillon",
+      "submitOpenBtn": "Soumettre à l’ouverture",
+      "closeRaiseBtn": "Clôturer tôt",
+      "duePayouts": "Versements échus",
+      "queuePayoutBtn": "Mettre en file de libération",
+      "viewProof": "Voir la preuve",
       "queues": {
         "invite": "Approbations d’envoi d’invitation",
         "raiseOpen": "Approbations d’ouverture de levée",

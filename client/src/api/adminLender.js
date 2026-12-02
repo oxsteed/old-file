@@ -34,3 +34,23 @@ export async function approveLenderWithdrawal(withdrawalId, stage) {
   const { data } = await api.post(`/admin/lender/withdrawals/${withdrawalId}/approve`, { stage });
   return data;
 }
+
+export async function createLenderRaise(body) {
+  const { data } = await api.post('/admin/lender/raises', body);
+  return data;
+}
+
+export async function submitLenderRaiseOpen(raiseId) {
+  const { data } = await api.post(`/admin/lender/raises/${raiseId}/submit-open`);
+  return data;
+}
+
+export async function closeLenderRaise(raiseId) {
+  const { data } = await api.post(`/admin/lender/raises/${raiseId}/close`);
+  return data;
+}
+
+export async function queueLenderPayoutRelease(scheduledPayoutId) {
+  const { data } = await api.post(`/admin/lender/payouts/${scheduledPayoutId}/queue-release`);
+  return data;
+}

@@ -114,23 +114,15 @@ async function fundRaise(req, res, next) {
 
 async function submitProofFunding(req, res, next) {
   try {
-    const proofReference = String(req.body?.proofReference || '').trim().slice(0, 200);
-    if (!proofReference) throw new AppError('Proof reference is required.', 400, 'validation_failed');
-    const db = require('../db');
-    const { rows } = await db.query(
-      `UPDATE lender_commitments
-          SET status = 'awaiting_proof_review',
-              proof_reference = $3,
-              proof_submitted_at = NOW(),
-              updated_at = NOW()
-        WHERE id = $1 AND lender_user_id = $2
-          AND payment_method = 'proof'
-          AND status = 'reserved'
-        RETURNING *`,
-      [req.params.commitmentId, req.user.id, proofReference],
-    );
-    if (!rows[0]) throw new AppError('Commitment not found.', 404, 'not_found');
-    res.json({ commitment: rows[0] });
+    const proofReference = String(req.body?.proofReference || req.body?.reference || '').trim().slice(0, 200);
+    const proofUpload = require('../services/lender/proofUploadService');
+    const commitment = await proofUpload.attachProofToCommitment({
+      commitmentId: req.params.commitmentId,
+      lenderUserId: req.user.id,
+      file: req.file,
+      proofReference: proofReference || null,
+    });
+    res.json({ commitment });
   } catch (err) { next(err); }
 }
 

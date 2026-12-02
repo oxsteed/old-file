@@ -50535,7 +50535,43 @@
         "proof": "إثبات دفع"
       },
       "reserveSlice": "حجز حصة",
-      "fundReserved": "تم حجز الحصة. الالتزام {{id}}."
+      "fundReserved": "تم حجز الحصة. الالتزام {{id}}.",
+      "payNext": "أكمل الدفع أدناه لتفعيل حصتك.",
+      "proofNext": "ارفع إثبات الدفع لمراجعة المسؤولين."
+    },
+    "payment": {
+      "confirm": "تأكيد الدفع",
+      "success": "تم إرسال الدفع. تُفعَّل الأموال بعد تأكيد Stripe.",
+      "failed": "تعذّر إكمال الدفع.",
+      "stripeUnavailable": "مدفوعات البطاقة والACH غير مهيأة هنا."
+    },
+    "proof": {
+      "fileLabel": "ملف الإثبات (PDF أو صورة)",
+      "fileHint": "الحد الأقصى 10 ميغابايت. JPEG أو PNG أو WebP أو PDF فقط.",
+      "referenceLabel": "مرجع التحويل (اختياري)",
+      "referencePlaceholder": "مرجع حوالة أو شيك",
+      "submit": "إرسال الإثبات",
+      "submitted": "تم إرسال الإثبات. سيراجع المسؤولون حصتك."
+    },
+    "setup": {
+      "agreementTitle": "اتفاقية المُقرِض",
+      "agreementIntro": "وقّع اتفاقية المشاركة لإكمال التفعيل.",
+      "agreementSign": "توقيع الاتفاقية",
+      "bankTitle": "الحساب البنكي للمدفوعات",
+      "bankIntro": "اربط الحساب الذي سيستلم المدفوعات والسحوبات.",
+      "bankLabel": "وصف الحساب",
+      "bankLastFour": "آخر أربعة أرقام",
+      "bankLink": "حفظ الحساب",
+      "withdrawalTitle": "طلب سحب",
+      "withdrawalIntro": "السحب المبكر يبدأ فترة إشعار 30 يومًا.",
+      "withdrawalPosition": "المركز",
+      "withdrawalPick": "اختر مركزًا",
+      "withdrawalKind": "النوع",
+      "withdrawalEarly": "مبكر",
+      "withdrawalMaturity": "عند الاستحقاق",
+      "withdrawalAmount": "المبلغ (USD)",
+      "withdrawalSubmit": "طلب السحب",
+      "saved": "تم الحفظ."
     },
     "admin": {
       "title": "إشراف المُقرِضين",
@@ -50550,6 +50586,14 @@
       "commitment": "التزام {{id}}",
       "payoutRelease": "تحرير دفعة {{id}}",
       "withdrawal": "سحب {{id}}",
+      "raiseSummaryLine": "{{status}}: الهدف {{goal}} · الممول {{funded}} · المحجوز {{reserved}}",
+      "createRaiseTitle": "إنشاء طرح",
+      "createRaiseBtn": "إنشاء مسودة",
+      "submitOpenBtn": "إرسال للفتح",
+      "closeRaiseBtn": "إغلاق مبكر",
+      "duePayouts": "مدفوعات مستحقة",
+      "queuePayoutBtn": "إدراج في قائمة الإصدار",
+      "viewProof": "عرض الإثبات",
       "queues": {
         "invite": "موافقات إرسال الدعوة",
         "raiseOpen": "موافقات فتح الطرح",

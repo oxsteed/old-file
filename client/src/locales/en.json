@@ -50421,7 +50421,43 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Complete payment below to activate your slice.",
+      "proofNext": "Upload proof of payment to enter administrator review."
+    },
+    "payment": {
+      "confirm": "Confirm payment",
+      "success": "Payment submitted. Funds activate after Stripe confirmation.",
+      "failed": "Payment could not be completed.",
+      "stripeUnavailable": "Card and ACH payments are not configured in this environment."
+    },
+    "proof": {
+      "fileLabel": "Proof file (PDF or image)",
+      "fileHint": "Maximum 10 MB. JPEG, PNG, WebP, or PDF only.",
+      "referenceLabel": "Optional transfer reference",
+      "referencePlaceholder": "Wire or check reference",
+      "submit": "Submit proof",
+      "submitted": "Proof submitted. Administrators will review your slice."
+    },
+    "setup": {
+      "agreementTitle": "Lender agreement",
+      "agreementIntro": "Sign the lender participation agreement to finish activation.",
+      "agreementSign": "Sign agreement",
+      "bankTitle": "Payout bank account",
+      "bankIntro": "Link the bank account that should receive payouts and withdrawals.",
+      "bankLabel": "Account label",
+      "bankLastFour": "Last four digits",
+      "bankLink": "Save bank account",
+      "withdrawalTitle": "Request withdrawal",
+      "withdrawalIntro": "Early withdrawals start a 30-day notice period before administrator release.",
+      "withdrawalPosition": "Position",
+      "withdrawalPick": "Select a position",
+      "withdrawalKind": "Kind",
+      "withdrawalEarly": "Early",
+      "withdrawalMaturity": "At maturity",
+      "withdrawalAmount": "Amount (USD)",
+      "withdrawalSubmit": "Request withdrawal",
+      "saved": "Saved."
     },
     "admin": {
       "title": "Lender oversight",
@@ -50436,6 +50472,14 @@
       "commitment": "Commitment {{id}}",
       "payoutRelease": "Payout release {{id}}",
       "withdrawal": "Withdrawal {{id}}",
+      "raiseSummaryLine": "{{status}}: goal {{goal}} · funded {{funded}} · reserved {{reserved}}",
+      "createRaiseTitle": "Create raise",
+      "createRaiseBtn": "Create draft raise",
+      "submitOpenBtn": "Submit to open",
+      "closeRaiseBtn": "Close raise early",
+      "duePayouts": "Due scheduled payouts",
+      "queuePayoutBtn": "Queue release",
+      "viewProof": "View proof",
       "queues": {
         "invite": "Invite send approvals",
         "raiseOpen": "Raise open approvals",

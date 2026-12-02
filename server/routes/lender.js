@@ -6,6 +6,8 @@ const { requireLenderParticipationCapability } = require('../middleware/requireA
 const { lenderMoneyGate } = require('../middleware/lenderMoneyGate');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { paymentsLimiter } = require('../middleware/rateLimiter');
+const { upload } = require('../middleware/upload');
+const { validateFileUpload } = require('../middleware/validateFileUpload');
 const ctrl = require('../controllers/lenderController');
 
 const router = express.Router();
@@ -16,7 +18,16 @@ router.get('/raises', authenticate, lender, participate, ctrl.listRaises);
 router.get('/raises/:id', authenticate, lender, participate, ctrl.getRaise);
 router.post('/raises/:id/preview-return', authenticate, lender, participate, ctrl.previewReturn);
 router.post('/raises/:id/fund', authenticate, lender, ...lenderMoneyGate, rejectImpersonated, paymentsLimiter, ctrl.fundRaise);
-router.post('/commitments/:commitmentId/proof', authenticate, lender, ...lenderMoneyGate, rejectImpersonated, ctrl.submitProofFunding);
+router.post(
+  '/commitments/:commitmentId/proof',
+  authenticate,
+  lender,
+  ...lenderMoneyGate,
+  rejectImpersonated,
+  upload.single('file'),
+  validateFileUpload,
+  ctrl.submitProofFunding,
+);
 router.get('/dashboard', authenticate, lender, participate, ctrl.getDashboard);
 router.post('/withdrawals', authenticate, lender, ...lenderMoneyGate, rejectImpersonated, paymentsLimiter, ctrl.requestWithdrawal);
 router.post('/bank', authenticate, lender, participate, rejectImpersonated, ctrl.linkBank);

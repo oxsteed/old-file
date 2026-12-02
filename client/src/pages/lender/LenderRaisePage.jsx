@@ -8,6 +8,8 @@ import { lenderAccessFromProjection } from '../../utils/lender';
 import { fundLenderRaise, getLenderRaise } from '../../api/lender';
 import LenderReturnCalculator from './LenderReturnCalculator';
 import { formatUsdCents, LenderNotice, lenderButtonClassName } from './LenderShared';
+import LenderStripePayment from '../../components/lender/LenderStripePayment';
+import LenderProofUpload from '../../components/lender/LenderProofUpload';
 
 export default function LenderRaisePage() {
   const { id } = useParams();
@@ -22,6 +24,8 @@ export default function LenderRaisePage() {
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState(null);
+  const [pendingCommitment, setPendingCommitment] = useState(null);
 
   useEffect(() => {
     if (!access.lenderEnabled || !access.canParticipate) return;
@@ -31,6 +35,8 @@ export default function LenderRaisePage() {
   const fund = async () => {
     setBusy(true);
     setMessage(null);
+    setPendingPayment(null);
+    setPendingCommitment(null);
     try {
       const amountCents = Math.round(Number(amountText.replace(/[^\d.]/g, '')) * 100);
       const result = await fundLenderRaise(
@@ -38,7 +44,15 @@ export default function LenderRaisePage() {
         { amountCents, payoutIntervalMonths: intervalMonths, paymentMethod },
         crypto.randomUUID(),
       );
-      setMessage(t('lender.raise.fundReserved', { id: result.commitment?.id }));
+      setPendingCommitment(result.commitment);
+      if (paymentMethod === 'proof') {
+        setMessage(t('lender.raise.proofNext'));
+      } else if (result.payment?.clientSecret) {
+        setPendingPayment(result.payment);
+        setMessage(t('lender.raise.payNext'));
+      } else {
+        setMessage(t('lender.raise.fundReserved', { id: result.commitment?.id }));
+      }
     } catch (e) {
       setMessage(e?.response?.data?.error || e.message);
     } finally {
@@ -89,10 +103,26 @@ export default function LenderRaisePage() {
               <option value="proof">{t('lender.raise.methods.proof')}</option>
             </select>
           </label>
-          <button type="button" className={`${lenderButtonClassName} mt-4`} disabled={busy || raise.status !== 'open'} onClick={fund}>
-            {busy ? t('lender.common.loading') : t('lender.raise.reserveSlice')}
-          </button>
+          {!pendingCommitment ? (
+            <button type="button" className={`${lenderButtonClassName} mt-4`} disabled={busy || raise.status !== 'open'} onClick={fund}>
+              {busy ? t('lender.common.loading') : t('lender.raise.reserveSlice')}
+            </button>
+          ) : null}
           {message ? <p className="mt-3 text-sm text-gray-300" role="status">{message}</p> : null}
+          {pendingPayment?.clientSecret ? (
+            <LenderStripePayment
+              clientSecret={pendingPayment.clientSecret}
+              onComplete={() => setMessage(t('lender.payment.success'))}
+              onError={(err) => setMessage(err)}
+            />
+          ) : null}
+          {pendingCommitment && paymentMethod === 'proof' ? (
+            <LenderProofUpload
+              commitmentId={pendingCommitment.id}
+              onSubmitted={() => setMessage(t('lender.proof.submitted'))}
+              onError={(err) => setMessage(err)}
+            />
+          ) : null}
         </section>
       </div>
     </PageShell>

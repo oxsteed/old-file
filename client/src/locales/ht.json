@@ -50421,7 +50421,43 @@
         "proof": "Prèv peman"
       },
       "reserveSlice": "Rezève pati",
-      "fundReserved": "Pati rezève. Angajman {{id}}."
+      "fundReserved": "Pati rezève. Angajman {{id}}.",
+      "payNext": "Konplete peman anba a pou aktive tranch ou a.",
+      "proofNext": "Telechaje prèv peman an pou administratè yo revize."
+    },
+    "payment": {
+      "confirm": "Konfime peman",
+      "success": "Peman voye. Lajan aktive apre konfirmasyon Stripe.",
+      "failed": "Peman an pa t kapab konplete.",
+      "stripeUnavailable": "Peman kat ak ACH pa konfigire nan anviwònman sa a."
+    },
+    "proof": {
+      "fileLabel": "Dosye prèv (PDF oswa imaj)",
+      "fileHint": "Maksimòm 10 MB. JPEG, PNG, WebP oswa PDF sèlman.",
+      "referenceLabel": "Referans transfè (opsyonèl)",
+      "referencePlaceholder": "Referans virement oswa chèk",
+      "submit": "Voye prèv",
+      "submitted": "Prèv voye. Administratè yo ap revize tranch ou a."
+    },
+    "setup": {
+      "agreementTitle": "Akò prêteur",
+      "agreementIntro": "Siyen akò patisipasyon an pou fini aktivasyon.",
+      "agreementSign": "Siyen akò",
+      "bankTitle": "Kont labank pou peman",
+      "bankIntro": "Konekte kont ki pral resevwa peman ak retrè.",
+      "bankLabel": "Etikèt kont",
+      "bankLastFour": "Kat dènye chif",
+      "bankLink": "Anrejistre kont",
+      "withdrawalTitle": "Demann retrè",
+      "withdrawalIntro": "Retrè bonè kòmanse yon avi 30 jou anvan lage.",
+      "withdrawalPosition": "Pozisyon",
+      "withdrawalPick": "Chwazi yon pozisyon",
+      "withdrawalKind": "Kalite",
+      "withdrawalEarly": "Bonè",
+      "withdrawalMaturity": "A lechéans",
+      "withdrawalAmount": "Kantite (USD)",
+      "withdrawalSubmit": "Mande retrè",
+      "saved": "Sove."
     },
     "admin": {
       "title": "Siveyans prête",
@@ -50436,6 +50472,14 @@
       "commitment": "Angajman {{id}}",
       "payoutRelease": "Lage peman {{id}}",
       "withdrawal": "Retrè {{id}}",
+      "raiseSummaryLine": "{{status}}: objektif {{goal}} · finanse {{funded}} · rezève {{reserved}}",
+      "createRaiseTitle": "Kreye leve",
+      "createRaiseBtn": "Kreye bouyon",
+      "submitOpenBtn": "Soumèt pou ouvèti",
+      "closeRaiseBtn": "Fèmen bonè",
+      "duePayouts": "Peman pwograme ki echè",
+      "queuePayoutBtn": "Mete nan fil lage",
+      "viewProof": "Gade prèv",
       "queues": {
         "invite": "Apwobasyon voye envitasyon",
         "raiseOpen": "Apwobasyon louvri leve",

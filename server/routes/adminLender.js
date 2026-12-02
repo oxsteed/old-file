@@ -11,16 +11,16 @@ const router = express.Router();
 router.get('/oversight', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.getOversight);
 router.get('/audit', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listAudit);
 
-router.post('/invites', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.proposeInvite);
+router.post('/invites', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.proposeInvite);
 router.post('/invites/:id/approve-send', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.approveInviteSend);
 
-router.post('/raises', authenticate, requireAdmin, requirePermission('review_lender_raises'), ctrl.createRaise);
-router.post('/raises/:id/submit-open', authenticate, requireAdmin, requirePermission('review_lender_raises'), ctrl.submitRaiseOpen);
+router.post('/raises', authenticate, requireAdmin, requirePermission('review_lender_raises'), rejectImpersonated, ctrl.createRaise);
+router.post('/raises/:id/submit-open', authenticate, requireAdmin, requirePermission('review_lender_raises'), rejectImpersonated, ctrl.submitRaiseOpen);
 router.post('/raises/:id/approve-open', authenticate, requireAdmin, requirePermission('review_lender_raises'), rejectImpersonated, ctrl.approveRaiseOpen);
-router.post('/raises/:id/close', authenticate, requireAdmin, requirePermission('review_lender_raises'), ctrl.closeRaise);
+router.post('/raises/:id/close', authenticate, requireAdmin, requirePermission('review_lender_raises'), rejectImpersonated, ctrl.closeRaise);
 
 router.post('/commitments/:commitmentId/confirm-proof', authenticate, requireAdmin, requirePermission('review_lender_funding'), rejectImpersonated, ctrl.confirmProofFunding);
-router.post('/payouts/:scheduledPayoutId/queue-release', authenticate, requireAdmin, requirePermission('review_lender_payouts'), ctrl.queuePayout);
+router.post('/payouts/:scheduledPayoutId/queue-release', authenticate, requireAdmin, requirePermission('review_lender_payouts'), rejectImpersonated, ctrl.queuePayout);
 router.post('/payout-releases/:releaseId/approve', authenticate, requireAdmin, requirePermission('review_lender_payouts'), rejectImpersonated, ctrl.approvePayout);
 
 router.post('/withdrawals/:withdrawalId/approve', authenticate, requireAdmin, requirePermission('review_lender_withdrawals'), rejectImpersonated, ctrl.approveWithdrawal);

@@ -5,9 +5,13 @@ import {
   approveLenderPayoutRelease,
   approveLenderRaiseOpen,
   approveLenderWithdrawal,
+  closeLenderRaise,
   confirmLenderProofFunding,
+  createLenderRaise,
   fetchLenderOversight,
   proposeLenderInvite,
+  queueLenderPayoutRelease,
+  submitLenderRaiseOpen,
 } from '../../api/adminLender';
 
 const btn = 'rounded border border-orange-500/60 px-2 py-1 text-xs text-orange-200 hover:bg-orange-500/10 disabled:opacity-40';
@@ -24,6 +28,11 @@ export default function LenderOversight() {
   const [busyKey, setBusyKey] = useState(null);
   const [message, setMessage] = useState(null);
   const [inviteEmail, setInviteEmail] = useState('');
+  const [raiseTitle, setRaiseTitle] = useState('');
+  const [raiseGoal, setRaiseGoal] = useState('100000');
+  const [raiseRateBps, setRaiseRateBps] = useState('800');
+  const [raiseTermMonths, setRaiseTermMonths] = useState('12');
+  const [draftRaiseId, setDraftRaiseId] = useState(null);
 
   const reload = useCallback(() => {
     setError(null);
@@ -80,13 +89,72 @@ export default function LenderOversight() {
         </form>
       </section>
 
+      <section className="mt-6">
+        <h2 className="text-lg font-semibold">{t('lender.admin.createRaiseTitle')}</h2>
+        <form
+          className="mt-2 grid gap-2 md:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run('create-raise', async () => {
+              const result = await createLenderRaise({
+                title: raiseTitle.trim(),
+                goalCents: Math.round(Number(raiseGoal) * 100),
+                annualRateBps: Number(raiseRateBps),
+                termMonths: Number(raiseTermMonths),
+              });
+              setDraftRaiseId(result.raise?.id || null);
+            });
+          }}
+        >
+          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseTitle} onChange={(e) => setRaiseTitle(e.target.value)} placeholder={t('lender.admin.createRaiseTitle')} />
+          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseGoal} onChange={(e) => setRaiseGoal(e.target.value)} inputMode="decimal" placeholder="Goal USD" />
+          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseRateBps} onChange={(e) => setRaiseRateBps(e.target.value)} inputMode="numeric" placeholder="Rate bps" />
+          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseTermMonths} onChange={(e) => setRaiseTermMonths(e.target.value)} inputMode="numeric" placeholder="Term months" />
+          <button type="submit" className={btn} disabled={busyKey === 'create-raise'}>{t('lender.admin.createRaiseBtn')}</button>
+          {draftRaiseId ? (
+            <div className="flex flex-wrap gap-2 md:col-span-2">
+              <button type="button" className={btn} disabled={busyKey === 'submit-open'} onClick={() => run('submit-open', () => submitLenderRaiseOpen(draftRaiseId))}>
+                {t('lender.admin.submitOpenBtn')}
+              </button>
+              <button type="button" className={btn} disabled={busyKey === 'close-raise'} onClick={() => run('close-raise', () => closeLenderRaise(draftRaiseId))}>
+                {t('lender.admin.closeRaiseBtn')}
+              </button>
+            </div>
+          ) : null}
+        </form>
+      </section>
+
       <ul className="mt-6 grid gap-2 text-sm md:grid-cols-2">
         {(snapshot.raiseSummary || []).map((row) => (
           <li key={row.status} className={card}>
-            {row.status}: goal {cents(row.goal_cents)} · funded {cents(row.funded_cents)} · reserved {cents(row.reserved_cents)}
+            {t('lender.admin.raiseSummaryLine', {
+              status: row.status,
+              goal: cents(row.goal_cents),
+              funded: cents(row.funded_cents),
+              reserved: cents(row.reserved_cents),
+            })}
           </li>
         ))}
       </ul>
+
+      <QueueSection title={t('lender.admin.duePayouts')} empty={t('lender.admin.queues.empty')}>
+        {(snapshot.duePayoutQueue || []).map((row) => (
+          <li key={row.id} className={card}>
+            <div className="font-medium">{row.raise_title}</div>
+            <div className="mt-1 text-xs text-gray-500">
+              {cents(row.amount_cents)} · {row.due_date} · {row.kind}
+            </div>
+            <button
+              type="button"
+              className={`mt-2 ${btn}`}
+              disabled={busyKey === `due-${row.id}`}
+              onClick={() => run(`due-${row.id}`, () => queueLenderPayoutRelease(row.id))}
+            >
+              {t('lender.admin.queuePayoutBtn')}
+            </button>
+          </li>
+        ))}
+      </QueueSection>
 
       <QueueSection title={t('lender.admin.queues.invite')} empty={t('lender.admin.queues.empty')}>
         {(snapshot.inviteQueue || []).map((row) => (
@@ -129,6 +197,11 @@ export default function LenderOversight() {
           <li key={row.id} className={card}>
             <div>{t('lender.admin.commitment', { id: row.id })}</div>
             <div className="mt-1 text-xs text-gray-500">{cents(row.amount_cents)} · lender {row.lender_user_id}</div>
+            {row.proofDownloadUrl ? (
+              <a className="mt-2 inline-block text-xs text-orange-300" href={row.proofDownloadUrl} target="_blank" rel="noreferrer">
+                {t('lender.admin.viewProof')}
+              </a>
+            ) : null}
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" className={btn} disabled={busyKey === `proof1-${row.id}`} onClick={() => run(`proof1-${row.id}`, () => confirmLenderProofFunding(row.id, 'first'))}>
                 {t('lender.admin.firstApproval')}
