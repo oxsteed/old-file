@@ -7189,6 +7189,79 @@
           "plans": "Plans enregistrés"
         }
       },
+      "reports": {
+        "delay": {
+          "delay": "En attente {{wait}}",
+          "exceptions": "Exceptions ouvertes : {{count}}",
+          "stalled": "Bloquée",
+          "team": "Équipe : {{team}}",
+          "totals": "En retard {{delayed}} · bloquées {{stalled}} · échouées {{failed}}"
+        },
+        "empty": "Rien ici pour le moment.",
+        "pending": {
+          "byTemplate": "Par question modèle",
+          "cases": "Cas",
+          "due": "Échéance {{date}}",
+          "noDue": "Aucune échéance",
+          "overdue": "En retard",
+          "overdueLabel": "En retard",
+          "reminders": "Rappels : {{count}}",
+          "totals": "En attente {{cases}} · en retard {{overdue}}",
+          "untemplated": "Sans modèle"
+        },
+        "queueAge": {
+          "accessTitle": "Demandes d'accès",
+          "buckets": {
+            "1_to_7_days": "1 à 7 jours",
+            "7_to_30_days": "7 à 30 jours",
+            "over_30_days": "Plus de 30 jours",
+            "under_1_day": "Moins d'un jour"
+          },
+          "capability": "Capacité",
+          "kind": "Type",
+          "oldestTitle": "Plus anciennes en attente",
+          "provisioningTitle": "Demandes d'approvisionnement",
+          "total": "Total",
+          "totals": "Ouvertes {{open}} · travail du réviseur {{actionable}} · en attente du demandeur {{waiting}}",
+          "waitingTitle": "En attente du demandeur"
+        },
+        "sampling": {
+          "chooseOutcome": "Choisir un résultat",
+          "create": "Tirer un échantillon",
+          "note": "Note de révision",
+          "notePlaceholder": "Qu'avez-vous constaté ?",
+          "outcome": {
+            "concern": "Préoccupante",
+            "confirmed": "Confirmée",
+            "pending": "En attente de révision"
+          },
+          "perCapability": "Par capacité",
+          "period": "Période en jours",
+          "review": "Résultat de la révision",
+          "reviewed": "Révision enregistrée.",
+          "sampled": "Échantillon de {{count}} décisions.",
+          "submit": "Enregistrer la révision"
+        },
+        "subtitle": "Comment avancent les files de révision : temps d'attente, décisions, informations en attente, retards d'approvisionnement et décisions échantillonnées.",
+        "tabs": {
+          "decisionVolume": "Volume des décisions",
+          "pendingInformation": "Informations en attente",
+          "provisioningDelay": "Retard d'approvisionnement",
+          "qualitySampling": "Échantillonnage qualité",
+          "queueAge": "Ancienneté en file"
+        },
+        "title": "Suivi des opérations",
+        "volume": {
+          "approved": "Approuvées",
+          "byCapability": "Par capacité",
+          "byDay": "Par jour",
+          "byReviewer": "Par réviseur",
+          "declined": "Refusées",
+          "period": "Période en jours",
+          "totals": "Total {{total}} · approuvées {{approved}} · refusées {{declined}}",
+          "unknownReviewer": "Réviseur inconnu"
+        }
+      },
       "duplicates": {
         "title": "Demandes en double",
         "empty": "Aucune demande en double.",

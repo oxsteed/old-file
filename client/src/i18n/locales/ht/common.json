@@ -7189,6 +7189,79 @@
           "plans": "Plan yo sove"
         }
       },
+      "reports": {
+        "delay": {
+          "delay": "Ap tann {{wait}}",
+          "exceptions": "Eksepsyon louvri: {{count}}",
+          "stalled": "Bloke",
+          "team": "Ekip: {{team}}",
+          "totals": "An reta {{delayed}} · bloke {{stalled}} · echwe {{failed}}"
+        },
+        "empty": "Anyen isit la pou kounye a.",
+        "pending": {
+          "byTemplate": "Pa kesyon modèl",
+          "cases": "Ka",
+          "due": "Dat limit {{date}}",
+          "noDue": "Pa gen dat limit",
+          "overdue": "An reta",
+          "overdueLabel": "An reta",
+          "reminders": "Rapèl: {{count}}",
+          "totals": "Ap tann {{cases}} · an reta {{overdue}}",
+          "untemplated": "San modèl"
+        },
+        "queueAge": {
+          "accessTitle": "Demann aksè",
+          "buckets": {
+            "1_to_7_days": "1 a 7 jou",
+            "7_to_30_days": "7 a 30 jou",
+            "over_30_days": "Plis pase 30 jou",
+            "under_1_day": "Mwens pase yon jou"
+          },
+          "capability": "Kapasite",
+          "kind": "Kalite",
+          "oldestTitle": "Pi ansyen k ap tann",
+          "provisioningTitle": "Demann pwovizyonman",
+          "total": "Total",
+          "totals": "Louvri {{open}} · travay revizè {{actionable}} · ap tann aplikan {{waiting}}",
+          "waitingTitle": "Ap tann aplikan an"
+        },
+        "sampling": {
+          "chooseOutcome": "Chwazi yon rezilta",
+          "create": "Pran yon echantiyon",
+          "note": "Nòt revizyon",
+          "notePlaceholder": "Kisa ou te jwenn?",
+          "outcome": {
+            "concern": "Enkyetid",
+            "confirmed": "Konfime",
+            "pending": "Ap tann revizyon"
+          },
+          "perCapability": "Pa kapasite",
+          "period": "Peryòd an jou",
+          "review": "Rezilta revizyon an",
+          "reviewed": "Revizyon anrejistre.",
+          "sampled": "Echantiyon {{count}} desizyon.",
+          "submit": "Anrejistre revizyon an"
+        },
+        "subtitle": "Kijan fil revizyon yo ap avanse: tan dat, desizyon, enfòmasyon k ap tann, reta pwovizyonman, ak desizyon echantiyon yo.",
+        "tabs": {
+          "decisionVolume": "Volim desizyon",
+          "pendingInformation": "Enfòmasyon k ap tann",
+          "provisioningDelay": "Reta pwovizyonman",
+          "qualitySampling": "Echantiyon kalite",
+          "queueAge": "Laj nan fil la"
+        },
+        "title": "Swivi operasyon yo",
+        "volume": {
+          "approved": "Apwouve",
+          "byCapability": "Pa kapasite",
+          "byDay": "Pa jou",
+          "byReviewer": "Pa revizè",
+          "declined": "Refize",
+          "period": "Peryòd an jou",
+          "totals": "Total {{total}} · apwouve {{approved}} · refize {{declined}}",
+          "unknownReviewer": "Revizè enkoni"
+        }
+      },
       "duplicates": {
         "title": "Aplikasyon doub",
         "empty": "Pa gen aplikasyon doub.",

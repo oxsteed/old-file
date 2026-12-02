@@ -7189,6 +7189,79 @@
           "plans": "Saved plans"
         }
       },
+      "reports": {
+        "delay": {
+          "delay": "Waiting {{wait}}",
+          "exceptions": "Open exceptions: {{count}}",
+          "stalled": "Stalled",
+          "team": "Team: {{team}}",
+          "totals": "Delayed {{delayed}} · stalled {{stalled}} · failed {{failed}}"
+        },
+        "empty": "Nothing here yet.",
+        "pending": {
+          "byTemplate": "By template question",
+          "cases": "Cases",
+          "due": "Due {{date}}",
+          "noDue": "No due date",
+          "overdue": "Overdue",
+          "overdueLabel": "Overdue",
+          "reminders": "Reminders: {{count}}",
+          "totals": "Waiting {{cases}} · overdue {{overdue}}",
+          "untemplated": "No template"
+        },
+        "queueAge": {
+          "accessTitle": "Access applications",
+          "buckets": {
+            "1_to_7_days": "1 to 7 days",
+            "7_to_30_days": "7 to 30 days",
+            "over_30_days": "Over 30 days",
+            "under_1_day": "Under a day"
+          },
+          "capability": "Capability",
+          "kind": "Kind",
+          "oldestTitle": "Oldest waiting",
+          "provisioningTitle": "Provisioning requests",
+          "total": "Total",
+          "totals": "Open {{open}} · reviewer work {{actionable}} · waiting on the applicant {{waiting}}",
+          "waitingTitle": "Waiting on the applicant"
+        },
+        "sampling": {
+          "chooseOutcome": "Choose an outcome",
+          "create": "Draw a sample",
+          "note": "Review note",
+          "notePlaceholder": "What did you find?",
+          "outcome": {
+            "concern": "Concern",
+            "confirmed": "Confirmed",
+            "pending": "Awaiting review"
+          },
+          "perCapability": "Per capability",
+          "period": "Period in days",
+          "review": "Review outcome",
+          "reviewed": "Review recorded.",
+          "sampled": "Sampled {{count}} decisions.",
+          "submit": "Record review"
+        },
+        "subtitle": "How the review queues are moving: waiting time, decision counts, information still owed, provisioning delays, and sampled decisions.",
+        "tabs": {
+          "decisionVolume": "Decision volume",
+          "pendingInformation": "Pending information",
+          "provisioningDelay": "Provisioning delay",
+          "qualitySampling": "Quality sampling",
+          "queueAge": "Queue age"
+        },
+        "title": "Track operations",
+        "volume": {
+          "approved": "Approved",
+          "byCapability": "By capability",
+          "byDay": "By day",
+          "byReviewer": "By reviewer",
+          "declined": "Declined",
+          "period": "Period in days",
+          "totals": "Total {{total}} · approved {{approved}} · declined {{declined}}",
+          "unknownReviewer": "Unknown reviewer"
+        }
+      },
       "duplicates": {
         "title": "Duplicate requests",
         "empty": "No duplicate requests.",

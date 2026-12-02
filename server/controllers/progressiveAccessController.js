@@ -11,6 +11,7 @@ const review = require('../services/access/reviewService');
 const requestAttachments = require('../services/access/requestAttachments');
 const registry = require('../services/access/policyRegistry');
 const grantChanges = require('../services/access/grantChanges');
+const operationsReports = require('../services/access/operationsReports');
 const policyManagement = require('../services/access/policyManagement');
 const flags = require('../services/access/flags');
 const { notifyInvestorAudienceGranted, notifyInvestorAudienceChanged, notifyInvestorAudienceRemoved, notifyInvestorAudienceSuspended } = require('../services/invest/investNotifications');
@@ -403,6 +404,45 @@ const reviewPolicyRollbackPlans = wrap('admin.access.policy.rollbackPlans', asyn
   return res.json(await policyManagement.listRollbackPlans(req.user, req.params.capability));
 });
 
+// D-1074..D-1078 (Group 17 slice 10, Track operations): the operations
+// reports live under /reports, above /:id so the literal path is never
+// read as a request id. All of them are reviewer-scoped in
+// operationsReports.js; they change no request status and no grant state.
+const reviewQueueAge = wrap('admin.access.reports.queueAge', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await operationsReports.queueAgeReport(req.user, { limit: req.query.limit }));
+});
+
+const reviewDecisionVolume = wrap('admin.access.reports.decisionVolume', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await operationsReports.decisionVolumeReport(req.user, { days: req.query.days }));
+});
+
+const reviewPendingInformation = wrap('admin.access.reports.pendingInformation', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await operationsReports.pendingInformationSummary(req.user, { limit: req.query.limit }));
+});
+
+const reviewProvisioningDelay = wrap('admin.access.reports.provisioningDelay', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await operationsReports.provisioningDelayReport(req.user, { limit: req.query.limit }));
+});
+
+const reviewCreateQualitySample = wrap('admin.access.reports.qualitySample.create', async (req, res) => {
+  const b = req.body || {};
+  return res.json(await operationsReports.createQualitySample(req.user, { periodDays: b.periodDays, perCapability: b.perCapability }));
+});
+
+const reviewListQualitySamples = wrap('admin.access.reports.qualitySample.list', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await operationsReports.listQualitySamples(req.user, { runId: req.query.runId, limit: req.query.limit }));
+});
+
+const reviewQualitySample = wrap('admin.access.reports.qualitySample.review', async (req, res) => {
+  const b = req.body || {};
+  return res.json(await operationsReports.reviewQualitySample(req.user, req.params.sampleId, { outcome: b.outcome, note: b.note ?? null }));
+});
+
 module.exports = {
   requireRequestsFlag, requireProjectionFlag,
   getAccess, getPolicy, listPolicies, listMine, getMine, getReceipt, create, transition,
@@ -413,4 +453,6 @@ module.exports = {
   reviewEditPublicReason, reviewSavePrivateNote, reviewSetAttachmentRestricted, reviewDisclosurePreview, reviewRetention,
   reviewPolicyList, reviewPolicyPreview, reviewPolicyEligibility, reviewPolicyRecordVersion, reviewPolicyVersions,
   reviewPolicyApplicantCopy, reviewPolicyRollbackPlan, reviewPolicySaveRollbackPlan, reviewPolicyRollbackPlans,
+  reviewQueueAge, reviewDecisionVolume, reviewPendingInformation, reviewProvisioningDelay,
+  reviewCreateQualitySample, reviewListQualitySamples, reviewQualitySample,
 };

@@ -59,6 +59,15 @@ meRouter.post('/access-requests/:id/withdraw', authenticate, ctrl.requireRequest
 const adminRouter = express.Router();
 adminRouter.use(requireAdmin, ctrl.requireRequestsFlag);
 adminRouter.get('/', ctrl.reviewList);
+// D-1074..D-1078 (Group 17 slice 10, Track operations): literal report
+// paths live above /:id so they are never read as a request id.
+adminRouter.get('/reports/queue-age', ctrl.reviewQueueAge);
+adminRouter.get('/reports/decision-volume', ctrl.reviewDecisionVolume);
+adminRouter.get('/reports/pending-information', ctrl.reviewPendingInformation);
+adminRouter.get('/reports/provisioning-delay', ctrl.reviewProvisioningDelay);
+adminRouter.post('/reports/quality-samples', rejectImpersonated, ctrl.reviewCreateQualitySample);
+adminRouter.get('/reports/quality-samples', ctrl.reviewListQualitySamples);
+adminRouter.post('/reports/quality-samples/:sampleId/review', rejectImpersonated, ctrl.reviewQualitySample);
 // D-1069..D-1073 (Group 17 slice 9, Manage policy): literal policy paths
 // live above /:id so they are never read as a request id.
 adminRouter.get('/policy', ctrl.reviewPolicyList);
