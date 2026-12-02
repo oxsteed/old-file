@@ -539,6 +539,18 @@ ddescribe('careers (real database)', () => {
     expect(await order()).toEqual(before);
   });
 
+  // Dec 1 audit batch (B14, D-1144): the 'distance' sort is gone — it never
+  // sorted by distance. A request for it falls back to applied order.
+  test('sort=distance falls back to applied order', async () => {
+    const applied = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?sort=applied`);
+    expect(applied.status).toBe(200);
+    expect(applied.body.sort).toBe('applied');
+    const distance = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?sort=distance`);
+    expect(distance.status).toBe(200);
+    expect(distance.body.sort).toBe('applied');
+    expect(distance.body.applications.map((a) => a.id)).toEqual(applied.body.applications.map((a) => a.id));
+  });
+
   test('impact ratio under 0.8 switches AI ranking off for that scope', async () => {
     const fairness = require('../services/careers/fairness');
     const { rankingGate } = require('../services/careers/matching');

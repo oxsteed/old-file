@@ -172,7 +172,7 @@ exports.listApplications = handle(async (req, res) => {
   const params = [opening.id];
   let where = 'a.opening_id = $1';
   if (req.query.stage) { params.push(String(req.query.stage)); where += ` AND a.stage = $${params.length}`; }
-  const sort = ['applied', 'distance', 'ai'].includes(req.query.sort) ? req.query.sort : 'applied';
+  const sort = ['applied', 'ai'].includes(req.query.sort) ? req.query.sort : 'applied';
   const { rows } = await pool.query(
     `SELECT a.*, o.hide_identity_until_offer, o.location_ids AS opening_location_ids, o.employer_type, o.business_id
        FROM career_applications a JOIN career_openings o ON o.id = a.opening_id
@@ -182,11 +182,10 @@ exports.listApplications = handle(async (req, res) => {
   const visible = rows.filter((a) => applications.applicationInScope(access, a));
   let ordered = visible;
   let ranking = { mode: 'neutral', reason: null };
-  if (sort === 'distance' && opening.location_ids?.length) {
-    // Distance to the applicant's nearest preferred store is unknown
-    // without their address, so distance = preferred store in scope first.
-    ordered = [...visible].sort((x, y) => (y.preferred_location_ids?.length ? 1 : 0) - (x.preferred_location_ids?.length ? 1 : 0));
-  } else if (sort === 'ai') {
+  // Dec 1 audit batch (B14, D-1144): the 'distance' sort is gone — it never
+  // sorted by distance (real distance is unknown without the applicant's
+  // address), it only moved applicants with preferred stores ahead.
+  if (sort === 'ai') {
     const active = visible.filter((a) => ['received', 'screening', 'interview', 'assessment'].includes(a.stage) && !a.is_guest);
     ranking = await rankApplicants(pool, opening, active, { actorId: user.id });
     if (ranking.mode === 'ai') {

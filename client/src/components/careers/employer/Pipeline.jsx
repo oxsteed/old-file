@@ -56,7 +56,6 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
         <div className="ox-careers-filters">
           <select aria-label={t('careers.employer.sort')} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="applied">{t('careers.employer.sortApplied')}</option>
-            <option value="distance">{t('careers.employer.sortStore')}</option>
             <option value="ai">{t('careers.employer.sortAi')}</option>
           </select>
           <select aria-label={t('careers.employer.stageFilter')} value={stage} onChange={(e) => setStage(e.target.value)}>
