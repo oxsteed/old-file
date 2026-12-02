@@ -44,6 +44,11 @@ const PERMISSION_SCOPES = {
   review_invest_close: 'Review and execute investment opportunity closings',
   review_invest_release_proceeds: 'Release entity proceeds after an approved closing',
   review_franchise_access: 'Review franchise operation access',
+  review_lender_participation: 'Review lender invitations and participation',
+  review_lender_raises: 'Review and open lender raises',
+  review_lender_funding: 'Confirm lender proof-of-payment funding',
+  review_lender_payouts: 'Approve lender interest and principal payouts',
+  review_lender_withdrawals: 'Approve lender withdrawal releases',
 };
 
 const VALID_PERMISSIONS = Object.keys(PERMISSION_SCOPES);

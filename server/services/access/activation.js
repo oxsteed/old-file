@@ -62,7 +62,7 @@ async function loadActivationEvidence(userId, db = pool) {
   );
   const user = rows[0] || null;
   if (!user) return null;
-  const evidence = { user, hasActiveRestaurant: false, hasLaunchedFranchise: false };
+  const evidence = { user, hasActiveRestaurant: false, hasLaunchedFranchise: false, lenderProfile: null };
   try {
     const { rows: restaurants } = await db.query(
       `SELECT 1 FROM food_restaurants WHERE owner_user_id = $1 AND status = 'active' LIMIT 1`,
@@ -81,6 +81,15 @@ async function loadActivationEvidence(userId, db = pool) {
       [userId],
     );
     evidence.hasLaunchedFranchise = applications.length > 0;
+  } catch (error) {
+    if (error && error.code !== '42P01') throw error;
+  }
+  try {
+    const { rows: lenderRows } = await db.query(
+      `SELECT agreement_signed_at, bank_account_linked_at FROM lender_profiles WHERE user_id = $1 LIMIT 1`,
+      [userId],
+    );
+    evidence.lenderProfile = lenderRows[0] || null;
   } catch (error) {
     if (error && error.code !== '42P01') throw error;
   }
@@ -116,6 +125,10 @@ function requirementSatisfied(requirement, evidence, capability) {
       return evidence.hasActiveRestaurant === true;
     case 'territory_assignment':
       return evidence.hasLaunchedFranchise === true;
+    case 'bank_account_linked':
+      return Boolean(evidence.lenderProfile?.bank_account_linked_at);
+    case 'lender_agreement_signed':
+      return Boolean(evidence.lenderProfile?.agreement_signed_at);
     default:
       return false;
   }

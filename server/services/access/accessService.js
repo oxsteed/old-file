@@ -182,6 +182,7 @@ async function getProjection(userId, db = pool) {
   // investor.participate, and ACCESS_INVESTOR_ENFORCEMENT is never read
   // as a participation gate.
   projection.invest = require('../invest/flags').clientFlags(userId);
+  projection.lender = require('../lender/flags').clientFlags(userId);
   if (projection.personal.includes('investor.reporting')) {
     const audience = await getInvestorAudience(userId, db);
     if (audience) {

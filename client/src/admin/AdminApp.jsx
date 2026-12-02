@@ -143,6 +143,7 @@ const QuoteRequestsInbox = lazyWithRetry(() => import('./pages/QuoteRequestsInbo
 const MediaFlags = lazyWithRetry(() => import('./pages/MediaFlags'));
 const AccessRequestsQueue = lazyWithRetry(() => import('./pages/AccessRequestsQueue'));
 const InvestReviewQueue = lazyWithRetry(() => import('./pages/InvestReviewQueue'));
+const LenderOversight = lazyWithRetry(() => import('./pages/LenderOversight'));
 const RestaurantSupport = lazyWithRetry(() => import('./pages/RestaurantSupport'));
 const RestaurantSupportCase = lazyWithRetry(() => import('./pages/RestaurantSupportCase'));
 const AdminRestaurants = lazyWithRetry(() => import('./pages/AdminRestaurants'));
@@ -307,6 +308,7 @@ export default function AdminApp() {
           <Route path={adminRoute('mediaFlags').relative} element={<GrantGuard grant={adminRoute('mediaFlags').grant}><MediaFlags /></GrantGuard>} />
           <Route path={adminRoute('accessRequests').relative} element={<GrantGuard grant={adminRoute('accessRequests').grant}><AccessRequestsQueue /></GrantGuard>} />
           <Route path={adminRoute('investReviewQueue').relative} element={<GrantGuard grants={['review_invest_participation', 'review_invest_opportunity_publish', 'review_invest_close', 'review_invest_release_proceeds']}><InvestReviewQueue /></GrantGuard>} />
+          <Route path={adminRoute('lenderOversight').relative} element={<GrantGuard grants={['review_lender_participation', 'review_lender_raises', 'review_lender_funding', 'review_lender_payouts', 'review_lender_withdrawals']}><LenderOversight /></GrantGuard>} />
           <Route path={adminRoute('restaurantSupport').relative} element={<GrantGuard grant={adminRoute('restaurantSupport').grant}><RestaurantSupport /></GrantGuard>} />
           <Route path={adminRoute('restaurantSupportCase').relative} element={<GrantGuard grant={adminRoute('restaurantSupportCase').grant}><RestaurantSupportCase /></GrantGuard>} />
           <Route path={adminRoute('restaurants').relative} element={<GrantGuard grant={adminRoute('restaurants').grant}><AdminRestaurants /></GrantGuard>} />

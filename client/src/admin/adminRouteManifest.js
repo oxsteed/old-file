@@ -63,6 +63,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   // grants=[...four invest review permissions], the nav shows it to
   // admins, and the server scopes each queue (403 when unpermitted).
   investReviewQueue: defineRoute('/admin/invest/review-queue'),
+  lenderOversight: defineRoute('/admin/lender/oversight', { grant: 'review_lender_participation' }),
   foodOrders: defineRoute('/admin/food-orders', { grant: 'manage_orders' }),
   foodOrderDetail: defineRoute('/admin/food-orders/:id', { grant: 'manage_orders' }),
   // Track D: restaurant admin and support surfaces.
