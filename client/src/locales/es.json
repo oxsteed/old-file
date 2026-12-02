@@ -45959,7 +45959,8 @@
       "csamTakedownSubmit": "Poner en cuarentena por URL",
       "csamTakedownSuccess": "Medio en cuarentena y retirado de la vista pública.",
       "csamTakedownError": "No se pudo poner en cuarentena esa URL. Comprueba que el host coincida con MEDIA_CLOUDFLARE_HOST.",
-      "verificationApprovalQueued": "Aprobación en cola: un segundo administrador debe aprobar antes de verificar a este publicador."
+      "verificationApprovalQueued": "Aprobación en cola: un segundo administrador debe aprobar antes de verificar a este publicador.",
+      "postRestoreQueued": "Restauración solicitada: un segundo administrador debe aprobarla antes de restaurar la publicación."
     },
     "actor": {
       "follow": "Seguir",

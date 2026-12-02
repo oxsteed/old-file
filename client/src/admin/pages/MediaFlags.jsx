@@ -51,6 +51,15 @@ export default function MediaFlagsPage() {
   const [restoreCounterNotice, setRestoreCounterNotice] = useState('');
   const [restoreError, setRestoreError] = useState('');
   const [restorePending, setRestorePending] = useState(false);
+  // Dec 2 audit batch (B12): restores queue for a second admin, and a DMCA
+  // restore needs a counter-notice recorded for the post first.
+  const [restoreNotices, setRestoreNotices] = useState([]);
+  const [restoreNoticesLoading, setRestoreNoticesLoading] = useState(false);
+  const [restoreQueued, setRestoreQueued] = useState(() => new Set());
+  const [restoreNotice, setRestoreNotice] = useState('');
+  const [recordRef, setRecordRef] = useState('');
+  const [recordStatement, setRecordStatement] = useState('');
+  const [recordPending, setRecordPending] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -183,13 +192,51 @@ export default function MediaFlagsPage() {
   };
 
   // ADM-028: restore path for removed posts, including DMCA takedowns. A DMCA
-  // restore requires an explicit counter-notice reference (the server 400s
-  // without one) so a legal takedown is never lifted silently.
+  // restore requires a counter-notice reference recorded for the post (the
+  // server 400s on an unrecorded one) so a legal takedown is never lifted
+  // on a typed-in string.
+  // Dec 2 audit batch (B12): the restore itself is a second-admin
+  // oversight action — this request only queues it (202), and the post
+  // stays removed until another administrator approves it.
   const openRestoreDialog = (flag) => {
     setRestoreDialog({ flag });
     setRestoreReason('');
     setRestoreCounterNotice('');
     setRestoreError('');
+    setRestoreNotices([]);
+    setRecordRef('');
+    setRecordStatement('');
+    if (flag.status === 'dmca') {
+      setRestoreNoticesLoading(true);
+      axios.get(`/api/admin/media/posts/${flag.post_id}/counter-notices`)
+        .then((res) => setRestoreNotices(res.data?.notices || []))
+        .catch(() => setRestoreNotices([]))
+        .finally(() => setRestoreNoticesLoading(false));
+    }
+  };
+
+  const handleRecordCounterNotice = async () => {
+    const reference = recordRef.trim();
+    if (reference.length < 3) {
+      setRestoreError('A counter-notice reference is required.');
+      return;
+    }
+    setRecordPending(true);
+    setRestoreError('');
+    try {
+      const res = await axios.post(`/api/admin/media/posts/${restoreDialog.flag.post_id}/counter-notices`, { reference, statement: recordStatement.trim() }, { headers: csrfHeaders() });
+      const notice = res.data?.notice;
+      if (notice) {
+        setRestoreNotices((current) => [...current, notice]);
+        setRestoreCounterNotice(notice.reference);
+        setRecordRef('');
+        setRecordStatement('');
+      }
+    } catch (err) {
+      setRestoreError(err.response?.data?.error || err.message);
+    } finally {
+      setRecordPending(false);
+    }
   };
 
   const handleRestore = async () => {
@@ -201,16 +248,20 @@ export default function MediaFlagsPage() {
       return;
     }
     if (isDmca && restoreCounterNotice.trim().length < 10) {
-      setRestoreError('A DMCA counter-notice reference (at least 10 characters) is required.');
+      setRestoreError('Pick a recorded DMCA counter-notice reference first.');
       return;
     }
     setRestorePending(true);
     setRestoreError('');
     try {
-      await axios.post(`/api/admin/media/posts/${flag.post_id}/restore`, {
+      const res = await axios.post(`/api/admin/media/posts/${flag.post_id}/restore`, {
         reason,
         counterNoticeRef: isDmca ? restoreCounterNotice.trim() : undefined,
       }, { headers: csrfHeaders() });
+      if (res.status === 202) {
+        setRestoreQueued((current) => new Set(current).add(flag.post_id));
+        setRestoreNotice(t('media.admin.postRestoreQueued'));
+      }
       setRestoreDialog(null);
       load();
     } catch (err) {
@@ -348,6 +399,7 @@ export default function MediaFlagsPage() {
           </button>
         ))}
       </div>
+      {restoreNotice && <p role="status">{restoreNotice}</p>}
       {loading ? <p>Loading...</p> : (
         <table className="admin-table">
           <thead>
@@ -377,7 +429,7 @@ export default function MediaFlagsPage() {
                     </>
                   )}
                   {(f.status === 'removed' || f.status === 'dmca') && (
-                    <button onClick={() => openRestoreDialog(f)}>Restore</button>
+                    <button onClick={() => openRestoreDialog(f)} disabled={restoreQueued.has(f.post_id)}>Restore</button>
                   )}
                 </td>
               </tr>
@@ -443,16 +495,52 @@ export default function MediaFlagsPage() {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   DMCA counter-notice reference <span className="text-red-400">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={restoreCounterNotice}
-                  onChange={(e) => setRestoreCounterNotice(e.target.value)}
-                  placeholder="Reference to the counter-notice or release authorization"
-                  className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
-                />
+                {restoreNoticesLoading ? (
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Loading recorded counter-notices…</p>
+                ) : restoreNotices.length ? (
+                  <select
+                    value={restoreCounterNotice}
+                    onChange={(e) => setRestoreCounterNotice(e.target.value)}
+                    className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="">Select a recorded counter-notice…</option>
+                    {restoreNotices.map((notice) => (
+                      <option key={notice.id} value={notice.reference}>
+                        {notice.reference}{notice.recorded_by_name ? ` — ${notice.recorded_by_name}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-gray-600 dark:text-gray-400">No counter-notice is recorded for this post yet. Record one below first.</p>
+                )}
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                  Lifting a DMCA takedown requires a recorded counter-notice. This is stored in the audit log.
+                  Lifting a DMCA takedown requires a recorded counter-notice, and a second administrator must approve the restore.
                 </p>
+                <div className="mt-3 rounded-md border border-gray-300 dark:border-gray-700 p-3">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Record a counter-notice</p>
+                  <input
+                    type="text"
+                    value={recordRef}
+                    onChange={(e) => setRecordRef(e.target.value)}
+                    placeholder="Reference (e.g. CN-2026-10-14-001)"
+                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                  />
+                  <textarea
+                    value={recordStatement}
+                    onChange={(e) => setRecordStatement(e.target.value)}
+                    rows={2}
+                    placeholder="What the counter-notice states (optional)"
+                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleRecordCounterNotice}
+                    disabled={recordPending}
+                    className="mt-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                  >
+                    {recordPending ? 'Recording…' : 'Record counter-notice'}
+                  </button>
+                </div>
               </div>
             )}
             {restoreError && (

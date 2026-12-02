@@ -45959,7 +45959,8 @@
       "csamTakedownSubmit": "Mettre en quarantaine via l’URL",
       "csamTakedownSuccess": "Média mis en quarantaine et retiré de la vue publique.",
       "csamTakedownError": "Impossible de mettre cette URL en quarantaine. Vérifiez que l’hôte correspond à MEDIA_CLOUDFLARE_HOST.",
-      "verificationApprovalQueued": "Approbation en attente : un deuxième administrateur doit approuver avant que cet éditeur soit vérifié."
+      "verificationApprovalQueued": "Approbation en attente : un deuxième administrateur doit approuver avant que cet éditeur soit vérifié.",
+      "postRestoreQueued": "Restauration demandée : un deuxième administrateur doit l'approuver avant que la publication soit restaurée."
     },
     "actor": {
       "follow": "Suivre",

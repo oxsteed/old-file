@@ -45959,7 +45959,8 @@
       "csamTakedownSubmit": "Quarantine from URL",
       "csamTakedownSuccess": "Media quarantined and removed from public view.",
       "csamTakedownError": "Could not quarantine that URL. Check the host matches MEDIA_CLOUDFLARE_HOST.",
-      "verificationApprovalQueued": "Approval queued — a second admin must approve before this publisher is verified."
+      "verificationApprovalQueued": "Approval queued — a second admin must approve before this publisher is verified.",
+      "postRestoreQueued": "Restore requested — a second administrator must approve it before the post is restored."
     },
     "actor": {
       "follow": "Follow",
