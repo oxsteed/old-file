@@ -5663,6 +5663,11 @@
     "currentConversation": "Konvèsasyon aktyèl",
     "blockUser": "Bloke",
     "blockFailed": "Nou pa t kapab bloke itilizatè sa a.",
+    "conversationBlockedText": "Konvèsasyon sa a bloke, kidonk ou pa ka voye mesaj pou kounye a.",
+    "unblockUser": "Debloke",
+    "userUnblocked": "Itilizatè debloke.",
+    "unblockFailed": "Nou pa t kapab debloke itilizatè sa a.",
+    "unblockConfirm": "Debloke moun sa a pou nou ka voye mesaj youn bay lòt ankò?",
     "blockConfirm": "Bloke moun sa a pou li pa voye mesaj ba ou?",
     "archivedReadOnly": "Konvèsasyon sa a achive. Retabli li pou kontinye voye mesaj."
   },

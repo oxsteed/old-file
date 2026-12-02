@@ -5362,6 +5362,11 @@
     "currentConversation": "Conversation actuelle",
     "blockUser": "Bloquer",
     "blockFailed": "Impossible de bloquer cet utilisateur.",
+    "conversationBlockedText": "Cette conversation a été bloquée, l'envoi de messages est désactivé pour le moment.",
+    "unblockUser": "Débloquer",
+    "userUnblocked": "Utilisateur débloqué.",
+    "unblockFailed": "Impossible de débloquer cet utilisateur.",
+    "unblockConfirm": "Débloquer cette personne pour pouvoir vous écrire à nouveau ?",
     "blockConfirm": "Bloquer cette personne pour qu'elle ne vous écrive plus ?",
     "archivedReadOnly": "Cette conversation est archivée. Restaurez-la pour continuer à échanger."
   },

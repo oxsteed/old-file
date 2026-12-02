@@ -402,6 +402,14 @@ export default function ConversationsAdmin() {
   const convs = data?.conversations || [];
   const total = data?.total || 0;
 
+  // Dec 1 audit batch (C2, D-1158): poll the list so a new conversation
+  // or a status change shows without a manual refresh. Visible tab only,
+  // every 30 s; the thread view (reloadThread) is not polled.
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden) reload(); }, 30000);
+    return () => clearInterval(id);
+  }, [reload]);
+
   // Typeahead suggestions from the latest loaded conversation rows.
   const superConvSuggestItems = useMemo(() => {
     const seen = new Set();

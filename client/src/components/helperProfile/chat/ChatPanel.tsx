@@ -40,6 +40,7 @@ import {
 import { createBookingRequest } from '../../../api/bookings';
 import api from '../../../api/axios';
 import { useAuth } from '../../../context/AuthContext';
+import useDestructiveConfirm from '../../../admin/hooks/useDestructiveConfirm';
 import { useSocket } from '../../../hooks/useSocket';
 import { useGuestProfileChatSocket } from '../../../hooks/useGuestProfileChatSocket.js';
 import {
@@ -205,6 +206,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const { socket, connectionState: userConnectionState } = useSocket();
 
   const [session,          setSession]          = useState<ChatSession>(initialSession);
+  // Dec 1 audit batch (C2, D-1158): clear-chat confirm goes through the
+  // shared destructive-confirm dialog instead of window.confirm.
+  const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
   const [sending,          setSending]          = useState(false);
   const [guestName,        setGuestName]        = useState('');
   const [guestEmail,       setGuestEmail]       = useState('');
@@ -1280,6 +1284,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       aria-label={t('helperProfile.chat.chatPanel')}
       role="region"
     >
+      {confirmDialog}
       {/* ── Header ─────────────────────────────────────────── */}
       <div className={`chat-panel__header px-4 pt-4 pb-3 border-b border-gray-800 space-y-3 flex-shrink-0 ${isDockMode ? 'chat-panel__header--dock bg-transparent pt-2' : ''}`}>
         {/* Title / secondary actions — dock: icon-only secondary (shell language) */}
@@ -1335,8 +1340,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               </button>
             )}
             <button
-              onClick={() => {
-                if (window.confirm(t('messages.clearChatConfirm') || 'Clear this conversation?')) {
+              onClick={async () => {
+                // Dec 1 audit batch (C2, D-1158): themed confirmDestructive
+                // instead of window.confirm (local-only clear: timeline +
+                // AI thread id; no server state is touched).
+                if (await confirmDestructive({ description: t('messages.clearChatConfirm') })) {
                   setSession(prev => ({
                     ...prev,
                     timeline: [],
