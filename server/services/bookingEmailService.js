@@ -106,6 +106,12 @@ function resolveLanguage(input) {
   return DEFAULT_LANGUAGE;
 }
 
+// Dec 2 audit batch (C7): escape exactly ONCE, at the HTML boundary.
+// translateBody vars are passed RAW and the composed body is escaped where
+// it is embedded in the template (<p>${escape(body)}</p>). Pre-escaping the
+// vars AND the body double-escapes: `&` renders literally as `&amp;` in
+// the inbox. Subjects are plain text and are never escaped for the same
+// reason.
 function escape(value) {
   if (value === null || value === undefined) return '';
   return String(value)
@@ -162,20 +168,20 @@ async function sendBookingConfirmation(booking, tool, customer, owner) {
     const ownerEndDate = formatDate(booking.end_date, ownerLanguage);
     const totalPrice = `${formatMoney(booking.total_price)}`;
 
-    const customerSubject = `${translateTitle('booking_confirmation', customerLanguage)} - ${escape(tool.name)}`;
-    const ownerSubject = `${translateTitle('booking_request_new', ownerLanguage)} - ${escape(tool.name)}`;
+    const customerSubject = `${translateTitle('booking_confirmation', customerLanguage)} - ${tool.name}`;
+    const ownerSubject = `${translateTitle('booking_request_new', ownerLanguage)} - ${tool.name}`;
 
     const customerBody = translateBody('booking_confirmation', customerLanguage, {
-      firstName: escape(customer.first_name),
-      toolName: escape(tool.name),
+      firstName: customer.first_name,
+      toolName: tool.name,
       startDate,
       endDate,
       totalPrice,
     });
 
     const ownerBody = translateBody('booking_request_new', ownerLanguage, {
-      customerName: `${escape(customer.first_name)} ${escape(customer.last_name || '')}`.trim() || escape(customer.first_name),
-      toolName: escape(tool.name),
+      customerName: `${customer.first_name} ${customer.last_name || ''}`.trim() || customer.first_name,
+      toolName: tool.name,
       startDate: ownerStartDate,
       endDate: ownerEndDate,
       totalPrice,
@@ -241,10 +247,10 @@ async function sendBookingApproved(booking, tool, customer, ownerLanguage = DEFA
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('booking_approved', language)} - ${escape(tool.name)}`;
+    const subject = `${translateTitle('booking_approved', language)} - ${tool.name}`;
     const body = translateBody('booking_approved', language, {
-      toolName: escape(tool.name),
-      firstName: escape(customer.first_name),
+      toolName: tool.name,
+      firstName: customer.first_name,
       startDate,
       endDate,
       totalPrice,
@@ -256,7 +262,7 @@ async function sendBookingApproved(booking, tool, customer, ownerLanguage = DEFA
       html: `
         <h2>${escape(translateTitle('booking_approved', language, { toolName: tool.name }))}</h2>
         <p>${escape(localizeLabel('hi', language))} ${escape(customer.first_name)},</p>
-        <p>${escape(body || `Great news! Your booking for ${escape(tool.name)} has been approved.`)}</p>
+        <p>${escape(body || `Great news! Your booking for ${tool.name} has been approved.`)}</p>
 
         <h3>${escape(localizeLabel('details', language))}</h3>
         <ul>
@@ -279,11 +285,11 @@ async function sendBookingApproved(booking, tool, customer, ownerLanguage = DEFA
 async function sendBookingDeclined(booking, tool, customer, ownerLanguage = DEFAULT_LANGUAGE) {
   try {
     const language = normalizeLanguage(resolveLanguage(customer) || resolveLanguage(ownerLanguage));
-    const subject = `${translateTitle('booking_declined', language)} - ${escape(tool.name)}`;
+    const subject = `${translateTitle('booking_declined', language)} - ${tool.name}`;
     const body = translateBody('booking_declined', language, {
-      toolName: escape(tool.name),
-      firstName: escape(customer.first_name),
-    }) || `Unfortunately, your booking request for ${escape(tool.name)} has been declined.`;
+      toolName: tool.name,
+      firstName: customer.first_name,
+    }) || `Unfortunately, your booking request for ${tool.name} has been declined.`;
 
     await emailService.send({
       to: customer.email,
@@ -314,10 +320,10 @@ async function sendPaymentProofReceived(booking, tool, owner, proof) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_payment_proof_submitted', language)} - ${escape(tool.name)}`;
+    const subject = `${translateTitle('tool_rental_payment_proof_submitted', language)} - ${tool.name}`;
     const body = translateBody('tool_rental_payment_proof_submitted', language, {
-      toolName: escape(tool.name),
-      firstName: escape(owner.first_name),
+      toolName: tool.name,
+      firstName: owner.first_name,
       startDate,
       endDate,
       totalPrice,
@@ -361,10 +367,10 @@ async function sendPaymentConfirmed(booking, tool, customer) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_payment_confirmed', language)} - ${escape(tool.name)}`;
+    const subject = `${translateTitle('tool_rental_payment_confirmed', language)} - ${tool.name}`;
     const body = translateBody('tool_rental_payment_confirmed', language, {
-      toolName: escape(tool.name),
-      firstName: escape(customer.first_name),
+      toolName: tool.name,
+      firstName: customer.first_name,
       startDate,
       endDate,
       totalPrice,
@@ -406,10 +412,10 @@ async function sendPaymentConfirmedToOwner(booking, tool, owner) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_payment_confirmed_owner', language)} - ${escape(tool.name)}`;
+    const subject = `${translateTitle('tool_rental_payment_confirmed_owner', language)} - ${tool.name}`;
     const body = translateBody('tool_rental_payment_confirmed_owner', language, {
-      toolName: escape(tool.name),
-      firstName: escape(owner.first_name),
+      toolName: tool.name,
+      firstName: owner.first_name,
       startDate,
       endDate,
       totalPrice,
@@ -451,10 +457,10 @@ async function sendBookingCancelledToOwner(booking, tool, owner) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_booking_cancelled', language)} - ${escape(tool.name)}`;
+    const subject = `${translateTitle('tool_rental_booking_cancelled', language)} - ${tool.name}`;
     const body = translateBody('tool_rental_booking_cancelled', language, {
-      toolName: escape(tool.name),
-      firstName: escape(owner.first_name),
+      toolName: tool.name,
+      firstName: owner.first_name,
       startDate,
       endDate,
       totalPrice,

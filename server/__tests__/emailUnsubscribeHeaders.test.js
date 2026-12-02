@@ -156,3 +156,45 @@ describe('booking mail links (Dec 2 A12, P1-7)', () => {
     expect(html).not.toContain('undefined/my-bookings');
   });
 });
+
+// Dec 2 audit batch (C7): booking mail escaped exactly once. The old code
+// pre-escaped the translateBody vars AND escaped the composed body again,
+// so `&` rendered literally as `&amp;` in the inbox (and subjects carried
+// `&amp;` too, since subjects are plain text and must never be escaped).
+describe('booking mail escaping (Dec 2 C7)', () => {
+  test('ampersands and angle brackets escape exactly once in body and subject', async () => {
+    const booking = { start_date: '2026-12-10', end_date: '2026-12-12', total_price: 5000 };
+    const tool = { name: 'Hammer & Drill <Pro>' };
+    const customer = { email: 'c@example.invalid', first_name: 'Tom & Jerry', last_name: 'C', preferred_language: 'en' };
+    const owner = { email: 'o@example.invalid', first_name: 'Ollie', preferred_language: 'en' };
+    await bookingEmailService.sendBookingConfirmation(booking, tool, customer, owner);
+    expect(emailService.send).toHaveBeenCalledTimes(2);
+    for (const call of emailService.send.mock.calls) {
+      const { subject, html } = call[0];
+      // No double-escaping anywhere in the mail.
+      expect(html).not.toContain('&amp;amp;');
+      expect(html).not.toContain('&amp;lt;');
+      expect(html).not.toContain('&amp;gt;');
+      expect(subject).not.toContain('&amp;');
+      // Subjects are plain text: the raw name, not an entity.
+      expect(subject).toContain('Hammer & Drill <Pro>');
+    }
+    const html = emailService.send.mock.calls.map((c) => c[0].html).join('\n');
+    // Single-escaped in the HTML body: safe, and renders as the real name.
+    expect(html).toContain('Hammer &amp; Drill &lt;Pro&gt;');
+    expect(html).toContain('Tom &amp; Jerry');
+  });
+
+  test('approved mail escapes exactly once, including the fallback sentence', async () => {
+    const booking = { start_date: '2026-12-10', end_date: '2026-12-12', total_price: 5000 };
+    const tool = { name: 'Saw & Sons' };
+    const customer = { email: 'c@example.invalid', first_name: 'Ana & Bo', preferred_language: 'en' };
+    await bookingEmailService.sendBookingApproved(booking, tool, customer);
+    expect(emailService.send).toHaveBeenCalledTimes(1);
+    const { subject, html } = emailService.send.mock.calls[0][0];
+    expect(html).not.toContain('&amp;amp;');
+    expect(subject).toContain('Saw & Sons');
+    expect(subject).not.toContain('&amp;');
+    expect(html).toContain('Saw &amp; Sons');
+  });
+});
