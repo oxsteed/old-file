@@ -121,6 +121,10 @@ describeDatabase('media publish: safety predicates', () => {
       await db.query(fs.readFileSync(path.join(dir, file), 'utf8'));
     }
     await db.query('INSERT INTO users (id) VALUES ($1), ($2)', [user, adminId]);
+    // Dec 2 audit batch (D-1101): Media gates read a fresh Didit record,
+    // never users.is_verified. The fixture user is Didit-verified by
+    // default; the "unverified" tests below clear it and restore it.
+    await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [user]);
     await db.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [user]);
     await db.query(`INSERT INTO media_actors (id, actor_type, owner_user_id, handle, display_name)
       VALUES ($1, 'helper', $2, 'synthetic-helper', 'Synthetic helper')`, [actor, user]);
@@ -169,13 +173,13 @@ describeDatabase('media publish: safety predicates', () => {
     const postId = await newDraft();
     await addImage(postId);
     await attachments.refreshPostState(db, postId);
-    await db.query('UPDATE users SET is_verified = FALSE WHERE id = $1', [user]);
+    await db.query("UPDATE users SET didit_status = 'pending', didit_verified_at = NULL WHERE id = $1", [user]);
     try {
       const res = await approveAs(postId);
       expect(res.status).toHaveBeenCalledWith(409);
       expect(res.json.mock.calls[0][0].code).toBe('media_not_verified_poster');
     } finally {
-      await db.query('UPDATE users SET is_verified = TRUE WHERE id = $1', [user]);
+      await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [user]);
     }
   });
 
@@ -217,12 +221,12 @@ describeDatabase('media publish: safety predicates', () => {
       [postId, randomUUID().replaceAll('-', '')]);
     expect(rows[0].id).toBeTruthy();
     await db.query(`UPDATE media_posts SET processing_status = 'ready', csam_status = 'passed' WHERE id = $1`, [postId]);
-    await db.query('UPDATE users SET is_verified = FALSE WHERE id = $1', [user]);
+    await db.query("UPDATE users SET didit_status = 'pending', didit_verified_at = NULL WHERE id = $1", [user]);
     try {
       const res = await approveAs(postId);
       expect(res.status).toHaveBeenCalledWith(409);
     } finally {
-      await db.query('UPDATE users SET is_verified = TRUE WHERE id = $1', [user]);
+      await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [user]);
     }
   });
 

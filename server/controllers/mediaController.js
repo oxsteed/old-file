@@ -14,6 +14,7 @@ const { getSignedDownloadUrl } = require('../utils/storage');
 const { buildCloudflarePublicAssetUrl, photoDeliveryAllowed } = require('../services/mediaCloudflareDelivery');
 const mediaSafety = require('../services/mediaSafetyPolicy');
 const { verifiedActorSql } = require('../services/mediaPublisherPolicy');
+const { diditVerifiedSql } = require('../utils/diditGate');
 const { publicHelperSql, publicBusinessSql, publicRestaurantSql, publicActorSql } = require('../services/mediaEntityVisibility');
 const feedContext = require('../services/mediaFeedContext');
 const socketService = require('../services/socketService');
@@ -237,10 +238,13 @@ async function getOrCreateActor(userId, requested = {}, db = pool) {
     if (!['helper', 'business', 'restaurant'].includes(existing.actor_type)) continue;
     // Verification can be revoked after an actor row is created. Recheck the
     // source of truth before allowing a new post or repost.
+    // Dec 2 audit batch (D-1101): person identity is a fresh Didit record,
+    // never users.is_verified; a restaurant actor needs its admin
+    // verification AND its owner's fresh Didit.
     if (existing.actor_type === 'helper') {
       const { rows: verified } = await db.query(
         `SELECT 1 FROM helper_profiles hp JOIN users u ON u.id = hp.user_id
-          WHERE hp.user_id = $1 AND u.is_verified = TRUE AND u.is_active = TRUE
+          WHERE hp.user_id = $1 AND ${diditVerifiedSql('u')} AND u.is_active = TRUE
             AND u.is_banned = FALSE AND u.deleted_at IS NULL LIMIT 1`, [userId]
       );
       if (!verified[0]) continue;
@@ -252,8 +256,9 @@ async function getOrCreateActor(userId, requested = {}, db = pool) {
       if (!verified[0]) continue;
     } else if (existing.actor_type === 'restaurant') {
       const { rows: verified } = await db.query(
-        `SELECT 1 FROM food_restaurants WHERE owner_user_id = $1 AND id = $2
-          AND status != 'suspended' AND is_verified = TRUE LIMIT 1`, [userId, existing.restaurant_id]
+        `SELECT 1 FROM food_restaurants r WHERE r.owner_user_id = $1 AND r.id = $2
+          AND r.status != 'suspended' AND r.is_verified = TRUE
+          AND EXISTS (SELECT 1 FROM users ru WHERE ru.id = r.owner_user_id AND ${diditVerifiedSql('ru')}) LIMIT 1`, [userId, existing.restaurant_id]
       );
       if (!verified[0]) continue;
     }
@@ -267,9 +272,9 @@ async function getOrCreateActor(userId, requested = {}, db = pool) {
   // Determine actor type from verified profiles.
   const { rows: helper } = await db.query(
     `SELECT hp.id, hp.profile_slug, u.first_name, u.last_name, u.profile_photo_url,
-            u.is_verified
+            ${diditVerifiedSql('u')} AS didit_verified
        FROM helper_profiles hp JOIN users u ON u.id = hp.user_id
-      WHERE hp.user_id = $1 AND u.is_verified = TRUE AND u.is_active = TRUE
+      WHERE hp.user_id = $1 AND ${diditVerifiedSql('u')} AND u.is_active = TRUE
         AND u.is_banned = FALSE AND u.deleted_at IS NULL LIMIT 1`,
     [userId]
   );
@@ -282,12 +287,13 @@ async function getOrCreateActor(userId, requested = {}, db = pool) {
   const { rows: rest } = await db.query(
     `SELECT r.id, r.slug, r.business_id, r.display_name, r.logo_url, r.is_verified
        FROM food_restaurants r
-      WHERE r.owner_user_id = $1 AND r.status != 'suspended' AND r.is_verified = TRUE ORDER BY r.id LIMIT 1`,
+      WHERE r.owner_user_id = $1 AND r.status != 'suspended' AND r.is_verified = TRUE
+        AND EXISTS (SELECT 1 FROM users ru WHERE ru.id = r.owner_user_id AND ${diditVerifiedSql('ru')}) ORDER BY r.id LIMIT 1`,
     [userId]
   );
 
   let actor = null;
-  if (helper[0]?.is_verified && (!requestedType || requestedType === 'helper')) {
+  if (helper[0]?.didit_verified && (!requestedType || requestedType === 'helper')) {
     actor = {
       type: 'helper', handle: helper[0].profile_slug || `helper-${helper[0].id}`,
       name: `${helper[0].first_name || ''} ${helper[0].last_name || ''}`.trim(),
@@ -1540,7 +1546,8 @@ async function createPost(req, res) {
         `SELECT id, display_name, slug, logo_url, business_id, is_verified
            FROM food_restaurants
           WHERE id::text = $1 AND owner_user_id = $2
-            AND status <> 'suspended' AND is_verified = TRUE`,
+            AND status <> 'suspended' AND is_verified = TRUE
+            AND EXISTS (SELECT 1 FROM users ru WHERE ru.id = owner_user_id AND ${diditVerifiedSql('ru')})`,
         [restaurantId, userId]
       );
       const restaurant = restaurants[0];
@@ -1853,7 +1860,7 @@ async function publishPost(req, res) {
   try {
     await client.query('BEGIN');
     const { rows: owned } = await client.query(
-      `SELECT p.*, a.owner_user_id, a.actor_type, u.is_verified,
+      `SELECT p.*, a.owner_user_id, a.actor_type, ${diditVerifiedSql('u')} AS didit_verified,
               ${verifiedActorSql('a')} AS current_actor_verified
          FROM media_posts p
          JOIN media_actors a ON a.id = p.actor_id
@@ -1909,7 +1916,7 @@ async function publishPost(req, res) {
     const unsafe = assets.find((asset) => !mediaSafety.assetReady(asset));
     const hasVideo = assets.some((asset) => asset.asset_type === 'video');
     if (unsafe || !mediaSafety.postVerdictAllowed(owned[0].csam_status)
-        || (hasVideo && !owned[0].is_verified)) {
+        || (hasVideo && !owned[0].didit_verified)) {
       await client.query('ROLLBACK');
       return res.status(409).json({
         error: 'Media is still processing or awaiting safety approval.',

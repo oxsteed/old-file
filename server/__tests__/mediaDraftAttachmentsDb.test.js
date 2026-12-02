@@ -65,6 +65,10 @@ describeDb('Media attachment transactions in PostgreSQL', () => {
       await db.query(fs.readFileSync(path.join(dir, file), 'utf8'));
     }
     await db.query('INSERT INTO users (id) VALUES ($1)', [user]);
+    // Dec 2 audit batch (D-1101): Media gates read a fresh Didit record,
+    // never users.is_verified. The fixture user is Didit-verified so the
+    // restaurant branch's owner-Didit check passes alongside the admin flag.
+    await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [user]);
     await db.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [user]);
     await db.query(`INSERT INTO media_actors (id,actor_type,owner_user_id,handle,display_name)
       VALUES ($1,'helper',$2,'synthetic-helper','Synthetic helper')`, [actor, user]);
@@ -97,6 +101,7 @@ describeDb('Media attachment transactions in PostgreSQL', () => {
     const quotaUser = randomUUID();
     const quotaActor = randomUUID();
     await db.query('INSERT INTO users (id) VALUES ($1)', [quotaUser]);
+    await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [quotaUser]);
     await db.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [quotaUser]);
     await db.query(`INSERT INTO media_actors (id,actor_type,owner_user_id,handle,display_name)
       VALUES ($1,'helper',$2,$3,'Quota helper')`, [quotaActor, quotaUser, `quota-${quotaActor}`]);
@@ -162,6 +167,7 @@ describeDb('Media attachment transactions in PostgreSQL', () => {
     const requestUser = randomUUID();
     const requestActor = randomUUID();
     await db.query('INSERT INTO users (id) VALUES ($1)', [requestUser]);
+    await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [requestUser]);
     await db.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [requestUser]);
     await db.query(`INSERT INTO media_actors (id,actor_type,owner_user_id,handle,display_name)
       VALUES ($1,'helper',$2,$3,'Request helper')`, [requestActor, requestUser, `request-${requestActor}`]);

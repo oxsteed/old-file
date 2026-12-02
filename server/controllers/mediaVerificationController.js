@@ -4,6 +4,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendMediaError } = require('../utils/mediaError');
 const { normalizeStoredPublicUrl } = require('../utils/storage');
+const { isDiditVerificationFresh } = require('../utils/diditGate');
 
 const ENTITY_TYPES = new Set(['business', 'restaurant']);
 const ACTIVE_STATUSES = ['submitted', 'in_review'];
@@ -79,6 +80,10 @@ async function getCenter(req, res) {
     ]);
 
     const member = userResult.rows[0] || { is_verified: false, didit_status: 'pending', didit_verified_at: null };
+    // Dec 2 audit batch (D-1101): identity is a fresh Didit record, never
+    // the super-admin-flippable users.is_verified flag. The query still
+    // selects is_verified for the `helper` payload below; no gate reads it.
+    const memberDiditVerified = member.didit_status === 'verified' && isDiditVerificationFresh(member.didit_verified_at);
     const memberName = `${member.first_name || ''} ${member.last_name || ''}`.trim() || member.email || 'OxSteed member';
     const publishers = [{
       key: `user:${member.personal_media_actor_id || member.id}`,
@@ -87,11 +92,11 @@ async function getCenter(req, res) {
       display_name: memberName,
       avatar_url: normalizeStoredPublicUrl(member.profile_photo_url || null),
       available: true,
-      verified: member.is_verified === true,
-      eligibility: { text: true, photo: true, video: member.is_verified === true },
+      verified: memberDiditVerified,
+      eligibility: { text: true, photo: true, video: memberDiditVerified },
       location: { city: member.city || null, region: member.state || null },
     }];
-    if (member.is_verified) publishers.push({
+    if (memberDiditVerified) publishers.push({
       key: `helper:${member.media_actor_id || member.id}`,
       actor_id: member.media_actor_id || null,
       actor_type: 'helper',
@@ -110,7 +115,7 @@ async function getCenter(req, res) {
       verified: business.is_verified === true,
       available: business.is_verified === true,
       verification_required: business.is_verified !== true,
-      eligibility: { text: business.is_verified === true, photo: business.is_verified === true, video: business.is_verified === true && member.is_verified === true },
+      eligibility: { text: business.is_verified === true, photo: business.is_verified === true, video: business.is_verified === true && memberDiditVerified },
       location: { city: business.service_city || null, region: business.service_state || null },
     });
     for (const restaurant of restaurantResult.rows) publishers.push({
@@ -121,7 +126,7 @@ async function getCenter(req, res) {
       verified: restaurant.is_verified === true,
       available: restaurant.is_verified === true,
       verification_required: restaurant.is_verified !== true,
-      eligibility: { text: restaurant.is_verified === true, photo: restaurant.is_verified === true, video: restaurant.is_verified === true && member.is_verified === true },
+      eligibility: { text: restaurant.is_verified === true, photo: restaurant.is_verified === true, video: restaurant.is_verified === true && memberDiditVerified },
       location: { city: restaurant.address_city || null, region: restaurant.address_state || null },
     });
 

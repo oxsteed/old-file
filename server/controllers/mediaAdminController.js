@@ -1,6 +1,7 @@
 'use strict';
 const mediaSafety = require('../services/mediaSafetyPolicy');
 const { verifiedActorSql } = require('../services/mediaPublisherPolicy');
+const { diditVerifiedSql } = require('../utils/diditGate');
 
 // OxSteed Media admin: flag queue + post moderation.
 
@@ -374,7 +375,7 @@ async function approvePost(req, res) {
     await client.query('BEGIN');
     const { rows } = await client.query(
       `SELECT p.id, p.visibility, p.processing_status, p.csam_status,
-              u.is_verified AS is_verified, a.actor_type,
+              ${diditVerifiedSql('u')} AS didit_verified, a.actor_type,
               ${verifiedActorSql('a')} AS current_actor_verified
          FROM media_posts p
          JOIN media_actors a ON a.id = p.actor_id
@@ -405,7 +406,7 @@ async function approvePost(req, res) {
     if (post.visibility === 'removed' || post.processing_status !== 'ready'
         || !mediaSafety.postVerdictAllowed(post.csam_status)
         || assets.some((asset) => !mediaSafety.assetReady(asset))
-        || (videos.length > 0 && !post.is_verified)) {
+        || (videos.length > 0 && !post.didit_verified)) {
       await client.query('ROLLBACK');
       return res.status(409).json({
         error: 'Required safety checks and processing must finish before this post can be approved.',

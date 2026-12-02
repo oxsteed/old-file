@@ -20,6 +20,7 @@ const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/stora
 const { stripExif, MAX_IMAGE_PIXELS } = require('../utils/stripExif');
 const AppError = require('../utils/appError');
 const mediaSafety = require('../services/mediaSafetyPolicy');
+const { isDiditVerificationFresh } = require('../utils/diditGate');
 const mediaTranscodeWorker = require('../services/mediaTranscodeWorker');
 const { sendMediaError } = require('../utils/mediaError');
 
@@ -80,11 +81,14 @@ function mediaCaptionUploadHandler(req, res, next) {
 }
 
 async function checkDidit(userId) {
+  // Dec 2 audit batch (D-1101): identity is a fresh Didit record, never
+  // the super-admin-flippable users.is_verified flag.
   const { rows } = await pool.query(
-    `SELECT is_verified FROM users WHERE id = $1`,
+    `SELECT didit_status, didit_verified_at FROM users WHERE id = $1`,
     [userId]
   );
-  return !!rows[0]?.is_verified;
+  const user = rows[0];
+  return !!user && user.didit_status === 'verified' && isDiditVerificationFresh(user.didit_verified_at);
 }
 
 async function requireVideoIdentity(req, res, next) {

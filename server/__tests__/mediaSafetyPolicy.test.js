@@ -118,12 +118,14 @@ test('public capabilities report the effective policy without credentials', asyn
   });
 });
 
-test('public video visibility follows the Didit-backed users.is_verified flag', () => {
+test('public video visibility follows the fresh-Didit predicate, not users.is_verified', () => {
   const sql = policy.publicPostSql('p');
   expect(sql).toContain('public_author_user.is_active = TRUE');
   expect(sql).toContain('public_author_user.is_banned = FALSE');
   expect(sql).toContain('public_author_user.deleted_at IS NULL');
-  expect(sql).toContain('safety_user.is_verified = TRUE');
+  expect(sql).toContain("safety_user.didit_status = 'verified'");
+  expect(sql).toContain("safety_user.didit_verified_at > NOW() - INTERVAL '2 years'");
+  expect(sql).not.toContain('safety_user.is_verified');
   expect(sql).not.toContain('safety_user.identity_verified');
 });
 
@@ -134,7 +136,7 @@ test('public post reads recheck the represented helper, business, or restaurant 
   const sql = pool.query.mock.calls[0][0];
   expect(sql).toContain('b.is_business_verified = TRUE');
   expect(sql).toContain('r.is_verified = TRUE');
-  expect(sql).toContain('hu.is_verified = TRUE');
+  expect(sql).toContain("hu.didit_status = 'verified'");
   expect(sql).toContain('bu.is_active = TRUE');
   expect(sql).toContain('bu.is_banned = FALSE');
   expect(sql).toContain('ru.deleted_at IS NULL');
@@ -151,13 +153,13 @@ test.each([
   sourceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'media-upload-policy-test-'));
   const original = path.join(sourceDir, 'original.mp4');
   await fs.writeFile(original, 'harmless mock upload');
-  pool.query.mockImplementation(async (sql) => ({ rows: sql.includes('is_verified')
-    ? [{ id: 'post', is_verified: true, visibility: 'unlisted', processing_status: 'draft', csam_status: 'passed' }] : [{ id: 'post' }] }));
+  pool.query.mockImplementation(async (sql) => ({ rows: sql.includes('didit_status')
+    ? [{ id: 'post', didit_status: 'verified', didit_verified_at: new Date().toISOString(), didit_verified: true, visibility: 'unlisted', processing_status: 'draft', csam_status: 'passed' }] : [{ id: 'post' }] }));
   if (scan instanceof Error) scanner.scanBuffer.mockRejectedValueOnce(scan);
   else scanner.scanBuffer.mockResolvedValueOnce(scan);
   const client = { query: jest.fn(async (sql) => ({ rows: sql.includes('INSERT INTO media_post_assets')
     ? [{ ...clearedAsset(), processing_status: 'quarantine', csam_status: 'pending' }]
-      : sql.includes('SELECT p.id') ? [{ id: 'post', visibility: 'unlisted', processing_status: 'draft', csam_status: 'passed', is_verified: true }] : [] })), release: jest.fn() };
+      : sql.includes('SELECT p.id') ? [{ id: 'post', visibility: 'unlisted', processing_status: 'draft', csam_status: 'passed', didit_verified: true }] : [] })), release: jest.fn() };
   pool.connect.mockResolvedValue(client);
   const res = response();
   await uploads.videoUpload({ user: { id: 'owner' }, body: { post_id: 'post' },
@@ -297,7 +299,7 @@ test.each([
 ])('draft publication honors mode=%s identity=%s verdict=%s processing=%s', async (mode, identity, verdict, processing, renditions, expected) => {
   process.env.MEDIA_CSAM_MODE = mode;
   const post = { id: 'post', visibility: 'unlisted', processing_status: processing, csam_status: verdict,
-    current_actor_verified: true, is_verified: identity };
+    current_actor_verified: true, didit_verified: identity };
   const asset = { ...clearedAsset(), csam_status: verdict, processing_status: processing, renditions };
   const client = { query: jest.fn(async (sql) => {
     if (sql.includes('SELECT p.*')) return { rows: [post] };
@@ -324,8 +326,8 @@ test('P1-285: video upload is refused with 503 when the transcode worker is disa
   sourceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'media-upload-policy-test-'));
   const original = path.join(sourceDir, 'original.mp4');
   await fs.writeFile(original, 'harmless mock upload');
-  pool.query.mockImplementation(async (sql) => ({ rows: sql.includes('is_verified')
-    ? [{ id: 'post', is_verified: true }] : [{ id: 'post' }] }));
+  pool.query.mockImplementation(async (sql) => ({ rows: sql.includes('didit_status')
+    ? [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] : [{ id: 'post' }] }));
   const res = response();
   try {
     await uploads.videoUpload({ user: { id: 'owner' }, body: { post_id: 'post' },
