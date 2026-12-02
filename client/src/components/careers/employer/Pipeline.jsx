@@ -16,8 +16,23 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
   const [picked, setPicked] = useState([]);
   const [bulkTo, setBulkTo] = useState('screening');
   const [view, setView] = useState('list');
+  const [loadingMore, setLoadingMore] = useState(false);
   const list = useLoad(() => listCareerApplications(opening.id, { sort, stage: stage || undefined }), [opening.id, sort, stage]);
   const apps = list.data?.applications || [];
+  const nextCursor = list.data?.next_cursor || null;
+  // Dec 1 audit batch (B16, D-1146): the application list is keyset
+  // paginated server-side; Load more appends the next page. Sort, stage
+  // or opening changes reload from the first page via useLoad.
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await listCareerApplications(opening.id, { sort, stage: stage || undefined, cursor: nextCursor });
+      list.setData({ ...list.data, applications: [...apps, ...(page.applications || [])], next_cursor: page.next_cursor || null });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
   const notice = rankingNotice(list.data?.ranking);
   const counts = groupByStage(apps);
 
@@ -110,6 +125,13 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
             </li>
           ))}
         </ul>
+        {nextCursor ? (
+          <div className="ox-careers-row">
+            <ActionButton onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? t('common.loading') : t('careers.loadMore')}
+            </ActionButton>
+          </div>
+        ) : null}
       </div>
       <div>
         {selected ? (

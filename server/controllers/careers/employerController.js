@@ -173,18 +173,50 @@ exports.listApplications = handle(async (req, res) => {
   let where = 'a.opening_id = $1';
   if (req.query.stage) { params.push(String(req.query.stage)); where += ` AND a.stage = $${params.length}`; }
   const sort = ['applied', 'ai'].includes(req.query.sort) ? req.query.sort : 'applied';
+  // Dec 1 audit batch (B16, D-1146): keyset pagination over
+  // (created_at, id) instead of one 1,000-row query. Limit defaults to
+  // 100 and caps at 200; the cursor is an opaque base64url JSON of the
+  // last fetched row's key. One extra row is fetched to detect a next page.
+  // Both the ORDER BY and the keyset truncate created_at to milliseconds:
+  // Postgres stores microseconds but JS Dates carry only milliseconds, so
+  // a raw microsecond comparison re-returned the last row of every page.
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 200);
+  let cursor = null;
+  if (req.query.cursor != null && req.query.cursor !== '') {
+    try {
+      cursor = JSON.parse(Buffer.from(String(req.query.cursor), 'base64url').toString('utf8'));
+      if (!cursor || typeof cursor !== 'object' || !cursor.c || !Number.isSafeInteger(cursor.id)) {
+        throw new Error('bad cursor');
+      }
+      const at = new Date(cursor.c);
+      if (Number.isNaN(at.getTime())) throw new Error('bad cursor');
+      params.push(at.toISOString(), cursor.id);
+      where += ` AND (date_trunc('milliseconds', a.created_at), a.id) > ($${params.length - 1}::timestamptz, $${params.length})`;
+    } catch {
+      throw new AppError('Invalid cursor', 400, 'invalid_cursor');
+    }
+  }
+  params.push(limit + 1);
   const { rows } = await pool.query(
     `SELECT a.*, o.hide_identity_until_offer, o.location_ids AS opening_location_ids, o.employer_type, o.business_id
        FROM career_applications a JOIN career_openings o ON o.id = a.opening_id
-      WHERE ${where} ORDER BY a.created_at ASC, a.id ASC LIMIT 1000`,
+      WHERE ${where} ORDER BY date_trunc('milliseconds', a.created_at) ASC, a.id ASC LIMIT $${params.length}`,
     params
   );
-  const visible = rows.filter((a) => applications.applicationInScope(access, a));
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore
+    ? Buffer.from(JSON.stringify({ c: page[page.length - 1].created_at, id: Number(page[page.length - 1].id) })).toString('base64url')
+    : null;
+  const visible = page.filter((a) => applications.applicationInScope(access, a));
   let ordered = visible;
   let ranking = { mode: 'neutral', reason: null };
   // Dec 1 audit batch (B14, D-1144): the 'distance' sort is gone — it never
   // sorted by distance (real distance is unknown without the applicant's
   // address), it only moved applicants with preferred stores ahead.
+  // Dec 1 audit batch (B16, D-1146): with pagination, AI ranking applies
+  // within the returned page; for the common single-page board the order
+  // is unchanged.
   if (sort === 'ai') {
     const active = visible.filter((a) => ['received', 'screening', 'interview', 'assessment'].includes(a.stage) && !a.is_guest);
     ranking = await rankApplicants(pool, opening, active, { actorId: user.id });
@@ -199,10 +231,10 @@ exports.listApplications = handle(async (req, res) => {
     // Reasons, never a bare score (§4.4 step 2).
     ai_reasons: reasonsById.get(Number(a.id)) || null,
   }));
-  for (const a of ordered) {
-    if (a.user_id) await logAccess(pool, { viewerUserId: user.id, businessId: opening.business_id, subjectUserId: a.user_id, context: 'application', applicationId: a.id, factTypes: (a.profile_snapshot?.facts || []).map((f) => f.fact_type) });
-  }
-  res.json({ applications: cards, sort, ranking: { mode: ranking.mode, reason: ranking.reason || null } });
+  // Dec 1 audit batch (B16, D-1146): no access rows on board load. A row is
+  // written when a card is opened (getApplication logs there); loading the
+  // board used to write one row per applicant on every load.
+  res.json({ applications: cards, sort, ranking: { mode: ranking.mode, reason: ranking.reason || null }, next_cursor: nextCursor, limit });
 });
 
 exports.getApplication = handle(async (req, res) => {

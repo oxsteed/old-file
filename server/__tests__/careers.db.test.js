@@ -551,6 +551,56 @@ ddescribe('careers (real database)', () => {
     expect(distance.body.applications.map((a) => a.id)).toEqual(applied.body.applications.map((a) => a.id));
   });
 
+  // Dec 1 audit batch (B16, D-1146): the application list is keyset
+  // paginated, and board loads no longer write access rows — a row is
+  // written when a card is opened.
+  test('application list paginates by cursor without overlap or loss', async () => {
+    const full = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?limit=200`);
+    expect(full.status).toBe(200);
+    const expected = full.body.applications.map((a) => a.id);
+    expect(expected.length).toBeGreaterThanOrEqual(2);
+    expect(full.body.next_cursor).toBeNull();
+
+    const seen = [];
+    let cursor = null;
+    let pages = 0;
+    do {
+      const page = await as(ids.owner).get(
+        `/api/careers/employer/openings/${ids.opening}/applications?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      expect(page.status).toBe(200);
+      expect(page.body.applications).toHaveLength(1);
+      seen.push(page.body.applications[0].id);
+      cursor = page.body.next_cursor;
+      pages += 1;
+      expect(pages).toBeLessThanOrEqual(expected.length + 1);
+    } while (cursor);
+    expect(seen).toEqual(expected);
+
+    const bad = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?cursor=!!!not-a-cursor!!!`);
+    expect(bad.status).toBe(400);
+    expect(bad.body.code).toBe('invalid_cursor');
+  });
+
+  test('board loads write no access rows; opening a card writes one', async () => {
+    const { rows: [withUser] } = await pool.query(
+      'SELECT id, user_id FROM career_applications WHERE opening_id = $1 AND user_id IS NOT NULL ORDER BY id LIMIT 1',
+      [ids.opening],
+    );
+    expect(withUser).toBeDefined();
+    const count = async () => (await pool.query(
+      'SELECT COUNT(*)::int AS n FROM career_profile_access_log WHERE application_id = $1',
+      [withUser.id],
+    )).rows[0].n;
+    const before = await count();
+    const list = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?limit=200`);
+    expect(list.status).toBe(200);
+    expect(await count()).toBe(before);
+    const detail = await as(ids.owner).get(`/api/careers/employer/applications/${withUser.id}`);
+    expect(detail.status).toBe(200);
+    expect(await count()).toBe(before + 1);
+  });
+
   test('impact ratio under 0.8 switches AI ranking off for that scope', async () => {
     const fairness = require('../services/careers/fairness');
     const { rankingGate } = require('../services/careers/matching');
