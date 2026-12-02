@@ -92,9 +92,17 @@ export default function MediaFlagsPage() {
     if (reason.length < 3 || workReviewPending) return;
     setWorkReviewPending(review.id); setWorkReviewError('');
     try {
-      await resolveMediaCreatorWorkReview(review.id, { decision, reason });
-      setWorkReviews(items => items.filter(item => item.id !== review.id));
-      setWorkReviewReasons(items => ({ ...items, [review.id]: '' }));
+      const data = await resolveMediaCreatorWorkReview(review.id, { decision, reason });
+      // Dec 2 audit batch (A5): a release queues for a distinct second
+      // admin instead of moving money now. Keep the review listed, marked
+      // queued, so the requester can see it is waiting on a checker.
+      if (data?.pendingAction) {
+        setWorkReviews(items => items.map(item => (item.id === review.id ? { ...item, pendingApproval: true } : item)));
+        setWorkReviewReasons(items => ({ ...items, [review.id]: '' }));
+      } else {
+        setWorkReviews(items => items.filter(item => item.id !== review.id));
+        setWorkReviewReasons(items => ({ ...items, [review.id]: '' }));
+      }
     } catch { setWorkReviewError(t('media.creator.reviewResolveError')); }
     finally { setWorkReviewPending(null); }
   };
@@ -244,11 +252,12 @@ export default function MediaFlagsPage() {
         {workReviews.map(review => <article key={review.id} className="admin-card">
           <h3>{t(`media.creator.reviewKinds.${review.kind}`)} · {review.reference_id}</h3>
           <p>{review.reason}</p>
+          {review.pendingApproval && <p role="status">{t('media.creator.workReviewQueued')}</p>}
           <label htmlFor={`media-review-reason-${review.id}`}>{t('media.creator.reviewDecisionReason')}</label>
-          <textarea id={`media-review-reason-${review.id}`} maxLength={4000} value={workReviewReasons[review.id] || ''} onChange={event => setWorkReviewReasons(items => ({ ...items, [review.id]: event.target.value }))} />
+          <textarea id={`media-review-reason-${review.id}`} maxLength={4000} value={workReviewReasons[review.id] || ''} onChange={event => setWorkReviewReasons(items => ({ ...items, [review.id]: event.target.value }))} disabled={Boolean(review.pendingApproval)} />
           <div className="admin-actions">
-            <button type="button" onClick={() => resolveWork(review, 'resume')} disabled={Boolean(workReviewPending) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.resumeWork')}</button>
-            <button type="button" onClick={() => resolveWork(review, 'release')} disabled={Boolean(workReviewPending) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.releaseWork')}</button>
+            <button type="button" onClick={() => resolveWork(review, 'resume')} disabled={Boolean(workReviewPending) || Boolean(review.pendingApproval) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.resumeWork')}</button>
+            <button type="button" onClick={() => resolveWork(review, 'release')} disabled={Boolean(workReviewPending) || Boolean(review.pendingApproval) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.releaseWork')}</button>
           </div>
         </article>)}
       </section>

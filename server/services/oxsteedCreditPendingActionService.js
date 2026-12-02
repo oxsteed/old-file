@@ -61,6 +61,9 @@ const {
   issueProvisionalCredit,
   resolveDisputeWithCompensation,
 } = require('./oxsteedCreditDisputeService');
+// Dec 2 audit batch (A5): work-review releases move reserved Credit, so
+// they execute only as the checker half of maker-checker.
+const { executeWorkReviewRelease } = require('./mediaCreatorWorkReviewService');
 // ADM-019/ADM-114: re-evaluate the fiat compliance choke point at checker
 // execution time for funding actions; the maker-time pass can be up to 24h
 // stale by the time money moves.
@@ -143,6 +146,23 @@ async function resolveActionAmountCents(actionType, payload) {
       return parseAmount(payload.amountCents ?? payload.amount_cents);
     case 'credit_dispute_resolve':
       return parseAmount(payload.compensationCents ?? payload.compensation_cents ?? 0);
+    case 'media_creator_work_release': {
+      // The release moves the work's reserved amount; resolve it from the
+      // review so threshold routing and the checker step-up bind to the
+      // real figure (the payload also carries amountCents, queued at
+      // maker time; the stored row is the authority here).
+      const reviewId = payload.reviewId || payload.review_id;
+      if (!reviewId) return null;
+      const { rows } = await pool.query(
+        `SELECT r.kind, COALESCE(g.award_amount_cents, s.amount_cents) AS amount_cents
+           FROM media_creator_work_reviews r
+           LEFT JOIN media_creator_gigs g ON g.id = r.reference_id AND r.kind = 'gig'
+           LEFT JOIN media_creator_sponsorships s ON s.id = r.reference_id AND r.kind = 'sponsorship'
+          WHERE r.id = $1`,
+        [reviewId],
+      );
+      return rows[0] ? parseAmount(rows[0].amount_cents) : null;
+    }
     case 'credit_currency_quote':
       return parseAmount(payload.sourceAmountMinorUnits ?? payload.source_amount_minor_units);
     case 'credit_settlement_approval':
@@ -479,6 +499,18 @@ const ACTION_EXECUTORS = {
       compensationCents: payload.compensationCents ?? 0,
       requestIp,
       correlationId,
+    }),
+  // Dec 2 audit batch (A5): a work-review release moves reserved Credit.
+  // The executor runs inside the checker's decision transaction; the
+  // requester queued it and cannot be the checker (enforced by the
+  // decision path). `client` is the decision transaction client.
+  media_creator_work_release: async ({ client, payload, actorUserId, requestIp }) =>
+    executeWorkReviewRelease({
+      client,
+      reviewId: payload.reviewId,
+      reason: payload.reason,
+      adminId: actorUserId,
+      requestIp,
     }),
 };
 
