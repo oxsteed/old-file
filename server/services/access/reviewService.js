@@ -13,6 +13,11 @@ const lifecycle = require('./lifecycle');
 const resolver = require('./resolver');
 const access = require('./accessService');
 const triage = require('./triage');
+const attachments = require('./requestAttachments');
+const templates = require('./questionTemplates');
+const rounds = require('./informationRounds');
+const privateNotes = require('./privateNotes');
+const retention = require('./retention');
 const { lookupGrants } = require('../../middleware/adminAuth');
 
 const { tx, idempotent, writeDecision, enqueue, assertVersion, err, subjectKey } = access._internal;
@@ -61,11 +66,27 @@ function toReviewerView(row, { includeAnswers = true } = {}) {
       memberSince: row.applicant_created_at || null,
     },
     assignedReviewerId: row.assigned_reviewer_id || null,
+    assignedReviewerName: row.assigned_reviewer_name || null,
+    // D-1043 (Group 17 slice 3, 865): the linked duplicate, if any.
+    duplicateOfId: row.duplicate_of_id ? String(row.duplicate_of_id) : null,
+    // D-1038 (Group 17 slice 2, 860): the escalation flag lives on the
+    // row so the queue can show it; the history row keeps the record.
+    escalatedAt: row.escalated_at || null,
+    escalationReason: row.escalation_reason || null,
+    escalatedBy: row.escalated_by ? String(row.escalated_by) : null,
     reviewerActions: lifecycle.availableReviewerActions(row.status),
     // D-1032/D-1033 (Group 17 slice 1): derived live at read time, never
     // stored. Null priority on a non-actionable row.
     priority: triage.accessPriority(row),
     ageSeconds: triage.ageSeconds(row.submitted_at),
+    // D-1046/D-1047 (Group 17 slice 4, 868/869): the open information
+    // round's due date and reminder state, from the lateral join in
+    // REVIEW_SELECT. Null when no round is open.
+    infoDueAt: row.info_due_at || null,
+    infoOverdue: row.status === 'needs_information' && row.info_due_at
+      ? new Date(row.info_due_at).getTime() < Date.now() : false,
+    infoTemplateKey: row.info_template_key || null,
+    infoReminderCount: row.info_reminder_count || 0,
   };
 }
 
@@ -75,12 +96,123 @@ const REVIEW_SELECT = `
          u.email_verified AS applicant_email_verified,
          u.identity_verified AS applicant_identity_verified,
          u.created_at AS applicant_created_at,
-         b.business_name AS subject_name
+         NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name,
+         b.business_name AS subject_name,
+         info.due_at AS info_due_at,
+         info.template_key AS info_template_key,
+         info.reminder_count AS info_reminder_count,
+         info.last_reminder_at AS info_last_reminder_at,
+         info.round AS info_round
     FROM access_requests r
     JOIN users u ON u.id = r.applicant_id
-    LEFT JOIN businesses b ON r.subject_type = 'business' AND b.id::text = r.subject_id`;
+    LEFT JOIN users a ON a.id = r.assigned_reviewer_id
+    LEFT JOIN businesses b ON r.subject_type = 'business' AND b.id::text = r.subject_id
+    -- D-1046/D-1047 (Group 17 slice 4, 868/869): the open information
+    -- round, if any, so the queue can show its due date and reminder
+    -- state without a second query per row.
+    LEFT JOIN LATERAL (
+      SELECT due_at, template_key, reminder_count, last_reminder_at, round
+        FROM access_information_requests
+       WHERE request_id = r.id AND status = 'open'
+       ORDER BY round DESC LIMIT 1
+    ) info ON TRUE`;
 
-async function listQueue(user, { status = 'submitted', capability = null, program = null, limit = 25, after = null } = {}) {
+// D-1039 (Group 17 slice 3, 861): structured field review. Every answer
+// field against the CURRENT policy form with its validation state — the
+// same submit-mode validation an approval runs. Computed at read time,
+// never stored; the applicant's answers are unchanged.
+function fieldReviewFor(capability, answers) {
+  const cap = registry.getCapability(capability);
+  const form = cap ? cap.form.fields : [];
+  const check = lifecycle.validateAnswers(capability, answers || {}, { mode: 'submit' });
+  const issues = check.ok ? {} : (check.fields || {});
+  const known = new Set(form.map((f) => f.name));
+  const isBlank = (v) => v === undefined || v === null
+    || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
+  return {
+    fields: form.map((f) => {
+      const value = (answers || {})[f.name];
+      const issue = issues[f.name] || null;
+      return {
+        name: f.name, type: f.type, required: !!f.required,
+        value: value === undefined ? null : value,
+        present: !isBlank(value), valid: issue == null, issue,
+      };
+    }),
+    unknownFields: Object.keys(answers || {})
+      .filter((k) => !known.has(k))
+      .map((k) => ({ name: k, value: answers[k], issue: issues[k] || 'unknown_field' })),
+    answersValid: check.ok,
+  };
+}
+
+// D-1041 (Group 17 slice 3, 863): the policy version the answers were
+// submitted under next to the current version. Approval is blocked while
+// they differ (decide() 409s policy_changed); the reviewer asks for
+// information and the applicant resubmits under the current policy.
+function policyVersionFor(row) {
+  const current = (registry.getCapability(row.capability) || {}).version || null;
+  const submitted = row.policy_version || null;
+  return {
+    submittedVersion: submitted, currentVersion: current,
+    changed: submitted !== current, approvalBlocked: submitted !== current,
+  };
+}
+
+// D-1042 (Group 17 slice 3, 864): one chronological timeline, derived
+// live from the immutable decision history. Draft edits ('update') are
+// not review events, so they stay out; everything a reviewer or the
+// applicant did to move the case is in. The applicant's other requests
+// ride as context entries, oldest first with the rest.
+const TIMELINE_ACTIONS = new Set(['create', 'create_and_submit', 'submit', 'resubmit', 'withdraw',
+  'claim', 'escalate', 'transfer', 'request_information', 'approve', 'decline',
+  'link_duplicate', 'unlink_duplicate', 'attach', 'detach',
+  // D-1047 (Group 17 slice 4, 869): a reminder is a reviewer act on the
+  // case, so it shows in the timeline like any other.
+  'remind',
+  // D-1054/D-1056 (Group 17 slice 6, 876/878): a corrected public reason
+  // and a restriction change are reviewer acts on the case too.
+  'edit_public_reason', 'restrict_attachment', 'unrestrict_attachment']);
+function buildTimeline(history, related) {
+  const entries = history
+    .filter((h) => TIMELINE_ACTIONS.has(h.action))
+    .map((h) => ({
+      at: h.created_at, kind: h.action,
+      actorId: h.actor_id ? String(h.actor_id) : null, actorType: h.actor_type, actorName: h.actor_name || null,
+      fromStatus: h.from_status, toStatus: h.to_status, note: h.internal_note || null,
+      evidenceRevision: h.evidence_revision ?? null, policyVersion: h.policy_version || null,
+    }));
+  for (const r of related) {
+    entries.push({
+      at: r.created_at, kind: 'related_request', requestId: String(r.id),
+      capability: r.capability, status: r.status, subjectKey: r.subject_key, decidedAt: r.decided_at || null,
+    });
+  }
+  entries.sort((a, b) => new Date(a.at) - new Date(b.at));
+  return entries;
+}
+
+// D-1043 (Group 17 slice 3, 865): duplicates are the same ask on the
+// same subject — same capability and subject_key, any applicant, any
+// status. A reviewer's own application is never shown as someone
+// else's duplicate (self-review hiding).
+async function listDuplicates(db, row, reviewerId) {
+  const { rows } = await db.query(
+    `SELECT r.id, r.applicant_id, r.status, r.subject_key, r.submitted_at, r.decided_at, r.created_at,
+            NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS applicant_name
+       FROM access_requests r JOIN users u ON u.id = r.applicant_id
+      WHERE r.capability = $1 AND r.subject_key = $2 AND r.id <> $3 AND r.applicant_id <> $4
+      ORDER BY r.created_at DESC, r.id DESC LIMIT 10`,
+    [row.capability, row.subject_key, row.id, reviewerId],
+  );
+  return rows.map((r) => ({
+    id: String(r.id), applicantId: String(r.applicant_id), applicantName: r.applicant_name || null,
+    status: r.status, sameApplicant: String(r.applicant_id) === String(row.applicant_id),
+    submittedAt: r.submitted_at, decidedAt: r.decided_at, createdAt: r.created_at,
+  }));
+}
+
+async function listQueue(user, { status = 'submitted', capability = null, program = null, assigned = null, limit = 25, after = null } = {}) {
   const reviewer = await loadReviewer(user);
   const allowed = reviewableCapabilities(reviewer);
   if (!allowed.length) throw err(403, 'decision_not_permitted', 'You cannot review access applications.');
@@ -96,25 +228,40 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
     if (!allowed.includes(capabilityFilter)) throw err(403, 'decision_not_permitted', 'You cannot review that application type.');
     caps = [capabilityFilter];
   }
+  // D-1036 (Group 17 slice 2, 858): the owner filter. 'mine' is my own
+  // queue, 'unassigned' is the pool nobody owns yet, 'all' is everything
+  // in scope. Anything else is a client bug, not a silent default.
+  if (assigned != null && !['mine', 'unassigned', 'all'].includes(assigned)) {
+    throw err(400, 'validation_failed', 'Invalid owner filter.', { fields: { assigned: 'invalid' } });
+  }
   const lim = Math.max(1, Math.min(100, Number(limit) || 25));
-  const params = [statuses, caps, lim + 1];
+  const filterParams = [statuses, caps];
+  const filterSql = ['r.status = ANY($1::text[])', 'r.capability = ANY($2::text[])'];
+  if (assigned === 'mine') {
+    filterParams.push(reviewer.id);
+    filterSql.push(`r.assigned_reviewer_id = $${filterParams.length}::uuid`);
+  } else if (assigned === 'unassigned') {
+    filterSql.push('r.assigned_reviewer_id IS NULL');
+  }
+  const where = filterSql.join(' AND ');
+  // D-1031/D-1036: the total is counted under the exact same scope and
+  // filters as the page, so the UI can show how many cases match.
+  const { rows: countRows } = await pool.query(
+    `SELECT COUNT(*)::bigint AS n FROM access_requests r WHERE ${where}`,
+    filterParams,
+  );
+  const params = [...filterParams];
   let cursor = '';
   if (after != null) {
     if (!/^\d{1,18}$/.test(String(after))) throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
     params.push(String(after));
-    cursor = 'AND r.id > $4';
+    cursor = `AND r.id > $${params.length}`;
   }
-  // D-1031: the total is counted under the exact same scope and filters as
-  // the page, so the UI can show how many cases match.
-  const { rows: countRows } = await pool.query(
-    `SELECT COUNT(*)::bigint AS n FROM access_requests r
-      WHERE r.status = ANY($1::text[]) AND r.capability = ANY($2::text[])`,
-    [statuses, caps],
-  );
+  params.push(lim + 1);
   const { rows } = await pool.query(
     `${REVIEW_SELECT}
-      WHERE r.status = ANY($1::text[]) AND r.capability = ANY($2::text[]) ${cursor}
-      ORDER BY r.id ASC LIMIT $3`,
+      WHERE ${where} ${cursor}
+      ORDER BY r.id ASC LIMIT $${params.length}`,
     params,
   );
   const page = rows.slice(0, lim);
@@ -134,13 +281,15 @@ async function getForReview(user, id) {
   // Resource hiding: an application outside the reviewer's authority is 404.
   if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
   const { rows: history } = await pool.query(
-    `SELECT id, action, from_status, to_status, request_version, actor_id, actor_type, reviewer_authority,
-            evidence_revision, policy_version, public_reason_code, internal_note, created_at
-       FROM access_request_decisions WHERE request_id = $1 ORDER BY request_version`,
+    `SELECT d.id, d.action, d.from_status, d.to_status, d.request_version, d.actor_id, d.actor_type, d.reviewer_authority,
+            d.evidence_revision, d.policy_version, d.public_reason_code, d.internal_note, d.created_at,
+            NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS actor_name
+       FROM access_request_decisions d LEFT JOIN users u ON u.id = d.actor_id
+      WHERE d.request_id = $1 ORDER BY d.request_version, d.id`,
     [id],
   );
   const { rows: related } = await pool.query(
-    `SELECT id, capability, status, subject_key, created_at FROM access_requests
+    `SELECT id, capability, status, subject_key, created_at, decided_at FROM access_requests
       WHERE applicant_id = $1 AND id <> $2 ORDER BY id DESC LIMIT 20`,
     [row.applicant_id, id],
   );
@@ -181,28 +330,99 @@ async function getForReview(user, id) {
   }
   return {
     request: toReviewerView(row),
+    // D-1034/D-1035/D-1038 (Group 17 slice 2): transfer and escalation are
+    // the owner's acts (or a super_admin's); anyone in scope may escalate
+    // an unclaimed case. Claim takes a submitted case, or picks up an
+    // escalated case that sits in_review with no owner; an owned in_review
+    // case cannot be claimed away. The client renders the controls only
+    // when true; the server re-checks on every call.
+    canClaim: row.status === 'submitted' || (row.status === 'in_review' && !row.assigned_reviewer_id),
+    canTransfer: !!row.assigned_reviewer_id
+      && (String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper),
+    canEscalate: !row.assigned_reviewer_id
+      || String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper,
     history,
     related: related.map((r) => ({ ...r, id: String(r.id) })),
     currentAccess: resolver.project(facts).personal,
     priorAudience,
     policy: registry.publicPolicy(row.capability),
     currentPolicyVersion: (registry.getCapability(row.capability) || {}).version || null,
+    // D-1039/D-1041 (Group 17 slice 3): the answers checked field by
+    // field against the current form, and the submitted policy version
+    // next to the current one. Both are derived at read time.
+    fieldReview: fieldReviewFor(row.capability, row.answers || {}),
+    policyVersion: policyVersionFor(row),
+    // D-1042 (Group 17 slice 3): one chronological timeline for the case.
+    timeline: buildTimeline(history, related),
+    // D-1043 (Group 17 slice 3): duplicates on the same subject, and the
+    // case this one is linked to, if any.
+    duplicates: await listDuplicates(pool, row, reviewer.id),
+    duplicateOf: await loadDuplicateOf(row),
+    // D-1040 (Group 17 slice 3): supporting files, metadata only.
+    // D-1056 (Group 17 slice 6, 878): a restricted file still lists its
+    // metadata, but only the assigned reviewer and super_admins may
+    // download it; the flag rides the metadata so the UI can say so
+    // before the download is attempted.
+    attachments: (await attachments.listMetadata(row.id)).map((a) => ({
+      ...a,
+      canDownload: !a.restricted || reviewer.isSuper
+        || (row.assigned_reviewer_id && String(row.assigned_reviewer_id) === String(user.id)),
+    })),
+    // D-1055 (Group 17 slice 6, 877): the reviewer-only private note.
+    // Never present in any applicant view.
+    privateNote: await privateNotes.getNote('access', row.id),
+    // D-1045/D-1046/D-1047 (Group 17 slice 4, 867/868/869): the latest
+    // information round as a response block: the question asked, the due
+    // date, the two answer snapshots, and the fields that changed.
+    // Null when the case never went through an information round.
+    informationRound: rounds.responseView(row.capability, await rounds.latestRound(pool, row.id)),
     // WP-007: explicit approval conditions — the policy's activation
     // requirements next to the applicant's current verification facts.
     readiness: await require('./evidence').readinessFor(row.applicant_id),
   };
 }
 
-const DECISION_ACTIONS = Object.freeze(['claim', 'request_information', 'approve', 'decline']);
+// D-1043: the linked duplicate's summary, or null. The FK is ON DELETE
+// SET NULL, so the link can never dangle; the extra read is still
+// guarded.
+async function loadDuplicateOf(row) {
+  if (!row.duplicate_of_id) return null;
+  const { rows } = await pool.query(
+    `SELECT r.id, r.applicant_id, r.status, r.submitted_at, r.decided_at, r.created_at,
+            NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS applicant_name
+       FROM access_requests r JOIN users u ON u.id = r.applicant_id WHERE r.id = $1`,
+    [row.duplicate_of_id],
+  );
+  const d = rows[0];
+  if (!d) return null;
+  return {
+    id: String(d.id), applicantId: String(d.applicant_id), applicantName: d.applicant_name || null,
+    status: d.status, submittedAt: d.submitted_at, decidedAt: d.decided_at, createdAt: d.created_at,
+  };
+}
 
-async function decide(user, id, { action, expectedVersion, reasonCode = null, note = null, informationRequest = null, evidenceRevision = null, retainedScope = null } = {}, { idemKey = null } = {}) {
+const DECISION_ACTIONS = Object.freeze(['claim', 'escalate', 'request_information', 'approve', 'decline']);
+
+async function decide(user, id, { action, expectedVersion, reasonCode = null, note = null, informationRequest = null, evidenceRevision = null, retainedScope = null, templateKey = null, dueDate = null } = {}, { idemKey = null } = {}) {
   if (!DECISION_ACTIONS.includes(action)) throw err(400, 'validation_failed', 'Unknown decision.', { fields: { decision: 'invalid' } });
   if (reasonCode != null && !lifecycle.isPublicReasonCode(reasonCode)) throw err(400, 'validation_failed', 'Unknown reason.', { fields: { reasonCode: 'invalid' } });
   if ((action === 'decline' || action === 'request_information') && !reasonCode) throw err(400, 'validation_failed', 'A reason is required.', { fields: { reasonCode: 'required' } });
   if (action === 'request_information' && (typeof informationRequest !== 'string' || !informationRequest.trim() || informationRequest.length > 1000)) {
     throw err(400, 'validation_failed', 'Tell the applicant what to add.', { fields: { informationRequest: 'required' } });
   }
+  // D-1046 (Group 17 slice 4, 868): the due date is a calendar date
+  // 1-90 days out; parsed up front so a bad date never burns an
+  // idempotency key. Template scope is checked inside, against the
+  // case's capability.
+  const dueAt = action === 'request_information' ? rounds.parseDueDate(dueDate) : null;
+
   if (note != null && (typeof note !== 'string' || note.length > 2000)) throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
+  // D-1038: an escalation without a reason is unactionable — the next
+  // reviewer would inherit a flag with no explanation. The reason rides
+  // the existing internal note (1-1000 chars), not a public reason code.
+  if (action === 'escalate' && (typeof note !== 'string' || !note.trim() || note.length > 1000)) {
+    throw err(400, 'validation_failed', 'An escalation reason is required.', { fields: { note: 'required' } });
+  }
   // 740 (D-783): retained scope is datasets/entities from the prior
   // audience the reviewer explicitly keeps. It is a shape with two
   // arrays, and it only applies to approvals — a decline or an
@@ -215,7 +435,7 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     if (action !== 'approve') throw err(400, 'validation_failed', 'Retained scope only applies to approvals.', { fields: { retainedScope: 'approve_only' } });
   }
 
-  return idempotent(user.id, idemKey, `review:${action}`, String(id), { expectedVersion, reasonCode, note, informationRequest, evidenceRevision, retainedScope }, async (client) => {
+  return idempotent(user.id, idemKey, `review:${action}`, String(id), { expectedVersion, reasonCode, note, informationRequest, evidenceRevision, retainedScope, templateKey, dueDate }, async (client) => {
     if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
     const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
     const row = rows[0];
@@ -229,6 +449,20 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     assertVersion(row, expectedVersion);
     const toStatus = lifecycle.reviewerNext(action, row.status);
     if (!toStatus) throw err(409, 'invalid_transition', 'This application cannot do that right now.', { current: access._internal.toApplicantSummary(row) });
+    // D-1038: claim from in_review exists only for an escalated case
+    // (no owner). Claiming a case someone else owns is a 409, never a
+    // steal; the owner transfers it or decides it.
+    if (action === 'claim' && row.status === 'in_review' && row.assigned_reviewer_id) {
+      throw err(409, 'invalid_transition', 'This case is already claimed by another reviewer.');
+    }
+    // D-1038: escalation releases the claim, so only the owner (or a
+    // super_admin, or anyone when the case is unclaimed) may escalate.
+    // Otherwise a reviewer could push someone else's case back to the
+    // pool just by escalating it.
+    if (action === 'escalate' && row.assigned_reviewer_id
+      && String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can escalate it.');
+    }
     if (evidenceRevision != null && evidenceRevision !== row.evidence_revision) {
       throw err(409, 'request_version_conflict', 'The applicant changed their answers.', { current: access._internal.toApplicantSummary(row) });
     }
@@ -247,16 +481,39 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
       action, toStatus, actorId: user.id, actorType: 'reviewer', authority: authority.reason,
       reasonCode: action === 'approve' ? (reasonCode || 'review_complete') : reasonCode, note,
     });
+    // D-1044/D-1046 (Group 17 slice 4, 866/868): asking for information
+    // opens a round in the same transaction as the decision, so the
+    // question, template, due date, and the answers as they stood when
+    // asked can never disagree with the status change. The template key
+    // is validated against the case's capability here; 'custom' and a
+    // missing key both record no template.
+    if (action === 'request_information') {
+      if (!templates.isValid(templateKey, row.capability)) {
+        throw err(400, 'validation_failed', 'Unknown question template.', { fields: { templateKey: 'invalid' } });
+      }
+      await rounds.createRound(client, {
+        requestId: row.id,
+        templateKey: templateKey === 'custom' ? null : (templateKey || null),
+        question: informationRequest.trim(),
+        askedBy: user.id,
+        dueAt,
+        answersSnapshot: row.answers || {},
+      });
+    }
     const { rows: updated } = await client.query(
       `UPDATE access_requests
           SET status = $2::varchar, version = version + 1, updated_at = NOW(),
               public_reason_code = $3::varchar,
               information_request = CASE WHEN $2::varchar = 'needs_information' THEN $4::varchar ELSE information_request END,
-              assigned_reviewer_id = CASE WHEN $5::varchar = 'claim' THEN $6::uuid ELSE assigned_reviewer_id END,
+              assigned_reviewer_id = CASE WHEN $5::varchar = 'claim' THEN $6::uuid WHEN $5::varchar = 'escalate' THEN NULL ELSE assigned_reviewer_id END,
+              escalated_at = CASE WHEN $5::varchar = 'escalate' THEN NOW() WHEN $5::varchar = 'claim' THEN NULL ELSE escalated_at END,
+              escalation_reason = CASE WHEN $5::varchar = 'escalate' THEN $7::varchar WHEN $5::varchar = 'claim' THEN NULL ELSE escalation_reason END,
+              escalated_by = CASE WHEN $5::varchar = 'escalate' THEN $6::uuid WHEN $5::varchar = 'claim' THEN NULL ELSE escalated_by END,
               decided_at = CASE WHEN $2::varchar IN ('approved','declined') THEN NOW() ELSE decided_at END
         WHERE id = $1 RETURNING *`,
       [row.id, toStatus, action === 'approve' ? (reasonCode || 'review_complete') : reasonCode,
-        informationRequest ? informationRequest.trim() : null, action, user.id],
+        informationRequest ? informationRequest.trim() : null, action, user.id,
+        action === 'escalate' && note ? note.trim() : null],
     );
 
     let grantId = null;
@@ -365,14 +622,476 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
       });
     }
     await access.bumpProjection(client, row.applicant_id);
-    return { status: 200, body: { request: toReviewerView(updated[0]), grantId: grantId ? String(grantId) : null, audienceChange } };
+    // The UPDATE ... RETURNING row carries no joined names (assignee,
+    // applicant); re-read through REVIEW_SELECT so the response view
+    // matches what GET returns.
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    const view = toReviewerView(viewRows[0] || updated[0]);
+    // D-1045 (Group 17 slice 4, 867): the decide response carries the
+    // open round, so the panel can render the response block without a
+    // second read. Null when no round is open.
+    const round = await rounds.openRound(client, row.id);
+    return { status: 200, body: { request: view, grantId: grantId ? String(grantId) : null, audienceChange, informationRound: round ? rounds.responseView(row.capability, round) : null } };
   });
+}
+
+/**
+ * D-1035 (Group 17 slice 2, 857): move a claimed case to another eligible
+ * reviewer. The actor must be the current owner or a super_admin; the
+ * target must be an active admin/super_admin who can review the case and
+ * must not be the applicant. Status does not change; the transfer is
+ * written to the immutable decision history with the actor's note, and
+ * the controller notifies the new owner after this commits (D-1037).
+ */
+async function transferCase(user, id, { toReviewerId, expectedVersion, note = null } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:transfer', String(id), { toReviewerId, expectedVersion, note }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    if (!toReviewerId || !/^[0-9a-f-]{36}$/i.test(String(toReviewerId))) {
+      throw err(400, 'validation_failed', 'A new owner is required.', { fields: { toReviewerId: 'required' } });
+    }
+    if (note != null && (typeof note !== 'string' || note.length > 2000)) throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    // Authority re-resolved INSIDE the lock (revoked reviewers lose the write).
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (!['submitted', 'in_review'].includes(row.status)) {
+      throw err(409, 'invalid_transition', 'This application cannot be transferred right now.', { current: access._internal.toApplicantSummary(row) });
+    }
+    if (!row.assigned_reviewer_id) {
+      throw err(409, 'case_unassigned', 'This case has no owner to transfer from. Claim it first.');
+    }
+    if (String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can transfer it.');
+    }
+    if (String(toReviewerId) === String(row.assigned_reviewer_id)) {
+      throw err(409, 'already_assigned', 'This case is already assigned to that reviewer.');
+    }
+    // The target must be a live reviewer for this case: an active
+    // admin/super_admin with the capability's review permission, never
+    // the applicant. canReview answers scope and self-review together.
+    const { rows: targetRows } = await client.query(
+      `SELECT id FROM users WHERE id = $1 AND role IN ('admin', 'super_admin')
+          AND is_active = TRUE AND deleted_at IS NULL AND (is_banned IS NULL OR is_banned = FALSE)`,
+      [toReviewerId],
+    );
+    if (!targetRows.length) throw err(400, 'validation_failed', 'The new owner must be an active reviewer.', { fields: { toReviewerId: 'invalid' } });
+    const target = await loadReviewer({ id: toReviewerId }, client);
+    const targetAuthority = resolver.canReview(target, row);
+    if (!targetAuthority.allowed) {
+      if (targetAuthority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'The new owner cannot be the applicant.');
+      throw err(403, 'decision_not_permitted', 'The new owner cannot review this case.');
+    }
+    const decisionId = await writeDecision(client, row, {
+      action: 'transfer', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, note: note ? note.trim() : null,
+    });
+    const { rows: updated } = await client.query(
+      `UPDATE access_requests
+          SET assigned_reviewer_id = $2::uuid, version = version + 1, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [row.id, toReviewerId],
+    );
+    // Same joined re-read as decide(): the UPDATE row carries no
+    // assigned_reviewer_name, and the controller notifies the new owner
+    // from this view.
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0] || updated[0]), decisionId } };
+  });
+}
+
+/**
+ * D-1035: reviewers eligible to own this case, for the transfer picker.
+ * Active admin/super_admin users who can review the case, excluding the
+ * applicant (canReview) and the current owner (transferring to the same
+ * owner is a 409, so the picker never offers it).
+ */
+async function listEligibleReviewers(user, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  const { rows: users } = await pool.query(
+    `SELECT id, first_name, last_name, email, role FROM users
+      WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
+        AND (is_banned IS NULL OR is_banned = FALSE)
+      ORDER BY first_name, last_name, email`,
+  );
+  const out = [];
+  for (const u of users) {
+    if (row.assigned_reviewer_id && String(u.id) === String(row.assigned_reviewer_id)) continue;
+    const target = await loadReviewer({ id: u.id });
+    if (!target.role) continue;
+    if (!resolver.canReview(target, row).allowed) continue;
+    const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+    out.push({ id: String(u.id), displayName: name || u.email, role: u.role });
+  }
+  return { reviewers: out };
+}
+
+/**
+ * D-1047 (Group 17 slice 4, 869): remind the applicant that their case
+ * waits on information. Only the case owner (or a super_admin) may
+ * nudge, only while the case is needs_information with an open round,
+ * and only once per 24 hours counted from the later of the ask and the
+ * last reminder. The reminder is recorded on the round and in the
+ * immutable decision history as a 'remind' action, and the applicant is
+ * re-sent the needs-information notice through the access outbox (same
+ * copy, a dedupe key binding this round and count, so a replay never
+ * double-sends). The row version bumps so a reviewer holding the case
+ * open re-reads before deciding.
+ */
+async function remind(user, id, { expectedVersion } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:remind', String(id), { expectedVersion }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (row.status !== 'needs_information') {
+      throw err(409, 'invalid_transition', 'This application is not waiting on information.', { current: access._internal.toApplicantSummary(row) });
+    }
+    // Like escalation, a reminder is the owner's act: another reviewer
+    // cannot nudge someone else's case.
+    if (row.assigned_reviewer_id && String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can send a reminder.');
+    }
+    const round = await rounds.openRound(client, row.id);
+    if (!round) throw err(409, 'no_open_round', 'This case has no open information request to remind about.');
+    const nextAt = rounds.nextReminderAt(round);
+    if (nextAt && nextAt.getTime() > Date.now()) {
+      throw err(409, 'reminder_too_soon', 'A reminder was already sent recently.', { fields: { nextAllowedAt: nextAt.toISOString() } });
+    }
+    await writeDecision(client, row, {
+      action: 'remind', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason,
+    });
+    const reminded = await rounds.recordReminder(client, row.id);
+    await client.query(
+      'UPDATE access_requests SET version = version + 1, updated_at = NOW() WHERE id = $1',
+      [row.id],
+    );
+    await enqueue(client, {
+      eventType: 'access_request.needs_information',
+      userId: row.applicant_id,
+      requestId: row.id,
+      payload: { capability: row.capability },
+      dedupeKey: `info-reminder:${round.id}:${reminded.reminderCount}`,
+    });
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    const view = toReviewerView(viewRows[0] || row);
+    // D-1045 (Group 17 slice 4, 867): the remind response carries the
+    // round with its new count, so the panel can render it without a
+    // second read.
+    const refreshed = await rounds.openRound(client, row.id);
+    return { status: 200, body: { request: view, reminderCount: reminded.reminderCount, nextReminderAt: rounds.nextReminderAt(reminded).toISOString(), informationRound: refreshed ? rounds.responseView(row.capability, refreshed) : null } };
+  });
+}
+
+/**
+ * D-1054 (Group 17 slice 6, 876): correct the public reason on a decided
+ * case. The applicant was already told a reason, so the correction is
+ * recorded in the immutable history, bumps the version (stale views
+ * re-read), and re-notifies the applicant with the corrected reason —
+ * same decided event, a new dedupe key, so the notice is never a silent
+ * rewrite of what the applicant was told. Only approved/declined cases
+ * have a reason to correct.
+ */
+async function editPublicReason(user, id, { reasonCode, expectedVersion } = {}, { idemKey = null } = {}) {
+  if (reasonCode != null && !lifecycle.isPublicReasonCode(reasonCode)) throw err(400, 'validation_failed', 'Unknown reason.', { fields: { reasonCode: 'invalid' } });
+  if (!reasonCode) throw err(400, 'validation_failed', 'A reason is required.', { fields: { reasonCode: 'required' } });
+  return idempotent(user.id, idemKey, 'review:edit-public-reason', String(id), { reasonCode, expectedVersion }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (row.status !== 'approved' && row.status !== 'declined') {
+      throw err(409, 'invalid_transition', 'Only a decided application has a public reason to correct.', { current: access._internal.toApplicantSummary(row) });
+    }
+    const decisionId = await writeDecision(client, row, {
+      action: 'edit_public_reason', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, reasonCode,
+    });
+    const { rows: updated } = await client.query(
+      `UPDATE access_requests
+          SET public_reason_code = $2::varchar, version = version + 1, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [row.id, reasonCode],
+    );
+    await enqueue(client, {
+      eventType: `access_request.${row.status}`,
+      userId: row.applicant_id,
+      requestId: row.id,
+      payload: { capability: row.capability, reasonCode },
+      dedupeKey: `reason-edit:${decisionId}`,
+    });
+    await access.bumpProjection(client, row.applicant_id);
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    const view = toReviewerView(viewRows[0] || updated[0]);
+    return { status: 200, body: { request: view, decisionId: String(decisionId) } };
+  });
+}
+
+/**
+ * D-1055 (Group 17 slice 6, 877): save the reviewer-only private note.
+ * No version bump, no history row: the note is working text, not a case
+ * transition, and a history row would force a version bump on every
+ * save. The notes table's updated_by/updated_at is the audit trail.
+ */
+async function savePrivateNote(user, id, { note } = {}) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) {
+    if (row && resolver.canReview(reviewer, row).reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+    throw err(404, 'access_request_not_found', 'Application not found.');
+  }
+  const saved = await privateNotes.saveNote('access', row.id, user.id, note);
+  return { status: 200, body: { privateNote: saved } };
+}
+
+/**
+ * D-1056 (Group 17 slice 6, 878): mark an attachment restricted, or
+ * lift the restriction. A restricted file downloads only for the
+ * assigned reviewer and super_admins; the metadata still lists for
+ * every in-scope reviewer, with the flag. The change is recorded in
+ * the immutable history and bumps the case version, like attach/detach.
+ */
+async function setAttachmentRestricted(user, requestId, attachmentId, { restricted } = {}, { idemKey = null } = {}) {
+  if (typeof restricted !== 'boolean') throw err(400, 'validation_failed', 'restricted must be true or false.', { fields: { restricted: 'invalid' } });
+  return idempotent(user.id, idemKey, 'review:attachment-restrict', `${requestId}:${attachmentId}`, { restricted }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(requestId))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [requestId]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    const attachment = await attachments.getRow(requestId, attachmentId, client);
+    if (!attachment) throw err(404, 'attachment_not_found', 'File not found.');
+    if (!!attachment.restricted === restricted) {
+      return { status: 200, body: { attachment: attachments.toMetadata(attachment) } };
+    }
+    await writeDecision(client, row, {
+      action: restricted ? 'restrict_attachment' : 'unrestrict_attachment',
+      toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, note: attachment.file_name,
+    });
+    const { rows: updated } = await client.query(
+      `UPDATE access_request_attachments
+          SET restricted = $2, restricted_by = $3, restricted_at = CASE WHEN $2 THEN NOW() ELSE NULL END
+        WHERE id = $1 RETURNING *`,
+      [attachment.id, restricted, restricted ? user.id : null],
+    );
+    await client.query(
+      'UPDATE access_requests SET version = version + 1, updated_at = NOW() WHERE id = $1',
+      [row.id],
+    );
+    const meta = attachments.toMetadata(updated[0]);
+    return { status: 200, body: { attachment: { ...meta, canDownload: !meta.restricted || reviewer.isSuper || (row.assigned_reviewer_id && String(row.assigned_reviewer_id) === String(user.id)) } } };
+  });
+}
+
+/**
+ * D-1057 (Group 17 slice 6, 879): the disclosure preview — exactly what
+ * the applicant will see, built from the same applicant view and receipt
+ * the applicant reads, plus a withheld list naming what stays private.
+ * Read-only: nothing is written, nothing is notified.
+ */
+async function getDisclosurePreview(user, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  const view = access._internal.toApplicantView(row);
+  const receipt = (row.status === 'approved' || row.status === 'declined')
+    ? await access._internal.buildReceipt(row) : null;
+  const { rows: historyRows } = await pool.query(
+    `SELECT COUNT(*)::bigint AS n,
+            COUNT(*) FILTER (WHERE internal_note IS NOT NULL)::bigint AS notes
+       FROM access_request_decisions WHERE request_id = $1`,
+    [row.id],
+  );
+  const { rows: attRows } = await pool.query(
+    'SELECT COUNT(*) FILTER (WHERE restricted)::bigint AS n FROM access_request_attachments WHERE request_id = $1',
+    [row.id],
+  );
+  const note = await privateNotes.getNote('access', row.id);
+  return {
+    applicantView: view,
+    receipt,
+    withheld: {
+      privateNotePresent: note != null,
+      reviewerIdentity: true,
+      historyRows: Number(historyRows[0].n),
+      // The applicant sees every history action but never the note text:
+      // the count of history rows carrying an internal note.
+      internalHistoryRows: Number(historyRows[0].notes),
+      restrictedAttachments: Number(attRows[0].n),
+    },
+  };
+}
+
+/** D-1058 (Group 17 slice 6, 880): the retention summary for the case. */
+async function getRetention(user, id) {
+  if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  return retention.summary(await retention.accessCounts(row.id));
+}
+
+/** D-1044 (Group 17 slice 4, 866): the question templates for a capability. */
+async function listQuestionTemplates(user, capability) {
+  const reviewer = await loadReviewer(user);
+  const allowed = reviewableCapabilities(reviewer);
+  if (!allowed.length) throw err(403, 'decision_not_permitted', 'You cannot review access applications.');
+  if (!capability || !registry.getCapability(capability)) throw err(400, 'validation_failed', 'Unknown capability.', { fields: { capability: 'invalid' } });
+  if (!allowed.includes(capability)) throw err(403, 'decision_not_permitted', 'You cannot review that application type.');
+  return { templates: templates.listFor(capability) };
+}
+
+/**
+ * D-1043 (Group 17 slice 3, 865): link this case to one of its
+ * duplicates. The target must be the same kind of application on the
+ * same subject — a duplicate is the same ask, not a lookalike. The link
+ * is recorded on the row and in the immutable decision history, and it
+ * bumps the case version, so a reviewer who opened the case before the
+ * link gets a version conflict and re-reads. Linking is metadata, not
+ * a decision, so it is allowed in any status.
+ */
+async function linkDuplicate(user, id, { duplicateOfId, expectedVersion, note = null } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:link-duplicate', String(id), { duplicateOfId, expectedVersion, note }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    if (!/^\d{1,18}$/.test(String(duplicateOfId))) {
+      throw err(400, 'validation_failed', 'A duplicate case is required.', { fields: { duplicateOfId: 'required' } });
+    }
+    if (note != null && (typeof note !== 'string' || note.length > 2000)) throw err(400, 'validation_failed', 'Note too long.', { fields: { note: 'too_long' } });
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    // Authority re-resolved INSIDE the lock (revoked reviewers lose the write).
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (String(duplicateOfId) === String(row.id)) {
+      throw err(400, 'validation_failed', 'A case cannot be its own duplicate.', { fields: { duplicateOfId: 'invalid' } });
+    }
+    const { rows: targetRows } = await client.query('SELECT * FROM access_requests WHERE id = $1', [duplicateOfId]);
+    const target = targetRows[0];
+    if (!target) throw err(404, 'access_request_not_found', 'Duplicate case not found.');
+    if (target.capability !== row.capability || target.subject_key !== row.subject_key) {
+      throw err(400, 'validation_failed', 'A duplicate must be the same kind of application on the same subject.', { fields: { duplicateOfId: 'not_a_duplicate' } });
+    }
+    if (target.duplicate_of_id && String(target.duplicate_of_id) === String(row.id)) {
+      throw err(409, 'duplicate_cycle', 'Those two cases already link to each other.');
+    }
+    // Linking to the same target twice is a no-op, not a second history row.
+    if (row.duplicate_of_id && String(row.duplicate_of_id) === String(duplicateOfId)) {
+      const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+      return { status: 200, body: { request: toReviewerView(viewRows[0] || row) } };
+    }
+    await writeDecision(client, row, {
+      action: 'link_duplicate', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason, note: note ? note.trim() : null,
+    });
+    await client.query(
+      `UPDATE access_requests SET duplicate_of_id = $2::bigint, version = version + 1, updated_at = NOW() WHERE id = $1`,
+      [row.id, duplicateOfId],
+    );
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0]) } };
+  });
+}
+
+/** D-1043: clear the duplicate link. Same guards as linking; a case with no link 409s. */
+async function unlinkDuplicate(user, id, { expectedVersion } = {}, { idemKey = null } = {}) {
+  return idempotent(user.id, idemKey, 'review:unlink-duplicate', String(id), { expectedVersion }, async (client) => {
+    if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
+    const { rows } = await client.query('SELECT * FROM access_requests WHERE id = $1 FOR UPDATE', [id]);
+    const row = rows[0];
+    const reviewer = await loadReviewer(user, client);
+    const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
+    if (!row || !authority.allowed) {
+      if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    assertVersion(row, expectedVersion);
+    if (!row.duplicate_of_id) throw err(409, 'not_linked', 'This case is not linked to a duplicate.');
+    await writeDecision(client, row, {
+      action: 'unlink_duplicate', toStatus: row.status, actorId: user.id, actorType: 'reviewer',
+      authority: authority.reason,
+    });
+    await client.query(
+      `UPDATE access_requests SET duplicate_of_id = NULL, version = version + 1, updated_at = NOW() WHERE id = $1`,
+      [row.id],
+    );
+    const { rows: viewRows } = await client.query(`${REVIEW_SELECT} WHERE r.id = $1`, [row.id]);
+    return { status: 200, body: { request: toReviewerView(viewRows[0]) } };
+  });
+}
+
+/**
+ * D-1040 (Group 17 slice 3, 862): a reviewer downloads one supporting
+ * file. Scope-checked like the detail read; the signed URL is minted
+ * here, never stored, and the storage key never reaches the client.
+ */
+async function attachmentDownload(user, requestId, attachmentId) {
+  if (!/^\d{1,18}$/.test(String(requestId))) throw err(404, 'access_request_not_found', 'Application not found.');
+  const reviewer = await loadReviewer(user);
+  const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [requestId]);
+  const row = rows[0];
+  if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
+  const attachment = await attachments.getRow(requestId, attachmentId);
+  if (!attachment) throw err(404, 'attachment_not_found', 'File not found.');
+  // D-1056 (Group 17 slice 6, 878): a restricted file downloads only
+  // for the assigned reviewer and super_admins. The metadata still
+  // lists for every in-scope reviewer; the download is the gate.
+  if (attachment.restricted && !reviewer.isSuper
+    && String(row.assigned_reviewer_id || '') !== String(user.id)) {
+    throw err(403, 'attachment_restricted', 'This file is restricted to the assigned reviewer.');
+  }
+  const downloadUrl = await attachments.getSignedDownloadUrl(attachment.storage_key);
+  return {
+    downloadUrl, fileName: attachment.file_name,
+    mimeType: attachment.mime_type, sizeBytes: Number(attachment.size_bytes),
+  };
 }
 
 const GRANT_TRANSITIONS = Object.freeze({
   revoke: { from: ['active', 'suspended'], to: 'revoked' },
   suspend: { from: ['active'], to: 'suspended' },
   reinstate: { from: ['suspended'], to: 'active' },
+  // D-1066 (Group 17 slice 8, 888): marking a grant expired only aligns
+  // the stored status with what the resolver already enforces (a grant
+  // past expires_at is denied at read time). It is not a removal, so it
+  // unpublishes nothing, touches no audience, and sends no notice.
+  expire: { from: ['active', 'suspended'], to: 'expired' },
 });
 
 async function changeGrant(user, grantId, { action, expectedVersion, reasonCode } = {}, { idemKey = null } = {}) {
@@ -430,9 +1149,23 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
          audience ? audience.entity_ids : [], reasonCode],
       );
     }
-    await enqueue(client, {
-      eventType: `access_grant.${t.to}`, userId: g.user_id, grantId: g.id,
-      payload: { capability: g.capability, reasonCode }, dedupeKey: `grant:${g.id}:${out[0].version}`,
+    // D-1066: no notice for expire — there is no access_grant.expired
+    // copy, and expiry changes nothing the holder experiences (the
+    // resolver already denies a grant past expires_at).
+    if (action !== 'expire') {
+      await enqueue(client, {
+        eventType: `access_grant.${t.to}`, userId: g.user_id, grantId: g.id,
+        payload: { capability: g.capability, reasonCode }, dedupeKey: `grant:${g.id}:${out[0].version}`,
+      });
+    }
+    // D-1064 (Group 17 slice 8, 886): every grant change writes one
+    // append-only history row in the same transaction, so the change
+    // queue reads the same record the change itself wrote. A reinstate
+    // also opens a pending follow-up (D-1067). Required lazily: the
+    // grant-changes module reads loadReviewer from this file.
+    await require('./grantChanges').recordGrantChange(client, {
+      grantId: g.id, userId: g.user_id, capability: g.capability, action,
+      fromStatus: g.status, toStatus: t.to, actorId: user.id, reasonCode,
     });
     await access.bumpProjection(client, g.user_id);
     return { status: 200, body: { grant: { ...out[0], id: String(out[0].id) } } };
@@ -453,4 +1186,4 @@ async function listUserGrants(user, userId) {
     .map((g) => ({ ...g, id: String(g.id) }));
 }
 
-module.exports = { listQueue, getForReview, decide, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey };
+module.exports = { listQueue, getForReview, decide, remind, listQuestionTemplates, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey, editPublicReason, savePrivateNote, setAttachmentRestricted, getDisclosurePreview, getRetention };

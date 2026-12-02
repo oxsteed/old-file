@@ -15,11 +15,15 @@ const { requireAdmin } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const logger = require('../utils/logger');
 const service = require('../services/signupProvisioningService');
+const { notifyReviewCaseAssigned } = require('../services/reviewCaseAssignmentNotifications');
 
 function fail(res, e, ctx) {
   const status = e && (e.statusCode || e.status);
   if (status && status < 500 && e.code) {
-    return res.status(status).json({ error: e.message, code: e.code });
+    const body = { error: e.message, code: e.code };
+    if (e.fields && Object.keys(e.fields).length) body.fields = e.fields;
+    if (e.current) body.current = e.current;
+    return res.status(status).json(body);
   }
   logger.error('signup provisioning request failed', { ctx, error: e && e.message, code: e && e.code });
   return res.status(500).json({ error: 'Something went wrong. Please try again.', code: 'internal_error' });
@@ -34,6 +38,13 @@ const meRouter = express.Router();
 meRouter.get('/signup-provisioning-requests', authenticate, wrap('me.provisioning.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   return res.json({ requests: await service.listMine(req.user.id) });
+}));
+
+// D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for a
+// decided request. Owner-only; no terminal decision yet is a 404.
+meRouter.get('/signup-provisioning-requests/:id/receipt', authenticate, wrap('me.provisioning.receipt', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getReceipt({ userId: req.user.id, id: req.params.id }));
 }));
 
 // Only the partner invite-only path creates a request from the client: a
@@ -58,16 +69,126 @@ adminRouter.use(authenticate, requireAdmin);
 
 adminRouter.get('/', wrap('admin.provisioning.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return res.json(await service.listQueue({ status: req.query.status || 'pending', kind: req.query.kind || null, limit: req.query.limit, after: req.query.after || null, reviewer: req.user }));
+  return res.json(await service.listQueue({ status: req.query.status || 'pending', kind: req.query.kind || null, assigned: req.query.assigned || null, team: req.query.team || null, limit: req.query.limit, after: req.query.after || null, reviewer: req.user }));
+}));
+
+// D-1063 (Group 17 slice 7, 885): the exception tracker. Registered
+// above /:id so the literal path is never read as an id.
+adminRouter.get('/exceptions', wrap('admin.provisioning.exceptions', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.listExceptions({ reviewer: req.user }));
+}));
+
+adminRouter.get('/:id/reviewers', wrap('admin.provisioning.reviewers', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.listEligibleReviewers({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
+// D-1054/D-1055/D-1057/D-1058 (Group 17 slice 6): correct the decision
+// note, save the private note, preview the disclosure, and read the
+// retention summary.
+adminRouter.post('/:id/decision-note', rejectImpersonated, wrap('admin.provisioning.decision-note', async (req, res) => {
+  const result = await service.editDecisionNote({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.put('/:id/private-note', rejectImpersonated, wrap('admin.provisioning.private-note', async (req, res) => {
+  const result = await service.savePrivateNote({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note });
+  return res.json(result);
+}));
+
+adminRouter.get('/:id/disclosure-preview', wrap('admin.provisioning.disclosure-preview', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getDisclosurePreview({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
+adminRouter.get('/:id/retention', wrap('admin.provisioning.retention', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getRetention({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
+// D-1042/D-1043 (Group 17 slice 3, 864/865): one request with its
+// timeline, duplicates, and linked duplicate, if any.
+adminRouter.get('/:id', wrap('admin.provisioning.get', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json(await service.getForReview({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
+// D-1043: link / unlink a duplicate request.
+adminRouter.post('/:id/link-duplicate', rejectImpersonated, wrap('admin.provisioning.link-duplicate', async (req, res) => {
+  return res.json(await service.linkDuplicate({ reviewerId: req.user.id, id: req.params.id, duplicateOfId: req.body?.duplicateOfId }));
+}));
+
+adminRouter.post('/:id/unlink-duplicate', rejectImpersonated, wrap('admin.provisioning.unlink-duplicate', async (req, res) => {
+  return res.json(await service.unlinkDuplicate({ reviewerId: req.user.id, id: req.params.id }));
+}));
+
+// D-1034 (Group 17 slice 2, 856): claim a pending request.
+adminRouter.post('/:id/claim', rejectImpersonated, wrap('admin.provisioning.claim', async (req, res) => {
+  const result = await service.claim({ reviewerId: req.user.id, id: req.params.id });
+  return res.json(result);
+}));
+
+// D-1035/D-1037 (Group 17 slice 2, 857/859): transfer a claimed request
+// to another eligible reviewer, then tell the new owner. The notice fires
+// after the transfer commits; the notifier contains its own failures, so
+// a notification failure can never fail the transfer response. The key
+// binds the transfer (request + new assigned_at), so a retry dedupes.
+adminRouter.post('/:id/transfer', rejectImpersonated, wrap('admin.provisioning.transfer', async (req, res) => {
+  const result = await service.transfer({ reviewerId: req.user.id, id: req.params.id, toReviewerId: req.body?.toReviewerId, note: req.body?.note });
+  await notifyReviewCaseAssigned({
+    kind: 'provisioning', caseId: String(req.params.id), caseLabel: result.request.kind,
+    toReviewerId: result.request.assignedReviewerId, actorId: req.user.id,
+    idempotencyKey: `review-prov-transfer:${req.params.id}:${new Date(result.request.assignedAt).toISOString()}`,
+  });
+  return res.json(result);
+}));
+
+// D-1038 (Group 17 slice 2, 860): escalate a pending request with a reason.
+adminRouter.post('/:id/escalate', rejectImpersonated, wrap('admin.provisioning.escalate', async (req, res) => {
+  const result = await service.escalate({ reviewerId: req.user.id, id: req.params.id, reason: req.body?.reason });
+  return res.json(result);
+}));
+
+// D-1059..D-1063 (Group 17 slice 7): hand an approved request off to
+// its owning team, record the issuance the team reports, acknowledge
+// completion, and file / resolve provisioning exceptions.
+adminRouter.post('/:id/handoff', rejectImpersonated, wrap('admin.provisioning.handoff', async (req, res) => {
+  const result = await service.handoff({ reviewerId: req.user.id, id: req.params.id, team: req.body?.team, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.post('/:id/issuance', rejectImpersonated, wrap('admin.provisioning.issuance', async (req, res) => {
+  const result = await service.reportIssuance({ reviewerId: req.user.id, id: req.params.id, outcome: req.body?.outcome, reference: req.body?.reference, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.post('/:id/acknowledge', rejectImpersonated, wrap('admin.provisioning.acknowledge', async (req, res) => {
+  const result = await service.acknowledge({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+adminRouter.post('/:id/exceptions', rejectImpersonated, wrap('admin.provisioning.exception-file', async (req, res) => {
+  const result = await service.fileException({ reviewerId: req.user.id, id: req.params.id, reason: req.body?.reason, detail: req.body?.detail });
+  return res.json(result);
+}));
+
+adminRouter.post('/exceptions/:exceptionId/resolve', rejectImpersonated, wrap('admin.provisioning.exception-resolve', async (req, res) => {
+  const result = await service.resolveException({ reviewerId: req.user.id, exceptionId: req.params.exceptionId, resolution: req.body?.resolution });
+  return res.json(result);
 }));
 
 adminRouter.post('/:id/approve', rejectImpersonated, wrap('admin.provisioning.approve', async (req, res) => {
-  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'approved', note: req.body?.note });
+  // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked on
+  // the version the reviewer opened; a stale read 409s with the current
+  // row instead of silently winning a race.
+  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'approved', note: req.body?.note, expectedVersion: req.body?.expectedVersion });
   return res.json(result);
 }));
 
 adminRouter.post('/:id/decline', rejectImpersonated, wrap('admin.provisioning.decline', async (req, res) => {
-  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'declined', note: req.body?.note });
+  // D-1050 (872): a decline requires a reason, enforced server-side.
+  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'declined', note: req.body?.note, expectedVersion: req.body?.expectedVersion });
   return res.json(result);
 }));
 

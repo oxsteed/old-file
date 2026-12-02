@@ -617,6 +617,44 @@ const T = {
       ar: 'تم إيداع دفعتك في حسابك المتصل.',
     },
   },
+  // Group 17 slice 2 (D-1037; 859): a review case was transferred to the
+  // recipient. {caseKind} is Access or Provisioning, {caseLabel} the
+  // capability or provisioning kind, {actor} the transferring reviewer.
+  review_case_assigned: {
+    title: {
+      en: 'Case assigned to you',
+      fr: 'Dossier assigné',
+      es: 'Caso asignado a ti',
+      ht: 'Ka asiyen ba ou',
+      ar: 'تم إسناد قضية إليك',
+    },
+    body: {
+      en: '{caseKind} case {caseId} ({caseLabel}) was assigned to you by {actor}.',
+      fr: 'Le dossier {caseKind} {caseId} ({caseLabel}) vous a été assigné par {actor}.',
+      es: 'El caso {caseKind} {caseId} ({caseLabel}) te fue asignado por {actor}.',
+      ht: 'Ka {caseKind} {caseId} ({caseLabel}) te asiyen ba ou pa {actor}.',
+      ar: 'تم إسناد قضية {caseKind} {caseId} ({caseLabel}) إليك من قبل {actor}.',
+    },
+  },
+  // Group 17 slice 4 (D-1048; 870): an applicant resubmitted on a case
+  // owned by the recipient. {caseLabel} is the capability, {actor} the
+  // applicant's email.
+  review_case_response: {
+    title: {
+      en: 'Applicant responded to your case',
+      fr: 'Le candidat a répondu à votre dossier',
+      es: 'El solicitante respondió a tu caso',
+      ht: 'Aplikan an te reponn ka ou a',
+      ar: 'ردّ مقدّم الطلب على قضيتك',
+    },
+    body: {
+      en: 'Access case {caseId} ({caseLabel}) has a new response from {actor}.',
+      fr: 'Le dossier d’accès {caseId} ({caseLabel}) a une nouvelle réponse de {actor}.',
+      es: 'El caso de acceso {caseId} ({caseLabel}) tiene una nueva respuesta de {actor}.',
+      ht: 'Ka aksè {caseId} ({caseLabel}) gen yon nouvo repons nan men {actor}.',
+      ar: 'تحتوي قضية الوصول {caseId} ({caseLabel}) على رد جديد من {actor}.',
+    },
+  },
   payout_reversed: {
     title: {
       en: 'Payout reversed',
@@ -3088,6 +3126,24 @@ const EMAIL_TEMPLATES = {
       es: 'Ver trabajo',
       ht: 'Gade Travay',
       ar: 'عرض المهمة',
+    },
+    // Group 17 slice 2 (D-1037; 859): the email button for a case
+    // assigned to the recipient.
+    review_case_assigned: {
+      en: 'View Queue',
+      fr: 'Voir la file',
+      es: 'Ver cola',
+      ht: 'Gade lis la',
+      ar: 'عرض القائمة',
+    },
+    // Group 17 slice 4 (D-1048; 870): the email button for a case the
+    // applicant responded to.
+    review_case_response: {
+      en: 'View Queue',
+      fr: 'Voir la file',
+      es: 'Ver cola',
+      ht: 'Gade lis la',
+      ar: 'عرض القائمة',
     },
     reengagement_nudge: {
       en: 'Post a New Job',
