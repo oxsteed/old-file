@@ -15,7 +15,7 @@
 
 const { AppError } = require('../../../middleware/errorHandler');
 const { MESSAGE_REPORT_REASONS, FINAL_STAGES } = require('../../careerCatalog');
-const { hiringTeamRecipients } = require('../notify');
+const { hiringTeamRecipients, hiringWorkspaceUrl } = require('../notify');
 const { deliver } = require('./delivery');
 const { cleanUserText, requireId, notFound } = require('./common');
 
@@ -165,7 +165,7 @@ async function sendMessage(db, { app, side, sender, body, templateId = null }) {
       type: side === 'candidate' ? 'career_message_from_candidate' : 'career_message_from_employer',
       params: { openingTitle: app.opening_title, employerName: app.employer_name, applicantLabel: label },
       actionUrl: side === 'candidate'
-        ? (app.employer_type === 'platform' ? '/admin/super/careers' : `/business/${app.business_id}/careers?application=${app.id}`)
+        ? hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id })
         : `/careers/me?tab=messages&application=${app.id}`,
       deliveryKey: `career_msg:${msg.id}:${userId}`,
       channels,
@@ -214,7 +214,14 @@ async function candidateInbox(db, userId) {
 async function teamInbox(db, { access, businessId }) {
   const params = [businessId];
   let scope = '';
-  if (!(access.isOwner || ['business', 'brand'].includes(access.scope?.mode))) {
+  // Dec 1 audit batch (B12, D-1142): an agency sees only the threads for
+  // openings it posted — never the store-scope filter (its locationIds are
+  // null, so that filter matched nothing) and never the whole business
+  // (that would leak other openings' threads to the agency).
+  if (access.scope?.mode === 'agency') {
+    params.push(access.agencyBusinessId);
+    scope = ' AND o.posted_by_agency_id = $2';
+  } else if (!(access.isOwner || ['business', 'brand'].includes(access.scope?.mode))) {
     params.push(access.scope?.locationIds || []);
     scope = `AND (cardinality(a.preferred_location_ids) > 0 AND a.preferred_location_ids && $2::bigint[]
                   OR cardinality(a.preferred_location_ids) = 0 AND cardinality(o.location_ids) > 0 AND o.location_ids <@ $2::bigint[])`;

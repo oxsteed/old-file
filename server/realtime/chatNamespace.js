@@ -9,6 +9,8 @@ const { resolveSocketAccessToken } = require('../utils/accessCookie');
 const { isAccessTokenPayload } = require('../utils/accessToken');
 const { bindCareersInterviewRoom } = require('./careersInterviewRoom');
 const { jobRoom } = require('./socketEvents');
+// Dec 1 audit batch (B8, D-1138): the crew fallback searchMessages uses.
+const { isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
 
 // Logistics roles admitted to the operations workspace (mirrors
 // server/middleware/requireInternalLogisticsWorkspace.js). Holders with an
@@ -373,7 +375,7 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
       try {
         const start = Date.now();
         const { rows } = await pool.query(
-          `SELECT id FROM conversations c
+          `SELECT id, status FROM conversations c
            WHERE c.id = $1 AND (
              c.customer_id = $2
              OR c.helper_id = $2
@@ -381,16 +383,42 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
                SELECT 1 FROM business_members bm
                WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
              ))
+             OR (c.business_id IS NOT NULL AND EXISTS(
+               SELECT 1 FROM businesses b
+               WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+             ))
+             OR EXISTS (
+               SELECT 1 FROM booking_requests br
+                WHERE br.conversation_id = c.id
+                  AND br.site_contact_user_id = $2
+             )
            )`,
           [conversationId, userId]
         );
+
+        // Dec 1 audit batch (B8, D-1138): same admission as the HTTP
+        // paths, plus the crew fallback searchMessages uses (G5-14).
+        let status = rows[0]?.status;
+        let admitted = rows.length > 0;
+        if (!admitted) {
+          admitted = await isCrewMessengerForJobConversation(pool, conversationId, userId);
+          if (admitted) {
+            const { rows: statusRows } = await pool.query(
+              'SELECT status FROM conversations WHERE id = $1',
+              [conversationId],
+            );
+            status = statusRows[0]?.status;
+          }
+        }
 
         const elapsed = Date.now() - start;
         if (elapsed < 50) {
           await new Promise((resolve) => setTimeout(resolve, 50 - elapsed));
         }
 
-        if (rows.length) {
+        // Dec 1 audit batch (A8): a blocked or archived thread admits no
+        // new socket members; existing members keep no live feed into it.
+        if (admitted && status !== 'blocked' && status !== 'archived') {
           socket.join(`conv_${conversationId}`);
           logger.debug('Socket joined conversation room', { userId, conversationId });
         }

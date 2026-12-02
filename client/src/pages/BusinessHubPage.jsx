@@ -302,6 +302,11 @@ function BusinessHubInner() {
   const currentRole = currentBiz?._role || 'owner';
   const hasPermission = code => currentRole === 'owner' || currentBiz?.permissions?.includes(code) === true;
   const canEditBizProfile = ['owner', 'manager'].includes(currentRole) && hasPermission('business.edit_profile');
+  // Dec 1 audit batch (A12, D-1128): the hiring tab follows hiring access
+  // (owner, or the careers.manage_hiring permission), not the
+  // business-profile edit permission. A hiring manager without
+  // edit_profile still hires; an editor without hiring rights does not.
+  const canHire = hasPermission('careers.manage_hiring');
   const canAccessMessages = hasPermission('business.view') && (hasPermission('messages.view_all') || hasPermission('messages.view_assigned'));
   const canAccessCalendar = hasPermission('business.view') && (hasPermission('calendar.view_all') || hasPermission('calendar.view_self'));
   // G-8: the server finance gate is code-based now (invoices.view /
@@ -396,7 +401,7 @@ function BusinessHubInner() {
       if (tb === 'credit' && !['owner', 'manager'].includes(currentRole)) return false;
       if (financeTabIds.includes(tb) && !canViewFinanceHub) return false;
       if (tb === 'loyalty' && !canEditBizProfile) return false;
-      if (tb === 'hiring' && !canEditBizProfile) return false;
+      if (tb === 'hiring' && !canHire) return false;
       if (tb === 'integrations' && currentRole !== 'owner') return false;
       // Groups 5-6: owner console is owner/manager; the server re-checks every call.
       if (tb === 'owner-console' && !['owner', 'manager'].includes(currentRole)) return false;
@@ -2384,7 +2389,7 @@ function BusinessHubInner() {
                 onRotateAccessCode={handleRotateAccessCode}
                 showVortexAccess={LAUNCH_VISIBILITY.businessHubVortexAccess}
                 onInvite={() => { setForm({ invite_email: '', invite_role: 'representative', invite_member_type: 'staff', invite_company_name: '' }); setFormErr(''); setModal('invite-member'); }}
-                onOpenHiring={canEditBizProfile ? () => setTab('hiring') : null}
+                onOpenHiring={canHire ? () => setTab('hiring') : null}
                 businessId={bizId}
                 onRevoke={handleRevokeMember}
                 onResend={handleResendInvite}
@@ -2406,7 +2411,7 @@ function BusinessHubInner() {
             )}
 
             {/* ── Hiring tab ───────────────────────────────────────── */}
-            {tab === 'hiring' && bizId && canEditBizProfile && (
+            {tab === 'hiring' && bizId && canHire && (
               <HiringPipelineBoard employerType="business" businessId={bizId} />
             )}
 

@@ -27,6 +27,10 @@ const {
 } = require('../services/auditService');
 const { sendNotification } = require('../services/notificationService');
 const { withTransaction }  = require('../utils/transaction');
+const { userIdEq } = require('../utils/schemaProbe');
+const tokenRevocationService = require('../services/tokenRevocationService');
+const adminAccountRequestService = require('../services/adminAccountRequestService');
+const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/requireFreshAuth');
 const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 const modeRoleUtil = require('../utils/modeRole');
 const LOGISTICS_ROLE_VALUES = Object.freeze([
@@ -321,6 +325,46 @@ exports.createUserFull = async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+
+    // Dec 1 audit batch (D-1114): creating an admin or super-admin account
+    // is a two-person action. File a create_admin_account request instead
+    // of creating directly; the maker proves fresh step-up inline (this
+    // route has no step-up middleware) and communicates the temporary
+    // password out of band. In-person attestations do not apply to admin
+    // accounts created through the request flow.
+    if (resolvedRole === 'admin' || resolvedRole === 'super_admin') {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+      try {
+        const request = await adminAccountRequestService.createRequest({
+          actionType: 'create_admin_account',
+          payload: {
+            email: normalizedEmail,
+            first_name: first_name.trim(),
+            last_name: last_name.trim(),
+            role: resolvedRole,
+            password_hash: passwordHash,
+          },
+          requestedBy: adminId,
+          req,
+        });
+        return res.status(202).json({
+          request,
+          message: 'Admin account request filed. A second super-admin must approve it before the account is created.',
+        });
+      } catch (err) {
+        if (err.code === 'admin_account_request_duplicate') {
+          return res.status(409).json({ error: err.message, code: err.code });
+        }
+        throw err;
+      }
+    }
+
     const referralCode = crypto.randomBytes(6).toString('hex');
     const isHelper = ['helper', 'helper_pro', 'broker'].includes(resolvedRole) || modeRoleUtil.roleForMode(resolvedDefaultMode, { currentRole: resolvedRole }) === 'helper';
     const tier = membership_tier || resolvedAccountType.helperTier || null;
@@ -499,8 +543,10 @@ exports.editUserFull = async (req, res) => {
       }
     }
     // ADM-059: identity/background verification flags must go through the
-    // real verification workflows (verifyUser, phone verification, background
-    // checks), not direct flips. Super-admins retain the escape hatch.
+    // real verification workflows (Didit webhook, phone verification,
+    // background checks), not direct flips. Super-admins retain the
+    // escape hatch. (Dec 1 audit batch, A2: the manual verifyUser action
+    // is removed; the Didit webhook is the only writer of didit_status.)
     const VERIFICATION_FLAGS = ['email_verified', 'is_verified', 'background_check_passed'];
     const wantsVerificationFlagChange = VERIFICATION_FLAGS.some((k) =>
       Object.prototype.hasOwnProperty.call(body, k));
@@ -509,6 +555,80 @@ exports.editUserFull = async (req, res) => {
         error: 'Verification flags can only be changed by a super-admin or through the verification workflows.',
         code: 'privilege_required',
       });
+    }
+
+    // Dec 1 audit batch (D-1113/D-1115): a role change that creates or
+    // moves admin standing goes through the two-person request queue.
+    // The role change itself is filed as a request; other field changes
+    // in the same edit still apply, and the role changes only when a
+    // second super-admin approves the request.
+    const targetRole = wantsRoleChange ? String(body.role) : null;
+    let roleRequest = null;
+    if (targetRole) {
+      if (targetRole === 'admin' && !ADMIN_ROLES.has(current.role)) {
+        roleRequest = { actionType: 'promote_to_admin', payload: { user_id: userId, role: 'admin' } };
+      } else if (targetRole === 'super_admin' && current.role !== 'super_admin') {
+        roleRequest = { actionType: 'promote_to_super_admin', payload: { user_id: userId, role: 'super_admin' } };
+      } else if (current.role === 'super_admin' && targetRole !== 'super_admin') {
+        roleRequest = { actionType: 'demote_super_admin', payload: { user_id: userId, role: targetRole } };
+      }
+    }
+    if (roleRequest) {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+    }
+
+    // Dec 1 audit batch (D-1117): a password change through edit-full
+    // requires fresh step-up (purpose super_admin_password_set, same as
+    // POST /users/:userId/password) and revokes the victim's tokens
+    // before the write, like the dedicated endpoint. A revocation-store
+    // outage blocks the change rather than leaving the old session usable.
+    if (wantsPasswordChange) {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'super_admin_password_set');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+      try {
+        await tokenRevocationService.revokeAllUserTokens(String(userId));
+      } catch (err) {
+        if (err?.code === 'token_revocation_unavailable') {
+          return res.status(503).json({
+            error: 'Password change is temporarily unavailable. Please retry.',
+            code: 'token_revocation_unavailable',
+            retryable: true,
+          });
+        }
+        throw err;
+      }
+    }
+
+    // File the role request before the edit transaction, so a duplicate
+    // request surfaces before any edit is applied. The request is
+    // independent of the edit: if the edit then fails, the request stays
+    // pending and the role still changes only on approval.
+    let filedRequest = null;
+    if (roleRequest) {
+      try {
+        filedRequest = await adminAccountRequestService.createRequest({
+          actionType: roleRequest.actionType,
+          payload: roleRequest.payload,
+          requestedBy: adminId,
+          req,
+        });
+      } catch (err) {
+        if (err.code === 'admin_account_request_duplicate') {
+          return res.status(409).json({ error: err.message, code: err.code });
+        }
+        throw err;
+      }
     }
 
     const result = await withTransaction(db, async (client) => {
@@ -557,6 +677,9 @@ exports.editUserFull = async (req, res) => {
       // ── Standard editable fields ────────────────────────────────────────
       for (const f of EDITABLE_FIELDS) {
         if (!Object.prototype.hasOwnProperty.call(body, f.key)) continue;
+        // Dec 1 audit batch (D-1115): the role change is pending approval
+        // as a request; it is not applied by this edit.
+        if (f.key === 'role' && filedRequest) continue;
         const newVal = normalizeValue(f, body[f.key]);
         const oldVal = fresh[f.column];
 
@@ -651,6 +774,25 @@ exports.editUserFull = async (req, res) => {
         values
       );
 
+      // Dec 1 audit batch (D-1117): a password change invalidates the
+      // victim's sessions and revokes passkeys in the same transaction as
+      // the hash write, matching POST /users/:userId/password. Tokens were
+      // revoked before the transaction (fail-closed on outage).
+      if (newPassword) {
+        await client.query(
+          `UPDATE sessions SET is_valid = false, is_revoked = true WHERE ${userIdEq('user_id')}`,
+          [String(userId)]
+        );
+        await client.query(
+          `UPDATE user_passkeys SET revoked_at = NOW() WHERE ${userIdEq('user_id')} AND revoked_at IS NULL`,
+          [String(userId)]
+        );
+        await client.query(
+          `UPDATE admin_passkeys SET revoked_at = NOW() WHERE ${userIdEq('user_id')} AND revoked_at IS NULL`,
+          [String(userId)]
+        );
+      }
+
       // Growth: an admin role grant/change is an account.role_added for the
       // target user (helper_pro maps to helper; staff roles have no schema
       // value and are skipped). No req: the actor is the admin, not the
@@ -661,6 +803,29 @@ exports.editUserFull = async (req, res) => {
         : null;
       if (growthRole) {
         await require('../growth/emit').emitDomainEvent(client, 'account.role_added', { role: growthRole }, { userId });
+      }
+
+      // Dec 1 audit batch (D-1115/D-1116): a demotion of an admin to a
+      // non-admin role runs the same grant-revocation logic updateUserRole
+      // performs, so the grants cannot resurrect on re-promotion.
+      // (Super-admin demotions never reach here: the role is filed as a
+      // request above and skipped in the field loop.)
+      if (roleChange && ADMIN_ROLES.has(fresh.role) && !ADMIN_ROLES.has(roleChange.newValue)) {
+        const { revokeGrantsOnDemotion } = require('../services/adminAccountLifecycle');
+        const { revokedDirectGrants, revokedDelegations } = await revokeGrantsOnDemotion(client, userId, adminId);
+        if (revokedDirectGrants > 0 || revokedDelegations > 0) {
+          await logAdminAction({
+            client,
+            adminId,
+            action: 'admin_grants_revoked_on_role_demotion',
+            targetType: 'user',
+            targetId: userId,
+            description: `Role demoted from ${fresh.role} to ${roleChange.newValue}: revoked ${revokedDirectGrants} direct grant(s) and ${revokedDelegations} delegation(s) so they cannot resurrect on re-promotion.`,
+            before: { role: fresh.role },
+            after: { role: roleChange.newValue, revokedDirectGrants, revokedDelegations },
+            req,
+          });
+        }
       }
 
       // ── Per-field audit rows ────────────────────────────────────────────
@@ -718,7 +883,9 @@ exports.editUserFull = async (req, res) => {
       return { changesCount: changes.length, notificationSent, changes };
     }, 'super_admin_edit_user_full');
 
-    // Legacy free-form log
+    // Legacy free-form log. Dec 1 audit batch (D-1117): never swallow the
+    // failure silently — an edit must not land with no user_edited_full
+    // row and no trace.
     logAdminAction({
       adminId,
       action: 'user_edited_full',
@@ -727,7 +894,19 @@ exports.editUserFull = async (req, res) => {
       description: `Edited ${result.changesCount} field(s).`,
       after: { fields: (result.changes || []).map(c => c.field) },
       req,
-    }).catch(() => {});
+    }).catch((err) => {
+      logger.error('editUserFull legacy audit log failed', { err: err.message, userId });
+    });
+
+    if (filedRequest) {
+      return res.status(202).json({
+        success: true,
+        message: 'Role change request filed. A second super-admin must approve it before the role changes.',
+        request: filedRequest,
+        changes_count: result.changesCount,
+        notification_sent: result.notificationSent,
+      });
+    }
 
     return res.json({
       success: true,

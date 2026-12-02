@@ -11,6 +11,8 @@ export default function MessageBubbleActions({
   onDelete,
   onReport = () => {},
   onBlock = () => {},
+  onUnblock = () => {},
+  isBlockedByMe = false,
   canEdit = false,
   canDelete = false,
   canModerate = false,
@@ -64,10 +66,15 @@ export default function MessageBubbleActions({
               {t('messages.reportMessage', { defaultValue: 'Report' })}
             </button>
             <button type="button" onClick={(event) => {
-              onBlock();
+              // Dec 1 audit batch (C2, D-1158): the menu offers Unblock
+              // when the viewer already blocked the other party.
+              if (isBlockedByMe) onUnblock();
+              else onBlock();
               event.currentTarget.closest('details')?.removeAttribute('open');
             }} data-track-private>
-              {t('messages.blockUser', { defaultValue: 'Block' })}
+              {isBlockedByMe
+                ? t('messages.unblockUser')
+                : t('messages.blockUser', { defaultValue: 'Block' })}
             </button>
           </div>
         </details>

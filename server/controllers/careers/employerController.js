@@ -34,13 +34,21 @@ const PLATFORM = 'platform';
 async function platformAccess(req) {
   const user = requireUser(req);
   if (!(await canManagePlatformHiring(user))) throw new AppError('Not found', 404, 'not_found');
-  return { kind: 'platform', isOwner: false, role: 'platform', canApproveAboveRange: true, scope: { mode: 'business' } };
+  return { kind: 'platform', isOwner: false, role: 'platform', canHire: true, canApproveAboveRange: true, scope: { mode: 'business' } };
 }
 
 const isPlatformRequest = (req) => (req.query.employer || req.body?.employer_type) === PLATFORM;
 
 function scopeFilter(access, params) {
   if (access.kind === 'platform' || access.isOwner || ['business', 'brand'].includes(access.scope?.mode)) return '';
+  // Dec 1 audit batch (B12, D-1142): an agency lists only the openings it
+  // posted. The store-scope filter below would match nothing for an agency
+  // (locationIds is null), and a brand-like exemption would leak the
+  // client's other openings.
+  if (access.scope?.mode === 'agency') {
+    params.push(access.agencyBusinessId);
+    return ` AND o.posted_by_agency_id = $${params.length}`;
+  }
   params.push(access.scope.locationIds || []);
   return ` AND (cardinality(o.location_ids) = 0 OR o.location_ids && $${params.length}::bigint[])`;
 }
@@ -49,7 +57,10 @@ function scopeFilter(access, params) {
 
 exports.listOpenings = handle(async (req, res) => {
   const platform = isPlatformRequest(req);
-  const access = platform ? await platformAccess(req) : await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): a linked agency with manage_pipeline
+  // may list the openings it manages (scopeFilter restricts it to the ones
+  // it posted); without this it could manage a pipeline it could not list.
+  const access = platform ? await platformAccess(req) : await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   const params = [];
   let where;
   if (platform) where = `o.employer_type = 'platform'`;
@@ -71,7 +82,9 @@ exports.listOpenings = handle(async (req, res) => {
   res.json({
     openings: rows,
     locations: platform ? [] : await storesInScope(access),
-    access: { kind: access.kind, role: access.role, is_owner: Boolean(access.isOwner), scope: access.scope, can_approve_above_range: access.canApproveAboveRange },
+    // Dec 1 audit batch (A12, D-1128): expose the hiring-access answer so
+    // the hub tab follows it instead of business.edit_profile.
+    access: { kind: access.kind, role: access.role, is_owner: Boolean(access.isOwner), scope: access.scope, can_hire: Boolean(access.canHire), can_approve_above_range: access.canApproveAboveRange },
   });
 });
 
@@ -79,7 +92,10 @@ exports.listOpenings = handle(async (req, res) => {
 async function storesInScope(access) {
   const params = [access.businessId];
   let filter = '';
-  if (!(access.isOwner || ['business', 'brand'].includes(access.scope?.mode))) {
+  // Dec 1 audit batch (B12, D-1142): an agency sees the client business's
+  // stores (picker only — the opening-level posted_by_agency_id filter in
+  // scopeFilter is the real boundary).
+  if (!(access.isOwner || ['business', 'brand', 'agency'].includes(access.scope?.mode))) {
     params.push(access.scope?.locationIds || []);
     filter = ' AND l.id = ANY($2::bigint[])';
   }
@@ -156,21 +172,52 @@ exports.listApplications = handle(async (req, res) => {
   const params = [opening.id];
   let where = 'a.opening_id = $1';
   if (req.query.stage) { params.push(String(req.query.stage)); where += ` AND a.stage = $${params.length}`; }
-  const sort = ['applied', 'distance', 'ai'].includes(req.query.sort) ? req.query.sort : 'applied';
+  const sort = ['applied', 'ai'].includes(req.query.sort) ? req.query.sort : 'applied';
+  // Dec 1 audit batch (B16, D-1146): keyset pagination over
+  // (created_at, id) instead of one 1,000-row query. Limit defaults to
+  // 100 and caps at 200; the cursor is an opaque base64url JSON of the
+  // last fetched row's key. One extra row is fetched to detect a next page.
+  // Both the ORDER BY and the keyset truncate created_at to milliseconds:
+  // Postgres stores microseconds but JS Dates carry only milliseconds, so
+  // a raw microsecond comparison re-returned the last row of every page.
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 200);
+  let cursor = null;
+  if (req.query.cursor != null && req.query.cursor !== '') {
+    try {
+      cursor = JSON.parse(Buffer.from(String(req.query.cursor), 'base64url').toString('utf8'));
+      if (!cursor || typeof cursor !== 'object' || !cursor.c || !Number.isSafeInteger(cursor.id)) {
+        throw new Error('bad cursor');
+      }
+      const at = new Date(cursor.c);
+      if (Number.isNaN(at.getTime())) throw new Error('bad cursor');
+      params.push(at.toISOString(), cursor.id);
+      where += ` AND (date_trunc('milliseconds', a.created_at), a.id) > ($${params.length - 1}::timestamptz, $${params.length})`;
+    } catch {
+      throw new AppError('Invalid cursor', 400, 'invalid_cursor');
+    }
+  }
+  params.push(limit + 1);
   const { rows } = await pool.query(
     `SELECT a.*, o.hide_identity_until_offer, o.location_ids AS opening_location_ids, o.employer_type, o.business_id
        FROM career_applications a JOIN career_openings o ON o.id = a.opening_id
-      WHERE ${where} ORDER BY a.created_at ASC, a.id ASC LIMIT 1000`,
+      WHERE ${where} ORDER BY date_trunc('milliseconds', a.created_at) ASC, a.id ASC LIMIT $${params.length}`,
     params
   );
-  const visible = rows.filter((a) => applications.applicationInScope(access, a));
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore
+    ? Buffer.from(JSON.stringify({ c: page[page.length - 1].created_at, id: Number(page[page.length - 1].id) })).toString('base64url')
+    : null;
+  const visible = page.filter((a) => applications.applicationInScope(access, a));
   let ordered = visible;
   let ranking = { mode: 'neutral', reason: null };
-  if (sort === 'distance' && opening.location_ids?.length) {
-    // Distance to the applicant's nearest preferred store is unknown
-    // without their address, so distance = preferred store in scope first.
-    ordered = [...visible].sort((x, y) => (y.preferred_location_ids?.length ? 1 : 0) - (x.preferred_location_ids?.length ? 1 : 0));
-  } else if (sort === 'ai') {
+  // Dec 1 audit batch (B14, D-1144): the 'distance' sort is gone — it never
+  // sorted by distance (real distance is unknown without the applicant's
+  // address), it only moved applicants with preferred stores ahead.
+  // Dec 1 audit batch (B16, D-1146): with pagination, AI ranking applies
+  // within the returned page; for the common single-page board the order
+  // is unchanged.
+  if (sort === 'ai') {
     const active = visible.filter((a) => ['received', 'screening', 'interview', 'assessment'].includes(a.stage) && !a.is_guest);
     ranking = await rankApplicants(pool, opening, active, { actorId: user.id });
     if (ranking.mode === 'ai') {
@@ -184,10 +231,10 @@ exports.listApplications = handle(async (req, res) => {
     // Reasons, never a bare score (§4.4 step 2).
     ai_reasons: reasonsById.get(Number(a.id)) || null,
   }));
-  for (const a of ordered) {
-    if (a.user_id) await logAccess(pool, { viewerUserId: user.id, businessId: opening.business_id, subjectUserId: a.user_id, context: 'application', applicationId: a.id, factTypes: (a.profile_snapshot?.facts || []).map((f) => f.fact_type) });
-  }
-  res.json({ applications: cards, sort, ranking: { mode: ranking.mode, reason: ranking.reason || null } });
+  // Dec 1 audit batch (B16, D-1146): no access rows on board load. A row is
+  // written when a card is opened (getApplication logs there); loading the
+  // board used to write one row per applicant on every load.
+  res.json({ applications: cards, sort, ranking: { mode: ranking.mode, reason: ranking.reason || null }, next_cursor: nextCursor, limit });
 });
 
 exports.getApplication = handle(async (req, res) => {
@@ -201,7 +248,7 @@ exports.getApplication = handle(async (req, res) => {
   const opening = (await pool.query('SELECT * FROM career_openings WHERE id = $1', [app.opening_id])).rows[0];
   // The room key is a capability secret; the team only needs to know a room exists.
   const safeInterviews = interviews.map(({ video_room_key: roomKey, ...i }) => ({ ...i, has_video_room: Boolean(roomKey) }));
-  const card = applications.presentForEmployer(app, { checklist: checklistFor(opening, app), interviews: safeInterviews, offers: offerRows, events });
+  const card = applications.presentForEmployer(app, { checklist: checklistFor(opening, app), interviews: safeInterviews, offers: offerRows, events, includeScreenerAnswers: true });
   // Employer-only facts (rehire eligibility from this business's records,
   // and the status of a check this business ordered), §9.1.
   if (app.user_id && access.kind === 'business') {
@@ -213,8 +260,6 @@ exports.getApplication = handle(async (req, res) => {
   card.onboarding_run = run || null;
   // "Application viewed" for the candidate's tracker (docs/careers/marketplace.md §3).
   await pool.query('UPDATE career_applications SET employer_viewed_at = NOW() WHERE id = $1 AND employer_viewed_at IS NULL', [app.id]);
-  card.screener_answers = app.screener_answers || null;
-  card.screener_passed = app.screener_passed;
   card.ai_match = await aiMatch.matchForEmployer(pool, app.id);
   res.json({ application: card });
 });
@@ -326,7 +371,8 @@ exports.requestBackgroundCheck = handle(async (req, res) => {
 
 exports.talent = handle(async (req, res) => {
   const user = requireUser(req);
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): sourcing surface, like talentSearch.
+  const access = await businessAccess(req, { agencyPermission: 'source_talent' });
   res.json(await talent.talentYouKnow(pool, { access, viewer: user, limit: req.query.limit, offset: req.query.offset }));
 });
 
@@ -350,7 +396,10 @@ exports.invite = handle(async (req, res) => {
 // ── Settings, scopes, billing ────────────────────────────────────────────────
 
 exports.getSettings = handle(async (req, res) => {
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): an agency managing the pipeline may
+  // read the client's hiring settings (public fields only). updateSettings
+  // stays closed: the settings service forbids agency writes itself.
+  const access = await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   res.json({ settings: await settingsSvc.getSettings(pool, access.businessId) });
 });
 
@@ -366,7 +415,9 @@ exports.updateSettings = handle(async (req, res) => {
 });
 
 exports.listScopes = handle(async (req, res) => {
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): an agency managing the pipeline may
+  // list the hiring scopes for the client business.
+  const access = await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   const { rows } = await pool.query(
     `SELECT s.id, s.membership_id, s.scope_level, s.region_id, s.created_at, bm.member_id, u.first_name, u.last_name, bm.role
        FROM career_hiring_scopes s JOIN business_members bm ON bm.id = s.membership_id
@@ -504,7 +555,10 @@ exports.completeOnboardingStep = handle(async (req, res) => {
 });
 
 exports.reports = handle(async (req, res) => {
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): a linked agency with manage_pipeline
+  // may see reports for the openings it posted (reports.scopeClause
+  // restricts it the same way).
+  const access = await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   const since = req.query.since && !Number.isNaN(new Date(req.query.since).getTime()) ? new Date(req.query.since).toISOString() : null;
   res.json(await reports.hiringReport(pool, { access, since }));
 });

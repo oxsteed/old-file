@@ -159,7 +159,18 @@ describe('interview room and calendar safety', () => {
   test('OAuth return paths stay on our site', () => {
     expect(safeReturnTo('https://evil.example/')).not.toContain('evil');
     expect(safeReturnTo('//evil.example/x')).not.toContain('evil');
-    expect(safeReturnTo('/business/5/careers?tab=scheduling')).toBe('/business/5/careers?tab=scheduling');
+    // Dec 1 audit batch (A4): the calendar return path is the hiring
+    // workspace, not the public job board.
+    expect(safeReturnTo('/business/5/workspace/hiring?hire_tab=scheduling')).toBe('/business/5/workspace/hiring?hire_tab=scheduling');
+  });
+
+  test('hiring-team links land on the hiring workspace (Dec 1 batch A4)', () => {
+    const { hiringWorkspaceUrl } = require('../services/careers/notify');
+    expect(hiringWorkspaceUrl({ businessId: 5, applicationId: 12 })).toBe('/business/5/workspace/hiring?application=12');
+    expect(hiringWorkspaceUrl({ businessId: 5, applicationId: 12, offerId: 7 })).toBe('/business/5/workspace/hiring?application=12&offer=7');
+    expect(hiringWorkspaceUrl({ businessId: 5, hireTab: 'talent', alert: 3 })).toBe('/business/5/workspace/hiring?hire_tab=talent&alert=3');
+    expect(hiringWorkspaceUrl({ businessId: 5 })).toBe('/business/5/workspace/hiring');
+    expect(hiringWorkspaceUrl({ employerType: 'platform', applicationId: 12, offerId: 7 })).toBe('/admin/super/careers?application=12&offer=7');
   });
 });
 

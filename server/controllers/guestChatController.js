@@ -2,10 +2,11 @@ const db = require('../db');
 const crypto = require('crypto');
 const { uuidv4 } = require('../utils/uuid');
 const { withChatTransaction, updateSessionStatus, logChatEvent, queueMessageIfTransitioning, drainMessageQueue } = require('../services/chatTransactionService');
-const { broadcastNewGuestSession, broadcastGuestSessionUpdate, broadcastGuestChatMessage } = require('../services/socketService');
+const { broadcastGuestSessionUpdate, broadcastGuestChatMessage } = require('../services/socketService');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendNotification } = require('../services/notificationService');
+const guestProfileVerify = require('../services/guestProfileChatVerification');
 
 const GUEST_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 // Audit fix: fail closed when no secret is configured. The previous
@@ -91,26 +92,27 @@ async function requireGuestChatStaff(req) {
 /**
  * Anti-spam gate for the legacy guest-chat queue.
  * A session may only broadcast to helpers/admins (and fire push
- * notifications) once its guest email has been verified through the OTP
- * flow used by guest profile chat (guest_verified_at is set by
- * verifyGuestCode in guestProfileChatVerification). Unverified sessions stay
- * fully functional for the guest; they simply do not broadcast.
+ * notifications) once THIS session's guest email has been verified through
+ * the OTP flow (guest_verified_at is set by verifyGuestCode in
+ * guestProfileChatVerification, per session). An email verified on an
+ * earlier session proves nothing about this one, so no cross-session
+ * lookup is done here. Unverified sessions stay fully functional for the
+ * guest; they simply do not broadcast.
  * Fails closed: when the verification state cannot be read, do not broadcast.
  */
-async function hasVerifiedGuestEmail(email) {
-  const normalized = String(email || '').trim().toLowerCase();
-  if (!normalized) return false;
+async function isGuestSessionVerified(sessionId) {
+  if (!sessionId) return false;
   try {
     const { rows } = await db.query(
       `SELECT 1 FROM guest_profile_chat_inbound
-        WHERE lower(guest_email) = $1
+        WHERE id = $1
           AND guest_verified_at IS NOT NULL
         LIMIT 1`,
-      [normalized]
+      [sessionId]
     );
     return rows.length > 0;
   } catch (err) {
-    logger.warn('Guest email verification check failed', { error: err.message });
+    logger.warn('Guest session verification check failed', { error: err.message });
     return false;
   }
 }
@@ -121,7 +123,7 @@ async function hasVerifiedGuestEmail(email) {
  */
 async function createGuestSession(req, res, next) {
   try {
-    const { guestName, guestEmail, message, consentMonitoring = false, clientMessageId: bodyClientMessageId } = req.body;
+    const { guestName, guestEmail, message, consentMonitoring = false, clientMessageId: bodyClientMessageId, helperId, businessId } = req.body;
     const clientMessageId = getClientMessageId(req, bodyClientMessageId);
     if (clientMessageId && !isUuid(clientMessageId)) {
       throw new AppError('clientMessageId must be a valid UUID', 400, 'validation_failed', {
@@ -133,11 +135,34 @@ async function createGuestSession(req, res, next) {
     if (!guestName || !guestName.trim()) {
       throw new AppError('Guest name is required', 400, 'validation_failed', { guestName: 'Guest name is required' });
     }
+    // Dec 1 audit batch (A10, D-1125): the guest email is required and must
+    // be a valid address. The OTP that verifies this session is sent to it,
+    // and the column is NOT NULL, so an absent or malformed email was a
+    // latent 500 as well as an unverifiable session.
+    const email = guestProfileVerify.normalizeEmail(guestEmail);
+    if (!guestProfileVerify.isValidEmail(email)) {
+      throw new AppError('A valid guest email is required', 400, 'validation_failed', { guestEmail: 'A valid email is required' });
+    }
     if (!message || !message.trim()) {
       throw new AppError('Initial message is required', 400, 'validation_failed', { message: 'Initial message is required' });
     }
     if (message.length > 4000) {
       throw new AppError('Message too long (max 4000 characters)', 400, 'validation_failed', { message: 'Maximum 4000 characters' });
+    }
+
+    // Dec 1 audit batch (A10, D-1125): bind the target when one is given,
+    // resolved exactly like the modern profile-messenger guest gate (a
+    // business resolves to its owner and must be active; the helper must
+    // exist and allow guest contact). With no target the session is a
+    // support-queue session (helper_id NULL, now legal after the migration
+    // that drops the NOT NULL) and is claimed later by any helper.
+    let resolvedHelperId = null;
+    let resolvedBusinessId = null;
+    if (helperId || businessId) {
+      const resolved = await guestProfileVerify.resolveHelperTargets({ helperId, businessId });
+      resolvedHelperId = resolved.resolvedHelperId;
+      resolvedBusinessId = resolved.resolvedBusinessId;
+      await guestProfileVerify.assertGuestContactAllowed(resolvedHelperId);
     }
 
     let sessionId;
@@ -167,12 +192,12 @@ async function createGuestSession(req, res, next) {
       // Create guest session
       const { rows: [session] } = await client.query(
         `INSERT INTO guest_profile_chat_inbound
-         (id, guest_name, guest_email, session_status, helper_response_deadline, guest_consent_monitoring, consent_requested_at, created_at, client_request_id)
-         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP + INTERVAL '5 minutes', $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $6)
+         (id, helper_id, business_id, guest_name, guest_email, session_status, helper_response_deadline, guest_consent_monitoring, consent_requested_at, created_at, client_request_id)
+         VALUES ($1, $2, $3, $4, $5, 'waiting_for_helper', CURRENT_TIMESTAMP + INTERVAL '5 minutes', $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $7)
          ON CONFLICT (client_request_id)
          WHERE client_request_id IS NOT NULL DO NOTHING
          RETURNING *`,
-        [sessionId, guestName, guestEmail, 'waiting_for_helper', consentMonitoring, clientMessageId]
+        [sessionId, resolvedHelperId, resolvedBusinessId, guestName, email, consentMonitoring, clientMessageId]
       );
 
       if (!session && clientMessageId) {
@@ -216,22 +241,26 @@ async function createGuestSession(req, res, next) {
 
     logger.info('Guest chat session created', { sessionId, consentMonitoring });
 
-    // Broadcast new session to online helpers and admins - but only when the
-    // guest email is verified (anti-spam). Unverified sessions are still
-    // created and usable for the guest; they simply do not broadcast.
-    if (!replayed) {
-      const verified = await hasVerifiedGuestEmail(guestEmail);
-      if (verified) {
-        broadcastNewGuestSession({
-          sessionId,
-          guestName,
-          guestEmail,
-          createdAt: new Date().toISOString(),
-          deadlineMinutes: 5,
-          initialMessage: message
-        });
-      } else {
-        logger.info('Guest chat session created without broadcast (unverified email)', { sessionId });
+    // Dec 1 audit batch (A10, D-1125): a freshly created session is never
+    // verified, so nothing broadcasts here. Start the OTP for THIS session
+    // instead: the guest verifies with the code, and the verify endpoint
+    // broadcasts the stored messages then. The OTP send runs after commit
+    // so a mail outage never loses the session; the guest can resend via
+    // the guest verification resend endpoint. A replayed session may
+    // already be verified, so report its actual state.
+    let verificationEmailSent = false;
+    let verificationError = null;
+    let verificationRequired = true;
+    if (replayed) {
+      verificationRequired = !(await isGuestSessionVerified(sessionId));
+    } else {
+      try {
+        const language = req.body?.language || req.acceptsLanguages?.()[0] || 'en';
+        await guestProfileVerify.sendVerificationCode(sessionId, email, guestName, db, language);
+        verificationEmailSent = true;
+      } catch (err) {
+        logger.warn('Guest chat verification email could not be sent', { sessionId, error: err.message, code: err.code });
+        verificationError = err.code || 'guest_email_delivery_unavailable';
       }
     }
 
@@ -242,6 +271,9 @@ async function createGuestSession(req, res, next) {
       status: 'waiting_for_helper',
       deadlineMinutes: 5,
       idempotent: replayed,
+      verificationRequired,
+      verificationEmailSent,
+      ...(verificationError ? { verificationError } : {}),
     });
   } catch (err) {
     next(err);
@@ -274,7 +306,6 @@ async function sendGuestMessage(req, res, next) {
     let messageId;
     let replayed = false;
     let helperIdForNotification = null;
-    let guestEmailForVerification = null;
 
     await withChatTransaction(async (client) => {
       // Get session with lock
@@ -287,7 +318,6 @@ async function sendGuestMessage(req, res, next) {
         throw new AppError('Session not found', 404, 'not_found');
       }
       helperIdForNotification = session.helper_id || null;
-      guestEmailForVerification = session.guest_email || null;
 
       if (session.session_status === 'resolved' || session.session_status === 'abandoned') {
         throw new AppError('Cannot send messages to resolved or abandoned sessions', 400, 'invalid_state');
@@ -345,10 +375,11 @@ async function sendGuestMessage(req, res, next) {
       queued: messageId === null
     });
 
-    // Broadcast message to helpers/admins monitoring this session - only for
-    // verified guest emails (anti-spam). Unverified sessions stay silent.
+    // Broadcast message to helpers/admins monitoring this session - only
+    // when THIS session is verified (anti-spam). Unverified sessions stay
+    // silent. A verification on an earlier session does not count.
     if (messageId && !replayed) {
-      const verified = await hasVerifiedGuestEmail(guestEmailForVerification);
+      const verified = await isGuestSessionVerified(sessionId);
       if (!verified) {
         logger.info('Guest message stored without broadcast (unverified email)', { sessionId });
       } else {

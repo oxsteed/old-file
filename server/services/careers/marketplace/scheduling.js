@@ -19,7 +19,7 @@ const crypto = require('crypto');
 const { AppError } = require('../../../middleware/errorHandler');
 const { isValidTimeZone, text } = require('../validation');
 const { scheduleInterview, parseInterview, formatWhen, recordEvent, openingView } = require('../applications');
-const { notifyApplicant, hiringTeamRecipients } = require('../notify');
+const { notifyApplicant, hiringTeamRecipients, hiringWorkspaceUrl } = require('../notify');
 const { buildInterviewIcs, icsAttachment } = require('../ics');
 const { resolveHiringAccess, canManagePlatformHiring } = require('../access');
 const { videoConfig } = require('../providers/config');
@@ -312,12 +312,21 @@ async function bookSlot(db, { app, user, proposalId, startsAt }) {
     summary: `Interview: ${app.opening_title} (#${app.id})`, description: `${app.employer_name} · ${interview.mode}`,
     location: interview.location, organizerName: app.employer_name,
   });
-  for (const uid of [...new Set([...team, ...interviewer])]) {
+  // Dec 1 audit batch (C7, D-1154): the when parameter is formatted in
+  // each recipient's own locale, not hardcoded 'en' (the notice title/body
+  // already render per recipient; only the date string was English).
+  const recipients = [...new Set([...team, ...interviewer])];
+  const { rows: localeRows } = await db.query(
+    'SELECT id, preferred_language FROM users WHERE id = ANY($1)',
+    [recipients]
+  );
+  const localeById = new Map(localeRows.map((r) => [String(r.id), r.preferred_language]));
+  for (const uid of recipients) {
     await deliver(db, {
       userId: uid,
       type: 'career_interview_booked',
-      params: { openingTitle: app.opening_title, applicantLabel: `#${app.id}`, when: formatWhen(new Date(interview.scheduled_at), interview.timezone, 'en'), timezone: interview.timezone },
-      actionUrl: app.employer_type === 'platform' ? '/admin/super/careers' : `/business/${app.business_id}/careers?application=${app.id}`,
+      params: { openingTitle: app.opening_title, applicantLabel: `#${app.id}`, when: formatWhen(new Date(interview.scheduled_at), interview.timezone, localeById.get(String(uid))), timezone: interview.timezone },
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id }),
       deliveryKey: `career_booked:${interview.id}:${uid}`,
       channels: ['in_app', 'email', 'push'],
       attachments: [icsAttachment(teamIcs)],
@@ -340,7 +349,7 @@ async function declineProposal(db, { app, proposalId, message }) {
     await deliver(db, {
       userId: uid, type: 'career_interview_times_declined',
       params: { openingTitle: app.opening_title, applicantLabel: `#${app.id}` },
-      actionUrl: app.employer_type === 'platform' ? '/admin/super/careers' : `/business/${app.business_id}/careers?application=${app.id}`,
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id }),
       deliveryKey: `career_proposal_declined:${p.id}:${uid}`, channels: ['in_app', 'email'],
     });
   }
@@ -387,7 +396,7 @@ async function requestReschedule(db, { app, interviewId, reason }) {
     await deliver(db, {
       userId: uid, type: 'career_interview_reschedule_requested',
       params: { openingTitle: app.opening_title, applicantLabel: `#${app.id}` },
-      actionUrl: app.employer_type === 'platform' ? '/admin/super/careers' : `/business/${app.business_id}/careers?application=${app.id}`,
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id }),
       deliveryKey: `career_resched_req:${i.id}:${new Date(row.reschedule_requested_at).getTime()}:${uid}`, channels: ['in_app', 'email', 'push'],
     });
   }
@@ -529,10 +538,16 @@ async function sendReminders(db, { limit = 200 } = {}) {
       });
     }
     if (claimed.interviewer_user_id) {
+      // Dec 1 audit batch (C7, D-1154): the interviewer's reminder formats
+      // the date in the interviewer's own locale, not hardcoded 'en'.
+      const { rows: [interviewerRow] } = await db.query(
+        'SELECT preferred_language FROM users WHERE id = $1',
+        [claimed.interviewer_user_id]
+      );
       await deliver(db, {
         userId: claimed.interviewer_user_id, type: 'career_interview_reminder_team',
-        params: { openingTitle: app.opening_title, applicantLabel: `#${app.id}`, when: formatWhen(new Date(claimed.scheduled_at), claimed.timezone, 'en'), timezone: claimed.timezone },
-        actionUrl: app.employer_type === 'platform' ? '/admin/super/careers' : `/business/${app.business_id}/careers?application=${app.id}`,
+        params: { openingTitle: app.opening_title, applicantLabel: `#${app.id}`, when: formatWhen(new Date(claimed.scheduled_at), claimed.timezone, interviewerRow?.preferred_language), timezone: claimed.timezone },
+        actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id }),
         deliveryKey: `career_reminder_team:${claimed.id}:${claimed.ics_sequence}`,
         channels: ['in_app', 'email', 'push'],
       });

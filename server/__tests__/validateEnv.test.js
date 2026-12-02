@@ -24,6 +24,7 @@ test('reports the exact Stripe configuration names consumed by enabled workflows
       STRIPE_WEBHOOK_SECRET: 'whsec_environment_validation',
       ENCRYPTION_KEY: 'b'.repeat(64),
       SIGNED_URL_SECRET: 'test-only-signed-url-secret-0123456789',
+      CAREERS_IP_PEPPER: 'p'.repeat(32),
     };
     logger.warn.mockClear();
     validateEnv();
@@ -133,4 +134,61 @@ test('rejects malformed production database URLs before connection attempts', ()
   });
 
   expect(errors).toContain('DATABASE_URL is invalid: DATABASE_URL must use the postgres or postgresql scheme');
+});
+
+// Dec 1 audit batch (B18, D-1148): CAREERS_IP_PEPPER is required at boot.
+describe('CAREERS_IP_PEPPER boot requirement (B18)', () => {
+  const baseEnv = () => ({
+    NODE_ENV: 'test',
+    JWT_SECRET: 'a'.repeat(64),
+    DATABASE_URL: 'postgresql://test:test@127.0.0.1:5432/test',
+    STRIPE_SECRET_KEY: 'sk_test_environment_validation',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test_environment_validation',
+    ENCRYPTION_KEY: 'b'.repeat(64),
+    SIGNED_URL_SECRET: 'c'.repeat(64),
+  });
+
+  test('boot fails fast when the pepper is missing', () => {
+    const originalEnv = process.env;
+    const exitSpy = jest.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called'); });
+    try {
+      process.env = baseEnv();
+      expect(() => validateEnv()).toThrow('process.exit called');
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Missing required environment variables',
+        expect.objectContaining({ missing: expect.arrayContaining(['CAREERS_IP_PEPPER']) }),
+      );
+    } finally {
+      process.env = originalEnv;
+      exitSpy.mockRestore();
+    }
+  });
+
+  test('boot fails fast when the pepper is shorter than 32 characters', () => {
+    const originalEnv = process.env;
+    const exitSpy = jest.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called'); });
+    try {
+      process.env = { ...baseEnv(), CAREERS_IP_PEPPER: 'too-short' };
+      expect(() => validateEnv()).toThrow('process.exit called');
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(logger.error).toHaveBeenCalledWith('CAREERS_IP_PEPPER must be at least 32 characters');
+    } finally {
+      process.env = originalEnv;
+      exitSpy.mockRestore();
+    }
+  });
+
+  test('boot passes with a 32+ character pepper', () => {
+    const originalEnv = process.env;
+    const exitSpy = jest.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called'); });
+    try {
+      process.env = { ...baseEnv(), CAREERS_IP_PEPPER: 'p'.repeat(32) };
+      expect(() => validateEnv()).not.toThrow();
+      expect(exitSpy).not.toHaveBeenCalled();
+    } finally {
+      process.env = originalEnv;
+      exitSpy.mockRestore();
+    }
+  });
 });

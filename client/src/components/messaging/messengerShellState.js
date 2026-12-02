@@ -111,6 +111,10 @@ export function resolveSendErrorState(err) {
   const code = err?.response?.data?.code;
   if (code === 'blocked_by_user') return 'blocked_by_user';
   if (code === 'recipient_inactive') return 'recipient_inactive';
+  // Dec 1 audit batch (C2, D-1158): an admin-blocked conversation (A8)
+  // refuses writes with 409 conversation_blocked; it is a terminal state
+  // with a customer-facing explanation, not a generic send failure.
+  if (code === 'conversation_blocked') return 'conversation_blocked';
   return null;
 }
 

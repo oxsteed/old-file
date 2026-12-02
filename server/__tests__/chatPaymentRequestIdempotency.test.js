@@ -110,3 +110,52 @@ test('repairs a payment-request message on replay without creating another card'
   expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO chat_payment_requests/.test(sql))).toHaveLength(1);
   expect(socketService.broadcastToConversation).toHaveBeenCalledTimes(2);
 });
+
+test('a client-supplied businessId naming another business is ignored', async () => {
+  const payReq = {
+    id: 'payment-request-2',
+    conversation_id: 'conversation-1',
+    guest_session_id: null,
+    business_id: null,
+    helper_id: 'provider-1',
+    amount_cents: 2900,
+    currency: 'USD',
+    memo: 'Fan installation',
+    status: 'open',
+    requested_by: 'provider-1',
+    idempotency_key: REQUEST_ID,
+    message_id: null,
+  };
+  const message = {
+    id: 'message-2',
+    conversation_id: 'conversation-1',
+    content: 'Payment request\n[payment_req:payment-request-2]',
+  };
+
+  mockQuery
+    .mockResolvedValueOnce({ rows: [] }) // request-key lookup
+    .mockResolvedValueOnce({ rows: [payReq] }) // payment-request insert
+    .mockResolvedValueOnce({ rows: [message] }) // message insert
+    .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
+    .mockResolvedValueOnce({ rows: [] }) // payment-request message link
+    .mockResolvedValueOnce({ rows: [] }); // message notification outbox
+
+  const app = buildApp();
+  const res = await request(app).post('/api/chat/payments/request').send({
+    conversationId: 'conversation-1',
+    amountCents: 2900,
+    currency: 'USD',
+    memo: 'Fan installation',
+    idempotencyKey: REQUEST_ID,
+    businessId: '22222222-2222-4222-8222-222222222222',
+  });
+
+  expect(res.status).toBe(201);
+  const insert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO chat_payment_requests/.test(sql));
+  expect(insert).toBeDefined();
+  // params: conversation_id, guest_session_id, business_id, helper_id, ...
+  // The conversation's business (null here) is stored, never the
+  // client-supplied one (Dec 1 batch A3, decision 3).
+  expect(insert[1][2]).toBeNull();
+  expect(insert[1][3]).toBe('provider-1');
+});

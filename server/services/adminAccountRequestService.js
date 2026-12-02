@@ -18,10 +18,14 @@
  * automatically when a second super-admin joins, because the check runs
  * at approval time, not at request time.
  *
- * Out of scope by Emile's word: the two-person rule does NOT apply to
- * disabling or demoting a super-admin (the safeguard extension was
- * proposed, not decided). Disables keep today's single-admin path and
- * demotions keep the last-super-admin guard in updateUserRole.
+ * Dec 1 audit batch (D-1113): the safeguard extension is now built —
+ * disabling or demoting a super-admin is a request too
+ * (`disable_super_admin`, `demote_super_admin`), and promotion to
+ * super-admin through the full-edit surface files a
+ * `promote_to_super_admin` request. The executors enforce the
+ * last-active-super-admin lock at execution time, so the last active
+ * super-admin can never be disabled or demoted even by an approved
+ * request.
  *
  * The temporary password for a create request is stored as a bcrypt hash,
  * never plaintext: the maker hashes it at request time and communicates
@@ -39,6 +43,9 @@ const ACTION_TYPES = [
   'enable_admin_account',
   'restore_admin_account',
   'promote_to_admin',
+  'promote_to_super_admin',
+  'disable_super_admin',
+  'demote_super_admin',
 ];
 const REQUEST_TTL_DAYS = 7;
 
@@ -119,6 +126,21 @@ function validatePayload(actionType, payload) {
     }
     if (actionType === 'promote_to_admin' && payload.role !== 'admin') {
       fail('promote_to_admin targets role admin.', 'admin_account_request_invalid', 400);
+    }
+    if (actionType === 'promote_to_super_admin' && payload.role !== undefined && payload.role !== 'super_admin') {
+      fail('promote_to_super_admin targets role super_admin.', 'admin_account_request_invalid', 400);
+    }
+    if (actionType === 'demote_super_admin') {
+      // The destination role is the demoted standing: admin keeps admin
+      // standing (grants intact); any non-admin role is a full demotion
+      // and runs the grant-revocation logic on execution.
+      if (!['customer', 'helper', 'helper_pro', 'broker', 'admin', 'employee'].includes(payload.role)) {
+        fail('demote_super_admin needs a destination role (admin or a non-admin role).', 'admin_account_request_invalid', 400);
+      }
+    }
+    if (actionType === 'disable_super_admin' && payload.reason !== undefined
+      && (typeof payload.reason !== 'string' || payload.reason.length > 500)) {
+      fail('reason must be 500 characters or fewer.', 'admin_account_request_invalid', 400);
     }
   }
 }
@@ -287,11 +309,124 @@ async function executePromote(client, payload, { makerId, approverId, selfApprov
   return target;
 }
 
+async function executePromoteToSuperAdmin(client, payload, { makerId, approverId, selfApproved, req }) {
+  const { rows: before } = await client.query('SELECT id, role, email FROM users WHERE id = $1', [payload.user_id]);
+  if (!before.length) fail('User not found.', 'admin_account_request_target_missing', 404);
+  const target = before[0];
+  if (target.role === 'super_admin') {
+    fail('User is already a super_admin.', 'admin_account_request_target_state', 409);
+  }
+  const { rows: updated } = await client.query(
+    'UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2 AND role = $3 RETURNING id',
+    ['super_admin', target.id, target.role]
+  );
+  if (!updated.length) {
+    fail('User role changed during update.', 'admin_account_request_target_state', 409);
+  }
+  await logAdminAction({
+    client,
+    adminId: approverId,
+    action: 'user_role_changed',
+    targetType: 'user',
+    targetId: target.id,
+    description: `Promoted ${target.email} to super_admin (requested by ${makerId}${selfApproved ? '; self-approved: only one active super-admin' : ''}).`,
+    before: { role: target.role },
+    after: { role: 'super_admin', requested_by: makerId, self_approved: selfApproved },
+    req,
+  });
+  return target;
+}
+
+async function assertNotLastActiveSuperAdmin(client, targetId) {
+  // The last-active-super-admin lock is enforced at execution time, not
+  // request time: the count may have changed while the request was pending.
+  const { rows } = await client.query(
+    "SELECT COUNT(*)::int AS n FROM users WHERE role = 'super_admin' AND is_active = TRUE AND id <> $1",
+    [targetId]
+  );
+  if (rows[0].n === 0) {
+    fail('Cannot disable or demote the last remaining active super_admin.', 'last_super_admin', 400);
+  }
+}
+
+async function executeDisableSuperAdmin(client, payload, { makerId, approverId, selfApproved, req }) {
+  const { rows } = await client.query(
+    "SELECT id, role, email, is_active FROM users WHERE id = $1 AND role = 'super_admin'",
+    [payload.user_id]
+  );
+  if (!rows.length) fail('Super-admin account not found.', 'admin_account_request_target_missing', 404);
+  const target = rows[0];
+  if (!target.is_active) fail('Super-admin account is already disabled.', 'admin_account_request_target_state', 409);
+  await assertNotLastActiveSuperAdmin(client, target.id);
+  const { disableAdminAccountInTransaction } = require('./adminAccountLifecycle');
+  await disableAdminAccountInTransaction(client, {
+    userId: target.id,
+    actorId: approverId,
+    reason: payload.reason || null,
+    req,
+  });
+  // The shared helper logs admin_account_disabled; approveRequest logs the
+  // approval itself after the executor returns. No extra row here.
+  return target;
+}
+
+async function executeDemoteSuperAdmin(client, payload, { makerId, approverId, selfApproved, req }) {
+  const { rows: before } = await client.query('SELECT id, role, email FROM users WHERE id = $1', [payload.user_id]);
+  if (!before.length) fail('User not found.', 'admin_account_request_target_missing', 404);
+  const target = before[0];
+  if (target.role !== 'super_admin') {
+    fail('Demote approval only applies to super-admin accounts.', 'admin_account_request_invalid', 400);
+  }
+  await assertNotLastActiveSuperAdmin(client, target.id);
+  const { rows: updated } = await client.query(
+    'UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2 AND role = $3 RETURNING id',
+    [payload.role, target.id, 'super_admin']
+  );
+  if (!updated.length) {
+    fail('User role changed during update.', 'admin_account_request_target_state', 409);
+  }
+  // A full demotion (to a non-admin role) runs the same grant-revocation
+  // logic as a direct demotion; super_admin to admin keeps admin standing.
+  const isFullDemotion = !['admin', 'super_admin'].includes(payload.role);
+  if (isFullDemotion) {
+    const { revokeGrantsOnDemotion } = require('./adminAccountLifecycle');
+    const { revokedDirectGrants, revokedDelegations } = await revokeGrantsOnDemotion(client, target.id, approverId);
+    if (revokedDirectGrants > 0 || revokedDelegations > 0) {
+      await logAdminAction({
+        client,
+        adminId: approverId,
+        action: 'admin_grants_revoked_on_role_demotion',
+        targetType: 'user',
+        targetId: target.id,
+        description: `Role demoted from super_admin to ${payload.role}: revoked ${revokedDirectGrants} direct grant(s) and ${revokedDelegations} delegation(s) so they cannot resurrect on re-promotion.`,
+        before: { role: 'super_admin' },
+        after: { role: payload.role, revokedDirectGrants, revokedDelegations },
+        req,
+      });
+    }
+  }
+  await logAdminAction({
+    client,
+    adminId: approverId,
+    action: 'user_role_changed',
+    targetType: 'user',
+    targetId: target.id,
+    description: `Demoted ${target.email} from super_admin to ${payload.role} (requested by ${makerId}${selfApproved ? '; self-approved: only one active super-admin' : ''}).`,
+    before: { role: 'super_admin' },
+    after: { role: payload.role, requested_by: makerId, self_approved: selfApproved },
+    req,
+  });
+  return target;
+}
+
 const EXECUTORS = {
   create_admin_account: executeCreate,
   enable_admin_account: executeEnable,
   restore_admin_account: executeRestore,
   promote_to_admin: executePromote,
+  promote_to_super_admin: executePromoteToSuperAdmin,
+  disable_super_admin: executeDisableSuperAdmin,
+  demote_super_admin: executeDemoteSuperAdmin,
 };
 
 // ─── Approve / reject / cancel / list ─────────────────────────────────
@@ -367,12 +502,27 @@ async function approveRequest({ requestId, approverId, freshAuth, req }) {
   // notify call runs after the transaction commits and is best-effort, so
   // a delivery failure can never roll back the approval.
   const decided = serialize(row);
+  if (decided.action_type === 'disable_super_admin' && decided.result_user_id) {
+    // The socket broadcast must happen after the transaction commits, so a
+    // live session is force-logged-out exactly once the disable is durable.
+    try {
+      const socketService = require('./socketService');
+      socketService.broadcastToUser(decided.result_user_id, 'force_logout', { reason: 'account_disabled' });
+    } catch (err) {
+      const logger = require('../utils/logger');
+      logger.warn('admin_account_request disable force_logout broadcast failed', { err: err.message });
+    }
+  }
   if (decided.result_user_id) {
     const { notifyForApprovedRequest } = require('./superAdminLifecycleNotifications');
+    const extra = decided.action_type === 'demote_super_admin'
+      ? { fromRole: 'super_admin', toRole: row.payload?.role || null }
+      : undefined;
     await notifyForApprovedRequest({
       actionType: decided.action_type,
       targetUserId: decided.result_user_id,
       actorId: approverId,
+      extra,
     });
   }
   return decided;

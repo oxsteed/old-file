@@ -30,7 +30,10 @@ function requireId(value, what = 'Not found') {
 
 /** Keyed hash of a viewer (user id or IP) for de-duplication; never reversible. */
 function viewerHash(req) {
-  const pepper = process.env.CAREERS_IP_PEPPER || process.env.JWT_SECRET || 'careers-ip';
+  // Dec 1 audit batch (B18, D-1148): no fallback — see ipHash in
+  // controllers/careers/common.js. The pepper is required at boot.
+  const pepper = process.env.CAREERS_IP_PEPPER;
+  if (!pepper) throw new Error('CAREERS_IP_PEPPER is required');
   const who = req?.user?.id ? `u:${req.user.id}` : `ip:${String(req?.ip || '').split(',')[0].trim()}`;
   return crypto.createHmac('sha256', pepper).update(`${new Date().toISOString().slice(0, 10)}|${who}`).digest('hex').slice(0, 32);
 }

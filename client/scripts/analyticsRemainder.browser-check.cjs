@@ -29,6 +29,13 @@ test('evidence URLs, audited export revocation, query history, alert comparisons
     // this fixture bundle), which throws at module scope and blanks the
     // whole page. The allowlist UI is not under test here; stub it.
     '../../admin/components/SessionAllowlistManager':`export default () => null;`,
+    // Dec 1 audit batch (C1, D-1157) made AdminUserSettingsPage import
+    // admin/lib/formatters, which imports the real src/i18n module. That
+    // module imports initReactI18next from react-i18next (not in this
+    // fixture's mock) and kicks off async locale-chunk loading the fixture
+    // server cannot serve. The formatters only read the resolved language;
+    // stub the module so the bundle stays hermetic.
+    '../../i18n':`export default {language:'en',resolvedLanguage:'en'};`,
   };
   const bundled=await build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter}from'react-router-dom';import Query from './src/pages/admin/AdminQueryBuilderPage.jsx';import Settings from './src/pages/admin/AdminUserSettingsPage.jsx';import{BusinessAnalyticsTab as Business}from'./src/components/businessHub/BusinessAnalyticsTab.jsx';window.catalogs=${JSON.stringify(catalogs)};window.lang='en';window.calls=[];window.denyExport=false;window.view='query';window.translate=(key,o={})=>String(key.split('.').reduce((a,k)=>a?.[k],window.catalogs[window.lang])||o.defaultValue||key);const root=createRoot(document.getElementById('root'));window.render=()=>root.render(<BrowserRouter>{window.view==='query'?<Query/>:window.view==='settings'?<Settings key={window.lang}/>:<Business businessId={1} onInvoices={()=>{window.openedInvoices=true}}/>}</BrowserRouter>);window.render();`,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'esm',loader:{'.css':'empty'},plugins:[{name:'fixtures',setup(p){p.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined);p.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx'}));}}]});
   const css=['src/pages/admin/AdminQueryBuilderPage.css','src/pages/admin/AdminUserSettingsPage.css','src/styles/BusinessAnalyticsTab.css'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n');

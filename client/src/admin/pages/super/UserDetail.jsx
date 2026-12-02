@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useTranslation }  from 'react-i18next';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  Shield, Ban, CheckCircle, ExternalLink, AlertCircle,
+  Ban, CheckCircle, ExternalLink, AlertCircle,
   ChevronLeft, MessageSquare, X, Loader2, Trash2, FileCheck,
   AlertTriangle, KeyRound, LogIn, Clock, StickyNote, Activity,
   ClipboardList, Phone, MapPin, Calendar, Wifi, Lock,
@@ -362,6 +362,7 @@ export default function UserDetail() {
         stepUpPurpose === 'super_admin_password_set' ? 'adminUserDetail.password.stepupFailed'
         : stepUpPurpose === 'admin_account_request' ? 'adminUserDetail.adminAccountRequest.stepupFailed'
         : stepUpPurpose === 'admin_account_change' ? 'adminUserDetail.adminAccountChange.stepupFailed'
+        : stepUpPurpose === 'super_admin_delete_force' ? 'adminUserDetail.delete.stepupFailed'
         : 'adminUserDetail.impersonate.stepupFailed')));
     } finally { setStepUpVerifying(false); }
   };
@@ -389,6 +390,14 @@ export default function UserDetail() {
       codeLabel: t('adminUserDetail.adminAccountChange.stepupCode'),
       cancelLabel: t('adminUserDetail.adminAccountChange.stepupCancel'),
       verifyLabel: t('adminUserDetail.adminAccountChange.stepupVerify'),
+    }
+    : stepUpPurpose === 'super_admin_delete_force'
+    ? {
+      title: t('adminUserDetail.delete.stepupTitle'),
+      body: t('adminUserDetail.delete.stepupBody'),
+      codeLabel: t('adminUserDetail.delete.stepupCode'),
+      cancelLabel: t('adminUserDetail.delete.stepupCancel'),
+      verifyLabel: t('adminUserDetail.delete.stepupVerify'),
     }
     : {};
 
@@ -596,10 +605,14 @@ export default function UserDetail() {
     // A2 (D-1001): promoting an account to admin is a two-person action.
     // The maker presents fresh step-up first; the server files the request
     // and a second super-admin approves it.
-    // B6 (D-1013): every other role change (demotions, super-admin changes,
-    // non-admin role changes) needs fresh step-up with purpose
-    // 'admin_account_change' before the PUT.
-    if (role === 'admin' && !['admin', 'super_admin'].includes(data?.user?.role)) {
+    // Dec 1 audit batch (D-1113): demoting a super-admin is a two-person
+    // action too; the server files the request under the maker's
+    // 'admin_account_request' step-up.
+    // B6 (D-1013): every other role change (demotions of plain admins,
+    // super-admin changes, non-admin role changes) needs fresh step-up
+    // with purpose 'admin_account_change' before the PUT.
+    const isSuperAdminDemotion = data?.user?.role === 'super_admin' && role !== 'super_admin';
+    if ((role === 'admin' && !['admin', 'super_admin'].includes(data?.user?.role)) || isSuperAdminDemotion) {
       const code = await promptStepUpCode('admin_account_request');
       if (!code) return;
     } else {
@@ -760,6 +773,33 @@ export default function UserDetail() {
     if (!reason.trim()) { flash('error', t('adminUserDetail.delete.reasonRequired')); return; }
 
     setWorking(true);
+    // Dec 1 audit batch (A13, D-1129): force-overriding the job/payment
+    // blocks requires fresh step-up. Prompt first, then post; a 401
+    // fresh_auth_required re-prompts instead of failing silently (the
+    // event may have lapsed between verify and post). Cancelling the
+    // prompt abandons the force delete.
+    const forceDeleteAccount = async (reasonText) => {
+      const firstCode = await promptStepUpCode('super_admin_delete_force');
+      if (!firstCode) return;
+      for (;;) {
+        try {
+          const { data: res2 } = await adminApi.delete(`/admin/users/${userId}`, {
+            data: { reason: reasonText, force: true },
+          });
+          flash('success', res2.message);
+          fetchUser();
+          break;
+        } catch (e2) {
+          if (e2.response?.status === 401 && e2.response?.data?.code === 'fresh_auth_required') {
+            const code = await promptStepUpCode('super_admin_delete_force');
+            if (!code) break;
+            continue;
+          }
+          flash('error', parseApiError(e2, t('adminUserDetail.delete.forceFailed')));
+          break;
+        }
+      }
+    };
     try {
       const { data: res } = await adminApi.delete(`/admin/users/${userId}`, {
         data: { reason: reason.trim() },
@@ -769,38 +809,34 @@ export default function UserDetail() {
     } catch (err) {
       const serverErr = err.response?.data;
       if (serverErr?.canForce && serverErr?.activeJobs) {
-        // Active jobs — ask admin to force-override
-        const jobList = serverErr.activeJobs.map(j => `• ${j.title} (${j.status})`).join('\n');
+        // Active jobs — ask admin to force-override, with links to the
+        // affected jobs instead of a plain-text list (Dec 1 audit batch
+        // C1, D-1157). The description is JSX: the lead/tail keys split
+        // the old forceJobsConfirm template around the job list.
         const forceIt = await confirmDestructive({
-          description: t('adminUserDetail.delete.forceJobsConfirm', { count: serverErr.activeJobs.length, jobList }),
+          description: (
+            <>
+              {t('adminUserDetail.delete.forceJobsConfirmLead', { count: serverErr.activeJobs.length })}
+              <br />
+              {serverErr.activeJobs.map((j) => (
+                <span key={j.id} className="block">
+                  <Link to={`/admin/jobs/${j.id}`} className="text-orange-400 hover:underline">
+                    {j.title} ({j.status})
+                  </Link>
+                </span>
+              ))}
+              <br />
+              {t('adminUserDetail.delete.forceJobsConfirmTail')}
+            </>
+          ),
         });
-        if (forceIt) {
-          try {
-            const { data: res2 } = await adminApi.delete(`/admin/users/${userId}`, {
-              data: { reason: reason.trim(), force: true },
-            });
-            flash('success', res2.message);
-            fetchUser();
-          } catch (e2) {
-            flash('error', parseApiError(e2, t('adminUserDetail.delete.forceFailed')));
-          }
-        }
+        if (forceIt) await forceDeleteAccount(reason.trim());
       } else if (serverErr?.canForce && serverErr?.pendingPaymentCount) {
         // Pending payments — same force pattern
         const forceIt = await confirmDestructive({
           description: t('adminUserDetail.delete.forcePaymentsConfirm', { count: serverErr.pendingPaymentCount }),
         });
-        if (forceIt) {
-          try {
-            const { data: res2 } = await adminApi.delete(`/admin/users/${userId}`, {
-              data: { reason: reason.trim(), force: true },
-            });
-            flash('success', res2.message);
-            fetchUser();
-          } catch (e2) {
-            flash('error', parseApiError(e2, t('adminUserDetail.delete.forceFailed')));
-          }
-        }
+        if (forceIt) await forceDeleteAccount(reason.trim());
       } else {
         flash('error', parseApiError(err, t('adminUserDetail.delete.scheduleFailed')));
       }
@@ -1127,22 +1163,6 @@ export default function UserDetail() {
                   icon={AlertTriangle}
                   label={t('adminUserDetail.statusAction.warn')}
                   onClick={() => { setStatusModal({ action: 'warn' }); setStatusReason(''); }}
-                />
-
-                <DropdownDivider />
-
-                {/* Verification */}
-                <DropdownItem
-                  icon={Shield}
-                  label={t('admin.verifyIdButton')}
-                  onClick={() => doAction('verify', { field: 'is_identity_verified' }, t('admin.verifyIdConfirm'))}
-                  disabled={user.didit_status === 'verified' && user.id_verified}
-                />
-                <DropdownItem
-                  icon={CheckCircle}
-                  label={t('admin.verifyBgButton')}
-                  onClick={() => doAction('verify', { field: 'is_background_checked' }, t('admin.verifyBgConfirm'))}
-                  disabled={user.background_check_passed && user.background_check_status === 'passed'}
                 />
 
                 <DropdownDivider />

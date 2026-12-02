@@ -12,7 +12,7 @@ const { assertAdult, isIdentityVerified } = require('./ageGate');
 const { hourlyEquivalent } = require('./matching');
 const { recordEvent } = require('./applications');
 const { stampDecision } = require('./retention');
-const { notifyApplicant, notifyHiringTeam, notifyUser } = require('./notify');
+const { notifyApplicant, notifyHiringTeam, notifyUser, hiringWorkspaceUrl } = require('./notify');
 
 const DEFAULT_EXPIRY_DAYS = 5;
 const MAX_EXPIRY_DAYS = 30;
@@ -120,8 +120,10 @@ async function loadOfferForUpdate(db, offerId) {
 }
 
 /**
- * Create an offer. Above-range offers wait for the owner or a brand admin
- * unless the actor is one (Q17). One live offer per application.
+ * Create an offer. Above-range offers always wait for approval (Q17):
+ * the creator never self-approves at creation, not even the owner or a
+ * brand admin — a different approver must approve (see approveAboveRange).
+ * One live offer per application.
  */
 async function createOffer(db, { app, access, actor, body, settings }) {
   if (!OFFERABLE_STAGES.includes(app.stage)) throw new AppError('Offers can only be made on active applications', 409, 'invalid_transition');
@@ -132,7 +134,10 @@ async function createOffer(db, { app, access, actor, body, settings }) {
   const v = parseOffer(body, app, { settings });
   if (access?.kind !== 'platform' && v.teamRole) assertCanHireRole(access, v.teamRole);
   if (access?.kind !== 'platform' && v.locationId) assertLocationsInScope(access, [v.locationId]);
-  const needsApproval = v.aboveRange && !access?.canApproveAboveRange;
+  // Dec 1 audit batch (B19, D-1149): above-range always needs approval.
+  // The old rule (v.aboveRange && !access?.canApproveAboveRange) let a
+  // brand manager write and instantly approve their own above-range offer.
+  const needsApproval = v.aboveRange;
   let offer;
   try {
     ({ rows: [offer] } = await db.query(
@@ -146,7 +151,7 @@ async function createOffer(db, { app, access, actor, body, settings }) {
         app.id, v.title, app.opening_currency || 'USD', v.payCents / 100, v.payPeriod, v.startDate, v.expiresInDays, v.teamRole,
         needsApproval ? 'awaiting_approval' : 'pending', actor.id, v.locationId, v.jobRoleCode, v.payCents, v.payPeriod, v.outsideReason,
         v.firstShift ? JSON.stringify(v.firstShift) : null, v.conditions, v.employerModel, v.aboveRange,
-        v.aboveRange && !needsApproval ? actor.id : null, v.aboveRange && !needsApproval ? new Date() : null, v.isConditional,
+        null, null, v.isConditional,
       ]
     ));
   } catch (err) {
@@ -181,7 +186,7 @@ async function notifyOfferMade(db, app, offer) {
 // The owner, brand admins (business-wide managers) are the approvers (Q17).
 async function notifyApprovers(db, app, offer) {
   if (app.employer_type === 'platform') {
-    return notifyHiringTeam(db, openingShape(app), { type: 'career_offer_needs_approval', params: { openingTitle: app.opening_title }, deliveryKey: `career_offer_approval:${offer.id}` });
+    return notifyHiringTeam(db, openingShape(app), { type: 'career_offer_needs_approval', params: { openingTitle: app.opening_title }, actionUrl: hiringWorkspaceUrl({ employerType: 'platform', applicationId: app.id, offerId: offer.id }), deliveryKey: `career_offer_approval:${offer.id}` });
   }
   const { rows } = await db.query(
     `SELECT b.user_id FROM businesses b WHERE b.id = $1
@@ -195,7 +200,7 @@ async function notifyApprovers(db, app, offer) {
     if (!r.user_id) continue;
     await notifyUser(db, {
       userId: r.user_id, type: 'career_offer_needs_approval', params: { openingTitle: app.opening_title },
-      actionUrl: `/business/${app.business_id}/careers?offer=${offer.id}`, deliveryKey: `career_offer_approval:${offer.id}:${r.user_id}`,
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, applicationId: app.id, offerId: offer.id }), deliveryKey: `career_offer_approval:${offer.id}:${r.user_id}`,
     });
   }
   return rows.length;
@@ -205,9 +210,37 @@ function openingShape(app) {
   return { employer_type: app.employer_type, business_id: app.business_id, created_by: app.opening_created_by, location_ids: app.opening_location_ids };
 }
 
+// Dec 1 audit batch (B19, D-1149): is the actor the only person who can
+// approve an above-range offer for this business? Approvers are the owner
+// plus active brand-scope managers (same set notifyApprovers notifies).
+// Platform openings always have another approver (OxSteed HR is a team).
+async function isSoleApprover(db, app, actor) {
+  if (app.employer_type === 'platform') return false;
+  const { rows } = await db.query(
+    `SELECT b.user_id FROM businesses b WHERE b.id = $1
+     UNION
+     SELECT bm.member_id FROM career_hiring_scopes s
+       JOIN business_members bm ON bm.id = s.membership_id AND bm.status = 'active' AND bm.role = 'manager'
+      WHERE s.business_id = $1 AND s.scope_level = 'brand' AND s.revoked_at IS NULL`,
+    [app.business_id]
+  );
+  const approvers = rows.map((r) => String(r.user_id)).filter(Boolean);
+  return approvers.length === 1 && approvers[0] === String(actor.id);
+}
+
 async function approveAboveRange(db, { offer, app, access, actor }) {
   if (!access?.canApproveAboveRange) throw new AppError('Only the owner or a brand admin can approve pay above the posted range', 403, 'approval_forbidden');
   if (offer.status !== 'awaiting_approval') throw new AppError('This offer is not waiting for approval', 409, 'invalid_transition');
+  // Dec 1 audit batch (B19, D-1149): the approver must be different from
+  // the creator. One exception, mirroring the batch's super-admin
+  // sole-approver rule: when the creator is the business owner and no
+  // other approver exists (no brand-scope manager), the owner may approve
+  // their own offer — otherwise a sole owner could never land one. The
+  // approval is recorded as self-approved in above_range_approved_by.
+  // Platform openings have no exception: OxSteed HR is a team.
+  if (String(actor.id) === String(offer.created_by) && !(await isSoleApprover(db, app, actor))) {
+    throw new AppError('The approver must be different from the person who made the offer', 403, 'approval_self_forbidden');
+  }
   const { rows: [updated] } = await db.query(
     `UPDATE career_offers SET status = 'pending', above_range_approved_by = $2, above_range_approved_at = NOW(),
             expires_at = GREATEST(expires_at, NOW() + INTERVAL '1 day')
@@ -292,6 +325,7 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
     await stampDecision(db, app.id, { decidedBy: user.id });
     await notifyHiringTeam(db, openingShape(app), {
       type: 'career_offer_declined', params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: offer.id }),
       deliveryKey: `career_offer_declined:${offer.id}`,
     });
     return { offer: updated, application: { ...app, stage: 'offer_declined' }, hire: null };
@@ -310,6 +344,7 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
   if (conditional && !(await backgroundCheckClear(db, offer.id))) {
     await notifyHiringTeam(db, openingShape(app), {
       type: 'career_offer_accepted_conditional', params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+      actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: offer.id }),
       deliveryKey: `career_offer_accepted:${offer.id}`,
     });
     return { offer: updated, application: app, hire: null, pendingConditions: ['background_check'] };
@@ -332,6 +367,7 @@ async function finalizeHire(db, { app, offer, actorId = null, startRun }) {
   await stampDecision(db, app.id, { decidedBy: actorId });
   await notifyHiringTeam(db, openingShape(app), {
     type: 'career_offer_accepted', params: { openingTitle: app.opening_title, applicantNumber: app.applicant_number },
+    actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: offer.id }),
     deliveryKey: `career_hired:${offer.id}`,
   });
   let run = null;
@@ -366,7 +402,7 @@ async function sweepOffers(db) {
     if (!app) continue;
     await recordEvent(db, { applicationId: app.id, actorId: null, from: app.stage, to: app.stage, metadata: { offer_id: o.id, expired: true } });
     await notifyApplicant(db, app, { type: 'career_offer_expired', params: { openingTitle: app.opening_title, employerName: app.employer_name }, deliveryKey: `career_offer_expired:${o.id}` });
-    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expired_team', params: { openingTitle: app.opening_title, employerName: app.employer_name }, deliveryKey: `career_offer_expired_team:${o.id}` });
+    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expired_team', params: { openingTitle: app.opening_title, employerName: app.employer_name }, actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: o.id }), deliveryKey: `career_offer_expired_team:${o.id}` });
   }
   const { rows: warn } = await db.query(
     `UPDATE career_offers SET expiry_warned_at = NOW()
@@ -379,7 +415,7 @@ async function sweepOffers(db) {
     if (!app) continue;
     const params = { openingTitle: app.opening_title, employerName: app.employer_name, expiresAt: o.expires_at, timeZone: app.opening_timezone || 'UTC' };
     await notifyApplicant(db, app, { type: 'career_offer_expiring', params, deliveryKey: `career_offer_expiring:${o.id}` });
-    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expiring', params, deliveryKey: `career_offer_expiring_team:${o.id}` });
+    await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expiring', params, actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: o.id }), deliveryKey: `career_offer_expiring_team:${o.id}` });
   }
   const { rowCount: invitationsExpired } = await db.query(
     `UPDATE career_invitations SET status = 'expired' WHERE status IN ('sent','viewed') AND expires_at <= NOW()`

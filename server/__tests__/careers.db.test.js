@@ -49,6 +49,8 @@ if (CAN_RUN_DB) {
   process.env.LOG_LEVEL = 'error';
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'careers-test-secret';
   process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'a'.repeat(64);
+  // Dec 1 audit batch (B18): guest-IP hashing requires the pepper.
+  process.env.CAREERS_IP_PEPPER = process.env.CAREERS_IP_PEPPER || 'test-careers-ip-pepper-32-chars!!';
   for (const k of ['CAREERS_CHECKR_ENABLED', 'CAREERS_EOR_ENABLED', 'CAREERS_BILLING_ENABLED', 'CAREERS_AI_RANKING_ENABLED', 'CAREERS_CHECKR_WEBHOOK_SECRET', 'CAREERS_EOR_WEBHOOK_SECRET', 'CAREERS_STRIPE_WEBHOOK_SECRET']) delete process.env[k];
 }
 
@@ -74,6 +76,14 @@ jest.mock('../middleware/adminAuth', () => {
     requireAdmin: (req, res, next) => mockFakeAuth(req, res, () => {
       if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admins only' });
       req.isSuper = req.user.role === 'super_admin';
+      return next();
+    }),
+    // Dec 1 audit batch (B13): faithful stub of the real requireSuperAdmin
+    // (role super_admin only, sets req.isSuper) for the payout/market
+    // write routes.
+    requireSuperAdmin: (req, res, next) => mockFakeAuth(req, res, () => {
+      if (req.user.role !== 'super_admin') return res.status(403).json({ error: 'Super Admin access required.' });
+      req.isSuper = true;
       return next();
     }),
     requireAdminTotp: (_req, _res, next) => next(),
@@ -299,6 +309,14 @@ ddescribe('careers (real database)', () => {
     expect(list.body.ranking.mode).toBe('neutral');
     const mine = await as(ids.worker).get('/api/careers/me/applications');
     expect(mine.status).toBe(200);
+    // Dec 1 audit batch (A4): the hiring-team notice links to the hiring
+    // workspace with the application in the query, never the public board.
+    const { rows: [notice] } = await pool.query(
+      `SELECT action_url FROM notifications
+        WHERE type = 'career_new_applicant' AND delivery_key LIKE $1 LIMIT 1`,
+      [`career_new_applicant:${ids.application}:%`],
+    );
+    expect(notice.action_url).toBe(`/business/${ids.biz}/workspace/hiring?application=${ids.application}`);
   });
 
   test('guest apply: one-time link, nothing reaches the employer before confirm, 3 per email a day', async () => {
@@ -325,6 +343,53 @@ ddescribe('careers (real database)', () => {
     await guestApply();
     const capped = await guestApply();
     expect(capped.status).toBe(429);
+  });
+
+  test('a guest application claimed at verified registration presents as an account', async () => {
+    const { claimGuestApplications } = require('../services/careers/applications');
+    const claimer = await newUser('claimer');
+    const email = mockUsers.get(claimer).email;
+    await pool.query(
+      `INSERT INTO career_profiles (user_id, headline, summary, resume_storage_key)
+       VALUES ($1, 'Line cook, ten years', 'Short-order and grill', 'resume-key-a5')`,
+      [claimer],
+    );
+    const body = { email, first_name: 'Gia', last_name: 'Guest', age_attested: true, ...applyBody };
+    const ip = `10.${crypto.randomInt(255)}.${crypto.randomInt(255)}.${crypto.randomInt(255)}`;
+    const start = await request(app).post(`/api/careers/openings/${ids.opening}/guest-apply`).set('X-Forwarded-For', ip).send(body);
+    expect(start.status).toBe(202);
+    const call = emails().find((c) => c[0].to === email);
+    expect(call).toBeTruthy();
+    const token = decodeURIComponent(JSON.stringify(call[0]).match(/token=([A-Za-z0-9_%-]+)/)[1]);
+    const confirm = await request(app).post(`/api/careers/openings/${ids.opening}/guest-apply/confirm`).send({ token });
+    expect(confirm.status).toBe(201);
+    const { rows: [guest] } = await pool.query(
+      'SELECT id, is_guest, resume_storage_key, profile_snapshot FROM career_applications WHERE opening_id = $1 AND lower(applicant_email) = $2',
+      [ids.opening, email],
+    );
+    expect(guest.is_guest).toBe(true);
+    expect(guest.resume_storage_key).toBeNull();
+    expect(guest.profile_snapshot).toBeNull();
+
+    // Verified registration (email_verified on the account) claims it.
+    const claimed = await claimGuestApplications(pool, { id: claimer, email, email_verified: true });
+    expect(claimed).toBe(1);
+    const { rows: [claimedApp] } = await pool.query(
+      'SELECT user_id, is_guest, resume_storage_key, profile_snapshot FROM career_applications WHERE id = $1',
+      [guest.id],
+    );
+    expect(claimedApp.user_id).toBe(claimer);
+    expect(claimedApp.is_guest).toBe(false);
+    expect(claimedApp.resume_storage_key).toBe('resume-key-a5');
+    expect(claimedApp.profile_snapshot.added_by_you.headline).toBe('Line cook, ten years');
+
+    const mine = await as(claimer).get('/api/careers/me/applications');
+    expect(mine.status).toBe(200);
+    expect(mine.body.applications.map((a) => Number(a.id))).toContain(Number(guest.id));
+    const card = await as(ids.manager).get(`/api/careers/employer/applications/${guest.id}`);
+    expect(card.status).toBe(200);
+    expect(card.body.application.verified_label).toBe('account');
+    expect(card.body.application.is_guest).toBe(false);
   });
 
   // ── Pipeline, offers, onboarding ──────────────────────────────────────────
@@ -361,12 +426,68 @@ ddescribe('careers (real database)', () => {
     expect(ok.body.offer.status).toBe('pending');
   });
 
+  // Dec 1 audit batch (B19, D-1149): a brand manager can no longer write
+  // and instantly approve their own above-range offer. The offer waits for
+  // a different approver; the owner approves. When the owner is the sole
+  // approver (no brand-scope manager), the owner may approve their own.
+  test('a brand manager cannot approve their own above-range offer', async () => {
+    const applicant = await newUser('b19-brand');
+    const { rows: [app] } = await pool.query(
+      `INSERT INTO career_applications (opening_id, user_id, applicant_email, first_name, last_name, stage, source, authorized_to_work, needs_sponsorship, applicant_number)
+       VALUES ($1, $2, $3, 'Brand', 'Case', 'received', 'direct', TRUE, FALSE, (SELECT COALESCE(MAX(applicant_number), 0) + 1 FROM career_applications WHERE opening_id = $1)) RETURNING id`,
+      [ids.opening, applicant, `b19-brand-${applicant}@example.invalid`],
+    );
+    await pool.query(
+      `INSERT INTO career_hiring_scopes (business_id, membership_id, scope_level) VALUES ($1, $2, 'brand')`,
+      [ids.biz, ids.managerMembership],
+    );
+    const res = await as(ids.manager).post(`/api/careers/employer/applications/${app.id}/offers`, { start_date: START, pay: 22, pay_period: 'hourly', outside_posted_range_reason: 'Ten years on the line' });
+    expect(res.status).toBe(201);
+    expect(res.body.offer.status).toBe('awaiting_approval');
+    expect(res.body.offer.above_range_approved_by).toBeNull();
+    const self = await as(ids.manager).post(`/api/careers/employer/offers/${res.body.offer.id}/approve`);
+    expect(self.status).toBe(403);
+    expect(self.body.code).toBe('approval_self_forbidden');
+    const ok = await as(ids.owner).post(`/api/careers/employer/offers/${res.body.offer.id}/approve`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.offer.status).toBe('pending');
+    expect(String(ok.body.offer.above_range_approved_by)).toBe(String(ids.owner));
+  });
+
+  test('a sole-owner approver may approve their own above-range offer', async () => {
+    await pool.query('DELETE FROM career_hiring_scopes WHERE business_id = $1 AND membership_id = $2', [ids.biz, ids.managerMembership]);
+    const applicant = await newUser('b19-sole');
+    const { rows: [app] } = await pool.query(
+      `INSERT INTO career_applications (opening_id, user_id, applicant_email, first_name, last_name, stage, source, authorized_to_work, needs_sponsorship, applicant_number)
+       VALUES ($1, $2, $3, 'Sole', 'Case', 'received', 'direct', TRUE, FALSE, (SELECT COALESCE(MAX(applicant_number), 0) + 1 FROM career_applications WHERE opening_id = $1)) RETURNING id`,
+      [ids.opening, applicant, `b19-sole-${applicant}@example.invalid`],
+    );
+    const res = await as(ids.owner).post(`/api/careers/employer/applications/${app.id}/offers`, { start_date: START, pay: 22, pay_period: 'hourly', outside_posted_range_reason: 'Ten years on the line' });
+    expect(res.status).toBe(201);
+    expect(res.body.offer.status).toBe('awaiting_approval');
+    expect(res.body.offer.above_range_approved_by).toBeNull();
+    const ok = await as(ids.owner).post(`/api/careers/employer/offers/${res.body.offer.id}/approve`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.offer.status).toBe('pending');
+    expect(String(ok.body.offer.above_range_approved_by)).toBe(String(ids.owner));
+  });
+
   test('only the candidate accepts, and only after identity verification', async () => {
     expect((await as(ids.owner).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' })).status).toBe(404);
     const unverified = await as(ids.worker).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' });
     expect(unverified.status).toBe(403);
     expect(unverified.body.code).toBe('identity_verification_required');
+    // Dec 1 audit batch (A6, D-1120): a manually flipped flag alone no
+    // longer satisfies the gate. Only a fresh real Didit record does.
     await pool.query(`UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1`, [ids.worker]);
+    const flagOnly = await as(ids.worker).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' });
+    expect(flagOnly.status).toBe(403);
+    expect(flagOnly.body.code).toBe('identity_verification_required');
+    await pool.query(
+      `INSERT INTO identity_verifications (user_id, provider, provider_session_id, status)
+       VALUES ($1, 'didit', 'didit-test-session-a6', 'verified')`,
+      [ids.worker],
+    );
     const res = await as(ids.worker).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' });
     expect(res.status).toBe(200);
     expect(res.body.application.stage).toBe('hired');
@@ -464,6 +585,68 @@ ddescribe('careers (real database)', () => {
       [ids.biz, ids.opening, ids.owner]
     );
     expect(await order()).toEqual(before);
+  });
+
+  // Dec 1 audit batch (B14, D-1144): the 'distance' sort is gone — it never
+  // sorted by distance. A request for it falls back to applied order.
+  test('sort=distance falls back to applied order', async () => {
+    const applied = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?sort=applied`);
+    expect(applied.status).toBe(200);
+    expect(applied.body.sort).toBe('applied');
+    const distance = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?sort=distance`);
+    expect(distance.status).toBe(200);
+    expect(distance.body.sort).toBe('applied');
+    expect(distance.body.applications.map((a) => a.id)).toEqual(applied.body.applications.map((a) => a.id));
+  });
+
+  // Dec 1 audit batch (B16, D-1146): the application list is keyset
+  // paginated, and board loads no longer write access rows — a row is
+  // written when a card is opened.
+  test('application list paginates by cursor without overlap or loss', async () => {
+    const full = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?limit=200`);
+    expect(full.status).toBe(200);
+    const expected = full.body.applications.map((a) => a.id);
+    expect(expected.length).toBeGreaterThanOrEqual(2);
+    expect(full.body.next_cursor).toBeNull();
+
+    const seen = [];
+    let cursor = null;
+    let pages = 0;
+    do {
+      const page = await as(ids.owner).get(
+        `/api/careers/employer/openings/${ids.opening}/applications?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      expect(page.status).toBe(200);
+      expect(page.body.applications).toHaveLength(1);
+      seen.push(page.body.applications[0].id);
+      cursor = page.body.next_cursor;
+      pages += 1;
+      expect(pages).toBeLessThanOrEqual(expected.length + 1);
+    } while (cursor);
+    expect(seen).toEqual(expected);
+
+    const bad = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?cursor=!!!not-a-cursor!!!`);
+    expect(bad.status).toBe(400);
+    expect(bad.body.code).toBe('invalid_cursor');
+  });
+
+  test('board loads write no access rows; opening a card writes one', async () => {
+    const { rows: [withUser] } = await pool.query(
+      'SELECT id, user_id FROM career_applications WHERE opening_id = $1 AND user_id IS NOT NULL ORDER BY id LIMIT 1',
+      [ids.opening],
+    );
+    expect(withUser).toBeDefined();
+    const count = async () => (await pool.query(
+      'SELECT COUNT(*)::int AS n FROM career_profile_access_log WHERE application_id = $1',
+      [withUser.id],
+    )).rows[0].n;
+    const before = await count();
+    const list = await as(ids.owner).get(`/api/careers/employer/openings/${ids.opening}/applications?limit=200`);
+    expect(list.status).toBe(200);
+    expect(await count()).toBe(before);
+    const detail = await as(ids.owner).get(`/api/careers/employer/applications/${withUser.id}`);
+    expect(detail.status).toBe(200);
+    expect(await count()).toBe(before + 1);
   });
 
   test('impact ratio under 0.8 switches AI ranking off for that scope', async () => {
@@ -566,6 +749,18 @@ ddescribe('careers (real database)', () => {
     expect(low.status).toBe(400);
     const ok = await as(ids.superAdmin).put('/api/careers/admin/retention-rules', { country: 'US', region: 'TX', applies_to: 'application', keep_months: 24, legal_source: 'Counsel memo 2026-10' });
     expect(ok.status).toBe(200);
+  });
+
+  // Dec 1 audit batch (B13, D-1143): the money/market writes require a
+  // super-admin. A plain admin (even one who could hold manage_hiring)
+  // is refused before the handler runs.
+  test('non-super admins cannot write retention rules, EOR markets or pay rules', async () => {
+    const retention = await as(ids.admin).put('/api/careers/admin/retention-rules', { country: 'US', region: 'TX', applies_to: 'application', keep_months: 24, legal_source: 'Counsel memo 2026-10' });
+    expect(retention.status).toBe(403);
+    const eor = await as(ids.admin).put('/api/careers/admin/eor/markets', { country: 'US', region: 'TX', enabled: true });
+    expect(eor.status).toBe(403);
+    const pay = await as(ids.admin).put('/api/careers/admin/pay-rules/TEST-CODE', { enabled: true });
+    expect(pay.status).toBe(403);
   });
 
   test('vendor webhooks are off until configured', async () => {

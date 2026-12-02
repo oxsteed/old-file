@@ -59,6 +59,13 @@ export function useConversationChat(
   // Terminal send states: the composer stays disabled until the thread changes.
   const [sendBlocked, setSendBlocked] = useState(false);
   const [counterpartInactive, setCounterpartInactive] = useState(false);
+  // Dec 1 audit batch (C2, D-1158): an admin-blocked conversation refuses
+  // writes with 409 conversation_blocked.
+  const [conversationBlocked, setConversationBlocked] = useState(false);
+  // Reset by the thread after the viewer unblocks the other party: a block
+  // refuses the blocker's own sends too, so unblocking must re-enable the
+  // composer without a reload.
+  const resetSendBlocked = useCallback(() => setSendBlocked(false), []);
   // Message history pagination (server limit/offset).
   const [olderLoading, setOlderLoading] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -571,6 +578,17 @@ export function useConversationChat(
         toast.error(t('messages.recipientInactiveText'));
         return;
       }
+      if (terminalState === 'conversation_blocked') {
+        // Dec 1 audit batch (C2, D-1158): the conversation was blocked by
+        // an admin — terminal state with a customer-facing explanation.
+        setConversationBlocked(true);
+        pendingTempRef.current.delete(tempId);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
+        );
+        toast.error(t('messages.conversationBlockedText'));
+        return;
+      }
       console.error('[useConversationChat] send error:', err);
       pendingTempRef.current.delete(tempId);
       setMessages((prev) =>
@@ -581,7 +599,7 @@ export function useConversationChat(
 
   const sendMessage = useCallback(async ({ content, attachments } = {}) => {
     // Terminal states: the composer is disabled, so never attempt a send.
-    if (sendBlocked || counterpartInactive) return;
+    if (sendBlocked || counterpartInactive || conversationBlocked) return;
     const storedAttachments = (attachments || []).map(toStoredAttachment).filter(Boolean);
     const text = (content ?? newMessage).trim();
     if ((!text && storedAttachments.length === 0) || sending || !conversationId) return;
@@ -614,7 +632,7 @@ export function useConversationChat(
     inputRef.current?.focus();
 
     await sendContent(text, tempId, storedAttachments, clientMessageId);
-  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive]);
+  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
 
   const handleSend = useCallback(async (e) => {
     e?.preventDefault?.();
@@ -622,7 +640,7 @@ export function useConversationChat(
   }, [sendMessage]);
 
   const retryMessage = useCallback(async (tempId) => {
-    if (sendBlocked || counterpartInactive) return;
+    if (sendBlocked || counterpartInactive || conversationBlocked) return;
     setMessages((prev) =>
       prev.map((m) => (m.id === tempId ? { ...m, _pending: true, _failed: false } : m))
     );
@@ -644,7 +662,7 @@ export function useConversationChat(
       pendingClientMessageRef.current.set(clientMessageId, tempId);
       await sendContent(msg.content || '', tempId, msg.attachments || [], clientMessageId);
     }
-  }, [sendContent, sendBlocked, counterpartInactive]);
+  }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -680,6 +698,8 @@ export function useConversationChat(
     notFound,
     sendBlocked,
     counterpartInactive,
+    conversationBlocked,
+    resetSendBlocked,
     otherTyping,
     showSeen,
     lastSentByMe,
