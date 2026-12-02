@@ -10,6 +10,32 @@ const { toPublicQuoteCard } = require('../services/chatQuotes');
 const { toPublicPopCard } = require('../services/chatProofOfPayment');
 const { toPublicAgreementCard } = require('../services/chatAgreements');
 const { toPublicPaymentRequestCard } = require('../services/chatOxsteedCreditPayment');
+const { maskEmail } = require('../utils/directQuote');
+
+// Dec 1 audit batch (A15, D-1131): escape LIKE wildcards in the admin
+// conversation search (same shape as statementSearchService.escapeLike).
+function escapeLike(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+}
+
+// Dec 1 audit batch (A15, D-1131): explicit guest-inquiry column list.
+// The two token hashes are deliberately excluded — a break-glass read
+// must never return credential material.
+const GUEST_INQUIRY_COLUMNS = [
+  'id', 'helper_id', 'business_id', 'guest_name', 'guest_email', 'message',
+  'created_at', 'session_status', 'helper_invitation_sent_at',
+  'helper_response_deadline', 'ai_fallback_triggered_at',
+  'helper_claimed_from_ai_at', 'last_guest_message_at',
+  'last_helper_message_at', 'last_activity_at', 'guest_abandoned_at',
+  'guest_consent_monitoring', 'consent_requested_at', 'consent_accepted_at',
+  'ai_messages_count', 'helper_messages_count', 'guest_messages_count',
+  'total_resolution_time_seconds', 'ai_summary', 'suggested_next_step',
+  'guest_id', 'claimed_user_id', 'claimed_conversation_id', 'claimed_at',
+  'guest_token_expires_at', 'guest_verified_at', 'verification_status',
+  'client_request_id', 'guest_history_access_code_expires_at',
+  'guest_history_access_code_used_at', 'verification_last_sent_at',
+  'verification_send_count',
+].join(', ');
 
 async function writeBreakGlassLog({ adminId, conversationId, guestSessionId, reason, req }) {
   await db.query(
@@ -97,17 +123,22 @@ async function loadLinkedArtifacts(conversationId) {
 
 exports.listConversations = async (req, res) => {
   try {
-    const { search = '', status = '', page = 1, limit = 25 } = req.query;
-    const offset = (parseInt(page, 10) - 1) * parseInt(limit, 10);
+    // Dec 1 audit batch (A15, D-1131): limit is capped (B11's cap lands
+    // here too) and page/limit are validated so a bogus value cannot
+    // produce a LIMIT NaN 500 or an unbounded dump.
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 100);
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const { search = '', status = '' } = req.query;
+    const offset = (page - 1) * limit;
     const params = [];
     let p = 1;
     const conds = [];
 
     if (search) {
       conds.push(
-        `(cu.email ILIKE $${p} OR hu.email ILIKE $${p} OR cu.first_name || ' ' || cu.last_name ILIKE $${p} OR hu.first_name || ' ' || hu.last_name ILIKE $${p})`,
+        `(cu.email ILIKE $${p} ESCAPE '\\' OR hu.email ILIKE $${p} ESCAPE '\\' OR cu.first_name || ' ' || cu.last_name ILIKE $${p} ESCAPE '\\' OR hu.first_name || ' ' || hu.last_name ILIKE $${p} ESCAPE '\\')`,
       );
-      params.push(`%${search}%`);
+      params.push(`%${escapeLike(search)}%`);
       p++;
     }
     if (status) {
@@ -135,7 +166,7 @@ exports.listConversations = async (req, res) => {
        ORDER BY c.last_message_at DESC NULLS LAST
        LIMIT $${p} OFFSET $${p + 1}
     `,
-      [...params, parseInt(limit, 10), offset],
+      [...params, limit, offset],
     );
 
     const { rows: countRows } = await db.query(
@@ -156,7 +187,16 @@ exports.listConversations = async (req, res) => {
       /* ignore */
     }
 
-    res.json({ conversations: rows, total: parseInt(countRows[0].count, 10) });
+    // Dec 1 audit batch (A15, D-1131): the list masks emails. Full
+    // addresses are revealed only by a break-glass thread open
+    // (getThread), which requires a reason and is audited.
+    const masked = rows.map((r) => ({
+      ...r,
+      customer_email: maskEmail(r.customer_email),
+      helper_email: maskEmail(r.helper_email),
+    }));
+
+    res.json({ conversations: masked, total: parseInt(countRows[0].count, 10) });
   } catch (err) {
     logger.error('listConversations error', { err });
     res.status(500).json({ error: 'Failed to fetch conversations.' });
@@ -302,20 +342,24 @@ exports.setConversationStatus = async (req, res) => {
 };
 
 /**
- * GET /api/admin/super/guest-inquiries/:id?reason=
+ * GET /api/admin/super/guest-inquiries/:id
+ * Dec 1 audit batch (A15, D-1131): the reason comes from the body or the
+ * x-break-glass-reason header only. The query string is deliberately NOT
+ * accepted: URLs land in proxy/access logs, and the reason is sensitive
+ * (same rule as getThread / breakGlass, ADM-124).
  */
 exports.getGuestInquiry = async (req, res) => {
   try {
     const { id } = req.params;
     const normalized = normalizeBreakGlassReason(
-      req.query.reason || req.body?.reason || req.headers['x-break-glass-reason'],
+      req.body?.reason || req.headers['x-break-glass-reason'],
     );
     if (!normalized.ok) {
       return res.status(400).json({ error: normalized.error, code: 'break_glass_reason_required' });
     }
 
     const { rows } = await db
-      .query(`SELECT * FROM guest_profile_chat_inbound WHERE id = $1`, [id])
+      .query(`SELECT ${GUEST_INQUIRY_COLUMNS} FROM guest_profile_chat_inbound WHERE id = $1`, [id])
       .catch(() => ({ rows: [] }));
     if (!rows.length) return res.status(404).json({ error: 'Guest inquiry not found.' });
 

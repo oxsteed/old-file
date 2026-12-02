@@ -470,3 +470,126 @@ describe('Dec 1 audit batch A8: setConversationStatus block hardening', () => {
     )).toBe(true);
   });
 });
+
+// ─── Dec 1 audit batch A15 (D-1131) ─────────────────────────────────────────
+
+describe('Dec 1 audit batch A15: admin conversation list hardening', () => {
+  const listReq = (query = {}) => ({
+    user: { id: 'super-1', role: 'super_admin' },
+    isSuper: true,
+    params: {},
+    query,
+    body: {},
+    headers: {},
+  });
+
+  const listRows = [{
+    id: 'conv-1', status: 'active', last_message_at: '2026-12-01T00:00:00.000Z',
+    created_at: '2026-12-01T00:00:00.000Z', job_id: null, business_id: null,
+    job_title: null, customer_id: 'c1', customer_name: 'Alice A',
+    customer_email: 'alice@example.com', helper_id: 'h1', helper_name: 'Bob B',
+    helper_email: 'bob@work.org', message_count: 3,
+  }];
+
+  function mockListQuery() {
+    mockQuery.mockImplementation(async (sql) => {
+      const q = String(sql);
+      // The list SELECT embeds a COUNT(*) subquery for message_count, so
+      // match the count query by its own SELECT shape, not by COUNT(*).
+      if (q.includes('SELECT COUNT(*) FROM conversations c')) return { rows: [{ count: '1' }] };
+      if (q.includes('FROM conversations c')) return { rows: listRows };
+      return { rows: [], rowCount: 0 };
+    });
+  }
+
+  test('list masks customer and helper emails', async () => {
+    mockListQuery();
+    const res = mockRes();
+    await conversationsAdminController.listConversations(listReq({}), res);
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.conversations[0].customer_email).toBe('a***@e***.com');
+    expect(payload.conversations[0].helper_email).toBe('b***@w***.org');
+    expect(payload.conversations[0].customer_name).toBe('Alice A');
+  });
+
+  test('list caps limit at 100', async () => {
+    mockListQuery();
+    const res = mockRes();
+    await conversationsAdminController.listConversations(listReq({ limit: '500' }), res);
+    const listCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM conversations c'));
+    expect(listCall[1][listCall[1].length - 2]).toBe(100);
+  });
+
+  test('list escapes LIKE wildcards in the search term', async () => {
+    mockListQuery();
+    const res = mockRes();
+    await conversationsAdminController.listConversations(listReq({ search: '100%_x' }), res);
+    const listCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM conversations c'));
+    expect(listCall[0]).toContain("ESCAPE '\\'");
+    expect(listCall[1][0]).toBe('%100\\%\\_x%');
+  });
+
+  test('guest-inquiry query-string reason is rejected', async () => {
+    const res = mockRes();
+    await conversationsAdminController.getGuestInquiry({
+      user: { id: 'super-1', role: 'super_admin' },
+      isSuper: true,
+      params: { id: 'gs-1' },
+      query: { reason: 'investigating a guest complaint' },
+      body: {},
+      headers: {},
+    }, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'break_glass_reason_required' }));
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('guest-inquiry never returns token hashes', async () => {
+    // The mock simulates the DB honoring the explicit column list: the
+    // row it returns carries no hash fields, because the SQL never asks
+    // for them. The SQL assertions below are the real guard.
+    const sessionRow = {
+      id: 'gs-1', guest_name: 'Guest', guest_email: 'g@example.com',
+      guest_token_expires_at: null, verification_status: 'verified',
+    };
+    mockQuery.mockImplementation(async (sql) => {
+      const q = String(sql);
+      if (q.includes('guest_profile_chat_inbound')) return { rows: [sessionRow] };
+      if (q.includes('INSERT INTO')) return { rows: [{ id: 'log-1' }] };
+      return { rows: [], rowCount: 0 };
+    });
+    const res = mockRes();
+    await conversationsAdminController.getGuestInquiry({
+      user: { id: 'super-1', role: 'super_admin' },
+      isSuper: true,
+      params: { id: 'gs-1' },
+      query: {},
+      body: { reason: 'investigating a guest complaint' },
+      headers: {},
+    }, res);
+    const sessionCall = mockQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('guest_profile_chat_inbound'));
+    expect(sessionCall[0]).not.toContain('SELECT *');
+    expect(sessionCall[0]).not.toContain('guest_access_token_hash');
+    expect(sessionCall[0]).not.toContain('guest_history_access_code_hash');
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.guest_inquiry).not.toHaveProperty('guest_access_token_hash');
+    expect(payload.guest_inquiry).not.toHaveProperty('guest_history_access_code_hash');
+    expect(payload.guest_inquiry.guest_email).toBe('g@example.com');
+  });
+
+  test('list and guest-inquiry routes require the investigate_conversations grant', () => {
+    const fs = require('fs');
+    const src = fs.readFileSync(
+      require('path').join(__dirname, '..', 'routes', 'admin.js'), 'utf8');
+    const listLine = src.split('\n').find((l) =>
+      l.includes("get('/super/conversations'") && l.includes('listConversations'));
+    const guestLine = src.split('\n').find((l) =>
+      l.includes("get('/super/guest-inquiries/:id'") && l.includes('getGuestInquiry'));
+    expect(listLine).toBeDefined();
+    expect(guestLine).toBeDefined();
+    expect(listLine).toContain("requirePermission('investigate_conversations')");
+    expect(guestLine).toContain("requirePermission('investigate_conversations')");
+  });
+});

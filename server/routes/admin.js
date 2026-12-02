@@ -545,12 +545,15 @@ router.get('/users/:userId/support-tickets', requireAdmin, requirePermission('ma
 // Conversations (super-admin only - every read is audited)
 // ADM-124: reading a full private thread requires the
 // investigate_conversations grant, same as the break-glass POST.
-router.get('/super/conversations',              requireSuperAdmin, convAdminCtrl.listConversations);
+// Dec 1 audit batch (A15, D-1131): the list and the guest-inquiry read
+// carry the same grant (super-admins pass unconditionally today, so this
+// binds if either route is ever widened to non-super-admins).
+router.get('/super/conversations',              requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.listConversations);
 router.get('/super/conversations/:id',          requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.getThread);
 router.post('/super/conversations/:id/break-glass', requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.breakGlass);
 router.put('/super/conversations/:id/status', requireSuperAdmin, convAdminCtrl.setConversationStatus);
 router.post('/super/conversations/:id/status', requireSuperAdmin, convAdminCtrl.setConversationStatus);
-router.get('/super/guest-inquiries/:id',        requireSuperAdmin, convAdminCtrl.getGuestInquiry);
+router.get('/super/guest-inquiries/:id',        requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.getGuestInquiry);
 
 // Admin account management - delegatable via manage_admin_accounts grant
 // Email-audit batch A2 (D-1001): creating, enabling, restoring, or
