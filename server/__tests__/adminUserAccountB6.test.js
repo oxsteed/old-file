@@ -31,6 +31,13 @@ jest.mock('../services/socketService', () => ({
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('../middleware/requireFreshAuth', () => ({
+  latestFreshAuthEvent: jest.fn().mockResolvedValue(null),
+  FRESH_AUTH_TTL_MINUTES: 15,
+}));
+jest.mock('../services/accountDeletionGuard', () => ({
+  findFinancialBlockers: jest.fn().mockResolvedValue([]),
+}));
 jest.mock('../utils/email', () => {
   const actual = jest.requireActual('../utils/email');
   return { ...actual, sendAdminEmailChangedEmail: jest.fn().mockResolvedValue({ success: true }) };
@@ -51,6 +58,8 @@ const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { logAdminAction } = require('../services/auditService');
 const { revokeAllUserTokens } = require('../services/tokenRevocationService');
 const { sendAdminEmailChangedEmail } = require('../utils/email');
+const { latestFreshAuthEvent } = require('../middleware/requireFreshAuth');
+const { findFinancialBlockers } = require('../services/accountDeletionGuard');
 const superCtrl = require('../controllers/superAdminController');
 
 const ADMIN_ID = '00000000-0000-4000-8000-000000000999';
@@ -313,5 +322,74 @@ describe('ADM-171: canonical hasGlobalGrant is delegation-aware', () => {
     );
     expect(src).toMatch(/require\('\.\.\/middleware\/adminAuth'\)/);
     expect(src).not.toMatch(/FROM admin_permission_grants/);
+  });
+});
+
+describe('A13 (Dec 1 batch): deleteUser force step-up and transactional audit', () => {
+  const USER_ID = '00000000-0000-4000-8000-000000000001';
+  const customerRow = {
+    id: USER_ID, first_name: 'U', last_name: 'Ser', email: 'u@x.com',
+    role: 'customer', deleted_at: null, deletion_scheduled_at: null, is_banned: false,
+  };
+  const deleteReq = (body) => adminReq({
+    params: { userId: USER_ID },
+    body,
+    user: { id: ADMIN_ID, role: 'super_admin' },
+  });
+  // Mock order: user SELECT, active-jobs SELECT, pending-payments SELECT,
+  // team-members count; sessions + transaction UPDATEs fall to the default.
+  const queueReads = (jobs = []) => {
+    mockQuery.mockResolvedValue({ rows: [] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [customerRow] })
+      .mockResolvedValueOnce({ rows: jobs })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ count: 0 }] });
+  };
+
+  test('force delete without fresh step-up 401s and deletes nothing', async () => {
+    queueReads([{ id: 1, title: 'Sink fix', status: 'in_progress' }]);
+    const res = mockRes();
+    await superCtrl.deleteUser(deleteReq({ reason: 'bad actor', force: true }), res);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'fresh_auth_required' }));
+    expect(latestFreshAuthEvent).toHaveBeenCalledWith(ADMIN_ID, 'super_admin_delete_force');
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE users SET/.test(sql))).toBe(false);
+    expect(logAdminAction).not.toHaveBeenCalled();
+  });
+
+  test('force delete with fresh step-up proceeds and audits in the transaction', async () => {
+    latestFreshAuthEvent.mockResolvedValueOnce({ id: 'evt-1' });
+    queueReads([{ id: 1, title: 'Sink fix', status: 'in_progress' }]);
+    const res = mockRes();
+    await superCtrl.deleteUser(deleteReq({ reason: 'bad actor', force: true }), res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('30 days'),
+    }));
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE users SET/.test(sql))).toBe(true);
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      client: expect.any(Object),
+      action: 'user_deletion_scheduled',
+    }));
+  });
+
+  test('non-force delete with active jobs 409s without consuming step-up', async () => {
+    queueReads([{ id: 1, title: 'Sink fix', status: 'in_progress' }]);
+    const res = mockRes();
+    await superCtrl.deleteUser(deleteReq({ reason: 'bad actor' }), res);
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ canForce: true }));
+    expect(latestFreshAuthEvent).not.toHaveBeenCalled();
+  });
+
+  test('financial blockers refuse force deletes without consuming step-up', async () => {
+    findFinancialBlockers.mockResolvedValueOnce([{ kind: 'credit_balance', amount_cents: 500 }]);
+    queueReads([]);
+    const res = mockRes();
+    await superCtrl.deleteUser(deleteReq({ reason: 'bad actor', force: true }), res);
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ canForce: false }));
+    expect(latestFreshAuthEvent).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE users SET/.test(sql))).toBe(false);
   });
 });

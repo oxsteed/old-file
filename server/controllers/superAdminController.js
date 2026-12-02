@@ -3230,6 +3230,21 @@ exports.deleteUser = async (req, res) => {
     ).catch(() => ({ rows: [{ count: 0 }] }));
     const memberCount = parseInt(teamMembers[0]?.count || 0);
 
+    // Dec 1 audit batch (A13, D-1129): force-overriding the job/payment
+    // blocks is a destructive, unreviewable act, so it requires fresh
+    // step-up. Checked here, after every guard: the step-up event is
+    // single-use, so it is only consumed when the delete will proceed
+    // (financial blockers above already refused without touching it).
+    if (force) {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'super_admin_delete_force');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+    }
+
     // ── Lock the account immediately ──────────────────────────────────────
 
     try {
@@ -3254,42 +3269,47 @@ exports.deleteUser = async (req, res) => {
 
     const thirtyDaysFromNow = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    if (hasMig165) {
-      // Full soft-delete with 30-day scheduling (migration 165 columns present)
-      const originalEmailHash = crypto
-        .createHash('sha256')
-        .update(user.email.toLowerCase().trim())
-        .digest('hex');
+    // Dec 1 audit batch (A13, D-1129): the lock and the audit row write in
+    // one transaction. The old code swallowed audit failures, so a delete
+    // could land with no record of who ordered it; now an audit failure
+    // rolls the delete back.
+    await withTransaction(db, async (client) => {
+      if (hasMig165) {
+        // Full soft-delete with 30-day scheduling (migration 165 columns present)
+        const originalEmailHash = crypto
+          .createHash('sha256')
+          .update(user.email.toLowerCase().trim())
+          .digest('hex');
 
-      // Build SET clause for only columns that exist
-      const sets = [
-        'is_active = FALSE',
-        'deleted_at = NOW()',
-        'updated_at = NOW()',
-      ];
-      const params = [String(userId)];
-      let pi = 2;
+        // Build SET clause for only columns that exist
+        const sets = [
+          'is_active = FALSE',
+          'deleted_at = NOW()',
+          'updated_at = NOW()',
+        ];
+        const params = [String(userId)];
+        let pi = 2;
 
-      if (hasDeletionScheduled) { sets.push(`deletion_scheduled_at = $${pi++}`); params.push(thirtyDaysFromNow); }
-      if (hasDeletionType)      { sets.push(`deletion_type = $${pi++}`); params.push('admin'); }
-      if (hasDeletionReason)    { sets.push(`deletion_reason = $${pi++}`); params.push(reason || null); }
-      if (hasDeletionAdminId)   { sets.push(`deletion_admin_id = $${pi++}`); params.push(adminId); }
-      if (hasWasBanned)         { sets.push(`was_banned_at_deletion = $${pi++}`); params.push(user.is_banned || false); }
-      if (hasOriginalEmailHash) { sets.push(`original_email_hash = $${pi++}`); params.push(originalEmailHash); }
+        if (hasDeletionScheduled) { sets.push(`deletion_scheduled_at = $${pi++}`); params.push(thirtyDaysFromNow); }
+        if (hasDeletionType)      { sets.push(`deletion_type = $${pi++}`); params.push('admin'); }
+        if (hasDeletionReason)    { sets.push(`deletion_reason = $${pi++}`); params.push(reason || null); }
+        if (hasDeletionAdminId)   { sets.push(`deletion_admin_id = $${pi++}`); params.push(adminId); }
+        if (hasWasBanned)         { sets.push(`was_banned_at_deletion = $${pi++}`); params.push(user.is_banned || false); }
+        if (hasOriginalEmailHash) { sets.push(`original_email_hash = $${pi++}`); params.push(originalEmailHash); }
 
-      await db.query(`UPDATE users SET ${sets.join(', ')} WHERE ${userIdEq('id')}`, params);
-    } else {
-      // Fallback: migration 165 not yet applied — use only pre-existing columns
-      // Still locks the account and marks deleted_at; no 30-day scheduling yet
-      logger.warn('deleteUser: migration 165 columns not present — using legacy soft-delete fallback', { userId });
-      await db.query(
-        `UPDATE users SET is_active = FALSE, deleted_at = NOW(), updated_at = NOW() WHERE ${userIdEq('id')}`,
-        [String(userId)]
-      );
-    }
+        await client.query(`UPDATE users SET ${sets.join(', ')} WHERE ${userIdEq('id')}`, params);
+      } else {
+        // Fallback: migration 165 not yet applied — use only pre-existing columns
+        // Still locks the account and marks deleted_at; no 30-day scheduling yet
+        logger.warn('deleteUser: migration 165 columns not present — using legacy soft-delete fallback', { userId });
+        await client.query(
+          `UPDATE users SET is_active = FALSE, deleted_at = NOW(), updated_at = NOW() WHERE ${userIdEq('id')}`,
+          [String(userId)]
+        );
+      }
 
-    try {
       await logAdminAction({
+        client,
         adminId,
         action: 'user_deletion_scheduled',
         targetType: 'user',
@@ -3299,7 +3319,7 @@ exports.deleteUser = async (req, res) => {
         after: { deleted_at: new Date().toISOString(), ...(hasMig165 ? { deletion_scheduled_at: thirtyDaysFromNow.toISOString() } : {}) },
         req,
       });
-    } catch { /* audit non-fatal */ }
+    }, 'admin_delete_user');
 
     const graceEndIso = hasMig165 ? thirtyDaysFromNow.toISOString() : null;
     await notifyUserAccountEvent(userId, {

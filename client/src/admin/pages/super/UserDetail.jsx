@@ -362,6 +362,7 @@ export default function UserDetail() {
         stepUpPurpose === 'super_admin_password_set' ? 'adminUserDetail.password.stepupFailed'
         : stepUpPurpose === 'admin_account_request' ? 'adminUserDetail.adminAccountRequest.stepupFailed'
         : stepUpPurpose === 'admin_account_change' ? 'adminUserDetail.adminAccountChange.stepupFailed'
+        : stepUpPurpose === 'super_admin_delete_force' ? 'adminUserDetail.delete.stepupFailed'
         : 'adminUserDetail.impersonate.stepupFailed')));
     } finally { setStepUpVerifying(false); }
   };
@@ -389,6 +390,14 @@ export default function UserDetail() {
       codeLabel: t('adminUserDetail.adminAccountChange.stepupCode'),
       cancelLabel: t('adminUserDetail.adminAccountChange.stepupCancel'),
       verifyLabel: t('adminUserDetail.adminAccountChange.stepupVerify'),
+    }
+    : stepUpPurpose === 'super_admin_delete_force'
+    ? {
+      title: t('adminUserDetail.delete.stepupTitle'),
+      body: t('adminUserDetail.delete.stepupBody'),
+      codeLabel: t('adminUserDetail.delete.stepupCode'),
+      cancelLabel: t('adminUserDetail.delete.stepupCancel'),
+      verifyLabel: t('adminUserDetail.delete.stepupVerify'),
     }
     : {};
 
@@ -764,6 +773,33 @@ export default function UserDetail() {
     if (!reason.trim()) { flash('error', t('adminUserDetail.delete.reasonRequired')); return; }
 
     setWorking(true);
+    // Dec 1 audit batch (A13, D-1129): force-overriding the job/payment
+    // blocks requires fresh step-up. Prompt first, then post; a 401
+    // fresh_auth_required re-prompts instead of failing silently (the
+    // event may have lapsed between verify and post). Cancelling the
+    // prompt abandons the force delete.
+    const forceDeleteAccount = async (reasonText) => {
+      const firstCode = await promptStepUpCode('super_admin_delete_force');
+      if (!firstCode) return;
+      for (;;) {
+        try {
+          const { data: res2 } = await adminApi.delete(`/admin/users/${userId}`, {
+            data: { reason: reasonText, force: true },
+          });
+          flash('success', res2.message);
+          fetchUser();
+          break;
+        } catch (e2) {
+          if (e2.response?.status === 401 && e2.response?.data?.code === 'fresh_auth_required') {
+            const code = await promptStepUpCode('super_admin_delete_force');
+            if (!code) break;
+            continue;
+          }
+          flash('error', parseApiError(e2, t('adminUserDetail.delete.forceFailed')));
+          break;
+        }
+      }
+    };
     try {
       const { data: res } = await adminApi.delete(`/admin/users/${userId}`, {
         data: { reason: reason.trim() },
@@ -778,33 +814,13 @@ export default function UserDetail() {
         const forceIt = await confirmDestructive({
           description: t('adminUserDetail.delete.forceJobsConfirm', { count: serverErr.activeJobs.length, jobList }),
         });
-        if (forceIt) {
-          try {
-            const { data: res2 } = await adminApi.delete(`/admin/users/${userId}`, {
-              data: { reason: reason.trim(), force: true },
-            });
-            flash('success', res2.message);
-            fetchUser();
-          } catch (e2) {
-            flash('error', parseApiError(e2, t('adminUserDetail.delete.forceFailed')));
-          }
-        }
+        if (forceIt) await forceDeleteAccount(reason.trim());
       } else if (serverErr?.canForce && serverErr?.pendingPaymentCount) {
         // Pending payments — same force pattern
         const forceIt = await confirmDestructive({
           description: t('adminUserDetail.delete.forcePaymentsConfirm', { count: serverErr.pendingPaymentCount }),
         });
-        if (forceIt) {
-          try {
-            const { data: res2 } = await adminApi.delete(`/admin/users/${userId}`, {
-              data: { reason: reason.trim(), force: true },
-            });
-            flash('success', res2.message);
-            fetchUser();
-          } catch (e2) {
-            flash('error', parseApiError(e2, t('adminUserDetail.delete.forceFailed')));
-          }
-        }
+        if (forceIt) await forceDeleteAccount(reason.trim());
       } else {
         flash('error', parseApiError(err, t('adminUserDetail.delete.scheduleFailed')));
       }
