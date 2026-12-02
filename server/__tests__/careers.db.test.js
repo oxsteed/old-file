@@ -327,6 +327,53 @@ ddescribe('careers (real database)', () => {
     expect(capped.status).toBe(429);
   });
 
+  test('a guest application claimed at verified registration presents as an account', async () => {
+    const { claimGuestApplications } = require('../services/careers/applications');
+    const claimer = await newUser('claimer');
+    const email = mockUsers.get(claimer).email;
+    await pool.query(
+      `INSERT INTO career_profiles (user_id, headline, summary, resume_storage_key)
+       VALUES ($1, 'Line cook, ten years', 'Short-order and grill', 'resume-key-a5')`,
+      [claimer],
+    );
+    const body = { email, first_name: 'Gia', last_name: 'Guest', age_attested: true, ...applyBody };
+    const ip = `10.${crypto.randomInt(255)}.${crypto.randomInt(255)}.${crypto.randomInt(255)}`;
+    const start = await request(app).post(`/api/careers/openings/${ids.opening}/guest-apply`).set('X-Forwarded-For', ip).send(body);
+    expect(start.status).toBe(202);
+    const call = emails().find((c) => c[0].to === email);
+    expect(call).toBeTruthy();
+    const token = decodeURIComponent(JSON.stringify(call[0]).match(/token=([A-Za-z0-9_%-]+)/)[1]);
+    const confirm = await request(app).post(`/api/careers/openings/${ids.opening}/guest-apply/confirm`).send({ token });
+    expect(confirm.status).toBe(201);
+    const { rows: [guest] } = await pool.query(
+      'SELECT id, is_guest, resume_storage_key, profile_snapshot FROM career_applications WHERE opening_id = $1 AND lower(applicant_email) = $2',
+      [ids.opening, email],
+    );
+    expect(guest.is_guest).toBe(true);
+    expect(guest.resume_storage_key).toBeNull();
+    expect(guest.profile_snapshot).toBeNull();
+
+    // Verified registration (email_verified on the account) claims it.
+    const claimed = await claimGuestApplications(pool, { id: claimer, email, email_verified: true });
+    expect(claimed).toBe(1);
+    const { rows: [claimedApp] } = await pool.query(
+      'SELECT user_id, is_guest, resume_storage_key, profile_snapshot FROM career_applications WHERE id = $1',
+      [guest.id],
+    );
+    expect(claimedApp.user_id).toBe(claimer);
+    expect(claimedApp.is_guest).toBe(false);
+    expect(claimedApp.resume_storage_key).toBe('resume-key-a5');
+    expect(claimedApp.profile_snapshot.added_by_you.headline).toBe('Line cook, ten years');
+
+    const mine = await as(claimer).get('/api/careers/me/applications');
+    expect(mine.status).toBe(200);
+    expect(mine.body.applications.map((a) => Number(a.id))).toContain(Number(guest.id));
+    const card = await as(ids.manager).get(`/api/careers/employer/applications/${guest.id}`);
+    expect(card.status).toBe(200);
+    expect(card.body.application.verified_label).toBe('account');
+    expect(card.body.application.is_guest).toBe(false);
+  });
+
   // ── Pipeline, offers, onboarding ──────────────────────────────────────────
 
   test('stage moves, interviews and the no-hire-button rule', async () => {
@@ -366,7 +413,17 @@ ddescribe('careers (real database)', () => {
     const unverified = await as(ids.worker).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' });
     expect(unverified.status).toBe(403);
     expect(unverified.body.code).toBe('identity_verification_required');
+    // Dec 1 audit batch (A6, D-1120): a manually flipped flag alone no
+    // longer satisfies the gate. Only a fresh real Didit record does.
     await pool.query(`UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1`, [ids.worker]);
+    const flagOnly = await as(ids.worker).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' });
+    expect(flagOnly.status).toBe(403);
+    expect(flagOnly.body.code).toBe('identity_verification_required');
+    await pool.query(
+      `INSERT INTO identity_verifications (user_id, provider, provider_session_id, status)
+       VALUES ($1, 'didit', 'didit-test-session-a6', 'verified')`,
+      [ids.worker],
+    );
     const res = await as(ids.worker).post(`/api/careers/me/offers/${ids.offer}/decide`, { decision: 'accept' });
     expect(res.status).toBe(200);
     expect(res.body.application.stage).toBe('hired');
