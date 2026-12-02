@@ -613,14 +613,13 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
                 ? String(purchase.id)
                 : null;
 
-          // chat_proof_of_payments.business_id is UUID-typed in migration 534;
-          // conversations.business_id is INT — only store UUID-shaped values here.
+          // Dec 1 audit batch (B9, D-1139): chat_proof_of_payments
+          // .business_id is BIGINT since migration 20261202130100, so the
+          // integer business id is stored directly (the old UUID-shape
+          // gate silently wrote NULL for every real business).
           const popBusinessId =
-            businessId != null &&
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-              String(businessId),
-            )
-              ? String(businessId)
+            businessId != null && Number.isFinite(Number(businessId))
+              ? Number(businessId)
               : null;
 
           const { rows: popRows } = await client.query(
