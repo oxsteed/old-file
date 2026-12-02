@@ -5397,6 +5397,7 @@
     "archivedReadOnly": "This conversation is archived. Restore it to continue messaging."
   },
   "dashboard": {
+    "checkoutCancelled": "Checkout cancelled. No charge was made; you can try again anytime.",
     "welcome": "Welcome back, {{name}}!",
     "greeting": "Good {{time}}, {{name}}",
     "morning": "morning",

@@ -5397,6 +5397,7 @@
     "archivedReadOnly": "Esta conversación está archivada. Restáurala para seguir enviando mensajes."
   },
   "dashboard": {
+    "checkoutCancelled": "Pago cancelado. No se realizó ningún cargo; puedes intentarlo de nuevo cuando quieras.",
     "welcome": "¡Bienvenido de nuevo, {{name}}!",
     "greeting": "Buenos {{time}}, {{name}}",
     "morning": "días",

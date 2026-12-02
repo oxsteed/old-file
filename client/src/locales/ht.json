@@ -5698,6 +5698,7 @@
     "archivedReadOnly": "Konvèsasyon sa a achive. Retabli li pou kontinye voye mesaj."
   },
   "dashboard": {
+    "checkoutCancelled": "Peman anile. Yo pa chaje ou; ou ka eseye ankò nenpòt lè.",
     "welcome": "Byenvini tounen, {{name}}!",
     "greeting": "Bonjou {{time}}, {{name}}",
     "morning": "maten",

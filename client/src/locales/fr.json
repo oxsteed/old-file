@@ -5397,6 +5397,7 @@
     "archivedReadOnly": "Cette conversation est archivée. Restaurez-la pour continuer à échanger."
   },
   "dashboard": {
+    "checkoutCancelled": "Paiement annulé. Aucun débit effectué ; vous pouvez réessayer à tout moment.",
     "welcome": "Bon retour, {{name}} !",
     "greeting": "Bon{{time}}, {{name}}",
     "morning": "jour",

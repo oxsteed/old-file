@@ -46,6 +46,44 @@ function serverSources() {
   return out;
 }
 
+describe('launch-bounced links point at /dashboard directly (Dec 2 B2)', () => {
+  test('no server link still targets a launch-bounced page', () => {
+    // /planned-needs, /car-care and /upgrade all exist as routes but are
+    // unconditionally redirected to /dashboard by getLaunchRedirect, so a
+    // link to them is a pointless round-trip (and for /upgrade the redirect
+    // drops the query string). D-1107: re-point to /dashboard instead.
+    // The API endpoint /api/.../planned-needs and the App.jsx route itself
+    // are not links and are out of scope for this scan.
+    const dead = ["'/planned-needs'", "'/car-care'", '/upgrade?cancelled'];
+    const hits = [];
+    for (const file of serverSources()) {
+      const src = codeOnly(fs.readFileSync(file, 'utf8'));
+      for (const [i, line] of src.split('\n').entries()) {
+        // Only link emissions count: the /planned-needs API route
+        // definition in server/routes/admin.js is not a link.
+        if (!/action_url|actionUrl|cancel_url/.test(line)) continue;
+        for (const needle of dead) {
+          if (line.includes(needle)) hits.push(`${path.relative(REPO_ROOT, file)}:${i + 1}: ${needle}`);
+        }
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  test('the re-pointed targets are the ones actually emitted', () => {
+    expect(codeOnly(read('server/controllers/plannedNeedsController.js'))).toContain("'/dashboard'");
+    expect(codeOnly(read('server/jobs/plannedNeedsScheduler.js'))).toContain("action_url: '/dashboard'");
+    expect(codeOnly(read('server/jobs/vehicleServiceReminderNotices.js'))).toContain("action_url: '/dashboard'");
+    // L3: the cancel URL keeps its ?cancelled=true signal on /dashboard
+    // (the old /upgrade target lost it in the redirect); Dashboard.jsx
+    // consumes it with a toast and clears the param.
+    expect(codeOnly(read('server/controllers/subscriptionController.js'))).toContain('/dashboard?cancelled=true');
+    const dashboard = read('client/src/pages/Dashboard.jsx');
+    expect(dashboard).toContain("searchParams.get('cancelled') === 'true'");
+    expect(dashboard).toContain("t('dashboard.checkoutCancelled')");
+  });
+});
+
 describe('notification deep links land on a tab the page reads (Dec 2 B1)', () => {
   test('no dead ?tab= value survives in a server notification link', () => {
     const dead = [

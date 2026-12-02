@@ -217,7 +217,7 @@ exports.createCheckout = async (req, res, next) => {
       payment_method_types: ['card'],
       line_items: [{ price: stripePrice, quantity: 1 }],
       success_url: `${process.env.APP_URL}/helper-dashboard?subscribed=true`,
-      cancel_url: `${process.env.APP_URL}/upgrade?cancelled=true`,
+      cancel_url: `${process.env.APP_URL}/dashboard?cancelled=true`, // Dec 2 B2 (D-1107): was /upgrade?cancelled=true (launch-bounced to /dashboard, dropping the query); the dashboard consumes ?cancelled=true with a toast
       metadata: {
         userId: userId.toString(),
         planId: plan.id.toString(),
