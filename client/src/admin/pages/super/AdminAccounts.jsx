@@ -350,9 +350,22 @@ export default function AdminAccounts() {
     }
     const reason = window.prompt(t('adminAdminAccounts.disableReasonPrompt', { email: admin.email }));
     if (reason === null) return; // cancelled
-    // B6 (D-1013): disabling an admin account needs fresh step-up. The
-    // second-approver rule for disable was proposed, not decided, so the
-    // single actor proves fresh TOTP instead.
+    // Dec 1 audit batch (D-1113): disabling a super-admin needs a second
+    // super-admin approval, so it files a disable request instead of
+    // toggling. Disabling a plain admin stays direct below (B6, D-1013:
+    // fresh step-up with purpose 'admin_account_change').
+    if (admin.role === 'super_admin') {
+      const code = await promptStepUp('admin_account_request', '/admin/super/admin-accounts/stepup/verify');
+      if (!code) return;
+      try {
+        await adminApi.post(`/admin/super/admin-accounts/${admin.id}/disable`, { reason: reason || undefined });
+        showToast(t('adminAdminAccounts.disableRequestFiled'));
+        reloadRequests();
+      } catch (e) {
+        showToast(e?.response?.data?.error || t('adminAdminAccounts.updateStatusFailed'));
+      }
+      return;
+    }
     const code = await promptStepUp('admin_account_change', '/admin/super/admin-accounts/stepup/verify');
     if (!code) return;
     try {

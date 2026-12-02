@@ -8429,6 +8429,9 @@
     "list": {
       "createFailed": "Impossible de créer l’utilisateur.",
       "createTitle": "Créer un compte utilisateur",
+      "createRequestFiledTitle": "Demande de compte administrateur envoyée",
+      "createRequestFiledBody": "Un second super-administrateur doit approuver la demande avant la création du compte.",
+      "close": "Fermer",
       "firstName": "Prénom",
       "lastName": "Nom",
       "email": "E-mail",
@@ -41105,6 +41108,7 @@
     "stepUpVerifyButton": "Vérifier",
     "stepUpFailed": "Ce code n'a pas été vérifié. La demande n'a pas été envoyée.",
     "enableRequestFiled": "Demande d'activation envoyée. Un deuxième super-administrateur doit l'approuver.",
+    "disableRequestFiled": "Demande de désactivation envoyée. Un second super-administrateur doit l’approuver.",
     "pendingRequestsTitle": "Demandes de compte administrateur en attente",
     "pendingRequestsEmpty": "Aucune demande en attente.",
     "loneSuperAdminHint": "Vous êtes le seul super-administrateur actif, vous pouvez donc approuver vos propres demandes. Chaque approbation est marquée auto-approuvée dans le journal d'audit.",

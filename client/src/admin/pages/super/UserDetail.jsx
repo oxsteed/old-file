@@ -596,10 +596,14 @@ export default function UserDetail() {
     // A2 (D-1001): promoting an account to admin is a two-person action.
     // The maker presents fresh step-up first; the server files the request
     // and a second super-admin approves it.
-    // B6 (D-1013): every other role change (demotions, super-admin changes,
-    // non-admin role changes) needs fresh step-up with purpose
-    // 'admin_account_change' before the PUT.
-    if (role === 'admin' && !['admin', 'super_admin'].includes(data?.user?.role)) {
+    // Dec 1 audit batch (D-1113): demoting a super-admin is a two-person
+    // action too; the server files the request under the maker's
+    // 'admin_account_request' step-up.
+    // B6 (D-1013): every other role change (demotions of plain admins,
+    // super-admin changes, non-admin role changes) needs fresh step-up
+    // with purpose 'admin_account_change' before the PUT.
+    const isSuperAdminDemotion = data?.user?.role === 'super_admin' && role !== 'super_admin';
+    if ((role === 'admin' && !['admin', 'super_admin'].includes(data?.user?.role)) || isSuperAdminDemotion) {
       const code = await promptStepUpCode('admin_account_request');
       if (!code) return;
     } else {

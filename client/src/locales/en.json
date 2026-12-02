@@ -8429,6 +8429,9 @@
     "list": {
       "createFailed": "Failed to create user.",
       "createTitle": "Create User Account",
+      "createRequestFiledTitle": "Admin account request filed",
+      "createRequestFiledBody": "A second super-admin must approve the request before the account is created.",
+      "close": "Close",
       "firstName": "First Name",
       "lastName": "Last Name",
       "email": "Email",
@@ -41105,6 +41108,7 @@
     "stepUpVerifyButton": "Verify",
     "stepUpFailed": "That code did not verify. The request was not filed.",
     "enableRequestFiled": "Enable request filed. A second super-admin must approve it.",
+    "disableRequestFiled": "Disable request filed. A second super-admin must approve it.",
     "pendingRequestsTitle": "Pending admin account requests",
     "pendingRequestsEmpty": "No pending requests.",
     "loneSuperAdminHint": "You are the only active super-admin, so you may approve your own requests. Each approval is marked self-approved in the audit log.",

@@ -103,24 +103,96 @@ function CreateUserModal({ onClose, onCreated }) {
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', password: '', account_type: 'customer' });
   const [error, setError] = useState('');
   const [busy, setBusy]   = useState(false);
+  const [filed, setFiled] = useState(false);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepUpVerifying, setStepUpVerifying] = useState(false);
+  const [stepUpError, setStepUpError] = useState('');
+  const stepUpResolverRef = useRef(null);
+  const promptStepUpCode = () => new Promise((resolve) => {
+    stepUpResolverRef.current = resolve;
+    setStepUpError('');
+    setStepUpOpen(true);
+  });
+  const closeStepUp = (result) => {
+    setStepUpOpen(false);
+    const resolve = stepUpResolverRef.current;
+    stepUpResolverRef.current = null;
+    if (resolve) resolve(result);
+  };
+  const submitStepUpCode = async (code) => {
+    setStepUpVerifying(true); setStepUpError('');
+    try {
+      await adminApi.post('/admin/super/stepup/verify', { code, purpose: 'admin_account_request' });
+      closeStepUp(code);
+    } catch (err) {
+      setStepUpError(err.response?.data?.error || t('adminUsers.list.resetStepupFailed'));
+    } finally { setStepUpVerifying(false); }
+  };
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
     try {
-      const { data } = await adminApi.post('/admin/super/users/create-full', {
-        ...form,
-        role: form.account_type,
-      });
-      onCreated(data.user);
+      // Dec 1 audit batch (D-1114): creating an admin or super-admin files
+      // a two-person request (202) instead of creating directly. The maker
+      // proves fresh step-up first; a 401 fresh_auth_required re-prompts
+      // instead of failing silently. Cancelling the prompt abandons the
+      // create.
+      const isAdminType = form.account_type === 'admin' || form.account_type === 'super_admin';
+      if (isAdminType) {
+        const firstCode = await promptStepUpCode();
+        if (!firstCode) return;
+      }
+      for (;;) {
+        try {
+          const { data } = await adminApi.post('/admin/super/users/create-full', {
+            ...form,
+            role: form.account_type,
+          });
+          if (data.request) {
+            setFiled(true);
+          } else {
+            onCreated(data.user);
+          }
+          break;
+        } catch (err) {
+          if (isAdminType && err.response?.status === 401 && err.response?.data?.code === 'fresh_auth_required') {
+            const code = await promptStepUpCode();
+            if (!code) break;
+            continue;
+          }
+          throw err;
+        }
+      }
     } catch (err) {
       setError(err.response?.data?.error || t('adminUsers.list.createFailed'));
     } finally { setBusy(false); }
   };
 
+  if (filed) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        onClick={onClose}>
+        <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl"
+          onClick={e => e.stopPropagation()}>
+          <h3 className="font-bold text-gray-900 dark:text-white text-base mb-2">{t('adminUsers.list.createRequestFiledTitle')}</h3>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('adminUsers.list.createRequestFiledBody')}</p>
+          <div className="flex gap-3 pt-4">
+            <button type="button" onClick={onClose}
+              className="flex-1 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold transition">
+              {t('adminUsers.list.close')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={() => !busy && onClose()}>
+      <TotpStepUpDialog open={stepUpOpen} verifying={stepUpVerifying} error={stepUpError}
+        onSubmit={submitStepUpCode} onCancel={() => closeStepUp(null)} />
       <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">

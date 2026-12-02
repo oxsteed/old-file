@@ -1250,8 +1250,10 @@ exports.updateUserRole = async (req, res) => {
     // Email-audit batch A2 (D-1001): promoting an account to admin is a
     // two-person action (it creates an admin account in effect). The maker
     // presents fresh step-up (checked inline; this route also handles
-    // demotions and non-admin role changes directly). Demoting stays
-    // direct: the two-person rule for demote was proposed, not decided.
+    // demotions of plain admins and non-admin role changes directly).
+    // Dec 1 audit batch (D-1113): demoting a super-admin is a two-person
+    // action too (see the branch below); the last-active-super-admin lock
+    // is enforced again at execution time.
     if (role === 'admin' && !['admin', 'super_admin'].includes(before[0].role)) {
       const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
       if (!freshAuth) {
@@ -1267,6 +1269,27 @@ exports.updateUserRole = async (req, res) => {
         req,
       });
       return res.status(202).json({ request, message: 'Promotion request filed. A second super-admin must approve it before the account becomes an admin.' });
+    }
+    // Dec 1 audit batch (D-1113): demoting a super-admin needs the other
+    // super-admin's approval plus fresh step-up. The maker presents fresh
+    // step-up (checked inline, same as the promote path); the server files
+    // the request and a second super-admin approves it. Demoting a plain
+    // admin stays direct below.
+    if (before[0].role === 'super_admin' && role !== 'super_admin') {
+      const freshAuth = await latestFreshAuthEvent(adminId, 'admin_account_request');
+      if (!freshAuth) {
+        return res.status(401).json({
+          error: `Fresh authentication required. Complete TOTP step-up within the last ${FRESH_AUTH_TTL_MINUTES} minutes.`,
+          code: 'fresh_auth_required',
+        });
+      }
+      const request = await adminAccountRequestService.createRequest({
+        actionType: 'demote_super_admin',
+        payload: { user_id: userId, role },
+        requestedBy: adminId,
+        req,
+      });
+      return res.status(202).json({ request, message: 'Demotion request filed. A second super-admin must approve it before the super-admin is demoted.' });
     }
     let updateRows;
     try {
@@ -1299,34 +1322,15 @@ exports.updateUserRole = async (req, res) => {
         // re-promotion with no fresh grant decision. The lookup layer
         // fails closed while demoted, but the rows must not stay live.
         // Promotion and admin-to-admin role changes revoke nothing.
+        // Dec 1 audit batch (D-1116): the revocation lives in the shared
+        // helper so edit-full demotions run exactly the same logic.
         const isDemotion = ['admin', 'super_admin'].includes(before[0].role)
           && !['admin', 'super_admin'].includes(role);
         let revokedDirectGrants = 0;
         let revokedDelegations = 0;
         if (isDemotion) {
-          ({ rowCount: revokedDirectGrants } = await client.query(
-            `UPDATE admin_permission_grants
-                SET revoked_at = NOW(), revoked_by = $2
-              WHERE grantee_id = $1 AND revoked_at IS NULL`,
-            [userId, adminId]
-          ));
-          // Delegations in both directions: as grantor their delegated
-          // authority dies with their standing (mirrors the disable path
-          // and the 99983 trigger, which only fires on is_active), and as
-          // grantee their received delegations die too.
-          const { rowCount: asGrantor } = await client.query(
-            `UPDATE delegation_grants SET status = 'revoked', revoked_at = NOW(),
-                    revoked_by = $2, revoke_reason = 'Grantor demoted from admin role'
-              WHERE grantor_admin_id = $1 AND status = 'active'`,
-            [userId, adminId]
-          );
-          const { rowCount: asGrantee } = await client.query(
-            `UPDATE delegation_grants SET status = 'revoked', revoked_at = NOW(),
-                    revoked_by = $2, revoke_reason = 'Grantee demoted from admin role'
-              WHERE grantee_admin_id = $1 AND status = 'active'`,
-            [userId, adminId]
-          );
-          revokedDelegations = asGrantor + asGrantee;
+          const { revokeGrantsOnDemotion } = require('../services/adminAccountLifecycle');
+          ({ revokedDirectGrants, revokedDelegations } = await revokeGrantsOnDemotion(client, userId, adminId));
         }
         await logAdminAction({
           client,
@@ -3755,6 +3759,44 @@ exports.requestAdminAccountEnable = async (req, res) => {
   }
 };
 
+// POST /admin/super/admin-accounts/:id/disable  - request disabling a super-admin
+// Dec 1 audit batch (D-1113): disabling a super-admin is a two-person
+// action. The PUT /status toggle refuses super-admin targets; the maker
+// files a disable request here (fresh step-up on the route) and a second
+// super-admin approves it. The last-active-super-admin lock is enforced
+// again at execution time.
+exports.requestAdminAccountDisable = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (reason.length > 500) {
+      return res.status(400).json({ error: 'Reason must be 500 characters or fewer.' });
+    }
+    const { rows } = await db.query("SELECT id, role, is_active, email FROM users WHERE id = $1 AND role IN ('admin','super_admin')", [id]);
+    if (!rows.length) return res.status(404).json({ error: 'Admin account not found.' });
+    if (rows[0].role !== 'super_admin') {
+      return res.status(409).json({
+        error: 'Only super-admin disables need a second approval. Disable a plain admin directly.',
+        code: 'super_admin_disable_requires_request',
+      });
+    }
+    if (!rows[0].is_active) return res.status(409).json({ error: 'Super-admin account is already disabled.' });
+    const request = await adminAccountRequestService.createRequest({
+      actionType: 'disable_super_admin',
+      payload: { user_id: id, reason: reason || undefined },
+      requestedBy: req.user.id,
+      req,
+    });
+    res.status(202).json({ request, message: 'Super-admin disable request filed. A second super-admin must approve it before the account is disabled.' });
+  } catch (err) {
+    if (err.code === 'admin_account_request_duplicate') {
+      return res.status(409).json({ error: err.message, code: err.code });
+    }
+    logger.error('requestAdminAccountDisable error', { err });
+    res.status(500).json({ error: 'Failed to file super-admin disable request.' });
+  }
+};
+
 // GET /admin/super/admin-accounts/requests  - pending + recently decided requests
 exports.listAdminAccountRequests = async (req, res) => {
   try {
@@ -3846,52 +3888,37 @@ exports.toggleAdminAccountStatus = async (req, res) => {
     // Email-audit batch A2 (D-1001): enabling an admin account is a
     // two-person action. This toggle only disables; enabling goes through
     // POST /super/admin-accounts/:id/enable, which files an approval
-    // request. (Disabling is NOT two-person: the safeguard extension for
-    // disable/demote was proposed, not decided.)
+    // request.
     if (!rows[0].is_active) {
       return res.status(409).json({
         error: 'Enabling an admin account needs a second super-admin approval. File an enable request instead.',
         code: 'admin_account_enable_requires_approval',
       });
     }
+    // Dec 1 audit batch (D-1113): disabling a super-admin is a two-person
+    // action too. The direct toggle refuses; file a disable request
+    // (POST /super/admin-accounts/:id/disable) and a second super-admin
+    // approves it. Disabling a plain admin stays direct below.
+    if (rows[0].role === 'super_admin') {
+      return res.status(409).json({
+        error: 'Disabling a super-admin needs a second super-admin approval. File a disable request instead.',
+        code: 'super_admin_disable_requires_request',
+      });
+    }
     const newStatus = !rows[0].is_active;
     try {
       await withTransaction(db, async (client) => {
-        const result = await client.query(
-          'UPDATE users SET is_active = $1, updated_at = NOW() WHERE id = $2 AND is_active = $3 RETURNING id',
-          [newStatus, id, rows[0].is_active],
-        );
-        if (!result.rows.length) {
-          const err = new Error('Admin status changed during update.');
-          err.code = 'admin_state_changed';
-          throw err;
-        }
-        if (!newStatus) {
-          await client.query(
-            `UPDATE delegation_grants SET status = 'revoked', revoked_at = NOW(),
-                    revoked_by = $2, revoke_reason = 'Grantor account disabled'
-              WHERE grantor_admin_id = $1 AND status = 'active'`,
-            [id, req.user.id]
-          );
-        }
-        // Invalidate all sessions for this admin in the same unit of work.
-        await client.query(
-          `UPDATE sessions SET is_valid = false, is_revoked = true WHERE ${userIdEq('user_id')}`,
-          [String(id)],
-        );
-        await logAdminAction({
-          client,
-          adminId: req.user.id,
-          action: newStatus ? 'admin_account_enabled' : 'admin_account_disabled',
-          targetType: 'user',
-          targetId: id,
-          description: reason || null,
-          before: { is_active: rows[0].is_active, email: rows[0].email },
-          after: { is_active: newStatus },
+        // Dec 1 audit batch (D-1116): the disable side effects live in one
+        // shared helper (CAS flip, grant/delegation revocation both
+        // directions, token revocation, session invalidation, audit row).
+        const { disableAdminAccountInTransaction } = require('../services/adminAccountLifecycle');
+        return disableAdminAccountInTransaction(client, {
+          userId: id,
+          actorId: req.user.id,
+          reason,
           req,
         });
-        return result;
-      }, newStatus ? 'admin_account_enable' : 'admin_account_disable');
+      }, 'admin_account_disable');
     } catch (err) {
       if (err.code === 'admin_state_changed') {
         return res.status(409).json({ error: 'Admin status changed during update - concurrent modification detected.' });

@@ -8429,6 +8429,9 @@
     "list": {
       "createFailed": "No se pudo crear el usuario.",
       "createTitle": "Crear cuenta de usuario",
+      "createRequestFiledTitle": "Solicitud de cuenta de administrador enviada",
+      "createRequestFiledBody": "Otro superadministrador debe aprobar la solicitud antes de crear la cuenta.",
+      "close": "Cerrar",
       "firstName": "Nombre",
       "lastName": "Apellido",
       "email": "Correo electrónico",
@@ -41105,6 +41108,7 @@
     "stepUpVerifyButton": "Verificar",
     "stepUpFailed": "Ese código no se verificó. La solicitud no se envió.",
     "enableRequestFiled": "Solicitud de activación enviada. Un segundo superadministrador debe aprobarla.",
+    "disableRequestFiled": "Solicitud de desactivación enviada. Otro superadministrador debe aprobarla.",
     "pendingRequestsTitle": "Solicitudes pendientes de cuentas de administrador",
     "pendingRequestsEmpty": "No hay solicitudes pendientes.",
     "loneSuperAdminHint": "Eres el único superadministrador activo, así que puedes aprobar tus propias solicitudes. Cada aprobación queda marcada como autoaprobada en el registro de auditoría.",

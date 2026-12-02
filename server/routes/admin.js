@@ -563,9 +563,11 @@ router.get('/super/admin-accounts',             requireAdmin, requirePermission(
 router.get('/super/internal-staff',             requireSuperAdmin, superCtrl.getInternalStaffAccounts);
 router.post('/super/admin-accounts',            requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountCreate);
 router.post('/super/admin-accounts/:id/enable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountEnable);
-// B6 (D-1013): disabling (or re-enabling) an admin account needs fresh
-// step-up. The second-approver rule for disable/demote is NOT built here
-// (proposed to Emile, not decided); the single actor proves fresh TOTP.
+// Dec 1 audit batch (D-1113): disabling a super-admin needs a second
+// super-admin approval. The maker files a disable request here; the PUT
+// /status toggle refuses super-admin targets and stays direct for plain
+// admins. Both paths still need fresh step-up (B6, D-1013).
+router.post('/super/admin-accounts/:id/disable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountDisable);
 router.put('/super/admin-accounts/:id/status',  requireAdmin, requirePermission('manage_admin_accounts'), requireFreshAuth('admin_account_change'), superCtrl.toggleAdminAccountStatus);
 router.get('/super/admin-activity/:adminId',    requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminActivity);
 router.get('/super/admin-accounts/requests',    requireSuperAdmin, superCtrl.listAdminAccountRequests);

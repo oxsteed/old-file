@@ -8730,6 +8730,9 @@
     "list": {
       "createFailed": "Nou pa t kapab kreye itilizatè a.",
       "createTitle": "Kreye kont itilizatè",
+      "createRequestFiledTitle": "Demann kont admin voye",
+      "createRequestFiledBody": "Yon dezyèm super-admin dwe apwouve demann lan anvan yo kreye kont lan.",
+      "close": "Fèmen",
       "firstName": "Non",
       "lastName": "Siyati",
       "email": "Imèl",
@@ -41105,6 +41108,7 @@
     "stepUpVerifyButton": "Verifye",
     "stepUpFailed": "Kòd sa a pa verifye. Demann lan pa t voye.",
     "enableRequestFiled": "Demann aktivasyon voye. Yon dezyèm sipè-admin dwe apwouve li.",
+    "disableRequestFiled": "Demann dezaktivasyon an voye. Yon dezyèm super-admin dwe apwouve li.",
     "pendingRequestsTitle": "Demann kont admin k ap tann",
     "pendingRequestsEmpty": "Pa gen demann k ap tann.",
     "loneSuperAdminHint": "Ou se sèl sipè-admin aktif la, kidonk ou ka apwouve pwòp demann ou yo. Chak apwobasyon make kòm apwouve pa tèt ou nan jounal odit la.",
