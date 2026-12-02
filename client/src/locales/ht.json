@@ -3601,6 +3601,17 @@
     "errorInvalidLink": "Lyen konfimasyon sa a envalid oswa li ekspire. Mande yon nouvo chanjman imel nan paramèt yo.",
     "goToSettings": "Ale nan Paramèt"
   },
+  "privacyDataDownload": {
+    "downloadingTitle": "Ap telechaje done ou yo…",
+    "downloadingBody": "Ekspò ou a ap telechaje kounye a.",
+    "downloadedTitle": "Telechajman an kòmanse",
+    "downloadedBody": "Fichye done konfidansyalite ou a telechaje. Kenbe l yon kote ki an sekirite: lyen an ekspire 72 èdtan apre yo te voye l.",
+    "successToast": "Done konfidansyalite ou yo ap telechaje.",
+    "errorTitle": "Lyen an pa valid oswa li ekspire",
+    "errorInvalidLink": "Lyen telechajman sa a pa valid. Mande sipò pou yon nouvo ekspò.",
+    "errorExpired": "Lyen telechajman sa a ekspire (lyen yo dire 72 èdtan). Mande sipò pou yon nouvo ekspò.",
+    "backToPrivacy": "Retounen nan paramèt konfidansyalite"
+  },
   "register": {
     "captcha": {
       "label": "Ti verifikasyon sekirite",
@@ -39904,6 +39915,9 @@
     "modal.saveFailed": "Chanjman yo pa t anrejistre",
     "modal.saving": "Ap anrejistre…",
     "modal.sendEmail": "Voye imèl",
+    "modal.prepareDownload": "Prepare telechajman an sekirite",
+    "modal.downloadPrepared": "Telechajman an sekirite prepare, avi voye",
+    "modal.downloadFailed": "Nou pa t kapab prepare telechajman an sekirite",
     "modal.statusManagement": "Jesyon estati",
     "modal.title": "Detay demann",
     "modal.userInfo": "Enfòmasyon itilizatè",

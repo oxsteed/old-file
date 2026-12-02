@@ -3300,6 +3300,17 @@
     "errorInvalidLink": "Ce lien de confirmation est invalide ou a expiré. Demandez un nouveau changement d’e-mail depuis les paramètres.",
     "goToSettings": "Aller aux paramètres"
   },
+  "privacyDataDownload": {
+    "downloadingTitle": "Téléchargement de vos données…",
+    "downloadingBody": "Votre export est en cours de téléchargement.",
+    "downloadedTitle": "Téléchargement démarré",
+    "downloadedBody": "Votre fichier de données personnelles a été téléchargé. Conservez-le en lieu sûr : le lien expire 72 heures après son envoi.",
+    "successToast": "Vos données personnelles sont en cours de téléchargement.",
+    "errorTitle": "Lien invalide ou expiré",
+    "errorInvalidLink": "Ce lien de téléchargement est invalide. Demandez une nouvelle exportation au support.",
+    "errorExpired": "Ce lien de téléchargement a expiré (les liens durent 72 heures). Demandez une nouvelle exportation au support.",
+    "backToPrivacy": "Retour aux paramètres de confidentialité"
+  },
   "register": {
     "captcha": {
       "label": "Vérification de sécurité rapide",
@@ -39904,6 +39915,9 @@
     "modal.saveFailed": "Échec de l'enregistrement des modifications",
     "modal.saving": "Enregistrement…",
     "modal.sendEmail": "Envoyer un e-mail",
+    "modal.prepareDownload": "Préparer le téléchargement sécurisé",
+    "modal.downloadPrepared": "Téléchargement sécurisé préparé et avis envoyé",
+    "modal.downloadFailed": "Impossible de préparer le téléchargement sécurisé",
     "modal.statusManagement": "Gestion du statut",
     "modal.title": "Détails de la demande",
     "modal.userInfo": "Informations sur l'utilisateur",

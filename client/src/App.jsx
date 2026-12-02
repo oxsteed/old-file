@@ -82,6 +82,7 @@ const CareerInterviewRoomPage = lazyWithRetry(() => import('./pages/CareerInterv
 const ForgotPasswordPage = lazyWithRetry(() => import('./pages/ForgotPassword'));
 const ResetPasswordPage = lazyWithRetry(() => import('./pages/ResetPassword'));
 const ConfirmEmailChangePage = lazyWithRetry(() => import('./pages/ConfirmEmailChangePage')); // Dec 2 audit batch (A4/D-1100)
+const PrivacyDataDownloadPage = lazyWithRetry(() => import('./pages/PrivacyDataDownloadPage')); // Dec 2 audit batch (A11/D-1104)
 const TwoFactorSetup = lazyWithRetry(() => import('./pages/Settings/TwoFactorSetup'));
 const PasskeysSetup = lazyWithRetry(() => import('./pages/Settings/PasskeysSetup'));
 const SessionsSetup = lazyWithRetry(() => import('./pages/Settings/SessionsSetup'));
@@ -546,6 +547,7 @@ export default function App() {
                     <Route path="/forgot-password"         element={<Guarded><ForgotPasswordPage /></Guarded>} />
                     <Route path="/reset-password/:token"   element={<Guarded><ResetPasswordPage /></Guarded>} />
                     <Route path="/confirm-email-change"    element={<Guarded><ConfirmEmailChangePage /></Guarded>} /> {/* Dec 2 audit batch (A4/D-1100) */}
+                    <Route path="/privacy/data-download"   element={<Guarded><PrivacyDataDownloadPage /></Guarded>} /> {/* Dec 2 audit batch (A11/D-1104) */}
                     <Route path="/how-it-works"            element={<Guarded><FeatureGuidePage /></Guarded>} />
                     <Route path="/how-it-works/:area"      element={<Guarded><ExperienceGuidePage /></Guarded>} />
                     <Route path="/features"                element={<Navigate to="/how-it-works" replace />} />

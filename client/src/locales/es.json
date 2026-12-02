@@ -3300,6 +3300,17 @@
     "errorInvalidLink": "Este enlace de confirmación es inválido o caducó. Solicita un nuevo cambio de correo desde la configuración.",
     "goToSettings": "Ir a Configuración"
   },
+  "privacyDataDownload": {
+    "downloadingTitle": "Descargando tus datos…",
+    "downloadingBody": "Tu exportación se está descargando ahora.",
+    "downloadedTitle": "Descarga iniciada",
+    "downloadedBody": "Tu archivo de datos de privacidad se ha descargado. Guárdalo en un lugar seguro: el enlace caduca 72 horas después de su envío.",
+    "successToast": "Tus datos de privacidad se están descargando.",
+    "errorTitle": "Enlace no válido o caducado",
+    "errorInvalidLink": "Este enlace de descarga no es válido. Pide a soporte una nueva exportación.",
+    "errorExpired": "Este enlace de descarga ha caducado (los enlaces duran 72 horas). Pide a soporte una nueva exportación.",
+    "backToPrivacy": "Volver a la configuración de privacidad"
+  },
   "register": {
     "captcha": {
       "label": "Verificación de seguridad rápida",
@@ -39904,6 +39915,9 @@
     "modal.saveFailed": "No se pudieron guardar los cambios",
     "modal.saving": "Guardando…",
     "modal.sendEmail": "Enviar correo",
+    "modal.prepareDownload": "Preparar descarga segura",
+    "modal.downloadPrepared": "Descarga segura preparada y aviso enviado",
+    "modal.downloadFailed": "No se pudo preparar la descarga segura",
     "modal.statusManagement": "Gestión del estado",
     "modal.title": "Detalles de la solicitud",
     "modal.userInfo": "Información del usuario",

@@ -3300,6 +3300,17 @@
     "errorInvalidLink": "This confirmation link is invalid or expired. Request a new email change from settings.",
     "goToSettings": "Go to Settings"
   },
+  "privacyDataDownload": {
+    "downloadingTitle": "Downloading your data…",
+    "downloadingBody": "Your export is downloading now.",
+    "downloadedTitle": "Download started",
+    "downloadedBody": "Your privacy data file has been downloaded. Keep it somewhere safe — the link expires 72 hours after it was sent.",
+    "successToast": "Your privacy data is downloading.",
+    "errorTitle": "Link Invalid or Expired",
+    "errorInvalidLink": "This download link is invalid. Ask support for a new export.",
+    "errorExpired": "This download link has expired (links last 72 hours). Ask support for a new export.",
+    "backToPrivacy": "Back to privacy settings"
+  },
   "register": {
     "captcha": {
       "label": "Quick security check",
@@ -39904,6 +39915,9 @@
     "modal.saveFailed": "Failed to save changes",
     "modal.saving": "Saving...",
     "modal.sendEmail": "Send Email",
+    "modal.prepareDownload": "Prepare secure download",
+    "modal.downloadPrepared": "Secure download prepared and notice sent",
+    "modal.downloadFailed": "Failed to prepare the secure download",
     "modal.statusManagement": "Status Management",
     "modal.title": "Request Details",
     "modal.userInfo": "User Information",
