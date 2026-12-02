@@ -4,6 +4,7 @@
 const escapeHtml = require('./escapeHtml');
 const logger = require('./logger');
 const { renderOxSteedEmail } = require('./emailTemplate');
+const { sanitizeDisplayName } = require('./sanitizeDisplayName');
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const FROM_EMAIL = process.env.SMTP_FROM || 'noreply@oxsteed.com';
@@ -1087,7 +1088,10 @@ if (RESEND_API_KEY && RESEND_API_KEY.startsWith('re_')) {
   logger.warn('Resend API key not set or invalid - email features disabled');
 }
 
-async function sendEmail({ to, subject, text, html, from, fromName, idempotencyKey, headers, attachments }) {
+// Dec 2 audit batch (B7): the sanitizer lives in utils/sanitizeDisplayName
+// (a dependency-free module) because utils/email.js is globally mocked in
+// the test setup; see that file for why.
+async function sendEmail({ to, subject, text, html, from, fromName, replyTo, idempotencyKey, headers, attachments }) {
   if (!emailConfigured) {
     // Review P3-844: in production a missing provider is an outage, not noise.
     if (process.env.NODE_ENV === 'production') {
@@ -1099,8 +1103,15 @@ async function sendEmail({ to, subject, text, html, from, fromName, idempotencyK
   }
 
   const senderEmail = from || FROM_EMAIL;
-  const senderName = fromName || FROM_NAME;
+  const senderName = sanitizeDisplayName(fromName || FROM_NAME) || 'OxSteed';
   const safeSubject = String(subject || 'OxSteed').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+  // Dec 2 audit batch (B7): Reply-To for the platform path. Mail that says
+  // "reply to this email" must actually be replyable; without reply_to,
+  // replies went to the noreply From address. Callers opt in with a real
+  // monitored address (usually support@); an invalid value is dropped.
+  const safeReplyTo = typeof replyTo === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(replyTo.trim())
+    ? replyTo.trim()
+    : null;
   const normalizedIdempotencyKey = idempotencyKey
     ? String(idempotencyKey).trim().slice(0, 255)
     : '';
@@ -1123,6 +1134,7 @@ async function sendEmail({ to, subject, text, html, from, fromName, idempotencyK
         subject: safeSubject,
         text: String(text || ''),
         html: String(html || ''),
+        ...(safeReplyTo ? { reply_to: safeReplyTo } : {}),
         ...(customHeaders ? { headers: customHeaders } : {}),
         // Careers interview invites attach an .ics file ({ filename, content: base64 }).
         ...(Array.isArray(attachments) && attachments.length ? { attachments: attachments.slice(0, 5) } : {}),

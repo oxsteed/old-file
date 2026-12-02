@@ -22,9 +22,11 @@
 // direct nodemailer use is the provider-health probe (transporter.verify),
 // which sends nothing.
 
+const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const logger = require('../utils/logger');
 const { maskEmail } = require('../utils/directQuote');
+const { sanitizeDisplayName } = require('../utils/sanitizeDisplayName');
 
 /**
  * Build a nodemailer transporter from an SMTP config object.
@@ -72,7 +74,10 @@ async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey,
   if (smtpConfig && smtpConfig.host && smtpConfig.user && smtpConfig.pass) {
     // --- per-user path ---
     transporter = buildTransport(smtpConfig);
-    const displayName = smtpConfig.fromName || smtpConfig.user;
+    // Dec 2 audit batch (B7): the display name is interpolated into a
+    // quoted From header, so sanitizeDisplayName escapes quotes and
+    // strips line breaks before it is embedded.
+    const displayName = sanitizeDisplayName(smtpConfig.fromName || smtpConfig.user);
     fromAddress = from || `"${displayName}" <${smtpConfig.user}>`;
   } else {
     // --- shared platform Resend path ---
@@ -97,6 +102,17 @@ async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey,
     throw new resend.EmailDeliveryError(result?.error || 'Email send failed', result?.code);
   }
 
+  // Dec 2 audit batch (B7): the SMTP branch used to drop custom headers
+  // and the idempotency key entirely. Headers now pass through, and the
+  // idempotency key becomes a stable Message-ID (SHA-256 of the key, so
+  // the same logical mail retried with the same key carries the same
+  // Message-ID and receiving servers dedupe it) unless the caller set
+  // one explicitly.
+  const smtpHeaders = headers && typeof headers === 'object' ? { ...headers } : {};
+  const hasMessageId = Object.keys(smtpHeaders).some((k) => k.toLowerCase() === 'message-id');
+  if (idempotencyKey && !hasMessageId) {
+    smtpHeaders['Message-ID'] = `<${crypto.createHash('sha256').update(String(idempotencyKey)).digest('hex')}@oxsteed.com>`;
+  }
   const info = await transporter.sendMail({
     from: fromAddress,
     to,
@@ -107,6 +123,7 @@ async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey,
     // part — text-only clients could not read it. Synthesize the text
     // part from the HTML exactly like the Resend branch does.
     text: text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    ...(Object.keys(smtpHeaders).length ? { headers: smtpHeaders } : {}),
   });
 
   // Review P3-852: mask the recipient address in logs (PII).

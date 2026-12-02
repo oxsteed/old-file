@@ -1,7 +1,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const { maskEmail } = require('../utils/directQuote');
-const { sendEmail } = require('../utils/email');
+const { sendEmail, EMAIL_ADDRESSES } = require('../utils/email');
 
 /**
  * Add a note to a Business Launch request
@@ -312,6 +312,10 @@ async function sendEmailWithTracking(messageId, to, subject, html) {
       to,
       subject,
       html,
+      // Dec 2 audit batch (B7): launch-checklist templates say "reply to
+      // this email", so the mail carries a real Reply-To instead of
+      // bouncing replies off the noreply From address.
+      replyTo: EMAIL_ADDRESSES.support,
     });
 
     // Mark as sent
@@ -322,7 +326,7 @@ async function sendEmailWithTracking(messageId, to, subject, html) {
       [messageId]
     );
 
-    logger.info('Custom message sent successfully', { messageId, to });
+    logger.info('Custom message sent successfully', { messageId, to: maskEmail(to) }); // Dec 2 B6: never log a full address
   } catch (err) {
     // Mark as failed
     await db.query(
@@ -332,7 +336,7 @@ async function sendEmailWithTracking(messageId, to, subject, html) {
       [err.message, messageId]
     );
 
-    logger.error('Failed to send custom message email', { messageId, to, err });
+    logger.error('Failed to send custom message email', { messageId, to: maskEmail(to), err }); // Dec 2 B6: never log a full address
     throw err;
   }
 }
