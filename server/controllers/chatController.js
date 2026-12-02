@@ -1958,13 +1958,113 @@ exports.startGuestProfileChatVerification = async (req, res, next) => {
 };
 
 /**
+ * Dec 1 audit batch (A10, D-1125): legacy guest sessions store their
+ * initial message at creation and only become visible on verification
+ * (creation never broadcasts). On a fresh verification, surface the
+ * stored messages now: a targeted session notifies its provider
+ * directly, an unbound session goes to the support-queue waiting room.
+ * Modern profile sessions have no stored guest messages at verify time
+ * (the first message is sent after verify), so this is a no-op for them.
+ */
+async function broadcastVerifiedLegacySession(sessionId) {
+  const { rows: [session] } = await pool.query(
+    `SELECT guest_name, guest_email, helper_id, business_id
+       FROM guest_profile_chat_inbound WHERE id = $1`,
+    [sessionId]
+  );
+  if (!session) return;
+  const { rows: [firstMessage] } = await pool.query(
+    `SELECT message, created_at FROM guest_profile_chat_messages
+      WHERE session_id = $1 AND sender_type = 'guest'
+      ORDER BY created_at ASC, id ASC LIMIT 1`,
+    [sessionId]
+  );
+  if (!firstMessage) return;
+  const createdAt = firstMessage.created_at
+    ? new Date(firstMessage.created_at).toISOString()
+    : new Date().toISOString();
+  if (session.helper_id) {
+    const providerTargets = new Set([String(session.helper_id)]);
+    if (session.business_id) {
+      try {
+        const { rows: reps } = await pool.query(
+          `SELECT member_id FROM business_members WHERE business_id = $1 AND status = 'active'`,
+          [session.business_id]
+        );
+        reps.forEach((r) => providerTargets.add(String(r.member_id)));
+      } catch { /* notify the helper alone */ }
+    }
+    const socketPayload = {
+      conversationId: null,
+      guestInquiry: true,
+      guestSessionId: sessionId,
+      message: {
+        id: null,
+        content: firstMessage.message,
+        sender_type: 'guest',
+        sender_name: session.guest_name,
+      },
+      senderName: session.guest_name,
+      senderAvatar: null,
+      guestName: session.guest_name,
+      guestEmail: session.guest_email,
+    };
+    providerTargets.forEach((targetId) => {
+      socketService.broadcastToUser(targetId, 'profile_chat:new_message', socketPayload);
+    });
+    await Promise.allSettled([...providerTargets].map((targetId) => sendNotification({
+      userId: targetId,
+      type: 'new_message',
+      title: `New message from ${session.guest_name || 'a guest'}`,
+      body: firstMessage.message,
+      data: {
+        guestSessionId: String(sessionId),
+        businessId: session.business_id ? String(session.business_id) : null,
+      },
+      action_url: session.business_id
+        ? `/business/${session.business_id}/workspace/messages`
+        : '/helper/messages',
+      idempotencyKey: `guest-profile-verify:${sessionId}:${targetId}`,
+    })));
+  } else {
+    socketService.broadcastNewGuestSession({
+      sessionId,
+      guestName: session.guest_name,
+      guestEmail: session.guest_email,
+      createdAt,
+      deadlineMinutes: 5,
+      initialMessage: firstMessage.message,
+    });
+  }
+}
+
+/**
  * POST /api/chat/sessions/guest/verify
  * Public — consume OTP and issue profile-bound guest token.
  */
 exports.verifyGuestProfileChatCode = async (req, res, next) => {
   try {
     const { sessionId, guestEmail, code, accessCode } = req.body || {};
+    // Was this session already verified before this call? Only a fresh
+    // verification broadcasts the stored legacy messages; a re-verify
+    // (access-code reopen) must not re-notify.
+    let wasVerified = false;
+    try {
+      const { rows: [before] } = await pool.query(
+        'SELECT guest_verified_at FROM guest_profile_chat_inbound WHERE id = $1',
+        [sessionId]
+      );
+      wasVerified = Boolean(before?.guest_verified_at);
+    } catch { /* the broadcast helper re-reads; a failed read just skips it */ }
     const result = await guestProfileVerify.verifyGuestCode({ sessionId, guestEmail, code, accessCode });
+
+    if (!wasVerified) {
+      try {
+        await broadcastVerifiedLegacySession(sessionId);
+      } catch (err) {
+        logger.warn('[ProfileChat] verified-session broadcast failed', { sessionId, error: err.message });
+      }
+    }
 
     // Include provider online hint for client routing UI
     let providerOnline = false;

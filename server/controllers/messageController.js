@@ -476,9 +476,11 @@ const getOrCreateConversation = async (req, res) => {
     // Audit fix: if a businessId is supplied, verify the helper is actually
     // a member of that business. Otherwise a caller could bind a
     // conversation to a foreign business and inherit its ACL.
+    // Dec 1 audit batch (A10, D-1126): only an ACTIVE member binds; a
+    // removed or suspended member no longer opens a thread.
     if (bizId) {
       const { rows: [membership] } = await pool.query(
-        `SELECT 1 FROM business_members WHERE business_id = $1 AND member_id = $2 LIMIT 1`,
+        `SELECT 1 FROM business_members WHERE business_id = $1 AND member_id = $2 AND status = 'active' LIMIT 1`,
         [bizId, helperId]
       ).catch(() => ({ rows: [] }));
       if (!membership) {
@@ -491,6 +493,29 @@ const getOrCreateConversation = async (req, res) => {
           return res.status(403).json({ error: 'Helper is not a member of this business' });
         }
       }
+    }
+
+    // Dec 1 audit batch (A10, D-1126): send/edit/delete already refuse
+    // blocked pairs, but create did not check at all, so a blocked pair
+    // could open the thread and only fail later at send. Refuse up front
+    // when a block exists in either direction between the caller and the
+    // helper, or between the caller and any active member of the bound
+    // business (mirrors hasConversationBlock).
+    const { rows: [blocked] } = await pool.query(
+      `SELECT 1 FROM user_blocks ub
+        WHERE (ub.blocker_id = $1 AND ub.blocked_id = $2)
+           OR (ub.blocked_id = $1 AND ub.blocker_id = $2)
+           OR (ub.blocker_id = $1 AND ub.blocked_id IN (
+                 SELECT member_id FROM business_members
+                  WHERE business_id = $3 AND status = 'active'))
+           OR (ub.blocked_id = $1 AND ub.blocker_id IN (
+                 SELECT member_id FROM business_members
+                  WHERE business_id = $3 AND status = 'active'))
+        LIMIT 1`,
+      [userId, helperId, bizId]
+    ).catch(() => ({ rows: [] }));
+    if (blocked) {
+      return res.status(403).json({ error: 'Cannot start a conversation with this user.', code: 'conversation_blocked' });
     }
 
     // Use a single consolidated query that handles all three cases with conditional WHERE
