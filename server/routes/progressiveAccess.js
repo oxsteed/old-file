@@ -59,6 +59,17 @@ meRouter.post('/access-requests/:id/withdraw', authenticate, ctrl.requireRequest
 const adminRouter = express.Router();
 adminRouter.use(requireAdmin, ctrl.requireRequestsFlag);
 adminRouter.get('/', ctrl.reviewList);
+// D-1069..D-1073 (Group 17 slice 9, Manage policy): literal policy paths
+// live above /:id so they are never read as a request id.
+adminRouter.get('/policy', ctrl.reviewPolicyList);
+adminRouter.post('/policy/preview', rejectImpersonated, ctrl.reviewPolicyPreview);
+adminRouter.get('/policy/eligibility', ctrl.reviewPolicyEligibility);
+adminRouter.post('/policy/versions', rejectImpersonated, ctrl.reviewPolicyRecordVersion);
+adminRouter.post('/policy/rollback-plans', rejectImpersonated, ctrl.reviewPolicySaveRollbackPlan);
+adminRouter.get('/policy/:capability/versions', ctrl.reviewPolicyVersions);
+adminRouter.get('/policy/:capability/applicant-copy', ctrl.reviewPolicyApplicantCopy);
+adminRouter.get('/policy/:capability/rollback-plan', ctrl.reviewPolicyRollbackPlan);
+adminRouter.get('/policy/:capability/rollback-plans', ctrl.reviewPolicyRollbackPlans);
 adminRouter.get('/users/:userId/grants', ctrl.userGrants);
 // D-1064..D-1068 (Group 17 slice 8, Review changes): the grant-change
 // queue lives above /:id so the literal path is never read as a request
