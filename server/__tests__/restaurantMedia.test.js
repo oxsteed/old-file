@@ -328,6 +328,20 @@ describe('listRestaurantMedia', () => {
     expect(item.dishes).toEqual([]);
   });
 
+  test('list and count queries carry the fail-closed CSAM predicate (Dec 2 B9)', async () => {
+    mockFeed();
+    const res = await request(buildApp()).get('/api/restaurants/42/media');
+    expect(res.status).toBe(200);
+    const sqlCalls = mockQuery.mock.calls.map((c) => c[0]);
+    const listSql = sqlCalls.find((s) => s.includes('FROM restaurant_media m'));
+    const countSql = sqlCalls.find((s) => s.includes('COUNT(*)') && s.includes('restaurant_media'));
+    // Videos must carry a vendor pass; photos/links carry the honest
+    // 'not_required'. A 'pending' (unscreened) or 'flagged' row never
+    // lists, even if processing_status somehow reads 'ready'.
+    expect(listSql).toContain("m.csam_status IN ('pass', 'not_required')");
+    expect(countSql).toContain("csam_status IN ('pass', 'not_required')");
+  });
+
   test('verified_order is false when the poster has no completed order', async () => {
     mockFeed({ mediaRows: [{ ...MEDIA_ROW, verified_order: false }] });
     const res = await request(buildApp()).get('/api/restaurants/42/media');

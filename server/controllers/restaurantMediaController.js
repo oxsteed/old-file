@@ -219,13 +219,21 @@ exports.listRestaurantMedia = async (req, res, next) => {
           WHERE m.restaurant_id = $1
             AND m.status = 'visible'
             AND m.processing_status = 'ready'
+            -- Dec 2 audit batch (B9): fail-closed CSAM predicate, the
+            -- restaurant_media mirror of publicPostSql. Videos must carry
+            -- a vendor pass ('pass'); photos/links carry the honest
+            -- 'not_required'. A 'pending' (unscreened) or 'flagged' row
+            -- never lists, even if processing_status somehow reads 'ready'
+            -- (worker bug, misordered update, manual edit).
+            AND m.csam_status IN ('pass', 'not_required')
           ORDER BY m.created_at DESC
           LIMIT $3 OFFSET $4`,
         [restaurantId, viewerId, pageSize, offset]
       ),
       pool.query(
         `SELECT COUNT(*)::int AS total FROM restaurant_media
-          WHERE restaurant_id = $1 AND status = 'visible' AND processing_status = 'ready'`,
+          WHERE restaurant_id = $1 AND status = 'visible' AND processing_status = 'ready'
+            AND csam_status IN ('pass', 'not_required')`,
         [restaurantId]
       ),
     ]);
