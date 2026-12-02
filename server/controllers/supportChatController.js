@@ -4,6 +4,7 @@ const socketService = require('../services/socketService');
 const { enqueueMessageNotification, enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { maskEmail } = require('../utils/directQuote');
+const { absoluteUrl } = require('../utils/publicSiteUrl');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 
 function getClientRequestId(req) {
@@ -341,7 +342,7 @@ async function sendTicketEscalationEmails({ ticketNumber, visitorName, visitorEm
       emailService.sendEmail({
         to: admin.email,
         subject: `[Ticket #${ticketNumber}] New support ticket opened`,
-        text: `Hi ${admin.first_name || 'there'},\n\nA new support ticket has been opened via chat escalation.\n\nTicket number: #${ticketNumber}\nVisitor: ${visitorName} (${visitorEmail})\nMessage: ${message}\n\nView in Admin Dashboard: https://app.oxsteed.com/admin/support`,
+        text: `Hi ${admin.first_name || 'there'},\n\nA new support ticket has been opened via chat escalation.\n\nTicket number: #${ticketNumber}\nVisitor: ${visitorName} (${visitorEmail})\nMessage: ${message}\n\nView in Admin Dashboard: ${absoluteUrl('/support/agent')}`,
       }).catch((err) => { logger.warn('Failed to email admin about new ticket', { message: err.message, admin: maskEmail(admin.email) }); })
     ));
   } catch (emailErr) {

@@ -9,6 +9,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
 const { absoluteUrl, getPublicSiteUrl } = require('../utils/publicSiteUrl');
+const escapeHtml = require('../utils/escapeHtml');
 const crypto = require('crypto');
 const logger = require('../utils/logger');
 const notificationService = require('../services/notificationService');
@@ -1610,10 +1611,15 @@ function publicRestaurantPayload(restaurant) {
 }
 
 function checkoutCompletionHtml({ title, detail, actionLabel, actionHref }) {
-  const safeTitle = String(title || 'Payment update');
-  const safeDetail = String(detail || '');
-  const safeActionLabel = actionLabel ? String(actionLabel) : null;
-  const safeActionHref = actionHref ? String(actionHref) : null;
+  // Dec 2 audit batch (B8): the title/detail come from the restaurant's
+  // display_name and the queue text, so they are escaped before
+  // interpolation — a restaurant name containing markup used to be
+  // injected raw into this email/page. escapeHtml covers text nodes and
+  // the quoted href attribute (& < > " ').
+  const safeTitle = escapeHtml(String(title || 'Payment update'));
+  const safeDetail = escapeHtml(String(detail || ''));
+  const safeActionLabel = actionLabel ? escapeHtml(String(actionLabel)) : null;
+  const safeActionHref = actionHref ? escapeHtml(String(actionHref)) : null;
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -1634,7 +1640,7 @@ function checkoutCompletionHtml({ title, detail, actionLabel, actionHref }) {
       <h1>${safeTitle}</h1>
       <p>${safeDetail}</p>
       ${safeActionLabel && safeActionHref ? `<a href="${safeActionHref}">${safeActionLabel}</a>` : ''}
-      <small>You can return to the Local Food Directory app at any time.</small>
+      <small>You can return to OxSteed at any time.</small>
     </main>
   </body>
 </html>`;
@@ -1757,7 +1763,7 @@ async function createFoodCheckoutSession({
           .map((item) => `${item.quantity}x ${item.menuItem.name}`)
           .slice(0, 6)
           .join(', ')
-          || 'Local Food Directory order',
+          || 'OxSteed food order',
       },
     },
   }];
