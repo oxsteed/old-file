@@ -45943,7 +45943,8 @@
       "csamTakedownNote": "Internal note (optional)",
       "csamTakedownSubmit": "Quarantine from URL",
       "csamTakedownSuccess": "Media quarantined and removed from public view.",
-      "csamTakedownError": "Could not quarantine that URL. Check the host matches MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "Could not quarantine that URL. Check the host matches MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "Approval queued — a second admin must approve before this publisher is verified."
     },
     "actor": {
       "follow": "Follow",

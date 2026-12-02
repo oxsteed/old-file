@@ -46057,7 +46057,8 @@
       "csamTakedownNote": "ملاحظة داخلية (اختياري)",
       "csamTakedownSubmit": "حجر صحي عبر الرابط",
       "csamTakedownSuccess": "تم حجر الوسائط وإزالتها من العرض العام.",
-      "csamTakedownError": "تعذر حجر هذا الرابط. تحقق من أن المضيف يطابق MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "تعذر حجر هذا الرابط. تحقق من أن المضيف يطابق MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "تم وضع الموافقة في الانتظار: يجب أن يوافق مسؤول ثانٍ قبل التحقق من هذا الناشر."
     },
     "actor": {
       "follow": "متابعة",

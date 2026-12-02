@@ -22,6 +22,9 @@ const MODULES = [
   './dormancyService',
   './accessReviewService',
   './windDownService',
+  // Dec 2 audit batch (A10, D-1103): Media verification approvals are
+  // oversight actions — two distinct admins, rail-off safe.
+  '../../services/mediaVerificationApprovalService',
 ];
 
 function registerOversightActions(register) {

@@ -32,6 +32,7 @@ export default function MediaFlagsPage() {
   const [verificationRequests, setVerificationRequests] = useState([]);
   const [verificationNotes, setVerificationNotes] = useState({});
   const [verificationError, setVerificationError] = useState('');
+  const [verificationNotice, setVerificationNotice] = useState('');
   const [status, setStatus] = useState('open');
   const [loading, setLoading] = useState(true);
   const [workReviews, setWorkReviews] = useState([]);
@@ -111,10 +112,17 @@ export default function MediaFlagsPage() {
     const note = String(verificationNotes[id] || '').trim();
     if ((status === 'needs_changes' || status === 'rejected') && note.length < 3) return;
     try {
-      await axios.post(`/api/admin/media/verification-requests/${id}/review`, { status, note }, { headers: csrfHeaders() });
+      const res = await axios.post(`/api/admin/media/verification-requests/${id}/review`, { status, note }, { headers: csrfHeaders() });
       setVerificationNotes((current) => ({ ...current, [id]: '' }));
+      // Dec 2 audit batch (A10, D-1103): an approval queues for a second
+      // admin instead of applying immediately; say so, so the first admin
+      // does not mistake a queued approval for a decided one.
+      setVerificationNotice(res.status === 202 || res.data?.pendingAction
+        ? t('media.admin.verificationApprovalQueued')
+        : '');
       load();
     } catch (err) {
+      setVerificationNotice('');
       alert('Failed: ' + (err.response?.data?.error || err.message));
     }
   };
@@ -264,6 +272,7 @@ export default function MediaFlagsPage() {
       <section>
         <h2>Publisher verification requests</h2>
         {verificationError && <p>{verificationError}</p>}
+        {verificationNotice && <p role="status">{verificationNotice}</p>}
         {!verificationError && !verificationRequests.length ? <p>No pending publisher verification requests.</p> : (
           <table className="admin-table">
             <thead><tr><th>Entity</th><th>Requester</th><th>Details</th><th>Review note</th><th>Actions</th></tr></thead>

@@ -45943,7 +45943,8 @@
       "csamTakedownNote": "Nòt entèn (opsyonèl)",
       "csamTakedownSubmit": "Mete an karantèn ak URL",
       "csamTakedownSuccess": "Medya a an karantèn epi pa parèt piblikman ankò.",
-      "csamTakedownError": "Nou pa t kapab mete URL sa a an karantèn. Verifye host la matche ak MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "Nou pa t kapab mete URL sa a an karantèn. Verifye host la matche ak MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "Apwobasyon an nan fil: yon dezyèm administratè dwe apwouve anvan piblikatè sa a verifye."
     },
     "actor": {
       "follow": "Swiv",
