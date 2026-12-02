@@ -136,7 +136,7 @@ describe('ADM-109: ban/reactivate revoke tokens', () => {
       .mockResolvedValueOnce({ rows: [{ id: 'u1' }] });
     const res = mockRes();
     await superCtrl.toggleUserBan(
-      adminReq({ params: { userId: 'u1' }, body: { reason: 'spam' } }),
+      adminReq({ params: { userId: 'u1' }, body: { is_active: false, reason: 'spam' } }),
       res
     );
     expect(revokeAllUserTokens).toHaveBeenCalledWith('u1');
@@ -151,7 +151,7 @@ describe('ADM-109: ban/reactivate revoke tokens', () => {
       .mockResolvedValueOnce({ rows: [{ is_active: false, role: 'customer' }] })
       .mockResolvedValueOnce({ rows: [{ id: 'u1' }] });
     const res = mockRes();
-    await superCtrl.toggleUserBan(adminReq({ params: { userId: 'u1' }, body: {} }), res);
+    await superCtrl.toggleUserBan(adminReq({ params: { userId: 'u1' }, body: { is_active: true, reason: 'appeal accepted' } }), res);
     expect(revokeAllUserTokens).not.toHaveBeenCalled();
   });
   test('explicit desired state never reverses a concurrent suspension', async () => {
@@ -391,5 +391,60 @@ describe('A13 (Dec 1 batch): deleteUser force step-up and transactional audit', 
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ canForce: false }));
     expect(latestFreshAuthEvent).not.toHaveBeenCalled();
     expect(mockQuery.mock.calls.some(([sql]) => /UPDATE users SET/.test(sql))).toBe(false);
+  });
+});
+
+describe('A14 (Dec 1 batch): toggleUserBan explicit state + reason', () => {
+  const USER_ID = '00000000-0000-4000-8000-000000000001';
+  const banReq = (body) => adminReq({
+    params: { userId: USER_ID },
+    body,
+    user: { id: ADMIN_ID, role: 'super_admin' },
+  });
+
+  test('400 when is_active is absent (no toggle-by-omission)', async () => {
+    const res = mockRes();
+    await superCtrl.toggleUserBan(banReq({ reason: 'spam' }), res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'ban_state_required' }));
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('400 when the reason is blank', async () => {
+    const res = mockRes();
+    await superCtrl.toggleUserBan(banReq({ is_active: false, reason: '   ' }), res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'ban_reason_required' }));
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('suspend with explicit false + reason audits the reason', async () => {
+    mockQuery.mockResolvedValue({ rows: [] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ is_active: true, role: 'customer' }] }) // before
+      .mockResolvedValueOnce({ rows: [{ id: USER_ID }] }); // CAS UPDATE RETURNING
+    const res = mockRes();
+    await superCtrl.toggleUserBan(banReq({ is_active: false, reason: 'Repeated spam' }), res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ is_active: false }));
+    const updateCall = mockQuery.mock.calls.find(([sql]) => /UPDATE users SET is_active/.test(sql));
+    expect(updateCall[1][0]).toBe(false);
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'user_banned',
+      description: 'Repeated spam',
+    }));
+  });
+
+  test('reactivate with explicit true + reason', async () => {
+    mockQuery.mockResolvedValue({ rows: [] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ is_active: false, role: 'customer' }] }) // before
+      .mockResolvedValueOnce({ rows: [{ id: USER_ID }] }); // CAS UPDATE RETURNING
+    const res = mockRes();
+    await superCtrl.toggleUserBan(banReq({ is_active: true, reason: 'Appeal accepted' }), res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ is_active: true }));
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'user_unbanned',
+      description: 'Appeal accepted',
+    }));
   });
 });

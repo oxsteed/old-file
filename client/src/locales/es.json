@@ -8481,6 +8481,8 @@
       "customers": "Clientes",
       "newThisWeek": "Nuevos esta semana",
       "userStatusChanged": "{{name}}: {{status}}.",
+      "banReasonPlaceholder": "Motivo de la suspensión o reactivación (obligatorio)",
+      "banReasonAudit": "El motivo queda registrado en el registro de auditoría.",
       "pendingDeletionCleared": "Eliminación pendiente cancelada para {{name}}.",
       "cancelDeletionFailed": "No se pudo cancelar la eliminación pendiente.",
       "bulkStatusChanged": "{{count}} usuario(s) {{status}}.",

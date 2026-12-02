@@ -8481,6 +8481,8 @@
       "customers": "Customers",
       "newThisWeek": "New This Week",
       "userStatusChanged": "{{name}} {{status}}.",
+      "banReasonPlaceholder": "Reason for suspending or reactivating (required)",
+      "banReasonAudit": "The reason is recorded in the audit log.",
       "pendingDeletionCleared": "Pending deletion cleared for {{name}}.",
       "cancelDeletionFailed": "Failed to cancel pending deletion.",
       "bulkStatusChanged": "{{count}} user(s) {{status}}.",

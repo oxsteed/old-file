@@ -1031,10 +1031,9 @@ exports.setUserDiditEnforcement = async (req, res) => {
 // propagates and the caller fails closed instead of committing a ban that
 // still has live sessions.
 async function applyUserBanState({ userId, newStatus, adminId, reason, req, beforeRow = null }) {
-  // Callers that already read the user's current state (the single-user
-  // toggle, which needs it to compute the legacy toggle) pass it in so
-  // the state is not re-read: a second SELECT here would double the
-  // lookup and, under a concurrent change, could act on a stale row.
+  // Callers that already read the user's current state pass it in so the
+  // state is not re-read: a second SELECT here would double the lookup
+  // and, under a concurrent change, could act on a stale row.
   const before = beforeRow ? [{ is_active: beforeRow.is_active, role: beforeRow.role }] : (await db.query(
     `SELECT is_active, role FROM users WHERE id::text = $1`,
     [String(userId)],
@@ -1087,18 +1086,25 @@ exports.toggleUserBan = async (req, res) => {
   try {
     const { userId } = req.params;
     const { reason } = req.body;
-    // Single-user callers may retain the legacy toggle behavior, but bulk
-    // actions must send an explicit desired state so a stale list cannot
-    // accidentally reverse another operator's newer decision.
-    const requestedActive = typeof req.body?.is_active === 'boolean' ? req.body.is_active : null;
+    // Dec 1 audit batch (A14, D-1130): the single-user ban takes the same
+    // explicit contract as bulk ban (C10) — an is_active boolean, no
+    // toggle-by-omission from a possibly stale list — plus a non-blank
+    // reason, so no ban lands with a reasonless audit row.
+    if (typeof req.body?.is_active !== 'boolean') {
+      return res.status(400).json({ error: 'is_active must be an explicit boolean: false to suspend, true to reactivate.', code: 'ban_state_required' });
+    }
+    if (typeof reason !== 'string' || !reason.trim()) {
+      return res.status(400).json({ error: 'A reason is required for suspending or reactivating a user.', code: 'ban_reason_required' });
+    }
+    const requestedActive = req.body.is_active;
     const adminId = req.user.id;
     const { rows: before } = await db.query(
       `SELECT is_active, role FROM users WHERE id::text = $1`,
       [String(userId)],
     );
     if (!before.length) return res.status(404).json({ error: 'User not found.' });
-    const newStatus = requestedActive === null ? !before[0].is_active : requestedActive;
-    const result = await applyUserBanState({ userId, newStatus, adminId, reason, req, beforeRow: before[0] });
+    const newStatus = requestedActive;
+    const result = await applyUserBanState({ userId, newStatus, adminId, reason: reason.trim(), req, beforeRow: before[0] });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json({ message: `User ${newStatus ? 'unbanned' : 'banned'} successfully.`, is_active: newStatus });
   } catch (err) { logger.error('toggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user status.' }); }

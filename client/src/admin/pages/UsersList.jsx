@@ -734,14 +734,30 @@ export default function UsersList() {
     });
   };
 
-  // Toggle ban (single user) — backend clears admin scheduled deletion when unbanning
-  const handleToggleBan = async (user) => {
+  // Toggle ban (single user) — explicit desired state + reason, via the
+  // reason modal. Backend clears admin scheduled deletion when unbanning.
+  // Dec 1 audit batch (A14, D-1130): the endpoint requires both, so the
+  // list can no longer toggle from a stale row or ban without a reason.
+  const [banTarget, setBanTarget] = useState(null);
+  const [banReason, setBanReason] = useState('');
+  const [banSaving, setBanSaving] = useState(false);
+  const openBan = (user) => { setBanTarget(user); setBanReason(''); };
+  const closeBan = () => { setBanTarget(null); setBanReason(''); };
+  const handleToggleBan = (user) => openBan(user);
+  const handleConfirmBan = async (e) => {
+    e.preventDefault();
+    if (!banReason.trim() || !banTarget) return;
+    setBanSaving(true);
     try {
-      await adminApi.post(`/admin/users/${user.id}/ban`);
-      showToast(t('adminUsers.list.userStatusChanged', { name: user.first_name, status: user.is_active ? t('adminUsers.list.suspended').toLowerCase() : t('adminUsers.list.reactivated').toLowerCase() }));
+      const nextActive = !banTarget.is_active;
+      await adminApi.post(`/admin/users/${banTarget.id}/ban`, { is_active: nextActive, reason: banReason.trim() });
+      showToast(t('adminUsers.list.userStatusChanged', { name: banTarget.first_name, status: nextActive ? t('adminUsers.list.reactivated').toLowerCase() : t('adminUsers.list.suspended').toLowerCase() }));
+      closeBan();
       fetchUsers();
     } catch (err) {
       showToast(err.response?.data?.error || t('adminUsers.list.actionFailed'), 'error');
+    } finally {
+      setBanSaving(false);
     }
   };
 
@@ -1191,6 +1207,43 @@ export default function UsersList() {
                   <button type="submit" disabled={msgSending || !msgText.trim()}
                     className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition font-medium">
                     {msgSending ? t('adminUsers.list.sending') : t('adminUsers.list.sendMessage')}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Ban / reactivate modal ── */}
+      {banTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
+              <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
+                <Ban size={15} className={banTarget.is_active ? 'text-red-400' : 'text-green-400'} />
+                {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')} {banTarget.first_name}
+              </h2>
+              <button onClick={closeBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+            </div>
+            <form onSubmit={handleConfirmBan} className="p-5">
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+                {t('adminUsers.list.banReasonAudit')}
+              </p>
+              <textarea autoFocus required rows={3} maxLength={500} value={banReason}
+                onChange={e => setBanReason(e.target.value)}
+                placeholder={t('adminUsers.list.banReasonPlaceholder')}
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none" />
+              <div className="flex justify-between items-center mt-4">
+                <span className="text-xs text-gray-500">{banReason.length} / 500</span>
+                <div className="flex gap-2">
+                  <button type="button" onClick={closeBan} disabled={banSaving}
+                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600 disabled:opacity-50 transition">
+                    {t('adminUsers.list.cancel')}
+                  </button>
+                  <button type="submit" disabled={banSaving || !banReason.trim()}
+                    className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 transition font-medium ${banTarget.is_active ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                    {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')}
                   </button>
                 </div>
               </div>

@@ -8782,6 +8782,8 @@
       "customers": "Kliyan",
       "newThisWeek": "Nouvo semèn sa a",
       "userStatusChanged": "{{name}}: {{status}}.",
+      "banReasonPlaceholder": "Rezon pou sispansyon oswa reyaktivasyon an (obligatwa)",
+      "banReasonAudit": "Rezon an anrejistre nan jounal odit la.",
       "pendingDeletionCleared": "Efasman anile pou {{name}}.",
       "cancelDeletionFailed": "Nou pa t kapab anile efasman an.",
       "bulkStatusChanged": "{{count}} itilizatè {{status}}.",

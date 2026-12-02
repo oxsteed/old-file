@@ -8481,6 +8481,8 @@
       "customers": "العملاء",
       "newThisWeek": "الجدد هذا الأسبوع",
       "userStatusChanged": "{{name}}: {{status}}.",
+      "banReasonPlaceholder": "سبب الإيقاف أو إعادة التفعيل (مطلوب)",
+      "banReasonAudit": "يتم تسجيل السبب في سجل التدقيق.",
       "pendingDeletionCleared": "تم إلغاء الحذف المعلق لـ {{name}}.",
       "cancelDeletionFailed": "تعذر إلغاء الحذف المعلق.",
       "bulkStatusChanged": "{{count}} مستخدم(ون) {{status}}.",

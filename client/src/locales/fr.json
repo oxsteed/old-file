@@ -8481,6 +8481,8 @@
       "customers": "Clients",
       "newThisWeek": "Nouveaux cette semaine",
       "userStatusChanged": "{{name}} : {{status}}.",
+      "banReasonPlaceholder": "Motif de la suspension ou de la réactivation (obligatoire)",
+      "banReasonAudit": "Le motif est consigné dans le journal d'audit.",
       "pendingDeletionCleared": "Suppression en attente annulée pour {{name}}.",
       "cancelDeletionFailed": "Impossible d’annuler la suppression en attente.",
       "bulkStatusChanged": "{{count}} utilisateur(s) {{status}}.",
