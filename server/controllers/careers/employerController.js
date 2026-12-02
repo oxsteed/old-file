@@ -41,6 +41,14 @@ const isPlatformRequest = (req) => (req.query.employer || req.body?.employer_typ
 
 function scopeFilter(access, params) {
   if (access.kind === 'platform' || access.isOwner || ['business', 'brand'].includes(access.scope?.mode)) return '';
+  // Dec 1 audit batch (B12, D-1142): an agency lists only the openings it
+  // posted. The store-scope filter below would match nothing for an agency
+  // (locationIds is null), and a brand-like exemption would leak the
+  // client's other openings.
+  if (access.scope?.mode === 'agency') {
+    params.push(access.agencyBusinessId);
+    return ` AND o.posted_by_agency_id = $${params.length}`;
+  }
   params.push(access.scope.locationIds || []);
   return ` AND (cardinality(o.location_ids) = 0 OR o.location_ids && $${params.length}::bigint[])`;
 }
@@ -49,7 +57,10 @@ function scopeFilter(access, params) {
 
 exports.listOpenings = handle(async (req, res) => {
   const platform = isPlatformRequest(req);
-  const access = platform ? await platformAccess(req) : await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): a linked agency with manage_pipeline
+  // may list the openings it manages (scopeFilter restricts it to the ones
+  // it posted); without this it could manage a pipeline it could not list.
+  const access = platform ? await platformAccess(req) : await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   const params = [];
   let where;
   if (platform) where = `o.employer_type = 'platform'`;
@@ -81,7 +92,10 @@ exports.listOpenings = handle(async (req, res) => {
 async function storesInScope(access) {
   const params = [access.businessId];
   let filter = '';
-  if (!(access.isOwner || ['business', 'brand'].includes(access.scope?.mode))) {
+  // Dec 1 audit batch (B12, D-1142): an agency sees the client business's
+  // stores (picker only — the opening-level posted_by_agency_id filter in
+  // scopeFilter is the real boundary).
+  if (!(access.isOwner || ['business', 'brand', 'agency'].includes(access.scope?.mode))) {
     params.push(access.scope?.locationIds || []);
     filter = ' AND l.id = ANY($2::bigint[])';
   }
@@ -326,7 +340,8 @@ exports.requestBackgroundCheck = handle(async (req, res) => {
 
 exports.talent = handle(async (req, res) => {
   const user = requireUser(req);
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): sourcing surface, like talentSearch.
+  const access = await businessAccess(req, { agencyPermission: 'source_talent' });
   res.json(await talent.talentYouKnow(pool, { access, viewer: user, limit: req.query.limit, offset: req.query.offset }));
 });
 
@@ -350,7 +365,10 @@ exports.invite = handle(async (req, res) => {
 // ── Settings, scopes, billing ────────────────────────────────────────────────
 
 exports.getSettings = handle(async (req, res) => {
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): an agency managing the pipeline may
+  // read the client's hiring settings (public fields only). updateSettings
+  // stays closed: the settings service forbids agency writes itself.
+  const access = await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   res.json({ settings: await settingsSvc.getSettings(pool, access.businessId) });
 });
 
@@ -366,7 +384,9 @@ exports.updateSettings = handle(async (req, res) => {
 });
 
 exports.listScopes = handle(async (req, res) => {
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): an agency managing the pipeline may
+  // list the hiring scopes for the client business.
+  const access = await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   const { rows } = await pool.query(
     `SELECT s.id, s.membership_id, s.scope_level, s.region_id, s.created_at, bm.member_id, u.first_name, u.last_name, bm.role
        FROM career_hiring_scopes s JOIN business_members bm ON bm.id = s.membership_id
@@ -504,7 +524,10 @@ exports.completeOnboardingStep = handle(async (req, res) => {
 });
 
 exports.reports = handle(async (req, res) => {
-  const access = await businessAccess(req);
+  // Dec 1 audit batch (B12, D-1142): a linked agency with manage_pipeline
+  // may see reports for the openings it posted (reports.scopeClause
+  // restricts it the same way).
+  const access = await businessAccess(req, { agencyPermission: 'manage_pipeline' });
   const since = req.query.since && !Number.isNaN(new Date(req.query.since).getTime()) ? new Date(req.query.since).toISOString() : null;
   res.json(await reports.hiringReport(pool, { access, since }));
 });

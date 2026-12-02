@@ -60,3 +60,49 @@ describe('listOpenings can_hire', () => {
     }));
   });
 });
+
+// ─── B12 (Dec 1 audit batch): agency lists only the openings it posted ─────
+describe('listOpenings agency scope', () => {
+  const agencyAccess = {
+    kind: 'business', businessId: 7, role: 'agency', isOwner: false,
+    canHire: true, canApproveAboveRange: false,
+    scope: { mode: 'agency', regionIds: null, locationIds: null },
+    agencyBusinessId: 55,
+  };
+
+  test('an agency lists only the openings it posted', async () => {
+    businessAccess.mockResolvedValue(agencyAccess);
+    mockQuery.mockResolvedValue({ rows: [] });
+
+    const req = { query: {}, body: {}, user: { id: 'u1' } };
+    const res = responseDouble();
+    await employerController.listOpenings(req, res, jest.fn());
+
+    expect(businessAccess).toHaveBeenCalledWith(expect.anything(), { agencyPermission: 'manage_pipeline' });
+    const openingsCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM career_openings o'));
+    expect(openingsCall).toBeDefined();
+    expect(openingsCall[0]).toContain('o.posted_by_agency_id = $2');
+    expect(openingsCall[1]).toEqual([7, 55]);
+    // The store picker is unfiltered for an agency (the opening-level
+    // posted_by_agency_id filter is the real boundary).
+    const storesCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM restaurant_locations l'));
+    expect(storesCall[0]).not.toContain('ANY($2');
+  });
+
+  test('a store manager still gets the store-scope filter', async () => {
+    businessAccess.mockResolvedValue({
+      kind: 'business', businessId: 7, role: 'manager', isOwner: false,
+      canHire: true, canApproveAboveRange: false,
+      scope: { mode: 'stores', regionIds: null, locationIds: [3, 4] },
+    });
+    mockQuery.mockResolvedValue({ rows: [] });
+
+    const req = { query: {}, body: {}, user: { id: 'u1' } };
+    const res = responseDouble();
+    await employerController.listOpenings(req, res, jest.fn());
+
+    const openingsCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM career_openings o'));
+    expect(openingsCall[0]).toContain('o.location_ids && $2::bigint[]');
+    expect(openingsCall[1]).toEqual([7, [3, 4]]);
+  });
+});

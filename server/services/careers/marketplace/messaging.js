@@ -214,7 +214,14 @@ async function candidateInbox(db, userId) {
 async function teamInbox(db, { access, businessId }) {
   const params = [businessId];
   let scope = '';
-  if (!(access.isOwner || ['business', 'brand'].includes(access.scope?.mode))) {
+  // Dec 1 audit batch (B12, D-1142): an agency sees only the threads for
+  // openings it posted — never the store-scope filter (its locationIds are
+  // null, so that filter matched nothing) and never the whole business
+  // (that would leak other openings' threads to the agency).
+  if (access.scope?.mode === 'agency') {
+    params.push(access.agencyBusinessId);
+    scope = ' AND o.posted_by_agency_id = $2';
+  } else if (!(access.isOwner || ['business', 'brand'].includes(access.scope?.mode))) {
     params.push(access.scope?.locationIds || []);
     scope = `AND (cardinality(a.preferred_location_ids) > 0 AND a.preferred_location_ids && $2::bigint[]
                   OR cardinality(a.preferred_location_ids) = 0 AND cardinality(o.location_ids) > 0 AND o.location_ids <@ $2::bigint[])`;
