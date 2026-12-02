@@ -89,6 +89,17 @@ export const accessAPI = {
   reviewPolicyRollbackPlan: (capability, targetVersion) => api.get(`/admin/access-requests/policy/${encodeURIComponent(capability)}/rollback-plan`, { params: { targetVersion } }).then((r) => r.data),
   reviewPolicySaveRollbackPlan: (body) => api.post('/admin/access-requests/policy/rollback-plans', body).then((r) => r.data),
   reviewPolicyRollbackPlans: (capability) => api.get(`/admin/access-requests/policy/${encodeURIComponent(capability)}/rollback-plans`).then((r) => r.data),
+  // D-1074..D-1078 (Group 17 slice 10): track operations — the queue age
+  // report, decision volume, pending information, provisioning delay,
+  // and decision quality sampling. All read-only except creating a
+  // sample run and reviewing a sample.
+  reviewQueueAge: (params = {}) => api.get('/admin/access-requests/reports/queue-age', { params }).then((r) => r.data),
+  reviewDecisionVolume: (days = 30) => api.get('/admin/access-requests/reports/decision-volume', { params: { days } }).then((r) => r.data),
+  reviewPendingInformation: (params = {}) => api.get('/admin/access-requests/reports/pending-information', { params }).then((r) => r.data),
+  reviewProvisioningDelay: (params = {}) => api.get('/admin/access-requests/reports/provisioning-delay', { params }).then((r) => r.data),
+  reviewCreateQualitySample: (body) => api.post('/admin/access-requests/reports/quality-samples', body).then((r) => r.data),
+  reviewListQualitySamples: (params = {}) => api.get('/admin/access-requests/reports/quality-samples', { params }).then((r) => r.data),
+  reviewQualitySample: (sampleId, body) => api.post(`/admin/access-requests/reports/quality-samples/${encodeURIComponent(sampleId)}/review`, body).then((r) => r.data),
   // D-1040 (Group 17 slice 3): the applicant's own supporting files on a
   // draft or needs-information application.
   listMyAttachments: (id) => api.get(`/me/access-requests/${encodeURIComponent(id)}/attachments`).then((r) => r.data),

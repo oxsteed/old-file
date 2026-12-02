@@ -7189,6 +7189,79 @@
           "plans": "الخطط المحفوظة"
         }
       },
+      "reports": {
+        "delay": {
+          "delay": "بانتظار {{wait}}",
+          "exceptions": "الاستثناءات المفتوحة: {{count}}",
+          "stalled": "متوقفة",
+          "team": "الفريق: {{team}}",
+          "totals": "المتأخرة {{delayed}} · المتوقفة {{stalled}} · الفاشلة {{failed}}"
+        },
+        "empty": "لا شيء هنا بعد.",
+        "pending": {
+          "byTemplate": "حسب سؤال القالب",
+          "cases": "الحالات",
+          "due": "الموعد {{date}}",
+          "noDue": "لا موعد نهائي",
+          "overdue": "متأخرة",
+          "overdueLabel": "متأخرة",
+          "reminders": "التذكيرات: {{count}}",
+          "totals": "قيد الانتظار {{cases}} · المتأخرة {{overdue}}",
+          "untemplated": "بلا قالب"
+        },
+        "queueAge": {
+          "accessTitle": "طلبات الوصول",
+          "buckets": {
+            "1_to_7_days": "1 إلى 7 أيام",
+            "7_to_30_days": "7 إلى 30 يومًا",
+            "over_30_days": "أكثر من 30 يومًا",
+            "under_1_day": "أقل من يوم"
+          },
+          "capability": "القدرة",
+          "kind": "النوع",
+          "oldestTitle": "الأقدم انتظارًا",
+          "provisioningTitle": "طلبات التوفير",
+          "total": "المجموع",
+          "totals": "مفتوحة {{open}} · عمل المراجع {{actionable}} · بانتظار مقدّم الطلب {{waiting}}",
+          "waitingTitle": "بانتظار مقدّم الطلب"
+        },
+        "sampling": {
+          "chooseOutcome": "اختر نتيجة",
+          "create": "سحب عيّنة",
+          "note": "ملاحظة المراجعة",
+          "notePlaceholder": "ماذا وجدت؟",
+          "outcome": {
+            "concern": "مثيرة للقلق",
+            "confirmed": "مؤكدة",
+            "pending": "بانتظار المراجعة"
+          },
+          "perCapability": "حسب القدرة",
+          "period": "الفترة بالأيام",
+          "review": "نتيجة المراجعة",
+          "reviewed": "تم تسجيل المراجعة.",
+          "sampled": "عيّنة من {{count}} قرارات.",
+          "submit": "تسجيل المراجعة"
+        },
+        "subtitle": "كيف تتحرك قوائم المراجعة: أوقات الانتظار، وأعداد القرارات، والمعلومات المنتظرة، وتأخيرات التوفير، والقرارات المُعاينة.",
+        "tabs": {
+          "decisionVolume": "حجم القرارات",
+          "pendingInformation": "معلومات معلقة",
+          "provisioningDelay": "تأخير التوفير",
+          "qualitySampling": "عيّنة الجودة",
+          "queueAge": "عمر القائمة"
+        },
+        "title": "تتبع العمليات",
+        "volume": {
+          "approved": "المعتمدة",
+          "byCapability": "حسب القدرة",
+          "byDay": "حسب اليوم",
+          "byReviewer": "حسب المراجع",
+          "declined": "المرفوضة",
+          "period": "الفترة بالأيام",
+          "totals": "المجموع {{total}} · المعتمدة {{approved}} · المرفوضة {{declined}}",
+          "unknownReviewer": "مراجع غير معروف"
+        }
+      },
       "duplicates": {
         "title": "الطلبات المكررة",
         "empty": "لا توجد طلبات مكررة.",

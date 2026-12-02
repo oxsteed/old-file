@@ -2662,6 +2662,416 @@ function PolicySection({ t, i18n }) {
   );
 }
 
+const REPORT_TABS = ['queueAge', 'decisionVolume', 'pendingInformation', 'provisioningDelay', 'qualitySampling'];
+const VOLUME_PERIODS = [7, 30, 90];
+
+// D-1074..D-1078 (Group 17 slice 10, Track operations): the reviewer
+// operations reports. All five are read-only views over existing data:
+// the queue age report reads the live scoped queue, the volume report
+// reads the immutable history, the pending-information summary reads the
+// open information rounds, the provisioning delay report reads approved
+// provisioning requests, and quality sampling reads recorded sample runs.
+// The only writes are creating a sample run and reviewing a sample, and
+// a review writes the sample row only, never the original decision.
+function ReportsSection({ t, i18n }) {
+  const [tab, setTab] = useState('queueAge');
+  const [queueAge, setQueueAge] = useState(null);
+  const [queueAgeFailed, setQueueAgeFailed] = useState(false);
+  const [volumeDays, setVolumeDays] = useState(30);
+  const [volume, setVolume] = useState(null);
+  const [volumeFailed, setVolumeFailed] = useState(false);
+  const [pendingInfo, setPendingInfo] = useState(null);
+  const [pendingInfoFailed, setPendingInfoFailed] = useState(false);
+  const [delay, setDelay] = useState(null);
+  const [delayFailed, setDelayFailed] = useState(false);
+  const [samples, setSamples] = useState(null);
+  const [samplesFailed, setSamplesFailed] = useState(false);
+  const [samplePeriod, setSamplePeriod] = useState(30);
+  const [samplePer, setSamplePer] = useState(5);
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [sampleRun, setSampleRun] = useState(null);
+  const [reviewOutcomes, setReviewOutcomes] = useState({});
+  const [reviewNotes, setReviewNotes] = useState({});
+  const [reviewBusy, setReviewBusy] = useState(null);
+  const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
+  const locale = i18n.language || 'en';
+
+  const loadQueueAge = useCallback(async () => {
+    setQueueAgeFailed(false);
+    try { setQueueAge(await accessAPI.reviewQueueAge()); }
+    catch { setQueueAgeFailed(true); }
+  }, []);
+  const loadVolume = useCallback(async (days) => {
+    setVolumeFailed(false);
+    try { setVolume(await accessAPI.reviewDecisionVolume(days)); }
+    catch { setVolumeFailed(true); }
+  }, []);
+  const loadPendingInfo = useCallback(async () => {
+    setPendingInfoFailed(false);
+    try { setPendingInfo(await accessAPI.reviewPendingInformation()); }
+    catch { setPendingInfoFailed(true); }
+  }, []);
+  const loadDelay = useCallback(async () => {
+    setDelayFailed(false);
+    try { setDelay(await accessAPI.reviewProvisioningDelay()); }
+    catch { setDelayFailed(true); }
+  }, []);
+  const loadSamples = useCallback(async () => {
+    setSamplesFailed(false);
+    try { setSamples(await accessAPI.reviewListQualitySamples({})); }
+    catch { setSamplesFailed(true); }
+  }, []);
+
+  useEffect(() => { loadQueueAge(); }, [loadQueueAge]);
+  useEffect(() => {
+    if (tab === 'decisionVolume') loadVolume(volumeDays);
+    if (tab === 'pendingInformation') loadPendingInfo();
+    if (tab === 'provisioningDelay') loadDelay();
+    if (tab === 'qualitySampling') loadSamples();
+  }, [tab, volumeDays, loadVolume, loadPendingInfo, loadDelay, loadSamples]);
+
+  const createSampleRun = async () => {
+    if (sampleBusy) return;
+    setSampleBusy(true);
+    try {
+      const run = await accessAPI.reviewCreateQualitySample({ periodDays: samplePeriod, perCapability: samplePer });
+      setSampleRun(run);
+      await loadSamples();
+    } catch {
+      toast.error(t('progressiveAccess.loadFailed', { ns: NS }));
+    } finally { setSampleBusy(false); }
+  };
+
+  const reviewSample = async (sample) => {
+    const outcome = reviewOutcomes[sample.id];
+    if (!outcome || reviewBusy) return;
+    setReviewBusy(sample.id);
+    try {
+      await accessAPI.reviewQualitySample(sample.id, { outcome, note: (reviewNotes[sample.id] || '').trim() || undefined });
+      toast.success(t('progressiveAccess.admin.reports.sampling.reviewed', { ns: NS }));
+      setReviewOutcomes((c) => ({ ...c, [sample.id]: undefined }));
+      setReviewNotes((c) => ({ ...c, [sample.id]: '' }));
+      await loadSamples();
+    } catch (err) {
+      const code = errorCode(err);
+      toast.error(code === 'self_review_forbidden'
+        ? t('progressiveAccess.admin.errors.selfReview', { ns: NS })
+        : t('progressiveAccess.loadFailed', { ns: NS }));
+    } finally { setReviewBusy(null); }
+  };
+
+  const latestRunId = samples && samples.samples && samples.samples.length ? samples.samples[0].runId : null;
+  const latestSamples = (samples?.samples || []).filter((s) => s.runId === latestRunId);
+
+  return (
+    <section aria-labelledby="ar-reports" className="mt-8 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+      <h2 id="ar-reports" className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('progressiveAccess.admin.reports.title', { ns: NS })}</h2>
+      <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.reports.subtitle', { ns: NS })}</p>
+      <div className="mb-4 mt-3 flex flex-wrap gap-2" role="tablist" aria-label={t('progressiveAccess.admin.reports.title', { ns: NS })}>
+        {REPORT_TABS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === k ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'border border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'}`}
+            data-track={`ui.admin.access_requests.reports_tab_${k}`}
+          >
+            {t(`progressiveAccess.admin.reports.tabs.${k}`, { ns: NS })}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'queueAge' && (
+        <div>
+          {queueAgeFailed ? (
+            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !queueAge ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.accessTitle', { ns: NS })}</p>
+                <p className="mt-1 text-sm text-gray-700 dark:text-gray-200">
+                  {t('progressiveAccess.admin.reports.queueAge.totals', { ns: NS, open: queueAge.access.totals.open, actionable: queueAge.access.totals.actionable, waiting: queueAge.access.totals.waitingOnApplicant })}
+                </p>
+                <table className="mt-2 w-full text-left text-sm">
+                  <thead>
+                    <tr className="text-xs text-gray-500 dark:text-gray-400">
+                      <th className="py-1 pr-2 font-medium">{t('progressiveAccess.admin.reports.queueAge.capability', { ns: NS })}</th>
+                      {queueAge.buckets.map((b) => (
+                        <th key={b} className="py-1 pr-2 font-medium">{t(`progressiveAccess.admin.reports.queueAge.buckets.${b}`, { ns: NS })}</th>
+                      ))}
+                      <th className="py-1 pr-2 font-medium">{t('progressiveAccess.admin.reports.queueAge.total', { ns: NS })}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {queueAge.access.byCapability.map((c) => (
+                      <tr key={c.capability} className="border-t border-gray-100 dark:border-gray-800">
+                        <td className="py-1 pr-2">{c.capability}</td>
+                        {queueAge.buckets.map((b) => (<td key={b} className="py-1 pr-2">{c.counts[b] || 0}</td>))}
+                        <td className="py-1 pr-2 font-semibold">{c.total}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {queueAge.access.oldest.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.oldestTitle', { ns: NS })}</p>
+                  <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                    {queueAge.access.oldest.map((r) => (
+                      <li key={r.id}>{`${r.capability} · ${formatWait(r.ageSeconds, locale)} · ${r.applicantName || ''}${r.assignedReviewerName ? ` · ${r.assignedReviewerName}` : ''}`}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {queueAge.access.waitingOnApplicant.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.waitingTitle', { ns: NS })}</p>
+                  <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                    {queueAge.access.waitingOnApplicant.map((r) => (
+                      <li key={r.id}>{`${r.capability} · ${formatWait(r.ageSeconds, locale)} · ${r.applicantName || ''}`}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.provisioningTitle', { ns: NS })}</p>
+                <table className="mt-2 w-full text-left text-sm">
+                  <thead>
+                    <tr className="text-xs text-gray-500 dark:text-gray-400">
+                      <th className="py-1 pr-2 font-medium">{t('progressiveAccess.admin.reports.queueAge.kind', { ns: NS })}</th>
+                      {queueAge.buckets.map((b) => (
+                        <th key={b} className="py-1 pr-2 font-medium">{t(`progressiveAccess.admin.reports.queueAge.buckets.${b}`, { ns: NS })}</th>
+                      ))}
+                      <th className="py-1 pr-2 font-medium">{t('progressiveAccess.admin.reports.queueAge.total', { ns: NS })}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {queueAge.provisioning.byKind.map((k) => (
+                      <tr key={k.kind} className="border-t border-gray-100 dark:border-gray-800">
+                        <td className="py-1 pr-2">{k.kind}</td>
+                        {queueAge.buckets.map((b) => (<td key={b} className="py-1 pr-2">{k.counts[b] || 0}</td>))}
+                        <td className="py-1 pr-2 font-semibold">{k.total}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {queueAge.provisioning.oldest.length > 0 && (
+                  <ul className="mt-2 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                    {queueAge.provisioning.oldest.map((r) => (
+                      <li key={r.id}>{`${r.kind} · ${formatWait(r.ageSeconds, locale)} · ${r.applicantName || ''}`}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'decisionVolume' && (
+        <div>
+          <label className="text-sm text-gray-700 dark:text-gray-200">
+            {t('progressiveAccess.admin.reports.volume.period', { ns: NS })}
+            <select value={volumeDays} onChange={(e) => setVolumeDays(Number(e.target.value))} className={selectCls} data-track="ui.admin.access_requests.reports_volume_period">
+              {VOLUME_PERIODS.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+          </label>
+          {volumeFailed ? (
+            <p role="alert" className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !volume ? (
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : (
+            <div className="mt-3 space-y-4">
+              <p className="text-sm text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.reports.volume.totals', { ns: NS, total: volume.totals.total, approved: volume.totals.approved, declined: volume.totals.declined })}
+              </p>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.volume.byCapability', { ns: NS })}</p>
+                <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                  {volume.byCapability.map((c) => (
+                    <li key={c.capability}>{`${c.capability} · ${t('progressiveAccess.admin.reports.volume.approved', { ns: NS })} ${c.approved} · ${t('progressiveAccess.admin.reports.volume.declined', { ns: NS })} ${c.declined}`}</li>
+                  ))}
+                  {volume.byCapability.length === 0 && <li>{t('progressiveAccess.admin.reports.empty', { ns: NS })}</li>}
+                </ul>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.volume.byReviewer', { ns: NS })}</p>
+                <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                  {volume.byReviewer.map((r) => (
+                    <li key={r.reviewerId || 'unknown'}>{`${r.reviewerName || t('progressiveAccess.admin.reports.volume.unknownReviewer', { ns: NS })} · ${t('progressiveAccess.admin.reports.volume.approved', { ns: NS })} ${r.approved} · ${t('progressiveAccess.admin.reports.volume.declined', { ns: NS })} ${r.declined}`}</li>
+                  ))}
+                  {volume.byReviewer.length === 0 && <li>{t('progressiveAccess.admin.reports.empty', { ns: NS })}</li>}
+                </ul>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.volume.byDay', { ns: NS })}</p>
+                <ul className="mt-1 max-h-64 space-y-1 overflow-y-auto text-sm text-gray-700 dark:text-gray-200">
+                  {[...volume.byDay].reverse().map((d) => (
+                    <li key={d.day}>{`${d.day} · ${t('progressiveAccess.admin.reports.volume.approved', { ns: NS })} ${d.approved} · ${t('progressiveAccess.admin.reports.volume.declined', { ns: NS })} ${d.declined}`}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'pendingInformation' && (
+        <div>
+          {pendingInfoFailed ? (
+            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !pendingInfo ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.reports.pending.totals', { ns: NS, cases: pendingInfo.totals.cases, overdue: pendingInfo.totals.overdue })}
+              </p>
+              <div>
+                <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.pending.byTemplate', { ns: NS })}</p>
+                <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+                  {pendingInfo.byTemplateQuestion.map((g) => (
+                    <li key={g.templateKey || 'untemplated'}>{`${g.templateKey || t('progressiveAccess.admin.reports.pending.untemplated', { ns: NS })} · ${g.cases} · ${t('progressiveAccess.admin.reports.pending.overdue', { ns: NS })} ${g.overdue}`}</li>
+                  ))}
+                  {pendingInfo.byTemplateQuestion.length === 0 && <li>{t('progressiveAccess.admin.reports.empty', { ns: NS })}</li>}
+                </ul>
+              </div>
+              {pendingInfo.cases.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.pending.cases', { ns: NS })}</p>
+                  <ul className="mt-1 space-y-2 text-sm text-gray-700 dark:text-gray-200">
+                    {pendingInfo.cases.map((c) => (
+                      <li key={c.id} className="rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+                        <p className="font-medium">{`${c.capability} · ${c.applicantName || ''}`}</p>
+                        {c.question && <p className="mt-0.5">{c.question}</p>}
+                        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                          {c.dueAt ? t('progressiveAccess.admin.reports.pending.due', { ns: NS, date: new Date(c.dueAt).toLocaleDateString(locale) }) : t('progressiveAccess.admin.reports.pending.noDue', { ns: NS })}
+                          {c.overdue ? ` · ${t('progressiveAccess.admin.reports.pending.overdueLabel', { ns: NS })}` : ''}
+                          {c.reminderCount ? ` · ${t('progressiveAccess.admin.reports.pending.reminders', { ns: NS, count: c.reminderCount })}` : ''}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'provisioningDelay' && (
+        <div>
+          {delayFailed ? (
+            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !delay ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-gray-700 dark:text-gray-200">
+                {t('progressiveAccess.admin.reports.delay.totals', { ns: NS, delayed: delay.totals.delayed, stalled: delay.totals.stalled, failed: delay.totals.failed })}
+              </p>
+              {delay.cases.length === 0 ? (
+                <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.reports.empty', { ns: NS })}</p>
+              ) : (
+                <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-200">
+                  {delay.cases.map((c) => (
+                    <li key={c.id} className="rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+                      <p className="font-medium">{`${c.kind} · ${t(`progressiveAccess.provisioning.issuance.${c.issuanceStatus}`, { ns: NS })}`}</p>
+                      <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        {t('progressiveAccess.admin.reports.delay.delay', { ns: NS, wait: formatWait(c.delaySeconds, locale) })}
+                        {c.owningTeam ? ` · ${t('progressiveAccess.admin.reports.delay.team', { ns: NS, team: c.owningTeam })}` : ''}
+                        {c.openExceptions ? ` · ${t('progressiveAccess.admin.reports.delay.exceptions', { ns: NS, count: c.openExceptions })}` : ''}
+                        {c.stalled ? ` · ${t('progressiveAccess.admin.reports.delay.stalled', { ns: NS })}` : ''}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'qualitySampling' && (
+        <div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.reports.sampling.period', { ns: NS })}
+              <select value={samplePeriod} onChange={(e) => setSamplePeriod(Number(e.target.value))} className={selectCls} data-track="ui.admin.access_requests.reports_sampling_period">
+                {VOLUME_PERIODS.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.reports.sampling.perCapability', { ns: NS })}
+              <select value={samplePer} onChange={(e) => setSamplePer(Number(e.target.value))} className={selectCls} data-track="ui.admin.access_requests.reports_sampling_per">
+                {[3, 5, 10].map((n) => (<option key={n} value={n}>{n}</option>))}
+              </select>
+            </label>
+            <button type="button" disabled={sampleBusy} onClick={createSampleRun} className="rounded-lg bg-gray-900 px-3 py-2 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.reports_sampling_create">
+              {t('progressiveAccess.admin.reports.sampling.create', { ns: NS })}
+            </button>
+          </div>
+          {sampleRun && (
+            <p className="mt-3 text-sm text-gray-700 dark:text-gray-200">
+              {t('progressiveAccess.admin.reports.sampling.sampled', { ns: NS, count: sampleRun.sampled, days: sampleRun.periodDays })}
+            </p>
+          )}
+          {samplesFailed ? (
+            <p role="alert" className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          ) : !samples ? (
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+          ) : latestSamples.length === 0 ? (
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.reports.empty', { ns: NS })}</p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm text-gray-700 dark:text-gray-200">
+              {latestSamples.map((s) => (
+                <li key={s.id} className="rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+                  <p className="font-medium">{`${s.capability} · ${s.decisionAction === 'approve' ? t('progressiveAccess.admin.reports.volume.approved', { ns: NS }) : t('progressiveAccess.admin.reports.volume.declined', { ns: NS })}${s.decidedByName ? ` · ${s.decidedByName}` : ''} · ${s.decidedAt ? new Date(s.decidedAt).toLocaleDateString(locale) : ''}`}</p>
+                  <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                    {t(`progressiveAccess.admin.reports.sampling.outcome.${s.reviewOutcome}`, { ns: NS })}
+                    {s.reviewNote ? ` · ${s.reviewNote}` : ''}
+                  </p>
+                  {s.reviewOutcome === 'pending' && (
+                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                      <label className="text-xs text-gray-700 dark:text-gray-200">
+                        {t('progressiveAccess.admin.reports.sampling.review', { ns: NS })}
+                        <select value={reviewOutcomes[s.id] || ''} onChange={(e) => setReviewOutcomes((c) => ({ ...c, [s.id]: e.target.value }))} className={selectCls} data-track="ui.admin.access_requests.reports_sampling_outcome">
+                          <option value="">{t('progressiveAccess.admin.reports.sampling.chooseOutcome', { ns: NS })}</option>
+                          <option value="confirmed">{t('progressiveAccess.admin.reports.sampling.outcome.confirmed', { ns: NS })}</option>
+                          <option value="concern">{t('progressiveAccess.admin.reports.sampling.outcome.concern', { ns: NS })}</option>
+                        </select>
+                      </label>
+                      <input
+                        type="text"
+                        value={reviewNotes[s.id] || ''}
+                        onChange={(e) => setReviewNotes((c) => ({ ...c, [s.id]: e.target.value }))}
+                        placeholder={t('progressiveAccess.admin.reports.sampling.notePlaceholder', { ns: NS })}
+                        aria-label={t('progressiveAccess.admin.reports.sampling.note', { ns: NS })}
+                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                      />
+                      <button type="button" disabled={!reviewOutcomes[s.id] || reviewBusy === s.id} onClick={() => reviewSample(s)} className="rounded-lg bg-gray-900 px-3 py-2 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.reports_sampling_review">
+                        {t('progressiveAccess.admin.reports.sampling.submit', { ns: NS })}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function AccessRequestsQueue() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState('submitted');
@@ -3029,6 +3439,11 @@ export default function AccessRequestsQueue() {
         surface — current policy, change preview, eligibility audit,
         recorded versions, applicant copy, and rollback plans. */}
       <PolicySection t={t} i18n={i18n} />
+
+      {/* D-1074..D-1078 (Group 17 slice 10, Track operations): the
+        operations reports — queue age, decision volume, pending
+        information, provisioning delay, and decision quality sampling. */}
+      <ReportsSection t={t} i18n={i18n} />
     </div>
   );
 }

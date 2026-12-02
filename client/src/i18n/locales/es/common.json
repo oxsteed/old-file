@@ -7189,6 +7189,79 @@
           "plans": "Planes guardados"
         }
       },
+      "reports": {
+        "delay": {
+          "delay": "Esperando {{wait}}",
+          "exceptions": "Excepciones abiertas: {{count}}",
+          "stalled": "Estancada",
+          "team": "Equipo: {{team}}",
+          "totals": "Retrasadas {{delayed}} · estancadas {{stalled}} · fallidas {{failed}}"
+        },
+        "empty": "Nada por aquí todavía.",
+        "pending": {
+          "byTemplate": "Por pregunta de plantilla",
+          "cases": "Casos",
+          "due": "Vence {{date}}",
+          "noDue": "Sin fecha límite",
+          "overdue": "Vencida",
+          "overdueLabel": "Vencida",
+          "reminders": "Recordatorios: {{count}}",
+          "totals": "En espera {{cases}} · vencidas {{overdue}}",
+          "untemplated": "Sin plantilla"
+        },
+        "queueAge": {
+          "accessTitle": "Solicitudes de acceso",
+          "buckets": {
+            "1_to_7_days": "1 a 7 días",
+            "7_to_30_days": "7 a 30 días",
+            "over_30_days": "Más de 30 días",
+            "under_1_day": "Menos de un día"
+          },
+          "capability": "Capacidad",
+          "kind": "Tipo",
+          "oldestTitle": "Más antiguas en espera",
+          "provisioningTitle": "Solicitudes de aprovisionamiento",
+          "total": "Total",
+          "totals": "Abiertas {{open}} · trabajo del revisor {{actionable}} · esperando al solicitante {{waiting}}",
+          "waitingTitle": "Esperando al solicitante"
+        },
+        "sampling": {
+          "chooseOutcome": "Elegir un resultado",
+          "create": "Tomar una muestra",
+          "note": "Nota de revisión",
+          "notePlaceholder": "¿Qué encontraste?",
+          "outcome": {
+            "concern": "Con reservas",
+            "confirmed": "Confirmada",
+            "pending": "Pendiente de revisión"
+          },
+          "perCapability": "Por capacidad",
+          "period": "Período en días",
+          "review": "Resultado de la revisión",
+          "reviewed": "Revisión registrada.",
+          "sampled": "Muestra de {{count}} decisiones.",
+          "submit": "Registrar revisión"
+        },
+        "subtitle": "Cómo avanzan las colas de revisión: tiempos de espera, decisiones, información pendiente, retrasos de aprovisionamiento y decisiones muestreadas.",
+        "tabs": {
+          "decisionVolume": "Volumen de decisiones",
+          "pendingInformation": "Información pendiente",
+          "provisioningDelay": "Retraso de aprovisionamiento",
+          "qualitySampling": "Muestreo de calidad",
+          "queueAge": "Antigüedad en cola"
+        },
+        "title": "Seguimiento de operaciones",
+        "volume": {
+          "approved": "Aprobadas",
+          "byCapability": "Por capacidad",
+          "byDay": "Por día",
+          "byReviewer": "Por revisor",
+          "declined": "Rechazadas",
+          "period": "Período en días",
+          "totals": "Total {{total}} · aprobadas {{approved}} · rechazadas {{declined}}",
+          "unknownReviewer": "Revisor desconocido"
+        }
+      },
       "duplicates": {
         "title": "Solicitudes duplicadas",
         "empty": "No hay solicitudes duplicadas.",
