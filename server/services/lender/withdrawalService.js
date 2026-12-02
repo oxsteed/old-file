@@ -64,6 +64,7 @@ async function approveWithdrawal({ withdrawalId, approverId, stage }) {
       return updated[0];
     }
     if (stage === 'second') {
+      assertDistinctAdmins(row.lender_user_id, approverId);
       assertDistinctAdmins(row.first_approved_by, approverId);
       const { rows: updated } = await client.query(
         `UPDATE lender_withdrawal_requests

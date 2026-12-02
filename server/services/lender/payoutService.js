@@ -9,11 +9,12 @@ const { notifyLender } = require('./notifications');
 
 async function queuePayoutRelease({ scheduledPayoutId, requesterId }) {
   const { rows } = await pool.query(
-    `INSERT INTO lender_payout_releases (scheduled_payout_id, status)
-     VALUES ($1, 'pending_first_approval')
-     ON CONFLICT (scheduled_payout_id) DO UPDATE SET updated_at = NOW()
+    `INSERT INTO lender_payout_releases (scheduled_payout_id, status, requested_by)
+     VALUES ($1, 'pending_first_approval', $2)
+     ON CONFLICT (scheduled_payout_id) DO UPDATE
+       SET requested_by = COALESCE(lender_payout_releases.requested_by, EXCLUDED.requested_by)
      RETURNING *`,
-    [scheduledPayoutId],
+    [scheduledPayoutId, requesterId],
   );
   await pool.query(
     `UPDATE lender_scheduled_payouts SET status = 'pending_release' WHERE id = $1`,
@@ -36,7 +37,7 @@ async function approvePayoutRelease({ releaseId, approverId, stage }) {
     if (!release) throw new AppError('Payout release not found.', 404, 'not_found');
 
     if (stage === 'first') {
-      assertDistinctAdmins(release.first_approved_by, approverId);
+      assertDistinctAdmins(release.requested_by, approverId);
       const { rows: updated } = await client.query(
         `UPDATE lender_payout_releases
             SET first_approved_by = $2,
@@ -49,6 +50,7 @@ async function approvePayoutRelease({ releaseId, approverId, stage }) {
       return updated[0];
     }
     if (stage === 'second') {
+      assertDistinctAdmins(release.requested_by, approverId);
       assertDistinctAdmins(release.first_approved_by, approverId);
       const { rows: payoutRows } = await client.query(
         `SELECT sp.*, c.lender_user_id

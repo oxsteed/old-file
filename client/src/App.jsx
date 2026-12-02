@@ -299,6 +299,7 @@ const InvestEntityRaiseEditPage = lazyWithRetry(() => import('./pages/invest/Inv
 const LenderDashboardPage = lazyWithRetry(() => import('./pages/lender/LenderDashboardPage'));
 const LenderRaisesPage = lazyWithRetry(() => import('./pages/lender/LenderRaisesPage'));
 const LenderRaisePage = lazyWithRetry(() => import('./pages/lender/LenderRaisePage'));
+const LenderInvitePage = lazyWithRetry(() => import('./pages/lender/LenderInvitePage'));
 const InvestEntityRaisesPage = lazyWithRetry(() => import('./pages/invest/InvestEntityRaisesPage'));
 const InvestEntityManagePage = lazyWithRetry(() => import('./pages/invest/InvestEntityManagePage'));
 const AffiliateDashboardPage = lazyWithRetry(() => import('./pages/AffiliateDashboardPage'));
@@ -538,6 +539,7 @@ export default function App() {
                     <Route path="/login"                   element={<Guarded><Login /></Guarded>} />
                     <Route path="/investor/login"          element={<Navigate to="/login" replace />} />
                     <Route path="/investor/invite"         element={<Guarded><InvestorInvitePage /></Guarded>} />
+                    <Route path="/lender/invite"            element={<Guarded><LenderInvitePage /></Guarded>} />
                     <Route path="/register/:mode"         element={<LegacyRegisterRedirect />} />
                     {/* ── Unified signup. /join is the single registration  */}
                     {/*    page; the static /register/customer and            */}

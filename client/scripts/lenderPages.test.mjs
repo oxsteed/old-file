@@ -7,7 +7,7 @@ const read = (rel) => readFile(new URL(rel, root), 'utf8');
 
 test('lender routes are registered in App.jsx', async () => {
   const app = await read('src/App.jsx');
-  for (const route of ['/lender/dashboard"', '/lender/raises"', '/lender/raises/:id"']) {
+  for (const route of ['/lender/dashboard"', '/lender/raises"', '/lender/raises/:id"', '/lender/invite"']) {
     assert.match(app, new RegExp(`path="${route.replace(/"/g, '')}"`));
   }
 });
@@ -25,5 +25,13 @@ test('lender locales exist across all twenty catalogs', async () => {
     const catalog = JSON.parse(await read(`src/locales/${lang}.json`));
     assert.ok(catalog.lender?.calculator?.interestStartNotice, lang);
     assert.ok(catalog.nav?.lender, lang);
+    assert.ok(catalog.lender?.invite?.title, lang);
+    assert.ok(catalog.lender?.admin?.queues?.invite, lang);
   }
+});
+
+test('lender invite page calls lender-invitations API', async () => {
+  const src = await read('src/pages/lender/LenderInvitePage.jsx');
+  assert.match(src, /\/lender-invitations\/verify/);
+  assert.match(src, /\/lender-invitations\/accept/);
 });

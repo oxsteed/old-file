@@ -593,6 +593,12 @@ const NOTIFICATION_TYPES = [
   // <<< Groups 5-6
   { type: 'lender_funds_confirmed', group: 'payments' },
   { type: 'lender_payout_released', group: 'payments' },
+  { type: 'lender_funding_failed', group: 'payments' },
+  { type: 'lender_funding_disputed', group: 'payments' },
+  { type: 'lender_funding_refunded', group: 'payments' },
+  { type: 'lender_withdrawal_requested', group: 'payments' },
+  { type: 'lender_withdrawal_released', group: 'payments' },
+  { type: 'lender_raise_opened', group: 'account' },
   { type: 'lender_invite_sent', group: 'account' },
 ];
 

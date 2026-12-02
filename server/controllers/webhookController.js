@@ -36,6 +36,7 @@ const promoRedemption = require('../services/promoRedemptionService');
 const { toLocalSubscriptionStatus } = require('../utils/subscriptionStatus');
 const jobPaymentReauth = require('../services/jobPaymentReauthorizationService');
 const paymentRailWebhooks = require('../services/paymentRails/webhooks');
+const lenderStripeWebhooks = require('../services/lender/stripeWebhookService');
 const logisticsPaymentService = require('../services/logisticsPaymentService');
 const { captureCents } = require('../services/paymentCaptureService');
 const { sendOrderConfirmationEmail, sendPaymentReceivedEmail } = require('../services/orderNotificationService');
@@ -1410,6 +1411,9 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           .applyConsultingPaymentWebhookEvent({ type: event.type, object: event.data.object })) {
           break;
         }
+        if (await lenderStripeWebhooks.applyLenderStripeWebhookEvent({ type: event.type, object: event.data.object })) {
+          break;
+        }
         const pi = event.data.object;
         // Change-order re-authorization on a platform-held (charge-now) payment.
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
@@ -1622,6 +1626,9 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         if (await restaurantTopupService.applyRestaurantTopupWebhookEvent({ type: event.type, object: event.data.object })) {
           break;
         }
+        if (await lenderStripeWebhooks.applyLenderStripeWebhookEvent({ type: event.type, object: event.data.object })) {
+          break;
+        }
         // Authorization or capture failed.
         const pi = event.data.object;
         // A declined change-order re-authorization leaves the original
@@ -1739,6 +1746,9 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           .applyConsultingPaymentWebhookEvent({ type: event.type, object: event.data.object })) {
           break;
         }
+        if (await lenderStripeWebhooks.applyLenderStripeWebhookEvent({ type: event.type, object: event.data.object })) {
+          break;
+        }
         const pi = event.data.object;
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
         if (await paymentRailWebhooks.applyTipIntent(event.type, pi)) break;
@@ -1806,6 +1816,9 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
             });
           });
         }
+        if (await lenderStripeWebhooks.applyLenderRefundWebhook(charge)) {
+          logger.info('[Stripe] Lender funding refund reconciled', { paymentIntentId: piId || null });
+        }
         break;
       }
 
@@ -1831,6 +1844,11 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // A throw marks the webhook failed so Stripe retries (idempotent on
         // the dispute id).
         await chargebackEvidence.handleDisputeWebhook(dispute, event.account || null);
+        await lenderStripeWebhooks.applyLenderChargeDisputeWebhook({
+          type: event.type,
+          dispute,
+          charge: typeof dispute?.charge === 'object' ? dispute.charge : { payment_intent: stripeObjectId(dispute?.payment_intent) },
+        });
         break;
       }
 
@@ -1882,6 +1900,11 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // charge.dispute.created above for the contract).
         await ingestStripeChargeback({ eventType: event.type, dispute });
         await chargebackEvidence.upsertFromStripe(dispute, event.account || null);
+        await lenderStripeWebhooks.applyLenderChargeDisputeWebhook({
+          type: event.type,
+          dispute,
+          charge: typeof dispute?.charge === 'object' ? dispute.charge : { payment_intent: stripeObjectId(dispute?.payment_intent) },
+        });
         break;
       }
 

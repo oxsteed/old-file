@@ -24,4 +24,9 @@ describe('lender sector unit', () => {
       expect(err.code).toBe('lender_self_approval_forbidden');
     }
   });
+
+  test('distinct approvers pass maker-checker', () => {
+    expect(() => assertDistinctAdmins('requester', 'approver-a')).not.toThrow();
+    expect(() => assertDistinctAdmins('approver-a', 'approver-b')).not.toThrow();
+  });
 });

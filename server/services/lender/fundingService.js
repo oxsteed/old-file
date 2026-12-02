@@ -187,6 +187,16 @@ async function markDisputedOrRefunded({ commitmentId, status, code }) {
         `UPDATE lender_raises SET funded_cents = GREATEST(0, funded_cents - $2), updated_at = NOW() WHERE id = $1`,
         [c.raise_id, c.amount_cents],
       );
+      await client.query(
+        `UPDATE lender_scheduled_payouts SET status = 'cancelled'
+          WHERE commitment_id = $1 AND status IN ('scheduled', 'pending_release')`,
+        [commitmentId],
+      );
+    } else if (['reserved', 'awaiting_proof_review', 'pending_payment'].includes(c.status)) {
+      await client.query(
+        `UPDATE lender_raises SET reserved_cents = GREATEST(0, reserved_cents - $2), updated_at = NOW() WHERE id = $1`,
+        [c.raise_id, c.amount_cents],
+      );
     }
     return { ...c, status };
   }, 'lender_funding_dispute');
