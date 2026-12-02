@@ -35,6 +35,7 @@ import {
   getMyRestaurantMedia,
   toggleRestaurantMediaLike,
   deleteRestaurantMedia,
+  publishRestaurantMedia,
   flagRestaurantMedia,
   mediaErrorCode,
 } from '../../../api/restaurantMedia';
@@ -137,6 +138,7 @@ function UploadVideoView({ media, isActive }) {
 function MediaView({
   media, isActive, onActivate, signedIn, canDelete, confirmDelete,
   onLike, onFlag, onDelete, onDishTap, flagOpen, onToggleFlag, t, i18n,
+  canPublish, publishing, onPublish,
 }) {
   const playUrl = toAutoplayEmbedUrl(media.video_url, media.provider);
   const pausedUrl = toEmbedUrl(media.video_url, media.provider);
@@ -319,6 +321,25 @@ function MediaView({
         <div style={{ pointerEvents: 'auto' }}>
           <DishBar dishes={media.dishes} onDishTap={onDishTap} t={t} />
         </div>
+        {canPublish && (
+          <div style={{ pointerEvents: 'auto', marginTop: 10 }}>
+            <button
+              onClick={(e) => { e.stopPropagation(); onPublish(media); }}
+              disabled={publishing}
+              style={{
+                padding: '8px 14px', borderRadius: 9999, border: 'none', cursor: publishing ? 'wait' : 'pointer',
+                background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 700,
+              }} data-track="ui.e39bedc6a2.15"
+            >
+              {publishing ? t('food.restaurant.media.publishing') : t('food.restaurant.media.publish')}
+            </button>
+          </div>
+        )}
+        {media.published_to_media && (
+          <p style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.85)' }}>
+            ✓ {t('food.restaurant.media.published')}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -333,6 +354,8 @@ export default function RestaurantMediaFeed({
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [canModerate, setCanModerate] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [publishingId, setPublishingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [activeId, setActiveId] = useState(null);
@@ -356,11 +379,12 @@ export default function RestaurantMediaFeed({
     let cancelled = false;
     setLoading(true);
     listRestaurantMedia(restaurantId, { page: 1, pageSize: PAGE_SIZE })
-      .then(({ media, hasMore: more, viewerCanModerate }) => {
+      .then(({ media, hasMore: more, viewerCanModerate, viewerIsOwner }) => {
         if (cancelled) return;
         setItems(media);
         setHasMore(more);
         setCanModerate(Boolean(viewerCanModerate));
+        setIsOwner(Boolean(viewerIsOwner));
         setPage(1);
       })
       .catch(() => {
@@ -451,6 +475,21 @@ export default function RestaurantMediaFeed({
       toast.error(errText(t, mediaErrorCode(err)));
     }
   }, [confirmDeleteId, restaurantId, t]);
+
+  const handlePublish = useCallback(async (media) => {
+    setPublishingId(media.id);
+    try {
+      await publishRestaurantMedia(restaurantId, media.id);
+      setItems((prev) => prev.map((m) => (String(m.id) === String(media.id)
+        ? { ...m, published_to_media: true }
+        : m)));
+      toast.success(t('food.restaurant.media.published'));
+    } catch (err) {
+      toast.error(errText(t, mediaErrorCode(err)));
+    } finally {
+      setPublishingId(null);
+    }
+  }, [restaurantId, t]);
 
   const handleFlag = useCallback(async (media, reason) => {
     setFlagOpenId(null);
@@ -656,6 +695,9 @@ export default function RestaurantMediaFeed({
                 signedIn={signedIn}
                 canDelete={canDelete(m)}
                 confirmDelete={confirmDeleteId === m.id}
+                canPublish={isOwner && !m.published_to_media}
+                publishing={String(publishingId) === String(m.id)}
+                onPublish={handlePublish}
                 onLike={handleLike}
                 onFlag={handleFlag}
                 onDelete={handleDelete}

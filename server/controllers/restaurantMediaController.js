@@ -208,7 +208,12 @@ exports.listRestaurantMedia = async (req, res, next) => {
                 EXISTS (SELECT 1 FROM food_orders fo
                          WHERE fo.restaurant_id = m.restaurant_id
                            AND fo.customer_id = m.user_id
-                           AND fo.status = 'completed') AS verified_order
+                           AND fo.status = 'completed') AS verified_order,
+                -- Dec 2 audit batch (D-1102, A9): whether the owner has
+                -- published this submission to OxSteed Media.
+                EXISTS (SELECT 1 FROM media_posts p
+                         WHERE p.source_restaurant_media_id = m.id
+                           AND p.visibility <> 'removed') AS published_to_media
            FROM restaurant_media m
            LEFT JOIN users u ON u.id = m.user_id
           WHERE m.restaurant_id = $1
@@ -269,6 +274,7 @@ exports.listRestaurantMedia = async (req, res, next) => {
           name: `${m.first_name || ''} ${m.last_name || ''}`.trim() || null,
         },
         verified_order: !!m.verified_order,
+        published_to_media: !!m.published_to_media,
         like_count: m.like_count,
         liked_by_me: !!m.liked_by_me,
         created_at: m.created_at,
@@ -291,6 +297,7 @@ exports.listRestaurantMedia = async (req, res, next) => {
     }));
 
     const viewer_can_moderate = await viewerCanModerateRestaurant(viewerId, restaurantId, req);
+    const viewer_is_owner = viewerId ? await isRestaurantOwner(viewerId, restaurantId) : false;
 
     res.json({
       success: true,
@@ -299,6 +306,7 @@ exports.listRestaurantMedia = async (req, res, next) => {
       pageSize,
       total: countRows[0]?.total ?? 0,
       viewer_can_moderate,
+      viewer_is_owner,
     });
   } catch (err) {
     next(err);
@@ -417,18 +425,10 @@ exports.postRestaurantMedia = async (req, res, next) => {
         [restaurantId, req.user.id, parsed.url, parsed.provider, parsed.externalVideoId, caption]
       );
       await insertMediaDishSnapshots(client, media.id, dishRows);
-      // Dual-write into OxSteed Media (v2). The source id makes retries
-      // idempotent and keeps the restaurant safety state linked to its Media
-      // post.
-      await dualWriteToMedia(client, {
-        restaurantId, userId: req.user.id, ownerUserId: restaurant.owner_user_id, caption,
-        dishRows, restaurantName: restaurant.business_name,
-        sourceRestaurantMediaId: media.id,
-        asset: {
-          assetType: 'video_link', provider: parsed.provider,
-          externalUrl: parsed.url, externalVideoId: parsed.externalVideoId,
-        },
-      });
+      // Dec 2 audit batch (D-1102, A9): no dual-write at submit time. The
+      // submission stays on the restaurant tab until the owner publishes
+      // it (see publishRestaurantMedia); only then does it federate to
+      // OxSteed Media as the restaurant.
       await client.query('COMMIT');
       return res.status(201).json({ success: true, media });
     } catch (err) {
@@ -518,6 +518,9 @@ async function insertMediaDishSnapshots(client, mediaId, dishRows) {
 // Dual-write restaurant media into OxSteed Media (Emile locked #17).
 // Creates a media_post with actor_type=restaurant and mirrors dish items
 // into media_post_links. Fail-open: if Media tables don't exist yet, skip.
+// Dec 2 audit batch (D-1102, A9): this runs ONLY from the owner-publish
+// endpoint now, never at submit time — a customer submission stays on the
+// restaurant tab until the owner publishes it.
 async function dualWriteToMedia(client, {
   restaurantId, userId, ownerUserId, caption, dishRows, restaurantName,
   sourceRestaurantMediaId, asset,
@@ -530,9 +533,38 @@ async function dualWriteToMedia(client, {
       );
       if (existingPost[0]) return existingPost[0].id;
     }
+    // Dec 2 audit batch (A9, P3-20): the actor badge must reflect the
+    // restaurant's real verification — 'restaurant' only when
+    // food_restaurants.is_verified is true, 'none' otherwise. Public reads
+    // already hide unverified actors; the stored badge must not lie either.
+    let restaurantVerified = false;
+    try {
+      const { rows: [r] } = await client.query(
+        `SELECT is_verified FROM food_restaurants WHERE id = $1`,
+        [restaurantId]
+      );
+      restaurantVerified = r?.is_verified === true;
+    } catch { /* fail-open: badge stays 'none' */ }
+    const verifiedKind = restaurantVerified ? 'restaurant' : 'none';
+    // Dec 2 audit batch (A9, P3-18): a federated file video is public only
+    // once its source row is ready with CSAM passed. Publishing after the
+    // source finished must not leave the post unlisted forever, and
+    // publishing while it is still quarantined keeps it unlisted until the
+    // transcode worker promotes it (see videoTranscodeWorker).
+    const isVideoUpload = asset?.assetType === 'video';
+    let videoReady = false;
+    if (isVideoUpload && sourceRestaurantMediaId) {
+      try {
+        const { rows: [src] } = await client.query(
+          `SELECT processing_status, csam_status FROM restaurant_media WHERE id = $1`,
+          [sourceRestaurantMediaId]
+        );
+        videoReady = src?.processing_status === 'ready' && src?.csam_status === 'pass';
+      } catch { /* fail-open: treat as not ready */ }
+    }
     // Get or create the restaurant actor.
     const { rows: existing } = await client.query(
-      `SELECT id, owner_user_id FROM media_actors
+      `SELECT id, owner_user_id, verified_kind FROM media_actors
         WHERE actor_type = 'restaurant' AND restaurant_id = $1`,
       [restaurantId]
     );
@@ -541,22 +573,30 @@ async function dualWriteToMedia(client, {
       const { rows: created } = await client.query(
         `INSERT INTO media_actors
            (actor_type, owner_user_id, restaurant_id, handle, display_name, verified_kind)
-         VALUES ('restaurant', $1, $2, $3, $4, 'restaurant')
+         VALUES ('restaurant', $1, $2, $3, $4, $5)
          ON CONFLICT (handle) DO UPDATE SET display_name = EXCLUDED.display_name
          RETURNING id`,
-        [ownerUserId || userId, restaurantId, `restaurant-${restaurantId}`, restaurantName || `Restaurant ${restaurantId}`]
+        [ownerUserId || userId, restaurantId, `restaurant-${restaurantId}`, restaurantName || `Restaurant ${restaurantId}`, verifiedKind]
       );
       actorId = created[0].id;
-    } else if (ownerUserId && String(existing[0].owner_user_id) !== String(ownerUserId)) {
-      // Federated actor ownership follows the restaurant, not the customer or
-      // staff member who happened to submit the source post.
-      await client.query(
-        `UPDATE media_actors SET owner_user_id = $1 WHERE id = $2`,
-        [ownerUserId, actorId]
-      );
+    } else {
+      if (ownerUserId && String(existing[0].owner_user_id) !== String(ownerUserId)) {
+        // Federated actor ownership follows the restaurant, not the customer or
+        // staff member who happened to submit the source post.
+        await client.query(
+          `UPDATE media_actors SET owner_user_id = $1 WHERE id = $2`,
+          [ownerUserId, actorId]
+        );
+      }
+      if (existing[0].verified_kind !== verifiedKind) {
+        // Repair a badge that no longer matches the restaurant's verification.
+        await client.query(
+          `UPDATE media_actors SET verified_kind = $1 WHERE id = $2`,
+          [verifiedKind, actorId]
+        );
+      }
     }
 
-    const isVideoUpload = asset?.assetType === 'video';
     const { rows: post } = await client.query(
       `INSERT INTO media_posts
          (actor_id, body, visibility, processing_status, csam_status, source_restaurant_media_id)
@@ -565,12 +605,12 @@ async function dualWriteToMedia(client, {
       [
         actorId,
         caption || '',
-        isVideoUpload ? 'unlisted' : 'public',
-        isVideoUpload ? 'quarantine' : 'ready',
+        isVideoUpload ? (videoReady ? 'public' : 'unlisted') : 'public',
+        isVideoUpload ? (videoReady ? 'ready' : 'quarantine') : 'ready',
         // Dec 2 audit batch (A8): an unscanned external link is never
         // stamped 'passed' — 'not_required' is the honest verdict for
         // third-party content the platform never screened.
-        isVideoUpload ? 'pending' : 'not_required',
+        isVideoUpload ? (videoReady ? 'passed' : 'pending') : 'not_required',
         sourceRestaurantMediaId || null,
       ]
     );
@@ -596,12 +636,15 @@ async function dualWriteToMedia(client, {
           JSON.stringify(asset.renditions || {}),
           asset.externalUrl || null,
           asset.externalVideoId || null,
-          isVideoUpload ? 'quarantine' : 'ready',
-          isVideoUpload ? 'pending' : 'not_required',
+          isVideoUpload ? (videoReady ? 'ready' : 'quarantine') : 'ready',
+          isVideoUpload ? (videoReady ? 'passed' : 'pending') : 'not_required',
         ]
       );
     }
-    if (isVideoUpload) {
+    // A video whose source already passed CSAM and transcoded needs no
+    // second Media-side screening pass; only a still-quarantined source
+    // enqueues one.
+    if (isVideoUpload && !videoReady) {
       const { rows: [assetRow] } = await client.query(
         `SELECT id FROM media_post_assets WHERE post_id = $1 ORDER BY created_at DESC LIMIT 1`,
         [post[0].id]
@@ -773,15 +816,8 @@ exports.postRestaurantMediaPhoto = async (req, res, next) => {
           [restaurantId, req.user.id, caption, storageKey, thumbnailKey, renditions]
         );
         await insertMediaDishSnapshots(client, row.id, dishRows);
-        await dualWriteToMedia(client, {
-          restaurantId, userId: req.user.id, ownerUserId: restaurant.owner_user_id, caption,
-          dishRows, restaurantName: restaurant.business_name,
-          sourceRestaurantMediaId: row.id,
-          asset: {
-            assetType: 'image', provider: 'upload',
-            storageKey, thumbnailKey, renditions: JSON.parse(renditions),
-          },
-        });
+        // Dec 2 audit batch (D-1102, A9): no dual-write at submit time;
+        // the owner publishes it to OxSteed Media (see publishRestaurantMedia).
         await client.query('COMMIT');
         media = row;
       } catch (err) {
@@ -821,6 +857,77 @@ exports.postRestaurantMediaPhoto = async (req, res, next) => {
         created_at: media.created_at,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ── POST /api/restaurants/:restaurantId/media/:mediaId/publish ───────────────
+// Dec 2 audit batch (D-1102, A9): the owner-publish gate. A customer
+// submission lives only on the restaurant tab until the restaurant owner
+// publishes it; only then does it federate to OxSteed Media as the
+// restaurant (dualWriteToMedia). Idempotent: re-publishing returns the
+// existing federated post id. A video that failed processing cannot be
+// published (its federated post could never become public); a video still
+// in quarantine publishes as unlisted and the transcode worker promotes
+// the federated post when the source finishes.
+exports.publishRestaurantMedia = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    if (!restaurantId) {
+      return next(new AppError('Restaurant not found', 404, 'restaurant_not_found'));
+    }
+    const restaurant = await getPublicRestaurant(restaurantId);
+    if (!restaurant) {
+      return next(new AppError('Restaurant not found', 404, 'restaurant_not_found'));
+    }
+    if (String(restaurant.owner_user_id) !== String(req.user?.id)) {
+      return next(new AppError(
+        'Only the restaurant owner can publish to OxSteed Media.', 403, 'media_publish_forbidden'
+      ));
+    }
+    const { rows: [media] } = await pool.query(
+      `SELECT id, media_type, provider, video_url, external_video_id, caption,
+              storage_key, thumbnail_key, renditions, processing_status, csam_status
+         FROM restaurant_media
+        WHERE id = $1 AND restaurant_id = $2 AND status = 'visible'`,
+      [req.params.mediaId, restaurantId]
+    );
+    if (!media) {
+      return next(new AppError('Restaurant media not found', 404, 'media_not_found'));
+    }
+    if (media.processing_status === 'failed') {
+      return next(new AppError(
+        'This video failed processing and cannot be published.', 400, 'media_processing_failed'
+      ));
+    }
+    const { rows: dishRows } = await pool.query(
+      `SELECT menu_item_id AS id, item_name_snapshot AS name,
+              item_price_snapshot_cents AS price_cents, currency_code
+         FROM restaurant_media_items WHERE media_id = $1 ORDER BY menu_item_id`,
+      [media.id]
+    );
+    const asset = media.media_type === 'video_upload'
+      ? { assetType: 'video', provider: 'upload', storageKey: media.storage_key, thumbnailKey: media.thumbnail_key, renditions: media.renditions }
+      : media.media_type === 'video_link'
+        ? { assetType: 'video_link', provider: media.provider, externalUrl: media.video_url, externalVideoId: media.external_video_id }
+        : { assetType: 'image', provider: 'upload', storageKey: media.storage_key, thumbnailKey: media.thumbnail_key, renditions: media.renditions };
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const postId = await dualWriteToMedia(client, {
+        restaurantId, userId: req.user.id, ownerUserId: restaurant.owner_user_id,
+        caption: media.caption, dishRows, restaurantName: restaurant.business_name,
+        sourceRestaurantMediaId: media.id, asset,
+      });
+      await client.query('COMMIT');
+      return res.json({ success: true, postId, federated: postId != null });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   } catch (err) {
     next(err);
   }
@@ -1180,6 +1287,7 @@ module.exports = {
   listMyRestaurantMedia: exports.listMyRestaurantMedia,
   postRestaurantMedia: exports.postRestaurantMedia,
   postRestaurantMediaPhoto: exports.postRestaurantMediaPhoto,
+  publishRestaurantMedia: exports.publishRestaurantMedia,
   toggleMediaLike: exports.toggleMediaLike,
   deleteRestaurantMedia: exports.deleteRestaurantMedia,
   flagMedia: exports.flagMedia,

@@ -30010,6 +30010,9 @@
         "delete": "Efase",
         "confirmDelete": "Peze ankò pou konfime",
         "deleted": "Videyo a efase.",
+        "publish": "Pibliye sou OxSteed Media",
+        "publishing": "Ap pibliye...",
+        "published": "Pibliye sou OxSteed Media",
         "verifiedOrder": "Kòmand verifye",
         "guestPoster": "Envite",
         "playVideo": "Jwe videyo a",
@@ -30076,7 +30079,9 @@
           "media_forbidden": "Ou pa gen pèmisyon pou fè sa.",
           "media_not_found": "Videyo sa a pa egziste ankò.",
           "media_dish_invalid": "Youn nan plat ou chwazi yo pa valid.",
-          "media_video_didit_required": "Pou w telechaje videyo, ou dwe verifye idantite w. Verifye l anvan, apre sa eseye ankò."
+          "media_video_didit_required": "Pou w telechaje videyo, ou dwe verifye idantite w. Verifye l anvan, apre sa eseye ankò.",
+          "media_publish_forbidden": "Se pwopriyetè restoran an ki ka pibliye sou OxSteed Media.",
+          "media_processing_failed": "Videyo sa a pa t ka trete, li pa ka pibliye."
         }
       },
       "timeSlots": {

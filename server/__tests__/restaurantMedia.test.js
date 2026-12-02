@@ -26,6 +26,10 @@ function buildApp({ user = { id: 'user-123' }, extraUserFields = {} } = {}) {
     mediaController.mediaSubmitLimiter,
     mediaController.postRestaurantMedia
   );
+  app.post(
+    '/api/restaurants/:restaurantId/media/:mediaId/publish',
+    mediaController.publishRestaurantMedia
+  );
   app.post('/api/restaurants/:restaurantId/media/:mediaId/like', mediaController.toggleMediaLike);
   app.delete('/api/restaurants/:restaurantId/media/:mediaId', mediaController.deleteRestaurantMedia);
   app.post(
@@ -207,6 +211,80 @@ describe('postRestaurantMedia', () => {
       if (i < 10) expect(res.status).toBe(201);
     }
     expect(lastStatus).toBe(429);
+  });
+});
+
+// ── POST /media/:mediaId/publish (Dec 2 A9, D-1102 owner-publish gate) ───────
+describe('publishRestaurantMedia', () => {
+  const LINK_ROW = {
+    id: 'media-1', media_type: 'video_link', provider: 'youtube',
+    video_url: 'https://youtu.be/dQw4w9WgXcQ', external_video_id: 'dQw4w9WgXcQ',
+    caption: 'Great noodles', processing_status: 'ready', csam_status: 'not_required',
+    storage_key: null, thumbnail_key: null, renditions: null,
+  };
+
+  function mockPublishDb(mediaRow = LINK_ROW) {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
+      .mockResolvedValueOnce({ rows: [mediaRow] }) // media row
+      .mockResolvedValueOnce({ rows: [] }) // dish items
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: source lookup
+      .mockResolvedValueOnce({ rows: [{ is_verified: true }] }) // dual-write: restaurant verification
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: actor lookup
+      .mockResolvedValueOnce({ rows: [{ id: 'actor-1' }] }) // dual-write: actor insert
+      .mockResolvedValueOnce({ rows: [{ id: 'post-1' }] }) // dual-write: post insert
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: asset insert
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: restaurant link
+      .mockResolvedValueOnce({}); // COMMIT
+  }
+
+  test('owner publishes a link: federates once and returns the post id', async () => {
+    mockPublishDb();
+    const res = await request(buildApp({ user: { id: 'user-owner' } }))
+      .post('/api/restaurants/42/media/media-1/publish')
+      .send({});
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ success: true, postId: 'post-1', federated: true });
+    const postInsert = mockQuery.mock.calls.find((c) => c[0].includes('INSERT INTO media_posts'));
+    expect(postInsert[1].slice(2, 5)).toEqual(['public', 'ready', 'not_required']);
+  });
+
+  test('a non-owner cannot publish', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }); // getPublicRestaurant
+    const res = await request(buildApp({ user: { id: 'someone-else' } }))
+      .post('/api/restaurants/42/media/media-1/publish')
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('media_publish_forbidden');
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO media_posts'))).toBe(false);
+  });
+
+  test('a failed video cannot be published', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
+      .mockResolvedValueOnce({ rows: [{ ...LINK_ROW, media_type: 'video_upload', processing_status: 'failed' }] });
+    const res = await request(buildApp({ user: { id: 'user-owner' } }))
+      .post('/api/restaurants/42/media/media-1/publish')
+      .send({});
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('media_processing_failed');
+  });
+
+  test('submit no longer federates: a link post creates no media_posts row', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }) // Dec 2 A8 gate
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
+      // No dish_ids: resolveMediaDishRows returns [] without a query.
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 'media-1', video_url: 'https://youtu.be/dQw4w9WgXcQ', provider: 'youtube', external_video_id: 'dQw4w9WgXcQ', caption: 'Great noodles', created_at: new Date().toISOString() }] }) // INSERT media
+      .mockResolvedValueOnce({ rows: [] }) // INSERT media_items
+      .mockResolvedValueOnce({}); // COMMIT
+    const res = await request(buildApp())
+      .post('/api/restaurants/42/media')
+      .send({ video_url: 'https://youtu.be/dQw4w9WgXcQ', caption: 'Great noodles' });
+    expect(res.status).toBe(201);
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO media_posts'))).toBe(false);
   });
 });
 

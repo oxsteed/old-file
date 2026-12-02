@@ -30010,6 +30010,9 @@
         "delete": "Delete",
         "confirmDelete": "Tap again to confirm",
         "deleted": "Video deleted.",
+        "publish": "Publish to OxSteed Media",
+        "publishing": "Publishing...",
+        "published": "Published to OxSteed Media",
         "verifiedOrder": "Verified order",
         "guestPoster": "Guest",
         "playVideo": "Play video",
@@ -30076,7 +30079,9 @@
           "media_forbidden": "You do not have permission to do that.",
           "media_not_found": "That video no longer exists.",
           "media_dish_invalid": "One of the selected dishes is invalid.",
-          "media_video_didit_required": "Video uploads need identity verification. Please verify your identity first, then try again."
+          "media_video_didit_required": "Video uploads need identity verification. Please verify your identity first, then try again.",
+          "media_publish_forbidden": "Only the restaurant owner can publish to OxSteed Media.",
+          "media_processing_failed": "This video failed processing and cannot be published."
         }
       },
       "timeSlots": {

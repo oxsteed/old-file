@@ -506,6 +506,12 @@ describe('transcode worker', () => {
 
       const doneUpdate = seen.find((q) => q.includes(`SET status = 'done'`));
       expect(doneUpdate).toBeDefined();
+      // Dec 2 audit batch (A9, P3-18): the federated post published while
+      // the source was quarantined is promoted with it (post + asset rows),
+      // and the superseded Media-side screening jobs are marked done.
+      expect(seen.find((q) => q.includes('UPDATE media_posts') && q.includes(`visibility = 'public'`))).toBeDefined();
+      expect(seen.find((q) => q.includes('UPDATE media_post_assets') && q.includes(`processing_status = 'ready'`))).toBeDefined();
+      expect(seen.find((q) => q.includes('UPDATE media_processing_jobs') && q.includes('post_id IN (SELECT id FROM media_posts'))).toBeDefined();
     } finally {
       for (const k of storedKeys) {
         try { await storage.deleteFile(k); } catch { /* best effort */ }

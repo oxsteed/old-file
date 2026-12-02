@@ -30010,6 +30010,9 @@
         "delete": "Eliminar",
         "confirmDelete": "Toca de nuevo para confirmar",
         "deleted": "Video eliminado.",
+        "publish": "Publicar en OxSteed Media",
+        "publishing": "Publicando...",
+        "published": "Publicado en OxSteed Media",
         "verifiedOrder": "Pedido verificado",
         "guestPoster": "Invitado",
         "playVideo": "Reproducir video",
@@ -30076,7 +30079,9 @@
           "media_forbidden": "No tienes permiso para hacer eso.",
           "media_not_found": "Ese video ya no existe.",
           "media_dish_invalid": "Uno de los platos seleccionados no es válido.",
-          "media_video_didit_required": "Para subir videos es necesario verificar tu identidad. Verifícala primero y vuelve a intentarlo."
+          "media_video_didit_required": "Para subir videos es necesario verificar tu identidad. Verifícala primero y vuelve a intentarlo.",
+          "media_publish_forbidden": "Solo el propietario del restaurante puede publicar en OxSteed Media.",
+          "media_processing_failed": "Este video no se pudo procesar y no se puede publicar."
         }
       },
       "timeSlots": {

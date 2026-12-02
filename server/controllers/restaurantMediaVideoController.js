@@ -61,7 +61,6 @@ const { checkDidit } = require('./mediaAssetController');
 // grants with grantor-standing verification.
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const logger = require('../utils/logger');
-const { dualWriteToMedia } = require('./restaurantMediaController');
 
 const VIDEO_UPLOAD_MAX_BYTES = (() => {
   const n = Number.parseInt(process.env.VIDEO_UPLOAD_MAX_BYTES, 10);
@@ -379,12 +378,10 @@ async function postVideoUpload(req, res, next) {
          ON CONFLICT DO NOTHING`,
         [media.id]
       );
-      await dualWriteToMedia(client, {
-        restaurantId, userId: req.user.id, ownerUserId: restaurant.owner_user_id, caption,
-        dishRows, restaurantName: null,
-        sourceRestaurantMediaId: media.id,
-        asset: { assetType: 'video', provider: 'upload', storageKey: storedKey },
-      });
+      // Dec 2 audit batch (D-1102, A9): no dual-write at submit time; the
+      // owner publishes the video to OxSteed Media once it is ready (see
+      // publishRestaurantMedia), and the transcode worker promotes the
+      // federated post if it was published while still quarantined.
       await client.query('COMMIT');
       return res.status(202).json({
         id: media.id,

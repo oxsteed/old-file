@@ -150,6 +150,7 @@ router.post('/:restaurantId/media', media.mediaSubmitLimiter, scopeExempt('custo
 router.post('/:restaurantId/media/photo-uploads', media.mediaSubmitLimiter, media.photoUpload, enforceUploadQuota, scopeExempt('customer-media'), media.postRestaurantMediaPhoto);
 router.get('/:restaurantId/media/mine', scopeExempt('customer-media'), media.listMyRestaurantMedia);
 router.post('/:restaurantId/media/:mediaId/like', generalLimiter, scopeExempt('customer-media'), media.toggleMediaLike);
+router.post('/:restaurantId/media/:mediaId/publish', scopeExempt('customer-media'), media.publishRestaurantMedia);
 router.delete('/:restaurantId/media/:mediaId', scopeExempt('customer-media'), media.deleteRestaurantMedia);
 router.post('/:restaurantId/media/:mediaId/flags', media.mediaFlagLimiter, scopeExempt('customer-media'), media.flagMedia);
 
