@@ -60,9 +60,9 @@ test('ticket and report detail routes exist in the manifest, AdminApp, and the S
 
 test('bulk ban is one server call with an explicit desired state', () => {
   const routes = read('../server/routes/admin.js');
-  assert.match(routes, /router\.post\('\/users\/bulk-ban',\s*requireAdmin, requirePermission\('manage_users'\), superCtrl\.bulkToggleUserBan\)/);
+  assert.match(routes, /router\.post\('\/users\/bulk-ban',\s*requireAdmin, rejectImpersonated, requirePermission\('manage_users'\), strictLimiter, superCtrl\.bulkToggleUserBan\)/);
   const list = read('src/admin/pages/UsersList.jsx');
-  assert.match(list, /adminApi\.post\('\/admin\/users\/bulk-ban', \{ userIds: ids, is_active: !suspend \}\)/);
+  assert.match(list, /adminApi\.post\('\/admin\/users\/bulk-ban', \{ userIds: ids, is_active: !suspend, reason: bulkBanReason\.trim\(\) \}\)/);
   assert.doesNotMatch(list, /\/admin\/users\/\$\{id\}\/ban/);
 });
 
