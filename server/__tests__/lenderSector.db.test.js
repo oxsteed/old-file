@@ -53,7 +53,7 @@ const dbReady = sectorOptIn && Boolean(database);
 
     await db.query(
       `INSERT INTO access_grants (user_id, capability, subject_type, subject_key, status, provenance, policy_version, granted_by)
-       VALUES ($1, 'lender.participate', 'self', 'self', 'active', 'test', 'lender-participate-policy-1', $2)`,
+       VALUES ($1, 'lender.participate', 'self', 'self', 'active', 'invite', 'lender-participate-policy-1', $2)`,
       [lenderUser.id, adminB.id],
     );
 
