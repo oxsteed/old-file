@@ -8,6 +8,7 @@ import api from '../../api/axios';
 import SessionAllowlistManager from '../../admin/components/SessionAllowlistManager';
 import logger from '../../utils/logger';
 import { moneyMinor } from '../../lib/moneyExact';
+import { adminDate, adminDateTime } from '../../admin/lib/formatters';
 import './AdminUserSettingsPage.css';
 import './AdminQueryBuilderPage.css';
 
@@ -384,7 +385,7 @@ export default function AdminUserSettingsPage() {
                     {s.is_current && <span className="admin-settings-badge">{t('adminSettings.sessions.current', 'Current')}</span>}
                   </div>
                   <div className="admin-settings-session-meta">
-                    {s.ip_address} · {s.last_used_at ? new Date(s.last_used_at).toLocaleString() : t('adminSettings.sessions.never', 'Never used')}
+                    {s.ip_address} · {s.last_used_at ? adminDateTime(s.last_used_at) : t('adminSettings.sessions.never', 'Never used')}
                   </div>
                 </div>
                 {!s.is_current && (
@@ -462,7 +463,7 @@ export default function AdminUserSettingsPage() {
                   <div className="admin-settings-session-meta">
                     {t('adminSettings.metricAlerts.lastFired')}:{' '}
                     {rule.last_fired_at
-                      ? new Date(rule.last_fired_at).toLocaleString()
+                      ? adminDateTime(rule.last_fired_at)
                       : t('adminSettings.metricAlerts.never')}
                     {' · '}
                     {t('adminSettings.metricAlerts.currentValue')}: {formatRuleValue(rule.metric_name, rule.last_value, rule.params)}
@@ -668,8 +669,8 @@ export default function AdminUserSettingsPage() {
                     {k.revoked_at && <span className="admin-settings-badge revoked">{t('adminSettings.apiKeys.revoked', 'Revoked')}</span>}
                   </div>
                   <div className="admin-settings-session-meta">
-                    {t('adminSettings.apiKeys.created', 'Created')} {new Date(k.created_at).toLocaleDateString()}
-                    {k.last_used_at && ` · ${t('adminSettings.apiKeys.lastUsed', 'Last used')} ${new Date(k.last_used_at).toLocaleDateString()}`}
+                    {t('adminSettings.apiKeys.created', 'Created')} {adminDate(k.created_at)}
+                    {k.last_used_at && ` · ${t('adminSettings.apiKeys.lastUsed', 'Last used')} ${adminDate(k.last_used_at)}`}
                   </div>
                 </div>
                 {!k.revoked_at && (

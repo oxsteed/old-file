@@ -7,6 +7,7 @@ import SessionAllowlistManager from '../../components/SessionAllowlistManager';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import useDestructiveConfirm from '../../hooks/useDestructiveConfirm';
+import { adminDate, adminDateTime } from '../../lib/formatters';
 
 // ─── Create Admin Modal ──────────────────────────────────────
 function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
@@ -172,7 +173,7 @@ function ActivityDrawer({ admin, onClose }) {
                     {entry.action}
                   </span>
                   <span className="text-gray-500 text-xs">
-                    {new Date(entry.created_at).toLocaleString()}
+                    {adminDateTime(entry.created_at)}
                   </span>
                 </div>
                 {entry.description && (
@@ -465,7 +466,7 @@ export default function AdminAccounts() {
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{admin.action_count || 0}</td>
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">
-                    {admin.last_action_at ? new Date(admin.last_action_at).toLocaleDateString() : '-'}
+                    {admin.last_action_at ? adminDate(admin.last_action_at) : '-'}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -533,7 +534,7 @@ export default function AdminAccounts() {
                         {t(`adminAdminAccounts.requestAction_${request.action_type}`)}: {request.payload?.email || request.payload?.user_id}
                       </p>
                       <p className="text-gray-600 dark:text-gray-400 text-xs mt-0.5">
-                        {t('adminAdminAccounts.requestedByLabel', { email: request.requested_by_email })} · {new Date(request.requested_at).toLocaleString()} · {t('adminAdminAccounts.expiresLabel', { date: new Date(request.expires_at).toLocaleDateString() })}
+                        {t('adminAdminAccounts.requestedByLabel', { email: request.requested_by_email })} · {adminDateTime(request.requested_at)} · {t('adminAdminAccounts.expiresLabel', { date: adminDate(request.expires_at) })}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

@@ -13,7 +13,7 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../lib/suggestDropdownAdmin.css';
 import { useHasGrant } from '../lib/GrantGuard';
-import { adminDate } from '../lib/formatters';
+import { adminDate, adminDateTime, adminNumber } from '../lib/formatters';
 import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 
 // ---------------------------------------------------------------------------
@@ -542,21 +542,21 @@ function QuickActionsMenu({ user, isSuper, canMessage, onMessage, onToggleBan, o
 function StatsBar({ summary, t, onSelectStatus }) {
   if (!summary) return null;
   const stats = [
-    { label: t('adminUsers.list.totalUsers'), value: Number(summary.total).toLocaleString(), color: 'text-white' },
-    { label: t('adminUsers.list.active'), value: Number(summary.active).toLocaleString(), color: 'text-green-400' },
-    { label: t('adminUsers.list.suspended'), value: Number(summary.suspended).toLocaleString(), color: 'text-red-400' },
-    { label: t('adminUsers.list.helpers'), value: Number(summary.helpers).toLocaleString(), color: 'text-orange-400' },
-    { label: t('adminUsers.list.customers'), value: Number(summary.customers).toLocaleString(), color: 'text-blue-400' },
-    { label: t('adminUsers.list.newThisWeek'), value: Number(summary.new_this_week).toLocaleString(), color: 'text-purple-400' },
+    { label: t('adminUsers.list.totalUsers'), value: adminNumber(summary.total), color: 'text-white' },
+    { label: t('adminUsers.list.active'), value: adminNumber(summary.active), color: 'text-green-400' },
+    { label: t('adminUsers.list.suspended'), value: adminNumber(summary.suspended), color: 'text-red-400' },
+    { label: t('adminUsers.list.helpers'), value: adminNumber(summary.helpers), color: 'text-orange-400' },
+    { label: t('adminUsers.list.customers'), value: adminNumber(summary.customers), color: 'text-blue-400' },
+    { label: t('adminUsers.list.newThisWeek'), value: adminNumber(summary.new_this_week), color: 'text-purple-400' },
   ];
   // Dec 1 audit batch (B1, D-1132): the suspended total split by real
   // state. Each tile filters the list to that state.
   const splitStats = [
-    { key: 'banned', value: Number(summary.banned || 0).toLocaleString() },
-    { key: 'suspended_until', value: Number(summary.suspended_until || 0).toLocaleString() },
-    { key: 'suspended', value: Number(summary.suspended_indefinite || 0).toLocaleString() },
-    { key: 'scheduled_deletion', value: Number(summary.scheduled_deletion || 0).toLocaleString() },
-    { key: 'soft_deleted', value: Number(summary.soft_deleted || 0).toLocaleString() },
+    { key: 'banned', value: adminNumber(summary.banned || 0) },
+    { key: 'suspended_until', value: adminNumber(summary.suspended_until || 0) },
+    { key: 'suspended', value: adminNumber(summary.suspended_indefinite || 0) },
+    { key: 'scheduled_deletion', value: adminNumber(summary.scheduled_deletion || 0) },
+    { key: 'soft_deleted', value: adminNumber(summary.soft_deleted || 0) },
   ];
   return (
     <div className="mb-6">
@@ -865,7 +865,7 @@ export default function UsersList() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminUsers.list.title')}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminUsers.list.matchingFilters', { count: total.toLocaleString() })}</p>
+          <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminUsers.list.matchingFilters', { count: adminNumber(total) })}</p>
           {lastUpdated && <p className="mt-1 text-xs text-gray-600">{t('adminUsers.list.updated', { time: lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}</p>}
         </div>
         <div className="flex items-center gap-2">
@@ -1153,7 +1153,7 @@ export default function UsersList() {
 
                     {/* Last Active */}
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs whitespace-nowrap">
-                      <span title={user.last_login_at ? new Date(user.last_login_at).toLocaleString() : 'Never'}>
+                      <span title={user.last_login_at ? adminDateTime(user.last_login_at) : t('adminUsers.list.never')}>
                         {user.last_login_at ? fmtRelative(user.last_login_at, t) : <span className="text-gray-600">{t('adminUsers.list.never')}</span>}
                       </span>
                     </td>
@@ -1182,7 +1182,7 @@ export default function UsersList() {
         {pages > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-gray-300 dark:border-gray-700">
             <p className="text-xs text-gray-500">
-              {t('adminUsers.list.pageSummary', { page: filters.page, pages, count: total.toLocaleString() })}
+              {t('adminUsers.list.pageSummary', { page: filters.page, pages, count: adminNumber(total) })}
             </p>
             <div className="flex items-center gap-1">
               <button onClick={() => setPage(1)} disabled={filters.page <= 1}

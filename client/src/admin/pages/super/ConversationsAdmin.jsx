@@ -7,6 +7,7 @@ import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
 import '../../lib/suggestDropdownAdmin.css';
 import MessageOutboxFailures from './MessageOutboxFailures';
+import { adminMoney } from '../../lib/formatters';
 
 const STATUS_TABS = [
   { key: 'all', labelKey: 'superConversations.tabAll' },
@@ -324,7 +325,7 @@ function LinkedArtifacts({ thread }) {
           <span className="text-orange-300">{t('superConversations.popsCount', { count: pops.length })}</span>
           <ul className="mt-1 space-y-1">
             {pops.slice(0, 8).map((p) => (
-              <li key={p.id}>{(p.amount_cents / 100).toFixed(2)} {p.currency} · {p.status}</li>
+              <li key={p.id}>{adminMoney(p.amount_cents / 100, p.currency)} · {p.status}</li>
             ))}
           </ul>
         </div>
