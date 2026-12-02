@@ -428,8 +428,9 @@ router.post('/super/restaurant-credit/load-requests/:requestId/decline', require
 router.post('/super/oxsteed-credit/holds/:holdId/capture', requireAdmin, requirePermission('manage_financials'), noStoreCreditResponse, creditAdminMutationLimiter, oxsteedCreditCtrl.adminCaptureHold);
 
 // User management (privileged write)
-// ID / background "confirm" is super-admin only (trust & compliance).
-router.post('/users/:userId/verify', requireSuperAdmin, superCtrl.verifyUser);
+// Dec 1 audit batch (A2, decision 2): POST /users/:userId/verify is
+// REMOVED. The manual Verify action is gone; the Didit webhook is the
+// only writer of didit_status='verified'.
 // B6 (D-1013): role changes on staff accounts (promote/demote) need fresh
 // step-up. A2's two-person request flow still governs admin creation; the
 // middleware passes genuine promotions through to the handler's inline check.

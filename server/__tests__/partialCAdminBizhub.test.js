@@ -200,17 +200,9 @@ describe('P2-1-F13 suspend revokes user tokens', () => {
     expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({ client: expect.any(Object), action: 'user_didit_enforcement' }));
   });
 
-  test('superAdminController.verifyUser audits platform verification atomically', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'u9', role: 'customer' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'u9' }], rowCount: 1 });
-    const controller = require('../controllers/superAdminController');
-    const req = { params: { userId: 'u9' }, body: { field: 'is_identity_verified' }, user: { id: 'admin1' }, ip: '1.2.3.4' };
-    const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
-    await controller.verifyUser(req, res);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/confirmed/i) }));
-    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({ client: expect.any(Object), action: 'user_verified' }));
-  });
+  // Dec 1 audit batch (A2, decision 2): the manual verifyUser action is
+  // removed; the Didit webhook is the only writer of
+  // didit_status='verified'. No test pins the removed endpoint.
 
   test('superAdminController.forceLogout fails closed when token revocation is unavailable', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [{ id: 'u9', email: 'u9@example.com', role: 'customer' }] });

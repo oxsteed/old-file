@@ -12,7 +12,8 @@
 //   - Didit webhook (diditController): didit_status + id_verified + identity_verified + helper_profiles.is_identity_verified
 //   - legacy Didit webhook (webhookController): same four
 //   - Stripe Identity webhook (verificationController): identity_verified + id_verified + helper_profiles.is_identity_verified
-//   - superAdmin verifyUser: all of the above + is_verified
+//   (Dec 1 audit batch, A2: the manual superAdmin verifyUser action is
+//   removed; the Didit webhook is the only writer of didit_status.)
 // Every flow that resolves a background check MUST write both
 // background_check_status and background_check_passed (Checkr webhook,
 // superAdmin). Readers must use the derived helpers below (isIdentityVerified,

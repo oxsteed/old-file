@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useTranslation }  from 'react-i18next';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  Shield, Ban, CheckCircle, ExternalLink, AlertCircle,
+  Ban, CheckCircle, ExternalLink, AlertCircle,
   ChevronLeft, MessageSquare, X, Loader2, Trash2, FileCheck,
   AlertTriangle, KeyRound, LogIn, Clock, StickyNote, Activity,
   ClipboardList, Phone, MapPin, Calendar, Wifi, Lock,
@@ -1131,22 +1131,6 @@ export default function UserDetail() {
                   icon={AlertTriangle}
                   label={t('adminUserDetail.statusAction.warn')}
                   onClick={() => { setStatusModal({ action: 'warn' }); setStatusReason(''); }}
-                />
-
-                <DropdownDivider />
-
-                {/* Verification */}
-                <DropdownItem
-                  icon={Shield}
-                  label={t('admin.verifyIdButton')}
-                  onClick={() => doAction('verify', { field: 'is_identity_verified' }, t('admin.verifyIdConfirm'))}
-                  disabled={user.didit_status === 'verified' && user.id_verified}
-                />
-                <DropdownItem
-                  icon={CheckCircle}
-                  label={t('admin.verifyBgButton')}
-                  onClick={() => doAction('verify', { field: 'is_background_checked' }, t('admin.verifyBgConfirm'))}
-                  disabled={user.background_check_passed && user.background_check_status === 'passed'}
                 />
 
                 <DropdownDivider />

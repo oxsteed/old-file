@@ -1142,100 +1142,11 @@ exports.bulkToggleUserBan = async (req, res) => {
   } catch (err) { logger.error('bulkToggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user statuses.' }); }
 };
 
-/**
- * POST /admin/users/:userId/verify - super-admin only (route).
- * Body: { field: 'is_identity_verified' | 'is_background_checked' }
- * Confirms ID or background at the platform level (users + helper_profiles).
- */
-exports.verifyUser = async (req, res) => {
-  try {
-    const { userId } = req.params;
-    const { field } = req.body;
-    const adminId = req.user.id;
-    const allowed = ['is_identity_verified', 'is_background_checked'];
-    if (!allowed.includes(field)) return res.status(400).json({ error: 'Invalid verification field.' });
+// POST /admin/users/:userId/verify - REMOVED (Dec 1 audit batch, A2,
+// decision 2). The manual Verify action is gone: the Didit webhook is the
+// only writer of didit_status='verified'. A super-admin can no longer
+// mint Didit state by hand.
 
-    const { rows: targets } = await db.query(
-      'SELECT id, role FROM users WHERE id = $1',
-      [userId]
-    );
-    if (!targets.length) return res.status(404).json({ error: 'User not found.' });
-    if (['admin', 'super_admin'].includes(targets[0].role)) {
-      return res.status(403).json({ error: 'Cannot modify verification flags for admin accounts.' });
-    }
-
-    const isHelperRole = ['helper', 'helper_pro', 'broker'].includes(targets[0].role);
-    const hasHelperProfiles = isHelperRole && await tableExists('helper_profiles');
-    const { rows: verificationRows } = await withTransaction(db, async (client) => {
-      let result;
-      if (field === 'is_identity_verified') {
-        result = await client.query(
-          `UPDATE users SET
-             didit_status = 'verified',
-             is_verified = TRUE,
-             identity_verified = TRUE,
-             id_verified = TRUE,
-             identity_verified_at = NOW(),
-             didit_verified_at = COALESCE(didit_verified_at, NOW()),
-             didit_enforcement_required = FALSE,
-             updated_at = NOW()
-           WHERE id = $1 RETURNING id`,
-          [userId]
-        );
-        if (result.rows.length && hasHelperProfiles) {
-          await client.query(
-            `INSERT INTO helper_profiles (user_id, is_identity_verified, tier, is_listed, created_at, updated_at)
-             VALUES ($1, TRUE, 'tier1', FALSE, NOW(), NOW())
-             ON CONFLICT (user_id) DO UPDATE SET
-               is_identity_verified = TRUE,
-               updated_at = NOW()`,
-            [userId]
-          );
-        }
-      } else {
-        result = await client.query(
-          `UPDATE users SET
-             background_check_status = 'passed',
-             background_check_passed = TRUE,
-             background_check_passed_at = COALESCE(background_check_passed_at, NOW()),
-             background_check_expiry = COALESCE(background_check_expiry, NOW() + INTERVAL '1 year'),
-             updated_at = NOW()
-           WHERE id = $1 RETURNING id`,
-          [userId]
-        );
-        if (result.rows.length && hasHelperProfiles) {
-          await client.query(
-            `INSERT INTO helper_profiles (user_id, is_background_checked, tier, is_listed, created_at, updated_at)
-             VALUES ($1, TRUE, 'tier1', FALSE, NOW(), NOW())
-             ON CONFLICT (user_id) DO UPDATE SET
-               is_background_checked = TRUE,
-               updated_at = NOW()`,
-            [userId]
-          );
-        }
-      }
-      if (!result.rows.length) return result;
-      await logAdminAction({
-        client,
-        adminId,
-        action: 'user_verified',
-        targetType: 'user',
-        targetId: userId,
-        description: `Super-admin confirmed ${field}`,
-        req,
-      });
-      return result;
-    }, 'admin_verify_user');
-    if (verificationRows.length === 0) {
-      return res.status(409).json({ error: 'User state changed during verification - operation may have been concurrent.' });
-    }
-
-    res.json({ message: `${field} confirmed successfully.` });
-  } catch (err) {
-    logger.error('verifyUser error', { err });
-    res.status(500).json({ error: 'Failed to verify user.' });
-  }
-};
 
 exports.updateUserRole = async (req, res) => {
   try {

@@ -543,8 +543,10 @@ exports.editUserFull = async (req, res) => {
       }
     }
     // ADM-059: identity/background verification flags must go through the
-    // real verification workflows (verifyUser, phone verification, background
-    // checks), not direct flips. Super-admins retain the escape hatch.
+    // real verification workflows (Didit webhook, phone verification,
+    // background checks), not direct flips. Super-admins retain the
+    // escape hatch. (Dec 1 audit batch, A2: the manual verifyUser action
+    // is removed; the Didit webhook is the only writer of didit_status.)
     const VERIFICATION_FLAGS = ['email_verified', 'is_verified', 'background_check_passed'];
     const wantsVerificationFlagChange = VERIFICATION_FLAGS.some((k) =>
       Object.prototype.hasOwnProperty.call(body, k));
