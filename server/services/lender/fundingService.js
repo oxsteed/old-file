@@ -32,9 +32,10 @@ async function reserveSlice({
     if (raise.minimum_slice_cents != null && amountCents < Number(raise.minimum_slice_cents)) {
       throw new AppError('Amount is below the minimum slice.', 400, 'lender_below_minimum_slice');
     }
+    const scopedKey = `${lenderUserId}:${idempotencyKey}`;
     const existing = await client.query(
-      'SELECT id, status FROM lender_commitments WHERE idempotency_key = $1 AND lender_user_id = $2',
-      [idempotencyKey, lenderUserId],
+      'SELECT id, status FROM lender_commitments WHERE idempotency_key = $1',
+      [scopedKey],
     );
     if (existing.rows[0]) return existing.rows[0];
 
@@ -45,7 +46,7 @@ async function reserveSlice({
          payment_method, idempotency_key
        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [raiseId, lenderUserId, amountCents, payoutIntervalMonths, status, paymentMethod, idempotencyKey],
+      [raiseId, lenderUserId, amountCents, payoutIntervalMonths, status, paymentMethod, scopedKey],
     );
     await client.query(
       `UPDATE lender_raises SET reserved_cents = reserved_cents + $2, updated_at = NOW() WHERE id = $1`,
@@ -79,7 +80,8 @@ async function confirmFunds({
   stripeChargeId,
   confirmedByAdmin = null,
 }) {
-  return withTransaction(pool, async (client) => {
+  let notifyAfter = null;
+  const commitmentRow = await withTransaction(pool, async (client) => {
     const { rows } = await client.query('SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE', [commitmentId]);
     const commitment = rows[0];
     if (!commitment) throw new AppError('Commitment not found.', 404, 'not_found');
@@ -144,11 +146,15 @@ async function confirmFunds({
       actorUserId: confirmedByAdmin || commitment.lender_user_id,
       payload: { interestStartsAt: startAt.toISOString() },
     });
-    await notifyLender(commitment.lender_user_id, 'lender_funds_confirmed', {
-      context: { commitmentId, linkUrl: '/lender/dashboard' },
-    });
+    notifyAfter = { userId: commitment.lender_user_id, commitmentId };
     return activeRows[0];
   }, 'lender_confirm_funds');
+  if (notifyAfter) {
+    await notifyLender(notifyAfter.userId, 'lender_funds_confirmed', {
+      context: { commitmentId: notifyAfter.commitmentId, linkUrl: '/lender/dashboard' },
+    });
+  }
+  return commitmentRow;
 }
 
 async function markFundingFailed({ commitmentId, code, reason }) {

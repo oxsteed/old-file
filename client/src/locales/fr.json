@@ -50448,6 +50448,7 @@
       "bankLabel": "Libellé du compte",
       "bankLastFour": "Quatre derniers chiffres",
       "bankLink": "Enregistrer le compte",
+      "bankStripeLink": "Lier la banque (Stripe)",
       "withdrawalTitle": "Demande de retrait",
       "withdrawalIntro": "Les retraits anticipés déclenchent un délai de préavis de 30 jours.",
       "withdrawalPosition": "Position",

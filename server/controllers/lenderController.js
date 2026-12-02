@@ -148,8 +148,30 @@ async function requestWithdrawal(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function startBankLinkSession(req, res, next) {
+  try {
+    const bankLinkService = require('../services/lender/bankLinkService');
+    const session = await bankLinkService.createFinancialConnectionsSession({ userId: req.user.id });
+    res.json(session);
+  } catch (err) { next(err); }
+}
+
+async function completeBankLinkSession(req, res, next) {
+  try {
+    const bankLinkService = require('../services/lender/bankLinkService');
+    const profile = await bankLinkService.completeFinancialConnectionsLink({
+      userId: req.user.id,
+      sessionId: String(req.body?.sessionId || ''),
+    });
+    res.json({ profile });
+  } catch (err) { next(err); }
+}
+
 async function linkBank(req, res, next) {
   try {
+    if (process.env.STRIPE_SECRET_KEY) {
+      throw new AppError('Use the secure bank linking flow.', 400, 'lender_bank_link_session_required');
+    }
     const profile = await inviteService.linkBankAccount({
       userId: req.user.id,
       label: req.body?.label,
@@ -197,6 +219,8 @@ module.exports = {
   submitProofFunding,
   getDashboard,
   requestWithdrawal,
+  startBankLinkSession,
+  completeBankLinkSession,
   linkBank,
   getTaxStatement,
   signAgreement,

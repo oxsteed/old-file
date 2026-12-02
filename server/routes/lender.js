@@ -30,6 +30,8 @@ router.post(
 );
 router.get('/dashboard', authenticate, lender, participate, ctrl.getDashboard);
 router.post('/withdrawals', authenticate, lender, ...lenderMoneyGate, rejectImpersonated, paymentsLimiter, ctrl.requestWithdrawal);
+router.post('/bank/session', authenticate, lender, participate, rejectImpersonated, ctrl.startBankLinkSession);
+router.post('/bank/complete', authenticate, lender, participate, rejectImpersonated, ctrl.completeBankLinkSession);
 router.post('/bank', authenticate, lender, participate, rejectImpersonated, ctrl.linkBank);
 router.post('/agreement', authenticate, lender, participate, rejectImpersonated, ctrl.signAgreement);
 router.get('/tax-statements/:year', authenticate, lender, participate, ctrl.getTaxStatement);

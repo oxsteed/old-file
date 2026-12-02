@@ -131,6 +131,18 @@ function buildSchedule() {
     ['logisticsFundingDeadlineSweep',
       (options) => require('../services/logisticsTransitionGuards').sweepFundingDeadlines(require('../db'), options),
       15 * 60 * 1000, { limit: 200 }],
+    ['lenderReservationExpiry',
+      (options) => require('../services/lender/workerJobs').expireStaleReservations(options),
+      60 * 60 * 1000, { limit: 200 }],
+    ['lenderInviteExpiry',
+      (options) => require('../services/lender/workerJobs').expireInvitations(options),
+      60 * 60 * 1000, { limit: 500 }],
+    ['lenderDueInterestPayouts',
+      (options) => require('../services/lender/workerJobs').sweepDueInterestPayouts(options),
+      24 * 60 * 60 * 1000, { limit: 100 }],
+    ['lenderMaturitySweep',
+      (options) => require('../services/lender/workerJobs').matureCommitments(options),
+      24 * 60 * 60 * 1000, { limit: 200 }],
   ];
 }
 

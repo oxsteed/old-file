@@ -12,7 +12,8 @@ export function lenderAccessFromProjection(projection) {
 }
 
 export function lenderNavLinks(projection) {
-  if (!lenderAccessFromProjection(projection).lenderEnabled) return [];
+  const access = lenderAccessFromProjection(projection);
+  if (!access.lenderEnabled || !access.canParticipate) return [];
   return [{ id: 'lender', to: '/lender/dashboard', labelKey: 'nav.lender', primary: false }];
 }
 

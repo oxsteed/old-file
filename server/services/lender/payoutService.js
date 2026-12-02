@@ -6,6 +6,7 @@ const AppError = require('../../utils/appError');
 const { assertDistinctAdmins, derivePayoutReleaseStage } = require('./dualApproval');
 const { recordLenderAudit } = require('./audit');
 const { notifyLender } = require('./notifications');
+const { executePayoutToBank } = require('./stripePayoutRelease');
 
 async function queuePayoutRelease({ scheduledPayoutId, requesterId }) {
   return withTransaction(pool, async (client) => {
@@ -24,6 +25,24 @@ async function queuePayoutRelease({ scheduledPayoutId, requesterId }) {
     }
     if (payout.commitment_status !== 'active') {
       throw new AppError('Commitment is not active.', 409, 'lender_commitment_not_active');
+    }
+    if (payout.kind === 'principal') {
+      const { rows: wd } = await client.query(
+        `SELECT id, status, earliest_release_at
+           FROM lender_withdrawal_requests
+          WHERE commitment_id = $1
+            AND (scheduled_payout_id = $2 OR scheduled_payout_id IS NULL)
+            AND status IN ('pending_second_approval', 'released')
+          ORDER BY created_at DESC
+          LIMIT 1`,
+        [payout.commitment_id, scheduledPayoutId],
+      );
+      if (!wd[0]) {
+        throw new AppError('Principal release requires a withdrawal in approval or released.', 409, 'lender_withdrawal_required');
+      }
+      if (wd[0].status !== 'released' && new Date(wd[0].earliest_release_at) > new Date()) {
+        throw new AppError('The 30-day notice period has not ended.', 409, 'lender_withdrawal_notice_active');
+      }
     }
     const { rows } = await client.query(
       `INSERT INTO lender_payout_releases (scheduled_payout_id, status, requested_by)
@@ -123,9 +142,19 @@ async function approvePayoutRelease({ releaseId, approverId }) {
       actorUserId: approverId,
       payload: { amountCents: payout?.amount_cents },
     });
+    await executePayoutToBank(client, {
+      lenderUserId: payout.lender_user_id,
+      amountCents: payout.amount_cents,
+      releaseId,
+    });
     if (payout?.lender_user_id) {
       await notifyLender(payout.lender_user_id, 'lender_payout_released', {
-        context: { scheduledPayoutId: release.scheduled_payout_id, commitmentId: payout.commitment_id, linkUrl: '/lender/dashboard' },
+        context: {
+          scheduledPayoutId: release.scheduled_payout_id,
+          commitmentId: payout.commitment_id,
+          userId: payout.lender_user_id,
+          linkUrl: '/lender/dashboard',
+        },
       });
     }
     return updated[0];

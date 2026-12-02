@@ -3,9 +3,13 @@
 const { computeLenderInterestOnlyReturn } = require('../../validation/lenderInterestOnlyReturn');
 
 async function seedScheduleForCommitment(client, { commitment, annualRateBps, termMonths }) {
-  const start = commitment.interest_starts_at
-    ? new Date(commitment.interest_starts_at).toISOString().slice(0, 10)
-    : new Date().toISOString().slice(0, 10);
+  const when = commitment.interest_starts_at ? new Date(commitment.interest_starts_at) : new Date();
+  const start = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(when);
   const result = computeLenderInterestOnlyReturn({
     principalCents: Number(commitment.amount_cents),
     annualRateBps: Number(annualRateBps),

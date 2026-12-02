@@ -50448,6 +50448,7 @@
       "bankLabel": "Etikèt kont",
       "bankLastFour": "Kat dènye chif",
       "bankLink": "Anrejistre kont",
+      "bankStripeLink": "Konekte bank (Stripe)",
       "withdrawalTitle": "Demann retrè",
       "withdrawalIntro": "Retrè bonè kòmanse yon avi 30 jou anvan lage.",
       "withdrawalPosition": "Pozisyon",

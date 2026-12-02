@@ -104,7 +104,7 @@ export function computeLenderInterestOnlyReturn(input = {}) {
   const exactTotalInterest = interestForPeriodCents(principalCents, annualRateBps, termMonths);
   const payouts = [];
   let monthsRemaining = termMonths;
-  let cursor = start;
+  let monthsFromStart = 0;
   let allocatedInterest = 0;
   let interestIndex = 0;
 
@@ -117,18 +117,19 @@ export function computeLenderInterestOnlyReturn(input = {}) {
     }
     allocatedInterest += interestCents;
     monthsRemaining -= periodMonths;
-    cursor = addMonthsUtc(cursor, periodMonths);
+    monthsFromStart += periodMonths;
+    const paymentDate = formatYmd(addMonthsUtc(start, monthsFromStart));
     interestIndex += 1;
     payouts.push({
       sequence: interestIndex,
       kind: 'interest',
       periodMonths,
-      paymentDate: formatYmd(cursor),
+      paymentDate,
       amountCents: interestCents,
     });
   }
 
-  const maturityDate = formatYmd(cursor);
+  const maturityDate = formatYmd(addMonthsUtc(start, termMonths));
   payouts.push({
     sequence: interestIndex + 1,
     kind: 'principal',

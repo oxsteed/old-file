@@ -50448,6 +50448,7 @@
       "bankLabel": "Account label",
       "bankLastFour": "Last four digits",
       "bankLink": "Save bank account",
+      "bankStripeLink": "Link bank securely (Stripe)",
       "withdrawalTitle": "Request withdrawal",
       "withdrawalIntro": "Early withdrawals start a 30-day notice period before administrator release.",
       "withdrawalPosition": "Position",

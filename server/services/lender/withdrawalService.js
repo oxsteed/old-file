@@ -16,12 +16,14 @@ async function requestWithdrawal({
   idempotencyKey,
 }) {
   return withTransaction(pool, async (client) => {
+    const scopedKey = `${lenderUserId}:${idempotencyKey}`;
     const existing = await client.query(
       'SELECT id FROM lender_withdrawal_requests WHERE idempotency_key = $1',
-      [idempotencyKey],
+      [scopedKey],
     );
     if (existing.rows[0]) return existing.rows[0];
 
+    let scheduledPayoutId = null;
     if (commitmentId) {
       const { rows: cRows } = await client.query(
         `SELECT id, lender_user_id, amount_cents, status FROM lender_commitments WHERE id = $1 FOR UPDATE`,
@@ -37,6 +39,16 @@ async function requestWithdrawal({
       if (!Number.isInteger(amountCents) || amountCents <= 0 || amountCents > Number(commitment.amount_cents)) {
         throw new AppError('Withdrawal amount is invalid.', 400, 'validation_failed');
       }
+      const { rows: principalPayout } = await client.query(
+        `SELECT id, due_date FROM lender_scheduled_payouts
+          WHERE commitment_id = $1 AND kind = 'principal' AND status IN ('scheduled', 'pending_release')
+          LIMIT 1`,
+        [commitmentId],
+      );
+      scheduledPayoutId = principalPayout[0]?.id || null;
+      if (kind === 'maturity' && principalPayout[0] && new Date(principalPayout[0].due_date) > new Date()) {
+        throw new AppError('Maturity withdrawal is not available before the principal due date.', 409, 'lender_withdrawal_premature');
+      }
     } else if (!Number.isInteger(amountCents) || amountCents <= 0) {
       throw new AppError('Withdrawal amount is required.', 400, 'validation_failed');
     }
@@ -47,10 +59,10 @@ async function requestWithdrawal({
     const { rows } = await client.query(
       `INSERT INTO lender_withdrawal_requests (
          lender_user_id, commitment_id, kind, amount_cents, status,
-         notice_started_at, earliest_release_at, idempotency_key
-       ) VALUES ($1, $2, $3, $4, 'notice_period', NOW(), $5, $6)
+         notice_started_at, earliest_release_at, idempotency_key, scheduled_payout_id
+       ) VALUES ($1, $2, $3, $4, 'notice_period', NOW(), $5, $6, $7)
        RETURNING *`,
-      [lenderUserId, commitmentId || null, kind, amountCents, earliest, idempotencyKey],
+      [lenderUserId, commitmentId || null, kind, amountCents, earliest, scopedKey, scheduledPayoutId],
     );
     await recordLenderAudit(client, {
       eventType: 'lender_withdrawal_requested',

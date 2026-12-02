@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { linkLenderBank, requestLenderWithdrawal, signLenderAgreement } from '../../api/lender';
+import { loadStripe } from '@stripe/stripe-js';
+import {
+  completeLenderBankSession,
+  linkLenderBank,
+  requestLenderWithdrawal,
+  signLenderAgreement,
+  startLenderBankSession,
+} from '../../api/lender';
 import { LenderNotice } from '../../pages/lender/LenderShared';
 
 export default function LenderSetupPanel({ positions = [], onRefresh }) {
@@ -68,14 +75,31 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
             onChange={(e) => setBankLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
           />
         </label>
-        <button
-          type="button"
-          className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
-          disabled={busy === 'bank' || bankLastFour.length !== 4}
-          onClick={() => run('bank', () => linkLenderBank({ label: bankLabel, lastFour: bankLastFour }))}
-        >
-          {t('lender.setup.bankLink')}
-        </button>
+        {import.meta.env?.VITE_STRIPE_PUBLISHABLE_KEY ? (
+          <button
+            type="button"
+            className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
+            disabled={busy === 'bank'}
+            onClick={() => run('bank', async () => {
+              const { clientSecret, sessionId } = await startLenderBankSession();
+              const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
+              if (!stripe) throw new Error(t('lender.payment.stripeUnavailable'));
+              await stripe.collectFinancialConnectionsAccounts({ clientSecret });
+              await completeLenderBankSession(sessionId);
+            })}
+          >
+            {t('lender.setup.bankStripeLink')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
+            disabled={busy === 'bank' || bankLastFour.length !== 4}
+            onClick={() => run('bank', () => linkLenderBank({ label: bankLabel, lastFour: bankLastFour }))}
+          >
+            {t('lender.setup.bankLink')}
+          </button>
+        )}
       </section>
 
       <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5 lg:col-span-2">

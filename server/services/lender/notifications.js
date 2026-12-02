@@ -42,7 +42,7 @@ async function notifyLender(userId, type, { context = {}, details = [] } = {}) {
         subject: title,
         text: rendered.text,
         html: rendered.html,
-        idempotencyKey: `lender-email:${type}:${userId}:${context.commitmentId || context.withdrawalId || ''}`,
+        idempotencyKey: `lender-email:${type}:${userId}:${context.commitmentId || context.withdrawalId || context.scheduledPayoutId || ''}`,
       });
     }
     return notif;
