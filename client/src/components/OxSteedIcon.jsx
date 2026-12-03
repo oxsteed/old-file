@@ -1,7 +1,8 @@
 /** The OxSteed brand icon (4-arrow clockwise ring with inner circle) */
-export function OxSteedIcon({ size = 24 }) {
+export function OxSteedIcon({ size = 24, className }) {
   return (
     <svg
+      className={className ? `ox-brand-icon ${className}` : 'ox-brand-icon'}
       width={size}
       height={size}
       viewBox="0 0 512 512"

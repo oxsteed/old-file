@@ -1101,3 +1101,10 @@ html:not(.dark) .theme-toggle-thumb { transform: translateX(20px); }
     color: var(--readable-gray-600) !important;
   }
 }
+
+
+/* LB-4: the mark's navy tile nearly matches dark page surfaces, so its edge
+   disappears. A hairline ring keeps the tile legible in dark mode only. */
+.ox-brand-icon { border-radius: 17.2%; }
+html.dark .ox-brand-icon,
+[data-theme="dark"] .ox-brand-icon { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }

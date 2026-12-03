@@ -159,7 +159,7 @@ export default function OxsteedCreditTransactionPage() {
 
               <div className="ox-credit-sections ox-credit-detail-sections">
                 <section className="ox-credit-panel">
-                  <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('context')}</p><h2>{t('relatedDetails')}</h2></div><Receipt size={21} color="#d66e0c" /></div>
+                  <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('context')}</p><h2>{t('relatedDetails')}</h2></div><Receipt size={21} color="var(--oc-brand)" /></div>
                   <div className="ox-credit-detail-list">
                     <div><span>{t('description')}</span><strong>{transaction.description || t('ledgerEntry')}</strong></div>
                     <div><span>{t('restaurant')}</span><strong>{transaction.restaurantName || t('notTiedRestaurant')}</strong></div>
