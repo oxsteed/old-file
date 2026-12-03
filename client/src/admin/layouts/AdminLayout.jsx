@@ -24,6 +24,22 @@ import {
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
 const routePath = (key) => adminRoute(key).path;
 
+// Slice D (items 19-20): one visibility rule for every menu surface
+// (sidebar, command palette, workspace home). An entry is visible when
+// the admin holds its grant, any of its grants array, or — for One Truth —
+// an active investigation grant. Super-admins see everything; an entry
+// with neither a grant nor a grants array is super-only in the super
+// section and open to every admin in the regular section.
+export function isAdminNavEntryVisible(item, { isSuper, scopes = [], hasOneTruthAccess = false, superSection = false }) {
+  if (!item) return false;
+  const grants = item.grants || (item.grant ? [item.grant] : null);
+  const hasGrantAccess = isSuper
+    || (grants ? grants.some((grant) => scopes.includes(grant)) : !superSection)
+    || (item.investigationGrant && hasOneTruthAccess);
+  const hasInvestigationAccess = !item.investigationGrant || isSuper || hasOneTruthAccess;
+  return hasGrantAccess && hasInvestigationAccess;
+}
+
 // AD-P2-9: groups that have a function landing page link their header to it.
 const GROUP_HOME_AREA = { support: 'support', trust: 'trust', money: 'finance', operations: 'operations' };
 
@@ -76,7 +92,9 @@ export const REGULAR_NAV = [
   // nav, so they were URL-only. Same pattern as the dead-ends item-6 set.
   { group: 'trust', tabKey: 'mediaFlags', to: routePath('mediaFlags'), icon: Flag, labelKey: 'adminNav.mediaFlags', grant: adminRoute('mediaFlags').grant },
   { group: 'trust', tabKey: 'accessRequests', to: routePath('accessRequests'), icon: FileText, labelKey: 'progressiveAccess.admin.nav', grant: adminRoute('accessRequests').grant },
-  { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue' },
+  { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue', grants: adminRoute('investReviewQueue').grants },
+  { group: 'trust', tabKey: 'lenderOversight', to: routePath('lenderOversight'), icon: Scale, labelKey: 'adminNav.lenderOversight', grants: adminRoute('lenderOversight').grants },
+  { group: 'trust', tabKey: 'disputeList', to: routePath('disputeList'), icon: Scale, labelKey: 'adminNav.disputes', grant: adminRoute('disputeList').grant },
   { group: 'trust', tabKey: 'restaurantMediaFlags', to: routePath('restaurantMediaFlags'), icon: Flag, labelKey: 'adminNav.restaurantMediaFlags', grant: adminRoute('restaurantMediaFlags').grant },
   { group: 'trust', tabKey: 'foodFraudSignals', to: routePath('foodFraudSignals'), icon: ShieldAlert, labelKey: 'adminNav.foodFraudSignals', grant: adminRoute('foodFraudSignals').grant },
   { group: 'money', tabKey: 'payments', to: routePath('payments'),             icon: CreditCard,         labelKey: 'adminNav.payments',        grant: adminRoute('payments').grant },
@@ -96,6 +114,9 @@ export const REGULAR_NAV = [
   { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
   { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
   { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},
+  { group: 'learn', tabKey: 'learnAssessments', to: routePath('learnAssessments'), icon: BookOpen, labelKey: 'adminNav.learnAssessments', grant: adminRoute('learnAssessments').grant },
+  { group: 'learn', tabKey: 'learnCohorts', to: routePath('learnCohorts'), icon: BookOpen, labelKey: 'adminNav.learnCohorts', grant: adminRoute('learnCohorts').grant },
+  { group: 'learn', tabKey: 'learnCorrections', to: routePath('learnCorrections'), icon: BookOpen, labelKey: 'adminNav.learnCorrections', grant: adminRoute('learnCorrections').grant },
   { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search', grant: adminRoute('search').grant },
 ];
 
@@ -103,7 +124,7 @@ export const SUPER_NAV = [
   { group: 'overview', tabKey: 'superDashboard', to: routePath('superDashboard'),      icon: BarChart2,     labelKey: 'adminNav.superDashboard'  },
   { group: 'money', tabKey: 'money', to: routePath('money'),          icon: DollarSign,    labelKey: 'adminNav.money',            grant: adminRoute('money').grant },
   // ADM-016: dual-approval queue for above-threshold money movements.
-  { group: 'money', tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grant: adminRoute('moneyApprovals').grant },
+  { group: 'money', tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grants: adminRoute('moneyApprovals').grants },
   { group: 'money', tabKey: 'restaurantCredit', to: routePath('restaurantCredit'), icon: Wallet,      labelKey: 'adminNav.restaurantCredit' },
   { group: 'money', tabKey: 'restaurantTopupApprovals', to: routePath('restaurantTopupApprovals'), icon: Wallet, labelKey: 'adminNav.restaurantTopupApprovals', grant: adminRoute('restaurantTopupApprovals').grant },
   { group: 'money', tabKey: 'oxsteedCredit', to: routePath('oxsteedCredit'), icon: Wallet,         labelKey: 'adminNav.oxsteedCredit'    , grant: adminRoute('oxsteedCredit').grant },
@@ -117,6 +138,7 @@ export const SUPER_NAV = [
   { group: 'money', tabKey: 'financials', to: routePath('financials'),     icon: DollarSign,    labelKey: 'adminNav.financials',       grant: adminRoute('financials').grant },
   { group: 'money', tabKey: 'payouts', to: routePath('payouts'),          icon: FileText,       labelKey: 'adminNav.payouts',          grant: adminRoute('payouts').grant },
   { group: 'money', tabKey: 'affiliatePayouts', to: routePath('affiliatePayouts'), icon: DollarSign, labelKey: 'adminNav.affiliatePayouts', grant: adminRoute('affiliatePayouts').grant },
+  { group: 'money', tabKey: 'affiliateQueues', to: routePath('affiliateQueues'), icon: DollarSign, labelKey: 'adminNav.affiliateQueues', grant: adminRoute('affiliateQueues').grant },
   // Weekly self-audit 2026-11-04 item 6: these four money pages were wired
   // in manifest, AdminApp, and allowlist but appeared in no nav and no
   // palette, so they were URL-only. Each entry carries its page's grant.
@@ -151,8 +173,8 @@ export const SUPER_NAV = [
   { group: 'trust', tabKey: 'visitors', to: routePath('visitors'),    icon: Eye,         labelKey: 'adminNav.visitors',    grant: adminRoute('visitors').grant },
   { group: 'trust', tabKey: 'profileVisibility', to: routePath('profileVisibility'), icon: EyeOff, labelKey: 'adminNav.profileVisibility', grant: adminRoute('profileVisibility').grant },
   // C6 (D-1022, P2-13): no manifest grant; the entry shows to super-admins
-  // and to analysts holding an active investigation grant (see the
-  // visibleRegularNav filter below and useOneTruthNavAccess).
+  // and to analysts holding an active investigation grant (see
+  // isAdminNavEntryVisible above and useOneTruthNavAccess).
   { group: 'trust', tabKey: 'oneTruth', to: routePath('oneTruth'),              icon: Fingerprint,   labelKey: 'adminNav.oneTruth', investigationGrant: true },
   { group: 'growth', tabKey: 'queryBuilder', to: routePath('queryBuilder'), icon: TrendingUp, labelKey: 'queryBuilder.title', grant: adminRoute('queryBuilder').grant },
   { group: 'operations', tabKey: 'serviceOps', to: routePath('serviceOps'),          icon: Activity,      labelKey: 'adminNav.serviceOps',    grant: adminRoute('serviceOps').grant },
@@ -161,6 +183,7 @@ export const SUPER_NAV = [
   { group: 'platform', tabKey: 'auditLog', to: routePath('auditLog'),      icon: ScrollText,    labelKey: 'adminNav.auditLog',        grant: adminRoute('auditLog').grant },
   { group: 'platform', tabKey: 'userActionLog', to: routePath('userActionLog'), icon: ScrollText,    labelKey: 'adminNav.userActionLog', grant: adminRoute('userActionLog').grant },
   { group: 'platform', tabKey: 'franchiseHq', to: routePath('franchiseHq'),             icon: Globe,         labelKey: 'adminNav.franchiseHq'    },
+  { group: 'platform', tabKey: 'franchiseRoyaltyFailures', to: routePath('franchiseRoyaltyFailures'), icon: AlertTriangle, labelKey: 'adminNav.franchiseRoyaltyFailures' },
   { group: 'platform', tabKey: 'careers', to: routePath('careers'),                icon: Briefcase,     labelKey: 'adminNav.careers'         },
   { group: 'platform', tabKey: 'countryPacks', to: routePath('countryPacks'),          icon: Globe,         labelKey: 'adminNav.countryPacks'   },
   { group: 'platform', tabKey: 'corporateSetup', to: routePath('corporateSetup'),  icon: Building2,     labelKey: 'adminNav.corporateSetup' },
@@ -316,13 +339,15 @@ export default function AdminLayout() {
       ? SUPER_NAV.filter(({ to }) => SIMPLE_SUPER_NAV.includes(to))
       : SUPER_NAV;
     // Super-admins see everything. Plain admins only see entries backed by
-    // an explicit grant; super-admin-only pages have no grant and must not be
-    // advertised to a regular admin who would be rejected after navigation.
+    // an explicit grant (or grants array); super-admin-only pages have no
+    // grant and must not be advertised to a regular admin who would be
+    // rejected after navigation. One Truth additionally opens to analysts
+    // holding an active investigation grant.
     const superNav = fullSuperNav.filter(
-      (item) => isSuper || (item.grant && myScopes.includes(item.grant))
+      (item) => isAdminNavEntryVisible(item, { isSuper, scopes: myScopes, hasOneTruthAccess, superSection: true })
     );
     const visibleRegularNav = regularNav.filter(
-      (item) => (!item.grant || isSuper || myScopes.includes(item.grant)) && (!item.investigationGrant || isSuper || hasOneTruthAccess) && matches(item) && isEssential(item)
+      (item) => isAdminNavEntryVisible(item, { isSuper, scopes: myScopes, hasOneTruthAccess }) && matches(item) && isEssential(item)
     );
     const visibleSuperNav = superNav.filter((item) => matches(item) && isEssential(item));
     // C10 (D-1025, P2-9): the sidebar groups entries by job function.

@@ -30,12 +30,14 @@
  * allowlist instead.
  */
 
-const defineRoute = (path, { audience = 'admin', grant = null, superOnly = false } = {}) => Object.freeze({
+const defineRoute = (path, { audience = 'admin', grant = null, grants = null, superOnly = false, investigationGrant = false } = {}) => Object.freeze({
   path,
   relative: path.replace(/^\/admin\//, ''),
   audience,
   grant,
+  grants,
   superOnly,
+  investigationGrant,
 });
 
 export const ADMIN_ROUTE_MANIFEST = Object.freeze({
@@ -59,11 +61,13 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   // OxSteed Invest (Track 4): reviewer queue for participation
   // applications, opportunity publish reviews, closing, and proceeds.
   // No single manifest grant covers the four reviewer permissions, so
-  // the route carries no grant: AdminApp guards it with GrantGuard
-  // grants=[...four invest review permissions], the nav shows it to
-  // admins, and the server scopes each queue (403 when unpermitted).
-  investReviewQueue: defineRoute('/admin/invest/review-queue'),
-  lenderOversight: defineRoute('/admin/lender/oversight', { grant: 'review_lender_participation' }),
+  // the route carries the four as a grants array (any one opens the
+  // queue): AdminApp guards it with GrantGuard grants=[...four invest
+  // review permissions], the nav shows it only to admins holding at
+  // least one of them, and the server scopes each queue (403 when
+  // unpermitted) and enforces each write's own permission.
+  investReviewQueue: defineRoute('/admin/invest/review-queue', { grants: ['review_invest_participation', 'review_invest_opportunity_publish', 'review_invest_close', 'review_invest_release_proceeds'] }),
+  lenderOversight: defineRoute('/admin/lender/oversight', { grant: 'review_lender_participation', grants: ['review_lender_participation', 'review_lender_raises', 'review_lender_funding', 'review_lender_payouts', 'review_lender_withdrawals'] }),
   foodOrders: defineRoute('/admin/food-orders', { grant: 'manage_orders' }),
   foodOrderDetail: defineRoute('/admin/food-orders/:id', { grant: 'manage_orders' }),
   // Track D: restaurant admin and support surfaces.
@@ -187,7 +191,11 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   superDashboard: defineRoute('/admin/super/dashboard', { superOnly: true }),
   money: defineRoute('/admin/super/money', { grant: 'view_financials' }),
   // ADM-016: dual-approval queue for above-threshold money movements.
-  moneyApprovals: defineRoute('/admin/super/money-approvals', { grant: 'manage_financials' }),
+  // The checker needs manage_financials OR issue_refunds (the server's
+  // requireMoneyApprovalGrant accepts either); the manifest keeps
+  // manage_financials as the canonical single grant and records both in
+  // the grants array so the nav shows the queue to either kind of checker.
+  moneyApprovals: defineRoute('/admin/super/money-approvals', { grant: 'manage_financials', grants: ['manage_financials', 'issue_refunds'] }),
   restaurantCredit: defineRoute('/admin/super/restaurant-credit', { superOnly: true }),
   restaurantTopupApprovals: defineRoute('/admin/super/restaurant-topups', { grant: 'manage_financials' }),
   featuredPlacements: defineRoute('/admin/super/featured-placements', { grant: 'manage_marketing' }),
@@ -240,7 +248,11 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   // P1 item 12.2: delegated trust/fraud analysts open the page; the API
   // enforces the investigation-grant gate per read (super-admins pass by
   // role, analysts need an active grant, others get the request flow).
-  oneTruth: defineRoute('/admin/super/one-truth', { superOnly: false }),
+  // There is no permission code for One Truth: the gate is the
+  // investigation-grant system (scopes user_investigation /
+  // fraud_analyst), recorded here as investigationGrant so the manifest
+  // does not imply any-admin access.
+  oneTruth: defineRoute('/admin/super/one-truth', { superOnly: false, investigationGrant: true }),
   franchiseHq: defineRoute('/admin/super/franchises', { superOnly: true }),
   franchiseRoyaltyFailures: defineRoute('/admin/super/franchise-royalty-failures', { superOnly: true }),
   careers: defineRoute('/admin/super/careers', { superOnly: true }),

@@ -36,8 +36,12 @@ test('navigation does not advertise grant-protected pages without a grant', () =
   assert.match(layout, /grant: adminRoute\('messages'\)\.grant/);
   assert.match(layout, /routePath\('payments'\).*adminNav\.payments/);
   assert.match(layout, /grant: adminRoute\('payments'\)\.grant/);
-  assert.match(layout, /\(!item\.grant \|\| isSuper \|\| myScopes\.includes\(item\.grant\)\)/);
-  assert.match(layout, /isSuper \|\| \(item\.grant && myScopes\.includes\(item\.grant\)\)/);
+  // Slice D: both sidebar sections filter through the shared
+  // isAdminNavEntryVisible helper (grant, grants array, or an active
+  // investigation grant for One Truth), not inline expressions.
+  assert.match(layout, /export function isAdminNavEntryVisible/);
+  assert.match(layout, /isAdminNavEntryVisible\(item, \{ isSuper, scopes: myScopes, hasOneTruthAccess \}\)/);
+  assert.match(layout, /isAdminNavEntryVisible\(item, \{ isSuper, scopes: myScopes, hasOneTruthAccess, superSection: true \}\)/);
 });
 
 test('grant-protected admin pages fail closed on direct navigation too', () => {
@@ -219,10 +223,12 @@ test('every manifest route except documented external surfaces is registered in 
 // - search: a finder; results link to gated pages, it exposes no data.
 // - directOps: a separate product surface (see the test above).
 // - investReviewQueue: no single grant covers its four review
-//   permissions; AdminApp guards it with a four-permission GrantGuard.
+//   permissions; the manifest records them as a grants array and
+//   AdminApp guards it with a four-permission GrantGuard.
 // - workspaceHome: a landing page that only lists links the admin's grants allow.
 // - oneTruth: access is per-user investigation grants, not a manifest
-//   grant; the page enforces its own grant machinery.
+//   grant; the manifest records investigationGrant: true and the page
+//   enforces its own grant machinery.
 test('every staff page in the manifest carries a grant or is super-only', () => {
   const exceptions = new Set([
     'root', 'login', 'twoFactorSetup', 'userSettings', 'search',
@@ -268,4 +274,172 @@ test('staff-account changes require fresh step-up', () => {
   const freshAuth = read('../server/middleware/requireFreshAuth.js');
   assert.match(freshAuth, /async function requireStaffChangeStepUp/);
   assert.match(freshAuth, /latestFreshAuthEvent\(req\.user\.id, 'admin_account_change'\)/);
+});
+
+// Slice D item 19: the lender oversight, disputes, three Learn, affiliate
+// queues and franchise royalty-failures pages are routed, manifest-listed
+// and allowlisted, but were URL-only: no sidebar entry led to them. Each
+// entry must exist in the nav carrying the manifest grant (or, for the
+// super-only franchise page, no grant at all), so the sidebar shows it
+// only to admins who may open it.
+test('slice D: lender, disputes, learn, affiliate and franchise pages are in the nav with their manifest grant', () => {
+  const layout = read('src/admin/layouts/AdminLayout.jsx');
+  const granted = [
+    ['disputeList', 'trust'],
+    ['learnAssessments', 'learn'],
+    ['learnCohorts', 'learn'],
+    ['learnCorrections', 'learn'],
+    ['affiliateQueues', 'money'],
+  ];
+  // lenderOversight carries a grants array (any of five review_lender_*
+  // grants); it is asserted by the dedicated lender test below.
+  for (const [key] of granted) {
+    assert.match(
+      layout,
+      new RegExp(`tabKey: '${key}'[^}]*grant: adminRoute\\('${key}'\\)\\.grant`),
+      `${key} nav entry must carry its manifest grant`,
+    );
+    assert.match(
+      layout,
+      new RegExp(`tabKey: '${key}'[^}]*labelKey: 'adminNav\\.\\w+'`),
+      `${key} nav entry must have an adminNav label`,
+    );
+  }
+  // Franchise royalty failures is super-only: the entry carries no grant,
+  // so only super-admins see it (same pattern as franchiseHq).
+  assert.match(layout, /tabKey: 'franchiseRoyaltyFailures'/, 'franchiseRoyaltyFailures nav entry missing');
+  assert.doesNotMatch(
+    layout,
+    /tabKey: 'franchiseRoyaltyFailures'[^}]*grant:/,
+    'franchiseRoyaltyFailures must not carry a grant (super-only page)',
+  );
+  // The labels resolve: every new nav label key exists in the adminNav
+  // catalog (checked in credit25SliceD.test.mjs across all five locales).
+  assert.match(layout, /labelKey: 'adminNav\.disputes'/);
+  assert.match(layout, /labelKey: 'adminNav\.learnAssessments'/);
+  assert.match(layout, /labelKey: 'adminNav\.learnCohorts'/);
+  assert.match(layout, /labelKey: 'adminNav\.learnCorrections'/);
+  assert.match(layout, /labelKey: 'adminNav\.franchiseRoyaltyFailures'/);
+});
+
+// Slice D item 20: the manifest, the menu and the route must agree on one
+// permission rule per page. Four pages disagreed:
+// - Invest review: the manifest carried no grant and the nav showed the
+//   queue to every admin, while the route guard needs any of four
+//   review_invest_* permissions. The manifest records the four as a
+//   grants array; AdminApp and the nav use it.
+// - Featured placements: manifest and server agree on manage_marketing,
+//   but the AdminApp route had no GrantGuard, so any admin could open
+//   the page and only the API calls 403d.
+// - One Truth: no permission code exists for it; the gate is super-admin
+//   role OR an active investigation grant. The manifest records that
+//   explicitly instead of claiming any-admin access, and the nav filter
+//   must honour investigationGrant for super-section entries (it only
+//   honoured it for regular-section ones, so delegated analysts never
+//   saw the tab).
+// - Money approvals: the manifest claimed manage_financials only, while
+//   the server and the route guard accept manage_financials OR
+//   issue_refunds, so issue_refunds-only checkers never saw the queue.
+test('slice D: invest review manifest, route guard and nav agree on the four review permissions', () => {
+  const investGrants = [
+    'review_invest_participation',
+    'review_invest_opportunity_publish',
+    'review_invest_close',
+    'review_invest_release_proceeds',
+  ];
+  assert.deepEqual(ADMIN_ROUTE_MANIFEST.investReviewQueue.grants, investGrants);
+  const app = read('src/admin/AdminApp.jsx');
+  assert.match(
+    app,
+    /path=\{adminRoute\('investReviewQueue'\)\.relative\}\s+element=\{\s*<GrantGuard grants=\{adminRoute\('investReviewQueue'\)\.grants\}><InvestReviewQueue \/><\/GrantGuard>/s,
+    'invest review route must guard with the manifest grants array',
+  );
+  const layout = read('src/admin/layouts/AdminLayout.jsx');
+  assert.match(
+    layout,
+    /tabKey: 'investReviewQueue'[^}]*grants: adminRoute\('investReviewQueue'\)\.grants/,
+    'invest review nav entry must carry the manifest grants array',
+  );
+});
+
+test('slice D: featured placements route is guarded by its manifest grant', () => {
+  const app = read('src/admin/AdminApp.jsx');
+  assert.match(
+    app,
+    /path=\{adminRoute\('featuredPlacements'\)\.relative\}\s+element=\{\s*<GrantGuard grant=\{adminRoute\('featuredPlacements'\)\.grant\}><FeaturedPlacementReview \/><\/GrantGuard>/s,
+    'featured placements route must carry the manifest manage_marketing guard',
+  );
+  assert.equal(ADMIN_ROUTE_MANIFEST.featuredPlacements.grant, 'manage_marketing');
+});
+
+test('slice D: one truth manifest records the investigation-grant gate', () => {
+  // No catalog code gates One Truth: requireOneTruthGrant passes
+  // super-admins by role and delegated analysts with an active
+  // investigation grant (user_investigation / fraud_analyst). The
+  // manifest must say so instead of implying any-admin access, and the
+  // route shell stays reachable by URL because the page itself is the
+  // access-request surface on a 403 investigation_access_required.
+  assert.equal(ADMIN_ROUTE_MANIFEST.oneTruth.superOnly, false);
+  assert.equal(ADMIN_ROUTE_MANIFEST.oneTruth.grant, null);
+  assert.equal(ADMIN_ROUTE_MANIFEST.oneTruth.investigationGrant, true);
+  const layout = read('src/admin/layouts/AdminLayout.jsx');
+  assert.match(
+    layout,
+    /tabKey: 'oneTruth'[^}]*investigationGrant: true/,
+    'one truth nav entry must carry the investigationGrant marker',
+  );
+  // The shared visibility helper honours the marker for super-section
+  // entries too; before this fix only the regular-section filter read
+  // it, so delegated analysts never saw the tab.
+  assert.match(layout, /export function isAdminNavEntryVisible/);
+  assert.match(layout, /investigationGrant && hasOneTruthAccess/);
+  const routes = read('../server/routes/oneTruth.js');
+  assert.match(routes, /requireOneTruthGrant/);
+});
+
+test('slice D: money approvals manifest, route guard and nav agree on both checker grants', () => {
+  assert.deepEqual(
+    ADMIN_ROUTE_MANIFEST.moneyApprovals.grants,
+    ['manage_financials', 'issue_refunds'],
+  );
+  assert.equal(ADMIN_ROUTE_MANIFEST.moneyApprovals.grant, 'manage_financials');
+  const app = read('src/admin/AdminApp.jsx');
+  assert.match(
+    app,
+    /path=\{adminRoute\('moneyApprovals'\)\.relative\}\s+element=\{\s*<GrantGuard grants=\{adminRoute\('moneyApprovals'\)\.grants\}><MoneyApprovals \/><\/GrantGuard>/s,
+    'money approvals route must guard with the manifest grants array',
+  );
+  const layout = read('src/admin/layouts/AdminLayout.jsx');
+  assert.match(
+    layout,
+    /tabKey: 'moneyApprovals'[^}]*grants: adminRoute\('moneyApprovals'\)\.grants/,
+    'money approvals nav entry must carry the manifest grants array',
+  );
+  const routes = read('../server/routes/admin.js');
+  assert.match(routes, /hasGlobalGrant\(adminId, 'manage_financials'\)/);
+  assert.match(routes, /hasGlobalGrant\(adminId, 'issue_refunds'\)/);
+});
+
+test('slice D: lender oversight manifest, route guard and nav agree on the five review grants', () => {
+  const lenderGrants = [
+    'review_lender_participation',
+    'review_lender_raises',
+    'review_lender_funding',
+    'review_lender_payouts',
+    'review_lender_withdrawals',
+  ];
+  assert.deepEqual(ADMIN_ROUTE_MANIFEST.lenderOversight.grants, lenderGrants);
+  const app = read('src/admin/AdminApp.jsx');
+  assert.match(
+    app,
+    /path=\{adminRoute\('lenderOversight'\)\.relative\}\s+element=\{\s*<GrantGuard grants=\{adminRoute\('lenderOversight'\)\.grants\}><LenderOversight \/><\/GrantGuard>/s,
+    'lender oversight route must guard with the manifest grants array',
+  );
+  const layout = read('src/admin/layouts/AdminLayout.jsx');
+  assert.match(
+    layout,
+    /tabKey: 'lenderOversight'[^}]*grants: adminRoute\('lenderOversight'\)\.grants/,
+    'lender oversight nav entry must carry the manifest grants array',
+  );
+  assert.match(layout, /labelKey: 'adminNav\.lenderOversight'/);
 });

@@ -309,8 +309,8 @@ export default function AdminApp() {
           <Route path={adminRoute('contentRemovals').relative} element={<GrantGuard grant={adminRoute('contentRemovals').grant}><ContentRemovals /></GrantGuard>} />
           <Route path={adminRoute('mediaFlags').relative} element={<GrantGuard grant={adminRoute('mediaFlags').grant}><MediaFlags /></GrantGuard>} />
           <Route path={adminRoute('accessRequests').relative} element={<GrantGuard grant={adminRoute('accessRequests').grant}><AccessRequestsQueue /></GrantGuard>} />
-          <Route path={adminRoute('investReviewQueue').relative} element={<GrantGuard grants={['review_invest_participation', 'review_invest_opportunity_publish', 'review_invest_close', 'review_invest_release_proceeds']}><InvestReviewQueue /></GrantGuard>} />
-          <Route path={adminRoute('lenderOversight').relative} element={<GrantGuard grants={['review_lender_participation', 'review_lender_raises', 'review_lender_funding', 'review_lender_payouts', 'review_lender_withdrawals']}><LenderOversight /></GrantGuard>} />
+          <Route path={adminRoute('investReviewQueue').relative} element={<GrantGuard grants={adminRoute('investReviewQueue').grants}><InvestReviewQueue /></GrantGuard>} />
+          <Route path={adminRoute('lenderOversight').relative} element={<GrantGuard grants={adminRoute('lenderOversight').grants}><LenderOversight /></GrantGuard>} />
           <Route path={adminRoute('restaurantSupport').relative} element={<GrantGuard grant={adminRoute('restaurantSupport').grant}><RestaurantSupport /></GrantGuard>} />
           <Route path={adminRoute('restaurantSupportCase').relative} element={<GrantGuard grant={adminRoute('restaurantSupportCase').grant}><RestaurantSupportCase /></GrantGuard>} />
           <Route path={adminRoute('restaurants').relative} element={<GrantGuard grant={adminRoute('restaurants').grant}><AdminRestaurants /></GrantGuard>} />
@@ -412,7 +412,7 @@ export default function AdminApp() {
             <GrantGuard grant={adminRoute('money').grant}><MoneyPage /></GrantGuard>
           } />
           <Route path={adminRoute('moneyApprovals').relative} element={
-            <GrantGuard grants={['manage_financials', 'issue_refunds']}><MoneyApprovals /></GrantGuard>
+            <GrantGuard grants={adminRoute('moneyApprovals').grants}><MoneyApprovals /></GrantGuard>
           } />
           <Route path={adminRoute('restaurantCredit').relative} element={
             <AdminGuard superOnly={adminRoute('restaurantCredit').superOnly}><RestaurantCreditAdmin /></AdminGuard>
@@ -420,7 +420,7 @@ export default function AdminApp() {
           <Route path={adminRoute('restaurantTopupApprovals').relative} element={
             <GrantGuard grant={adminRoute('restaurantTopupApprovals').grant}><RestaurantTopupApprovals /></GrantGuard>
           } />
-          <Route path={adminRoute('featuredPlacements').relative} element={<FeaturedPlacementReview />} />
+          <Route path={adminRoute('featuredPlacements').relative} element={<GrantGuard grant={adminRoute('featuredPlacements').grant}><FeaturedPlacementReview /></GrantGuard>} />
           <Route path={adminRoute('statementOperations').relative} element={
             <GrantGuard grant={adminRoute('statementOperations').grant}><StatementOperations /></GrantGuard>
           } />
