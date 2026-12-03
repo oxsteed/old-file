@@ -42,10 +42,34 @@ async function queuePayoutRelease({ scheduledPayoutId, requesterId }) {
     );
     if (!rows[0]) {
       const { rows: existing } = await client.query(
-        `SELECT * FROM lender_payout_releases WHERE scheduled_payout_id = $1`,
+        `SELECT * FROM lender_payout_releases WHERE scheduled_payout_id = $1 FOR UPDATE`,
         [scheduledPayoutId],
       );
-      return existing[0];
+      if (existing[0]?.status !== 'rejected') return existing[0];
+      // A rejected release can be re-queued: reset it for a fresh two-person review.
+      const { rows: reopened } = await client.query(
+        `UPDATE lender_payout_releases
+            SET status = 'pending_first_approval', requested_by = $2,
+                first_approved_by = NULL, first_approved_at = NULL,
+                second_approved_by = NULL, second_approved_at = NULL,
+                rejected_by = NULL, rejected_at = NULL, reject_reason = NULL
+          WHERE id = $1 AND status = 'rejected'
+          RETURNING *`,
+        [existing[0].id, requesterId],
+      );
+      await client.query(
+        `UPDATE lender_scheduled_payouts SET status = 'pending_release'
+          WHERE id = $1 AND status = 'scheduled'`,
+        [scheduledPayoutId],
+      );
+      await recordLenderAudit(client, {
+        eventType: 'lender_payout_release_requeued',
+        entityType: 'lender_scheduled_payout',
+        entityId: scheduledPayoutId,
+        actorUserId: requesterId,
+        payload: {},
+      });
+      return reopened[0];
     }
     await client.query(
       `UPDATE lender_scheduled_payouts SET status = 'pending_release'

@@ -54,3 +54,32 @@ export async function queueLenderPayoutRelease(scheduledPayoutId) {
   const { data } = await api.post(`/admin/lender/payouts/${scheduledPayoutId}/queue-release`);
   return data;
 }
+export async function fetchLenderDirectory() {
+  const { data } = await api.get('/admin/lender/lenders');
+  return data.lenders || [];
+}
+
+export async function fetchLenderAudit() {
+  const { data } = await api.get('/admin/lender/audit');
+  return data.events || [];
+}
+
+export async function revokeLenderInvite(invitationId) {
+  const { data } = await api.post(`/admin/lender/invites/${invitationId}/revoke`);
+  return data;
+}
+
+export async function rejectLenderProof(commitmentId, reason) {
+  const { data } = await api.post(`/admin/lender/commitments/${commitmentId}/reject-proof`, { reason });
+  return data;
+}
+
+export async function rejectLenderPayoutRelease(releaseId, reason) {
+  const { data } = await api.post(`/admin/lender/payout-releases/${releaseId}/reject`, { reason });
+  return data;
+}
+
+export async function rejectLenderWithdrawal(withdrawalId, reason) {
+  const { data } = await api.post(`/admin/lender/withdrawals/${withdrawalId}/reject`, { reason });
+  return data;
+}
