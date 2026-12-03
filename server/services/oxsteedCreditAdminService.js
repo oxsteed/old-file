@@ -195,6 +195,7 @@ function formatPartner(row) {
     restaurantId: row.restaurant_id === null || row.restaurant_id === undefined ? null : String(row.restaurant_id),
     restaurantName: row.restaurant_name || null,
     businessId: row.business_id === null || row.business_id === undefined ? null : String(row.business_id),
+    businessName: row.business_name || null,
     status: row.status,
     requiresCustomerEntitlement: row.requires_customer_entitlement === true,
     settlementCurrencyCode: row.settlement_currency_code,
@@ -212,6 +213,8 @@ function formatAgreement(row) {
     partnerId: String(row.partner_id),
     restaurantId: row.restaurant_id === null || row.restaurant_id === undefined ? null : String(row.restaurant_id),
     restaurantName: row.restaurant_name || null,
+    businessId: row.business_id === null || row.business_id === undefined ? null : String(row.business_id),
+    businessName: row.business_name || null,
     settlementCurrencyCode: row.settlement_currency_code || null,
     version: Number(row.version),
     status: row.status,
@@ -281,6 +284,8 @@ function formatSettlement(row, { reserveStatus = null } = {}) {
     agreementId: row.agreement_id,
     restaurantId: row.restaurant_id === null || row.restaurant_id === undefined ? null : String(row.restaurant_id),
     restaurantName: row.restaurant_name || null,
+    businessId: row.business_id === null || row.business_id === undefined ? null : String(row.business_id),
+    businessName: row.business_name || null,
     currencyCode: row.currency_code,
     periodStart: row.period_start,
     periodEnd: row.period_end,
@@ -1052,7 +1057,7 @@ async function listPartners({ search, status, limit = 200, offset = 0, includePa
     const { rows: countRows } = await pool.query(
       `SELECT COUNT(*)::int AS total
          FROM oxsteed_credit_partners p
-         JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
         ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`,
       filterParams
     );
@@ -1063,15 +1068,16 @@ async function listPartners({ search, status, limit = 200, offset = 0, includePa
   params.push(safeOffset);
   const offsetParam = params.length;
   const { rows } = await pool.query(
-    `SELECT p.*, fr.display_name AS restaurant_name,
+    `SELECT p.*, fr.display_name AS restaurant_name, b.business_name AS business_name,
             COUNT(a.id)::int AS agreement_count,
             COUNT(a.id) FILTER (WHERE a.status = 'active' AND a.starts_at <= NOW()
               AND (a.ends_at IS NULL OR a.ends_at > NOW()))::int AS active_agreement_count
        FROM oxsteed_credit_partners p
-       JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN businesses b ON b.id = p.business_id
        LEFT JOIN oxsteed_credit_partner_agreements a ON a.partner_id = p.id
       ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
-      GROUP BY p.id, fr.display_name
+      GROUP BY p.id, fr.display_name, b.business_name
       ORDER BY p.updated_at DESC, p.id DESC
       LIMIT $${limitParam} OFFSET $${offsetParam}`,
     params
@@ -1278,10 +1284,11 @@ async function listAgreements({ partnerId, status, search, limit = 250, offset =
   params.push(safeOffset);
   const offsetParam = params.length;
   const { rows } = await pool.query(
-    `SELECT a.*, p.restaurant_id, p.settlement_currency_code, fr.display_name AS restaurant_name
+    `SELECT a.*, p.restaurant_id, p.business_id, p.settlement_currency_code, fr.display_name AS restaurant_name, b.business_name AS business_name
        FROM oxsteed_credit_partner_agreements a
        JOIN oxsteed_credit_partners p ON p.id = a.partner_id
-       JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN businesses b ON b.id = p.business_id
       ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
       ORDER BY a.updated_at DESC, a.version DESC
       LIMIT $${limitParam} OFFSET $${offsetParam}`,
@@ -1414,10 +1421,11 @@ async function listSettlements({ partnerId, status, currencyCode, cycleId, payou
   params.push(safeOffset);
   const offsetParam = params.length;
   const { rows } = await pool.query(
-    `SELECT s.*, p.restaurant_id, fr.display_name AS restaurant_name
+    `SELECT s.*, p.restaurant_id, p.business_id, fr.display_name AS restaurant_name, b.business_name AS business_name
        FROM oxsteed_credit_settlements s
        JOIN oxsteed_credit_partners p ON p.id = s.partner_id
-       JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN businesses b ON b.id = p.business_id
       ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
       ORDER BY s.period_end DESC, s.created_at DESC
       LIMIT $${limitParam} OFFSET $${offsetParam}`,
@@ -1492,13 +1500,14 @@ async function createSettlement({ partnerId, agreementId, periodStart, periodEnd
   const applyPayableNetting = netAgainstPayable === true;
   return runServiceTransaction(fence, async (client) => {
     const { rows: agreementRows } = await client.query(
-      `SELECT a.*, p.status AS partner_status, p.restaurant_id, p.settlement_currency_code,
-              fr.display_name AS restaurant_name
+      `SELECT a.*, p.status AS partner_status, p.restaurant_id, p.business_id, p.settlement_currency_code,
+              fr.display_name AS restaurant_name, b.business_name AS business_name
          FROM oxsteed_credit_partner_agreements a
          JOIN oxsteed_credit_partners p ON p.id = a.partner_id
          LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN businesses b ON b.id = p.business_id
         WHERE a.id = $1 AND a.partner_id = $2
-        FOR SHARE`,
+        FOR SHARE OF a, p`,
       [agreementId, normalizedPartnerId]
     );
     const agreement = agreementRows[0];
@@ -1525,7 +1534,7 @@ async function createSettlement({ partnerId, agreementId, periodStart, periodEnd
       `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`,
       [`oxsteed-credit-settlement:${normalizedPartnerId}:${agreementId}`]
     );
-    const { rows: existingRows } = await client.query(`SELECT s.*, p.restaurant_id, fr.display_name AS restaurant_name FROM oxsteed_credit_settlements s JOIN oxsteed_credit_partners p ON p.id = s.partner_id JOIN food_restaurants fr ON fr.id = p.restaurant_id WHERE s.idempotency_key = $1 FOR UPDATE`, [normalizedIdempotencyKey]);
+    const { rows: existingRows } = await client.query(`SELECT s.*, p.restaurant_id, p.business_id, fr.display_name AS restaurant_name, b.business_name AS business_name FROM oxsteed_credit_settlements s JOIN oxsteed_credit_partners p ON p.id = s.partner_id LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id LEFT JOIN businesses b ON b.id = p.business_id WHERE s.idempotency_key = $1 FOR UPDATE OF s`, [normalizedIdempotencyKey]);
     if (existingRows[0]) {
       assertSettlementIdempotencyReplayMatches(existingRows[0], {
         partnerId: normalizedPartnerId,
@@ -1637,12 +1646,13 @@ async function createSettlement({ partnerId, agreementId, periodStart, periodEnd
     );
     if (!rows[0]) {
       const { rows: conflictRows } = await client.query(
-        `SELECT s.*, p.restaurant_id, fr.display_name AS restaurant_name
+        `SELECT s.*, p.restaurant_id, p.business_id, fr.display_name AS restaurant_name, b.business_name AS business_name
            FROM oxsteed_credit_settlements s
            JOIN oxsteed_credit_partners p ON p.id = s.partner_id
-           JOIN food_restaurants fr ON fr.id = p.restaurant_id
+           LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+           LEFT JOIN businesses b ON b.id = p.business_id
           WHERE s.idempotency_key = $1
-          FOR UPDATE`,
+          FOR UPDATE OF s`,
         [normalizedIdempotencyKey]
       );
       if (!conflictRows[0]) throw new AppError('Settlement could not be confirmed after an idempotent retry', 409, 'credit_settlement_retry_required');
@@ -1660,7 +1670,7 @@ async function createSettlement({ partnerId, agreementId, periodStart, periodEnd
       return { settlement: formatSettlement(conflictRows[0]), replayed: true };
     }
     await insertAudit(client, { actionType: 'credit.settlement.created', actorUserId: actorUserIdForStorage(actorUserId), partnerId: normalizedPartnerId, resourceType: 'credit_settlement', resourceId: rows[0].id, reason: requiredReason, correlationId, requestIp, afterState: rows[0] });
-    return { settlement: formatSettlement({ ...rows[0], restaurant_id: agreement.restaurant_id, restaurant_name: agreement.restaurant_name }), replayed: false };
+    return { settlement: formatSettlement({ ...rows[0], restaurant_id: agreement.restaurant_id, restaurant_name: agreement.restaurant_name, business_id: agreement.business_id, business_name: agreement.business_name }), replayed: false };
   }, 'credit_admin_create_settlement');
 }
 
@@ -1680,13 +1690,14 @@ async function transitionSettlement({ settlementId, targetStatus, expectedStatus
   if (normalizedExpected && !['pending', 'approved', 'paid', 'disputed', 'voided'].includes(normalizedExpected)) throw new AppError('Invalid expected settlement status', 400, 'invalid_credit_settlement_expected_status');
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
-      `SELECT s.*, p.restaurant_id, p.status AS partner_status, p.settlement_currency_code,
-              fr.display_name AS restaurant_name
+      `SELECT s.*, p.restaurant_id, p.business_id, p.status AS partner_status, p.settlement_currency_code,
+              fr.display_name AS restaurant_name, b.business_name AS business_name
          FROM oxsteed_credit_settlements s
          JOIN oxsteed_credit_partners p ON p.id = s.partner_id
-         JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN businesses b ON b.id = p.business_id
         WHERE s.id = $1
-        FOR UPDATE`,
+        FOR UPDATE OF s`,
       [settlementId]
     );
     const settlement = rows[0];
@@ -1752,7 +1763,7 @@ async function transitionSettlement({ settlementId, targetStatus, expectedStatus
           [resolvedPaymentReference, settlement.id]
         );
         await insertAudit(client, { actionType: 'credit.settlement.paid', actorUserId, partnerId: settlement.partner_id, resourceType: 'credit_settlement', resourceId: settlement.id, reason: normalizedReason, correlationId, requestIp, beforeState: { status: settlement.status }, afterState: { status: 'paid', amountCents: 0 } });
-        return { settlement: formatSettlement({ ...zeroPaidRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name }), replayed: false };
+        return { settlement: formatSettlement({ ...zeroPaidRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name, business_id: settlement.business_id, business_name: settlement.business_name }), replayed: false };
       }
       const partnerAccount = await ensureAccount(client, { accountType: 'partner_payable', partnerId: settlement.partner_id, currencyCode: settlement.currency_code });
       if (Number(partnerAccount.balance_cents || 0) < Number(settlement.net_cents || 0)) {
@@ -1795,20 +1806,24 @@ async function transitionSettlement({ settlementId, targetStatus, expectedStatus
         [resolvedPaymentReference, settlement.id]
       );
       await insertAudit(client, { actionType: 'credit.settlement.paid', actorUserId, partnerId: settlement.partner_id, resourceType: 'credit_settlement', resourceId: settlement.id, reason: normalizedReason, correlationId, requestIp, beforeState: { status: settlement.status }, afterState: { status: 'paid', transactionId: payment.transaction.id } });
-      return { settlement: formatSettlement({ ...paidRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name }), transaction: payment.transaction, replayed: false };
+      return { settlement: formatSettlement({ ...paidRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name, business_id: settlement.business_id, business_name: settlement.business_name }), transaction: payment.transaction, replayed: false };
     }
     const normalizedReason = requireAuditReason(reason);
+    // NOTE: the approved flag rides its own boolean parameter. Reusing the
+    // status parameter in `CASE WHEN $1 = 'approved'` makes Postgres infer
+    // two types for $1 (varchar from the column, text from the literal)
+    // and fail the query with 42P08 (same trap as consultantPayoutService).
     const { rows: updatedRows } = await client.query(
       `UPDATE oxsteed_credit_settlements
           SET status = $1,
-              approved_by = CASE WHEN $1 = 'approved' THEN $2 ELSE approved_by END,
+              approved_by = CASE WHEN $5 THEN $2 ELSE approved_by END,
               payment_reference = COALESCE($3, payment_reference), updated_at = NOW()
         WHERE id = $4
         RETURNING *`,
-      [normalizedTarget, actorUserId || null, normalizeString(paymentReference, 160), settlement.id]
+      [normalizedTarget, actorUserId || null, normalizeString(paymentReference, 160), settlement.id, normalizedTarget === 'approved']
     );
     await insertAudit(client, { actionType: 'credit.settlement.transitioned', actorUserId, partnerId: settlement.partner_id, resourceType: 'credit_settlement', resourceId: settlement.id, reason: normalizedReason, correlationId, requestIp, beforeState: { status: settlement.status }, afterState: { status: normalizedTarget } });
-    return { settlement: formatSettlement({ ...updatedRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name }), replayed: false };
+    return { settlement: formatSettlement({ ...updatedRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name, business_id: settlement.business_id, business_name: settlement.business_name }), replayed: false };
   }, 'credit_admin_transition_settlement');
 }
 
@@ -1837,13 +1852,14 @@ async function reverseSettlement({ settlementId, idempotencyKey, actorUserId, re
 
   return withTransaction(pool, async (client) => {
     const { rows: settlementRows } = await client.query(
-      `SELECT s.*, p.restaurant_id, p.status AS partner_status, p.settlement_currency_code,
-              fr.display_name AS restaurant_name
+      `SELECT s.*, p.restaurant_id, p.business_id, p.status AS partner_status, p.settlement_currency_code,
+              fr.display_name AS restaurant_name, b.business_name AS business_name
          FROM oxsteed_credit_settlements s
          JOIN oxsteed_credit_partners p ON p.id = s.partner_id
-         JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN businesses b ON b.id = p.business_id
         WHERE s.id = $1
-        FOR UPDATE`,
+        FOR UPDATE OF s`,
       [settlementId]
     );
     const settlement = settlementRows[0];
@@ -1970,7 +1986,7 @@ async function reverseSettlement({ settlementId, idempotencyKey, actorUserId, re
       metadata: normalizedMetadata,
     });
     return {
-      settlement: formatSettlement({ ...reversedRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name }),
+      settlement: formatSettlement({ ...reversedRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name, business_id: settlement.business_id, business_name: settlement.business_name }),
       reversal: formatSettlementReversal(reversalRows[0]),
       transaction: reversalPayment.transaction,
       replayed: false,
@@ -2332,17 +2348,21 @@ async function transitionAgreement({ agreementId, targetStatus, expectedStatus, 
     }
     const normalizedReason = requireAuditReason(reason);
     requireAdministrativeActorAllowingSystem(actorUserId, 'An identified administrator is required to change a Credit agreement', 'credit_agreement_actor_required');
+    // NOTE: the approved flag rides its own boolean parameter. Reusing the
+    // status parameter in `CASE WHEN $1 = 'active'` makes Postgres infer
+    // two types for $1 (varchar from the column, text from the literal)
+    // and fail the query with 42P08 (same trap as consultantPayoutService).
     const { rows: updatedRows } = await client.query(
       `UPDATE oxsteed_credit_partner_agreements
           SET status = $1,
-              approved_by = CASE WHEN $1 = 'active' THEN $2 ELSE approved_by END,
+              approved_by = CASE WHEN $4 THEN $2 ELSE approved_by END,
               updated_at = NOW()
         WHERE id = $3
         RETURNING *`,
-      [normalizedTarget, actorUserIdForStorage(actorUserId), agreementId]
+      [normalizedTarget, actorUserIdForStorage(actorUserId), agreementId, normalizedTarget === 'active']
     );
     await insertAudit(client, { actionType: 'credit.agreement.transitioned', actorUserId: actorUserIdForStorage(actorUserId), partnerId: agreement.partner_id, resourceType: 'credit_agreement', resourceId: agreement.id, reason: normalizedReason, correlationId, requestIp, beforeState: { status: agreement.status }, afterState: { status: normalizedTarget } });
-    return { agreement: formatAgreement({ ...updatedRows[0], partner_id: agreement.partner_id, restaurant_id: agreement.restaurant_id, restaurant_name: agreement.restaurant_name }), replayed: false };
+    return { agreement: formatAgreement({ ...updatedRows[0], partner_id: agreement.partner_id, restaurant_id: agreement.restaurant_id, restaurant_name: agreement.restaurant_name, business_id: agreement.business_id, business_name: agreement.business_name }), replayed: false };
   }, 'credit_admin_transition_agreement');
 }
 
@@ -2833,41 +2853,76 @@ function getSettlementStripeClient() {
 // payout-ready only when its Stripe business integration is connected and
 // enabled), then the owner's personal Connect account
 // (connect_accounts with payouts_enabled = TRUE).
-async function resolveSettlementStripeAccount(client, { restaurantId }) {
-  const { rows } = await client.query(
-    `SELECT fr.business_id, fr.owner_user_id
-       FROM food_restaurants fr
-      WHERE fr.id = $1`,
-    [restaurantId]
-  );
-  const restaurant = rows[0];
-  if (!restaurant) return null;
-  const { rows: businessRows } = await client.query(
-    `SELECT b.stripe_account_id
-       FROM businesses b
-       JOIN business_integrations bi ON bi.business_id = b.id
-        AND bi.integration_type = 'stripe'
-        AND bi.is_connected = TRUE
-        AND bi.is_enabled = TRUE
-      WHERE b.id = $1
-        AND b.stripe_account_id IS NOT NULL
-      LIMIT 1`,
-    [restaurant.business_id]
-  );
-  if (businessRows[0]?.stripe_account_id) {
-    return { stripeAccountId: businessRows[0].stripe_account_id, source: 'business' };
+// RC-17: a partner with no restaurant resolves the same way from its own
+// business_id (business Connect account, then the business owner's Connect
+// account via the active owner membership), and a helper/merchant partner
+// with neither falls back to its participant's personal Connect account.
+async function resolveSettlementStripeAccount(client, { restaurantId, businessId = null, partnerId = null }) {
+  let resolvedBusinessId = businessId || null;
+  let ownerUserId = null;
+  if (restaurantId) {
+    const { rows } = await client.query(
+      `SELECT fr.business_id, fr.owner_user_id
+         FROM food_restaurants fr
+        WHERE fr.id = $1`,
+      [restaurantId]
+    );
+    const restaurant = rows[0];
+    if (!restaurant) return null;
+    resolvedBusinessId = restaurant.business_id || null;
+    ownerUserId = restaurant.owner_user_id || null;
+  } else if (resolvedBusinessId) {
+    const { rows: ownerRows } = await client.query(
+      `SELECT member_id AS owner_user_id
+         FROM business_members
+        WHERE business_id = $1 AND role = 'owner' AND status = 'active'
+        ORDER BY id DESC
+        LIMIT 1`,
+      [resolvedBusinessId]
+    );
+    ownerUserId = ownerRows[0]?.owner_user_id || null;
+  } else if (partnerId) {
+    const { rows: participantRows } = await client.query(
+      `SELECT user_id
+         FROM credit_participants
+        WHERE partner_id = $1 AND user_id IS NOT NULL
+        ORDER BY updated_at DESC, id DESC
+        LIMIT 1`,
+      [partnerId]
+    );
+    ownerUserId = participantRows[0]?.user_id || null;
   }
-  const { rows: ownerRows } = await client.query(
-    `SELECT ca.stripe_account_id
-       FROM connect_accounts ca
-      WHERE ca.user_id = $1
-        AND ca.payouts_enabled = TRUE
-        AND ca.stripe_account_id IS NOT NULL
-      LIMIT 1`,
-    [restaurant.owner_user_id]
-  );
-  if (ownerRows[0]?.stripe_account_id) {
-    return { stripeAccountId: ownerRows[0].stripe_account_id, source: 'owner' };
+  if (!resolvedBusinessId && !ownerUserId) return null;
+  if (resolvedBusinessId) {
+    const { rows: businessRows } = await client.query(
+      `SELECT b.stripe_account_id
+         FROM businesses b
+         JOIN business_integrations bi ON bi.business_id = b.id
+          AND bi.integration_type = 'stripe'
+          AND bi.is_connected = TRUE
+          AND bi.is_enabled = TRUE
+        WHERE b.id = $1
+          AND b.stripe_account_id IS NOT NULL
+        LIMIT 1`,
+      [resolvedBusinessId]
+    );
+    if (businessRows[0]?.stripe_account_id) {
+      return { stripeAccountId: businessRows[0].stripe_account_id, source: 'business' };
+    }
+  }
+  if (ownerUserId) {
+    const { rows: ownerRows } = await client.query(
+      `SELECT ca.stripe_account_id
+         FROM connect_accounts ca
+        WHERE ca.user_id = $1
+          AND ca.payouts_enabled = TRUE
+          AND ca.stripe_account_id IS NOT NULL
+        LIMIT 1`,
+      [ownerUserId]
+    );
+    if (ownerRows[0]?.stripe_account_id) {
+      return { stripeAccountId: ownerRows[0].stripe_account_id, source: restaurantId || resolvedBusinessId ? 'owner' : 'participant' };
+    }
   }
   return null;
 }
@@ -2878,13 +2933,14 @@ async function initiateSettlementPayout({ settlementId, actorUserId, idempotency
   if (!normalizedIdempotencyKey) throw new AppError('Idempotency-Key is required for settlement payouts', 400, 'credit_idempotency_key_required');
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
-      `SELECT s.*, p.restaurant_id, p.settlement_currency_code,
-              fr.display_name AS restaurant_name
+      `SELECT s.*, p.restaurant_id, p.business_id, p.settlement_currency_code,
+              fr.display_name AS restaurant_name, b.business_name AS business_name
          FROM oxsteed_credit_settlements s
          JOIN oxsteed_credit_partners p ON p.id = s.partner_id
-         JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN businesses b ON b.id = p.business_id
         WHERE s.id = $1
-        FOR UPDATE`,
+        FOR UPDATE OF s`,
       [settlementId]
     );
     const settlement = rows[0];
@@ -2932,11 +2988,13 @@ async function initiateSettlementPayout({ settlementId, actorUserId, idempotency
         requiredReserveCents: String(requiredReserveCents),
       });
     }
-    const destination = await resolveSettlementStripeAccount(client, { restaurantId: settlement.restaurant_id });
+    const destination = await resolveSettlementStripeAccount(client, { restaurantId: settlement.restaurant_id, businessId: settlement.business_id, partnerId: settlement.partner_id });
     if (!destination) {
-      throw new AppError('No Stripe Connect account with payouts enabled is linked to this settlement\'s restaurant', 409, 'credit_settlement_payout_no_connected_account', {
+      throw new AppError('No Stripe Connect account with payouts enabled is linked to this settlement\'s partner', 409, 'credit_settlement_payout_no_connected_account', {
         settlementId: String(settlement.id),
-        restaurantId: String(settlement.restaurant_id),
+        partnerId: String(settlement.partner_id),
+        restaurantId: settlement.restaurant_id ? String(settlement.restaurant_id) : null,
+        businessId: settlement.business_id ? String(settlement.business_id) : null,
       });
     }
     // Phase 5: sanctions screening on the payout beneficiary (partner).
@@ -3014,7 +3072,7 @@ async function initiateSettlementPayout({ settlementId, actorUserId, idempotency
       },
     });
     return {
-      settlement: formatSettlement({ ...updatedRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name }),
+      settlement: formatSettlement({ ...updatedRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name, business_id: settlement.business_id, business_name: settlement.business_name }),
       stripeTransferId: transfer.id,
       replayed: false,
     };
@@ -3153,7 +3211,11 @@ async function confirmSettlementPayoutFromTransfer(stripeTransferId) {
       settlementId: String(settlement.id),
     });
   }
-  return { settlement: transitioned.settlement, stripeTransferId: normalizedTransferId, paymentReference, replayed: transitioned.replayed === true };
+  // The payout_status UPDATE above ran after transitionSettlement returned,
+  // so transitioned.settlement still carries payoutStatus 'initiated'.
+  // Return the confirmed state, not the stale snapshot, so webhook callers
+  // see the payout as paid.
+  return { settlement: { ...transitioned.settlement, payoutStatus: 'paid' }, stripeTransferId: normalizedTransferId, paymentReference, replayed: transitioned.replayed === true };
 }
 
 // Webhook-driven failure path for a payout transfer.
