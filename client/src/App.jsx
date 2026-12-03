@@ -4,12 +4,13 @@ import PageLoadingState from './components/PageLoadingState';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import api from './api/axios';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import './i18n'; // initialise i18next before any component renders
 import ProtectedRoute from './components/ProtectedRoute';
@@ -395,12 +396,22 @@ function LegacyRegisterRedirect() {
   return <Navigate to={resolveLegacyRegisterPath(mode)} replace />;
 }
 
-// /orders/:id redirects to the canonical food order route since the
-// orders list only contains food orders.
+// C-15: /orders/:id resolves the order's family instead of assuming food.
+// A marketplace order the caller owns lands on its marketplace page; anything
+// else falls through to the food order route (which shows its own not-found).
 function OrderIdRedirect() {
   const { id } = useParams();
   const location = useLocation();
-  return <Navigate to={{ pathname: `/food/orders/${id}`, search: location.search }} replace />;
+  const [target, setTarget] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    api.get(`/orders/${encodeURIComponent(id)}`)
+      .then(() => { if (!cancelled) setTarget(`/marketplace/orders/${id}`); })
+      .catch(() => { if (!cancelled) setTarget(`/food/orders/${id}`); });
+    return () => { cancelled = true; };
+  }, [id]);
+  if (!target) return <PageShell><PageLoadingState /></PageShell>;
+  return <Navigate to={{ pathname: target, search: location.search }} replace />;
 }
 
 function RouteLoadingFallback() {

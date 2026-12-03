@@ -539,7 +539,7 @@ exports.getRecentBids = async (req, res, next) => {
       `SELECT b.id, b.amount, b.created_at,
         j.title as job_title, j.location_city, j.location_state,
         u.first_name, LEFT(u.last_name, 1) as last_initial,
-        hp.avg_rating, hp.is_licensed, hp.is_insured, hp.is_verified
+        hp.avg_rating, hp.is_licensed, hp.is_insured
       FROM bids b
       JOIN jobs j ON b.job_id = j.id
       JOIN users u ON b.helper_id = u.id

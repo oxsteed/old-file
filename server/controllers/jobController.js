@@ -27,6 +27,7 @@ const {
   translateRecordsForRequest,
 } = require('../modules/translation/userContentTranslationService');
 const { validateMediaUrl } = require('../utils/mediaUrlValidation');
+const { likeContains } = require('../utils/likeEscape');
 
 /**
  * Tier-3 escrow detection, deterministic edition.
@@ -443,16 +444,16 @@ exports.getJobs = async (req, res, next) => {
       params.push(category);
     }
     if (city) {
-      conditions.push(`j.location_city ILIKE $${paramIdx++}`);
-      params.push(`%${city}%`);
+      conditions.push(`j.location_city ILIKE $${paramIdx++} ESCAPE '\\'`);
+      params.push(likeContains(city));
     }
     if (state) {
-      conditions.push(`j.location_state ILIKE $${paramIdx++}`);
-      params.push(`%${state}%`);
+      conditions.push(`j.location_state ILIKE $${paramIdx++} ESCAPE '\\'`);
+      params.push(likeContains(state));
     }
     if (country) {
-      conditions.push(`j.location_country ILIKE $${paramIdx++}`);
-      params.push(`%${country}%`);
+      conditions.push(`j.location_country ILIKE $${paramIdx++} ESCAPE '\\'`);
+      params.push(likeContains(country));
     }
     // Valid job statuses (must match values written by jobController state transitions).
     // 'pending' is NOT a real status — removed to prevent silent empty-result filters.

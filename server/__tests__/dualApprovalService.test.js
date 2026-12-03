@@ -174,6 +174,28 @@ describe('requestMoneyMovementApproval', () => {
     expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO'))).toBe(false);
   });
 
+  test('C-16: a rejected approval can be re-filed for the same movement under a suffixed key', async () => {
+    const rejected = approvalRow({ status: 'rejected', decided_by: CHECKER });
+    const refiled = approvalRow({ id: 43, idempotency_key: 'dual-approval:job_refund:test-key-1:refile:1' });
+    mockQuerySequence([
+      [rejected], // SELECT base key -> rejected
+      [], // SELECT refile:1 key -> none
+      [refiled], // INSERT
+    ]);
+    const result = await dualApproval.requestMoneyMovementApproval({
+      movementType: 'job_refund',
+      referenceKey: 'job:9',
+      amountCents: 60000,
+      requestedBy: MAKER,
+      idempotencyKey: 'test-key-1',
+      payload: { jobId: '9' },
+    });
+    expect(result.replay).toBe(false);
+    expect(result.approval.id).toBe(43);
+    const insert = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO money_movement_approvals'));
+    expect(insert[1]).toContain('dual-approval:job_refund:test-key-1:refile:1');
+  });
+
   test('idempotency-key reuse with different details is a 409 conflict', async () => {
     const row = approvalRow({ amount_cents: 60000 });
     mockQuerySequence([[row]]);

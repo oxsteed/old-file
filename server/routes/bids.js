@@ -10,8 +10,9 @@ const { createBid, getBid, getJobBids, getMyBids, updateBid, reconfirmBid, withd
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireHelperCapability } = require('../middleware/requireAccess');
 
-// Public route - no auth required (for homepage)
-router.get('/recent', generalLimiter, getRecentBids);
+// C-13: the recent-bids feed names helpers, amounts and job locations, so it
+// is for signed-in users only (no client calls it anonymously).
+router.get('/recent', authenticate, generalLimiter, getRecentBids);
 
 // Any authenticated user can view bids
 router.get('/me', authenticate, getMyBids);

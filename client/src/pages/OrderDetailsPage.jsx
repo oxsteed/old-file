@@ -177,20 +177,6 @@ function OrderDetailsPageContent() {
 
   useEffect(() => { loadOrder(); }, [isFoodOrder, orderId]);
 
-  const handleCancel = async () => {
-    if (!window.confirm(t('orders.confirmCancel'))) return;
-    try {
-      setCancelLoading(true);
-      await api.post(`/orders/${orderId}/cancel`);
-      await loadOrder();
-    } catch (err) {
-      setError(err.response?.data?.error || t('orders.cancelError', { defaultValue: 'Failed to cancel order' }));
-    } finally {
-      setCancelLoading(false);
-    }
-  };
-
-  const canCancel = !isFoodOrder && order && ['pending', 'paid'].includes(order.status);
   // Food orders cancel through their own endpoint (the marketplace handler
   // 404s for them). The server transition allows cancelling until the order
   // is completed; the preview is the final word on cancellability.
@@ -561,7 +547,6 @@ function OrderDetailsPageContent() {
               )}
 
               <section className="order-details-actions">
-                {canCancel && <button type="button" className="orders-btn orders-btn-danger" onClick={handleCancel} disabled={cancelLoading} data-track="ui.74ee342991.6"><XCircle size={16} /> {cancelLoading ? t('common.processing') : t('orders.cancelOrder')}</button>}
                 {canCancelFood && <button type="button" className="orders-btn orders-btn-danger" onClick={openFoodCancel} data-track="ui.74ee342991.18"><XCircle size={16} /> {t('orders.cancelOrder')}</button>}
                 {isFoodOrder && order?.tracking_token && <button type="button" className="orders-btn orders-btn-primary" onClick={() => navigate(`/food/track/${order.tracking_token}`)} data-track="ui.74ee342991.7"><RefreshCw size={16} /> {t('food.order.liveStatus', { defaultValue: 'Track order live' })}</button>}
                 <button type="button" className="orders-btn" onClick={() => setHelpOpen(true)} data-track="ui.74ee342991.8"><HelpCircle size={16} /> {t('orders.getHelp', { defaultValue: 'Get help with this order' })}</button>

@@ -102,6 +102,8 @@ function namespacedIdempotencyKey(movementType, supplied) {
   return `dual-approval:${movementType}:${candidate}`;
 }
 
+const MAX_REFILE_AFTER_REJECTION = 5;
+
 /**
  * Queue a money movement for dual approval. Never moves money itself.
  *
@@ -139,20 +141,31 @@ async function requestMoneyMovementApproval({
   }
   if (!requestedBy) throw new AppError('requestedBy is required', 400, 'money_movement_actor_required');
 
-  const key = namespacedIdempotencyKey(movementType, idempotencyKey);
+  const baseKey = namespacedIdempotencyKey(movementType, idempotencyKey);
   return withTransaction(pool, async (client) => {
-    const existing = await client.query(
-      'SELECT * FROM money_movement_approvals WHERE idempotency_key = $1 FOR UPDATE',
-      [key]
-    );
-    if (existing.rows.length) {
+    // C-16: a rejected approval is a closed decision, not a live request. The
+    // same movement (deterministic key, same amount) may be filed again; the
+    // retry gets its own suffixed key so the rejected row stays as history.
+    let key = baseKey;
+    for (let attempt = 0; attempt <= MAX_REFILE_AFTER_REJECTION; attempt += 1) {
+      const existing = await client.query(
+        'SELECT * FROM money_movement_approvals WHERE idempotency_key = $1 FOR UPDATE',
+        [key]
+      );
+      if (!existing.rows.length) break;
       const row = existing.rows[0];
       if (row.movement_type !== movementType
         || Number(row.amount_cents) !== amount
         || String(row.reference_key) !== String(referenceKey)) {
         throw new AppError('Idempotency key was already used for different movement details', 409, 'money_movement_idempotency_conflict');
       }
-      return { queued: true, approval: row, replay: true };
+      if (row.status !== 'rejected') {
+        return { queued: true, approval: row, replay: true };
+      }
+      if (attempt === MAX_REFILE_AFTER_REJECTION) {
+        throw new AppError('This movement was rejected too many times; start a new request', 409, 'money_movement_refile_limit');
+      }
+      key = `${baseKey}:refile:${attempt + 1}`;
     }
     const inserted = await client.query(
       `INSERT INTO money_movement_approvals
