@@ -70,7 +70,7 @@ import {
   getTax, refreshTax, markTaxPaid,
   listGoals, createGoal, updateGoal, deleteGoal,
   inviteMember, revokeMember, resendMemberInvite, expireMemberInvite, listJobRoles,
-  listOffboardingRecords, rehireMember,
+  listOffboardingRecords, rehireMember, approveRehire,
   listMyInvitations, acceptInvitation, declineInvitation,
   listManagedBusinesses,
   listVortexTokens, generateVortexToken, revokeVortexToken,
@@ -1305,16 +1305,29 @@ function BusinessHubInner() {
     } catch { toast.error(t('businessHub.toastInviteExpireFail')); }
   }
 
-  // S-11: rehire a previously removed member; restores role/job/pay.
+  // S-11 (Slice B BT-10): rehire sends an invitation pre-filled with
+  // the previous role/job/pay; the person must accept to rejoin, and the
+  // owner must approve first when the owner removed them.
   async function handleRehire(record) {
     if (!bizId || !record.user_id) return;
     if (!window.confirm(t('businessHub.confirmRehire', { name: record.user_name || record.user_email }))) return;
     try {
-      await rehireMember(bizId, { user_id: record.user_id });
-      toast.success(t('businessHub.toastRehired'));
+      const data = await rehireMember(bizId, { user_id: record.user_id });
+      toast.success(t(data?.requiresOwnerApproval ? 'businessHub.toastRehireInviteNeedsApproval' : 'businessHub.toastRehireInviteSent'));
       await loadTeam();
     } catch (err) {
       toast.error(err?.response?.data?.error || t('businessHub.toastRehireFail'));
+    }
+  }
+
+  async function handleApproveRehire(member) {
+    if (!bizId || !member?.id) return;
+    try {
+      await approveRehire(bizId, member.id);
+      toast.success(t('businessHub.toastRehireApproved'));
+      await loadTeam();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t('businessHub.toastRehireApproveFail'));
     }
   }
 
@@ -2423,6 +2436,7 @@ function BusinessHubInner() {
                 offboardingRecords={offboardingRecords}
                 lastOffboarding={lastOffboarding}
                 onRehire={handleRehire}
+                onApproveRehire={handleApproveRehire}
                 onApprove={handleApproveMember}
                 onDeny={handleDenyMember}
                 onChangeRole={handleChangeMemberRole}
@@ -3676,7 +3690,7 @@ function TeamTab({
   onRevokeToken, onRevokeAccessCode, onRotateAccessCode,
   showVortexAccess = false,
   onInvite, onOpenHiring, businessId,
-  onRevoke, onResend, onExpireInvite, offboardingRecords = [], onRehire,
+  onRevoke, onResend, onExpireInvite, offboardingRecords = [], onRehire, onApproveRehire,
   lastOffboarding = null,
   onAccept, onDecline, onApprove, onDeny, onChangeRole,
   isOwner = false, canEditPermissions = false, onEditPermissions,
@@ -4105,6 +4119,11 @@ function TeamTab({
                           <span style={{ fontSize: '0.78rem', color: 'var(--muted-text)' }}>
                             {t('businessHub.statusAwaitingApproval')}
                           </span>
+                          {isOwner && m.rehire_owner_approval_required && !m.rehire_owner_approved_at && (
+                            <button className="bh-btn primary" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.117">
+                              {t('businessHub.btnApproveRehire')}
+                            </button>
+                          )}
                           <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onResend(m)} data-track="ui.83b215c0c9.103">
                             {t('businessHub.btnResendInvite')}
                           </button>
@@ -4207,7 +4226,11 @@ function TeamTab({
                         {formatDate(r.retain_until, { month: 'short', day: 'numeric', year: 'numeric' })}
                       </td>
                       <td>
-                        {!r.rehired_at && r.user_id && (
+                        {r.rehired_membership_id && !r.rehired_at ? (
+                          <span style={{ fontSize: '0.78rem', color: 'var(--muted-text)' }}>
+                            {t('businessHub.offboardingRehirePending')}
+                          </span>
+                        ) : !r.rehired_at && r.user_id && (
                           <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onRehire(r)} data-track="ui.83b215c0c9.109">
                             {t('businessHub.btnRehire')}
                           </button>

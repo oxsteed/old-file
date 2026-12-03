@@ -82,6 +82,8 @@ export const expireMemberInvite  = (id, memberId) => api.post(`/businesses/${id}
 // S-11: offboarding history + rehire.
 export const listOffboardingRecords = (id)        => api.get(`/businesses/${id}/members/offboarding`).then(r => r.data?.records || []);
 export const rehireMember           = (id, payload) => api.post(`/businesses/${id}/members/rehire`, payload).then(r => r.data);
+// Slice B BT-10: owner approval for a rehire invite the owner must clear.
+export const approveRehire           = (id, memberId) => api.post(`/businesses/${id}/members/${memberId}/approve-rehire`).then(r => r.data);
 export const listJobRoles        = (id)           => api.get(`/businesses/${id}/team/job-roles`).then(r => r.data?.job_roles || []);
 
 // ── Invitations (received by the logged-in user) ──────────────────────────────

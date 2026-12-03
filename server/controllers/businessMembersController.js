@@ -204,6 +204,8 @@ async function listMembers(req, res) {
          bm.expires_at,
          bm.member_type,
          bm.company_name,
+         bm.rehire_owner_approval_required,
+         bm.rehire_owner_approved_at,
          u.id          AS user_id,
          u.first_name,
          u.last_name,
@@ -664,27 +666,26 @@ async function listOffboardingRecords(req, res) {
 }
 
 // ── POST /api/businesses/:id/members/rehire ──────────────────────────────────
-// S-11: rehire a previously removed team member. Creates a NEW active
-// membership restoring the role, job role and pay captured on the revoked
-// membership row, links it to the offboarding record, and returns the
-// prior history (offboarding outcome + training completions) so the
-// manager sees what is being restored. The user account must still
-// exist; deactivated PINs are NOT reactivated — the manager issues a
-// fresh PIN after rehire.
+// S-11 (Slice B BT-10): rehire reuses the invite-and-accept flow. It
+// creates a PENDING invite pre-filled with the role, job role and pay
+// captured on the revoked membership, links it to the offboarding record,
+// and the person must accept it to rejoin. Nothing is restored until
+// they do. When the BUSINESS OWNER removed them, the owner's approval is
+// required before the invite can be accepted, so a manager cannot undo
+// the owner's removal. user_id only: the old email lookup (an oracle
+// over any active user) is gone. Deactivated PINs are NOT reactivated —
+// the manager issues a fresh PIN after the person accepts.
 async function rehireMember(req, res) {
   try {
     const biz = await managedBusiness(req);
     if (!biz) return res.status(404).json({ error: 'Business not found' });
 
     const userId = req.body?.user_id || req.body?.userId || null;
-    const email = req.body?.email ? String(req.body.email).trim().toLowerCase() : null;
-    if (!userId && !email) return res.status(400).json({ error: 'user_id or email is required' });
+    if (!userId) return res.status(400).json({ error: 'user_id is required' });
 
     const { rows: [user] } = await pool.query(
-      userId
-        ? `SELECT id, email, first_name, last_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`
-        : `SELECT id, email, first_name, last_name FROM users WHERE LOWER(email) = $1 AND is_active = TRUE AND deleted_at IS NULL`,
-      [userId || email]
+      `SELECT id, email, first_name, last_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
+      [userId]
     );
     if (!user) return res.status(404).json({ error: 'User not found' });
 
@@ -717,28 +718,33 @@ async function rehireMember(req, res) {
           ORDER BY removed_at DESC LIMIT 1`,
         [biz.id, user.id]
       );
+      // Owner approval: the owner removed them, and the caller is not the
+      // owner. The flag lives on the invite; acceptInvitation enforces it.
+      const requiresOwnerApproval = Boolean(
+        record && record.removed_by && String(record.removed_by) === String(biz.owner_id)
+        && String(req.user.id) !== String(biz.owner_id)
+      );
       const { rows: [member] } = await client.query(
         `INSERT INTO business_members
            (business_id, owner_id, member_id, role, invite_email, status,
-            job_role, pay_rate_cents, pay_rate_period, hourly_wage_cents, accepted_at)
-         VALUES ($1, $2, $3, $4, $5, 'active', $6, $7, $8, $9, NOW())
+            job_role, pay_rate_cents, pay_rate_period, hourly_wage_cents,
+            expires_at, rehire_owner_approval_required)
+         VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8, $9,
+            NOW() + INTERVAL '${INVITE_TTL_DAYS} days', $10)
          RETURNING *`,
         [biz.id, biz.owner_id, user.id, prior.role, prior.invite_email,
-          prior.job_role, prior.pay_rate_cents, prior.pay_rate_period, prior.hourly_wage_cents]
+          prior.job_role, prior.pay_rate_cents, prior.pay_rate_period, prior.hourly_wage_cents,
+          requiresOwnerApproval]
       );
       if (record) {
+        // Link the tenures; rehired_at stays NULL until the person accepts.
         await client.query(
           `UPDATE staff_offboarding_records
-              SET rehired_at = NOW(), rehired_membership_id = $1
+              SET rehired_membership_id = $1
             WHERE id = $2`,
           [member.id, record.id]
         );
       }
-      // G5-48 (296): a rehire restores the projection in the same
-      // transaction (mirroring removeMembership), so the member's
-      // switcher lists the business again immediately instead of
-      // waiting on a focus/TTL refetch.
-      await bumpProjection(client, user.id);
       // Prior training completions (tied to user_id) for the history view.
       const { rows: completions } = await client.query(
         `SELECT c.id, c.passed, c.completed_at, m.title AS module_title
@@ -753,11 +759,11 @@ async function rehireMember(req, res) {
         [user.id, biz.id]
       );
       await logBusinessAction(req, {
-        action: 'business.member.rehired',
+        action: 'business.member.rehire_invited',
         target_type: 'business_member',
         target_id: member.id,
         before_state: { status: 'revoked', role: prior.role },
-        after_state: { status: 'active', role: member.role },
+        after_state: { status: 'pending', role: member.role, rehire_owner_approval_required: requiresOwnerApproval },
         metadata: { restored_job_role: member.job_role, offboarding_record_id: record?.id || null },
         business_id: biz.id,
         actor_role: biz.actor_role,
@@ -765,31 +771,90 @@ async function rehireMember(req, res) {
       });
       await insertNotification(client, {
         userId: user.id,
-        type: 'member_rehired',
-        title: `Welcome back to "${biz.business_name}"`,
-        body: `You have been rehired at "${biz.business_name}" as a ${member.role}.`,
+        type: 'member_rehire_invite',
+        title: `Invitation to return to "${biz.business_name}"`,
+        body: `You have been invited back to "${biz.business_name}" as a ${member.role}. Accept the invitation to rejoin.`,
         data: {
-          business_id: biz.id, business_name: biz.business_name, role: member.role, membership_id: member.id,
+          invite_id: member.id, business_id: biz.id, business_name: biz.business_name, role: member.role, membership_id: member.id,
+          rehire: true,
           params: { businessName: biz.business_name, role: member.role },
         },
       });
-      return { member, offboardingRecord: record || null, trainingCompletions: completions };
+      return { member, offboardingRecord: record || null, trainingCompletions: completions, requiresOwnerApproval };
     });
 
     if (outcome.conflict === 'already_member') return res.status(409).json({ error: 'This person is already an active member' });
     if (outcome.conflict === 'invite_exists') return res.status(409).json({ error: 'This person has a pending or expired invite; resend or revoke it first' });
     if (outcome.conflict === 'no_prior_membership') return res.status(404).json({ error: 'No prior membership found for this person' });
     if (outcome.conflict === 'target_rank_too_high') return res.status(403).json({ error: 'You can only manage members with roles below your own' });
-    // G5-48 (296): drop the cached permissions with the rehire, so the
-    // restored role takes effect immediately.
-    permissionsService.invalidateCache(biz.id, user.id);
-    // BT-2: the restored row carries the prior pay rate and legacy wage;
+    // BT-2: the pending row carries the prior pay rate and legacy wage;
     // redact them for callers without payroll.view.
     return res.status(201).json({ ...outcome, member: redactMemberRow(outcome.member, memberFieldVisibility(req, biz), req.user.id) });
   } catch (err) {
     if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'An invite for this email is already pending' });
+    }
     logger.error('rehireMember error', { err: err.message });
     return res.status(500).json({ error: 'Failed to rehire member' });
+  }
+}
+
+// ── POST /api/businesses/:id/members/:memberId/approve-rehire ─────────────────
+// Slice B BT-10: owner-only. Clears the owner-approval gate on a pending
+// rehire invite so the person can accept it. A manager must not approve
+// their own undo of the owner's removal, and an impersonated admin
+// session must not approve anything (rejectImpersonated on the route).
+async function approveRehire(req, res) {
+  try {
+    const biz = await managedBusiness(req);
+    if (!biz) return res.status(404).json({ error: 'Business not found' });
+    if (String(req.user.id) !== String(biz.owner_id)) {
+      return res.status(403).json({ error: 'Only the business owner can approve a rehire', code: 'rehire_owner_approval_forbidden' });
+    }
+    const member = await withTransaction(pool, async (client) => {
+      const { rows: [row] } = await client.query(
+        `UPDATE business_members
+            SET rehire_owner_approved_at = NOW()
+          WHERE id = $1 AND business_id = $2 AND owner_id = $3
+            AND status = 'pending'
+            AND rehire_owner_approval_required = TRUE
+            AND rehire_owner_approved_at IS NULL
+          RETURNING *`,
+        [req.params.memberId, biz.id, biz.owner_id]
+      );
+      if (!row) return null;
+      await logBusinessAction(req, {
+        action: 'business.member.rehire_approved',
+        target_type: 'business_member',
+        target_id: row.id,
+        before_state: { status: 'pending', rehire_owner_approval_required: true },
+        after_state: { status: 'pending', rehire_owner_approved_at: row.rehire_owner_approved_at },
+        business_id: biz.id,
+        actor_role: biz.actor_role,
+        client,
+      });
+      if (row.member_id) {
+        await insertNotification(client, {
+          userId: row.member_id,
+          type: 'member_rehire_approved',
+          title: `Your return to "${biz.business_name}" was approved`,
+          body: `The owner approved your return to "${biz.business_name}". Accept your invitation to rejoin as a ${row.role}.`,
+          data: {
+            invite_id: row.id, business_id: biz.id, business_name: biz.business_name, role: row.role, membership_id: row.id,
+            rehire: true,
+            params: { businessName: biz.business_name, role: row.role },
+          },
+        });
+      }
+      return row;
+    });
+    if (!member) return res.status(404).json({ error: 'Rehire approval not found or already approved' });
+    return res.json({ member: redactMemberRow(member, memberFieldVisibility(req, biz), req.user.id) });
+  } catch (err) {
+    if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
+    logger.error('approveRehire error', { err: err.message });
+    return res.status(500).json({ error: 'Failed to approve rehire' });
   }
 }
 
@@ -856,6 +921,24 @@ const IDENTITY_REQUIRED_INVITE_ROLES = new Set(['manager']);
 async function acceptInvitation(req, res) {
   try {
     const { rows: [record] } = await withTransaction(pool, async (client) => {
+      // Slice B BT-10: a rehire the owner must approve stays un-acceptable
+      // until the owner clears it. Checked first so the gate, not the
+      // accept, decides the outcome.
+      const { rows: [pending] } = await client.query(
+        `SELECT id, rehire_owner_approval_required, rehire_owner_approved_at
+           FROM business_members
+          WHERE id = $1
+            AND (member_id = $2 OR invite_email = $3)
+            AND status = 'pending'
+            AND (expires_at IS NULL OR expires_at > NOW())
+          FOR UPDATE`,
+        [req.params.id, req.user.id, req.user.email?.toLowerCase()]
+      );
+      if (pending?.rehire_owner_approval_required && !pending.rehire_owner_approved_at) {
+        const error = new Error('rehire_owner_approval_required');
+        error.code = 'rehire_owner_approval_required';
+        throw error;
+      }
       const accepted = await client.query(
         `UPDATE business_members
          SET status      = 'active',
@@ -880,6 +963,13 @@ async function acceptInvitation(req, res) {
         }
       }
       if (accepted.rows[0]?.member_id) {
+        // Slice B BT-10: accepting a rehire invite closes the offboarding
+        // record the rehire linked to, stamping the actual return date.
+        await client.query(
+          `UPDATE staff_offboarding_records SET rehired_at = NOW()
+            WHERE rehired_membership_id = $1 AND rehired_at IS NULL`,
+          [accepted.rows[0].id]
+        );
         // Membership and the member's access projection version commit
         // together so the new workspace appears without a stale-session gap.
         await bumpProjection(client, accepted.rows[0].member_id);
@@ -923,6 +1013,7 @@ async function acceptInvitation(req, res) {
       target_id: record.id,
       before_state: { status: 'pending' },
       after_state: { status: 'active', role: record.role },
+      metadata: { rehire: !!record.rehire_owner_approval_required },
       business_id: record.business_id,
     });
     // 306/309: tell the new member about each property assignment that
@@ -951,6 +1042,12 @@ async function acceptInvitation(req, res) {
         error: 'Verify your identity before accepting a manager invitation.',
         code: 'identity_verification_required',
         next: '/verify-identity',
+      });
+    }
+    if (err && err.code === 'rehire_owner_approval_required') {
+      return res.status(403).json({
+        error: 'The business owner must approve this rehire before you can accept it.',
+        code: 'rehire_owner_approval_required',
       });
     }
     logger.error('acceptInvitation error', { err: err.message });
@@ -1057,6 +1154,7 @@ module.exports = {
   resendMemberInvite,
   expireMemberInvite,
   rehireMember,
+  approveRehire,
   listOffboardingRecords,
   listJobRoles,
   listMyInvitations,

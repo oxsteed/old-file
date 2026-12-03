@@ -43,6 +43,7 @@ const {
 
 const {
   listMembers, inviteMember, revokeMember, resendMemberInvite, expireMemberInvite, rehireMember,
+  approveRehire,
   listOffboardingRecords, listJobRoles,
   listMyInvitations, acceptInvitation, declineInvitation,
   listManagedBusinesses,
@@ -174,7 +175,10 @@ router.delete('/:id/members/:memberId', authenticate, bizIdAccess('manager'), re
 router.post('/:id/members/:memberId/resend', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), resendMemberInvite);
 router.post('/:id/members/:memberId/expire', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), expireMemberInvite);
 router.get('/:id/members/offboarding', authenticate, bizIdAccess('manager'), requirePermission('team.view'), listOffboardingRecords);
-router.post('/:id/members/rehire', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), rehireMember);
+router.post('/:id/members/rehire', authenticate, rejectImpersonated, bizIdAccess('manager'), requirePermission('team.invite'), rehireMember);
+// Slice B BT-10: owner-only; a manager must not approve their own undo
+// of the owner's removal, and an impersonated session approves nothing.
+router.post('/:id/members/:memberId/approve-rehire', authenticate, rejectImpersonated, bizIdAccess('owner'), requirePermission('team.invite'), approveRehire);
 router.get('/:id/team/job-roles', authenticate, bizIdAccess('manager'), requirePermission('team.view'), listJobRoles);
 
 // ── Vortex tokens (per-business) ─────────────────────────────────────────────
