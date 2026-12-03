@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
+import { PageShellContext } from './PageShellContext';
 import useUnreadMessages from '../hooks/useUnreadMessages';
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
@@ -25,6 +26,7 @@ export default function Navbar() {
   const { user, logout } = useAuth();
   const { t } = useTranslation();
   const { t: accessT } = useTranslation('common');
+  const insidePageShell = useContext(PageShellContext);
   const location = useLocation();
   // N-6: the bar used to load 100 notifications on every page and never render
   // them. Notification surfaces (Dashboard, Media) load them where they show.
@@ -69,8 +71,25 @@ export default function Navbar() {
     return () => root.removeEventListener('keydown', onKeyDown);
   }, [mobileOpen, mobileRef]);
 
+  // N-12: pages that mount the bar by hand (outside PageShell) still get the
+  // skip link; it lands on the page's main landmark whether or not it has the id.
+  const skipToMain = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = document.getElementById('main-content') || document.querySelector('main, [role="main"]');
+    if (!target) return;
+    event.preventDefault();
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus();
+    target.scrollIntoView({ block: 'start' });
+  };
+
   return (
     <>
+    {!insidePageShell && (
+      <a href="#main-content" className="skip-nav" onClick={skipToMain} data-track="ui.0b9e115b87.8">
+        {accessT('navigation.skipToMainContent')}
+      </a>
+    )}
     <nav
       ref={mobileRef}
       data-nav-disclosure

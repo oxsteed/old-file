@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import Navbar from './Navbar';
 import Footer from './Footer';
+import { PageShellContext } from './PageShellContext';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -27,6 +28,7 @@ export default function PageShell({ children, hideNav = false, hideFooter = fals
   };
 
   return (
+    <PageShellContext.Provider value>
     <div className="ox-page">
       <a href={`#${mainId}`} className="skip-nav" onClick={skipToMain} data-track="ui.192dd89b6c.1">
         {t('navigation.skipToMainContent')}
@@ -37,5 +39,6 @@ export default function PageShell({ children, hideNav = false, hideFooter = fals
       </main>
       {!hideFooter && <Footer />}
     </div>
+    </PageShellContext.Provider>
   );
 }
