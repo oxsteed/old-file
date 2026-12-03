@@ -38268,6 +38268,7 @@
   "adminPermissionGrantsTemplateLabel": "Plantilla de rol (opcional)",
   "adminPermissionGrantsTemplateNone": "Permisos personalizados",
   "adminPermissionGrantsTemplateHint": "Una plantilla completa los permisos y una caducidad corta por defecto. Puede editar ambos antes de conceder.",
+  "adminHome": {"support": "Inicio de soporte", "trust": "Inicio de confianza y seguridad", "finance": "Inicio de finanzas", "operations": "Inicio de operaciones", "subtitle": "Las páginas que tus permisos permiten en esta área.", "empty": "Ninguna página de esta área está disponible para tu cuenta."},
   "helperWorkNotice": {"title": "Termina la configuración de ayudante para usar esta página", "body": "Las ofertas, facturas y clientes se desbloquean cuando tu configuración está completa: correo verificado, términos aceptados, perfil terminado y verificación de identidad con Didit. Hasta entonces, las solicitudes de esta página pueden ser rechazadas.", "cta": "Continuar la configuración"},
   "adminPermissionGrantsTemplateDays": "(por defecto {{count}} días)",
   "adminPermissionGrantsTemplate_support_agent": "Agente de soporte",

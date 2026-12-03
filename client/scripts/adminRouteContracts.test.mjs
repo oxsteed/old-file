@@ -220,12 +220,13 @@ test('every manifest route except documented external surfaces is registered in 
 // - directOps: a separate product surface (see the test above).
 // - investReviewQueue: no single grant covers its four review
 //   permissions; AdminApp guards it with a four-permission GrantGuard.
+// - workspaceHome: a landing page that only lists links the admin's grants allow.
 // - oneTruth: access is per-user investigation grants, not a manifest
 //   grant; the page enforces its own grant machinery.
 test('every staff page in the manifest carries a grant or is super-only', () => {
   const exceptions = new Set([
     'root', 'login', 'twoFactorSetup', 'userSettings', 'search',
-    'directOps', 'investReviewQueue', 'oneTruth',
+    'directOps', 'investReviewQueue', 'oneTruth', 'workspaceHome',
   ]);
   const unguarded = Object.entries(ADMIN_ROUTE_MANIFEST)
     .filter(([key, route]) => !exceptions.has(key) && !route.grant && !route.superOnly)

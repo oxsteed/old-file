@@ -28,6 +28,7 @@ const Customer360 = lazyWithRetry(() => import('./pages/Customer360'));
 const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
 const ReportDetailPage = lazyWithRetry(() => import('./pages/ReportDetailPage'));
 const AdminNotFound = lazyWithRetry(() => import('./pages/AdminNotFound'));
+const WorkspaceHomePage = lazyWithRetry(() => import('./pages/WorkspaceHomePage'));
 const Customer360Ops = lazyWithRetry(() => import('./pages/customer360/OpsPage'));
 const ConversationsAdmin = lazyWithRetry(() => import('./pages/super/ConversationsAdmin'));
 const Financials = lazyWithRetry(() => import('./pages/super/Financials'));
@@ -295,6 +296,7 @@ export default function AdminApp() {
           <Route path={adminRoute('jobs').relative} element={<GrantGuard grant={adminRoute('jobs').grant}><JobsList /></GrantGuard>} />
           <Route path={adminRoute('jobDetail').relative} element={<GrantGuard grant={adminRoute('jobDetail').grant}><JobDetail /></GrantGuard>} />
           <Route path={adminRoute('reports').relative} element={<GrantGuard grant={adminRoute('reports').grant}><ReportsList /></GrantGuard>} />
+          <Route path={adminRoute('workspaceHome').relative} element={<WorkspaceHomePage />} />
           <Route path={adminRoute('reportDetail').relative} element={<GrantGuard grant={adminRoute('reportDetail').grant}><ReportDetailPage /></GrantGuard>} />
           <Route path={adminRoute('moderation').relative} element={<GrantGuard grant={adminRoute('moderation').grant}><Moderation /></GrantGuard>} />
           <Route path={adminRoute('disputeList').relative} element={<GrantGuard grant={adminRoute('disputeList').grant}><Disputes /></GrantGuard>} />

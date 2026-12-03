@@ -38268,6 +38268,7 @@
   "adminPermissionGrantsTemplateLabel": "Modèle de rôle (facultatif)",
   "adminPermissionGrantsTemplateNone": "Autorisations personnalisées",
   "adminPermissionGrantsTemplateHint": "Un modèle remplit les autorisations et une courte expiration par défaut. Vous pouvez encore modifier les deux avant d'accorder.",
+  "adminHome": {"support": "Accueil du support", "trust": "Accueil confiance et sécurité", "finance": "Accueil des finances", "operations": "Accueil des opérations", "subtitle": "Les pages que vos autorisations permettent dans ce domaine.", "empty": "Aucune page de ce domaine n’est disponible pour votre compte."},
   "helperWorkNotice": {"title": "Terminez la configuration d’assistant pour utiliser cette page", "body": "Les offres, factures et clients se débloquent lorsque votre configuration est terminée : e-mail vérifié, conditions acceptées, profil complet et vérification d’identité avec Didit. D’ici là, les demandes de cette page peuvent être refusées.", "cta": "Continuer la configuration"},
   "adminPermissionGrantsTemplateDays": "(par défaut {{count}} jours)",
   "adminPermissionGrantsTemplate_support_agent": "Agent du support",
