@@ -51,6 +51,16 @@ Non-shipped locales: English fallback unchanged (project policy).
 
 This follow-up resyncs the client lockfile to the #884 pins, restores the dropped `react-router` / `glob` (client) and `minimatch@11` / `cross-spawn` (server) overrides, and keeps this branch’s already-newer patched overrides (`ws@8.23.1`, `engine.io@6.6.13`, `glob@14.0.7`, `minimatch@11.0.10`, `cross-spawn@7.1.2`).
 
+## CI fixture alignment (after #884 merge)
+
+Client smoke and server shard 4 failed because a few tests still described the pre-decision behavior:
+
+- `client/scripts/creditC8Wiring.test.mjs` now asserts the closed-loop Credit page (no withdrawal history) in en/fr/es/ht/ar
+- `server/__tests__/oxsteedCreditCard.test.js` expects `credit_kiosk_cash_out_removed` (410) instead of PIN/idempotency cash-out paths
+- `server/__tests__/businessInvoiceCurrency.test.js` marks paid through proof + a distinct confirmer, and still checks typed `amount_paid` / `mark_paid_confirmed_by` SQL
+
+Local: `node --test scripts/creditC8Wiring.test.mjs` (4/4) and Jest `oxsteedCreditCard`, `businessInvoiceCurrency`, `businessInvoiceMarkPaidMakerChecker`, `emileDecisionGated` (46/46).
+
 ## Local verification (merge-ready)
 
 - `client` and `server`: `npm ci` succeeds; `npm audit` reports 0 vulnerabilities

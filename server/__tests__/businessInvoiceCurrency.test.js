@@ -56,24 +56,29 @@ describe('business invoice currency contract', () => {
   });
 
   test('marks an invoice paid with explicitly typed PostgreSQL parameters', async () => {
+    const confirmerId = '00000000-0000-4000-8000-000000000008';
+    const proofSubmitterId = '00000000-0000-4000-8000-000000000099';
     mockQuery
       .mockResolvedValueOnce({
         rows: [{
           id: 8,
-          effective_role: 'owner', owner_id: '00000000-0000-4000-8000-000000000008',
+          effective_role: 'owner', owner_id: confirmerId,
         }],
-      }) // canManageBusinessFinance
+      }) // canWriteBusinessFinance / resolveBusinessAccess
       .mockResolvedValueOnce({
         rows: [{
           id: 99,
           business_id: 8,
-          user_id: '00000000-0000-4000-8000-000000000008',
+          user_id: confirmerId,
           total: '25.00',
           amount_paid: '0.00',
           status: 'sent',
           paid_at: null,
+          payment_proof_reference: 'WIRE-25',
+          payment_proof_submitted_by: proofSubmitterId,
+          mark_paid_confirmed_by: null,
         }],
-      }) // current invoice
+      }) // SELECT ... FOR UPDATE
       .mockResolvedValueOnce({
         rows: [{
           id: 99,
@@ -81,10 +86,11 @@ describe('business invoice currency contract', () => {
           amount_paid: '25.00',
           status: 'paid',
         }],
-      }); // updated invoice
+      }) // settlement UPDATE
+      .mockResolvedValue({ rows: [] }); // audit, COMMIT, notify
 
     const req = {
-      user: { id: '00000000-0000-4000-8000-000000000008' },
+      user: { id: confirmerId },
       params: { id: '8', invoiceId: '99' },
       body: { amount: '25' },
     };
@@ -92,15 +98,16 @@ describe('business invoice currency contract', () => {
 
     await ctrl.markInvoicePaid(req, res);
 
-    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE business_invoices SET'));
+    const updateCall = mockQuery.mock.calls.find(([sql]) =>
+      typeof sql === 'string' && sql.includes('UPDATE business_invoices SET') && sql.includes('amount_paid'));
     expect(updateCall).toBeTruthy();
     expect(updateCall[0]).toMatch(/amount_paid\s*=\s*\$1::numeric\(12,2\)/);
     expect(updateCall[0]).toMatch(/status\s*=\s*\$2::varchar\(20\)/);
     expect(updateCall[0]).toMatch(/CASE WHEN \$2::varchar\(20\) = 'paid'/);
     expect(updateCall[0]).toMatch(/id\s*=\s*\$3::bigint/);
     expect(updateCall[0]).toMatch(/business_id\s*=\s*\$4::integer/);
-    expect(updateCall[0]).toMatch(/user_id\s*=\s*\$5::uuid/);
-    expect(updateCall[1]).toEqual([25, 'paid', '99', 8, '00000000-0000-4000-8000-000000000008']);
+    expect(updateCall[0]).toMatch(/mark_paid_confirmed_by\s*=\s*\$5/);
+    expect(updateCall[1]).toEqual([25, 'paid', '99', 8, confirmerId]);
     expect(res.json).toHaveBeenCalledWith({
       invoice: expect.objectContaining({ id: 99, status: 'paid' }),
     });
