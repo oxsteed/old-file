@@ -190,17 +190,46 @@ function addPersonaLinks(target, projection, approved) {
   }
 }
 
+// Business-membership roles that are restaurant floor staff when the member
+// holds assigned restaurant locations. They work inside the restaurant's
+// employee portal; the owner/manager business workspace is not their
+// destination. Managers keep the workspace link because they administer the
+// business.
+const RESTAURANT_TEAM_ROLES = new Set(['employee', 'representative', 'support_agent']);
+
+function isRestaurantLocationScope(scope) {
+  const type = scope?.type || scope?.scopeType;
+  return type === 'restaurant_location' || type === 'restaurant-location';
+}
+
+// N-1: business ids where the viewer is restaurant team only. Derived from the
+// server-projected location assignments joined to the matching membership
+// role; a membership with no assigned location is never classified as team.
+function restaurantTeamBusinessIds(projection) {
+  const ids = new Set();
+  for (const location of projection?.access?.locations || []) {
+    if (!isRestaurantLocationScope(location)) continue;
+    const businessId = location.businessId ?? location.business_id;
+    if (businessId == null || !RESTAURANT_TEAM_ROLES.has(location.role)) continue;
+    const membership = (projection?.access?.organizations || []).find((org) => String(org?.id ?? org?.business_id) === String(businessId));
+    if (membership && membership.role !== location.role) continue;
+    ids.add(String(businessId));
+  }
+  return ids;
+}
+
 function organizationLinks(projection) {
+  const teamBusinessIds = restaurantTeamBusinessIds(projection);
   const organizations = [
     ...(projection?.access?.organizations || []),
     ...(projection?.access?.locations || []),
   ];
   const links = [];
+  const portalRestaurants = new Set();
   for (const scope of organizations) {
     const scopeId = scope && (scope.id ?? scope.business_id);
     if (!scope || scopeId == null) continue;
-    const type = scope.type || scope.scopeType;
-    const isRestaurantLocation = type === 'restaurant_location' || type === 'restaurant-location';
+    const isRestaurantLocation = isRestaurantLocationScope(scope);
     // Restaurant tools are opt-in per assigned location. Never infer them from
     // a role string or a generic organization membership.
     if (isRestaurantLocation) {
@@ -208,10 +237,19 @@ function organizationLinks(projection) {
         if (!tool || !tool.to || tool.protected === false) continue;
         links.push(link(`restaurant-${scopeId}-${tool.id || tool.to}`, tool.to, tool.labelKey || 'nav.businessWorkspace', { scopeId: String(scopeId), protected: true, section: 'business' }));
       }
+      // Restaurant team members land in the restaurant-branded employee
+      // portal, one entry per restaurant, never the business workspace.
+      const businessId = scope.businessId ?? scope.business_id;
+      const restaurantId = scope.restaurantId ?? scope.restaurant_id;
+      if (restaurantId != null && businessId != null && teamBusinessIds.has(String(businessId)) && !portalRestaurants.has(String(restaurantId))) {
+        portalRestaurants.add(String(restaurantId));
+        links.push(link(`restaurant-portal-${restaurantId}`, `/restaurants/${encodeURIComponent(restaurantId)}/portal`, 'food.employeePortal.title', { scopeId: String(restaurantId), protected: true, persona: 'restaurant-team', section: 'business' }));
+      }
       // The parent workspace comes from its business membership above.
       // A location ID identifies location tools, never a business workspace.
       continue;
     }
+    if (teamBusinessIds.has(String(scopeId))) continue;
     links.push(link(`workspace-${scopeId}`, `/business/${encodeURIComponent(scopeId)}/workspace`, scope.name || scope.business_name || 'nav.businessWorkspace', { scopeId: String(scopeId), workspace: true, protected: true, section: 'business' }));
   }
   return links;

@@ -81,6 +81,45 @@ test('a restaurant location alone never exposes a business workspace', () => {
   assert.ok(!destinations(nav).some((path) => path.startsWith('/business')));
 });
 
+test('restaurant team members link to the employee portal, not the business workspace', () => {
+  const locations = (role) => [
+    { type: 'restaurant_location', id: '7', restaurantId: '3', businessId: '42', name: 'Downtown', role },
+    { type: 'restaurant_location', id: '8', restaurantId: '3', businessId: '42', name: 'Uptown', role },
+  ];
+  for (const role of ['employee', 'representative', 'support_agent']) {
+    const nav = deriveAdaptiveNavigation(projection(['customer'], [{ type: 'business', id: '42', name: 'Diner', role }], { locations: locations(role) }));
+    const paths = destinations(nav);
+    assert.deepEqual(paths.filter((path) => path.endsWith('/portal')), ['/restaurants/3/portal'], role);
+    assert.ok(!paths.some((path) => /^\/business\//.test(path)), `${role} must not see the business workspace`);
+    assert.ok(!paths.includes('/business-hub'), role);
+    assert.equal(nav.showBusinessSwitcher, false, role);
+    assert.equal(nav.account.find((item) => item.id === 'restaurant-portal-3').labelKey, 'food.employeePortal.title');
+  }
+});
+
+test('restaurant owners and managers keep the business workspace and get no portal shortcut as owners', () => {
+  const owner = deriveAdaptiveNavigation(projection(['customer'], [{ type: 'business', id: '42', name: 'Diner', role: 'owner' }], {
+    locations: [{ type: 'restaurant_location', id: '7', restaurantId: '3', businessId: '42', role: 'owner' }],
+  }));
+  assert.ok(destinations(owner).includes('/business/42/workspace'));
+  assert.ok(!destinations(owner).includes('/restaurants/3/portal'));
+  const manager = deriveAdaptiveNavigation(projection(['customer'], [{ type: 'business', id: '42', name: 'Diner', role: 'manager' }], {
+    locations: [{ type: 'restaurant_location', id: '7', restaurantId: '3', businessId: '42', role: 'manager' }],
+  }));
+  assert.ok(destinations(manager).includes('/business/42/workspace'));
+});
+
+test('an employee of one business keeps the workspace link for another business they manage', () => {
+  const nav = deriveAdaptiveNavigation(projection(['customer'], [
+    { type: 'business', id: '42', name: 'Diner', role: 'employee' },
+    { type: 'business', id: '77', name: 'Plumbing Co', role: 'manager' },
+  ], { locations: [{ type: 'restaurant_location', id: '7', restaurantId: '3', businessId: '42', role: 'employee' }] }));
+  const paths = destinations(nav);
+  assert.ok(paths.includes('/restaurants/3/portal'));
+  assert.ok(paths.includes('/business/77/workspace'));
+  assert.ok(!paths.includes('/business/42/workspace'));
+});
+
 test('overlapping helper and restaurant access revokes one location only', () => {
   const organizations = [{ type: 'business', id: 42, name: 'Restaurant business' }];
   const locations = [7, 8].map((id) => ({
