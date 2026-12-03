@@ -40,7 +40,6 @@ test('home selects the active mode without rendering the wrong landing page or b
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
     './RouteErrorBoundary': { __esModule: true, default: ({ children }) => children },
     './featureAccess/FeatureAccessContext': { useFeatureAccess: () => featureAccess },
-    './featureAccess/StarterHome': { __esModule: true, default: () => { rendered.push('starter'); return React.createElement('h1', null, 'starter'); } },
     'react-router-dom': { useLocation: () => ({ pathname: '/' }),
       Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children),
       Navigate: ({ to }) => React.createElement('i', { 'data-redirect': to }) },
@@ -49,7 +48,7 @@ test('home selects the active mode without rendering the wrong landing page or b
   imports['./PersonaWorkspaceNotice'] = { __esModule: true, default: component('components/PersonaWorkspaceNotice.jsx', imports) };
   const Home = component('components/ModeHomeRoute.jsx', imports);
   const page = name => () => { rendered.push(name); return React.createElement('h1', null, name); };
-  const props = { DiscoveryPage: page('discovery'), DashboardPage: page('work'), LoadingState: page('verifying') };
+  const props = { DiscoveryPage: page('discovery'), StarterPage: page('starter'), DashboardPage: page('work'), LoadingState: page('verifying') };
   const render = () => { rendered.length = 0; return renderToStaticMarkup(React.createElement(Home, props)); };
   render(); assert.deepEqual(rendered, ['verifying']);
   auth = { user: null, loading: false };

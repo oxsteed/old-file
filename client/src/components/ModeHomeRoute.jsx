@@ -8,14 +8,13 @@ import PersonaWorkspaceNotice from './PersonaWorkspaceNotice';
 import ProtectedRoute from './ProtectedRoute';
 import RouteErrorBoundary from './RouteErrorBoundary';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
-import StarterHome from './featureAccess/StarterHome';
 
 // Choose before importing either page: providers should not download or run
 // customer discovery/location effects on the way to their working homepage.
 // WP-015: with the access projection on, the saved dashboard preference is
 // honoured only while access still backs it; otherwise the personal Home
 // renders with a contextual recovery notice (no focus move, no redirect loop).
-export default function ModeHomeRoute({ DiscoveryPage, DashboardPage, LoadingState }) {
+export default function ModeHomeRoute({ DiscoveryPage, StarterPage, DashboardPage, LoadingState }) {
   const { user, loading } = useAuth();
   const projection = useAccessProjection(user);
   const { t: accessT } = useTranslation('common');
@@ -25,8 +24,8 @@ export default function ModeHomeRoute({ DiscoveryPage, DashboardPage, LoadingSta
   // gets the simplified starter home in place of customer Discovery (guests
   // keep the landing page; their nav is narrowed instead). Work dashboards
   // and workspace notices are unchanged.
-  const starterHome = Boolean(user && featureAccess?.starter?.active && !featureAccess.loading);
-  const HomePage = starterHome ? StarterHome : DiscoveryPage;
+  const starterHome = Boolean(StarterPage && user && featureAccess?.starter?.active && !featureAccess.loading);
+  const HomePage = starterHome ? StarterPage : DiscoveryPage;
   const preferred = user && normalizeLaunchDashboardMode(user.default_mode || user.role, user.role);
   // The projection owns the landing experience. Approved capabilities add
   // links inside the customer workspace; they do not redirect the account to

@@ -40,6 +40,7 @@ import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
 const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 const HomePage = lazyWithRetry(() => import('./pages/HomePage'));
+const StarterHome = lazyWithRetry(() => import('./components/featureAccess/StarterHome'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
 const InvestorInvitePage = lazyWithRetry(() => import('./pages/InvestorInvitePage'));
 const JoinPage = lazyWithRetry(() => import('./pages/JoinPage'));
@@ -558,7 +559,7 @@ export default function App() {
                     <Route path="/early-access/sector/:sectorKey" element={<SectorEarlyAccessPage />} />
                     <Route path="/early-access/:featureKey" element={<EarlyAccessPage />} />
                     {/* ── Public routes ────────────────────────────────────── */}
-                    <Route path="/"                        element={<Guarded>{isStatusHost ? <StatusPage /> : <ModeHomeRoute DiscoveryPage={HomePage} DashboardPage={SmartDashboard} LoadingState={RouteLoadingFallback} />}</Guarded>} />
+                    <Route path="/"                        element={<Guarded>{isStatusHost ? <StatusPage /> : <ModeHomeRoute DiscoveryPage={HomePage} StarterPage={StarterHome} DashboardPage={SmartDashboard} LoadingState={RouteLoadingFallback} />}</Guarded>} />
                     <Route path="/status"                  element={<Guarded><StatusPage /></Guarded>} />
                     <Route path="/login"                   element={<Guarded><Login /></Guarded>} />
                     <Route path="/investor/login"          element={<Navigate to="/login" replace />} />
