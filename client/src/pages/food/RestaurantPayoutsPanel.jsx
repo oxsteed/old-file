@@ -5,12 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { createRestaurantPayoutAccount, disconnectRestaurantPayoutAccount, confirmWalletPayoutDraft, formatFoodMoney, getRestaurantPayoutStatus, getWalletPayout, getWalletPayoutBalance, listWalletPayoutPage, requestWalletPayout } from '../../api/food';
 import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { apiErrorMessage } from './foodShared';
+import useConfirmDialog from '../../hooks/useConfirmDialog';
 
 function Pill({ ready, children }) { return <span className={`fd-status-pill fd-payout-${ready ? 'ready' : 'pending'}`}>{children}</span>; }
 
 const PAYOUT_PAGE_SIZE = 20;
 
 function WalletPayoutsSection({ restaurantId, t, f, isOwner = false }) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [balance, setBalance] = useState(null);
   const [payouts, setPayouts] = useState([]);
   const [payoutsTotal, setPayoutsTotal] = useState(0);
@@ -65,7 +67,12 @@ function WalletPayoutsSection({ restaurantId, t, f, isOwner = false }) {
     try {
       // Finding 46: confirm the payout request with its amount and
       // currency before it enters the admin review queue.
-      if (!window.confirm(t('food.merchant.payouts.requestConfirm', { amount: formatFoodMoney(cents, balance?.currencyCode || 'USD') }))) return;
+      const approved = await confirm({
+        title: t('food.merchant.payouts.requestPayout', 'Request payout'),
+        message: t('food.merchant.payouts.requestConfirm', { amount: formatFoodMoney(cents, balance?.currencyCode || 'USD') }),
+        confirmLabel: t('food.merchant.payouts.requestPayout', 'Request payout'),
+      });
+      if (!approved) return;
       setRequesting(true);
       try {
         const key = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -90,6 +97,7 @@ function WalletPayoutsSection({ restaurantId, t, f, isOwner = false }) {
     finally { setConfirmingId(null); }
   };
   return <section className="fd-wallet-payouts" aria-label={t('food.merchant.payouts.walletTitle', 'Wallet earnings')}>
+    {confirmDialog}
     <h3>{t('food.merchant.payouts.walletTitle', 'Wallet earnings')}</h3><p className="fd-card-meta">{f('walletHint')}</p>
     {loading ? <p role="status">{t('food.common.loading', 'Loading')}</p> : error ? <div className="fd-finance-notice fd-finance-error" role="alert"><p>{f('walletUnavailable')}</p><button className="fd-btn fd-btn-secondary" onClick={load} type="button" data-track="ui.374063ed56.1">{t('food.common.retry', 'Retry')}</button></div> : balance && <>
       <strong className="fd-payout-balance">{formatFoodMoney(balance.balanceCents, balance.currencyCode)}</strong>
@@ -122,6 +130,7 @@ export default function RestaurantPayoutsPanel({ t: tProp, restaurant, restauran
   const { t: financeT } = useTranslation('common');
   const t = tProp || tHook;
   const f = (key, options) => financeT(`merchantFinance.${key}`, options);
+  const { confirm: confirmAction, dialog: confirmDialog } = useConfirmDialog();
   const restaurantId = restaurantIdProp ?? restaurant?.id;
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -154,7 +163,14 @@ export default function RestaurantPayoutsPanel({ t: tProp, restaurant, restauran
     finally { setConnecting(false); }
   };
   const disconnect = async () => {
-    if (!restaurantId || disconnecting || !window.confirm(t('food.merchant.payouts.disconnectConfirm', 'Disconnect payouts for this restaurant? Future payouts will stop until you reconnect.'))) return;
+    if (!restaurantId || disconnecting) return;
+    const approved = await confirmAction({
+      title: t('food.merchant.payouts.disconnect', 'Disconnect payouts'),
+      message: t('food.merchant.payouts.disconnectConfirm', 'Disconnect payouts for this restaurant? Future payouts will stop until you reconnect.'),
+      confirmLabel: t('food.merchant.payouts.disconnect', 'Disconnect payouts'),
+      danger: true,
+    });
+    if (!approved) return;
     setDisconnecting(true);
     try { await disconnectRestaurantPayoutAccount(restaurantId); toast.success(t('food.merchant.payouts.disconnected', 'Payout account disconnected.')); await load(); }
     catch (err) { toast.error(apiErrorMessage(err, t('food.merchant.payouts.disconnectError', 'Could not disconnect payouts. Please try again.'))); }
@@ -167,6 +183,7 @@ export default function RestaurantPayoutsPanel({ t: tProp, restaurant, restauran
   const next = status?.next_payout;
   const arrival = next?.arrival_date ? new Date(next.arrival_date) : null;
   return <div className="fd-payout-panel">
+    {confirmDialog}
     <h3>{f('bank')}</h3><p className="fd-card-meta">{f('bankDescription')}</p>
     {loading && <p role="status">{t('food.common.loading', 'Loading')}</p>}
     {!loading && (error || !verified) && <div className="fd-finance-notice" role={error === 'disabled' ? 'status' : 'alert'}>

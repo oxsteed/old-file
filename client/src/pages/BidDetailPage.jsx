@@ -34,9 +34,9 @@ function statusTone(status) {
 
 function Section({ title, icon: Icon, children, className = '' }) {
   return (
-    <section className={`rounded-3xl border border-white/10 bg-slate-950/75 p-5 shadow-sm ${className}`}>
-      <div className="mb-4 flex items-center gap-2 text-white">
-        {Icon && <Icon size={18} className="text-orange-300" />}
+    <section className={`rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg)]/75 p-5 shadow-sm ${className}`}>
+      <div className="mb-4 flex items-center gap-2 text-[var(--color-text)]">
+        {Icon && <Icon size={18} className="text-[var(--color-primary)]" />}
         <h2 className="text-lg font-semibold">{title}</h2>
       </div>
       {children}
@@ -97,11 +97,11 @@ export default function BidDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white">
-        <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4">
-          <div className="animate-pulse rounded-3xl border border-white/10 bg-white/5 p-8 text-center">
-            <div className="mx-auto mb-4 h-12 w-12 rounded-2xl bg-white/10" />
-            <div className="h-5 w-48 rounded bg-white/10" />
+      <div className="min-h-[70vh] bg-[var(--color-bg)] text-[var(--color-text)]">
+        <div className="mx-auto flex min-h-[70vh] max-w-4xl items-center justify-center px-4">
+          <div className="animate-pulse rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-8 text-center">
+            <div className="mx-auto mb-4 h-12 w-12 rounded-2xl bg-[var(--color-surface-3)]" />
+            <div className="h-5 w-48 rounded bg-[var(--color-surface-3)]" />
           </div>
         </div>
       </div>
@@ -110,15 +110,15 @@ export default function BidDetailPage() {
 
   if (error || !bid) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white">
+      <div className="min-h-[70vh] bg-[var(--color-bg)] text-[var(--color-text)]">
         <PageMeta title={t('activity.bidDetails', { defaultValue: 'Bid Details' })} noIndex />
-        <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4 py-12">
-          <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-950/80 p-8 text-center shadow-2xl">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-500/10 text-rose-300">
+        <div className="mx-auto flex min-h-[70vh] max-w-4xl items-center justify-center px-4 py-12">
+          <div className="w-full max-w-xl rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-500/10 text-[var(--color-error)]">
               <Briefcase size={28} />
             </div>
-            <h1 className="text-2xl font-semibold text-white">{t('activity.bidUnavailable', { defaultValue: 'Bid unavailable' })}</h1>
-            <p className="mt-3 text-slate-300">{error || t('activity.bidUnavailableBody', { defaultValue: 'We could not load this bid.' })}</p>
+            <h1 className="text-2xl font-semibold text-[var(--color-text)]">{t('activity.bidUnavailable', { defaultValue: 'Bid unavailable' })}</h1>
+            <p className="mt-3 text-[var(--color-text-muted)]">{error || t('activity.bidUnavailableBody', { defaultValue: 'We could not load this bid.' })}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
@@ -131,7 +131,7 @@ export default function BidDetailPage() {
               <button
                 type="button"
                 onClick={() => navigate('/my-bids')}
-                className="inline-flex items-center gap-2 rounded-full bg-white/5 px-5 py-3 font-semibold text-slate-200 transition hover:bg-white/10" data-track="ui.c97643727d.2"
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface-2)] px-5 py-3 font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-surface-3)]" data-track="ui.c97643727d.2"
               >
                 <ArrowLeft size={16} />
                 {t('myBids.title', { defaultValue: 'My Bids' })}
@@ -148,7 +148,7 @@ export default function BidDetailPage() {
   const jobLink = `/jobs/${bid.job_id}`;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 text-white">
+    <div className="min-h-[70vh] bg-[var(--color-bg)] text-[var(--color-text)]">
       <PageMeta title={t('activity.bidDetails', { defaultValue: 'Bid Details' })} noIndex />
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
@@ -156,12 +156,12 @@ export default function BidDetailPage() {
           <button
             type="button"
             onClick={() => navigate('/my-bids')}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/10" data-track="ui.c97643727d.3"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-sm font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-surface-3)]" data-track="ui.c97643727d.3"
           >
             <ArrowLeft size={16} />
             {t('common.back', { defaultValue: 'Back' })}
           </button>
-          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+          <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
             {t('activity.bidDetails', { defaultValue: 'Bid Details' })}
           </span>
         </div>
@@ -174,40 +174,40 @@ export default function BidDetailPage() {
                   {t(`myBids.status${String(bid.status || 'pending').charAt(0).toUpperCase()}${String(bid.status || 'pending').slice(1)}`, { defaultValue: bid.status })}
                 </span>
                 {bid.job_status && (
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-300">
+                  <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
                     {bid.job_status.replace(/_/g, ' ')}
                   </span>
                 )}
                 {bid.job_category && (
-                  <span className="rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-orange-200">
+                  <span className="rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
                     {bid.job_category}
                   </span>
                 )}
               </div>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">{t('activity.amount', { defaultValue: 'Amount' })}</div>
-                  <div className="text-3xl font-semibold text-emerald-300">{amountLabel}</div>
+                <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
+                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.amount', { defaultValue: 'Amount' })}</div>
+                  <div className="text-3xl font-semibold text-[var(--color-success)]">{amountLabel}</div>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">{t('activity.eta', { defaultValue: 'ETA' })}</div>
+                <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
+                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.eta', { defaultValue: 'ETA' })}</div>
                   <div className="text-3xl font-semibold text-sky-300">{etaLabel}</div>
                 </div>
               </div>
 
-              <div className="mt-5 text-sm text-slate-300">
-                <span className="font-medium text-slate-200">{t('activity.jobLocation', { defaultValue: 'Location' })}: </span>
+              <div className="mt-5 text-sm text-[var(--color-text-muted)]">
+                <span className="font-medium text-[var(--color-text)]">{t('activity.jobLocation', { defaultValue: 'Location' })}: </span>
                 {[bid.location_city, bid.location_state].filter(Boolean).join(', ') || t('common.notSet', { defaultValue: 'Not set' })}
               </div>
             </Section>
 
             <Section title={t('activity.bidMessage', { defaultValue: 'Message' })} icon={MessageSquare}>
-              <p className="whitespace-pre-wrap text-slate-300 leading-7">{bid.message || t('common.none', { defaultValue: 'None' })}</p>
+              <p className="whitespace-pre-wrap text-[var(--color-text-muted)] leading-7">{bid.message || t('common.none', { defaultValue: 'None' })}</p>
             </Section>
 
             <Section title={t('activity.nextStep', { defaultValue: 'Next step' })} icon={ShieldCheck}>
-              <p className="text-slate-300 leading-7">
+              <p className="text-[var(--color-text-muted)] leading-7">
                 {bid.status === 'pending'
                   ? t('activity.bidNextStepPending', { defaultValue: 'Wait for the customer to review this bid from the job detail or bids workflow.' })
                   : bid.status === 'accepted'
@@ -221,32 +221,32 @@ export default function BidDetailPage() {
             <Section title={t('activity.bidContext', { defaultValue: 'Bid context' })} icon={Wallet}>
               <dl className="space-y-4">
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-slate-400">{t('activity.bidId', { defaultValue: 'Bid ID' })}</dt>
-                  <dd className="mt-1 break-all text-sm text-slate-100">{bid.id}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.bidId', { defaultValue: 'Bid ID' })}</dt>
+                  <dd className="mt-1 break-all text-sm text-[var(--color-text)]">{bid.id}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-slate-400">{t('activity.helper', { defaultValue: 'Helper' })}</dt>
-                  <dd className="mt-1 text-sm text-slate-100">{bid.helper_name || t('common.unknown', { defaultValue: 'Unknown' })}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.helper', { defaultValue: 'Helper' })}</dt>
+                  <dd className="mt-1 text-sm text-[var(--color-text)]">{bid.helper_name || t('common.unknown', { defaultValue: 'Unknown' })}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-slate-400">{t('activity.submitted', { defaultValue: 'Submitted' })}</dt>
-                  <dd className="mt-1 text-sm text-slate-100">{formatDateTime(bid.created_at)}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.submitted', { defaultValue: 'Submitted' })}</dt>
+                  <dd className="mt-1 text-sm text-[var(--color-text)]">{formatDateTime(bid.created_at)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-slate-400">{t('activity.currency', { defaultValue: 'Currency' })}</dt>
-                  <dd className="mt-1 text-sm text-slate-100">{bid.currency_code || 'USD'}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.currency', { defaultValue: 'Currency' })}</dt>
+                  <dd className="mt-1 text-sm text-[var(--color-text)]">{bid.currency_code || 'USD'}</dd>
                 </div>
               </dl>
             </Section>
 
             <Section title={t('activity.helperProfile', { defaultValue: 'Helper profile' })} icon={User}>
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-lg font-semibold text-orange-200">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-lg font-semibold text-[var(--color-primary)]">
                   {(bid.helper_name || '?').split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <div className="font-semibold text-white">{bid.helper_name || t('common.unknown', { defaultValue: 'Unknown' })}</div>
-                  <div className="text-sm text-slate-400">
+                  <div className="font-semibold text-[var(--color-text)]">{bid.helper_name || t('common.unknown', { defaultValue: 'Unknown' })}</div>
+                  <div className="text-sm text-[var(--color-text-faint)]">
                     {bid.helper_rating ? formatMoney(bid.helper_rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : t('common.noRating', { defaultValue: 'No rating yet' })}
                   </div>
                 </div>
@@ -265,7 +265,7 @@ export default function BidDetailPage() {
                     type="button"
                     onClick={handleWithdraw}
                     disabled={withdrawing}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60" data-track="ui.c97643727d.4"
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-surface-3)] disabled:cursor-not-allowed disabled:opacity-60" data-track="ui.c97643727d.4"
                   >
                     {withdrawing ? <RefreshCw size={15} className="animate-spin" /> : null}
                     {withdrawing

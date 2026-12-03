@@ -1,3 +1,4 @@
+import i18nInstance from 'i18next';
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
@@ -26,7 +27,15 @@ import { listPayRuns } from "../../api/restaurants";
 import { apiErrorMessage } from "./foodShared";
 import { localDate, permits } from "./restaurantOperationsContext";
 import { moneyMinor } from "../../lib/moneyExact";
-const pct = (value) => (value == null ? "—" : `${Number(value).toFixed(1)}%`);
+function formatPercentPoints(value, language) {
+  if (value == null || !Number.isFinite(Number(value))) return '—';
+  try {
+    return new Intl.NumberFormat(language || undefined, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(value) / 100);
+  } catch {
+    return `${Number(value).toFixed(1)}%`;
+  }
+}
+const pct = (value) => formatPercentPoints(value, i18nInstance.language);
 export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
   const { i18n } = useTranslation(),
     shared = (key) => t(`restaurants.ops.shared.${key}`),

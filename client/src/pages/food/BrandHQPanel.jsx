@@ -1,3 +1,4 @@
+import i18nInstance from 'i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -39,8 +40,17 @@ function isoDate(daysFromToday = 0) {
   return date.toISOString().slice(0, 10);
 }
 
+function formatPercentPoints(value, language) {
+  if (value == null || !Number.isFinite(Number(value))) return '—';
+  try {
+    return new Intl.NumberFormat(language || undefined, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(value) / 100);
+  } catch {
+    return `${Number(value).toFixed(1)}%`;
+  }
+}
+
 function percent(value) {
-  return value == null ? '—' : `${Number(value).toFixed(1)}%`;
+  return formatPercentPoints(value, i18nInstance.language);
 }
 
 export default function BrandHQPanel({ t, restaurant }) {

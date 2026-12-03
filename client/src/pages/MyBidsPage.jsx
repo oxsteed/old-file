@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { formatCents } from '../lib/format';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
@@ -266,7 +267,7 @@ export default function MyBidsPage() {
                       {/* Bid amount */}
                       <p className="text-sm font-semibold text-emerald-400 mt-1">
                         {bid.amount
-                          ? `$${parseFloat(bid.amount).toFixed(2)}`
+                          ? formatCents(Math.round(parseFloat(bid.amount) * 100), { currency: bid.currency_code || 'USD' })
                           : t('myBids.noAmount', { defaultValue: 'No amount specified' })}
                         {bid.eta_hours && (
                           <span className="text-gray-500 font-normal ml-2">
