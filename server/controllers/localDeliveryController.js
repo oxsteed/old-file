@@ -53,10 +53,10 @@ async function notifyDriver(userId, type, data, actionUrl, idempotencyKey) {
   } catch (_) { /* the notice is lost; the transition already happened */ }
 }
 
-const HELPER_MODES = new Set([
-  'helper', 'helper_pro', 'business_owner', 'business_manager',
-  'business_representative', 'business_employee',
-]);
+// D-8: only helper identities self-onboard as marketplace drivers. Business
+// staff modes were removed; a business member who drives needs the explicit
+// `logistics.ship` capability (an approved logistics signup).
+const HELPER_MODES = new Set(['helper', 'helper_pro']);
 const PROOF_TYPES = new Set(['pin', 'signature', 'photo', 'recipient_confirmation']);
 // Representative weight priced for each size in the instant estimate. Must
 // match the client SIZE_DEFAULT_WEIGHT_LBS; the price itself depends on the
@@ -2409,7 +2409,7 @@ exports.listAllDriverPayouts = async (req, res, next) => {
     );
     // Group 9 Slice F (item 493): ops sees the same adjustment
     // explanation the driver sees, on the same rows.
-    const adjustments = await listAdjustmentsForPayouts(pool, rows.map((row) => row.id));
+    const adjustments = await listAdjustmentsForPayouts(pool, rows.map((row) => row.id), { includeInternalEmail: true });
     res.json({
       success: true,
       payouts: rows.map((row) => ({ ...row, adjustments: adjustments.get(String(row.id)) || [] })),
@@ -2456,7 +2456,7 @@ function parsePayoutId(raw) {
   return id;
 }
 
-async function loadPayoutDetail(payoutId) {
+async function loadPayoutDetail(payoutId, { includeInternalEmail = false } = {}) {
   const { rows: [payout] } = await pool.query(
     `SELECT p.*, j.reference AS job_reference, j.status AS job_status,
             ap.first_name AS approved_by_first_name, ap.last_name AS approved_by_last_name,
@@ -2469,7 +2469,7 @@ async function loadPayoutDetail(payoutId) {
     [payoutId],
   );
   if (!payout) throw new AppError('Driver payout not found', 404, 'driver_payout_not_found');
-  const adjustments = await listAdjustmentsForPayouts(pool, [payout.id]);
+  const adjustments = await listAdjustmentsForPayouts(pool, [payout.id], { includeInternalEmail });
   let disputes = [];
   if (payout.delivery_job_id) {
     const { rows } = await pool.query(
@@ -2514,7 +2514,7 @@ exports.getDriverPayout = async (req, res, next) => {
 // workspace is enforced by route middleware.
 exports.getInternalDriverPayout = async (req, res, next) => {
   try {
-    const payout = await loadPayoutDetail(parsePayoutId(req.params.payoutId));
+    const payout = await loadPayoutDetail(parsePayoutId(req.params.payoutId), { includeInternalEmail: true });
     const { rows: [driver] } = await pool.query(
       'SELECT id, email, first_name, last_name FROM users WHERE id = $1',
       [payout.driver_user_id],
@@ -2691,7 +2691,7 @@ exports.listJobDisputes = async (req, res, next) => {
   try {
     await loadParticipantJob(req.params.id, req.user);
     const { rows } = await pool.query(
-      `SELECT d.*, u.email AS driver_email, u.first_name, u.last_name
+      `SELECT d.*, u.first_name, u.last_name
          FROM delivery_driver_disputes d
          LEFT JOIN users u ON u.id = d.driver_user_id
         WHERE d.delivery_job_id = $1 ORDER BY d.created_at DESC, d.id DESC`,

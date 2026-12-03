@@ -40,8 +40,7 @@ function safe(value, max = 200) {
 async function buildDeliveryReceiptData(db, jobId) {
   const { rows: [job] } = await db.query(
     `SELECT j.*,
-            COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS driver_name,
-            u.email AS driver_email
+            COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), 'Driver') AS driver_name
        FROM delivery_jobs j
        LEFT JOIN users u ON u.id = COALESCE(j.helper_user_id, j.internal_driver_user_id)
       WHERE j.id = $1`,
@@ -90,7 +89,6 @@ async function buildDeliveryReceiptData(db, jobId) {
     pickedUpAt: job.picked_up_at,
     deliveredAt: job.delivered_at,
     driverName: job.driver_name || null,
-    driverEmail: job.driver_email || null,
     proof: proofs.rows[0] ? {
       id: proofs.rows[0].id,
       type: proofs.rows[0].proof_type,
@@ -142,7 +140,7 @@ function renderDeliveryReceiptPdf(data) {
     doc.text(`Delivered: ${date(data.deliveredAt)}`);
     doc.moveDown();
     doc.fontSize(13).text('Driver');
-    doc.fontSize(11).text(data.driverName ? `${safe(data.driverName)}${data.driverEmail ? ` (${safe(data.driverEmail)})` : ''}` : '—');
+    doc.fontSize(11).text(data.driverName ? safe(data.driverName) : '—');
     doc.moveDown();
     doc.fontSize(13).text('Proof of delivery');
     if (data.proof) {

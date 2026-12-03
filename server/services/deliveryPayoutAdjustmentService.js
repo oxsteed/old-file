@@ -82,10 +82,12 @@ async function listPayoutAdjustments(db, payoutId) {
 // Attachments for the payout list reads: one query per list, keyed by
 // payout id, so the driver history and the ops list can both show the
 // explanation without N+1 reads.
-async function listAdjustmentsForPayouts(db, payoutIds) {
+async function listAdjustmentsForPayouts(db, payoutIds, { includeInternalEmail = false } = {}) {
   if (!payoutIds.length) return new Map();
+  // D-7: the adjusting staff member's email is internal; only the operations
+  // reads opt in. The driver history gets the name, never the address.
   const { rows } = await db.query(
-    `SELECT a.*, u.email AS adjusted_by_email, u.first_name, u.last_name
+    `SELECT a.*, ${includeInternalEmail ? 'u.email' : 'NULL::text'} AS adjusted_by_email, u.first_name, u.last_name
        FROM delivery_payout_adjustments a
        LEFT JOIN users u ON u.id = a.adjusted_by_user_id
       WHERE a.payout_id = ANY($1::bigint[])
