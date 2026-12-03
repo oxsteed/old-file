@@ -10,13 +10,16 @@ export function FoodLogo({ size = 32 }) {
   return <OxSteedIcon size={size} />;
 }
 
-export function FoodBrand({ size = 32, label }) {
+// P-7 / LB-7: a restaurant's own screens (kiosk, queue board) name the
+// restaurant, not the generic directory. `showLabel={false}` is for headers
+// that already print the restaurant name right beside the mark.
+export function FoodBrand({ size = 32, label, showLabel = true }) {
   const { t } = useTranslation();
   const resolvedLabel = label || t('nav.localFoodDirectory');
   return (
     <span className="fd-brand-badge">
       <FoodLogo size={size} />
-      <span className="fd-brand-food">{resolvedLabel}</span>
+      {showLabel && <span className="fd-brand-food">{resolvedLabel}</span>}
     </span>
   );
 }

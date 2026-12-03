@@ -79,7 +79,7 @@ export default function FoodQueueBoardPage({managedBoard=null,managedStatus='onl
   return (
     <div className="fd-screen" ref={rootRef}>
       <div className="fd-screen-header">
-        <FoodBrand size={36} />
+        <FoodBrand size={36} showLabel={!board?.restaurant?.display_name} />
         <h1 className="fd-screen-title">{board?.restaurant?.display_name || ''}</h1>
         <span className="fd-row" style={{ gap: '0.6rem', alignItems: 'center' }}>
           <FoodConnBadge ok={managedBoard?managedStatus==='online':!error} />
