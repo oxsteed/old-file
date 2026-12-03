@@ -336,6 +336,12 @@ export function deliveryError(error, t, fallback = 'delivery.errors.status') {
     conflict: ['delivery_idempotency_conflict'],
     onboardingRequired: ['delivery_driver_onboarding_required'],
     approvalPending: ['delivery_driver_pending_approval'],
+    // D-1: driver approval needs Didit, a second operator, and never the
+    // driver themselves.
+    driverSelfApproval: ['delivery_driver_self_approval'],
+    driverDiditRequired: ['delivery_driver_didit_required'],
+    driverSecondApprover: ['delivery_driver_second_approver_required'],
+    driverNotFound: ['delivery_driver_not_found'],
     // Group 9 partials Wave 2 Batch M (454/456/459, G9-A2/A3, D-534/D-536):
     // the claim refusals. serviceAreaRequired points at the editor;
     // offline points at the Driving toggle; claimTooFar is the 50-mile
