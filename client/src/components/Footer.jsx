@@ -9,6 +9,8 @@ import { previewVortexCode, redeemVortexCode } from '../api/vortex';
 import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { useTranslation } from 'react-i18next';
 import { footerNavigation } from '../utils/footerNavigation';
+import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
+import { filterNavItems } from '../utils/featureAccess';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import useAccessProjection from '../hooks/useAccessProjection';
 import './Footer.css';
@@ -42,7 +44,12 @@ export default function Footer() {
   const footerId = useId();
   const showSupportWorkspace = useSupportWorkspaceAccess(user);
   const accessProjection = useAccessProjection(user);
-  const groups = footerNavigation(user, { showSupportWorkspace, projection: accessProjection });
+  const featureAccess = useFeatureAccess();
+  // Footer links follow the same sector rules as the nav (off sectors and,
+  // for new accounts, sectors outside the starter set are left out).
+  const groups = footerNavigation(user, { showSupportWorkspace, projection: accessProjection })
+    .map((group) => ({ ...group, links: filterNavItems(group.links, featureAccess) }))
+    .filter((group) => !Array.isArray(group.links) || group.links.length);
 
   return (
     <>

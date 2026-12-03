@@ -7,7 +7,12 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   decideRoute, matchFeatureRoute, normalizeInviteCode, readPreviewAs, writePreviewAs,
+  filterNavItems, matchSectorRoute, navLinkVisible, normalizeSectorCode,
 } from '../src/utils/featureAccess.js';
+import {
+  bulkNumbers, filterSectors, groupSectors, invitableSectors, inviteSummary, levelCounts, opensLevel,
+  sameKeys, selectableSectorKeys, selectionState, starterBuckets, stricterLevel, toggleAll, toggleKey,
+} from '../src/admin/lib/sectorModel.js';
 import {
   filterFeatures, groupBySector, isOpenLevelLocked, needsSecondAdmin, parseEmails,
   previewHref, summaryTiles, validReason, levelDiffers,
@@ -37,10 +42,10 @@ test('route matching: most specific wins, allow lists pass, segments are exact',
 });
 
 test('gating: invite-only shows early access, pro upgrades, off goes home, allowed renders', () => {
-  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'invite_only' } })), { action: 'early_access', featureKey: 'lender' });
-  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'pro_required' } })), { action: 'upgrade', featureKey: 'lender' });
-  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'off' } })), { action: 'home', featureKey: 'lender' });
-  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: true, reason: 'ok' } })), { action: 'render', featureKey: 'lender' });
+  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'invite_only' } })), { action: 'early_access', featureKey: 'lender', sectorKey: null });
+  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'pro_required' } })), { action: 'upgrade', featureKey: 'lender', sectorKey: null });
+  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'off' } })), { action: 'home', featureKey: 'lender', sectorKey: null });
+  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: true, reason: 'ok' } })), { action: 'render', featureKey: 'lender', sectorKey: null });
   assert.equal(decideRoute('/jobs', access({})).action, 'render');
 });
 
@@ -113,7 +118,7 @@ test('all five locales carry every access-control key', () => {
 });
 
 test('person-facing copy never mentions licensing or regulators', () => {
-  const PERSON_FACING = ['early', 'preview', 'level', 'levelShort', 'audience', 'sector', 'features'];
+  const PERSON_FACING = ['early', 'preview', 'level', 'levelShort', 'audience', 'sector', 'features', 'sectors', 'sectorSub', 'sectorNav', 'sectorCard', 'home'];
   const banned = /licen|lisans|ترخيص|رخص|regula|régul|regul|reglem|autoris/i;
   for (const lang of LANGS) {
     for (const ns of PERSON_FACING) {
@@ -122,9 +127,122 @@ test('person-facing copy never mentions licensing or regulators', () => {
       }
     }
   }
-  for (const file of ['src/pages/EarlyAccessPage.jsx', 'src/components/featureAccess/FeatureAccessRouteGate.jsx', 'src/utils/featureAccess.js']) {
+  for (const file of [
+    'src/pages/EarlyAccessPage.jsx', 'src/components/featureAccess/FeatureAccessRouteGate.jsx', 'src/utils/featureAccess.js',
+    'src/pages/SectorEarlyAccessPage.jsx', 'src/components/featureAccess/StarterHome.jsx', 'src/components/featureAccess/SectorIcon.jsx',
+  ]) {
     const source = read(file).replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(source, /licen|regulat/i, file);
     assert.doesNotMatch(source, /accessControl\.admin\./, `${file} must not use admin copy`);
+  }
+});
+
+// ── Sectors ──────────────────────────────────────────────────────────────
+
+const sectorRoutes = [
+  { key: 'food', routes: ['/food', '/restaurants'], allow: [] },
+  { key: 'investor', routes: ['/invest'], allow: [] },
+  { key: 'careers', routes: ['/careers'], allow: [] },
+];
+const sAccess = (features, sectors) => ({ loading: false, routes, features, sectorRoutes, sectors });
+
+test('sector gating: the stricter of feature and sector wins', () => {
+  assert.equal(matchSectorRoute('/restaurants/5', sectorRoutes), 'food');
+  // Feature open, sector invite-only -> sector early access.
+  assert.deepEqual(
+    decideRoute('/invest/opportunities/1', sAccess({ invest: { allowed: true, reason: 'ok' } }, { investor: { allowed: false, reason: 'invite_only' } })),
+    { action: 'early_access', featureKey: null, sectorKey: 'investor' },
+  );
+  // Sector open, feature off -> home, attributed to the feature.
+  assert.deepEqual(
+    decideRoute('/invest/opportunities/1', sAccess({ invest: { allowed: false, reason: 'off' } }, { investor: { allowed: true, reason: 'ok' } })),
+    { action: 'home', featureKey: 'invest', sectorKey: null },
+  );
+  // Sector off beats a feature that needs Pro.
+  assert.equal(decideRoute('/invest', sAccess({ invest: { allowed: false, reason: 'pro_required' } }, { investor: { allowed: false, reason: 'off' } })).action, 'home');
+  // Both open -> render.
+  assert.equal(decideRoute('/invest', sAccess({ invest: { allowed: true, reason: 'ok' } }, { investor: { allowed: true, reason: 'ok' } })).action, 'render');
+  // Sector-only path with no answer fails closed.
+  assert.equal(decideRoute('/careers', sAccess({}, {})).action, 'early_access');
+  assert.equal(decideRoute('/food', sAccess({}, { food: { allowed: true, reason: 'ok' } })).action, 'render');
+});
+
+test('nav filtering hides links for hidden sectors and off features, fails closed', () => {
+  const access = sAccess({ lender: { allowed: false, reason: 'off' } }, {
+    food: { allowed: true, reason: 'ok', visible: true },
+    investor: { allowed: false, reason: 'invite_only', visible: false },
+  });
+  assert.equal(navLinkVisible('/food?x=1', access), true);
+  assert.equal(navLinkVisible('/invest', access), false);
+  assert.equal(navLinkVisible('/careers', access), false);
+  assert.equal(navLinkVisible('/lender', access), false);
+  assert.equal(navLinkVisible('/jobs', access), true);
+  assert.deepEqual(filterNavItems([{ to: '/food' }, { href: '/invest' }, { path: '/jobs' }], access).length, 2);
+  assert.equal(normalizeSectorCode('abcd efgh-jkmn'), 'ABCD-EFGH-JKMN');
+});
+
+test('sector model: stricter-of, groups, selection, bulk numbers, starter, invites', () => {
+  assert.equal(stricterLevel('public', 'invite_only'), 'invite_only');
+  assert.equal(stricterLevel('pro', 'public'), 'pro');
+  assert.equal(stricterLevel('public', 'bogus'), 'off');
+  assert.equal(opensLevel('invite_only', 'public'), true);
+  assert.equal(opensLevel('public', 'off'), false);
+  const sectors = [
+    { key: 'food', order: 2, level: 'public', counts: { licensed: 0 } },
+    { key: 'customer_jobs', order: 1, level: 'public', counts: { licensed: 0 } },
+    { key: 'media', order: 3, level: 'public', counts: { licensed: 0 } },
+    { key: 'investor', order: 4, level: 'invite_only', counts: { licensed: 2 } },
+    { key: 'admin_ops', order: 5, level: 'off', staffOnly: true, counts: { licensed: 0 } },
+    { key: 'logistics', order: 6, level: 'off', counts: { licensed: 0 } },
+  ];
+  const groups = groupSectors(sectors, ['food', 'customer_jobs']);
+  assert.deepEqual(groups.map((g) => g.key), ['starter', 'public_other', 'invite_only', 'off']);
+  assert.deepEqual(groups[0].items.map((s) => s.key), ['customer_jobs', 'food']);
+  assert.deepEqual(groups[3].items.map((s) => s.key), ['logistics', 'admin_ops']);
+  assert.deepEqual(filterSectors(sectors, { licensed: 'yes' }).map((s) => s.key), ['investor']);
+  assert.deepEqual(filterSectors(sectors, { level: 'staff' }).map((s) => s.key), ['admin_ops']);
+  assert.deepEqual(filterSectors(sectors, { query: 'jobs' }).map((s) => s.key), ['customer_jobs']);
+  const keys = selectableSectorKeys(sectors);
+  assert.ok(!keys.includes('admin_ops'));
+  let sel = toggleKey(new Set(), 'food');
+  assert.equal(selectionState(sel, keys), 'some');
+  sel = toggleAll(sel, keys);
+  assert.equal(selectionState(sel, keys), 'all');
+  assert.equal(selectionState(toggleAll(sel, keys), keys), 'none');
+  const n = bulkNumbers({ items: [
+    { key: 'a', action: 'apply', impacts: [1, 2], heldBack: [{ key: 'lender' }] },
+    { key: 'b', action: 'pending_second_approval', impacts: [1] },
+    { key: 'c', action: 'skipped' },
+    { key: 'd', action: 'held_back' },
+  ] });
+  assert.deepEqual([n.apply, n.pending, n.skipped, n.heldBack, n.featuresChanged], [1, 1, 1, 2, 3]);
+  assert.deepEqual(n.heldBackKeys, ['lender', 'd']);
+  const b = starterBuckets(sectors, ['food']);
+  assert.deepEqual(b.inSet.map((s) => s.key), ['food']);
+  assert.deepEqual(b.publicOther.map((s) => s.key), ['customer_jobs', 'media']);
+  assert.ok(!b.notEligible.some((s) => s.staffOnly));
+  assert.equal(sameKeys(['a', 'b'], ['b', 'a']), true);
+  assert.equal(sameKeys(['a'], ['a', 'b']), false);
+  assert.deepEqual(invitableSectors(sectors).map((s) => s.key), ['food', 'customer_jobs', 'media', 'investor']);
+  const sum = inviteSummary([{ key: 'investor', features: [
+    { key: 'invest', featureLevel: 'public' },
+    { key: 'lender', featureLevel: 'invite_only', requiresLicense: true, license: { status: 'missing' } },
+    { key: 'qr', featureLevel: 'off' },
+  ] }], ['investor'], 3);
+  assert.deepEqual(sum.perSector[0], { key: 'investor', included: ['invest'], leftOut: ['lender', 'qr'] });
+  assert.equal(sum.features, 1);
+  assert.equal(levelCounts([{ effectiveLevel: 'public' }, { effectiveLevel: 'off', requiresLicense: true, license: { status: 'missing' } }]).locked, 1);
+});
+
+test('sector wiring: routes, starter home, nav filtering', () => {
+  const app = read('src/App.jsx');
+  assert.match(app, /path="\/early-access\/sector\/:sectorKey"/);
+  assert.match(app, /path="\/early-access\/sectors"/);
+  assert.match(read('src/components/Navbar.jsx'), /filterNavItems/);
+  assert.match(read('src/components/Footer.jsx'), /filterNavItems/);
+  for (const lang of LANGS) {
+    const ac = catalogs[lang].accessControl;
+    assert.equal(Object.keys(ac.sectors).length, 35, lang);
+    assert.deepEqual(Object.keys(ac.sectorCard).sort(), Object.keys(ac.sectors).sort(), lang);
   }
 });

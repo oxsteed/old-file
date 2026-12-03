@@ -33,23 +33,64 @@ export function matchFeatureRoute(pathname, routes = []) {
   return best ? best.key : null;
 }
 
+/** The sector that owns a client path (same matching rules), or null. */
+export function matchSectorRoute(pathname, sectorRoutes = []) {
+  return matchFeatureRoute(pathname, sectorRoutes);
+}
+
+function decideFor(state) {
+  if (!state) return 'early_access';
+  if (state.allowed) return 'render';
+  if (state.reason === 'off') return 'home';
+  if (state.reason === 'pro_required') return 'upgrade';
+  return 'early_access';
+}
+
 /**
  * What to render for a path: { action: 'render' | 'loading' | 'early_access'
- * | 'upgrade' | 'home', featureKey }.
+ * | 'upgrade' | 'home', featureKey, sectorKey }. A path can belong to a
+ * feature, a sector or both; both must allow it (the stricter answer wins).
  */
 export function decideRoute(pathname, access) {
-  if (String(pathname || '').toLowerCase().startsWith('/early-access/')) return { action: 'render', featureKey: null };
-  if (!access) return { action: 'render', featureKey: null };
+  const none = { action: 'render', featureKey: null, sectorKey: null };
+  if (String(pathname || '').toLowerCase().startsWith('/early-access/')) return none;
+  if (!access) return none;
   const featureKey = matchFeatureRoute(pathname, access.routes);
-  if (!featureKey) return { action: 'render', featureKey: null };
-  if (access.loading) return { action: 'loading', featureKey };
-  const state = access.features?.[featureKey];
+  const sectorKey = matchSectorRoute(pathname, access.sectorRoutes);
+  if (!featureKey && !sectorKey) return none;
+  if (access.loading) return { action: 'loading', featureKey, sectorKey };
   // Fail closed: a gated path with no answer shows the early-access page.
-  if (!state) return { action: 'early_access', featureKey };
-  if (state.allowed) return { action: 'render', featureKey };
-  if (state.reason === 'off') return { action: 'home', featureKey };
-  if (state.reason === 'pro_required') return { action: 'upgrade', featureKey };
-  return { action: 'early_access', featureKey };
+  const order = ['render', 'upgrade', 'early_access', 'home'];
+  const featureAction = featureKey ? decideFor(access.features?.[featureKey]) : 'render';
+  const sectorAction = sectorKey ? decideFor(access.sectors?.[sectorKey]) : 'render';
+  const action = order.indexOf(sectorAction) > order.indexOf(featureAction) ? sectorAction : featureAction;
+  // The early-access page explains the sector when the sector is what closes it.
+  const bySector = action !== 'render' && order.indexOf(sectorAction) >= order.indexOf(featureAction) && Boolean(sectorKey);
+  return { action, featureKey: bySector ? null : featureKey, sectorKey: bySector ? sectorKey : null };
+}
+
+/**
+ * Whether a navigation link should show for this person. Links into a sector
+ * that is off or closed to them are hidden, and while the new-user starter
+ * set applies only starter sectors (plus sectors they were invited to) show.
+ * Links outside every sector (messages, account, help) always show. Links to
+ * a feature that is off are hidden too.
+ */
+export function navLinkVisible(to, access) {
+  if (!access || access.loading || !to) return true;
+  const path = String(to).split('?')[0];
+  const featureKey = matchFeatureRoute(path, access.routes);
+  if (featureKey && access.features?.[featureKey]?.reason === 'off') return false;
+  const sectorKey = matchSectorRoute(path, access.sectorRoutes);
+  if (!sectorKey) return true;
+  const state = access.sectors?.[sectorKey];
+  if (!state) return false;
+  return Boolean(state.visible);
+}
+
+/** Filter a list of nav items ({ to | href | path }) with navLinkVisible. */
+export function filterNavItems(items, access) {
+  return (items || []).filter((item) => navLinkVisible(item?.to || item?.href || item?.path, access));
 }
 
 export function readPreviewAs(storage = globalThis.sessionStorage) {
@@ -74,4 +115,10 @@ export function writePreviewAs(value, storage = globalThis.sessionStorage) {
 export function normalizeInviteCode(value) {
   const raw = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
   return raw.length > 5 ? `${raw.slice(0, 5)}-${raw.slice(5)}` : raw;
+}
+
+/** Normalize a sector invite code (XXXX-XXXX-XXXX). */
+export function normalizeSectorCode(value) {
+  const raw = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  return raw.match(/.{1,4}/g)?.join('-') || '';
 }

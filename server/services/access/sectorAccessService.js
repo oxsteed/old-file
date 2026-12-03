@@ -136,6 +136,8 @@ function serializeSectorFeature(reg, def, sectorLevels) {
     requiresLicense: isLicensed(row),
     license: isLicensed(row) ? { status: licenseSummary(row.license).status } : null,
     killSwitch: def.envVar ? !registry.envAllows(def) : false,
+    pendingChange: false,
+    updatedAt: row.updatedAt || null,
   };
 }
 
@@ -202,7 +204,8 @@ async function getSector(key) {
   const reg = await registry.getRegistry();
   const [grantCounts, pending] = await Promise.all([sectorGrantCounts(), pendingSectorChanges()]);
   const sector = serializeSector(def, reg, currentSectorLevels(), grantCounts.get(def.key), pending.find((p) => p.sector_key === def.key));
-  const [history, grants] = await Promise.all([
+  const featureKeys = sector.features.map((f) => f.key);
+  const [history, grants, featurePending] = await Promise.all([
     pool.query(`
       SELECT c.id, c.from_level, c.to_level, c.reason, c.status, c.batch_id, c.created_at, c.decided_at,
              TRIM(CONCAT(r.first_name, ' ', r.last_name)) AS requested_by_name,
@@ -217,7 +220,17 @@ async function getSector(key) {
         FROM platform_sector_grants g JOIN users u ON u.id = g.user_id
        WHERE g.sector_key = $1 AND g.revoked_at IS NULL
        ORDER BY g.created_at DESC LIMIT 200`, [def.key]),
+    featureKeys.length ? pool.query(`
+      SELECT id, feature_key, from_level, to_level, created_at, expires_at
+        FROM platform_feature_level_changes
+       WHERE feature_key = ANY($1::text[]) AND status = 'pending_second_approval'
+         AND (expires_at IS NULL OR expires_at > NOW())`, [featureKeys]) : { rows: [] },
   ]);
+  const pendingByFeature = new Map((featurePending?.rows || []).map((r) => [r.feature_key, r]));
+  for (const f of sector.features) {
+    const p = pendingByFeature.get(f.key);
+    if (p) f.pendingChange = { id: p.id, fromLevel: p.from_level, toLevel: p.to_level, createdAt: p.created_at, expiresAt: p.expires_at };
+  }
   return { sector, history: history.rows || [], grants: grants.rows || [] };
 }
 

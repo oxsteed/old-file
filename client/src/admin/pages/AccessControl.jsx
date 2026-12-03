@@ -5,6 +5,17 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import {
+  approveSectorChange, cancelSectorChange, fetchAccessSectors, rejectSectorChange, revokeSectorInvite,
+} from '../../api/accessControl';
+import SectorsTab from '../components/accessControl/SectorsTab';
+import SectorDetail from '../components/accessControl/SectorDetail';
+import StarterSetTab from '../components/accessControl/StarterSetTab';
+import SectorInviteComposer from '../components/accessControl/SectorInviteComposer';
+import BulkBar from '../components/accessControl/BulkBar';
+import BulkConfirmDialog from '../components/accessControl/BulkConfirmDialog';
+import { Check as SelectBox } from '../components/accessControl/ui';
+import { selectionState, toggleAll, toggleKey } from '../lib/sectorModel';
+import {
   approveAccessChange, approveInviteRequest, cancelAccessChange, createFeatureInvites,
   denyInviteRequest, fetchAccessAudit, fetchAccessFeature, fetchAccessFeatures,
   fetchFeatureInvites, fetchFeatureLicenses, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
@@ -26,17 +37,18 @@ const muted = 'text-gray-600 dark:text-gray-400';
 
 const LEVEL_STYLE = {
   public: 'bg-green-600 text-white',
-  pro: 'bg-blue-600 text-white',
+  pro: 'bg-violet-600 text-white',
   invite_only: 'bg-orange-600 text-white',
   off: 'bg-gray-700 text-white dark:bg-gray-600',
 };
 const LEVEL_CHIP = {
   public: 'bg-green-500/10 text-green-800 dark:text-green-300',
-  pro: 'bg-blue-500/10 text-blue-800 dark:text-blue-300',
+  pro: 'bg-violet-500/10 text-violet-800 dark:text-violet-300',
   invite_only: 'bg-orange-500/10 text-orange-800 dark:text-orange-300',
   off: 'bg-gray-500/15 text-gray-700 dark:text-gray-300',
 };
-const TABS = ['features', 'invites', 'requests', 'audit', 'licenses'];
+const TABS = ['sectors', 'features', 'starter', 'invites', 'requests', 'audit', 'licenses'];
+const SECTOR_TABS = new Set(['sectors', 'starter', 'invites']);
 
 function errorText(t, err) {
   const code = err?.response?.data?.code;
@@ -48,7 +60,13 @@ export default function AccessControl() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState('features');
+  const [tab, setTab] = useState('sectors');
+  const [sectorData, setSectorData] = useState(null);
+  const [sectorView, setSectorView] = useState(null);
+  const [bulkDialog, setBulkDialog] = useState(null);
+  const [invitePreselect, setInvitePreselect] = useState([]);
+  const [featureSel, setFeatureSel] = useState(() => new Set());
+  const [refreshToken, setRefreshToken] = useState(0);
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('all');
   const [selected, setSelected] = useState(null);
@@ -57,14 +75,19 @@ export default function AccessControl() {
   const [previewAudience, setPreviewAudience] = useState('guest');
 
   const name = useCallback((key) => t(`accessControl.features.${key}`, { defaultValue: key }), [t]);
+  const sectorName = useCallback((key) => t(`accessControl.sectors.${key}`, { defaultValue: key }), [t]);
+  const sectorSub = useCallback((key) => t(`accessControl.sectorSub.${key}`, { defaultValue: '' }), [t]);
 
   const load = useCallback(async () => {
     try {
-      setData(await fetchAccessFeatures());
+      const [features, sectors] = await Promise.all([fetchAccessFeatures(), fetchAccessSectors()]);
+      setData(features);
+      setSectorData(sectors);
       setError(null);
     } catch (err) {
       setError(errorText(t, err));
     }
+    setRefreshToken(Date.now());
   }, [t]);
   useEffect(() => { load(); }, [load]);
 
@@ -74,6 +97,28 @@ export default function AccessControl() {
     [features, query, levelFilter, name],
   );
   const pending = features.filter((f) => f.pendingChange);
+  const pendingSectors = (sectorData?.sectors || []).filter((s) => s.pendingChange);
+  const sectorSummary = sectorData?.summary;
+
+  function openBulk(spec) {
+    setBulkDialog({ ...spec, keys: [...spec.keys] });
+  }
+
+  function bulkDone(result) {
+    const sum = result?.summary || {};
+    setToast({
+      tone: 'ok',
+      text: t(`${K}.bulk.done`, { applied: sum.apply || 0, pending: sum.pending_second_approval || 0, held: (sum.held_back || 0) }),
+    });
+    bulkDialog?.onApplied?.();
+    load();
+  }
+
+  function inviteSectors(keys) {
+    setInvitePreselect(keys);
+    setSectorView(null);
+    setTab('invites');
+  }
 
   async function run(action, okKey) {
     try {
@@ -106,8 +151,9 @@ export default function AccessControl() {
     <div className="space-y-5 p-4 sm:p-6" data-testid="access-control-page">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t(`${K}.title`)}</h1>
-          <p className={`mt-1 max-w-2xl text-sm ${muted}`}>{t(`${K}.subtitle`)}</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-orange-800 dark:text-orange-300">{t(`${K}.kicker`)}</p>
+          <h1 className="mt-1 text-[28px] font-bold tracking-tight text-gray-900 dark:text-white">{t(`${K}.title`)}</h1>
+          <p className={`mt-1 max-w-2xl text-sm ${muted}`}>{SECTOR_TABS.has(tab) ? t(`${K}.subtitleSectors`) : t(`${K}.subtitle`)}</p>
         </div>
         <div className={`${panel} flex flex-wrap items-center gap-2 p-2`}>
           <Eye className="h-4 w-4 text-orange-600 dark:text-orange-400" aria-hidden="true" />
@@ -145,8 +191,52 @@ export default function AccessControl() {
         </div>
       ))}
 
+      {pendingSectors.map((s) => (
+        <div key={s.key} role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm text-yellow-900 dark:text-yellow-200" data-testid="pending-sector-banner">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">
+            {t(`${K}.pending.sectorBanner`, {
+              name: sectorName(s.key),
+              from: t(`accessControl.level.${s.pendingChange.fromLevel}`),
+              to: t(`accessControl.level.${s.pendingChange.toLevel}`),
+              admin: s.pendingChange.requestedByName || t(`${K}.pending.anotherAdmin`),
+            })}
+            <span className="ms-1 opacity-80">“{s.pendingChange.reason}”</span>
+          </span>
+          {String(s.pendingChange.requestedBy) === String(user?.id) ? (
+            <>
+              <span className="text-xs">{t(`${K}.pending.waiting`)}</span>
+              <button type="button" className={btn} onClick={() => run(() => cancelSectorChange(s.pendingChange.id), `${K}.toast.cancelled`)}>{t(`${K}.pending.cancel`)}</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className={btnSolid} onClick={() => run(() => approveSectorChange(s.pendingChange.id), `${K}.toast.approved`)}>{t(`${K}.pending.approve`)}</button>
+              <button type="button" className={btnDanger} onClick={() => run(() => rejectSectorChange(s.pendingChange.id), `${K}.toast.rejected`)}>{t(`${K}.pending.reject`)}</button>
+            </>
+          )}
+        </div>
+      ))}
+
       {error ? <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
 
+      {SECTOR_TABS.has(tab) ? (
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={t(`${K}.tilesLabel`)} data-testid="sector-tiles">
+          {['public', 'pro', 'invite_only', 'off'].map((level) => (
+            <div key={level} className={`${panel} p-4`}>
+              <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${LEVEL_CHIP[level]}`}>{t(`${K}.sectorTiles.label.${level}`)}</span>
+              <span className="mt-2 block text-3xl font-bold text-gray-900 dark:text-white">{level === 'off' ? (sectorSummary?.off || 0) + (sectorSummary?.staff || 0) : (sectorSummary?.[level] || 0)}</span>
+              <span className={`text-xs ${muted}`}>
+                {t(`${K}.sectorTiles.hint.${level}`, {
+                  total: sectorSummary?.total || 0,
+                  starter: sectorData?.starter?.sectorKeys?.length || 0,
+                  staff: sectorSummary?.staff || 0,
+                  invited: (sectorData?.sectors || []).filter((x) => x.level === 'invite_only').reduce((n, x) => n + (x.counts?.grants || 0), 0),
+                })}
+              </span>
+            </div>
+          ))}
+        </section>
+      ) : (
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label={t(`${K}.tilesLabel`)}>
         {summaryTiles(data?.summary).map((tile) => (
           <button
@@ -168,6 +258,7 @@ export default function AccessControl() {
           <span className={`text-xs ${muted}`}>{t(`${K}.licenseTileHint`)}</span>
         </div>
       </section>
+      )}
 
       <nav className="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-800" role="tablist">
         {TABS.map((key) => (
@@ -176,14 +267,37 @@ export default function AccessControl() {
             role="tab"
             type="button"
             aria-selected={tab === key}
-            onClick={() => setTab(key)}
+            onClick={() => { setTab(key); setSectorView(null); }}
             className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === key ? 'border-orange-600 text-orange-700 dark:text-orange-300' : `border-transparent ${muted} hover:text-gray-900 dark:hover:text-white`}`}
           >
             {t(`${K}.tabs.${key}`)}
+            {key === 'sectors' && sectorSummary ? ` (${sectorSummary.total})` : ''}
+            {key === 'features' && data?.summary ? ` (${data.summary.total})` : ''}
           </button>
         ))}
       </nav>
 
+      {tab === 'sectors' && !sectorView ? (
+        <SectorsTab t={t} data={sectorData} sectorName={sectorName} sectorSub={sectorSub} onOpen={setSectorView} onBulk={openBulk} onInvite={inviteSectors} />
+      ) : null}
+      {tab === 'sectors' && sectorView ? (
+        <SectorDetail
+          t={t}
+          sectorKey={sectorView}
+          refreshToken={refreshToken}
+          starterKeys={sectorData?.starter?.sectorKeys || []}
+          language={i18n.language}
+          sectorName={sectorName}
+          sectorSub={sectorSub}
+          featureName={name}
+          onBack={() => setSectorView(null)}
+          onBulk={openBulk}
+          onInvite={inviteSectors}
+        />
+      ) : null}
+      {tab === 'starter' ? (
+        <StarterSetTab t={t} data={sectorData} sectorName={sectorName} sectorSub={sectorSub} onSaved={() => { setToast({ tone: 'ok', text: t(`${K}.starter.saved`) }); load(); }} />
+      ) : null}
       {tab === 'features' ? (
         <section className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -198,21 +312,67 @@ export default function AccessControl() {
           </div>
           {!data && !error ? <p className={`text-sm ${muted}`}>{t(`${K}.loading`)}</p> : null}
           {data && !groups.length ? <p className={`text-sm ${muted}`}>{t(`${K}.empty`)}</p> : null}
-          {groups.map((group) => (
-            <div key={group.sector} className={`${panel} overflow-hidden`}>
-              <h2 className="border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-                {t(`accessControl.sector.${group.sector}`)} · {group.items.length}
-              </h2>
-              <ul className="divide-y divide-gray-200 dark:divide-gray-800">
-                {group.items.map((f) => (
-                  <FeatureRow key={f.key} feature={f} name={name(f.key)} t={t} onLevel={(l) => askLevel(f, l)} onOpen={() => setSelected({ key: f.key })} />
-                ))}
-              </ul>
-            </div>
-          ))}
+          {groups.map((group) => {
+            const groupKeys = group.items.map((f) => f.key);
+            return (
+              <div key={group.sector} className={`${panel} overflow-hidden`}>
+                <h2 className="flex items-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+                  <SelectBox state={selectionState(featureSel, groupKeys)} onChange={() => setFeatureSel(toggleAll(featureSel, groupKeys))} label={t(`${K}.sectors.selectGroup`, { group: t(`accessControl.sector.${group.sector}`) })} />
+                  {t(`accessControl.sector.${group.sector}`)} · {group.items.length}
+                </h2>
+                <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+                  {group.items.map((f) => (
+                    <FeatureRow
+                      key={f.key}
+                      feature={f}
+                      name={name(f.key)}
+                      t={t}
+                      selected={featureSel.has(f.key)}
+                      onSelect={() => setFeatureSel(toggleKey(featureSel, f.key))}
+                      onLevel={(l) => askLevel(f, l)}
+                      onOpen={() => setSelected({ key: f.key })}
+                    />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          <BulkBar
+            t={t}
+            count={featureSel.size}
+            hint={t(`${K}.bulk.featureHint`)}
+            onSet={(level) => {
+              const levels = new Set(features.filter((f) => featureSel.has(f.key)).map((f) => f.level));
+              openBulk({ kind: 'feature', keys: [...featureSel], level, fromLevel: levels.size === 1 ? [...levels][0] : null, onApplied: () => setFeatureSel(new Set()) });
+            }}
+            onClear={() => setFeatureSel(new Set())}
+            testId="feature-bulk-bar"
+          />
         </section>
       ) : null}
-      {tab === 'invites' ? <InvitesTab t={t} name={name} language={i18n.language} run={run} setConfirm={setConfirm} /> : null}
+      {tab === 'invites' ? (
+        <div className="space-y-5">
+          <SectorInviteComposer
+            t={t}
+            data={sectorData}
+            preselected={invitePreselect}
+            language={i18n.language}
+            sectorName={sectorName}
+            featureName={name}
+            refreshToken={refreshToken}
+            onSent={() => { setToast({ tone: 'ok', text: t(`${K}.sectorInvite.sent`) }); load(); }}
+            onRevoke={(invite) => setConfirm({
+              title: t(`${K}.invites.revokeTitle`),
+              body: invite.status === 'redeemed' ? t(`${K}.invites.revokeRedeemed`) : null,
+              cta: t(`${K}.invites.revoke`),
+              danger: true,
+              onConfirm: (reason) => run(() => revokeSectorInvite(invite.id, reason), `${K}.toast.inviteRevoked`),
+            })}
+          />
+          <h3 className="pt-2 text-base font-bold text-gray-900 dark:text-white">{t(`${K}.sectorInvite.featureInvites`)}</h3>
+          <InvitesTab t={t} name={name} language={i18n.language} run={run} setConfirm={setConfirm} />
+        </div>
+      ) : null}
       {tab === 'requests' ? <RequestsTab t={t} name={name} language={i18n.language} run={run} /> : null}
       {tab === 'audit' ? <AuditTab t={t} name={name} language={i18n.language} /> : null}
       {tab === 'licenses' ? <LicensesTab t={t} name={name} language={i18n.language} onOpen={(key) => setSelected({ key })} /> : null}
@@ -233,6 +393,18 @@ export default function AccessControl() {
         />
       ) : null}
       {confirm ? <ConfirmDialog t={t} {...confirm} onClose={() => setConfirm(null)} /> : null}
+      {bulkDialog ? (
+        <BulkConfirmDialog
+          t={t}
+          kind={bulkDialog.kind}
+          keys={bulkDialog.keys}
+          level={bulkDialog.level}
+          fromLevel={bulkDialog.fromLevel}
+          name={bulkDialog.kind === 'sector' ? sectorName : name}
+          onDone={bulkDone}
+          onClose={() => setBulkDialog(null)}
+        />
+      ) : null}
       {toast ? (
         <div role="status" className={`fixed bottom-4 end-4 z-[70] max-w-sm rounded-lg px-4 py-3 text-sm shadow-lg ${toast.tone === 'ok' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-red-600 text-white'}`}>
           <div className="flex items-start gap-3">
@@ -280,9 +452,10 @@ function LicenseChip({ feature, t }) {
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style}`}>{t(`${K}.license.${status}`)}</span>;
 }
 
-function FeatureRow({ feature, name, t, onLevel, onOpen }) {
+function FeatureRow({ feature, name, t, onLevel, onOpen, selected = false, onSelect }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+    <li className={`flex flex-wrap items-center gap-3 px-4 py-3 ${selected ? 'bg-orange-50 dark:bg-orange-500/10' : ''}`}>
+      {onSelect ? <SelectBox state={selected} onChange={onSelect} label={name} /> : null}
       <button type="button" onClick={onOpen} className="min-w-[12rem] flex-1 text-start">
         <span className="block text-sm font-semibold text-gray-900 hover:text-orange-700 dark:text-white dark:hover:text-orange-300">{name}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">

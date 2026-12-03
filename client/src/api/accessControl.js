@@ -23,8 +23,29 @@ export const denyInviteRequest = (id, note) => data(api.post(`${A}/requests/${id
 export const fetchAccessAudit = (params = {}) => data(api.get(`${A}/audit`, { params }));
 export const fetchFeatureLicenses = () => data(api.get(`${A}/licenses`));
 
+// Sectors, bulk switching, starter set, multi-sector invites.
+export const fetchAccessSectors = () => data(api.get(`${A}/sectors`));
+export const fetchAccessSector = (key) => data(api.get(`${A}/sectors/${encodeURIComponent(key)}`));
+export const previewSectorBulk = (keys, level) => data(api.post(`${A}/sectors/bulk/preview`, { keys, level }));
+export const applySectorBulk = (keys, level, reason) => data(api.post(`${A}/sectors/bulk`, { keys, level, reason }));
+export const previewFeatureBulk = (keys, level) => data(api.post(`${A}/features-bulk/preview`, { keys, level }));
+export const applyFeatureBulk = (keys, level, reason) => data(api.post(`${A}/features-bulk`, { keys, level, reason }));
+export const approveSectorChange = (id, note) => data(api.post(`${A}/sector-changes/${id}/approve`, { note }));
+export const rejectSectorChange = (id, note) => data(api.post(`${A}/sector-changes/${id}/reject`, { note }));
+export const cancelSectorChange = (id, note) => data(api.post(`${A}/sector-changes/${id}/cancel`, { note }));
+export const approveAccessBatch = (id, note) => data(api.post(`${A}/batches/${id}/approve`, { note }));
+export const fetchStarterSet = () => data(api.get(`${A}/starter`));
+export const saveStarterSet = (body) => data(api.put(`${A}/starter`, body));
+export const previewSectorInvite = (sectorKeys) => data(api.post(`${A}/sector-invites/preview`, { sectorKeys }));
+export const createSectorInvites = (body) => data(api.post(`${A}/sector-invites`, body));
+export const fetchSectorInvites = (params = {}) => data(api.get(`${A}/sector-invites`, { params }));
+export const revokeSectorInvite = (id, reason) => data(api.post(`${A}/sector-invites/${id}/revoke`, { reason }));
+export const revokeSectorGrant = (id, reason) => data(api.post(`${A}/sector-grants/${id}/revoke`, { reason }));
+
 // ── Person-facing: /api/feature-access ─────────────────────────────────
 export const fetchMyFeatureAccess = () => data(api.get('/feature-access'));
 export const fetchFeatureStatus = (key) => data(api.get(`/feature-access/${encodeURIComponent(key)}`));
 export const redeemFeatureInvite = (key, code) => data(api.post(`/feature-access/${encodeURIComponent(key)}/redeem`, { code }));
 export const requestFeatureInvite = (key, note) => data(api.post(`/feature-access/${encodeURIComponent(key)}/request`, { note }));
+export const fetchSectorStatus = (key) => data(api.get(`/feature-access/sectors/${encodeURIComponent(key)}`));
+export const redeemSectorInvite = (code) => data(api.post('/feature-access/sectors/redeem', { code }));
