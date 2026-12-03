@@ -17,8 +17,7 @@ const oxsteedCreditPartnerCtrl = require('../controllers/oxsteedCreditPartnerCon
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { strictLimiter } = require('../middleware/rateLimiter');
-const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { strictLimiter, creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, generalLimiter } = require('../middleware/rateLimiter');
+const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const checkRestrictions = require('../middleware/checkRestrictions');
 // Kitchen-display device auth for the order status route: a paired kitchen
 // token authorizes Ready/Handoff transitions without a staff session (see

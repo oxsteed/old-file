@@ -23,6 +23,7 @@ const instructionsService = require('../services/oxsteedFundingInstructionsServi
 const RESTAURANT_ID = 7;
 const OPERATOR_ID = '00000000-0000-4000-8000-000000000123';
 const ADMIN_ID = '00000000-0000-4000-8000-000000000999';
+const MAKER_ID = '00000000-0000-4000-8000-000000000888';
 const ADMIN_B_ID = '00000000-0000-4000-8000-000000000998';
 
 beforeEach(() => {
@@ -190,6 +191,37 @@ describe('verifyManualFunding', () => {
       submissionId: 1, adminUserId: ADMIN_ID, approve: true,
     })).rejects.toMatchObject({ code: 'credit_funding_dual_approval_required' });
     expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('R-1: crediting without a maker admin is refused before any query', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+    })).rejects.toMatchObject({ code: 'credit_funding_dual_approval_required' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('R-1: the maker cannot also be the verifying admin', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true, makerAdminId: ADMIN_ID,
+    })).rejects.toMatchObject({ code: 'credit_funding_self_approval' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('R-1: execution is bound to the queued amount and restaurant', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [pendingSubmission] });
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true, makerAdminId: MAKER_ID,
+      expectedAmountCents: 99999,
+    })).rejects.toMatchObject({ code: 'credit_funding_amount_changed' });
+    const sqlText = mockQuery.mock.calls.map(([sql]) => String(sql)).join('\n');
+    expect(sqlText).not.toContain('INSERT INTO restaurant_credit_reserves');
+
+    resetMocks();
+    mockQuery.mockResolvedValueOnce({ rows: [pendingSubmission] });
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true, makerAdminId: MAKER_ID,
+      expectedAmountCents: 10000, expectedRestaurantId: 8,
+    })).rejects.toMatchObject({ code: 'credit_funding_restaurant_changed' });
   });
 
   test('idempotent: already-verified submission replays without double-credit', async () => {

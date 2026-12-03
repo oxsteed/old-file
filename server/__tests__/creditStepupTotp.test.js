@@ -401,7 +401,7 @@ describe('item 12: admin credit step-up is TOTP, not email OTP', () => {
   });
 
   test('all admin money and configuration action types are TOTP-only', () => {
-    expect(TOTP_STEPUP_ACTION_TYPES).toHaveLength(27);
+    expect(TOTP_STEPUP_ACTION_TYPES).toHaveLength(28);
     for (const actionType of [
       'settlement_payout',
       'withdrawal',
@@ -436,6 +436,9 @@ describe('item 12: admin credit step-up is TOTP, not email OTP', () => {
       'restaurant_credit_wallet_status_update',
       'restaurant_credit_load_approve',
       'restaurant_credit_load_decline',
+      // R-1: the maker proof for verifying a manual restaurant credit
+      // funding submission is TOTP-only.
+      'restaurant_credit_funding_verify',
     ]) {
       expect(TOTP_STEPUP_ACTION_TYPES).toContain(actionType);
     }
