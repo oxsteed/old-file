@@ -770,8 +770,9 @@ async function getPartnerStatusChanges(partnerIds) {
   return new Map(rows.map((row) => [String(row.resource_id), row]));
 }
 
-async function listParticipants({ status, participantType, search, limit = 100, offset = 0 } = {}) {
-  await assertCreditParticipantsReady(pool);
+// Slice D (RC-23): the participant list filters, shared by the page and
+// the count so the pagination total can never drift from the rows.
+function participantListFilters({ status, participantType, search } = {}) {
   const params = [];
   const filters = [];
   if (status && PARTICIPANT_STATUSES.has(status)) {
@@ -784,14 +785,21 @@ async function listParticipants({ status, participantType, search, limit = 100, 
   }
   if (search && String(search).trim()) {
     params.push(`%${String(search).trim().slice(0, 80)}%`);
-    filters.push(`(cp.notes ILIKE $${params.length} OR b.name ILIKE $${params.length})`);
+    filters.push(`(cp.notes ILIKE $${params.length} OR b.business_name ILIKE $${params.length})`);
   }
+  return { params, filters };
+}
+
+async function listParticipants({ status, participantType, search, limit = 100, offset = 0 } = {}) {
+  await assertCreditParticipantsReady(pool);
+  const { params, filters } = participantListFilters({ status, participantType, search });
   params.push(Math.min(200, Math.max(1, Number(limit) || 100)));
   params.push(Math.max(0, Number(offset) || 0));
   const { rows } = await pool.query(
-    `SELECT cp.*, p.status AS partner_status, b.name AS business_name,
+    `SELECT cp.*, p.status AS partner_status, b.business_name AS business_name,
             u.didit_status AS owner_didit_status,
-            hu.display_name AS helper_name, hu.didit_status AS helper_didit_status
+            NULLIF(TRIM(COALESCE(hu.first_name, '') || ' ' || COALESCE(hu.last_name, '')), '') AS helper_name,
+            hu.didit_status AS helper_didit_status
        FROM credit_participants cp
        JOIN oxsteed_credit_partners p ON p.id = cp.partner_id
        LEFT JOIN businesses b ON b.id = cp.business_id
@@ -808,6 +816,22 @@ async function listParticipants({ status, participantType, search, limit = 100, 
     businessName: row.business_name || row.helper_name || null,
     ownerDiditStatus: row.owner_didit_status || row.helper_didit_status || null,
   }));
+}
+
+// Slice D (RC-23): the filtered total behind the admin participant list
+// pagination object, using the same filters as listParticipants.
+async function countParticipants({ status, participantType, search } = {}) {
+  await assertCreditParticipantsReady(pool);
+  const { params, filters } = participantListFilters({ status, participantType, search });
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS total
+       FROM credit_participants cp
+       JOIN oxsteed_credit_partners p ON p.id = cp.partner_id
+       LEFT JOIN businesses b ON b.id = cp.business_id
+      ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`,
+    params
+  );
+  return rows[0]?.total || 0;
 }
 
 /**
@@ -1065,6 +1089,7 @@ module.exports = {
   listMyParticipants,
   listBusinessCreditRevenue,
   listParticipants,
+  countParticipants,
   activateParticipant,
   activateParticipantInTransaction,
   suspendParticipant,

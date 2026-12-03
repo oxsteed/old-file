@@ -309,6 +309,10 @@ function formatSettlement(row, { reserveStatus = null } = {}) {
     creationRequestHash: row.creation_request_hash || null,
     createdBy: row.created_by || null,
     approvedBy: row.approved_by || null,
+    // Slice D (RC-23): the approving admin's display name, resolved
+    // server-side so the UI never shows a raw admin id. Null when the
+    // approver row is gone; the client falls back to the raw id.
+    approvedByName: row.approver_name || null,
     paidAt: row.paid_at || null,
     metadata,
     createdAt: row.created_at || null,
@@ -1429,11 +1433,21 @@ async function listSettlements({ partnerId, status, currencyCode, cycleId, payou
   params.push(safeOffset);
   const offsetParam = params.length;
   const { rows } = await pool.query(
-    `SELECT s.*, p.restaurant_id, p.business_id, fr.display_name AS restaurant_name, b.business_name AS business_name
+    `SELECT s.*, p.restaurant_id, p.business_id, fr.display_name AS restaurant_name, b.business_name AS business_name,
+            COALESCE(
+              CASE
+                WHEN au.display_name_preference = 'full_name' THEN NULLIF(TRIM(COALESCE(au.first_name, '') || ' ' || COALESCE(au.last_name, '')), '')
+                WHEN au.display_name_preference = 'business_name' THEN COALESCE(ab.business_name, NULLIF(TRIM(COALESCE(au.first_name, '') || ' ' || COALESCE(au.last_name, '')), ''))
+                ELSE NULLIF(TRIM(COALESCE(au.first_name, '')), '')
+              END,
+              au.email
+            ) AS approver_name
        FROM oxsteed_credit_settlements s
        JOIN oxsteed_credit_partners p ON p.id = s.partner_id
        LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
        LEFT JOIN businesses b ON b.id = p.business_id
+       LEFT JOIN users au ON au.id = s.approved_by
+       LEFT JOIN businesses ab ON ab.user_id = au.id
       ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
       ORDER BY s.period_end DESC, s.created_at DESC
       LIMIT $${limitParam} OFFSET $${offsetParam}`,
