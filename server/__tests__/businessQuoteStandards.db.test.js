@@ -16,7 +16,7 @@ describeDb('business quote terms and scoped pricing templates',()=>{
   memberId=(await db.query(`INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status) VALUES($1,$2,$3,$4,'employee','active') RETURNING id`,[businessId,owner,reader,`standards-${reader}@example.invalid`])).rows[0].id;
   await db.query(`INSERT INTO membership_permission_overrides(membership_id,permission_id,effect,reason) SELECT $1,id,'allow','Read-only accountant' FROM team_permissions WHERE code='invoices.view'`,[memberId]);
  });
- afterAll(async()=>{await db.query('DELETE FROM business_quotes WHERE business_id=ANY($1::int[])',[[businessId,otherBusiness]]);await db.query('DELETE FROM business_leads WHERE business_id=ANY($1::int[])',[[businessId,otherBusiness]]);await db.query('DELETE FROM businesses WHERE id=ANY($1::int[])',[[businessId,otherBusiness]]);permissions.invalidateCache(businessId);await db.end();});
+ afterAll(async()=>{await db.query('DELETE FROM business_quotes WHERE business_id=ANY($1::int[])',[[businessId,otherBusiness]]);await db.query('DELETE FROM business_leads WHERE business_id=ANY($1::int[])',[[businessId,otherBusiness]]);await db.query('DELETE FROM business_audit_log WHERE business_id=ANY($1::int[])',[[businessId,otherBusiness]]);await db.query('DELETE FROM businesses WHERE id=ANY($1::int[])',[[businessId,otherBusiness]]);permissions.invalidateCache(businessId);await db.end();});
  test('business permission guards distinguish reader, writer, foreign scopes and revoked memberships',async()=>{
   const request=require('supertest');await request(app()).get(`/api/businesses/${businessId}/quote-standards`).expect(401);
   await request(app()).get(`/api/businesses/${businessId}/quote-standards`).set('x-business-user',outsider).expect(404);
@@ -57,8 +57,9 @@ describeDb('business quote terms and scoped pricing templates',()=>{
   await client.post(`/api/businesses/${businessId}/quotes/${quote.id}/send`).set('x-business-user',owner).send({}).expect(200);
   const shared=await client.get(`/api/businesses/quotes/view/${quote.token}`).expect(200);expect(shared.body.standard_terms).toBe('Reviewed custom terms');expect(shared.headers['cache-control']).toBe('no-store');expect(shared.body).not.toHaveProperty('client_email');
   await client.put(`/api/businesses/${businessId}/quotes/${quote.id}`).set('x-business-user',owner).send({standard_terms:'Secret replacement'}).expect(409);
-  const accepted=await client.post(`/api/businesses/quotes/view/${quote.token}/respond`).send({response:'approved'}).expect(200);expect(accepted.body.standard_terms).toBe('Reviewed custom terms');
-  await client.post(`/api/businesses/quotes/view/${quote.token}/respond`).send({response:'declined'}).expect(404);
+  // Slice B (BO-17, D-1177): a public quote response requires the responder's typed name.
+  const accepted=await client.post(`/api/businesses/quotes/view/${quote.token}/respond`).send({response:'approved', responderName:'Customer'}).expect(200);expect(accepted.body.standard_terms).toBe('Reviewed custom terms');
+  await client.post(`/api/businesses/quotes/view/${quote.token}/respond`).send({response:'declined', responderName:'Customer'}).expect(404);
  });
  test('invalid terms and price templates cannot be persisted',async()=>{
   await expect(standards.save(businessId,{terms:'x'.repeat(4001),expectedVersion:3})).rejects.toMatchObject({statusCode:400});
