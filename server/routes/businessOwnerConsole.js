@@ -52,7 +52,7 @@ router.post('/:businessId/appointments/:appointmentId/service-issues', authentic
 
 // 226-228 policies (owner edits; approvers act on pending items)
 router.get('/:businessId/owner/policies', ...biz('manager', 'business.view'), h(async (req, res) => res.json(await policies.read(req.business.id))));
-router.put('/:businessId/owner/policies', ...write('owner'), h(async (req, res) => res.json(await policies.update(req.business.id, req.user.id, req.body))));
+router.put('/:businessId/owner/policies', ...write('owner', 'settings.general'), h(async (req, res) => res.json(await policies.update(req.business.id, req.user.id, req.body))));
 router.post('/:businessId/owner/quotes/:quoteId/approve', ...write('manager', 'quotes.approve_discounts'), h(async (req, res) => res.json(await policies.approveQuote(req.business.id, req.user.id, req.params.quoteId))));
 router.post('/:businessId/owner/expenses/:expenseId/decision', ...write('manager', 'payouts.manage'), h(async (req, res) => res.json(await policies.decideExpense(req.business.id, req.user.id, req.params.expenseId, req.body))));
 
@@ -80,18 +80,18 @@ router.get('/:businessId/owner/capacity', ...biz('manager', 'calendar.view_all')
 router.get('/:businessId/owner/staffing-forecast', ...biz('manager', 'calendar.view_all'), h(async (req, res) => res.json(await expansion.seasonalForecast(req.business.id))));
 
 // 241-245 continuity (ownership and deputy are owner-only; recipient responds as a manager)
-router.get('/:businessId/owner/ownership-transfer', ...biz('manager'), h(async (req, res) => res.json(await continuity.transferState(req.business.id, req.user.id))));
+router.get('/:businessId/owner/ownership-transfer', ...biz('manager', 'settings.view'), h(async (req, res) => res.json(await continuity.transferState(req.business.id, req.user.id))));
 router.post('/:businessId/owner/ownership-transfer', ...write('owner', 'owner.transfer'), h(async (req, res) => res.status(201).json(await continuity.requestTransfer(req.business.id, req.user.id, req.body))));
 router.post('/:businessId/owner/ownership-transfer/:transferId/cancel', ...write('owner', 'owner.transfer'), h(async (req, res) => res.json(await continuity.cancelTransfer(req.business.id, req.user.id, req.params.transferId))));
-router.post('/:businessId/ownership-transfer/:transferId/:answer(accept|decline)', ...write('manager'), h(async (req, res) => res.json(await continuity.respondTransfer(req.business.id, req.user.id, req.params.transferId, req.params.answer === 'accept'))));
+router.post('/:businessId/ownership-transfer/:transferId/:answer(accept|decline)', ...write('manager', 'business.view'), h(async (req, res) => res.json(await continuity.respondTransfer(req.business.id, req.user.id, req.params.transferId, req.params.answer === 'accept'))));
 router.get('/:businessId/owner/deputy', ...biz('manager', 'team.view'), h(async (req, res) => res.json(await continuity.deputyState(req.business.id))));
-router.post('/:businessId/owner/deputy', ...write('owner'), h(async (req, res) => res.status(201).json(await continuity.designateDeputy(req.business.id, req.user.id, req.body))));
-router.delete('/:businessId/owner/deputy', ...write('owner'), h(async (req, res) => res.json(await continuity.endDeputy(req.business.id, req.user.id))));
+router.post('/:businessId/owner/deputy', ...write('owner', 'owner.transfer'), h(async (req, res) => res.status(201).json(await continuity.designateDeputy(req.business.id, req.user.id, req.body))));
+router.delete('/:businessId/owner/deputy', ...write('owner', 'owner.transfer'), h(async (req, res) => res.json(await continuity.endDeputy(req.business.id, req.user.id))));
 router.get('/:businessId/owner/work-transition', ...biz('manager', 'jobs.assign'), h(async (req, res) => res.json(await continuity.workPreview(req.business.id, req.query.from))));
 router.post('/:businessId/owner/work-transition', ...write('manager', 'jobs.assign'), h(async (req, res) => res.json(await continuity.transitionWork(req.business.id, req.user.id, req.body))));
 router.get('/:businessId/owner/departed-members', ...biz('manager', 'team.view'), h(async (req, res) => res.json(await continuity.departed(req.business.id))));
-router.patch('/:businessId/owner/departed-members/:recordId', ...write('owner'), h(async (req, res) => res.json(await continuity.setFormerAccess(req.business.id, req.user.id, req.params.recordId, req.body))));
-router.get('/:businessId/owner/closure-checklist', ...biz('owner'), h(async (req, res) => res.json(await continuity.closureChecklist(req.business.id))));
+router.patch('/:businessId/owner/departed-members/:recordId', ...write('owner', 'team.remove_member'), h(async (req, res) => res.json(await continuity.setFormerAccess(req.business.id, req.user.id, req.params.recordId, req.body))));
+router.get('/:businessId/owner/closure-checklist', ...biz('owner', 'settings.view'), h(async (req, res) => res.json(await continuity.closureChecklist(req.business.id))));
 router.put('/:businessId/owner/closure-plan', ...write('owner', 'owner.delete_business'), h(async (req, res) => res.json(await continuity.saveClosurePlan(req.business.id, req.user.id, req.body))));
 
 // 246-250 performance (operations: analytics.view_ops; money: analytics.view_financial)
@@ -108,10 +108,10 @@ router.get('/:businessId/work/me', ...biz('any', 'business.view'), h(async (req,
 router.get('/:businessId/work/onboarding', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workStart.onboarding(req.business.id, req.user.id))));
 // G5-24 (254): record one first-shift confirmation (location, contact, role, first task).
 router.post('/:businessId/work/onboarding/confirm', ...write('any', 'business.view'), h(async (req, res) => res.json(await workStart.confirmOnboarding(req.business.id, req.user.id, req.body))));
-router.get('/:businessId/work/access-check', ...biz('any'), h(async (req, res) => res.json(await workStart.accessCheck(req.business.id, req.user.id, ctx(req), req.query.code))));
-router.get('/:businessId/work/permission-requests', ...biz('any'), h(async (req, res) => res.json(await workStart.myPermissionRequests(req.business.id, req.user.id))));
-router.post('/:businessId/work/permission-requests', ...write('any'), h(async (req, res) => res.status(201).json(await workStart.requestPermission(req.business.id, req.user.id, ctx(req), req.body))));
-router.post('/:businessId/work/permission-requests/:requestId/cancel', ...write('any'), h(async (req, res) => res.json(await workStart.cancelPermissionRequest(req.business.id, req.user.id, req.params.requestId))));
+router.get('/:businessId/work/access-check', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workStart.accessCheck(req.business.id, req.user.id, ctx(req), req.query.code))));
+router.get('/:businessId/work/permission-requests', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workStart.myPermissionRequests(req.business.id, req.user.id))));
+router.post('/:businessId/work/permission-requests', ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workStart.requestPermission(req.business.id, req.user.id, ctx(req), req.body))));
+router.post('/:businessId/work/permission-requests/:requestId/cancel', ...write('any', 'business.view'), h(async (req, res) => res.json(await workStart.cancelPermissionRequest(req.business.id, req.user.id, req.params.requestId))));
 router.get('/:businessId/owner/permission-requests', ...biz('manager', 'team.assign_permissions'), h(async (req, res) => res.json(await workStart.permissionQueue(req.business.id))));
 router.post('/:businessId/owner/permission-requests/:requestId/decision', ...write('manager', 'team.assign_permissions'), h(async (req, res) => res.json(await workStart.decidePermission(req.business.id, req.user.id, ctx(req), req.params.requestId, req.body))));
 router.get('/:businessId/work/queue', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workStart.queue(req.business.id, req.user.id))));
@@ -132,10 +132,10 @@ router.get('/:businessId/owner/service-checklists', ...biz('manager', 'jobs.edit
 router.put('/:businessId/owner/services/:serviceId/checklist', ...write('manager', 'jobs.edit'), h(async (req, res) => res.json(await workJobs.setServiceChecklist(req.business.id, req.user.id, req.params.serviceId, req.body))));
 router.get(`${A}/progress`, ...biz('any', 'business.view'), h(async (req, res) => res.json(await workJobs.progress(req.business.id, req.user.id, ctx(req), req.params.appointmentId))));
 router.post(`${A}/progress`, ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workJobs.addProgress(req.business.id, req.user.id, req.params.appointmentId, req.body))));
-router.get('/:businessId/work/exceptions', ...biz('any'), h(async (req, res) => res.json(await workJobs.myExceptions(req.business.id, req.user.id))));
-router.post('/:businessId/work/exceptions', ...write('any'), h(async (req, res) => res.status(201).json(await workJobs.raiseException(req.business.id, req.user.id, ctx(req), req.body))));
-router.post('/:businessId/work/exceptions/:exceptionId/escalate', ...write('any'), h(async (req, res) => res.json(await workJobs.escalate(req.business.id, req.user.id, req.params.exceptionId))));
-router.patch('/:businessId/work/exceptions/:exceptionId', ...write('any'), h(async (req, res) => res.json(await workJobs.updateException(req.business.id, req.user.id, ctx(req), req.params.exceptionId, req.body))));
+router.get('/:businessId/work/exceptions', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workJobs.myExceptions(req.business.id, req.user.id))));
+router.post('/:businessId/work/exceptions', ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workJobs.raiseException(req.business.id, req.user.id, ctx(req), req.body))));
+router.post('/:businessId/work/exceptions/:exceptionId/escalate', ...write('any', 'support.escalate'), h(async (req, res) => res.json(await workJobs.escalate(req.business.id, req.user.id, req.params.exceptionId))));
+router.patch('/:businessId/work/exceptions/:exceptionId', ...write('any', 'support.manage'), h(async (req, res) => res.json(await workJobs.updateException(req.business.id, req.user.id, ctx(req), req.params.exceptionId, req.body))));
 router.get('/:businessId/owner/exceptions', ...biz('manager', 'jobs.view_all'), h(async (req, res) => res.json(await workJobs.exceptionQueue(req.business.id, req.query))));
 // 264 (G5-17): manager work report for a date range.
 router.get('/:businessId/owner/work-report', ...biz('manager', 'jobs.view_all'), h(async (req, res) => res.json(await workJobs.workReport(req.business.id, req.query))));
@@ -155,13 +155,13 @@ router.get(`${A}/handoff`, ...biz('any', 'business.view'), h(async (req, res) =>
 router.post(`${A}/handoff/ack`, ...write('any', 'business.view'), h(async (req, res) => res.json(await workComms.acknowledgeHandoff(req.business.id, req.user.id, req.params.appointmentId))));
 router.post(`${A}/team-notes`, ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workComms.addNote(req.business.id, req.user.id, ctx(req), req.params.appointmentId, req.body))));
 router.get(`${A}/notes`, ...biz('any', 'business.view'), h(async (req, res) => res.json(await workComms.notes(req.business.id, req.user.id, ctx(req), req.params.appointmentId))));
-router.get('/:businessId/work/inbox', ...biz('any'), h(async (req, res) => res.json(await workComms.inbox(req.business.id, req.user.id))));
-router.post('/:businessId/work/inbox/seen', ...write('any'), h(async (req, res) => res.json(await workComms.markInboxSeen(req.business.id, req.user.id, req.body))));
+router.get('/:businessId/work/inbox', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workComms.inbox(req.business.id, req.user.id))));
+router.post('/:businessId/work/inbox/seen', ...write('any', 'business.view'), h(async (req, res) => res.json(await workComms.markInboxSeen(req.business.id, req.user.id, req.body))));
 router.get('/:businessId/work/coverage', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workComms.coverage(req.business.id, req.user.id, ctx(req)))));
 router.post('/:businessId/work/shifts/:shiftId/coverage', ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workComms.requestCoverage(req.business.id, req.user.id, req.params.shiftId, req.body))));
 router.post('/:businessId/work/coverage/:requestId/claim', ...write('any', 'business.view'), h(async (req, res) => res.json(await workComms.claimCoverage(req.business.id, req.user.id, req.params.requestId))));
-router.post('/:businessId/work/coverage/:requestId/cancel', ...write('any'), h(async (req, res) => res.json(await workComms.cancelCoverage(req.business.id, req.user.id, req.params.requestId))));
-router.post('/:businessId/owner/coverage/:requestId/decision', ...write('manager'), h(async (req, res) => res.json(await workComms.decideCoverage(req.business.id, req.user.id, req.params.requestId, req.body))));
+router.post('/:businessId/work/coverage/:requestId/cancel', ...write('any', 'business.view'), h(async (req, res) => res.json(await workComms.cancelCoverage(req.business.id, req.user.id, req.params.requestId))));
+router.post('/:businessId/owner/coverage/:requestId/decision', ...write('manager', 'jobs.assign'), h(async (req, res) => res.json(await workComms.decideCoverage(req.business.id, req.user.id, req.params.requestId, req.body))));
 router.get('/:businessId/work/teammates', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workComms.teammates(req.business.id, req.user.id))));
 router.get('/:businessId/work/day', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workComms.day(req.business.id, req.user.id, req.query))));
 
@@ -174,8 +174,8 @@ router.delete('/:businessId/work/materials/:materialId', ...write('any', 'busine
 router.get(`${A}/assignment-history`, ...biz('any', 'business.view'), h(async (req, res) => res.json(await workOutcomes.assignmentHistory(req.business.id, req.user.id, ctx(req), req.params.appointmentId))));
 router.get('/:businessId/work/feedback', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workOutcomes.myFeedback(req.business.id, req.user.id))));
 router.get('/:businessId/work/booking-feedback', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workOutcomes.bookingFeedback(req.business.id, req.user.id, ctx(req)))));
-router.get('/:businessId/owner/feedback-followups', ...biz('manager'), h(async (req, res) => res.json(await workOutcomes.feedbackQueue(req.business.id, req.user.id, ctx(req), req.query))));
-router.patch('/:businessId/owner/feedback-followups/:followupId', ...write('manager'), h(async (req, res) => res.json(await workOutcomes.updateFollowup(req.business.id, req.user.id, ctx(req), req.params.followupId, req.body))));
+router.get('/:businessId/owner/feedback-followups', ...biz('manager', 'support.view'), h(async (req, res) => res.json(await workOutcomes.feedbackQueue(req.business.id, req.user.id, ctx(req), req.query))));
+router.patch('/:businessId/owner/feedback-followups/:followupId', ...write('manager', 'support.manage'), h(async (req, res) => res.json(await workOutcomes.updateFollowup(req.business.id, req.user.id, ctx(req), req.params.followupId, req.body))));
 
 // 291-300 continuity and leaving a scope
 router.get('/:businessId/work/handovers', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.handovers(req.business.id, req.user.id))));
@@ -189,8 +189,8 @@ router.post('/:businessId/work/delegations', ...write('any', 'business.view'), h
 router.post('/:businessId/work/delegations/:delegationId/respond', ...write('any', 'business.view'), h(async (req, res) => res.json(await workLeave.respondDelegation(req.business.id, req.user.id, req.params.delegationId, req.body))));
 router.get('/:businessId/work/end-of-shift', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.endOfShift(req.business.id, req.user.id))));
 router.put('/:businessId/work/end-of-shift', ...write('any', 'business.view'), h(async (req, res) => res.json(await workLeave.saveEndOfShift(req.business.id, req.user.id, req.body))));
-router.get('/:businessId/work/leave-preview', ...biz('any'), h(async (req, res) => res.json(await workLeave.leavePreview(req.business.id, req.user.id))));
-router.post('/:businessId/work/leave', ...write('any'), h(async (req, res) => res.json(await workLeave.leave(req.business.id, req.user.id, req.body))));
+router.get('/:businessId/work/leave-preview', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.leavePreview(req.business.id, req.user.id))));
+router.post('/:businessId/work/leave', ...write('any', 'calendar.manage_self'), h(async (req, res) => res.json(await workLeave.leave(req.business.id, req.user.id, req.body))));
 
 const claimRouter = express.Router();
 // 201 listing claims (the service checks the claimant owns the business)
