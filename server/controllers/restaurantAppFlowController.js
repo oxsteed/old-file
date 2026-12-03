@@ -3275,6 +3275,26 @@ exports.createDevicePairingCode = async (req, res, next) => {
     await assertManage(restaurant, req.user.id);
     const appKey = normalizeString(req.body.appKey || req.body.app_key, 32);
     if (!APP_KEYS.has(appKey)) throw new AppError('Validation failed', 400, 'validation_failed', { appKey: 'Unsupported app key' });
+    // RC-8: a credit_kiosk can dispense cash against a Credit balance, so
+    // pairing one is not a plain restaurant.manage action. Only the owner may
+    // issue the code, the restaurant must be an active Credit partner, and
+    // the owner must have passed Didit.
+    if (appKey === 'credit_kiosk') {
+      if (restaurant.effective_role !== 'owner') {
+        throw new AppError('Only the restaurant owner can pair a Credit kiosk', 403, 'credit_kiosk_owner_required');
+      }
+      const { rows: [partner] } = await pool.query(
+        `SELECT id FROM oxsteed_credit_partners WHERE restaurant_id = $1 AND status = 'active' LIMIT 1`,
+        [restaurantId]
+      );
+      if (!partner) {
+        throw new AppError('This restaurant is not an active OxSteed Credit partner', 409, 'credit_partner_not_active');
+      }
+      const { rows: [ownerRow] } = await pool.query('SELECT didit_status FROM users WHERE id = $1', [req.user.id]);
+      if (!require('../services/helperOnboarding').isIdentityVerified(ownerRow || {})) {
+        throw new AppError('Verify your identity before pairing a Credit kiosk', 403, 'identity_verification_required');
+      }
+    }
     const deviceName = normalizeString(req.body.deviceName || req.body.device_name, 160) || `${appKey} device`;
     const locationScope = await getLocationScope(restaurant,req.user.id);
     let locationId = parsePositiveInt(req.body.locationId ?? req.body.location_id);

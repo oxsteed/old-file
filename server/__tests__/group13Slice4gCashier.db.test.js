@@ -674,11 +674,21 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
     expect(none.body.code).toBe('credit_kiosk_shift_not_found');
   });
 
-  test('685: closing records the closeout — a failed item never blocks the close', async () => {
+  test('685 / RC-6: a failed item blocks the close unless the cashier records why, and a cash count is required', async () => {
     await resetKioskLimiter(kioskDevice.id);
     const current = await cashierGet(kioskDevice, kioskToken, '/cashier/shifts/current');
     const shiftId = current.body.shift.id;
-    const closed = await cashierPost(kioskDevice, kioskToken, `/cashier/shifts/${shiftId}/close`, {});
+    const noCount = await cashierPost(kioskDevice, kioskToken, `/cashier/shifts/${shiftId}/close`, {});
+    expect(noCount.status).toBe(400);
+    expect(noCount.body.code).toBe('credit_kiosk_cash_count_required');
+    const noNote = await cashierPost(kioskDevice, kioskToken, `/cashier/shifts/${shiftId}/close`, { physicalCashRemainingCents: 0 });
+    expect(noNote.status).toBe(409);
+    expect(noNote.body.code).toBe('credit_kiosk_closeout_failed');
+    expect((await cashierGet(kioskDevice, kioskToken, '/cashier/shifts/current')).body.shift.status).toBe('open');
+    const closed = await cashierPost(kioskDevice, kioskToken, `/cashier/shifts/${shiftId}/close`, {
+      physicalCashRemainingCents: 0,
+      discrepancyNote: 'An open hold remains from a card left at the counter',
+    });
     expect(closed.status).toBe(200);
     expect(closed.body.shift.status).toBe('closed');
     expect(closed.body.shift.closedAt).toBeTruthy();
@@ -704,6 +714,8 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
     );
     expect(row.status).toBe('closed');
     expect(row.closeout.allPassed).toBe(false);
+    expect(row.closeout.requiresManagerReview).toBe(true);
+    expect(row.closeout.discrepancyNote).toMatch(/open hold/);
     expect(row.closeout.checklist).toHaveLength(3);
   });
 
@@ -764,7 +776,7 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
       `UPDATE oxsteed_credit_kiosk_shifts SET opened_at = NOW() - INTERVAL '2 days' WHERE id = $1`,
       [opened.body.shift.id],
     );
-    const closed = await cashierPost(kioskDevice, kioskToken, `/cashier/shifts/${opened.body.shift.id}/close`, {});
+    const closed = await cashierPost(kioskDevice, kioskToken, `/cashier/shifts/${opened.body.shift.id}/close`, { physicalCashRemainingCents: 0 });
     expect(closed.status).toBe(200);
     expect(closed.body.allPassed).toBe(true);
     expect(closed.body.checklist.every((item) => item.passed)).toBe(true);
@@ -813,9 +825,15 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
       kioskDevice, kioskToken, '/cash-out',
       { credential: customer.credential, pin: '1234', amountCents }, key,
     );
-    const doConfirm = (txId, body, device = kioskDevice, token = kioskToken) => kioskPost(
-      device, token, `/cash-out/${txId}/confirm-dispense`, body,
-    );
+    // RC-4: a dispense outcome needs an open cashier shift on the device, so
+    // the helper signs a cashier on (idempotent) before confirming.
+    const doConfirm = async (txId, body, device = kioskDevice, token = kioskToken) => {
+      if (device === kioskDevice) {
+        await resetKioskLimiter(device.id);
+        await cashierPost(device, token, '/cashier/shifts', {});
+      }
+      return kioskPost(device, token, `/cash-out/${txId}/confirm-dispense`, body);
+    };
 
     async function ensureWallet(customerId) {
       // ensureCreditAccount lives inside the file's beforeAll; same shape here.
@@ -881,6 +899,11 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
 
     async function openShiftWithCash(openingCashCents) {
       await resetKioskLimiter(kioskDevice.id);
+      await pool.query(
+        `UPDATE oxsteed_credit_kiosk_shifts SET status = 'closed', closed_at = NOW()
+          WHERE device_id = $1 AND status = 'open'`,
+        [kioskDevice.id],
+      );
       const opened = await cashierPost(kioskDevice, kioskToken, '/cashier/shifts', { openingCashCents });
       expect(opened.status).toBe(201);
       expect(opened.body.shift.openingCashCents).toBe(openingCashCents);
@@ -890,7 +913,10 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
       await resetKioskLimiter(kioskDevice.id);
       const closed = await cashierPost(
         kioskDevice, kioskToken, `/cashier/shifts/${shiftId}/close`,
-        physicalCashRemainingCents == null ? {} : { physicalCashRemainingCents },
+        {
+          physicalCashRemainingCents: physicalCashRemainingCents == null ? 9000 : physicalCashRemainingCents,
+          discrepancyNote: 'Fixture: closeout discrepancy recorded for manager review',
+        },
       );
       expect(closed.status).toBe(200);
       return closed.body;
@@ -988,6 +1014,30 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
       expect(replay.body).toMatchObject({ status: 'failed', reversedCents: 2000 });
       expect(await reversalRows(txId)).toHaveLength(1);
       expect(await walletBalance(customer.walletId)).toBe(100000);
+    });
+
+    test('RC-4: a dispense cannot be confirmed with no cashier shift open', async () => {
+      const customer = await makeCashOutCustomer();
+      const res = await doCashOut(customer, 1000, `b3-co-noshift-${customer.user.id}`);
+      const txId = res.body.transaction.id;
+      await pool.query(
+        `UPDATE oxsteed_credit_kiosk_shifts SET status = 'closed', closed_at = NOW()
+          WHERE device_id = $1 AND status = 'open'`,
+        [kioskDevice.id],
+      );
+      await resetKioskLimiter(kioskDevice.id);
+      const refused = await kioskPost(kioskDevice, kioskToken, `/cash-out/${txId}/confirm-dispense`,
+        { status: 'dispensed', dispensedCents: 1000 });
+      expect(refused.status).toBe(409);
+      expect(refused.body.code).toBe('credit_kiosk_shift_required');
+      expect(await dispenseRow(txId)).toMatchObject({ status: 'pending' });
+      const confirmed = await doConfirm(txId, { status: 'dispensed', dispensedCents: 1000 });
+      expect(confirmed.status).toBe(201);
+      const { rows: [audit] } = await pool.query(
+        `SELECT after_state FROM oxsteed_credit_audit_events
+          WHERE action_type = 'credit.card.cash_out_dispense_confirmed' AND resource_id = $1`, [String(txId)],
+      );
+      expect(audit.after_state.confirmedUnderShiftId).toBeTruthy();
     });
 
     test('another device cannot confirm a cash-out (404, never 403)', async () => {

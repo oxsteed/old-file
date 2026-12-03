@@ -484,22 +484,21 @@ async function getLocationSummary(client, scope, { periodStart, periodEnd, curre
 // (687) and annotations (688).
 // ---------------------------------------------------------------------------
 
+// RC-5: restaurant-facing reads never carry internal or customer identifiers:
+// no customer id, no admin user ids, no ledger transaction id, no source run.
+// Who acted is shown by role only.
 function formatAdjustment(row) {
   return {
     id: row.id,
-    customerId: row.customer_id,
     reconciliationExceptionId: row.reconciliation_exception_id || null,
     amountCents: Number(row.amount_cents),
     direction: Number(row.amount_cents) >= 0 ? 'credit' : 'debit',
     currencyCode: row.currency_code,
     reason: row.reason,
     status: row.status,
-    proposedBy: row.proposed_by,
-    approvedBy: row.approved_by,
     proposedAt: row.proposed_at,
     approvedAt: row.approved_at,
     appliedAt: row.applied_at,
-    ledgerTransactionId: row.ledger_transaction_id,
   };
 }
 
@@ -508,8 +507,6 @@ function formatAnnotation(row) {
     id: row.id,
     exceptionId: row.exception_id,
     authorType: row.author_type,
-    authorUserId: row.author_user_id,
-    authorDeviceId: row.author_device_id == null ? null : Number(row.author_device_id),
     body: row.body,
     createdAt: row.created_at,
   };
@@ -524,7 +521,6 @@ function formatException(row, { adjustments = [], annotations = [], annotationCo
     severity: row.severity,
     status: row.status,
     summary: row.summary,
-    sourceRunId: row.source_run_id,
     resolutionNotes: typeof details.resolution_notes === 'string' ? details.resolution_notes : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

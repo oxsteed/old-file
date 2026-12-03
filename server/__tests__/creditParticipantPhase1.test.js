@@ -158,6 +158,25 @@ function installRouter() {
     if (sql.includes('SELECT business_id, restaurant_id FROM oxsteed_credit_partners WHERE id =')) {
       return Promise.resolve({ rows: [{ business_id: '33', restaurant_id: null }] });
     }
+    // RC-12: transitionPartner locks the partner row inside its transaction
+    // and runs the Didit gate there.
+    if (sql.includes('FROM oxsteed_credit_partners p') && sql.includes('JOIN food_restaurants fr')) {
+      return Promise.resolve({
+        rows: [{
+          id: PARTNER_ID, restaurant_id: '5', business_id: '33', status: 'pending',
+          restaurant_name: 'Test Restaurant', restaurant_status: 'active',
+          created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        }],
+      });
+    }
+    if (sql.includes('UPDATE oxsteed_credit_partners') && sql.includes('RETURNING')) {
+      return Promise.resolve({
+        rows: [{
+          id: PARTNER_ID, restaurant_id: '5', business_id: '33', status: 'active',
+          created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        }],
+      });
+    }
     // Business ownership for apply
     if (sql.includes('SELECT id, user_id FROM businesses WHERE id =')) {
       return Promise.resolve({ rows: [{ id: '33', user_id: global.__testApplyUser || MAKER_ID }] });
@@ -378,6 +397,14 @@ describe('partner activation maker-checker (LOCKED)', () => {
     await expect(
       decidePendingAction({ actionId: 'pa-1', decision: 'approve', decidedBy: CHECKER_ID, reason: 'approve' })
     ).rejects.toMatchObject({ code: 'credit_participant_didit_required' });
+    // RC-12: the gate ran on the activation transaction's client, before any
+    // status write.
+    const statements = mockQuery.mock.calls.map(([sql]) => String(sql));
+    const lockIndex = statements.findIndex((sql) => sql.includes('FROM oxsteed_credit_partners p') && sql.includes('FOR UPDATE'));
+    const diditIndex = statements.findIndex((sql) => sql.includes('FROM users WHERE id = ANY'));
+    expect(lockIndex).toBeGreaterThanOrEqual(0);
+    expect(diditIndex).toBeGreaterThan(lockIndex);
+    expect(statements.some((sql) => sql.includes('UPDATE oxsteed_credit_partners') && sql.includes('SET status'))).toBe(false);
   });
 
   test('direct partner activation via controller is 409 (dual-control required)', async () => {

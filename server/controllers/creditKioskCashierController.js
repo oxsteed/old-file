@@ -175,6 +175,7 @@ async function closeShift(req, res, next) {
       device: req.cashierKioskDevice, shiftId,
       physicalCashRemainingCents: req.body?.physicalCashRemainingCents
         ?? req.body?.physical_cash_remaining_cents ?? null,
+      discrepancyNote: req.body?.discrepancyNote ?? req.body?.discrepancy_note ?? null,
     });
     res.json(result);
   } catch (error) {
