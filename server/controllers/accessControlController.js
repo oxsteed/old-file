@@ -1,0 +1,147 @@
+'use strict';
+
+/**
+ * Access control center HTTP layer (admin + person-facing). Business rules
+ * live in services/access/featureAccessService.js.
+ */
+
+const service = require('../services/access/featureAccessService');
+const registry = require('../services/access/featureRegistry');
+const { getFeatureDefinition, FEATURES } = require('../services/access/featureCatalog');
+const logger = require('../utils/logger');
+
+function fail(res, err, fallback = 'Something went wrong.') {
+  const status = Number(err?.statusCode || err?.status) || 500;
+  if (status >= 500) logger.error?.('[accessControl] request failed', { error: err?.message, code: err?.code });
+  return res.status(status).json({
+    success: false,
+    code: err?.code || 'access_control_error',
+    error: status >= 500 ? fallback : err.message,
+  });
+}
+
+const wrap = (fn) => async (req, res) => {
+  try {
+    return await fn(req, res);
+  } catch (err) {
+    return fail(res, err);
+  }
+};
+
+// ── Admin ───────────────────────────────────────────────────────────────
+
+exports.listFeatures = wrap(async (req, res) => res.json(await service.listFeatures()));
+exports.getFeature = wrap(async (req, res) => res.json(await service.getFeature(req.params.key)));
+
+exports.setLevel = wrap(async (req, res) => {
+  const result = await service.requestLevelChange({
+    key: req.params.key,
+    level: req.body?.level,
+    reason: req.body?.reason,
+    adminId: req.user.id,
+    req,
+  });
+  return res.status(result.status === 'pending_second_approval' ? 202 : 200).json(result);
+});
+
+exports.approveChange = wrap(async (req, res) => res.json(await service.approveChange({
+  changeId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.rejectChange = wrap(async (req, res) => res.json(await service.rejectChange({
+  changeId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.cancelChange = wrap(async (req, res) => res.json(await service.cancelChange({
+  changeId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+
+exports.recordLicense = wrap(async (req, res) => res.json(await service.recordLicense({
+  key: req.params.key, body: req.body || {}, adminId: req.user.id, req,
+})));
+exports.removeLicense = wrap(async (req, res) => res.json(await service.removeLicense({
+  key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
+})));
+exports.markRequiresLicense = wrap(async (req, res) => res.json(await service.markRequiresLicense({
+  key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
+})));
+exports.listLicenses = wrap(async (req, res) => res.json({ licenses: await service.listLicenses() }));
+
+exports.createInvites = wrap(async (req, res) => {
+  const result = await service.createInvites({
+    key: req.params.key,
+    emails: req.body?.emails || [],
+    userIds: req.body?.userIds || [],
+    expiresInDays: req.body?.expiresInDays,
+    adminId: req.user.id,
+    req,
+  });
+  res.set('Cache-Control', 'no-store');
+  return res.status(201).json(result);
+});
+exports.revokeInvite = wrap(async (req, res) => res.json(await service.revokeInvite({
+  inviteId: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
+})));
+exports.revokeGrant = wrap(async (req, res) => res.json(await service.revokeGrant({
+  grantId: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
+})));
+exports.listInvites = wrap(async (req, res) => res.json({
+  invites: await service.listInvites({ featureKey: req.query.feature || null, status: req.query.status || null }),
+}));
+
+exports.listRequests = wrap(async (req, res) => res.json({
+  requests: await service.listRequests({ featureKey: req.query.feature || null, status: req.query.status || 'pending' }),
+}));
+exports.approveRequest = wrap(async (req, res) => res.json(await service.decideRequest({
+  requestId: req.params.id, approve: true, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.denyRequest = wrap(async (req, res) => res.json(await service.decideRequest({
+  requestId: req.params.id, approve: false, adminId: req.user.id, note: req.body?.note, req,
+})));
+
+exports.listAudit = wrap(async (req, res) => res.json({
+  entries: await service.listAudit({ featureKey: req.query.feature || null, limit: req.query.limit }),
+}));
+
+// ── Person-facing ───────────────────────────────────────────────────────
+// Never exposes license data, the kill-switch name or bridge details: only
+// the level and whether this person can use the feature.
+
+function previewAs(req) {
+  return req.get('X-OxSteed-Preview-As');
+}
+
+function clientRouteMap() {
+  return FEATURES.filter((f) => f.clientRoutes.length).map((f) => ({
+    key: f.key, routes: f.clientRoutes, allow: f.clientAllow || [],
+  }));
+}
+
+exports.myAccess = wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const features = await registry.resolveAll(req.user || null, { previewAs: previewAs(req) });
+  return res.json({ features, routes: clientRouteMap(), previewAs: req.isAdmin ? registry.normalizePreview(previewAs(req)) : null });
+});
+
+exports.featureStatus = wrap(async (req, res) => {
+  if (!getFeatureDefinition(req.params.key)) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
+  const decision = await registry.resolveAccess(req.params.key, req.user || null, { previewAs: previewAs(req) });
+  if (decision.reason === 'off') return res.status(404).json({ error: 'Not found' });
+  const request = decision.allowed ? null : await service.myRequestStatus(req.params.key, req.user?.id);
+  return res.json({
+    key: decision.key,
+    level: decision.level,
+    allowed: decision.allowed,
+    reason: decision.reason,
+    signedIn: Boolean(req.user?.id),
+    request: request ? { status: request.status, createdAt: request.created_at } : null,
+  });
+});
+
+exports.redeem = wrap(async (req, res) => res.json(await service.redeemInvite({
+  key: req.params.key, code: req.body?.code, user: req.user,
+})));
+
+exports.requestInvite = wrap(async (req, res) => {
+  const result = await service.requestInvite({ key: req.params.key, user: req.user, note: req.body?.note });
+  return res.status(result.status === 'pending' ? 202 : 200).json(result);
+});

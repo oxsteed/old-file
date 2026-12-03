@@ -180,6 +180,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/super/users/create',
   '/admin/super/search-logs',
   '/admin/super/settings',
+  '/admin/super/access-control',
   '/admin/super/audit-log',
   '/admin/super/audit-log/user-actions',
   '/admin/super/one-truth',

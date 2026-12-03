@@ -38,10 +38,21 @@ function investPilotIds() {
 
 const isInvestPilot = (userId) => !!userId && investPilotIds().has(String(userId));
 
-const investEnabled = (userId) => envFlagEnabled('INVEST_ENABLED', true) || isInvestPilot(userId);
+// Access control center (2026-12-03): the registry level Off turns Invest
+// (or commitments) off for everyone; Pro / Invite only audiences are
+// enforced by featureAccessGate on /api/invest. Pilot users keep the env
+// kill-switch bypass they had before.
+function registryOn(key) {
+  const { isLevelOn } = require('../access/featureRegistry');
+  return isLevelOn(key);
+}
+
+const investEnabled = (userId) => (envFlagEnabled('INVEST_ENABLED', true) && registryOn('invest'))
+  || (isInvestPilot(userId) && registryOn('invest'));
 
 const investCommitmentsEnabled = (userId) => investEnabled(userId)
-  && (envFlagEnabled('INVEST_COMMITMENTS_ENABLED', true) || isInvestPilot(userId));
+  && ((envFlagEnabled('INVEST_COMMITMENTS_ENABLED', true) && registryOn('investCommitments'))
+    || (isInvestPilot(userId) && registryOn('investCommitments')));
 
 function requireInvestEnabled(userId) {
   if (!investEnabled(userId)) {

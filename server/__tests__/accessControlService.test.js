@@ -1,0 +1,225 @@
+'use strict';
+// Access control center service rules: license lock on opening, two-admin
+// approval (same admin blocked), invite redeem / expire / revoke, audit.
+
+const mockQuery = jest.fn();
+const mockClient = { query: (...a) => mockQuery(...a), release: jest.fn() };
+jest.mock('../db', () => ({ query: (...a) => mockQuery(...a), connect: jest.fn(async () => mockClient) }));
+jest.mock('../utils/email', () => ({ sendEmail: jest.fn(async () => ({ success: true })) }));
+
+const service = require('../services/access/featureAccessService');
+const registry = require('../services/access/featureRegistry');
+
+const A1 = '11111111-1111-1111-1111-111111111111';
+const A2 = '22222222-2222-2222-2222-222222222222';
+const U = '33333333-3333-3333-3333-333333333333';
+const LICENSE = { license_type: 'Lender', license_number: 'L-1', region: 'FL', expires_at: '2099-01-01' };
+
+function route(handlers) {
+  const calls = [];
+  mockQuery.mockImplementation(async (sql, params) => {
+    calls.push({ sql, params });
+    for (const [re, fn] of handlers) if (re.test(sql)) return typeof fn === 'function' ? fn(sql, params) : fn;
+    return { rows: [] };
+  });
+  return calls;
+}
+const audits = (calls) => calls.filter((c) => /INSERT INTO admin_audit_log/.test(c.sql)).map((c) => c.params[1]);
+
+beforeEach(() => { mockQuery.mockReset(); registry._resetForTests(); });
+
+describe('level changes', () => {
+  test('reason is required', async () => {
+    route([]);
+    await expect(service.requestLevelChange({ key: 'templates', level: 'off', reason: '', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'reason_required' });
+  });
+
+  test('unknown level is rejected', async () => {
+    route([]);
+    await expect(service.requestLevelChange({ key: 'templates', level: 'beta', reason: 'testing it', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'invalid_level' });
+  });
+
+  test('a non-licensed change applies immediately and is audited', async () => {
+    const calls = route([[/FOR UPDATE OF f/, { rows: [{ key: 'templates', access_level: 'public', requires_license: false }] }]]);
+    await expect(service.requestLevelChange({ key: 'templates', level: 'pro', reason: 'pro launch', adminId: A1 }))
+      .resolves.toEqual({ status: 'applied', changeId: null });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.level_changed']);
+  });
+
+  test('license lock: a licensed feature cannot go public without a license', async () => {
+    const calls = route([[/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true }] }]]);
+    await expect(service.requestLevelChange({ key: 'lender', level: 'public', reason: 'open it up', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'license_required', statusCode: 409 });
+    await expect(service.requestLevelChange({ key: 'lender', level: 'pro', reason: 'open it up', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'license_required' });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+  });
+
+  test('license lock: an expired license also blocks', async () => {
+    route([[/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true, ...LICENSE, expires_at: '2020-01-01' }] }]]);
+    await expect(service.requestLevelChange({ key: 'lender', level: 'public', reason: 'open it up', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'license_required' });
+  });
+
+  test('closing a licensed feature applies immediately', async () => {
+    route([[/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true }] }]]);
+    await expect(service.requestLevelChange({ key: 'lender', level: 'off', reason: 'pause it', adminId: A1 }))
+      .resolves.toMatchObject({ status: 'applied' });
+  });
+
+  test('opening a licensed feature with a license waits for a second admin', async () => {
+    const calls = route([
+      [/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true, ...LICENSE }] }],
+      [/RETURNING id/, { rows: [{ id: 'chg-1' }] }],
+    ]);
+    await expect(service.requestLevelChange({ key: 'lender', level: 'public', reason: 'license in hand', adminId: A1 }))
+      .resolves.toEqual({ status: 'pending_second_approval', changeId: 'chg-1' });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+    expect(audits(calls)).toEqual(['access_control.level_change_requested']);
+  });
+
+  const pending = { id: 'chg-1', feature_key: 'lender', from_level: 'invite_only', to_level: 'public', status: 'pending_second_approval', requested_by: A1, reason: 'license in hand', expires_at: new Date(Date.now() + 3600e3) };
+
+  test('two-admin approval: the same admin is blocked', async () => {
+    const calls = route([
+      [/FROM platform_feature_level_changes WHERE id/, { rows: [pending] }],
+      [/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true, ...LICENSE }] }],
+    ]);
+    await expect(service.approveChange({ changeId: 'chg-1', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'access_control_self_approval_forbidden', statusCode: 403 });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+  });
+
+  test('two-admin approval: a distinct admin applies it', async () => {
+    const calls = route([
+      [/FROM platform_feature_level_changes WHERE id/, { rows: [pending] }],
+      [/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true, ...LICENSE }] }],
+    ]);
+    await expect(service.approveChange({ changeId: 'chg-1', adminId: A2 })).resolves.toMatchObject({ status: 'applied' });
+    const update = calls.find((c) => /UPDATE platform_features SET access_level/.test(c.sql));
+    expect(update.params).toEqual(['lender', 'public', A2]);
+    expect(audits(calls)).toEqual(['access_control.level_changed']);
+  });
+
+  test('approval re-checks the license', async () => {
+    route([
+      [/FROM platform_feature_level_changes WHERE id/, { rows: [pending] }],
+      [/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true }] }],
+    ]);
+    await expect(service.approveChange({ changeId: 'chg-1', adminId: A2 })).rejects.toMatchObject({ code: 'license_required' });
+  });
+
+  test('an expired pending change cannot be approved', async () => {
+    route([[/FROM platform_feature_level_changes WHERE id/, { rows: [{ ...pending, expires_at: new Date(Date.now() - 1000) }] }]]);
+    await expect(service.approveChange({ changeId: 'chg-1', adminId: A2 })).rejects.toMatchObject({ code: 'change_expired' });
+  });
+
+  test('only the requester can cancel', async () => {
+    route([[/FROM platform_feature_level_changes WHERE id/, { rows: [pending] }]]);
+    await expect(service.cancelChange({ changeId: 'chg-1', adminId: A2 })).rejects.toMatchObject({ code: 'change_cancel_forbidden' });
+  });
+});
+
+describe('license records', () => {
+  test('requires type, number and region and a future expiry', async () => {
+    route([]);
+    await expect(service.recordLicense({ key: 'lender', body: { number: '1', region: 'FL' }, adminId: A1 }))
+      .rejects.toMatchObject({ code: 'type_required' });
+    await expect(service.recordLicense({ key: 'lender', body: { type: 'a', number: '1', region: 'FL', expiresAt: '2020-01-01' }, adminId: A1 }))
+      .rejects.toMatchObject({ code: 'license_expired' });
+  });
+
+  test('saves and audits', async () => {
+    const calls = route([[/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true }] }]]);
+    await service.recordLicense({ key: 'lender', body: { type: 'Lender', number: 'L-1', region: 'FL', expiresAt: '2099-01-01', reason: 'recorded it' }, adminId: A1 });
+    expect(calls.some((c) => /INSERT INTO platform_feature_licenses/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.license_recorded']);
+  });
+});
+
+describe('invites', () => {
+  test('codes are stored hashed and returned once', async () => {
+    const calls = route([
+      [/FROM users WHERE lower\(email\)/, { rows: [] }],
+      [/INSERT INTO platform_feature_invites/, (sql, p) => ({ rows: [{ id: 'inv-1', email: p[1], user_id: p[2], expires_at: p[4] }] })],
+    ]);
+    const { invites } = await service.createInvites({ key: 'franchise', emails: ['A@x.com'], adminId: A1 });
+    expect(invites[0].code).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+    const insert = calls.find((c) => /INSERT INTO platform_feature_invites/.test(c.sql));
+    expect(insert.params[1]).toBe('a@x.com');
+    expect(insert.params[3]).toBe(service.hashCode('franchise', invites[0].code));
+    expect(insert.params).not.toContain(invites[0].code);
+    expect(audits(calls)).toEqual(['access_control.invites_created']);
+  });
+
+  test('redeem: a valid code grants access', async () => {
+    const code = 'ABCDE-FGHJK';
+    const calls = route([[/FROM platform_feature_invites\s+WHERE feature_key/, { rows: [{ id: 'inv-1', code_hash: service.hashCode('franchise', code), attempts: 0 }] }]]);
+    await expect(service.redeemInvite({ key: 'franchise', code: 'abcde fghjk', user: { id: U, email: 'u@x.com' } }))
+      .resolves.toEqual({ redeemed: true });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(true);
+  });
+
+  test('redeem: expired, revoked or someone else\'s invite is invalid (only open invites for this account are selected)', async () => {
+    const calls = route([[/FROM platform_feature_invites\s+WHERE feature_key/, { rows: [] }]]);
+    await expect(service.redeemInvite({ key: 'franchise', code: 'ABCDE-FGHJK', user: { id: U, email: 'u@x.com' } }))
+      .rejects.toMatchObject({ code: 'invite_invalid' });
+    const select = calls.find((c) => /FROM platform_feature_invites\s+WHERE feature_key/.test(c.sql));
+    expect(select.sql).toMatch(/status = 'sent' AND expires_at > NOW\(\)/);
+    expect(select.sql).toMatch(/user_id = \$2 OR/);
+  });
+
+  test('redeem: a wrong code counts an attempt and locks after the limit', async () => {
+    const calls = route([[/FROM platform_feature_invites\s+WHERE feature_key/, { rows: [{ id: 'inv-1', code_hash: service.hashCode('franchise', 'ZZZZZ-ZZZZZ'), attempts: 4 }] }]]);
+    await expect(service.redeemInvite({ key: 'franchise', code: 'ABCDE-FGHJK', user: { id: U, email: 'u@x.com' } }))
+      .rejects.toMatchObject({ code: 'invite_invalid' });
+    const update = calls.find((c) => /SET attempts = attempts \+ 1/.test(c.sql));
+    expect(update.params).toEqual([['inv-1'], service.MAX_REDEEM_ATTEMPTS]);
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+  });
+
+  test('redeem needs a signed-in account', async () => {
+    await expect(service.redeemInvite({ key: 'franchise', code: 'x', user: null })).rejects.toMatchObject({ code: 'sign_in_required' });
+  });
+
+  test('revoking a redeemed invite removes the access it gave', async () => {
+    const calls = route([
+      [/FROM platform_feature_invites WHERE id/, { rows: [{ id: 'inv-1', feature_key: 'franchise', status: 'redeemed', redeemed_by: U }] }],
+      [/UPDATE platform_feature_grants SET revoked_at/, { rows: [{ user_id: U }] }],
+    ]);
+    await expect(service.revokeInvite({ inviteId: 'inv-1', adminId: A1, reason: 'no longer needed' }))
+      .resolves.toEqual({ revoked: true, accessRemovedFor: U });
+    expect(audits(calls)).toEqual(['access_control.invite_revoked']);
+  });
+
+  test('approving an invite request grants access and is audited', async () => {
+    const calls = route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending' }] }]]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 })).resolves.toEqual({ status: 'approved' });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.request_approved']);
+  });
+
+  test('invite requests are only open for invite-only features', async () => {
+    route([[/FROM platform_features f/, { rows: [{ key: 'templates', access_level: 'public', requires_license: false }] }]]);
+    await expect(service.requestInvite({ key: 'templates', user: { id: U } })).rejects.toMatchObject({ code: 'invite_request_closed' });
+  });
+});
+
+describe('marking a feature as licensed', () => {
+  test('is one-way: already-licensed features are rejected', async () => {
+    route([[/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true }] }]]);
+    await expect(service.markRequiresLicense({ key: 'lender', reason: 'needs one', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'already_requires_license' });
+  });
+
+  test('marks and audits; the license lock then applies', async () => {
+    const calls = route([[/FOR UPDATE OF f/, { rows: [{ key: 'consulting', access_level: 'public', requires_license: false }] }]]);
+    await expect(service.markRequiresLicense({ key: 'consulting', reason: 'counsel advice', adminId: A1 }))
+      .resolves.toEqual({ requiresLicense: true });
+    expect(calls.some((c) => /SET requires_license = TRUE/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.marked_requires_license']);
+  });
+});

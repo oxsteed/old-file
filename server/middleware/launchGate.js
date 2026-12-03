@@ -171,6 +171,15 @@ function getServerLaunchVisibility() {
       ? LAUNCH_VISIBILITY[key]
       : envFlagEnabled(envKey, defaultValue);
   }
+  // Access control center: a key whose registry feature is Off is hidden
+  // for everyone (per-person Pro/Invite only is applied by
+  // services/access/launchVisibility on /api/launch-visibility).
+  const { featureKeyForLaunchKey } = require('../services/access/featureCatalog');
+  const registry = require('../services/access/featureRegistry');
+  for (const key of Object.keys(out)) {
+    const featureKey = featureKeyForLaunchKey(key);
+    if (out[key] && featureKey && registry.effectiveLevelSync(featureKey) === 'off') out[key] = false;
+  }
   return out;
 }
 
@@ -234,14 +243,37 @@ function resolveRequestPath(req) {
   return path.toLowerCase();
 }
 
+// Access control center: a launched key still honors its registry level.
+// Public passes synchronously (the common path); Off 404s like an unlaunched
+// key; Pro and Invite only resolve for this person (featureAccessGate shape).
+function registryGate(flag, req, res, next, path) {
+  // Lazy require: the registry pulls in the DB pool, and this module is
+  // loaded by lightweight callers (AI context) that never gate requests.
+  const { featureKeyForLaunchKey } = require('../services/access/featureCatalog');
+  const featureKey = featureKeyForLaunchKey(flag);
+  if (!featureKey) return next();
+  const registry = require('../services/access/featureRegistry');
+  const level = registry.effectiveLevelSync(featureKey);
+  if (level === 'public') return next();
+  if (level === 'off') {
+    logger.info('[launchGate] blocked feature switched off', { path, flag });
+    return res.status(404).json({ error: 'Not found' });
+  }
+  const { _deny } = require('./featureAccessGate');
+  return registry.resolveAccess(featureKey, req.user || null, {
+    previewAs: req.get ? req.get('X-OxSteed-Preview-As') : null,
+  }).then((decision) => (decision.allowed ? next() : _deny(res, decision)))
+    .catch(() => res.status(503).json({ success: false, code: 'feature_unavailable', message: 'Please try again shortly.' }));
+}
+
 function launchGate() {
   return (req, res, next) => {
     if (isLaunchGateDisabled()) return next();
     const path = resolveRequestPath(req);
     for (const { prefix, flag, allow } of GATED_PREFIXES) {
       if (!matchesPrefix(path, prefix)) continue;
-      if (LAUNCH_VISIBILITY[flag]) return next();
       if (allow.some((allowed) => matchesPrefix(path, allowed))) return next();
+      if (LAUNCH_VISIBILITY[flag]) return registryGate(flag, req, res, next, path);
       logger.info('[launchGate] blocked unlaunched product API', { path, flag });
       return res.status(404).json({ error: 'Not found' });
     }
@@ -255,7 +287,8 @@ function launchGate() {
 // and reads the same boot snapshot (an env flip needs a redeploy).
 function requireLaunch(flag) {
   return (req, res, next) => {
-    if (isLaunchGateDisabled() || LAUNCH_VISIBILITY[flag]) return next();
+    if (isLaunchGateDisabled()) return next();
+    if (LAUNCH_VISIBILITY[flag]) return registryGate(flag, req, res, next, resolveRequestPath(req));
     logger.info('[launchGate] blocked unlaunched product API', { path: resolveRequestPath(req), flag });
     return res.status(404).json({ error: 'Not found' });
   };

@@ -29,7 +29,10 @@ const { envFlagEnabled } = require('../middleware/featureFlags');
 // Phase 5 — Credit Everywhere: QR Credit payments stay behind this flag
 // (locked decision #10: wire behind flags before un-hide). Fail-closed.
 function qrCreditEnabled() {
-  return envFlagEnabled('QR_CREDIT_ENABLED', false);
+  // Access control center: env stays the hard switch; registry Off also
+  // turns it off (platform-wide switch: QR payers are often guests).
+  return envFlagEnabled('QR_CREDIT_ENABLED', false)
+    && require('../services/access/featureRegistry').isLevelOn('qrCredit');
 }
 
 // Route-local Redis store option, mirroring server/middleware/rateLimiter.js.

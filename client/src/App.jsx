@@ -1,6 +1,9 @@
 import PwaRuntime from './components/PwaRuntime';
 import PageShell from './components/PageShell';
 import PageLoadingState from './components/PageLoadingState';
+import { FeatureAccessProvider } from './components/featureAccess/FeatureAccessContext';
+import FeatureAccessRouteGate from './components/featureAccess/FeatureAccessRouteGate';
+import EarlyAccessPage from './pages/EarlyAccessPage';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
@@ -542,11 +545,15 @@ export default function App() {
                 <PushSoftAsk />
                 <TermsGate>
                   <SessionRecoveryBoundary>
+                  <FeatureAccessProvider>
+                  <FeatureAccessRouteGate>
                   <LaunchScopeRouteGate>
                   <Suspense fallback={<RouteLoadingFallback />}>
                   <Routes>
                     {/* ── Impersonation landing (super-admin only, new tab) ── */}
                     <Route path="/impersonate"             element={<ImpersonatePage />} />
+                    {/* ── Access control center: early access / private invite ── */}
+                    <Route path="/early-access/:featureKey" element={<EarlyAccessPage />} />
                     {/* ── Public routes ────────────────────────────────────── */}
                     <Route path="/"                        element={<Guarded>{isStatusHost ? <StatusPage /> : <ModeHomeRoute DiscoveryPage={HomePage} DashboardPage={SmartDashboard} LoadingState={RouteLoadingFallback} />}</Guarded>} />
                     <Route path="/status"                  element={<Guarded><StatusPage /></Guarded>} />
@@ -991,6 +998,8 @@ export default function App() {
                   </Routes>
                   </Suspense>
                   </LaunchScopeRouteGate>
+                  </FeatureAccessRouteGate>
+                  </FeatureAccessProvider>
                   </SessionRecoveryBoundary>
                 </TermsGate>
                 {!isStatusHost && <CookieConsent />}

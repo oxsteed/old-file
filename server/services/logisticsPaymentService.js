@@ -44,7 +44,10 @@ const STRIPE_USD_MINIMUM_CENTS = 50;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isLogisticsPaymentsEnabled() {
-  return String(process.env.LOGISTICS_PAYMENTS_ENABLED || '').trim().toLowerCase() === 'true';
+  // Access control center: the env flag stays the hard switch; the registry
+  // level Off also turns payments off (platform-wide, webhooks included).
+  if (String(process.env.LOGISTICS_PAYMENTS_ENABLED || '').trim().toLowerCase() !== 'true') return false;
+  return require('./access/featureRegistry').isLevelOn('logisticsFreightPayments');
 }
 
 function isStaffRole(role) {
