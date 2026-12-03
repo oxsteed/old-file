@@ -66,7 +66,7 @@ ALTER TABLE platform_features ADD COLUMN IF NOT EXISTS sector_key TEXT;
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'platform_features_sector_key_fkey'
+    SELECT 1 FROM pg_constraint WHERE conname = 'platform_features_sector_key_fkey' AND conrelid = 'platform_features'::regclass
   ) THEN
     ALTER TABLE platform_features
       ADD CONSTRAINT platform_features_sector_key_fkey
