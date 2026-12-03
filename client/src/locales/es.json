@@ -47788,6 +47788,7 @@
     "suspended": "Restaurante suspendido.",
     "restored": "Restaurante restaurado a pausado.",
     "verifyDone": "Verificación actualizada.",
+    "verifyQueued": "Verificación en cola. Otro administrador debe aprobarla en la cola de aprobaciones de Credit antes de que aparezca la insignia.",
     "actionFailed": "Esa acción falló.",
     "restoreNote": "Restaurar mueve un restaurante suspendido a pausado. El dueño debe reactivarlo; nunca vuelve a publicarse solo.",
     "suspendNote": "Suspender detiene los pedidos en línea y en tienda de este restaurante.",

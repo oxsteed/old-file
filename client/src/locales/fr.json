@@ -47788,6 +47788,7 @@
     "suspended": "Restaurant suspendu.",
     "restored": "Restaurant restauré en pause.",
     "verifyDone": "Vérification mise à jour.",
+    "verifyQueued": "Vérification mise en file. Un autre administrateur doit l'approuver dans la file d'approbation Credit avant que le badge n'apparaisse.",
     "actionFailed": "Cette action a échoué.",
     "restoreNote": "La restauration met un restaurant suspendu en pause. Le propriétaire doit le réactiver ; il ne se republie jamais seul.",
     "suspendNote": "La suspension arrête les commandes en ligne et en magasin de ce restaurant.",

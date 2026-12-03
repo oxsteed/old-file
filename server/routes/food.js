@@ -17,7 +17,7 @@ const oxsteedCreditPartnerCtrl = require('../controllers/oxsteedCreditPartnerCon
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { strictLimiter } = require('../middleware/rateLimiter');
-const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, generalLimiter } = require('../middleware/rateLimiter');
+const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, foodGuestTrackingLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const checkRestrictions = require('../middleware/checkRestrictions');
 // Kitchen-display device auth for the order status route: a paired kitchen
 // token authorizes Ready/Handoff transitions without a staff session (see
@@ -45,7 +45,7 @@ router.post('/restaurants/:restaurantId/campaign-click', optionalAuth, generalLi
 router.get('/restaurants/:restaurantId/locations', optionalAuth, scopeExempt('public-storefront'), ctrl.listRestaurantLocations);
 router.get('/restaurants/:restaurantId/kiosk-config', scopeExempt('public-storefront'), kiosk.getPublicKioskConfig);
 router.get('/payment-config', ctrl.getPaymentConfig);
-router.get('/orders/track/:trackingToken', ctrl.getTrackedOrder);
+router.get('/orders/track/:trackingToken', foodGuestTrackingLimiter, ctrl.getTrackedOrder);
 // Customer cancel for food orders: the marketplace cancel handler only
 // knows marketplace orders, so food orders get their own preview + cancel
 // path (optionalAuth so guest orders can cancel with their tracking token).

@@ -885,6 +885,12 @@ function hashTrackingToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
+function trackingTokenEquals(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
 function attachRestaurantHours(row) {
   if (!row || typeof row !== 'object') return row;
   const hours = evaluateOperatingHours(row.operating_hours, row.timezone);
@@ -2832,10 +2838,11 @@ exports.createRestaurant = async (req, res, next) => {
 
       const status = req.body.status === 'active' ? 'active' : 'draft';
       if (status === 'active') {
-        const gate = await require('../services/access/businessGate').checkPublish(client, {
+        const businessGate = require('../services/access/businessGate');
+        const gate = await businessGate.checkPublish(client, {
           userId: req.user.id, businessId, kind: 'restaurant',
         });
-        if (!gate.allowed) throw new AppError('This needs approved access first.', 403, gate.code);
+        if (!gate.allowed) throw new AppError(businessGate.gateMessage(gate), 403, gate.code);
       }
 
       // F-12: no modes sent means the database default set, never an empty
@@ -6434,12 +6441,13 @@ exports.updateRestaurant = async (req, res, next) => {
           [restaurantAccess.business_id],
         );
         if (!business?.published_at) {
-          const gate = await require('../services/access/businessGate').checkPublish(client, {
+          const businessGate = require('../services/access/businessGate');
+          const gate = await businessGate.checkPublish(client, {
             userId: business?.user_id || restaurantAccess.owner_user_id,
             businessId: restaurantAccess.business_id,
             kind: 'restaurant',
           });
-          if (!gate.allowed) throw new AppError('This needs approved access first.', 403, gate.code);
+          if (!gate.allowed) throw new AppError(businessGate.gateMessage(gate), 403, gate.code);
         }
       }
       let updated;
@@ -7204,7 +7212,10 @@ exports.getTrackedOrder = async (req, res, next) => {
     // Live runner location: the latest ping is only surfaced while the
     // delivery is actually en route and the ping is fresh (10 minutes).
     // Location tracking is write-only on the server otherwise.
-    const { rows: [runnerLocation] } = await pool.query(
+    const { rows: [runnerLocation] } = order.fulfillment_type !== 'delivery'
+      || ['cancelled', 'refunded', 'completed'].includes(String(order.status || '').toLowerCase())
+      ? { rows: [] }
+      : await pool.query(
       `SELECT p.latitude, p.longitude, p.captured_at
          FROM restaurant_runner_location_pings p
          JOIN restaurant_runner_tasks t
@@ -8103,10 +8114,14 @@ async function findCustomerFoodOrder(client, orderId, userId, trackingToken) {
   const order = rows[0];
   if (!order) throw new AppError('Order not found', 404, 'order_not_found');
   const isCustomer = Boolean(userId) && order.customer_id && String(order.customer_id) === String(userId);
-  const tokenMatches = Boolean(trackingToken) && (
-    order.metadata?.trackingToken === trackingToken
-    || order.metadata?.tracking_token === trackingToken
-    || order.metadata?.trackingToken === hashTrackingToken(trackingToken)
+  // F-6: a hashed row (it carries the tracking_token marker) accepts only the
+  // raw token whose hash it stores, never the stored hash itself as a bearer
+  // value. Legacy rows that stored the raw capability still match on it.
+  const storedToken = String(order.metadata?.trackingToken || '');
+  const hashedRow = Boolean(order.metadata?.tracking_token);
+  const tokenMatches = Boolean(trackingToken) && Boolean(storedToken) && (
+    trackingTokenEquals(storedToken, hashTrackingToken(trackingToken))
+    || (!hashedRow && trackingTokenEquals(storedToken, String(trackingToken)))
   );
   if (!isCustomer && !tokenMatches) throw new AppError('Order not found', 404, 'order_not_found');
   return order;

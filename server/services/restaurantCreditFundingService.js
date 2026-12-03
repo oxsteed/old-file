@@ -314,6 +314,15 @@ async function verifyManualFunding({
     return { submission: verified, replayed: false, reserve, feeCents, issuableCents };
   }, 'credit_funding_manual_verify');
 
+  if (!result.replayed && result.submission?.restaurant_id) {
+    // R-6: tell the owner what was decided; failure never undoes the decision.
+    await require('./restaurantCreditOwnerNotices').notifyRestaurantOwner({
+      restaurantId: result.submission.restaurant_id,
+      event: approve ? 'funding_verified' : 'funding_rejected',
+      referenceId: `submission-${sid}`,
+    });
+  }
+
   logger.info('manual funding verified', {
     submissionId: sid,
     restaurantId: result.submission?.restaurant_id,

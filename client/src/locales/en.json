@@ -47788,6 +47788,7 @@
     "suspended": "Restaurant suspended.",
     "restored": "Restaurant restored to paused.",
     "verifyDone": "Verification updated.",
+    "verifyQueued": "Verification queued. A different admin must approve it in the Credit approvals queue before the badge appears.",
     "actionFailed": "That action failed.",
     "restoreNote": "Restore moves a suspended restaurant to paused. The owner must re-activate it; it never silently re-lists.",
     "suspendNote": "Suspend stops online and in-store ordering for this restaurant.",

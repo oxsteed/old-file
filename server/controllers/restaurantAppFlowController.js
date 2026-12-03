@@ -2106,17 +2106,21 @@ exports.updatePublishing = async (req, res, next) => {
     // paused store and every other edit stay on the restaurant's own state machine.
     if (status === 'active' && (!restaurant.status || restaurant.status === 'draft')
         && require('../services/access/flags').businessEnforcement() !== 'off') {
-      const gate = await require('../services/access/businessGate').checkPublish(pool, {
+      const businessGate = require('../services/access/businessGate');
+      const gate = await businessGate.checkPublish(pool, {
         userId: restaurant.owner_user_id || restaurant.business_owner_id,
         businessId: restaurant.business_id,
         kind: 'restaurant',
       });
       if (!gate.allowed) {
+        const needsIdentity = gate.code === 'identity_verification_required';
         return res.status(403).json({
-          error: 'This needs approved access first.',
-          code: 'access_required',
+          error: businessGate.gateMessage(gate),
+          code: gate.code || 'access_required',
           capability: gate.capability,
-          next: `/settings/applications?apply=${encodeURIComponent(gate.capability)}`,
+          next: needsIdentity
+            ? '/verify-identity'
+            : `/settings/applications?apply=${encodeURIComponent(gate.capability)}`,
         });
       }
     }

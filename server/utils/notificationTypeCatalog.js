@@ -348,6 +348,13 @@ const NOTIFICATION_TYPES = [
   { type: 'media_reply', group: 'media' },
   { type: 'maintenance_request_assigned', group: 'restaurant' },
   { type: 'restaurant_announcement', group: 'restaurant' },
+  // R-6: Credit approval, funding and top-up decisions for the owner.
+  { type: 'restaurant_credit_approved', group: 'restaurant' },
+  { type: 'restaurant_credit_funding_rejected', group: 'restaurant' },
+  { type: 'restaurant_credit_funding_verified', group: 'restaurant' },
+  { type: 'restaurant_credit_revoked', group: 'restaurant' },
+  { type: 'restaurant_credit_suspended', group: 'restaurant' },
+  { type: 'restaurant_credit_topup_credited', group: 'restaurant' },
   { type: 'restaurant_erasure_completed', group: 'restaurant' },
   { type: 'restaurant_erasure_decided', group: 'restaurant' },
   { type: 'restaurant_erasure_requested', group: 'restaurant' },

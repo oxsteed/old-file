@@ -15,7 +15,12 @@
  *  - The issuance gate blocks approved-but-unfunded restaurants.
  */
 
+jest.mock('../services/restaurantCreditOwnerNotices', () => ({
+  notifyRestaurantOwner: jest.fn().mockResolvedValue({ sent: true }),
+}));
+
 const { mockQuery, resetMocks } = require('./setup');
+const { notifyRestaurantOwner } = require('../services/restaurantCreditOwnerNotices');
 const { isStripeAvailableFor } = require('../utils/stripeAvailability');
 const fundingService = require('../services/restaurantCreditFundingService');
 const instructionsService = require('../services/oxsteedFundingInstructionsService');
@@ -162,6 +167,9 @@ describe('verifyManualFunding', () => {
     expect(result.feeCents).toBe(250);
     expect(result.issuableCents).toBe(9750);
     expect(result.replayed).toBe(false);
+    expect(notifyRestaurantOwner).toHaveBeenCalledWith(expect.objectContaining({
+      restaurantId: RESTAURANT_ID, event: 'funding_verified',
+    }));
   });
 
   test('approve=false rejects without touching the reserve', async () => {
@@ -179,6 +187,8 @@ describe('verifyManualFunding', () => {
     });
     expect(result.rejected).toBe(true);
     expect(result.reserve).toBeNull();
+    // R-6: the owner is told the proof was rejected.
+    expect(notifyRestaurantOwner).toHaveBeenCalledWith(expect.objectContaining({ event: 'funding_rejected' }));
     // SELECT + UPDATE + audit insert: no reserve INSERT, no ledger INSERT.
     expect(mockQuery).toHaveBeenCalledTimes(3);
   });

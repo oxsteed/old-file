@@ -31,8 +31,8 @@ export default function AdminRestaurantDetail() {
     setActionError('');
     setNotice('');
     try {
-      await adminApi.post(`/admin/restaurants/${id}${path}`, body);
-      setNotice(t(successKey));
+      const response = await adminApi.post(`/admin/restaurants/${id}${path}`, body);
+      setNotice(t(response?.status === 202 ? 'adminRestaurantDetail.verifyQueued' : successKey));
       reload();
     } catch (err) {
       setActionError(serverErrorMessage(err, t('adminRestaurantDetail.actionFailed')));

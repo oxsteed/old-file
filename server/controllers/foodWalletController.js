@@ -2903,6 +2903,12 @@ async function determineFundingPathAfterApproval(restaurantId) {
   // complete until funding_status flips to 'funded'. Failure here must not
   // break the approval itself; the merchant can fetch it via the
   // funding-path endpoint.
+  // R-6: the owner hears about the approval regardless of the funding path.
+  await require('../services/restaurantCreditOwnerNotices').notifyRestaurantOwner({
+    restaurantId,
+    event: 'credit_approved',
+    referenceId: `approval-${Date.now()}`,
+  });
   try {
     const fundingService = require('../services/restaurantCreditFundingService');
     const fundingPath = await fundingService.determineFundingPath({ restaurantId });
@@ -3150,6 +3156,12 @@ exports.setRestaurantCreditApproval = async (req, res, next) => {
       });
       return approvalRow;
     }, 'food_credit_approval_update');
+
+    await require('../services/restaurantCreditOwnerNotices').notifyRestaurantOwner({
+      restaurantId,
+      event: status === 'revoked' ? 'credit_revoked' : 'credit_suspended',
+      referenceId: `${status}-${approval?.updated_at ? new Date(approval.updated_at).getTime() : Date.now()}`,
+    });
 
     res.json({
       approval: formatCreditApprovalResponse(approval, restaurant),

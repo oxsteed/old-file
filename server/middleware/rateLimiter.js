@@ -749,6 +749,22 @@ const guestUnpaidFoodOrderLimiter = rateLimit({
   },
 });
 
+// Open build list F-7: the public guest order tracker is polled by the page
+// but must not be an unmetered token oracle or live-location feed. Keyed by
+// client IP; the ceiling is far above a polling tab (~10 per minute).
+const foodGuestTrackingLimiter = rateLimit({
+  ...createStoreOption('rl:food_guest_tracking:'),
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  keyGenerator: (req) => `ip:${req.ip}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many tracking requests. Please slow down.',
+    retryAfter: '15 minutes',
+  },
+});
+
 // Super Admin credit controls can issue, adjust, suspend, and settle value.
 // They use a distinct bucket so operator activity cannot exhaust a customer
 // bucket and so the audit trail remains the primary authorization control.
@@ -1085,6 +1101,7 @@ module.exports = {
   restaurantTopupIntentLimiter,
   creditPurchaseLimiter,
   guestUnpaidFoodOrderLimiter,
+  foodGuestTrackingLimiter,
   creditAdminMutationLimiter,
   creditExportLimiter,
   foodCheckoutCompleteLimiter,
