@@ -4,7 +4,8 @@
  * navigation contract so labels and grant gates stay in one place.
  */
 import api from '../api/axios';
-import { REGULAR_NAV, SUPER_NAV, isAdminNavEntryVisible } from '../admin/layouts/AdminLayout';
+import { REGULAR_NAV, SUPER_NAV } from '../admin/layouts/AdminLayout';
+import { isAdminNavItemVisible } from '../admin/layouts/adminNavUtils';
 import { buildPaletteIndex } from '../utils/paletteIndex';
 
 // Search, scoring, and recents live in the pure module so they are
@@ -32,7 +33,12 @@ export function buildClientItems(t, projection) {
  */
 export function buildAdminItems(t, { isSuper, scopes, hasOneTruthAccess = false }) {
   const items = [];
-  const visible = (entry, superSection) => isAdminNavEntryVisible(entry, { isSuper, scopes, hasOneTruthAccess, superSection });
+  const visible = (entry, superSection) => isAdminNavItemVisible(entry, {
+    isSuper,
+    scopes,
+    hasOneTruthAccess,
+    superSection,
+  });
   const pushSection = (nav, superSection) => {
     for (const entry of nav) {
       if (!visible(entry, superSection)) continue;

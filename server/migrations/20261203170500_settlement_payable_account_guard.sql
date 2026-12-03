@@ -1,4 +1,4 @@
--- Migration 20261203170000: restore the debit-side payable check for
+-- Migration 20261203170500: restore the debit-side payable check for
 -- 'settlement' journal postings.
 --
 -- Migration 516 (settlement reversal) rewrote

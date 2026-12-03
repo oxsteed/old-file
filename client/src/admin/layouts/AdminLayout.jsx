@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect }  from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth }   from '../../hooks/useAuth';
 import { useTheme }  from '../../context/ThemeContext';
@@ -6,6 +6,13 @@ import useAdminSupportAvailability from '../hooks/useAdminSupportAvailability';
 import { useMyScopes } from '../lib/GrantGuard';
 import { useOneTruthNavAccess } from '../hooks/useOneTruthNavAccess';
 import { adminRoute } from '../adminRouteManifest';
+import {
+  isAdminNavItemVisible,
+  isNavGroupExpanded,
+  mergeNavGroups,
+  modifierHotkeyLabel,
+  nextOpenGroups,
+} from './adminNavUtils';
 import { OxSteedIcon } from '../../components/OxSteedIcon';
 import AdminOperationalNotices from '../components/AdminOperationalNotices';
 import { useTranslation } from 'react-i18next';
@@ -18,27 +25,19 @@ import {
   Search, Key, ClipboardList, Building2, CreditCard, MessageSquare,
   HeartHandshake, Calendar, UserPlus, Map, MapPinned, ShoppingCart, Layers, Fingerprint,
   AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2,
-  Settings2, Check, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks,
+  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks,
 } from 'lucide-react';
 
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
 const routePath = (key) => adminRoute(key).path;
 
 // Slice D (items 19-20): one visibility rule for every menu surface
-// (sidebar, command palette, workspace home). An entry is visible when
-// the admin holds its grant, any of its grants array, or — for One Truth —
-// an active investigation grant. Super-admins see everything; an entry
-// with neither a grant nor a grants array is super-only in the super
-// section and open to every admin in the regular section.
-export function isAdminNavEntryVisible(item, { isSuper, scopes = [], hasOneTruthAccess = false, superSection = false }) {
-  if (!item) return false;
-  const grants = item.grants || (item.grant ? [item.grant] : null);
-  const hasGrantAccess = isSuper
-    || (grants ? grants.some((grant) => scopes.includes(grant)) : !superSection)
-    || (item.investigationGrant && hasOneTruthAccess);
-  const hasInvestigationAccess = !item.investigationGrant || isSuper || hasOneTruthAccess;
-  return hasGrantAccess && hasInvestigationAccess;
-}
+// (sidebar, command palette, workspace home) lives in adminNavUtils
+// (isAdminNavItemVisible). An entry is visible when the admin holds its
+// grant, any of its grants array, or — for One Truth — an active
+// investigation grant. Super-admins see everything; an entry with neither
+// a grant nor a grants array is super-only in the super section and open
+// to every admin in the regular section.
 
 // AD-P2-9: groups that have a function landing page link their header to it.
 const GROUP_HOME_AREA = { support: 'support', trust: 'trust', money: 'finance', operations: 'operations' };
@@ -52,6 +51,32 @@ function GroupHeading({ group, t, onNavigate }) {
       {t(`adminNavGroups.${group}`)}
     </NavLink>
   );
+}
+
+const ADMIN_NAV_OPEN_KEY = 'oxsteed:admin-nav-open-groups';
+
+const INVEST_REVIEW_GRANTS = [
+  'review_invest_participation',
+  'review_invest_opportunity_publish',
+  'review_invest_close',
+  'review_invest_release_proceeds',
+];
+const LENDER_OVERSIGHT_GRANTS = [
+  'review_lender_participation',
+  'review_lender_raises',
+  'review_lender_funding',
+  'review_lender_payouts',
+  'review_lender_withdrawals',
+];
+const MONEY_APPROVAL_GRANTS = ['manage_financials', 'issue_refunds'];
+
+
+function readOpenGroups() {
+  try {
+    return JSON.parse(localStorage.getItem(ADMIN_NAV_OPEN_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
 }
 
 export const REGULAR_NAV = [
@@ -92,11 +117,14 @@ export const REGULAR_NAV = [
   // nav, so they were URL-only. Same pattern as the dead-ends item-6 set.
   { group: 'trust', tabKey: 'mediaFlags', to: routePath('mediaFlags'), icon: Flag, labelKey: 'adminNav.mediaFlags', grant: adminRoute('mediaFlags').grant },
   { group: 'trust', tabKey: 'accessRequests', to: routePath('accessRequests'), icon: FileText, labelKey: 'progressiveAccess.admin.nav', grant: adminRoute('accessRequests').grant },
-  { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue', grants: adminRoute('investReviewQueue').grants },
-  { group: 'trust', tabKey: 'lenderOversight', to: routePath('lenderOversight'), icon: Scale, labelKey: 'adminNav.lenderOversight', grants: adminRoute('lenderOversight').grants },
-  { group: 'trust', tabKey: 'disputeList', to: routePath('disputeList'), icon: Scale, labelKey: 'adminNav.disputes', grant: adminRoute('disputeList').grant },
+  { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue', grants: INVEST_REVIEW_GRANTS },
+  { group: 'trust', tabKey: 'lenderOversight', to: routePath('lenderOversight'), icon: Scale, labelKey: 'adminNav.lenderOversight', grants: LENDER_OVERSIGHT_GRANTS },
+  { group: 'trust', tabKey: 'disputeList', to: routePath('disputeList'), icon: ShieldAlert, labelKey: 'adminNav.disputes', grant: adminRoute('disputeList').grant },
   { group: 'trust', tabKey: 'restaurantMediaFlags', to: routePath('restaurantMediaFlags'), icon: Flag, labelKey: 'adminNav.restaurantMediaFlags', grant: adminRoute('restaurantMediaFlags').grant },
   { group: 'trust', tabKey: 'foodFraudSignals', to: routePath('foodFraudSignals'), icon: ShieldAlert, labelKey: 'adminNav.foodFraudSignals', grant: adminRoute('foodFraudSignals').grant },
+  // C6 (D-1022, P2-13): no manifest grant; visible to super-admins and to
+  // analysts holding an active investigation grant (isAdminNavItemVisible).
+  { group: 'trust', tabKey: 'oneTruth', to: routePath('oneTruth'), icon: Fingerprint, labelKey: 'adminNav.oneTruth', investigationGrant: true },
   { group: 'money', tabKey: 'payments', to: routePath('payments'),             icon: CreditCard,         labelKey: 'adminNav.payments',        grant: adminRoute('payments').grant },
   { group: 'money', tabKey: 'orders', to: routePath('orders'),               icon: ShoppingCart,       labelKey: 'adminNav.orders'          , grant: adminRoute('orders').grant },
   // UI gaps item 18: food orders were routed and grant-guarded but in no
@@ -114,9 +142,9 @@ export const REGULAR_NAV = [
   { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
   { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
   { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},
-  { group: 'learn', tabKey: 'learnAssessments', to: routePath('learnAssessments'), icon: BookOpen, labelKey: 'adminNav.learnAssessments', grant: adminRoute('learnAssessments').grant },
-  { group: 'learn', tabKey: 'learnCohorts', to: routePath('learnCohorts'), icon: BookOpen, labelKey: 'adminNav.learnCohorts', grant: adminRoute('learnCohorts').grant },
-  { group: 'learn', tabKey: 'learnCorrections', to: routePath('learnCorrections'), icon: BookOpen, labelKey: 'adminNav.learnCorrections', grant: adminRoute('learnCorrections').grant },
+  { group: 'learn', tabKey: 'learnAssessments', to: routePath('learnAssessments'), icon: ClipboardList, labelKey: 'adminNav.learnAssessments', grant: adminRoute('learnAssessments').grant },
+  { group: 'learn', tabKey: 'learnCohorts', to: routePath('learnCohorts'), icon: Users, labelKey: 'adminNav.learnCohorts', grant: adminRoute('learnCohorts').grant },
+  { group: 'learn', tabKey: 'learnCorrections', to: routePath('learnCorrections'), icon: ListChecks, labelKey: 'adminNav.learnCorrections', grant: adminRoute('learnCorrections').grant },
   { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search', grant: adminRoute('search').grant },
 ];
 
@@ -124,7 +152,7 @@ export const SUPER_NAV = [
   { group: 'overview', tabKey: 'superDashboard', to: routePath('superDashboard'),      icon: BarChart2,     labelKey: 'adminNav.superDashboard'  },
   { group: 'money', tabKey: 'money', to: routePath('money'),          icon: DollarSign,    labelKey: 'adminNav.money',            grant: adminRoute('money').grant },
   // ADM-016: dual-approval queue for above-threshold money movements.
-  { group: 'money', tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grants: adminRoute('moneyApprovals').grants },
+  { group: 'money', tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grants: MONEY_APPROVAL_GRANTS },
   { group: 'money', tabKey: 'restaurantCredit', to: routePath('restaurantCredit'), icon: Wallet,      labelKey: 'adminNav.restaurantCredit' },
   { group: 'money', tabKey: 'restaurantTopupApprovals', to: routePath('restaurantTopupApprovals'), icon: Wallet, labelKey: 'adminNav.restaurantTopupApprovals', grant: adminRoute('restaurantTopupApprovals').grant },
   { group: 'money', tabKey: 'oxsteedCredit', to: routePath('oxsteedCredit'), icon: Wallet,         labelKey: 'adminNav.oxsteedCredit'    , grant: adminRoute('oxsteedCredit').grant },
@@ -138,7 +166,7 @@ export const SUPER_NAV = [
   { group: 'money', tabKey: 'financials', to: routePath('financials'),     icon: DollarSign,    labelKey: 'adminNav.financials',       grant: adminRoute('financials').grant },
   { group: 'money', tabKey: 'payouts', to: routePath('payouts'),          icon: FileText,       labelKey: 'adminNav.payouts',          grant: adminRoute('payouts').grant },
   { group: 'money', tabKey: 'affiliatePayouts', to: routePath('affiliatePayouts'), icon: DollarSign, labelKey: 'adminNav.affiliatePayouts', grant: adminRoute('affiliatePayouts').grant },
-  { group: 'money', tabKey: 'affiliateQueues', to: routePath('affiliateQueues'), icon: DollarSign, labelKey: 'adminNav.affiliateQueues', grant: adminRoute('affiliateQueues').grant },
+  { group: 'money', tabKey: 'affiliateQueues', to: routePath('affiliateQueues'), icon: ListChecks, labelKey: 'adminNav.affiliateQueues', grant: adminRoute('affiliateQueues').grant },
   // Weekly self-audit 2026-11-04 item 6: these four money pages were wired
   // in manifest, AdminApp, and allowlist but appeared in no nav and no
   // palette, so they were URL-only. Each entry carries its page's grant.
@@ -172,10 +200,6 @@ export const SUPER_NAV = [
   { group: 'trust', tabKey: 'legalCcpaErasureReview', to: routePath('legalCcpaErasureReview'), icon: Trash2, labelKey: 'adminNav.legalCcpaErasureReview', grant: adminRoute('legalCcpaErasureReview').grant },
   { group: 'trust', tabKey: 'visitors', to: routePath('visitors'),    icon: Eye,         labelKey: 'adminNav.visitors',    grant: adminRoute('visitors').grant },
   { group: 'trust', tabKey: 'profileVisibility', to: routePath('profileVisibility'), icon: EyeOff, labelKey: 'adminNav.profileVisibility', grant: adminRoute('profileVisibility').grant },
-  // C6 (D-1022, P2-13): no manifest grant; the entry shows to super-admins
-  // and to analysts holding an active investigation grant (see
-  // isAdminNavEntryVisible above and useOneTruthNavAccess).
-  { group: 'trust', tabKey: 'oneTruth', to: routePath('oneTruth'),              icon: Fingerprint,   labelKey: 'adminNav.oneTruth', investigationGrant: true },
   { group: 'growth', tabKey: 'queryBuilder', to: routePath('queryBuilder'), icon: TrendingUp, labelKey: 'queryBuilder.title', grant: adminRoute('queryBuilder').grant },
   { group: 'operations', tabKey: 'serviceOps', to: routePath('serviceOps'),          icon: Activity,      labelKey: 'adminNav.serviceOps',    grant: adminRoute('serviceOps').grant },
   { group: 'operations', tabKey: 'reliability', to: routePath('reliability'),          icon: Activity,      labelKey: 'adminNav.reliability',    grant: adminRoute('reliability').grant },
@@ -233,14 +257,6 @@ const navClass = ({ isActive }) =>
       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
   }`;
 
-const superNavClass = ({ isActive }) =>
-  `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium
-   transition-all ${
-    isActive
-      ? 'bg-purple-600 text-white'
-      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
-  }`;
-
 export default function AdminLayout() {
   const { t } = useTranslation();
   const { user, logout }        = useAuth();
@@ -255,7 +271,24 @@ export default function AdminLayout() {
   const [simpleMode, setSimpleMode] = useState(readAdminNavMode);
   const [tabSettingsOpen, setTabSettingsOpen] = useState(false);
   const [tabPrefs, setTabPrefs] = useState({});
-  const searchRef = useRef(null);
+  const [openGroups, setOpenGroups] = useState(readOpenGroups);
+  const [hotkeyHint] = useState(() => modifierHotkeyLabel('K'));
+
+  const toggleGroup = (group) => {
+    setOpenGroups((current) => {
+      const next = nextOpenGroups(current, group);
+      try {
+        localStorage.setItem(ADMIN_NAV_OPEN_KEY, JSON.stringify(next));
+      } catch {
+        // Collapse state is a convenience; ignore storage failures.
+      }
+      return next;
+    });
+  };
+
+  const openCommandPalette = () => {
+    window.dispatchEvent(new CustomEvent('oxsteed:open-command-palette'));
+  };
   const {
     availability: supportAvailable,
     liveReady: supportLiveReady,
@@ -339,17 +372,15 @@ export default function AdminLayout() {
       ? SUPER_NAV.filter(({ to }) => SIMPLE_SUPER_NAV.includes(to))
       : SUPER_NAV;
     // Super-admins see everything. Plain admins only see entries backed by
-    // an explicit grant (or grants array); super-admin-only pages have no
+    // an explicit grant (or any-of grants); super-admin-only pages have no
     // grant and must not be advertised to a regular admin who would be
-    // rejected after navigation. One Truth additionally opens to analysts
-    // holding an active investigation grant.
-    const superNav = fullSuperNav.filter(
-      (item) => isAdminNavEntryVisible(item, { isSuper, scopes: myScopes, hasOneTruthAccess, superSection: true })
-    );
-    const visibleRegularNav = regularNav.filter(
-      (item) => isAdminNavEntryVisible(item, { isSuper, scopes: myScopes, hasOneTruthAccess }) && matches(item) && isEssential(item)
-    );
-    const visibleSuperNav = superNav.filter((item) => matches(item) && isEssential(item));
+    // rejected after navigation. One Truth also opens for analysts with an
+    // active investigation grant.
+    const visibility = { isSuper, scopes: myScopes, hasOneTruthAccess };
+    const allowedRegularNav = regularNav.filter((item) => isAdminNavItemVisible(item, { ...visibility, superSection: false }));
+    const allowedSuperNav = fullSuperNav.filter((item) => isAdminNavItemVisible(item, { ...visibility, superSection: true }));
+    const visibleRegularNav = allowedRegularNav.filter((item) => matches(item) && isEssential(item));
+    const visibleSuperNav = allowedSuperNav.filter((item) => matches(item) && isEssential(item));
     // C10 (D-1025, P2-9): the sidebar groups entries by job function.
     // The arrays are pre-ordered by group, so consecutive same-group items
     // form one section; a search or grant filter can split a group, and the
@@ -365,7 +396,7 @@ export default function AdminLayout() {
       return groups;
     };
 
-    const totalAdminTabs = regularNav.length + superNav.length;
+    const totalAdminTabs = allowedRegularNav.length + allowedSuperNav.length;
     const visibleAdminTabs = visibleRegularNav.length + visibleSuperNav.length;
 
     return (
@@ -485,52 +516,53 @@ export default function AdminLayout() {
           )}
         </div>
 
-        {visibleRegularNav.length > 0 && (
-          <>
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-3 mb-2">
-              {t('adminNav.operations')}
-            </p>
-            {groupNavItems(visibleRegularNav).map(({ group, items }) => (
-              <div key={group}>
+        {/* Admin layout redesign: one grouped sidebar. Regular and super
+            entries share a single section per job function, super-only
+            entries carry a SUPER tag, and groups collapse. */}
+        {mergeNavGroups(
+          groupNavItems(visibleRegularNav).map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, isSuperItem: false })) })),
+          groupNavItems(visibleSuperNav).map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, isSuperItem: true })) })),
+        ).map(({ group, items }) => {
+          const expanded = isNavGroupExpanded(openGroups, group, query);
+          const groupPanelId = `admin-nav-group-${group}`;
+          return (
+            <div key={group} className="pt-1">
+              <div className="flex items-center justify-between">
                 <GroupHeading group={group} t={t} onNavigate={closeSidebar} />
-                {items.map(({ to, icon: Icon, labelKey, external }) => (
-                  external ? (
-                    <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
-                      <Icon size={16} />
-                      {t(labelKey)}
-                    </a>
-                  ) : (
-                    <NavLink key={to} to={to} end={to === routePath('support')} className={navClass} onClick={closeSidebar}>
-                      <Icon size={16} />
-                      {t(labelKey)}
-                    </NavLink>
-                  )
-                ))}
+                <button
+                  type="button"
+                  onClick={() => { if (!query) toggleGroup(group); }}
+                  disabled={Boolean(query)}
+                  aria-expanded={expanded}
+                  aria-controls={groupPanelId}
+                  aria-label={t(expanded ? 'adminNav.collapseGroup' : 'adminNav.expandGroup', { group: t(`adminNavGroups.${group}`) })}
+                  className="mr-1 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-gray-900 dark:hover:text-white disabled:cursor-default disabled:hover:text-gray-500" data-track-private
+                >
+                  <span>{items.length}</span>
+                  <ChevronDown size={12} className={`transition-transform ${expanded ? '' : '-rotate-90'}`} />
+                </button>
               </div>
-            ))}
-          </>
-        )}
-
-        {visibleSuperNav.length > 0 && (
-          <>
-            <div className="pt-4 pb-2">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-3">
-                {t('adminNav.superAdmin')}
-              </p>
-            </div>
-            {groupNavItems(visibleSuperNav).map(({ group, items }) => (
-              <div key={group}>
-                <GroupHeading group={group} t={t} onNavigate={closeSidebar} />
-                {items.map(({ to, icon: Icon, labelKey }) => (
-                  <NavLink key={to} to={to} className={superNavClass} onClick={closeSidebar}>
+              <div id={groupPanelId} hidden={!expanded}>
+              {expanded && items.map(({ to, icon: Icon, labelKey, external, isSuperItem }) => (
+                external ? (
+                  <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
                     <Icon size={16} />
-                    {t(labelKey)}
+                    <span className="flex-1 truncate">{t(labelKey)}</span>
+                  </a>
+                ) : (
+                  <NavLink key={to} to={to} end={to === routePath('support')} className={navClass} onClick={closeSidebar}>
+                    <Icon size={16} />
+                    <span className="flex-1 truncate">{t(labelKey)}</span>
+                    {isSuperItem && (
+                      <span className="inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-semibold tracking-wide bg-purple-700 text-white">{t('adminNav.superTag')}</span>
+                    )}
                   </NavLink>
-                ))}
+                )
+              ))}
               </div>
-            ))}
-          </>
-        )}
+            </div>
+          );
+        })}
         {!visibleRegularNav.length && !visibleSuperNav.length && (
           <p className="px-3 py-4 text-xs text-gray-500">{t('adminNav.noMatch')}</p>
         )}
@@ -633,7 +665,6 @@ export default function AdminLayout() {
             <div className="relative">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
               <input
-                ref={searchRef}
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder={t('adminNav.searchMobile')}
@@ -654,17 +685,41 @@ export default function AdminLayout() {
 
         {/* Desktop search bar */}
         <div className="hidden lg:flex items-center px-4 py-2.5 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shrink-0">
-          <form onSubmit={handleSearchSubmit} className="w-full max-w-sm" data-track-private>
+          <form onSubmit={handleSearchSubmit} className="w-full max-w-xl" data-track-private>
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
               <input
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder={t('adminNav.searchDesktop')}
-                className="w-full pl-9 pr-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                className="w-full pl-9 pr-16 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
               />
+              {/* Cmd/Ctrl+K is owned by CommandPalette; this hint only opens it. */}
+              <button
+                type="button"
+                onClick={openCommandPalette}
+                aria-label={t('adminNav.openCommandPalette', { shortcut: hotkeyHint })}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-300 dark:border-gray-700 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-gray-900 dark:hover:text-white" data-track-private
+              >
+                <kbd className="font-sans">{hotkeyHint}</kbd>
+              </button>
             </div>
           </form>
+          <div className="ml-auto flex items-center gap-3 pl-4">
+            <span className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400">
+              <span className={`h-2 w-2 rounded-full ${supportLiveReady ? 'bg-green-500' : supportAvailable ? 'bg-amber-400' : 'bg-gray-500'}`} />
+              {t('adminNav.liveSupport')}: {supportLiveReady ? t('adminNav.liveReady') : supportAvailable ? t('adminNav.liveConnecting') : t('adminNav.liveOffline')}
+            </span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? t('adminNav.lightMode') : t('adminNav.darkMode')}
+              title={isDark ? t('adminNav.lightMode') : t('adminNav.darkMode')}
+              className="p-1.5 rounded-lg text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-all" data-track-private
+            >
+              {isDark ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+          </div>
         </div>
 
         <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950">

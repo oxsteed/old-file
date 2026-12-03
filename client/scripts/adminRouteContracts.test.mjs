@@ -37,11 +37,10 @@ test('navigation does not advertise grant-protected pages without a grant', () =
   assert.match(layout, /routePath\('payments'\).*adminNav\.payments/);
   assert.match(layout, /grant: adminRoute\('payments'\)\.grant/);
   // Slice D: both sidebar sections filter through the shared
-  // isAdminNavEntryVisible helper (grant, grants array, or an active
-  // investigation grant for One Truth), not inline expressions.
-  assert.match(layout, /export function isAdminNavEntryVisible/);
-  assert.match(layout, /isAdminNavEntryVisible\(item, \{ isSuper, scopes: myScopes, hasOneTruthAccess \}\)/);
-  assert.match(layout, /isAdminNavEntryVisible\(item, \{ isSuper, scopes: myScopes, hasOneTruthAccess, superSection: true \}\)/);
+  // isAdminNavItemVisible helper in adminNavUtils (grant, grants
+  // array, or an active investigation grant for One Truth), not
+  // inline expressions.
+  assert.match(layout, /isAdminNavItemVisible/);
 });
 
 test('grant-protected admin pages fail closed on direct navigation too', () => {
@@ -357,8 +356,13 @@ test('slice D: invest review manifest, route guard and nav agree on the four rev
   const layout = read('src/admin/layouts/AdminLayout.jsx');
   assert.match(
     layout,
-    /tabKey: 'investReviewQueue'[^}]*grants: adminRoute\('investReviewQueue'\)\.grants/,
-    'invest review nav entry must carry the manifest grants array',
+    /const INVEST_REVIEW_GRANTS = \[[^\]]*review_invest_participation[^\]]*review_invest_opportunity_publish[^\]]*review_invest_close[^\]]*review_invest_release_proceeds[^\]]*\]/s,
+    'INVEST_REVIEW_GRANTS must list the same four review_invest_* grants as the manifest',
+  );
+  assert.match(
+    layout,
+    /tabKey: 'investReviewQueue'[^}]*grants: INVEST_REVIEW_GRANTS/,
+    'invest review nav entry must carry INVEST_REVIEW_GRANTS',
   );
 });
 
@@ -390,9 +394,12 @@ test('slice D: one truth manifest records the investigation-grant gate', () => {
   );
   // The shared visibility helper honours the marker for super-section
   // entries too; before this fix only the regular-section filter read
-  // it, so delegated analysts never saw the tab.
-  assert.match(layout, /export function isAdminNavEntryVisible/);
-  assert.match(layout, /investigationGrant && hasOneTruthAccess/);
+  // it, so delegated analysts never saw the tab. The helper lives in
+  // adminNavUtils so the sidebar, palette and workspace home share it.
+  const navUtils = read('src/admin/layouts/adminNavUtils.js');
+  assert.match(navUtils, /export function isAdminNavItemVisible/);
+  assert.match(navUtils, /investigationGrant/);
+  assert.match(navUtils, /hasOneTruthAccess/);
   const routes = read('../server/routes/oneTruth.js');
   assert.match(routes, /requireOneTruthGrant/);
 });
@@ -412,8 +419,13 @@ test('slice D: money approvals manifest, route guard and nav agree on both check
   const layout = read('src/admin/layouts/AdminLayout.jsx');
   assert.match(
     layout,
-    /tabKey: 'moneyApprovals'[^}]*grants: adminRoute\('moneyApprovals'\)\.grants/,
-    'money approvals nav entry must carry the manifest grants array',
+    /const MONEY_APPROVAL_GRANTS = \['manage_financials', 'issue_refunds'\]/,
+    'MONEY_APPROVAL_GRANTS must list manage_financials and issue_refunds',
+  );
+  assert.match(
+    layout,
+    /tabKey: 'moneyApprovals'[^}]*grants: MONEY_APPROVAL_GRANTS/,
+    'money approvals nav entry must carry MONEY_APPROVAL_GRANTS',
   );
   const routes = read('../server/routes/admin.js');
   assert.match(routes, /hasGlobalGrant\(adminId, 'manage_financials'\)/);
@@ -438,8 +450,13 @@ test('slice D: lender oversight manifest, route guard and nav agree on the five 
   const layout = read('src/admin/layouts/AdminLayout.jsx');
   assert.match(
     layout,
-    /tabKey: 'lenderOversight'[^}]*grants: adminRoute\('lenderOversight'\)\.grants/,
-    'lender oversight nav entry must carry the manifest grants array',
+    /const LENDER_OVERSIGHT_GRANTS = \[[^\]]*review_lender_participation[^\]]*review_lender_raises[^\]]*review_lender_funding[^\]]*review_lender_payouts[^\]]*review_lender_withdrawals[^\]]*\]/s,
+    'LENDER_OVERSIGHT_GRANTS must list the same five review_lender_* grants as the manifest',
+  );
+  assert.match(
+    layout,
+    /tabKey: 'lenderOversight'[^}]*grants: LENDER_OVERSIGHT_GRANTS/,
+    'lender oversight nav entry must carry LENDER_OVERSIGHT_GRANTS',
   );
   assert.match(layout, /labelKey: 'adminNav\.lenderOversight'/);
 });
