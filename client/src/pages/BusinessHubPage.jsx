@@ -170,7 +170,7 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
         {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : historyError ? (
           <div role="alert">
             <p>{t('businessHub.creditHistoryLoadFailed')}</p>
-            <button type="button" className="bh-btn" onClick={loadHistory}>{t('businessHub.creditRevenueRetry')}</button>
+            <button type="button" className="bh-btn" onClick={loadHistory} data-track="ui.83b215c0c9.119">{t('businessHub.creditRevenueRetry')}</button>
           </div>
         ) : history.length === 0 ? (
           <p>{t('businessHub.creditHistoryEmpty', { defaultValue: 'No member Credit funded yet.' })}</p>
@@ -258,7 +258,7 @@ function BusinessCreditRevenueSection({ businessId, currency }) {
       {loading ? <p className="bh-loading">{t('businessHub.loading')}</p> : error ? (
         <div role="alert">
           <p>{error}</p>
-          <button type="button" className="bh-btn" onClick={load}>{t('businessHub.creditRevenueRetry')}</button>
+          <button type="button" className="bh-btn" onClick={load} data-track="ui.83b215c0c9.120">{t('businessHub.creditRevenueRetry')}</button>
         </div>
       ) : !revenue?.participants?.length ? (
         <div>
