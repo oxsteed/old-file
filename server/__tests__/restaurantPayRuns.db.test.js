@@ -445,7 +445,7 @@ ddescribe('F-22 pay-run records', () => {
          ($1, $2, 'Ana', 10, 0, 1500, 15000, 15000, 2000, 500, 0, 1500, 17000),
          ($1, $3, 'Ben', 5, 0, 1800, 9000, 9000, 0, 0, 0, 0, 9000)
        RETURNING id, total_pay_cents`,
-      [runId, F.owner, F.checker]
+      [runId, F.owner, F.manager]
     );
     const [lineA, lineB] = lines;
     const finalized = await call(
@@ -571,7 +571,7 @@ ddescribe('F-22 pay-run records', () => {
        VALUES ($1, $2, 'Ana', 10, 1500, 15000, 0, 0, 15000),
               ($1, $3, 'Ben', 5, 1800, 9000, 0, 0, 9000)
        RETURNING id`,
-      [runId, F.owner, F.checker]
+      [runId, F.owner, F.manager]
     );
     await call(
       controller.finalizePayRun,
@@ -614,7 +614,7 @@ ddescribe('F-22 pay-run records', () => {
        VALUES ($1, $2, 'Ana', 10, 1500, 15000, 0, 0, 15000),
               ($1, $3, 'Ben', 5, 1800, 9000, 0, 0, 9000)
        RETURNING id, total_pay_cents`,
-      [runId, F.owner, F.checker]
+      [runId, F.owner, F.manager]
     );
     await call(
       controller.finalizePayRun,
