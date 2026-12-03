@@ -39,4 +39,20 @@ describe('forceQueue on the named money rails', () => {
     const source = read('controllers/adminOrdersController.js');
     expect(source).toMatch(/dualApproval: \{\s*[^}]*movementType: 'marketplace_refund',\s*forceQueue: true,/s);
   });
+
+  // AD-P1-2: the service queues every movement regardless of forceQueue, so
+  // a future call site that drops the flag still fails closed; no site may
+  // opt out explicitly, and the service must not reintroduce a bypass.
+  test('no caller opts out of the queue and the service has no below-threshold bypass', () => {
+    const files = [...CALL_SITES, 'controllers/restaurantCreditFundingController.js',
+      'controllers/disputeAdminController.js', 'controllers/superAdminController.js',
+      'controllers/paymentController.js', 'services/invest/settlementService.js'];
+    for (const rel of files) {
+      expect(read(rel)).not.toMatch(/forceQueue:\s*false/);
+    }
+    const service = read('services/dualApprovalService.js');
+    expect(service).not.toMatch(/queued:\s*false/);
+    expect(service).not.toMatch(/forceQueue\s*=\s*false/);
+    expect(service).not.toMatch(/movementRequiresDualApproval\(amount\)/);
+  });
 });

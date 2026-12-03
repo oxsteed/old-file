@@ -5,19 +5,21 @@
  *
  * Single-admin approval could move money on every rail (job refunds,
  * marketplace refunds, dispute refunds, restaurant payouts, affiliate
- * payouts). Movements at or above the configured threshold are recorded as
- * pending and only execute after a DIFFERENT admin approves them.
+ * payouts). Every movement is recorded as pending and only executes after a
+ * DIFFERENT admin approves it (audit AD-P1-2: maker-checker on all rails,
+ * not only above $500).
  *
- * Threshold (confirmed $500 by Emile, 2026-10-31; audit item 12):
- *   1. platform_settings.money_dual_approval_threshold_cents (runtime tunable;
- *      migration 20261031072649 seeds the confirmed 50000 where unset)
+ * Threshold (informational only since AD-P1-2):
+ *   1. platform_settings.money_dual_approval_threshold_cents
  *   2. env MONEY_DUAL_APPROVAL_THRESHOLD_CENTS
  *   3. default 50000 ($500.00)
+ * The threshold no longer gates anything: no setting, env var or caller
+ * option can make a registered movement execute on a single admin.
  *
  * Fail-closed rules:
- * - Below threshold the executor runs immediately (current single-approval
- *   behavior, now with step-up where the rail already requires it).
- * - At/above threshold the movement is queued 'pending' and nothing moves.
+ * - Every movement is queued 'pending' regardless of amount; nothing moves
+ *   until a different admin approves. requestMoneyMovementApproval never
+ *   returns an unqueued result.
  * - Approval requires a locked row (FOR UPDATE), pending status, and a
  *   checker different from the maker. The executor runs inside the same
  *   transaction that marks the row executed: a crash cannot approve without
@@ -101,17 +103,12 @@ function namespacedIdempotencyKey(movementType, supplied) {
 }
 
 /**
- * Queue a money movement for dual approval, or report that it is below the
- * threshold. Never moves money itself.
+ * Queue a money movement for dual approval. Never moves money itself.
  *
- * Returns { queued: false } when below threshold (caller executes directly),
- * or { queued: true, approval, replay } when queued.
- *
- * forceQueue: always queue, even below the threshold. Business-initiated
- * refund requests (G-20) use this: the requester must never be able to
- * execute the refund themselves, so the movement always waits for a
- * platform-admin approval. Same by-design bypass as fee_config_change,
- * which queues every change.
+ * Always returns { queued: true, approval, replay }. Callers still pass
+ * forceQueue: true (pinned by forceQueueRails.test.js) but the service no
+ * longer honors a below-threshold bypass, so a call site that omits it or
+ * passes false is still queued.
  */
 async function requestMoneyMovementApproval({
   movementType,
@@ -121,7 +118,6 @@ async function requestMoneyMovementApproval({
   requestedBy,
   idempotencyKey,
   payload = {},
-  forceQueue = false,
 }) {
   // Self-healing registration: the executors are registered at server
   // startup (routes/admin.js), but a rail reached without that wiring must
@@ -142,10 +138,6 @@ async function requestMoneyMovementApproval({
     throw new AppError('amountCents must be a positive integer', 400, 'money_movement_invalid_amount');
   }
   if (!requestedBy) throw new AppError('requestedBy is required', 400, 'money_movement_actor_required');
-
-  if (!(await movementRequiresDualApproval(amount)) && !forceQueue) {
-    return { queued: false };
-  }
 
   const key = namespacedIdempotencyKey(movementType, idempotencyKey);
   return withTransaction(pool, async (client) => {
