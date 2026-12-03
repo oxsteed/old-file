@@ -107,6 +107,11 @@ export const retryBusinessCreditTopup = (businessId, topupId, idempotencyKey) =>
 export const listBusinessCreditTopups = (businessId) =>
   api.get(`/businesses/${businessId}/credit-topups`).then(r => r.data?.topups || []);
 
+// Slice C item 15 (BO-15): the business owner's Credit revenue read —
+// participants, settlements, payouts and totals for one business.
+export const getBusinessCreditRevenue = (businessId) =>
+  api.get(`/businesses/${businessId}/credit-revenue`).then(r => r.data);
+
 // G-20: business-initiated refund requests. The request always queues for
 // platform-admin approval; the requester can never execute the refund.
 export const requestJobRefund = (businessId, jobId, payload) =>

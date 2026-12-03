@@ -131,7 +131,7 @@ import { normalizeWebsite, DESCRIPTION_MAX } from '../utils/businessProfileEdito
 import '../styles/BusinessHubPage.css';
 import './food/OxsteedCreditPage.css';
 import OxsteedCreditTopupPanel from '../components/credit/OxsteedCreditTopupPanel';
-import { listBusinessCreditTopups } from '../api/businesses';
+import { getBusinessCreditRevenue, listBusinessCreditTopups } from '../api/businesses';
 
 // G-22: business-funded Credit tab content. The owner/manager names a
 // member, records why the business is funding them, and pays with their own
@@ -183,6 +183,128 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
         )}
       </section>
     </div>
+  );
+}
+
+// Slice C item 15 (BO-15): the business owner's Credit revenue view —
+// Credit received, settlements, payouts and participant status for this
+// business, from GET /businesses/:id/credit-revenue. A failed load shows
+// an error with a retry, never an empty state. Settlement and payout
+// statuses use the credit namespace's localized status keys; participant
+// types use the localized admin participant-type keys.
+const CREDIT_REVENUE_SETTLEMENT_STATUS_KEY = {
+  pending: 'statusPending',
+  approved: 'statusApproved',
+  paid: 'statusPaid',
+  reversed: 'statusReversed',
+  disputed: 'statusDisputed',
+  voided: 'statusVoided',
+};
+const CREDIT_REVENUE_PAYOUT_STATUS_KEY = {
+  none: 'statusNone',
+  initiated: 'statusInitiated',
+  paid: 'statusPaid',
+  failed: 'statusFailed',
+};
+const CREDIT_REVENUE_PARTICIPANT_TYPE_KEY = {
+  restaurant: 'adminParticipantTypeRestaurant',
+  business: 'adminParticipantTypeBusiness',
+  helper: 'adminParticipantTypeHelper',
+  subscription_merchant: 'adminParticipantTypeSubscriptionMerchant',
+  qr_merchant: 'adminParticipantTypeQrMerchant',
+  delivery_merchant: 'adminParticipantTypeDeliveryMerchant',
+  consulting_seller: 'adminParticipantTypeConsultingSeller',
+  invoice_seller: 'adminParticipantTypeInvoiceSeller',
+  product_seller: 'adminParticipantTypeProductSeller',
+  rental_seller: 'adminParticipantTypeRentalSeller',
+  logistics: 'adminParticipantTypeLogistics',
+};
+const CREDIT_REVENUE_PARTICIPANT_STATUS_KEY = {
+  pending: 'creditApplyStatusPending',
+  active: 'creditApplyStatusActive',
+  suspended: 'creditApplyStatusSuspended',
+  revoked: 'creditApplyStatusRevoked',
+};
+
+function BusinessCreditRevenueSection({ businessId, currency }) {
+  const { t } = useTranslation();
+  const { t: ct } = useTranslation('credit');
+  const [revenue, setRevenue] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setLoading(true);
+    setError('');
+    getBusinessCreditRevenue(businessId)
+      .then((data) => { setRevenue(data); setError(''); })
+      .catch(() => { setRevenue(null); setError(t('businessHub.creditRevenueLoadFailed')); })
+      .finally(() => setLoading(false));
+  }, [businessId, t]);
+  useEffect(() => { load(); }, [load]);
+  const totalsCurrency = revenue?.partners?.[0]?.settlementCurrencyCode || currency || 'USD';
+  return (
+    <section className="bh-card" aria-labelledby="bh-credit-revenue">
+      <h2 id="bh-credit-revenue">{t('businessHub.creditRevenueTitle')}</h2>
+      <p>{t('businessHub.creditRevenueIntro')}</p>
+      {loading ? <p className="bh-loading">{t('businessHub.loading')}</p> : error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <button type="button" className="bh-btn" onClick={load}>{t('businessHub.creditRevenueRetry')}</button>
+        </div>
+      ) : !revenue?.participants?.length ? (
+        <div>
+          <p>{t('businessHub.creditRevenueApplyLead')}</p>
+          <Link to="/credit/apply" className="bh-btn primary">{t('businessHub.creditRevenueApplyLink')}</Link>
+        </div>
+      ) : (
+        <div>
+          <ul>
+            {revenue.participants.map((participant) => (
+              <li key={participant.participantId}>
+                {ct(CREDIT_REVENUE_PARTICIPANT_TYPE_KEY[participant.participantType] || 'adminParticipantTypeBusiness')}
+                {' · '}
+                {ct(CREDIT_REVENUE_PARTICIPANT_STATUS_KEY[participant.status] || 'creditApplyStatusPending')}
+                {(participant.partnerStatus === 'suspended' || participant.partnerStatus === 'terminated') && (
+                  <>
+                    {' · '}
+                    {ct(participant.partnerStatus === 'suspended' ? 'creditApplyPartnerSuspended' : 'creditApplyPartnerTerminated')}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p>
+            <Link to="/credit/apply">{t('businessHub.creditRevenueViewApplication')}</Link>
+          </p>
+          <dl>
+            <div><dt>{t('businessHub.creditRevenueReceived')}</dt><dd>{formatMoney((revenue.totals?.receivedGrossCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+            <div><dt>{t('businessHub.creditRevenuePending')}</dt><dd>{formatMoney((revenue.totals?.pendingNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+            <div><dt>{t('businessHub.creditRevenuePaid')}</dt><dd>{formatMoney((revenue.totals?.paidNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+            <div><dt>{t('businessHub.creditRevenueReversed')}</dt><dd>{formatMoney((revenue.totals?.reversedNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+          </dl>
+          <h3>{t('businessHub.creditRevenueSettlements')}</h3>
+          {revenue.settlements?.length === 0 ? (
+            <p>{t('businessHub.creditRevenueNoSettlements')}</p>
+          ) : (
+            <table className="bh-table">
+              <thead><tr><th>{t('businessHub.creditRevenuePeriod')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditRevenueNet')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditRevenuePayout')}</th><th>{t('businessHub.creditRevenuePaidAt')}</th></tr></thead>
+              <tbody>
+                {revenue.settlements.map((settlement) => (
+                  <tr key={settlement.id}>
+                    <td>{fmtDate(settlement.periodStart)} – {fmtDate(settlement.periodEnd)}</td>
+                    <td>{formatMoney((settlement.grossCents || 0) / 100, { currency: settlement.currencyCode || totalsCurrency })}</td>
+                    <td>{formatMoney((settlement.netCents || 0) / 100, { currency: settlement.currencyCode || totalsCurrency })}</td>
+                    <td>{ct(CREDIT_REVENUE_SETTLEMENT_STATUS_KEY[settlement.status] || 'statusPending')}</td>
+                    <td>{ct(CREDIT_REVENUE_PAYOUT_STATUS_KEY[settlement.payoutStatus || 'none'] || 'statusNone')}</td>
+                    <td>{settlement.paidAt ? fmtDate(settlement.paidAt) : '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -2368,7 +2490,10 @@ function BusinessHubInner() {
 
             {/* ── Member Credit tab (G-22) ───────────────────────────── */}
             {tab === 'credit' && bizId && ['owner', 'manager'].includes(currentRole) && (
-              <BusinessCreditFundingTab businessId={bizId} members={members} currency={currency} />
+              <>
+                <BusinessCreditRevenueSection businessId={bizId} currency={currency} />
+                <BusinessCreditFundingTab businessId={bizId} members={members} currency={currency} />
+              </>
             )}
 
             {/* ── Tax tab ──────────────────────────────────────────── */}

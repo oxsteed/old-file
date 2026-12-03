@@ -113,6 +113,7 @@ const {
   enrollParticipant,
   getParticipant,
   listMyParticipants,
+  listBusinessCreditRevenue,
   listParticipants,
 } = require('../services/oxsteedCreditParticipantService');
 const {
@@ -2315,6 +2316,21 @@ async function getMyParticipants(req, res, next) {
   }
 }
 
+/**
+ * Slice C item 15 (BO-15, D-1179): business Credit revenue read for the
+ * hub credit tab — participants, settlements, payouts and totals for one
+ * business. Tenancy + finance-read permission are enforced by the route
+ * (bizIdAccess + FINANCE_READ_CODES, same as the invoices read).
+ */
+async function getBusinessCreditRevenue(req, res, next) {
+  try {
+    const revenue = await listBusinessCreditRevenue(req.params.id);
+    return res.json(revenue);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function createAdminAgreement(req, res, next) {
   try {
     // ADM-082: agreements set partner spending terms; require a fresh
@@ -3069,6 +3085,7 @@ module.exports = {
   enrollAdminParticipant,
   applyForCredit,
   getMyParticipants,
+  getBusinessCreditRevenue,
   createAdminAgreement,
   transitionAdminAgreement,
   upsertAdminEntitlement,

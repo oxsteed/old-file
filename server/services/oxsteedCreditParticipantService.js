@@ -559,6 +559,14 @@ async function listMyParticipants(userId) {
       ORDER BY cp.created_at DESC`,
     [userId],
   );
+  return decorateParticipants(rows);
+}
+
+// Shared participant decoration (checklist + suspended/terminated reason
+// and date): the same derivation listMyParticipants applies to the
+// caller's own rows, reused by the business Credit revenue read so the
+// hub shows the identical status the apply page shows.
+async function decorateParticipants(rows) {
   const participants = rows.map((row) => ({ ...formatParticipant(row), partnerStatus: row.partner_status || null }));
   if (!participants.length) return participants;
   // Maker-checker state (655, D-359): an open
@@ -594,6 +602,65 @@ async function listMyParticipants(userId) {
       partnerStatusReason: change?.reason || null,
     };
   });
+}
+
+/**
+ * Slice C item 15 (BO-15, D-1179): the business owner's Credit revenue
+ * read. Participants for this business (with the same activation
+ * checklist and partner status the apply page shows), the settlements
+ * of every partner row the business owns, and received / pending /
+ * paid totals. Read-only; nothing here moves money.
+ */
+async function listBusinessCreditRevenue(businessId) {
+  const normalizedBusinessId = Number(businessId);
+  if (!Number.isSafeInteger(normalizedBusinessId) || normalizedBusinessId <= 0) {
+    throw new AppError('Business not found', 404, 'business_not_found');
+  }
+  await assertCreditParticipantsReady(pool);
+  const { rows: businessRows } = await pool.query(
+    `SELECT id FROM businesses WHERE id = $1 AND deleted_at IS NULL`,
+    [normalizedBusinessId],
+  );
+  if (!businessRows.length) throw new AppError('Business not found', 404, 'business_not_found');
+  const { rows: participantRows } = await pool.query(
+    `SELECT cp.*, p.status AS partner_status FROM credit_participants cp
+      LEFT JOIN oxsteed_credit_partners p ON p.id = cp.partner_id
+      WHERE cp.business_id = $1
+      ORDER BY cp.created_at DESC`,
+    [normalizedBusinessId],
+  );
+  const participants = await decorateParticipants(participantRows);
+  const { rows: partnerRows } = await pool.query(
+    `SELECT id, status, settlement_currency_code FROM oxsteed_credit_partners
+      WHERE business_id = $1 ORDER BY id`,
+    [normalizedBusinessId],
+  );
+  const { listSettlements } = require('./oxsteedCreditAdminService');
+  const settlements = [];
+  for (const partner of partnerRows) {
+    const page = await listSettlements({ partnerId: partner.id, limit: 100 });
+    const list = Array.isArray(page) ? page : page.settlements || [];
+    settlements.push(...list);
+  }
+  settlements.sort((a, b) => new Date(b.periodEnd || b.createdAt) - new Date(a.periodEnd || a.createdAt));
+  const totals = settlements.reduce((acc, s) => {
+    acc.receivedGrossCents += Number(s.grossCents || 0);
+    if (s.status === 'paid') acc.paidNetCents += Number(s.netCents || 0);
+    else if (s.status === 'pending' || s.status === 'approved') acc.pendingNetCents += Number(s.netCents || 0);
+    else if (s.status === 'reversed') acc.reversedNetCents += Number(s.netCents || 0);
+    return acc;
+  }, { receivedGrossCents: 0, pendingNetCents: 0, paidNetCents: 0, reversedNetCents: 0 });
+  return {
+    businessId: String(normalizedBusinessId),
+    participants,
+    partners: partnerRows.map((p) => ({
+      partnerId: String(p.id),
+      status: p.status,
+      settlementCurrencyCode: p.settlement_currency_code || null,
+    })),
+    settlements: settlements.slice(0, 100),
+    totals,
+  };
 }
 
 async function getParticipant(participantId) {
@@ -948,6 +1015,7 @@ module.exports = {
   enrollParticipant,
   getParticipant,
   listMyParticipants,
+  listBusinessCreditRevenue,
   listParticipants,
   activateParticipant,
   activateParticipantInTransaction,

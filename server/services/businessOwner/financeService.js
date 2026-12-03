@@ -39,12 +39,23 @@ async function refundTracker(businessId) {
 }
 
 // 233: card-collected payments vs recorded bank deposits.
+// Slice C item 15 (BO-15, D-1179): a paid Credit settlement is a
+// matchable payout too — the settlement payout is the Stripe transfer
+// that lands in the business bank account, so it matches a recorded
+// deposit exactly like a card payment does. A Credit-paid invoice is
+// NOT a deposit item (its money arrives through the settlement, and
+// matching both would double-count); it is listed separately under
+// creditInvoices so the owner can see why it is not unmatched.
 const PAYMENT_ITEMS = `SELECT 'invoice' AS source, i.id::text AS source_id, ${toCents('i.amount_paid')} AS amount_cents, i.paid_at AS paid_at, COALESCE(i.invoice_number, i.id::text) AS label
     FROM business_invoices i WHERE i.business_id=$1 AND i.stripe_payment_intent_id IS NOT NULL AND i.amount_paid > 0
   UNION ALL
   SELECT 'appointment', a.id::text, COALESCE(a.final_price_cents, a.base_price_cents, 0)::bigint, a.updated_at, COALESCE(s.name,'') || ' · ' || COALESCE(a.customer_name,'')
     FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
-   WHERE a.business_id=$1 AND a.payment_status='paid' AND a.stripe_payment_intent_id IS NOT NULL`;
+   WHERE a.business_id=$1 AND a.payment_status='paid' AND a.stripe_payment_intent_id IS NOT NULL
+  UNION ALL
+  SELECT 'settlement', s.id::text, s.net_cents::bigint, s.paid_at, 'Credit settlement ' || s.id::text
+    FROM oxsteed_credit_settlements s JOIN oxsteed_credit_partners p ON p.id = s.partner_id
+   WHERE p.business_id=$1 AND s.status='paid' AND s.net_cents > 0`;
 
 // Slice B BO-18: the audit writer, mirroring continuityService.audit
 // (direct INSERT, same columns) plus before_state, so a delete can keep
@@ -74,9 +85,24 @@ async function reconciliation(businessId) {
     ORDER BY p.paid_at DESC NULLS LAST LIMIT 200`, [businessId]);
   const { rows: deposits } = await pool.query(`SELECT d.*, COALESCE(SUM(i.amount_cents),0)::bigint AS matched_cents, COUNT(i.id)::int AS items
     FROM business_payout_deposits d LEFT JOIN business_payout_deposit_items i ON i.deposit_id=d.id WHERE d.business_id=$1 GROUP BY d.id ORDER BY d.deposited_on DESC, d.id DESC LIMIT 100`, [businessId]);
+  // Slice C item 15 (BO-15): invoices paid (at least partly) in OxSteed
+  // Credit. They never hit the bank as a card payment, so they are not
+  // unmatched items; they are listed here with the Credit-paid portion
+  // so the owner can trace them to their settlement.
+  const { rows: creditInvoices } = await pool.query(
+    `SELECT i.id::text AS source_id, i.invoice_number, i.client_name, ${toCents('i.amount_paid')} AS amount_cents,
+            i.paid_at AS paid_at, COALESCE(SUM(t.amount_cents), 0)::bigint AS credit_paid_cents
+       FROM business_invoices i
+       JOIN oxsteed_credit_transactions t ON t.reference_type = 'business_invoice'
+         AND t.reference_id = i.id::text AND t.transaction_type = 'purchase'
+      WHERE i.business_id = $1 AND i.amount_paid > 0
+      GROUP BY i.id ORDER BY i.paid_at DESC NULLS LAST LIMIT 200`,
+    [businessId],
+  );
   return {
     unmatched, unmatched_cents: unmatched.reduce((n, r) => n + Number(r.amount_cents), 0),
     deposits: deposits.map(d => ({ ...d, variance_cents: Number(d.amount_cents) - Number(d.matched_cents) })),
+    creditInvoices,
   };
 }
 async function recordDeposit(businessId, actorId, body) {
@@ -85,7 +111,7 @@ async function recordDeposit(businessId, actorId, body) {
   const reference = text(body.reference, 100, { required: false });
   const note = text(body.note, 500, { required: false });
   const items = Array.isArray(body.items) ? body.items : [];
-  if (items.length > 500 || items.some(i => !['invoice', 'appointment'].includes(i?.source) || typeof i.source_id !== 'string')) invalid('items');
+  if (items.length > 500 || items.some(i => !['invoice', 'appointment', 'settlement'].includes(i?.source) || typeof i.source_id !== 'string')) invalid('items');
   return withTransaction(pool, async db => {
     const { rows: [d] } = await db.query('INSERT INTO business_payout_deposits(business_id,amount_cents,deposited_on,reference,note,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [businessId, amount, body.deposited_on, reference, note, actorId]);
     let matched = [];

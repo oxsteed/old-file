@@ -128,6 +128,10 @@ router.get('/:id/analytics', authenticate, bizIdAccess('any'), requirePermission
 
 // ── Invoices ──────────────────────────────────────────────────────────────────
 router.get('/:id/invoices', authenticate, bizIdAccess('any'), requirePermission(FINANCE_READ_CODES), listInvoices);
+// Slice C item 15 (BO-15, D-1179): the business owner's Credit revenue
+// read — participants, settlements, payouts and totals for this business.
+// Same tenancy + finance-read gate as the invoices read.
+router.get('/:id/credit-revenue', authenticate, bizIdAccess('any'), requirePermission(FINANCE_READ_CODES), require('../controllers/oxsteedCreditController').getBusinessCreditRevenue);
 router.get('/:id/invoices/:invoiceId', authenticate, bizIdAccess('any'), requirePermission(FINANCE_READ_CODES), getInvoice);
 router.post('/:id/invoices', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), createInvoice);
 router.put('/:id/invoices/:invoiceId', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), updateInvoice);
