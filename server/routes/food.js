@@ -15,7 +15,10 @@ const statementController = require('../controllers/creditStatementController');
 const kiosk = require('../controllers/restaurantKioskController');
 const oxsteedCreditPartnerCtrl = require('../controllers/oxsteedCreditPartnerController');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
-const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, generalLimiter } = require('../middleware/rateLimiter');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { strictLimiter } = require('../middleware/rateLimiter');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { strictLimiter, creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const checkRestrictions = require('../middleware/checkRestrictions');
 // Kitchen-display device auth for the order status route: a paired kitchen
 // token authorizes Ready/Handoff transitions without a staff session (see
@@ -138,10 +141,11 @@ router.get('/merchant/credit-approval/funding-path', authenticate, noStoreCredit
 router.post('/merchant/credit-approval/funding-proof', authenticate, restaurantCreditMutationLimiter, fundingCtrl.submitFundingProof);
 
 // Admin: manual funding verification queue + OxSteed funding instructions CRUD.
-router.get('/admin/credit-funding/submissions', requireAdmin, fundingCtrl.listFundingSubmissions);
-router.post('/admin/credit-funding/submissions/:id/verify', requireAdmin, fundingCtrl.verifyFundingSubmission);
-router.get('/admin/funding-instructions', requireAdmin, fundingCtrl.listFundingInstructions);
-router.post('/admin/funding-instructions', requireAdmin, fundingCtrl.upsertFundingInstructions);
+router.get('/admin/credit-funding/submissions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), fundingCtrl.listFundingSubmissions);
+router.post('/admin/credit-funding/submissions/:id/verify', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.verifyFundingSubmission);
+router.post('/admin/credit-funding/stepup-challenges', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.issueVerifyStepupChallenge);
+router.get('/admin/funding-instructions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), fundingCtrl.listFundingInstructions);
+router.post('/admin/funding-instructions', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.upsertFundingInstructions);
 
 // Admin dispute resolution. Never moves money: 'resolved_release' only
 // re-queues the load request to pending for restaurant re-review.

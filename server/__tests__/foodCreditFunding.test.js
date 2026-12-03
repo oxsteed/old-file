@@ -23,6 +23,7 @@ const instructionsService = require('../services/oxsteedFundingInstructionsServi
 const RESTAURANT_ID = 7;
 const OPERATOR_ID = '00000000-0000-4000-8000-000000000123';
 const ADMIN_ID = '00000000-0000-4000-8000-000000000999';
+const ADMIN_B_ID = '00000000-0000-4000-8000-000000000998';
 
 beforeEach(() => {
   resetMocks();
@@ -153,7 +154,7 @@ describe('verifyManualFunding', () => {
       .mockResolvedValueOnce({ rows: [{ ...pendingSubmission, status: 'verified' }] }) // UPDATE submission
       .mockResolvedValueOnce({ rows: [] });                            // UPDATE approval
     const result = await fundingService.verifyManualFunding({
-      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+      submissionId: 1, adminUserId: ADMIN_B_ID, makerAdminId: ADMIN_ID, approve: true,
     });
     expect(result.submission.status).toBe('verified');
     expect(result.reserve.balanceCents).toBe(9750); // 10000 - 250 fee
@@ -177,12 +178,26 @@ describe('verifyManualFunding', () => {
     expect(mockQuery).toHaveBeenCalledTimes(2);
   });
 
+  test('approve=true refuses self-approval without a distinct checker (R-1)', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, makerAdminId: ADMIN_ID, approve: true,
+    })).rejects.toMatchObject({ code: 'credit_funding_self_approval' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('approve=true requires maker and checker ids (R-1)', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+    })).rejects.toMatchObject({ code: 'credit_funding_dual_approval_required' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
   test('idempotent: already-verified submission replays without double-credit', async () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{ ...pendingSubmission, status: 'verified' }],
     });
     const result = await fundingService.verifyManualFunding({
-      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+      submissionId: 1, adminUserId: ADMIN_B_ID, makerAdminId: ADMIN_ID, approve: true,
     });
     expect(result.replayed).toBe(true);
     expect(result.reserve).toBeNull();

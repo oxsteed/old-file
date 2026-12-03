@@ -332,6 +332,13 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
           [payload.topupId]
         );
         if (topup) { resolvedSubject = `${topup.restaurant_name || 'Restaurant'} - top-up ${payload.topupId}`; subjectStatus = topup.status; }
+      } else if (row.movement_type === 'restaurant_credit_funding_verify' && payload.submissionId) {
+        const { rows: [submission] } = await pool.query(
+          `SELECT s.status, fr.display_name AS restaurant_name FROM restaurant_credit_funding_submissions s
+             JOIN food_restaurants fr ON fr.id = s.restaurant_id WHERE s.id = $1`,
+          [payload.submissionId]
+        );
+        if (submission) { resolvedSubject = `${submission.restaurant_name || 'Restaurant'} - credit reserve funding ${payload.submissionId}`; subjectStatus = submission.status; }
       } else if ((row.movement_type === 'food_refund' || row.movement_type === 'agent_food_refund') && payload.orderId) {
         const { rows: [order] } = await pool.query(
           `SELECT fo.payment_status, fr.display_name AS restaurant_name FROM food_orders fo

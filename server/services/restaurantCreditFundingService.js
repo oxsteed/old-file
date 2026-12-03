@@ -12,7 +12,8 @@
  *  - submitManualFundingProof: restaurant uploads proof it paid via
  *    OxSteed's instructions. Creates a pending submission.
  *  - verifyManualFunding (admin): verifies the proof, credits the reserve
- *    directly (no Stripe), flips funding_status to 'funded'.
+ *    directly (no Stripe), flips funding_status to 'funded'. Crediting
+ *    needs two distinct admins (maker queues, checker executes; R-1).
  *
  * Money-safety contract (fail closed):
  *  - The reserve is credited ONLY via Stripe confirm (existing path) or
@@ -185,10 +186,42 @@ function formatSubmission(row) {
  * Admin verifies a manual funding submission. Credits the reserve
  * (minus the 2.5% platform fee, same as Stripe purchases) and flips the
  * approval's funding_status to 'funded'. Idempotent.
+ *
+ * R-1 (maker-checker): a crediting verification (approve=true) is only
+ * reachable as the executor of a dual-approved money movement
+ * ('restaurant_credit_funding_verify'). The caller must name the maker
+ * admin who queued it, and the verifying admin (the checker) must be a
+ * different admin. This is enforced here as well as at the route so no
+ * future caller can credit the reserve on one admin's say-so.
+ * expectedAmountCents / expectedRestaurantId bind the execution to the
+ * submission the maker reviewed.
  */
-async function verifyManualFunding({ submissionId, adminUserId, approve }) {
+async function verifyManualFunding({
+  submissionId,
+  adminUserId,
+  approve,
+  makerAdminId = null,
+  expectedAmountCents = null,
+  expectedRestaurantId = null,
+}) {
   const sid = Number(submissionId);
   if (!Number.isSafeInteger(sid) || sid <= 0) fail('Submission not found', 'credit_funding_submission_not_found', 404);
+  if (approve) {
+    if (!makerAdminId || !adminUserId) {
+      fail(
+        'Crediting a restaurant reserve requires two-admin approval',
+        'credit_funding_dual_approval_required',
+        403
+      );
+    }
+    if (String(makerAdminId) === String(adminUserId)) {
+      fail(
+        'The admin who requested this funding verification cannot also approve it',
+        'credit_funding_self_approval',
+        403
+      );
+    }
+  }
 
   const result = await withTransaction(pool, async (client) => {
     const { rows: [submission] } = await client.query(
@@ -199,6 +232,15 @@ async function verifyManualFunding({ submissionId, adminUserId, approve }) {
     if (submission.status !== 'pending') {
       // Idempotent replay: already decided.
       return { submission, replayed: true, reserve: null };
+    }
+
+    if (approve) {
+      if (expectedAmountCents != null && Number(submission.amount_cents) !== Number(expectedAmountCents)) {
+        fail('Funding submission amount changed since it was queued for approval', 'credit_funding_amount_changed', 409);
+      }
+      if (expectedRestaurantId != null && String(submission.restaurant_id) !== String(expectedRestaurantId)) {
+        fail('Funding submission restaurant changed since it was queued for approval', 'credit_funding_restaurant_changed', 409);
+      }
     }
 
     if (!approve) {
@@ -259,6 +301,8 @@ async function verifyManualFunding({ submissionId, adminUserId, approve }) {
     restaurantId: result.submission?.restaurant_id,
     approved: approve,
     replayed: result.replayed,
+    makerAdminId: approve ? String(makerAdminId) : null,
+    checkerAdminId: adminUserId || null,
   });
   return {
     submission: formatSubmission(result.submission),

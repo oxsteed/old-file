@@ -13,6 +13,7 @@
 const { registerMoneyMovementExecutor } = require('./dualApprovalService');
 const { logAdminAction } = require('./auditService');
 const logger = require('../utils/logger');
+const AppError = require('../utils/appError');
 
 let registered = false;
 
@@ -308,6 +309,68 @@ function registerMoneyMovementExecutors() {
       topupId: payload.topupId,
       status: 'clawed_back',
       clawback: result || null,
+    };
+  });
+
+  // ── restaurant_credit_funding_verify: R-1. Verifying a manual funding
+  // proof credits restaurant_credit_reserves, so a single admin must not
+  // be able to do it. The maker queues (forceQueue) and only a DIFFERENT
+  // admin with a fresh step-up proves it in Money Approvals. The service
+  // re-checks maker != checker and binds execution to the queued amount
+  // and restaurant; it is idempotent per submission (a verified
+  // submission replays without a second credit). A submission rejected
+  // in the meantime throws, so the approval stays pending for a reject.
+  registerMoneyMovementExecutor('restaurant_credit_funding_verify', async ({ payload, approverId }) => {
+    const fundingService = require('./restaurantCreditFundingService');
+    const result = await fundingService.verifyManualFunding({
+      submissionId: payload.submissionId,
+      adminUserId: approverId,
+      approve: true,
+      makerAdminId: payload.makerAdminId,
+      expectedAmountCents: payload.amountCents,
+      expectedRestaurantId: payload.restaurantId,
+    });
+    if (result.replayed && result.submission?.status !== 'verified') {
+      throw new AppError(
+        `Funding submission is already ${result.submission?.status}; reject this approval`,
+        409,
+        'credit_funding_submission_not_pending'
+      );
+    }
+    try {
+      await logAdminAction({
+        adminId: approverId,
+        action: 'restaurant_credit_funding_dual_approved',
+        targetType: 'restaurant_credit_funding_submission',
+        targetId: String(payload.submissionId),
+        description:
+          `Dual-approved manual credit funding submission ${payload.submissionId} ` +
+          `for restaurant ${payload.restaurantId} (requested by ${payload.makerAdminId}, approved by ${approverId})`,
+        before: { status: 'pending_approval' },
+        after: {
+          status: result.submission?.status || 'verified',
+          amount_cents: payload.amountCents,
+          issuable_cents: result.issuableCents ?? null,
+          fee_cents: result.feeCents ?? null,
+          requested_by: payload.makerAdminId,
+          approved_by: approverId,
+          replayed: !!result.replayed,
+        },
+      });
+    } catch (e) {
+      logger.error('restaurant_credit_funding_verify executor audit write failed AFTER reserve credited', {
+        submissionId: payload.submissionId,
+        approverId,
+        error: e.message,
+      });
+    }
+    return {
+      submissionId: payload.submissionId,
+      restaurantId: payload.restaurantId,
+      status: result.submission?.status || 'verified',
+      issuableCents: result.issuableCents ?? null,
+      feeCents: result.feeCents ?? null,
+      replayed: !!result.replayed,
     };
   });
 
