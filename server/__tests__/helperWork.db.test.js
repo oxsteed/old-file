@@ -21,8 +21,8 @@ const draft = (version=0) => ({ expectedVersion:version,checklist:[{label:'Check
 describeDb('helper work execution and isolation',()=>{
  beforeAll(async()=>{
   for(const id of [helper,client,other]) {
-   await pool.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,id_verified,terms_accepted,terms_accepted_at,terms_version)
-    VALUES($1,$2,'x','Work','Fixture','customer',TRUE,TRUE,TRUE,TRUE,NOW(),'work-test')`,[id,`work-${id}@example.invalid`]);
+   await pool.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version)
+    VALUES($1,$2,'x','Work','Fixture','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'work-test')`,[id,`work-${id}@example.invalid`]);
   }
   for(const id of [helper,other]) await pool.query(`INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version)
     VALUES($1,'helper.offer_services','self','self','active','legacy_backfill','helper-policy-1')`,[id]);
