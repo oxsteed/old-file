@@ -134,7 +134,8 @@ router.get(`${A}/progress`, ...biz('any', 'business.view'), h(async (req, res) =
 router.post(`${A}/progress`, ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workJobs.addProgress(req.business.id, req.user.id, req.params.appointmentId, req.body))));
 router.get('/:businessId/work/exceptions', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workJobs.myExceptions(req.business.id, req.user.id))));
 router.post('/:businessId/work/exceptions', ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workJobs.raiseException(req.business.id, req.user.id, ctx(req), req.body))));
-router.post('/:businessId/work/exceptions/:exceptionId/escalate', ...write('any', 'support.escalate'), h(async (req, res) => res.json(await workJobs.escalate(req.business.id, req.user.id, req.params.exceptionId))));
+// D-1195: escalate is self-scoped (the handler only lets the raiser escalate, others 404), so it takes business.view like the create route, not support.escalate (held by support agents only, never by the employee who raised the exception). A business.view deny still 403s.
+router.post('/:businessId/work/exceptions/:exceptionId/escalate', ...write('any', 'business.view'), h(async (req, res) => res.json(await workJobs.escalate(req.business.id, req.user.id, req.params.exceptionId))));
 router.patch('/:businessId/work/exceptions/:exceptionId', ...write('any', 'support.manage'), h(async (req, res) => res.json(await workJobs.updateException(req.business.id, req.user.id, ctx(req), req.params.exceptionId, req.body))));
 router.get('/:businessId/owner/exceptions', ...biz('manager', 'jobs.view_all'), h(async (req, res) => res.json(await workJobs.exceptionQueue(req.business.id, req.query))));
 // 264 (G5-17): manager work report for a date range.
