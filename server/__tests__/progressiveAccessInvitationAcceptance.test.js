@@ -44,6 +44,32 @@ describe('invitation acceptance account binding', () => {
     expect(update[1]).toEqual(['wrong-user', '42', 'wrong@example.invalid']);
   });
 
+  test('BT-6: a manager invitation needs the invitee Didit identity; other roles do not', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 42, business_id: 7, member_id: 'invitee', role: 'manager' }] })
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'pending' }] });
+    const refused = response();
+    await acceptInvitation({
+      user: { id: 'invitee', email: 'invitee@example.invalid' },
+      params: { id: '42' },
+    }, refused, jest.fn());
+    expect(refused.status).toHaveBeenCalledWith(403);
+    expect(refused.json.mock.calls[0][0]).toMatchObject({ code: 'identity_verification_required', next: '/verify-identity' });
+    expect(bumpProjection).not.toHaveBeenCalled();
+
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 43, business_id: 7, member_id: 'invitee', role: 'manager' }] })
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'verified' }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const allowed = response();
+    await acceptInvitation({
+      user: { id: 'invitee', email: 'invitee@example.invalid' },
+      params: { id: '43' },
+    }, allowed, jest.fn());
+    expect(allowed.status).not.toHaveBeenCalledWith(403);
+    expect(bumpProjection).toHaveBeenCalledTimes(1);
+  });
+
   test('an expired invite is reported without changing membership', async () => {
     pool.query
       .mockResolvedValueOnce({ rows: [] })

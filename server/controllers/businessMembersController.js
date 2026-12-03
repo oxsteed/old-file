@@ -837,6 +837,8 @@ async function listMyInvitations(req, res) {
 }
 
 // ── POST /api/businesses/invitations/:id/accept ───────────────────────────────
+const IDENTITY_REQUIRED_INVITE_ROLES = new Set(['manager']);
+
 async function acceptInvitation(req, res) {
   try {
     const { rows: [record] } = await withTransaction(pool, async (client) => {
@@ -852,6 +854,17 @@ async function acceptInvitation(req, res) {
          RETURNING *`,
         [req.user.id, req.params.id, req.user.email?.toLowerCase()]
       );
+      // BT-6: a manager can move money and read pay data, so accepting a
+      // manager invitation needs the invitee's Didit identity. The check runs
+      // inside the accept transaction: a failure rolls the accept back.
+      if (accepted.rows[0]?.member_id && IDENTITY_REQUIRED_INVITE_ROLES.has(accepted.rows[0].role)) {
+        const { rows: [invitee] } = await client.query('SELECT didit_status FROM users WHERE id = $1', [req.user.id]);
+        if (!require('../services/helperOnboarding').isIdentityVerified(invitee || {})) {
+          const error = new Error('identity_verification_required');
+          error.identityRequired = true;
+          throw error;
+        }
+      }
       if (accepted.rows[0]?.member_id) {
         // Membership and the member's access projection version commit
         // together so the new workspace appears without a stale-session gap.
@@ -919,6 +932,13 @@ async function acceptInvitation(req, res) {
     } catch (_consumeErr) { /* consumption never fails the accept */ }
     return res.json({ ok: true, member: record });
   } catch (err) {
+    if (err && err.identityRequired) {
+      return res.status(403).json({
+        error: 'Verify your identity before accepting a manager invitation.',
+        code: 'identity_verification_required',
+        next: '/verify-identity',
+      });
+    }
     logger.error('acceptInvitation error', { err: err.message });
     return res.status(500).json({ error: 'Failed to accept invitation' });
   }
