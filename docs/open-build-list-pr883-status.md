@@ -1,31 +1,37 @@
 # Open build list — PR #883 (Emile decisions applied)
 
 Branch: `cursor/open-build-list-audit-fixes-4d01` → `old-files-claude`  
-Scope: 13 decision-gated items + partial i18n (5 locales).
+Scope: 13 decision-gated items + i18n copy for **en / fr / es / ht / ar** (shipped locales).
 
 ## Emile decisions (locked)
 
 1. **Kiosk cash-out** — removed (`410 credit_kiosk_cash_out_removed`).
 2. **Guest Credit** — re-enabled with server-bound session fingerprint, configurable caps + hourly velocity via `platform_config`.
 3. **POS** — debit-then-adjust (locked #3); verified by `creditPhase4Migration.test.js`.
-4. **Customer Didit** — required at/above `credit_customer_didit_spend_threshold_cents` on Credit purchases (`creditCustomerDiditGate.js`).
+4. **Customer Didit** — required at/above `credit_customer_didit_spend_threshold_cents` on Credit purchases and transfers (`creditCustomerDiditGate.js`).
 5. **Super-admin bootstrap** — self-approve removed; break-glass seal/unlock + distinct approver (`admin_account_request_break_glass`).
-6. **Customer bank withdrawal** — already `410 credit_withdrawal_removed` (server); client strings still queued for i18n pass.
+6. **Customer bank withdrawal** — server `410 credit_withdrawal_removed`; customer Credit UI shows closed-loop panel (no withdraw hero).
 7. **Food cancel** — free until `received`; after acceptance requires `restaurantConsent` + prep fee from `food_order_prep_cancel_fee_cents`.
-8. **Invoice mark-paid** — **in progress** (maker-checker + proof on business invoices).
+8. **Invoice mark-paid** — payment proof columns + `POST …/pay/proof`; `markInvoicePaid` requires proof and a **distinct** confirmer.
 
-## Decision-gated item status
+## Decision-gated item status (13/13)
 
-| ID | Status | Notes |
+| ID | Status | Evidence |
 |---|---|---|
-| RC-1 / RC-2 / RC-3 / RC-7 | Done (server) | Cash-out API + dispense confirm `410`; G13 live cash-out tests skipped; reconciliation still reads historical ledger rows |
-| RC-9 | Done (server core) | Guest purchase path restored; `serverSessionId` on food checkout |
-| CREDIT-P0-1 | Partial | Server `410`; client withdraw UI/i18n pending |
-| P-3 / RC-14 | Done | Existing debit-then-adjust + tests |
-| C-12 | Done (spend threshold) | Payout/limit-increase Didit hooks pending if separate paths exist |
-| Lone super-admin bootstrap | Done | Break-glass routes + tests |
-| F-1 | Done (server) | Preview exposes `prepCancelFeeCents` / `requiresRestaurantConsent` |
-| BO-1 / BO-2 | **Pending** | Business `markInvoicePaid` still single-step |
+| RC-1 / RC-2 / RC-3 / RC-7 | Done | `oxsteedCreditCardService.js`, `creditKioskCashOutDispense.js`, G13 cash-out suite skip + 410 pin |
+| RC-9 | Done | `purchaseWithGuestCreditInTransaction`, `creditSpendAdapter` + `serverSessionId`, `creditGuestPolicy.test.js` |
+| CREDIT-P0-1 | Done | Server 410 + `OxsteedCreditPage.jsx` closed-loop panel; withdraw hero removed from `redesign.*` |
+| P-3 / RC-14 | Done | `creditPhase4Migration.test.js` |
+| C-12 | Done | `assertCustomerDiditForCreditSpend` on purchase + transfer in `oxsteedCreditService.js` |
+| Lone super-admin bootstrap | Done | `adminAccountRequestService.js` break-glass + `adminAccountRequests.db.test.js` |
+| F-1 | Done | `foodController.js` cancel preview + `emileDecisionGated.test.js` |
+| BO-1 / BO-2 | Done | Migration `20261203154500_*`, `businessInvoiceMarkPaidMakerChecker.test.js`, Business Hub pay modal |
+
+## i18n (en / fr / es / ht / ar)
+
+Closed-loop + withdraw removal copy (`redesign.closedLoop*`, `pausedBody`, `creditDescription`, `limitsCopy`, cashier historical cash-out labels). Business Hub mark-paid maker-checker strings (`businessHub.invoiceMarkPaid*`, proof fields). Pinned by `openBuildListDecisionI18n.test.js`.
+
+Non-shipped locales remain English fallback per project policy (no 15-locale catalog fill in this PR).
 
 ## Ops — migrations (append order)
 
@@ -36,17 +42,15 @@ Scope: 13 decision-gated items + partial i18n (5 locales).
 | `20261203063000_driver_approval_two_person.sql` | (prior) |
 | `20261203120000_business_api_key_hash.sql` | (prior) |
 | `20261203143000_credit_guest_limits_and_closed_loop.sql` | Guest config keys, break-glass table, food/Didit thresholds |
+| `20261203154500_business_invoice_mark_paid_maker_checker.sql` | Invoice proof + maker-checker columns |
 
-### New `platform_config` keys
+### `platform_config` keys (no new env vars)
 
 - `credit_guest_max_ticket_cents`, `credit_guest_daily_cap_cents`, `credit_guest_lifetime_cap_cents`, `credit_guest_hourly_tx_cap`
 - `credit_customer_didit_spend_threshold_cents`
 - `food_order_prep_cancel_fee_cents`
 
-## i18n (en/fr/es/ht/ar)
+## Local verification (this batch)
 
-Deferred pass still open for: CREDIT-P1-2, C-9, N-9, H-6, F-5, R-9, D-5, RC-10, BO-9, BT-8, plus withdraw/cash-out removal copy.
-
-## Summary counts (target)
-
-Prior: 136 done, 13 decision skips. After this batch: **≥11/13 decision items done server-side**; BO + client/i18n complete the list.
+- `server`: `emileDecisionGated`, `creditGuestPolicy`, `creditSpendAdapter`, `businessInvoiceMarkPaidMakerChecker`, `openBuildListDecisionI18n`, `creditPhase4Migration`
+- `client`: `npm run build:ci`

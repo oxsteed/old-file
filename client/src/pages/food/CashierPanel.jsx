@@ -462,7 +462,7 @@ export default function CashierPanel({
               >
                 <option value="">{t("cashier.typeAll")}</option>
                 <option value="redemption">{t("cashier.typeRedemption")}</option>
-                <option value="cash_out">{t("cashier.typeCashOut")}</option>
+                <option value="cash_out" title={t("cashier.cashOutHistoricalOnly")}>{t("cashier.typeCashOutHistorical")}</option>
                 <option value="refund">{t("cashier.typeRefund")}</option>
               </select>
             </div>

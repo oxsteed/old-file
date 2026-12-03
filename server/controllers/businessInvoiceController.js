@@ -227,46 +227,150 @@ async function updateInvoice(req, res) {
   }
 }
 
+// ── Submit payment proof (maker) ─────────────────────────────────────────────
+// POST /api/businesses/:id/invoices/:invoiceId/pay/proof
+async function submitBusinessInvoicePaymentProof(req, res) {
+  try {
+    const access = await canWriteBusinessFinance(req.user.id, req.params.id);
+    if (!access) return res.status(404).json({ error: 'Business not found' });
+    const proofRef = String(req.body?.paymentProofReference || req.body?.payment_proof_reference || '').trim().slice(0, 200);
+    const attachment = String(req.body?.paymentProofAttachment || req.body?.payment_proof_attachment || '').trim().slice(0, 2000) || null;
+    if (!proofRef) {
+      return res.status(400).json({ error: 'Payment proof reference is required', code: 'invoice_payment_proof_required' });
+    }
+    const { rows: [inv] } = await pool.query(
+      `UPDATE business_invoices SET
+         payment_proof_reference = $3,
+         payment_proof_attachment = $4,
+         payment_proof_submitted_at = NOW(),
+         payment_proof_submitted_by = $5,
+         mark_paid_confirmed_by = NULL,
+         mark_paid_confirmed_at = NULL,
+         updated_at = NOW()
+       WHERE id = $1 AND business_id = $2 AND status NOT IN ('paid', 'cancelled')
+       RETURNING *`,
+      [req.params.invoiceId, access.id, proofRef, attachment, req.user.id]
+    );
+    if (!inv) return res.status(409).json({ error: 'Invoice not found or not payable', code: 'invoice_not_payable' });
+    await logBusinessAction(req, {
+      business_id: access.id,
+      action: 'business.invoice.payment_proof_submitted',
+      target_type: 'invoice',
+      target_id: inv.id,
+      after_state: { payment_proof_reference: proofRef },
+    });
+    return res.json({ invoice: inv, pendingApproval: true });
+  } catch (err) {
+    logger.error('submitBusinessInvoicePaymentProof error', { err: err.message });
+    return res.status(500).json({ error: 'Failed to submit payment proof' });
+  }
+}
+
 // ── Mark invoice paid (full or partial) ───────────────────────────────────────
 // POST /api/businesses/:id/invoices/:invoiceId/pay
+// Requires stored proof and a distinct confirmer (maker-checker).
 async function markInvoicePaid(req, res) {
   try {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
-    const { amount } = req.body;
+    const { amount, paymentProofReference, payment_proof_reference: proofSnake } = req.body;
+    const proofRef = String(paymentProofReference || proofSnake || '').trim().slice(0, 200);
+    const attachment = String(req.body?.paymentProofAttachment || req.body?.payment_proof_attachment || '').trim().slice(0, 2000) || null;
+    const confirmerId = req.user.id;
 
-    // Fetch current invoice
-    const { rows: [existing] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2',
-      [req.params.invoiceId, access.id]
-    );
-    if (!existing) return res.status(404).json({ error: 'Invoice not found' });
-    const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
-    if (paidAmount.error) {
-      const code = paidAmount.error.includes('fully paid') ? 409 : 400;
-      return res.status(code).json({ error: paidAmount.error });
-    }
-    const newPaidTotal = paidAmount.targetPaid != null
-      ? paidAmount.targetPaid
-      : round2(Number(existing.amount_paid || 0) + paidAmount.value);
+  const invoice = await withTransaction(pool, async (client) => {
+      const { rows: [existing] } = await client.query(
+        `SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        [req.params.invoiceId, access.id]
+      );
+      if (!existing) {
+        const err = new Error('Invoice not found');
+        err.status = 404;
+        throw err;
+      }
+      let proofReference = existing.payment_proof_reference;
+      let proofSubmittedBy = existing.payment_proof_submitted_by;
+      if (!proofReference) {
+        if (!proofRef) {
+          const err = new Error('Payment proof reference is required');
+          err.status = 400;
+          err.code = 'invoice_payment_proof_required';
+          throw err;
+        }
+        proofReference = proofRef;
+        proofSubmittedBy = confirmerId;
+        await client.query(
+          `UPDATE business_invoices SET
+             payment_proof_reference = $3,
+             payment_proof_attachment = COALESCE($4, payment_proof_attachment),
+             payment_proof_submitted_at = NOW(),
+             payment_proof_submitted_by = $5
+           WHERE id = $1`,
+          [existing.id, access.id, proofReference, attachment, proofSubmittedBy]
+        );
+      }
+      if (String(proofSubmittedBy) === String(confirmerId)) {
+        const err = new Error('A second team member must confirm this payment');
+        err.status = 403;
+        err.code = 'invoice_mark_paid_second_approver_required';
+        throw err;
+      }
+      if (existing.mark_paid_confirmed_by && String(existing.mark_paid_confirmed_by) !== String(confirmerId)) {
+        const err = new Error('This payment was already confirmed');
+        err.status = 409;
+        err.code = 'invoice_mark_paid_already_confirmed';
+        throw err;
+      }
+      const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
+      if (paidAmount.error) {
+        const err = new Error(paidAmount.error);
+        err.status = paidAmount.error.includes('fully paid') ? 409 : 400;
+        throw err;
+      }
+      const newPaidTotal = paidAmount.targetPaid != null
+        ? paidAmount.targetPaid
+        : round2(Number(existing.amount_paid || 0) + paidAmount.value);
 
-    const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
-    const newStatus   = isFullyPaid ? 'paid' : 'partial';
+      const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
+      const newStatus = isFullyPaid ? 'paid' : 'partial';
 
-    const { rows: [inv] } = await pool.query(`
-      UPDATE business_invoices SET
-        amount_paid = $1::numeric(12,2),
-        status      = $2::varchar(20),
-        paid_at     = CASE WHEN $2::varchar(20) = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
-        updated_at  = NOW()
-      WHERE id = $3::bigint AND business_id = $4::integer AND user_id = $5::uuid
-      RETURNING *
-    `, [newPaidTotal, newStatus, req.params.invoiceId, access.id, access.owner_id]);
+      const { rows: [inv] } = await client.query(
+        `UPDATE business_invoices SET
+           amount_paid = $1::numeric(12,2),
+           status = $2::varchar(20),
+           paid_at = CASE WHEN $2::varchar(20) = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
+           mark_paid_confirmed_by = $5,
+           mark_paid_confirmed_at = NOW(),
+           updated_at = NOW()
+         WHERE id = $3::bigint AND business_id = $4::integer
+         RETURNING *`,
+        [newPaidTotal, newStatus, req.params.invoiceId, access.id, confirmerId]
+      );
+      await logBusinessAction(req, {
+        client,
+        business_id: access.id,
+        action: 'business.invoice.marked_paid',
+        target_type: 'invoice',
+        target_id: inv.id,
+        before_state: { amount_paid: existing.amount_paid, status: existing.status },
+        after_state: {
+          amount_paid: newPaidTotal,
+          status: newStatus,
+          payment_proof_reference: proofReference,
+          confirmed_by: confirmerId,
+          submitted_by: proofSubmittedBy,
+        },
+      });
+      return inv;
+    }, 'business_invoice_mark_paid');
 
-    await notifyInvoiceOwner(access.owner_id, inv, 'business_invoice_paid');
-    return res.json({ invoice: inv });
+    await notifyInvoiceOwner(access.owner_id, invoice, 'business_invoice_paid');
+    return res.json({ invoice });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message, code: err.code || undefined });
+    }
     logger.error('markInvoicePaid error', { err: err.message });
     return res.status(500).json({ error: 'Failed to mark invoice paid' });
   }
@@ -1268,7 +1372,7 @@ async function getInvoicePayments(req, res) {
 
 module.exports = {
   listInvoices, getInvoice, getPublicInvoice, createInvoice,
-  updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
+  updateInvoice, markInvoicePaid, submitBusinessInvoicePaymentProof, deleteInvoice, sendInvoice,
   listHelperInvoices, createHelperInvoice, updateHelperInvoice,
   markHelperInvoicePaid, deleteHelperInvoice, sendHelperInvoice,
   voidInvoice, voidHelperInvoice,

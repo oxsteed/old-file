@@ -37,7 +37,7 @@ const {
 
 const {
   listInvoices, getInvoice, getPublicInvoice, createInvoice,
-  updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice, voidInvoice,
+  updateInvoice, markInvoicePaid, submitBusinessInvoicePaymentProof, deleteInvoice, sendInvoice, voidInvoice,
   linkInvoicePayment, getInvoicePayments, unlinkInvoicePayment,
 } = require('../controllers/businessInvoiceController');
 
@@ -130,6 +130,7 @@ router.get('/:id/invoices', authenticate, bizIdAccess('any'), requirePermission(
 router.get('/:id/invoices/:invoiceId', authenticate, bizIdAccess('any'), requirePermission(FINANCE_READ_CODES), getInvoice);
 router.post('/:id/invoices', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), createInvoice);
 router.put('/:id/invoices/:invoiceId', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), updateInvoice);
+router.post('/:id/invoices/:invoiceId/pay/proof', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), submitBusinessInvoicePaymentProof);
 router.post('/:id/invoices/:invoiceId/pay', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), markInvoicePaid);
 // 706: link an existing payment record to an invoice (manual matching;
 // linking never changes amount_paid/status) and the matching view.

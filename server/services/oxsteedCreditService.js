@@ -2600,6 +2600,8 @@ async function transferCreditInTransaction(client, { senderCustomerId, recipient
   if (senderCustomerId === recipientCustomerId) throw new AppError('Cannot transfer credit to the same customer', 400, 'credit_transfer_same_customer');
   requireCustomerActor(actorUserId, senderCustomerId, 'The Credit transfer actor must be the customer sending the balance', 'credit_transfer_actor_required');
   const amount = parseAmountCents(amountCents, 'amountCents', currencyCode);
+  const { assertCustomerDiditForCreditSpend } = require('./creditCustomerDiditGate');
+  await assertCustomerDiditForCreditSpend(client, { customerId: senderCustomerId, amountCents: amount, purpose: 'credit_transfer' });
   const currency = assertSupportedCreditCurrency(currencyCode);
   const normalizedIdempotencyKey = normalizeString(idempotencyKey, 160);
   if (!normalizedIdempotencyKey) throw new AppError('Idempotency-Key is required for credit transactions', 400, 'credit_idempotency_key_required');

@@ -110,6 +110,15 @@ describe('route-level pins', () => {
     expect(src).toContain('canWriteBusinessFinance(req.user.id, full.business_id)');
   });
 
+  test('BO-1/BO-2: business mark-paid routes require proof submission and maker-checker pay', () => {
+    const src = read('routes/businesses.js');
+    expect(src).toContain('/invoices/:invoiceId/pay/proof');
+    expect(src).toContain('submitBusinessInvoicePaymentProof');
+    const ctrl = read('controllers/businessInvoiceController.js');
+    expect(ctrl).toContain('invoice_payment_proof_required');
+    expect(ctrl).toContain('invoice_mark_paid_second_approver_required');
+  });
+
   test('BO-12: the admin status endpoint cannot set paid or move a draft to a paid-like state', () => {
     const src = read('routes/invoices.js');
     const status = src.slice(src.indexOf("router.patch('/:id/status'"));

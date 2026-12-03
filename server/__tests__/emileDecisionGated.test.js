@@ -33,6 +33,16 @@ describe('Emile decision #2 guest session binding', () => {
   });
 });
 
+describe('Emile decision #7 food cancel policy', () => {
+  test('cancel preview exposes consent and prep fee fields', async () => {
+    const food = require('../controllers/foodController');
+    expect(food.getFoodCancelPreview).toEqual(expect.any(Function));
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../controllers/foodController.js'), 'utf8');
+    expect(src).toContain('requiresRestaurantConsent');
+    expect(src).toContain('food_cancel_restaurant_consent_required');
+  });
+});
+
 describe('Emile decision #5 admin self-approve removed', () => {
   test('approveRequest module rejects self-approval at source', async () => {
     const service = require('../services/adminAccountRequestService');
