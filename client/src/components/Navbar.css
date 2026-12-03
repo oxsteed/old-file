@@ -1,4 +1,5 @@
 
+        .ox-navbar { top: var(--ox-impersonation-banner-height, 0px); }
         .ox-navbar-container { max-width: 1600px; }
         .ox-navbar-container .ox-nav-desktop { gap: 2px !important; }
         .ox-nav-brand-text { display: flex; flex-direction: column; min-width: 0; }

@@ -52,7 +52,6 @@ export default function Navbar() {
       aria-label={t('common.aria.mainNavigation')}
       style={{
         position: 'sticky',
-        top: 0,
         zIndex: 50,
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
