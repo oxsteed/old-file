@@ -9012,6 +9012,7 @@
     "toastInvoiceSaveFail": "فشل في حفظ الفاتورة",
     "toastInvoiceDeleted": "تم حذف الفاتورة",
     "toastInvoiceDeleteFail": "فشل في حذف الفاتورة",
+    "toastInvoiceRetained": "يتم الاحتفاظ بالفواتير المرسلة والملغاة في سجلاتك. يمكن حذف المسودات غير المرسلة فقط.",
     "toastTaxRefreshed": "تم تحديث التقديرات الضريبية",
     "toastTaxRefreshFail": "فشل تحديث تقديرات الضرائب",
     "toastTaxPaid": "تم تسجيل دفع الضريبة",

@@ -9573,6 +9573,7 @@
     "toastInvoiceSaveFail": "Error al guardar la factura",
     "toastInvoiceDeleted": "Factura eliminada",
     "toastInvoiceDeleteFail": "Error al eliminar la factura",
+    "toastInvoiceRetained": "Las facturas enviadas y canceladas se conservan para tus registros. Solo se pueden eliminar los borradores sin enviar.",
     "toastTaxRefreshed": "Estimaciones de impuestos actualizadas",
     "toastTaxRefreshFail": "Error al actualizar las estimaciones de impuestos",
     "toastTaxPaid": "Pago de impuestos registrado",

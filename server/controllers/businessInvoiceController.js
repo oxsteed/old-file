@@ -11,6 +11,7 @@ const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/bu
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
 const { logAdminAction } = require('../services/auditService');
+const { logBusinessAction } = require('../services/businessAuditLog');
 const {
   round2,
   PUBLIC_VIEW_STATUSES,
@@ -277,23 +278,43 @@ async function deleteInvoice(req, res) {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
-    // Verify invoice exists and is in a deletable state (draft or cancelled only)
+    // BO-8: only a draft that was never sent can be removed. A sent or
+    // cancelled invoice is a record the client may hold, so it is retained
+    // (cancel it instead). Every removal leaves an audit snapshot.
     const inv = await pool.query(
-      'SELECT id, status FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3',
+      `SELECT id, status, invoice_number, total, client_email, sent_at
+         FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3`,
       [req.params.invoiceId, access.id, access.owner_id]
     );
-    if (!inv.rows[0]) return res.status(404).json({ error: 'Invoice not found' });
+    const invoice = inv.rows[0];
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-    if (!['draft', 'cancelled'].includes(inv.rows[0].status)) {
-      return res.status(400).json({ error: `Cannot delete invoice in '${inv.rows[0].status}' status. Only draft and cancelled invoices can be deleted.` });
+    if (invoice.status !== 'draft' || invoice.sent_at) {
+      return res.status(400).json({
+        error: `Invoices that were sent or cancelled are kept for your records. Only unsent drafts can be deleted.`,
+        code: 'invoice_retained',
+      });
     }
 
-    // Soft-delete or hard-delete (status check is sufficient authorization)
     const result = await pool.query(
-      'DELETE FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3 RETURNING id',
+      `DELETE FROM business_invoices
+        WHERE id = $1 AND business_id = $2 AND user_id = $3 AND status = 'draft' AND sent_at IS NULL
+        RETURNING id`,
       [req.params.invoiceId, access.id, access.owner_id]
     );
-    if (!result.rows.length) return res.status(500).json({ error: 'Delete failed unexpectedly' });
+    if (!result.rows.length) return res.status(409).json({ error: 'The invoice changed; reload before retrying.' });
+    await logBusinessAction(req, {
+      business_id: access.id,
+      action: 'business.invoice.deleted',
+      target_type: 'invoice',
+      target_id: invoice.id,
+      before_state: {
+        invoice_number: invoice.invoice_number,
+        status: invoice.status,
+        total: invoice.total,
+        client_email: invoice.client_email,
+      },
+    });
     return res.json({ ok: true });
   } catch (err) {
     logger.error('deleteInvoice error', { userId: req.user?.id, businessId: req.params?.id, invoiceId: req.params?.invoiceId, err: err.message });
@@ -753,22 +774,36 @@ async function deleteHelperInvoice(req, res) {
     const userId = req.user.id;
     const invoiceId = req.params.invoiceId;
 
-    // Verify invoice exists and is in a deletable state
+    // BO-8: same retention rule as business invoices: only unsent drafts are
+    // removable, and the removal is logged with a snapshot.
     const inv = await pool.query(
-      'SELECT id, status FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL',
+      `SELECT id, status, invoice_number, total, sent_at
+         FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL`,
       [invoiceId, userId]
     );
-    if (!inv.rows[0]) return res.status(404).json({ error: 'Invoice not found' });
+    const invoice = inv.rows[0];
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-    if (!['draft', 'cancelled'].includes(inv.rows[0].status)) {
-      return res.status(400).json({ error: `Cannot delete invoice in '${inv.rows[0].status}' status. Only draft and cancelled invoices can be deleted.` });
+    if (invoice.status !== 'draft' || invoice.sent_at) {
+      return res.status(400).json({
+        error: 'Invoices that were sent or cancelled are kept for your records. Only unsent drafts can be deleted.',
+        code: 'invoice_retained',
+      });
     }
 
     const result = await pool.query(
-      'DELETE FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL RETURNING id',
+      `DELETE FROM business_invoices
+        WHERE id = $1 AND user_id = $2 AND business_id IS NULL AND status = 'draft' AND sent_at IS NULL
+        RETURNING id`,
       [invoiceId, userId]
     );
-    if (!result.rows.length) return res.status(500).json({ error: 'Delete failed unexpectedly' });
+    if (!result.rows.length) return res.status(409).json({ error: 'The invoice changed; reload before retrying.' });
+    logger.info('Helper invoice deleted', {
+      userId,
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoice_number,
+      total: invoice.total,
+    });
     return res.json({ ok: true });
   } catch (err) {
     logger.error('deleteHelperInvoice error', { userId: req.user?.id, invoiceId: req.params?.invoiceId, err: err.message });

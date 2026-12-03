@@ -465,6 +465,35 @@ const invoiceLimiter = rateLimit({
   },
 });
 
+// BO-7: resending an invoice emails a third party, so it is capped per
+// invoice (an owner or team member cannot hammer one client's inbox) and per
+// sender (the endpoint cannot be used to spam many clients).
+const invoiceResendPerInvoiceLimiter = rateLimit({
+  ...createStoreOption('rl:invoice_resend_invoice:'),
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => `inv:${String(req.params?.id || '').slice(0, 80)}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'This invoice was resent too many times. Please try again later.',
+    retryAfter: '1 hour',
+  },
+});
+
+const invoiceResendPerSenderLimiter = rateLimit({
+  ...createStoreOption('rl:invoice_resend_sender:'),
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : req.ip),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many invoice emails sent. Please try again later.',
+    retryAfter: '1 hour',
+  },
+});
+
 // Media view/share recording limiter: 60 per 15 minutes per actor.
 // Dec 2 audit batch (C4, P3-17): guest view/share counts key on a hash of
 // IP + user-agent, which is trivially rotatable — a new UA mints a new
@@ -1089,6 +1118,8 @@ module.exports = {
   geoLimiter,
   directoryLimiter,
   invoiceLimiter,
+  invoiceResendPerInvoiceLimiter,
+  invoiceResendPerSenderLimiter,
   reportLimiter,
   mediaEngagementLimiter,
   termsLimiter,

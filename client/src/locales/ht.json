@@ -9874,6 +9874,7 @@
     "toastInvoiceSaveFail": "Echwe sove bòdwo",
     "toastInvoiceDeleted": "Bòdwo efase",
     "toastInvoiceDeleteFail": "Erè nan efase bòdwo a",
+    "toastInvoiceRetained": "Fakti ki voye oswa ki anile yo kenbe pou dosye ou yo. Se sèlman bouyon ki poko voye ki ka efase.",
     "toastTaxRefreshed": "Estimasyon taks aktyalize",
     "toastTaxRefreshFail": "Echwe aktyalize estimasyon taks",
     "toastTaxPaid": "Peman taks anrejistre",

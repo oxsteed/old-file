@@ -1124,7 +1124,11 @@ function BusinessHubInner() {
       await deleteInvoice(bizId, inv.id);
       toast.success(t('businessHub.toastInvoiceDeleted'));
       await loadInvoices();
-    } catch { toast.error(t('businessHub.toastInvoiceDeleteFail')); }
+    } catch (e) {
+      toast.error(t(e?.response?.data?.code === 'invoice_retained'
+        ? 'businessHub.toastInvoiceRetained'
+        : 'businessHub.toastInvoiceDeleteFail'));
+    }
   }
 
   async function handleSendInvoice(inv) {

@@ -9012,6 +9012,7 @@
     "toastInvoiceSaveFail": "Échec de l'enregistrement de la facture",
     "toastInvoiceDeleted": "Facture supprimée",
     "toastInvoiceDeleteFail": "Erreur lors de la suppression de la facture",
+    "toastInvoiceRetained": "Les factures envoyées ou annulées sont conservées pour vos dossiers. Seuls les brouillons non envoyés peuvent être supprimés.",
     "toastTaxRefreshed": "Estimations de taxes actualisées",
     "toastTaxRefreshFail": "Échec de l'actualisation des estimations de taxes",
     "toastTaxPaid": "Paiement de taxes enregistré",

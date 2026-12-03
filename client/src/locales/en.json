@@ -9012,6 +9012,7 @@
     "toastInvoiceSaveFail": "Failed to save invoice",
     "toastInvoiceDeleted": "Invoice deleted",
     "toastInvoiceDeleteFail": "Failed to delete invoice",
+    "toastInvoiceRetained": "Sent and cancelled invoices are kept for your records. Only unsent drafts can be deleted.",
     "toastTaxRefreshed": "Tax estimates refreshed",
     "toastTaxRefreshFail": "Failed to refresh tax estimates",
     "toastTaxPaid": "Tax payment recorded",
