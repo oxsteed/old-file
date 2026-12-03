@@ -6268,21 +6268,20 @@ exports.recordPosPayment = async (req, res, next) => {
             || req.body.walletQrPayload
             || req.body.wallet_qr_payload
         );
-        const customerRow = paymentSessionToken
-          ? await findPosWalletPaymentSession(client, {
-            restaurantId,
-            token: paymentSessionToken,
-            orderId,
-            amountCents,
-            currencyCode,
-          })
-          : await findPosWalletCustomer(client, {
-            restaurantId,
-            customerId: req.body.customerId || req.body.customer_id,
-            customerEmail: req.body.customerEmail || req.body.customer_email,
-            customerPhone: req.body.customerPhone || req.body.customer_phone,
-            query: req.body.customerLookup || req.body.customer_lookup,
-          });
+        if (!paymentSessionToken) {
+          throw new AppError(
+            'Restaurant credit can only be charged with a customer-authorized payment session. Ask the customer to show their wallet payment QR.',
+            409,
+            'wallet_payment_session_required'
+          );
+        }
+        const customerRow = await findPosWalletPaymentSession(client, {
+          restaurantId,
+          token: paymentSessionToken,
+          orderId,
+          amountCents,
+          currencyCode,
+        });
         const paymentSessionId = customerRow.payment_session_id || null;
         const customerWallet = formatPosCustomerWallet(customerRow);
         if (!customerWallet.wallet) {
