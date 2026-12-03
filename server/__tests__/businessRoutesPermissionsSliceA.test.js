@@ -14,6 +14,17 @@
  *     — the 21 message/appointment routes in businessOperations are gated
  *     this way; a plain requirePermission would loosen their assign/payment
  *     rules, so no redundant gate is added there.
+ *   - requireTemplateAccess (templateAccessGate marker, D-1193): the
+ *     message-templates list/use routes pass on the template code OR the
+ *     scoped message access OR a manager/owner role.
+ *   - service-level scopeFor gate (D-1194): the two customer360 reads carry
+ *     no route-stack gate; the service denies an actor holding neither
+ *     customers.view_all nor customers.view_assigned with 403
+ *     business_customer360_forbidden. Pinned by exact router + route in
+ *     SERVICE_GATED_ROUTES below — never by blanket-whitelisting a router.
+ *   - requirePermission('business.view') on the self-scoped exception
+ *     escalate route (D-1195): already a requiredPermissions marker, so the
+ *     detector sees it; only the representative-row expectation changed.
  *
  * The allowlist is the public / token / self-scoped / scope-exempt surface
  * only (storefront reads, Stripe callback, public quote/invoice links, the
@@ -152,6 +163,16 @@ function isGated(handles) {
     || /requireFinanceRead|requireFinanceWrite/.test(h.name || ''));
 }
 
+// D-1194: service-gated routes. The gate lives in the service (scopeFor),
+// not the route stack, so the detector cannot see it on the handles. Pinned
+// by exact router + route: a route joins this set only with a named decision
+// and a service deny test. Adding a router here wholesale would hide a
+// genuinely ungated route, so this set stays at exactly these two routes.
+const SERVICE_GATED_ROUTES = new Set([
+  'businessCustomer360 get /:businessId/customer360/customers',
+  'businessCustomer360 get /:businessId/customer360/customers/:customerKey',
+]);
+
 function hasBusinessAccess(handles) {
   return handles.some((h) => h.scopeGate?.kind === 'business'
     || /requireBusinessAccess|bizIdAccess|businessIdAccess/.test(h.name || ''));
@@ -174,9 +195,34 @@ describe('BT-1: /api/businesses route permission coverage (Slice A)', () => {
     for (const { router, key, handles } of entries) {
       if (NO_BUSINESS_PERMISSION.has(key) || CONTROLLER_SCOPED.has(key)) continue;
       if (!hasBusinessAccess(handles)) continue;
-      if (!isGated(handles)) ungated.push(`${router} ${key}`);
+      if (!isGated(handles) && !SERVICE_GATED_ROUTES.has(`${router} ${key}`)) ungated.push(`${router} ${key}`);
     }
     expect(ungated).toEqual([]);
+  });
+
+  test('the detector recognizes the new gate forms and still flags a bare route', () => {
+    // requireTemplateAccess (D-1193) marks its gate with templateAccessGate.
+    expect(isGated([{ templateAccessGate: { codes: ['templates.view'], mode: 'any' } }])).toBe(true);
+    // A plain handler with no marker is not a gate, even behind business
+    // access: business access alone (scopeGate) never counts as a gate.
+    expect(isGated([() => {}])).toBe(false);
+    expect(isGated([{ scopeGate: { kind: 'business' } }])).toBe(false);
+    // requirePermission and the finance/scoped markers still count.
+    expect(isGated([{ requiredPermissions: { codes: ['business.view'] } }])).toBe(true);
+    expect(isGated([{ messagePermissionGate: {} }])).toBe(true);
+    expect(isGated([{ calendarPermissionGate: {} }])).toBe(true);
+    expect(isGated([function requireFinanceRead() {}])).toBe(true);
+  });
+
+  test('the service-gated pin stays at exactly the two customer360 reads', () => {
+    expect([...SERVICE_GATED_ROUTES].sort()).toEqual([
+      'businessCustomer360 get /:businessId/customer360/customers',
+      'businessCustomer360 get /:businessId/customer360/customers/:customerKey',
+    ]);
+    const keys = new Set(entries.map((e) => `${e.router} ${e.key}`));
+    for (const pinned of SERVICE_GATED_ROUTES) expect(keys.has(pinned)).toBe(true);
+    // A neighbouring route on the same router is NOT covered by the pin.
+    expect(SERVICE_GATED_ROUTES.has('businessCustomer360 get /:businessId/customer360/other')).toBe(false);
   });
 
   test('no route uses requirePermission with an empty permission list', () => {
@@ -190,6 +236,7 @@ describe('BT-1: /api/businesses route permission coverage (Slice A)', () => {
 
 describe('BT-1: a denied member gets 403 on a representative route per router', () => {
   const { resetMocks } = require('./setup');
+  const { errorHandler } = require('../middleware/errorHandler');
   const USER = '33333333-3333-4333-8333-333333333333';
   let app;
 
@@ -201,6 +248,11 @@ describe('BT-1: a denied member gets 403 on a representative route per router', 
       const loaded = require(mod);
       app.use('/api/businesses', exportKey ? loaded[exportKey] : loaded);
     }
+    // The production error handler (server/index.js) renders a service
+    // AppError as JSON with its code. Without it, a service-level deny
+    // (e.g. business_customer360_forbidden) surfaces as Express-default
+    // HTML with no code, and the deny-code assertion below cannot read it.
+    app.use(errorHandler);
   });
 
   beforeEach(() => { resetMocks(); });
@@ -214,6 +266,22 @@ describe('BT-1: a denied member gets 403 on a representative route per router', 
   }
 
   const call = (method, path) => request(app)[method](`/api/businesses/7${path}`).set('x-test-user', USER).send({});
+
+  // Per-row overrides for routes whose gate changed under the gate fix:
+  // - customer360 (D-1194): no route-stack gate; the service denies with
+  //   business_customer360_forbidden, not permission_denied.
+  // - escalate (D-1195): the gate code IS business.view, so the denied
+  //   actor must lack business.view (team.view alone proves the role floor
+  //   is not enough); a business.view holder passes the gate and the
+  //   handler 404s on the unknown exception instead.
+  const ROW_OVERRIDES = {
+    'businessCustomer360|get|/customer360/customers': {
+      permissions: ['business.view'], code: 'business_customer360_forbidden',
+    },
+    'businessOwnerConsole|post|/work/exceptions/1/escalate': {
+      permissions: ['team.view'], code: 'permission_denied',
+    },
+  };
 
   // One write per gated router: a manager holding only business.view must
   // be denied with permission_denied. The manager passes every role floor,
@@ -234,11 +302,12 @@ describe('BT-1: a denied member gets 403 on a representative route per router', 
     ['businessStaff', 'post', '/staff/shifts'],
     ['businessOwnerConsole', 'post', '/owner/quotes/1/approve'],
     ['propertyManager', 'post', '/properties'],
-  ])('%s: %s %s is 403 permission_denied for a member without the code', async (_router, method, path) => {
-    actAs('manager', ['business.view']);
+  ])('%s: %s %s is 403 for a member without the code', async (_router, method, path) => {
+    const override = ROW_OVERRIDES[`${_router}|${method}|${path}`] || {};
+    actAs('manager', override.permissions || ['business.view']);
     const res = await call(method, path);
     expect(res.status).toBe(403);
-    expect(res.body.code || res.body.error?.code).toBe('permission_denied');
+    expect(res.body.code || res.body.error?.code).toBe(override.code || 'permission_denied');
   });
 
   test('holding the gating code passes the route layer (no 403)', async () => {
