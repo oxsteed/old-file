@@ -38712,7 +38712,16 @@
     "mediaFlags": "Drapò medya",
     "franchiseStatus": "Eta aplikasyon an",
     "customer360Ops": "Operasyon Customer 360",
-    "lenderOversight": "Siveyans prête"
+    "lenderOversight": "Siveyans prête",
+    "disputes": "Diskisyon",
+    "learnAssessments": "Evalyasyon konpetans",
+    "learnCohorts": "Kowòt aprantisaj",
+    "learnCorrections": "Koreksyon dosye fòmasyon",
+    "franchiseRoyaltyFailures": "Echèk redevans franchiz",
+    "superTag": "SIPERYÈ",
+    "collapseGroup": "Fèmen {{group}}",
+    "expandGroup": "Louvri {{group}}",
+    "openCommandPalette": "Ouvri palèt kòmand yo ({{shortcut}})"
   },
   "adminProfileVisibility": {
     "title": "Vizibilite pwofil",

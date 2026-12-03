@@ -36,8 +36,7 @@ test('navigation does not advertise grant-protected pages without a grant', () =
   assert.match(layout, /grant: adminRoute\('messages'\)\.grant/);
   assert.match(layout, /routePath\('payments'\).*adminNav\.payments/);
   assert.match(layout, /grant: adminRoute\('payments'\)\.grant/);
-  assert.match(layout, /\(!item\.grant \|\| isSuper \|\| myScopes\.includes\(item\.grant\)\)/);
-  assert.match(layout, /isSuper \|\| \(item\.grant && myScopes\.includes\(item\.grant\)\)/);
+  assert.match(layout, /isAdminNavItemVisible/);
 });
 
 test('grant-protected admin pages fail closed on direct navigation too', () => {

@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { REGULAR_NAV, SUPER_NAV } from '../layouts/AdminLayout';
+import { isAdminNavItemVisible } from '../layouts/adminNavUtils';
 import { useMyScopes } from '../lib/GrantGuard';
 import { useAuth } from '../../hooks/useAuth';
 import { useOneTruthNavAccess } from '../hooks/useOneTruthNavAccess';
@@ -27,12 +28,14 @@ export default function WorkspaceHomePage() {
   const config = Object.prototype.hasOwnProperty.call(AREAS, area) ? AREAS[area] : null;
   if (!config) return <AdminNotFound />;
 
-  const allowed = (item) => (
-    (isSuper || (item.grant && myScopes.includes(item.grant)) || (!item.grant && !item.investigationGrant))
-    && (!item.investigationGrant || isSuper || hasOneTruthAccess)
-  );
-  const regular = REGULAR_NAV.filter((item) => config.groups.includes(item.group) && allowed(item));
-  const superOnly = SUPER_NAV.filter((item) => config.groups.includes(item.group) && (isSuper || (item.grant && myScopes.includes(item.grant))));
+  const allowed = (item, superSection) => isAdminNavItemVisible(item, {
+    isSuper,
+    scopes: myScopes,
+    hasOneTruthAccess,
+    superSection,
+  });
+  const regular = REGULAR_NAV.filter((item) => config.groups.includes(item.group) && allowed(item, false));
+  const superOnly = SUPER_NAV.filter((item) => config.groups.includes(item.group) && allowed(item, true));
   const items = [...regular, ...superOnly];
 
   return (

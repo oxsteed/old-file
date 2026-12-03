@@ -5,6 +5,7 @@
  */
 import api from '../api/axios';
 import { REGULAR_NAV, SUPER_NAV } from '../admin/layouts/AdminLayout';
+import { isAdminNavItemVisible } from '../admin/layouts/adminNavUtils';
 import { buildPaletteIndex } from '../utils/paletteIndex';
 
 // Search, scoring, and recents live in the pure module so they are
@@ -30,11 +31,14 @@ export function buildClientItems(t, projection) {
  * AdminLayout applies: super admins see everything; regular admins only see
  * entries backed by one of their scopes.
  */
-export function buildAdminItems(t, { isSuper, scopes }) {
+export function buildAdminItems(t, { isSuper, scopes, hasOneTruthAccess = false }) {
   const items = [];
-  const visible = (entry, superSection) => (superSection
-    ? (isSuper || (entry.grant && scopes.includes(entry.grant)))
-    : (!entry.grant || isSuper || scopes.includes(entry.grant)));
+  const visible = (entry, superSection) => isAdminNavItemVisible(entry, {
+    isSuper,
+    scopes,
+    hasOneTruthAccess,
+    superSection,
+  });
   const pushSection = (nav, superSection) => {
     for (const entry of nav) {
       if (!visible(entry, superSection)) continue;
