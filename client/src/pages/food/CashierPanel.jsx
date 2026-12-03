@@ -14,6 +14,9 @@ import {
   getCurrentCashierShift,
   updateCashierShiftLocation,
   closeCashierShift,
+  createDeviceStaffSession,
+  readKioskStaffSession,
+  saveKioskStaffSession,
   getCashierReconciliationSummary,
   listCashierReconciliationExceptions,
   addCashierReconciliationAnnotation,
@@ -67,6 +70,54 @@ export default function CashierPanel({
   // on shiftData.checklist while the shift is open).
   const [closedShift, setClosedShift] = useState(null);
   const [closingShift, setClosingShift] = useState(false);
+  // Slice B RC-20: the cashier of record. The kiosk has no signed-in
+  // account, so the cashier unlocks with their staff PIN and the token
+  // rides the shift open/close calls. Without it the server refuses to
+  // open or close a shift, and money cannot move without an open shift.
+  const [staffSession, setStaffSession] = useState(() => readKioskStaffSession(device));
+  const [staffPin, setStaffPin] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+  const [staffError, setStaffError] = useState(null);
+
+  const handleStaffSignIn = async () => {
+    if (!staffPin || signingIn) return;
+    setSigningIn(true);
+    setStaffError(null);
+    try {
+      const data = await createDeviceStaffSession(restaurantId, device, staffPin);
+      const next = {
+        token: data?.token || data?.sessionToken || data?.staffSession?.token || null,
+        expiresAt: data?.expiresAt || data?.staffSession?.expiresAt || null,
+        staff: data?.staff || data?.staffSession?.staff || null,
+      };
+      if (!next.token || !next.expiresAt) throw new Error("staff_session");
+      saveKioskStaffSession(device, next);
+      setStaffSession(next);
+      setStaffPin("");
+    } catch {
+      if (mountedRef.current) setStaffError("staffInvalidPin");
+    } finally {
+      if (mountedRef.current) setSigningIn(false);
+    }
+  };
+
+  const handleStaffLock = () => {
+    saveKioskStaffSession(device, null);
+    setStaffSession(null);
+    setStaffPin("");
+    setStaffError(null);
+  };
+
+  // A 401 on a shift write means the staff session expired or was ended
+  // elsewhere: drop it so the PIN form comes back instead of retrying.
+  const clearStaffSessionOnUnauthorized = (err) => {
+    if (err?.response?.status === 401) {
+      saveKioskStaffSession(device, null);
+      setStaffSession(null);
+      return true;
+    }
+    return false;
+  };
 
   const parseCashToCents = (value) => {
     const trimmed = String(value ?? "").trim();
@@ -84,13 +135,15 @@ export default function CashierPanel({
     try {
       const result = await closeCashierShift(restaurantId, device, shift.id, {
         physicalCashRemainingCents: parseCashToCents(physicalCash),
-      });
+      }, { staffSessionToken: staffSession?.token });
       if (!mountedRef.current) return;
       setClosedShift(result);
       setPhysicalCash("");
       await loadCurrentShift();
-    } catch {
-      if (mountedRef.current) setShiftError("error");
+    } catch (err) {
+      if (mountedRef.current) {
+        if (!clearStaffSessionOnUnauthorized(err)) setShiftError("error");
+      }
     } finally {
       if (mountedRef.current) setClosingShift(false);
     }
@@ -129,14 +182,16 @@ export default function CashierPanel({
       const data = await openCashierShift(restaurantId, device, {
         locationId: pickedLocationId ?? defaultLocationId,
         openingCashCents: parseCashToCents(openingCash),
-      });
+      }, { staffSessionToken: staffSession?.token });
       if (mountedRef.current) {
         setShiftData({ shift: data.shift, summary: null });
         setOpeningCash("");
         await loadCurrentShift();
       }
-    } catch {
-      if (mountedRef.current) setShiftError("error");
+    } catch (err) {
+      if (mountedRef.current) {
+        if (!clearStaffSessionOnUnauthorized(err)) setShiftError("error");
+      }
     } finally {
       if (mountedRef.current) setOpeningShift(false);
     }
@@ -280,6 +335,44 @@ export default function CashierPanel({
 
         <section className="fd-cashier-section" aria-labelledby="fd-cashier-shift">
           <h3 id="fd-cashier-shift">{t("cashier.shiftTitle")}</h3>
+          {!staffSession && (
+            <>
+              <p className="fd-cashier-note">{t("cashier.staffSignInRequired")}</p>
+              <div className="fd-field">
+                <label htmlFor="fd-cashier-staff-pin">{t("cashier.staffPinLabel")}</label>
+                <input
+                  id="fd-cashier-staff-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={staffPin}
+                  onChange={(event) => setStaffPin(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === "Enter") handleStaffSignIn(); }}
+                  placeholder={t("cashier.staffPinPlaceholder")}
+                />
+              </div>
+              {staffError && <p role="alert">{t(`cashier.${staffError}`)}</p>}
+              <div className="fd-cashier-row">
+                <button
+                  type="button"
+                  className="fd-btn"
+                  onClick={handleStaffSignIn}
+                  disabled={signingIn || !staffPin}
+                >
+                  {t("cashier.staffSignIn")}
+                </button>
+              </div>
+            </>
+          )}
+          {staffSession && (
+            <p className="fd-cashier-note">
+              {t("cashier.staffSignedInAs", { name: staffSession.staff?.label || staffSession.staff?.roleLabel || "" })}
+              {" · "}
+              <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={handleStaffLock}>
+                {t("cashier.staffLock")}
+              </button>
+            </p>
+          )}
           {shiftError && <p role="alert">{t(`cashier.${shiftError}`)}</p>}
           {shiftLoading && <p>{t("cashier.loading")}</p>}
           {!shiftLoading && !shiftData?.shift && (
@@ -298,15 +391,17 @@ export default function CashierPanel({
                   placeholder={t("cashier.openingCashPlaceholder")}
                 />
               </div>
-              <button
-                type="button"
-                className="fd-btn"
-                onClick={handleOpenShift}
-                disabled={openingShift}
-                data-track="ui.e23c624842.18"
-              >
-                {t("cashier.openShift")}
-              </button>
+              {staffSession && (
+                <button
+                  type="button"
+                  className="fd-btn"
+                  onClick={handleOpenShift}
+                  disabled={openingShift}
+                  data-track="ui.e23c624842.18"
+                >
+                  {t("cashier.openShift")}
+                </button>
+              )}
             </>
           )}
           {!shiftLoading && shiftData?.shift && (
@@ -314,6 +409,9 @@ export default function CashierPanel({
               <p>
                 <strong>{t("cashier.shiftOpen")}</strong>
                 {` · ${t("cashier.shiftOpenedAt", { date: new Date(shiftData.shift.openedAt).toLocaleString() })}`}
+                {shiftData.shift.openedByName
+                  ? ` · ${t("cashier.shiftOpenedBy", { name: shiftData.shift.openedByName })}`
+                  : ""}
                 {shiftData.shift.locationId != null && activeLocation
                   ? ` · ${t("cashier.shiftLocation")}: ${activeLocation.name}`
                   : ""}
@@ -349,6 +447,9 @@ export default function CashierPanel({
               <p>
                 <strong>{t("cashier.shiftClosed")}</strong>
                 {` · ${t("cashier.shiftClosedAt", { date: new Date(closedShift.shift.closedAt).toLocaleString() })}`}
+                {closedShift.shift.closedByName
+                  ? ` · ${t("cashier.shiftClosedBy", { name: closedShift.shift.closedByName })}`
+                  : ""}
               </p>
               {!closedShift.allPassed && (
                 <p>{t("cashier.closeoutFailedNote", { count: closedShift.checklist.filter((item) => !item.passed).length })}</p>

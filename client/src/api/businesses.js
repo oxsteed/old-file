@@ -82,6 +82,8 @@ export const expireMemberInvite  = (id, memberId) => api.post(`/businesses/${id}
 // S-11: offboarding history + rehire.
 export const listOffboardingRecords = (id)        => api.get(`/businesses/${id}/members/offboarding`).then(r => r.data?.records || []);
 export const rehireMember           = (id, payload) => api.post(`/businesses/${id}/members/rehire`, payload).then(r => r.data);
+// Slice B BT-10: owner approval for a rehire invite the owner must clear.
+export const approveRehire           = (id, memberId) => api.post(`/businesses/${id}/members/${memberId}/approve-rehire`).then(r => r.data);
 export const listJobRoles        = (id)           => api.get(`/businesses/${id}/team/job-roles`).then(r => r.data?.job_roles || []);
 
 // ── Invitations (received by the logged-in user) ──────────────────────────────
@@ -104,6 +106,11 @@ export const retryBusinessCreditTopup = (businessId, topupId, idempotencyKey) =>
   api.post(`/businesses/${businessId}/credit-topups/${encodeURIComponent(topupId)}/retry`, {}, { headers: { 'Idempotency-Key': idempotencyKey } }).then(r => r.data);
 export const listBusinessCreditTopups = (businessId) =>
   api.get(`/businesses/${businessId}/credit-topups`).then(r => r.data?.topups || []);
+
+// Slice C item 15 (BO-15): the business owner's Credit revenue read —
+// participants, settlements, payouts and totals for one business.
+export const getBusinessCreditRevenue = (businessId) =>
+  api.get(`/businesses/${businessId}/credit-revenue`).then(r => r.data);
 
 // G-20: business-initiated refund requests. The request always queues for
 // platform-admin approval; the requester can never execute the refund.

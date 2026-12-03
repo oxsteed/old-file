@@ -7,6 +7,7 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const { requireAuth } = require('../middleware/auth');
 const requireBusinessAccess = require('../middleware/requireBusinessAccess');
+const requirePermission = require('../middleware/requirePermission');
 const ctrl = require('../controllers/businessProductsController');
 const sync = require('../services/businessProductMarketplaceSync');
 const db = require('../db');
@@ -16,27 +17,27 @@ const { businessEnforcement } = require('../services/access/flags');
 const { checkPublish, gateMessage } = require('../services/access/businessGate');
 
 // List / create products
-router.get ('/:businessId/products',                          requireAuth, requireBusinessAccess({ minRole: 'any' }),     ctrl.listProducts);
-router.post('/:businessId/products',                          requireAuth, requireBusinessAccess({ minRole: 'manager' }), ctrl.createProduct);
+router.get ('/:businessId/products',                          requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('products.view'),     ctrl.listProducts);
+router.post('/:businessId/products',                          requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.createProduct);
 
 // Low-stock alerts (specific path before :productId to avoid shadowing)
-router.get ('/:businessId/products/alerts/low-stock',         requireAuth, requireBusinessAccess({ minRole: 'any' }),     ctrl.getLowStockAlerts);
+router.get ('/:businessId/products/alerts/low-stock',         requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('products.view'),     ctrl.getLowStockAlerts);
 
 // Single product
-router.get ('/:businessId/products/:productId',               requireAuth, requireBusinessAccess({ minRole: 'any' }),     ctrl.getProduct);
-router.put ('/:businessId/products/:productId',               requireAuth, requireBusinessAccess({ minRole: 'manager' }), ctrl.updateProduct);
-router.delete('/:businessId/products/:productId',             requireAuth, requireBusinessAccess({ minRole: 'manager' }), ctrl.deleteProduct);
+router.get ('/:businessId/products/:productId',               requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('products.view'),     ctrl.getProduct);
+router.put ('/:businessId/products/:productId',               requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.updateProduct);
+router.delete('/:businessId/products/:productId',             requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.deleteProduct);
 
 // Variants
-router.post('/:businessId/products/:productId/variants',      requireAuth, requireBusinessAccess({ minRole: 'manager' }), ctrl.createVariant);
+router.post('/:businessId/products/:productId/variants',      requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.createVariant);
 
 // Inventory
 router.put('/:businessId/products/:productId/variants/:variantId/inventory',
-  requireAuth, requireBusinessAccess({ minRole: 'manager' }), ctrl.updateVariantInventory);
+  requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.updateVariantInventory);
 
 // ── Phase 3: marketplace publishing ────────────────────────────────────
 router.post('/:businessId/products/:productId/publish',
-  requireAuth, requireBusinessAccess({ minRole: 'manager' }),
+  requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'),
   async (req, res, next) => {
     try {
       if (businessEnforcement() !== 'off') {
@@ -65,7 +66,7 @@ router.post('/:businessId/products/:productId/publish',
   });
 
 router.post('/:businessId/products/:productId/unpublish',
-  requireAuth, requireBusinessAccess({ minRole: 'manager' }),
+  requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'),
   async (req, res, next) => {
     try {
       await sync.unpublishBusinessProduct(req.params.productId);
@@ -79,7 +80,7 @@ router.post('/:businessId/products/:productId/unpublish',
   });
 
 router.post('/:businessId/products/:productId/sync-stock',
-  requireAuth, requireBusinessAccess({ minRole: 'any' }),
+  requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('products.manage'),
   async (req, res, next) => {
     try {
       const stock = await sync.syncStock(req.params.productId);

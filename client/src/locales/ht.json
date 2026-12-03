@@ -9831,6 +9831,24 @@
     "tabCreditLabel": "Kredi Manm",
     "creditHistoryTitle": "Kredi Finanse",
     "creditHistoryEmpty": "Pa gen Kredi manm ki finanse ankò.",
+    "creditHistoryLoadFailed": "Yo pa t ka chaje istwa Kredi finanse a. Eseye ankò.",
+    "creditRevenueTitle": "Revni Kredi",
+    "creditRevenueIntro": "Kredi biznis ou te aksepte, règleman li yo ak peman li yo.",
+    "creditRevenueApplyLead": "Biznis ou poko enskri pou aksepte Kredi OxSteed. Aplike pou kòmanse aksepte l nan men kliyan yo.",
+    "creditRevenueApplyLink": "Aplike pou aksepte Kredi OxSteed",
+    "creditRevenueViewApplication": "Wè aplikasyon an",
+    "creditRevenueReceived": "Kredi yo resevwa",
+    "creditRevenuePending": "Règleman an atant",
+    "creditRevenuePaid": "Peye",
+    "creditRevenueReversed": "Anile",
+    "creditRevenueSettlements": "Règleman",
+    "creditRevenueNoSettlements": "Poko gen règleman.",
+    "creditRevenueLoadFailed": "Yo pa t ka chaje revni Kredi a. Eseye ankò.",
+    "creditRevenueRetry": "Eseye ankò",
+    "creditRevenuePeriod": "Peryòd",
+    "creditRevenueNet": "Nèt",
+    "creditRevenuePayout": "Peman",
+    "creditRevenuePaidAt": "Peye",
     "creditHistoryMember": "Manm",
     "creditHistoryAmount": "Montan",
     "creditHistoryStatus": "Estati",
@@ -10226,8 +10244,14 @@
     "confirmExpireInvite": "Ekspire envitasyon pou {{email}} kounye a? Yo pap ka aksepte li ankò.",
     "toastInviteExpired": "Envitasyon ekspire",
     "toastInviteExpireFail": "Ekspire envitasyon an echwe",
-    "confirmRehire": "Anboche {{name}} ankò? Wòl ak salè anvan yo ap retabli.",
+    "confirmRehire": "Voye {{name}} yon envitasyon pou retounen ak wòl ak salè anvan yo?",
     "toastRehired": "Manm anboche ankò",
+    "toastRehireInviteSent": "Envitasyon pou anboche ankò voye. Yo dwe aksepte li anvan yo retounen.",
+    "toastRehireInviteNeedsApproval": "Envitasyon pou anboche ankò voye. Pwopriyetè a dwe apwouve li anvan yo ka aksepte li.",
+    "offboardingRehirePending": "Envitasyon pou anboche ankò an atant",
+    "btnApproveRehire": "Apwouve anbochaj ankò",
+    "toastRehireApproved": "Anbochaj ankò apwouve. Yo ka aksepte envitasyon an kounye a.",
+    "toastRehireApproveFail": "Pa t ka apwouve anbochaj ankò a.",
     "toastRehireFail": "Anboche ankò echwe",
     "offboardingTitle": "Istorik depa",
     "offboardingSubtitle": "Manm yo retire, travay yo reasigne, ak konbyen tan pou kenbe dosye yo.",
@@ -38593,10 +38617,14 @@
     "findTabPlaceholder": "Jwenn yon onglè...",
     "findTabSr": "Jwenn yon onglè admin",
     "franchiseHq": "Katye jeneral franchiz",
+    "franchiseRoyaltyFailures": "Echèk redevans franchiz",
     "gateLockouts": "Blokaj aksè",
     "internalAccess": "Aksè entèn",
     "jobs": "Travay",
     "learnAiSuggestions": "Sijesyon IA Learn",
+    "learnAssessments": "Evalyasyon Learn",
+    "learnCohorts": "Kowòt Learn",
+    "learnCorrections": "Koreksyon Learn",
     "learnProductLinks": "Lyen pwodui Learn",
     "learnSubmissions": "Soumisyon Learn",
     "legal": "Legal",
@@ -38633,6 +38661,7 @@
     "affiliatePayouts": "Peman afilye",
     "affiliateQueues": "Ke afilye yo",
     "paymentDisputes": "Diskisyon peman",
+    "disputes": "Diskisyon",
     "chargebacks": "Chargebacks",
     "adminSubscriptions": "Abònman",
     "payouts": "Peman",
@@ -38712,7 +38741,16 @@
     "mediaFlags": "Drapò medya",
     "franchiseStatus": "Eta aplikasyon an",
     "customer360Ops": "Operasyon Customer 360",
-    "lenderOversight": "Siveyans prête"
+    "lenderOversight": "Siveyans prête",
+    "disputes": "Diskisyon",
+    "learnAssessments": "Evalyasyon konpetans",
+    "learnCohorts": "Kowòt aprantisaj",
+    "learnCorrections": "Koreksyon dosye fòmasyon",
+    "franchiseRoyaltyFailures": "Echèk redevans franchiz",
+    "superTag": "SIPERYÈ",
+    "collapseGroup": "Fèmen {{group}}",
+    "expandGroup": "Louvri {{group}}",
+    "openCommandPalette": "Ouvri palèt kòmand yo ({{shortcut}})"
   },
   "adminProfileVisibility": {
     "title": "Vizibilite pwofil",
@@ -47693,6 +47731,192 @@
     "next": "Apre",
     "closeBooking": "Fèmen detay rezèvasyon an"
   },
+  "businessPermissionLabels":   {
+    "agreements": {
+      "view": "Wè akò yo"
+    },
+    "analytics": {
+      "view_financial": "Wè analiz finansye",
+      "view_ops": "Wè analiz operasyon",
+      "view_summary": "Wè rezime analiz"
+    },
+    "audit": {
+      "manage": "Jere odit yo",
+      "view": "Wè jounal odit"
+    },
+    "bookings": {
+      "manage": "Jere rezervasyon yo"
+    },
+    "business": {
+      "edit_branding": "Modifye mak biznis la",
+      "edit_profile": "Modifye pwofil biznis la",
+      "manage_hours": "Jere lè biznis la",
+      "manage_locations": "Jere kote biznis yo",
+      "view": "Wè espas biznis la"
+    },
+    "calendar": {
+      "manage_all": "Jere tout kalandriye yo",
+      "manage_self": "Jere pwòp kalandriye ou",
+      "view_all": "Wè tout kalandriye yo",
+      "view_self": "Wè pwòp kalandriye ou"
+    },
+    "careers": {
+      "approve_above_range": "Apwouve òf ki depase limit la",
+      "manage_hiring": "Jere anbochaj"
+    },
+    "credit": {
+      "manage": "Jere kredi restoran an",
+      "view": "Wè kredi restoran an"
+    },
+    "crew": {
+      "manage": "Jere travay ekip la",
+      "update": "Fè travay ekip la"
+    },
+    "customers": {
+      "edit_notes": "Modifye nòt kliyan yo",
+      "export": "Ekspòte done kliyan yo",
+      "view_all": "Wè tout kliyan yo",
+      "view_assigned": "Wè kliyan yo asiyen ou"
+    },
+    "display": {
+      "manage": "Jere ekran yo",
+      "view": "Wè ekran yo"
+    },
+    "documents": {
+      "manage": "Jere dokiman yo",
+      "view": "Wè dokiman yo"
+    },
+    "inventory": {
+      "manage": "Jere envantè",
+      "update": "Mete ajou konte envantè",
+      "view": "Wè envantè"
+    },
+    "invoices": {
+      "create": "Kreye fakti",
+      "view": "Wè fakti"
+    },
+    "jobs": {
+      "assign": "Bay travay yo",
+      "cancel": "Anile travay yo",
+      "change_status": "Mete ajou estati travay yo",
+      "close": "Fèmen travay yo",
+      "create": "Kreye travay",
+      "edit": "Modifye travay yo",
+      "reassign": "Bay travay yo bay yon lòt moun",
+      "view_all": "Wè tout travay yo",
+      "view_assigned": "Wè travay yo ba ou"
+    },
+    "kitchen": {
+      "manage": "Jere kwizin nan",
+      "update": "Mete ajou kòmand kwizin yo",
+      "view": "Wè liy kwizin nan"
+    },
+    "leads": {
+      "create": "Kreye pwospè",
+      "edit": "Modifye pwospè",
+      "view": "Wè pwospè"
+    },
+    "menu": {
+      "manage": "Jere meni an",
+      "view": "Wè meni an"
+    },
+    "messages": {
+      "assign_threads": "Bay konvèsasyon yo",
+      "reply": "Reponn konvèsasyon yo",
+      "use_ai": "Sèvi ak asistans IA",
+      "view_all": "Wè tout konvèsasyon yo",
+      "view_assigned": "Wè konvèsasyon yo ba ou",
+      "view_internal_notes": "Wè nòt entèn yo"
+    },
+    "orders": {
+      "manage": "Jere kòmand yo",
+      "view": "Wè kòmand yo"
+    },
+    "owner": {
+      "change_legal_entity": "Chanje antite legal la",
+      "delete_business": "Efase biznis la",
+      "transfer": "Transfere pwopriyete"
+    },
+    "payments": {
+      "view": "Wè peman yo"
+    },
+    "payouts": {
+      "manage": "Jere peman yo",
+      "view": "Wè peman yo"
+    },
+    "payroll": {
+      "manage": "Jere pewòl",
+      "view": "Wè pewòl"
+    },
+    "pos": {
+      "manage": "Jere pwen vant lan",
+      "use": "Sèvi ak pwen vant lan"
+    },
+    "products": {
+      "manage": "Jere pwodwi yo",
+      "view": "Wè pwodwi yo"
+    },
+    "quotes": {
+      "approve_discounts": "Apwouve rabè sou devis yo",
+      "create": "Kreye devis",
+      "edit": "Modifye devis",
+      "send": "Voye devis"
+    },
+    "refunds": {
+      "approve": "Apwouve ranbousman yo",
+      "request": "Mande ranbousman"
+    },
+    "representative": {
+      "manage_pipeline": "Jere tiyo lavant yo"
+    },
+    "restaurant": {
+      "manage": "Jere paramèt restoran an"
+    },
+    "runner": {
+      "manage": "Jere travay livrezon yo",
+      "update": "Fè travay livrezon yo"
+    },
+    "settings": {
+      "billing": "Jere fakti",
+      "general": "Jere paramèt jeneral yo",
+      "integrations": "Jere entegrasyon yo",
+      "manage": "Jere paramèt yo",
+      "notifications": "Jere notifikasyon yo",
+      "security": "Jere sekirite",
+      "view": "Wè paramèt yo"
+    },
+    "statements": {
+      "view": "Wè relve yo"
+    },
+    "support": {
+      "escalate": "Monte tikè sipò yo",
+      "manage": "Jere dosye sipò yo",
+      "manage_help_center": "Jere sant èd la",
+      "manage_macros": "Jere repons anrejistre yo",
+      "resolve": "Rezoud tikè sipò yo",
+      "view": "Wè dosye sipò yo",
+      "view_queue": "Wè liy sipò a"
+    },
+    "team": {
+      "assign_permissions": "Bay pèmisyon",
+      "assign_roles": "Bay wòl",
+      "edit_member": "Modifye manm ekip la",
+      "invite": "Envite manm ekip",
+      "remove_member": "Retire manm ekip",
+      "view": "Wè ekip la"
+    },
+    "templates": {
+      "apply": "Aplike modèl yo",
+      "view": "Wè modèl yo"
+    },
+    "tips": {
+      "manage": "Jere pourbwa yo",
+      "view": "Wè rapò pourbwa yo"
+    },
+    "tools": {
+      "manage": "Jere zouti yo"
+    }
+  },
   "cards": {
     "moveBack": "Tounen nan {{status}}"
   },
@@ -48730,6 +48954,9 @@
     "validUntil": "Valab jiska",
     "noTerms": "Pa gen kondisyon anplis ki anrejistre.",
     "consent": "Li devis la ak kondisyon li yo anvan ou aksepte. Aksepte anrejistre desizyon ou; li pa chaje yon peman.",
+    "responderNameLabel": "Non ou",
+    "responderNamePlaceholder": "Tape non konplè ou",
+    "responderNameRequired": "Tape non ou anvan ou aksepte oswa refize.",
     "accept": "Aksepte devis ak kondisyon",
     "decline": "Refize devis",
     "reloadQuote": "Rafrechi devis"
@@ -50708,6 +50935,118 @@
         "payout": "Lage peman",
         "withdrawal": "Retrè",
         "empty": "Pa gen anyen nan fil sa a."
+      },
+      "ov": {
+        "intro": "Fil maker-checker pou envitasyon, kanpay finansman, konfimasyon fon, peman ak retrè. Yon dezyèm administratè ki diferan dwe fini chak apwobasyon de moun.",
+        "kpi": {
+          "label": "Chif kle",
+          "funded": "Kapital finanse",
+          "fundedSub": "Sou tout kanpay yo",
+          "reserved": "Rezève",
+          "reservedSub": "Angajman ki poko finanse",
+          "goal": "Objektif kanpay la",
+          "goalSub": "{{pct}}% finanse · {{count}} kanpay ouvè oswa finanse",
+          "pending": "Apwobasyon k ap tann",
+          "pendingSub": "Tout atik nan fil yo, ansanm ak peman ki gen delè",
+          "overdue": "Peman ki gen delè",
+          "overdueSub": "Pwograme e delè rive, poko nan fil",
+          "lenders": "Prèteur aktif",
+          "lendersSub": "{{total}} pwofil · {{pending}} ap tann · {{suspended}} sispann"
+        },
+        "alert": {
+          "label": "Alèt",
+          "overdue": "{{count}} peman pwograme gen delè. Mete yon lage nan fil pou maker-checker kòmanse.",
+          "notice": "{{count}} retrè toujou nan peryòd avi. Apwobasyon an louvri lè li fini.",
+          "second": "{{count}} atik ap tann yon dezyèm administratè. Ou pa ka fini yon etap ou menm oswa moun ki mande a te deja fè."
+        },
+        "queueTitle": "Fil apwobasyon",
+        "queueHint": "Yon sèl lis pou tout atik maker-checker. Se sèlman aksyon etap kounye a ki parèt.",
+        "tabAll": "Tout",
+        "tab": {
+          "invite": "Envitasyon",
+          "raiseOpen": "Louvèti kanpay",
+          "proof": "Prèv fon",
+          "duePayout": "Peman ki gen delè",
+          "payout": "Lage peman",
+          "withdrawal": "Retrè"
+        },
+        "type": {
+          "invite": "Envitasyon",
+          "raiseOpen": "Louvèti",
+          "proof": "Prèv",
+          "duePayout": "Peman delè",
+          "payout": "Peman",
+          "withdrawal": "Retrè"
+        },
+        "colType": "Tip",
+        "colItem": "Atik",
+        "colAmount": "Montan",
+        "colChecker": "Maker-checker",
+        "colAction": "Aksyon",
+        "colStatus": "Estati",
+        "colGoal": "Objektif",
+        "colFunded": "Finanse",
+        "colReserved": "Rezève",
+        "colLender": "Prèteur",
+        "colBank": "Bank",
+        "colDidit": "Didit",
+        "colBook": "Pòtfèy aktif",
+        "approveSend": "Apwouve voye a",
+        "revoke": "Revoke",
+        "reject": "Rejte",
+        "rejectReason": "Rezon rejè a (obligatwa)",
+        "rejectConfirm": "Konfime rejè a",
+        "cancel": "Anile",
+        "you": "(ou menm)",
+        "firstBy": "Premye: {{name}}",
+        "firstNeeded": "Premye apwobasyon nesesè",
+        "secondNeeded": "Dezyèm administratè nesesè",
+        "sendApprovalNeeded": "Apwobasyon pou voye nesesè",
+        "waitingOther": "Ap tann yon lòt administratè",
+        "notQueued": "Pa nan fil",
+        "proposedBy": "Pwopoze pa {{name}}",
+        "dueOn": "Delè {{date}}",
+        "overdue": "an reta",
+        "earliest": "Pi bonè lage {{date}}",
+        "noticeActiveHint": "Peryòd avi a poko fini.",
+        "blocked": {
+          "maker": "Ou mande atik sa a oswa ou se prèteur la, kidonk yon lòt administratè dwe aji.",
+          "firstApprover": "Ou bay premye apwobasyon an, kidonk yon lòt administratè dwe aji."
+        },
+        "detail": {
+          "title": "Detay atik la",
+          "empty": "Chwazi yon atik oswa yon prèteur pou wè detay, moun ki apwouve ak istwa odit.",
+          "item": "Atik",
+          "lender": "Prèteur",
+          "raise": "Kanpay",
+          "reference": "Referans",
+          "submitted": "Soumèt",
+          "proof": "Fichye prèv",
+          "kind": "Kalite",
+          "approvals": "Apwobasyon",
+          "youCanComplete": "Ou ka fini etap sa a.",
+          "audit": "Odit resan pou atik sa a",
+          "diditAt": "Didit verifye",
+          "agreement": "Akò siyen",
+          "commitments": "{{count}} angajman aktif",
+          "joined": "Antre",
+          "close": "Fèmen"
+        },
+        "auditTitle": "Odit resan",
+        "auditEmpty": "Poko gen evènman odit.",
+        "raisesTitle": "Kanpay",
+        "raiseTitleLabel": "Tit kanpay la",
+        "progressLabel": "{{funded}}% finanse, {{reserved}}% rezève",
+        "lendersTitle": "Prèteur yo",
+        "lenderSearch": "Chèche non oswa imèl",
+        "lendersEmpty": "Pa gen prèteur ki koresponn.",
+        "notLinked": "Pa konekte",
+        "lenderFilter": {
+          "all": "Tout",
+          "active": "Aktif",
+          "pending_activation": "Ap tann",
+          "suspended": "Sispann"
+        }
       }
     },
     "invite": {

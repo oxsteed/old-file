@@ -35,7 +35,7 @@ router.post(
   '/:businessId/webhooks',
   requireAuth,
   rejectImpersonated,
-  requireBusinessAccess({ minRole: 'manager' }),
+  requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.integrations'),
   ctrl.createWebhook
 );
 
@@ -44,7 +44,7 @@ router.delete(
   '/:businessId/webhooks/:webhookId',
   requireAuth,
   rejectImpersonated,
-  requireBusinessAccess({ minRole: 'manager' }),
+  requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.integrations'),
   ctrl.deleteWebhook
 );
 
@@ -53,7 +53,7 @@ router.post(
   '/:businessId/integrations/api-key/regenerate',
   requireAuth,
   rejectImpersonated,
-  requireBusinessAccess({ minRole: 'owner' }),
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
   ctrl.regenerateApiKey
 );
 
@@ -62,7 +62,7 @@ router.patch(
   '/:businessId/integrations/:integrationType',
   requireAuth,
   rejectImpersonated,
-  requireBusinessAccess({ minRole: 'manager' }),
+  requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.integrations'),
   ctrl.updateIntegration
 );
 
@@ -71,7 +71,7 @@ router.post(
   '/:businessId/integrations/stripe/auth',
   requireAuth,
   rejectImpersonated,
-  requireBusinessAccess({ minRole: 'owner' }),
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
   ctrl.stripeAuthUrl
 );
 
@@ -87,7 +87,7 @@ router.post(
   '/:businessId/integrations/stripe/continue-setup',
   requireAuth,
   rejectImpersonated,
-  requireBusinessAccess({ minRole: 'owner' }),
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
   ctrl.stripeContinueSetup
 );
 
@@ -96,7 +96,7 @@ router.post(
   '/:businessId/integrations/stripe/disconnect',
   requireAuth,
   rejectImpersonated,
-  requireBusinessAccess({ minRole: 'owner' }),
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
   ctrl.disconnectStripe
 );
 

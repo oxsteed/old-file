@@ -61,7 +61,10 @@ describeDb('owner-controlled role templates and permission previews',()=>{
  });
  test('HTTP routes require authentication, current ownership and uncached data',async()=>{
   const request=require('supertest');await request(app()).get(`/api/businesses/${businessId}/team/role-templates`).expect(401);
-  await request(app()).get(`/api/businesses/${businessId}/team/role-templates`).set('x-role-user',member).expect(404);
+  // D-1196: the route now carries requirePermission('team.view'), so a member
+  // without it gets 403 here; the permission denial precedes the service's
+  // ownership 404 (which the member used to reach).
+  await request(app()).get(`/api/businesses/${businessId}/team/role-templates`).set('x-role-user',member).expect(403);
   const result=await request(app()).get(`/api/businesses/${businessId}/team/role-templates`).set('x-role-user',owner).expect(200);expect(result.headers['cache-control']).toBe('no-store');
  });
 });

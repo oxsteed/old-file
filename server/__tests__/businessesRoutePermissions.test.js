@@ -153,6 +153,7 @@ describe('BT-1: permission gate behavior through the real router', () => {
     ['post', '/invoices', ['business.view']],
     ['delete', '/invoices/1', ['invoices.view']],
     ['get', '/invoices', ['business.view']],
+    ['get', '/credit-revenue', ['business.view']],
     ['get', '/tax', ['invoices.view']],
     ['put', '/', ['business.view']],
     ['put', '/hours', ['business.edit_profile']],

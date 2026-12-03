@@ -59,6 +59,9 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
   let cardId;
   let redemptionTxId;
   let cashOutTxId;
+  // Slice B RC-20: shift open/close now require a device staff session
+  // for an identified team member, so every cashier POST in this suite
+  // carries one (seeded below for the fixture owner).
   let orderTxId;
   let orderId;
   let orderAttemptId;
@@ -67,6 +70,7 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
   let yesterdayTxId;
   let holdId;
   let adminId;
+  let staffSessionToken;
 
   beforeAll(async () => {
     pool = require('../db');
@@ -121,6 +125,26 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
     ({ device: queueDevice, token: queueToken } = await makeDevice({
       locationId: locPrimary, appKey: 'display', config: { screenRole: 'queue' },
     }));
+
+    // Slice B RC-20: the cashier of record. A staff PIN for the fixture
+    // owner plus an unbound session (device_id NULL, so it resolves on any
+    // fixture device), seeded the way createDeviceStaffSession issues one.
+    // The membership recheck passes because the owner owns the business.
+    {
+      const pinDigest = crypto.createHash('sha256').update(`g13g-pin-${restaurantId}`).digest('hex');
+      const { rows: [pin] } = await pool.query(
+        `INSERT INTO restaurant_staff_pins (restaurant_id, staff_user_id, staff_label, pin_hash, pin_digest, role_label, is_active, created_by)
+         VALUES ($1, $2, 'Fixture Owner', 'x', $3, 'owner', TRUE, $2) RETURNING id`,
+        [restaurantId, owner.id, pinDigest],
+      );
+      staffSessionToken = crypto.randomBytes(32).toString('base64url');
+      const sessionHash = crypto.createHash('sha256').update(staffSessionToken).digest('hex');
+      await pool.query(
+        `INSERT INTO restaurant_staff_sessions (restaurant_id, device_id, staff_pin_id, staff_user_id, token_hash, created_by, last_activity_at, expires_at, metadata)
+         VALUES ($1, NULL, $2, $3, $4, $3, NOW(), NOW() + INTERVAL '4 hours', '{}')`,
+        [restaurantId, pin.id, owner.id, sessionHash],
+      );
+    }
 
     // 684 fixtures: the ledger accounts and the kiosk redemption records
     // the lookup reads. Directions follow the ledger integrity trigger
@@ -393,6 +417,7 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
   const cashierPost = (device, token, path, body) => request(app)
     .post(`/api/restaurants/${restaurantId}/credit-kiosks/${device.id}${path}`)
     .set('X-Device-Token', token)
+    .set('X-Staff-Session', staffSessionToken || '')
     .send(body || {});
   const cashierPatch = (device, token, path, body) => request(app)
     .patch(`/api/restaurants/${restaurantId}/credit-kiosks/${device.id}${path}`)
@@ -789,13 +814,20 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
   // purpose: these tests post real cash-outs, and the 682/685 summary
   // assertions above pin exact window counts that a cash-out would move.
   test('POST /cash-out is retired (Emile decision #1 closed-loop)', async () => {
+    // Slice B RC-20: the shift gate runs before the card service, so the
+    // request needs an open shift to reach the retired-endpoint 410.
+    const opened = await cashierPost(kioskDevice, kioskToken, '/cashier/shifts', {});
+    expect(opened.status).toBe(201);
     const res = await request(app)
       .post(`/api/restaurants/${restaurantId}/credit-kiosks/${kioskDevice.id}/cash-out`)
       .set('X-Device-Token', kioskToken)
       .set('Idempotency-Key', `cash-out-retired-${Date.now()}`)
-      .send({ credential: customer.credential, pin: '1234', amountCents: 500 });
+      .send({ credential: 'retired-credential', pin: '1234', amountCents: 500 });
     expect(res.status).toBe(410);
     expect(res.body.code).toBe('credit_kiosk_cash_out_removed');
+    // The shift is left open on purpose: closing it here would need a
+    // discrepancy note for the fixture's open hold, and the G13-B3 tests
+    // below force-close any open shift before opening their own.
   });
 
   describe.skip('G13-B3: kiosk cash-out dispense confirmation (retired — closed-loop)', () => {

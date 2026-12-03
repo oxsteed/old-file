@@ -45,6 +45,7 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { insertAudit, transitionPartner } = require('./oxsteedCreditAdminService');
+const { assertSupportedCreditCurrency } = require('./oxsteedCreditService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 
 const PARTICIPANT_TYPES = new Set([
@@ -83,6 +84,45 @@ function normalizeSurfaces(value) {
     if (CREDIT_SURFACES.has(normalized) && !seen.has(normalized)) seen.add(normalized);
   }
   return [...seen];
+}
+
+/**
+ * Slice C item 18 (BO-16): the business behind a Credit application or
+ * admin enrollment must be a live, visible business. A soft-deleted
+ * business reads as not found; a suspended business (is_active false)
+ * and an unpublished business (is_listed false) are rejected before any
+ * partner or participant row is written. The same three codes serve both
+ * the self-serve apply and the admin enroll path, so one client error
+ * map covers them. setup_status is deliberately NOT checked here: a
+ * business mid-setup may still apply, and the admin approval queue is
+ * the gate for readiness.
+ */
+async function assertBusinessEnrollable(client, businessId) {
+  const { rows } = await client.query(
+    `SELECT id, user_id, deleted_at, is_active, is_listed, currency_code
+       FROM businesses WHERE id = $1`,
+    [businessId],
+  );
+  if (!rows.length || rows[0].deleted_at) {
+    throw new AppError('Business not found', 404, 'credit_apply_business_not_found');
+  }
+  if (rows[0].is_active === false) {
+    throw new AppError('This business is suspended and cannot apply for OxSteed Credit', 403, 'credit_apply_business_suspended');
+  }
+  if (rows[0].is_listed === false) {
+    throw new AppError('This business is not published and cannot apply for OxSteed Credit', 400, 'credit_apply_business_unpublished');
+  }
+  return rows[0];
+}
+
+// Slice C item 18 (BO-16): the settlement currency comes from the
+// business, not a hard-coded 'USD'. A blank business currency falls back
+// to USD (the historical default); a currency Credit does not support
+// fails closed via assertSupportedCreditCurrency instead of silently
+// settling in the wrong currency.
+function resolveBusinessSettlementCurrency(business) {
+  const code = String(business?.currency_code || '').trim();
+  return assertSupportedCreditCurrency(code || 'USD');
 }
 
 function formatParticipant(row) {
@@ -305,20 +345,20 @@ async function applyForCreditParticipation({ userId, participantType, businessId
     let restaurantId = null;
     let subjectBusinessId = null;
     let subjectUserId = null;
+    let settlementCurrency = 'USD';
     if (normalizedType === 'business' || normalizedType === 'delivery_merchant' || normalizedType === 'logistics') {
       const normalizedBusinessId = Number(businessId);
       if (!Number.isSafeInteger(normalizedBusinessId) || normalizedBusinessId <= 0) {
         throw new AppError('A businessId you own is required', 400, 'credit_apply_business_required');
       }
-      const { rows } = await client.query(
-        `SELECT id, user_id FROM businesses WHERE id = $1`,
-        [normalizedBusinessId]
-      );
-      if (!rows.length) throw new AppError('Business not found', 404, 'credit_apply_business_not_found');
-      if (String(rows[0].user_id) !== String(userId)) {
+      // Slice C item 18 (BO-16): status checks run before any insert —
+      // a soft-deleted, suspended or unpublished business cannot apply.
+      const business = await assertBusinessEnrollable(client, normalizedBusinessId);
+      if (String(business.user_id) !== String(userId)) {
         throw new AppError('You can only apply for businesses you own', 403, 'credit_apply_not_owner');
       }
       subjectBusinessId = normalizedBusinessId;
+      settlementCurrency = resolveBusinessSettlementCurrency(business);
     } else {
       // Helper / merchant-as-individual: the applicant's own user id.
       // A helper profile is required when applying as a helper.
@@ -334,31 +374,59 @@ async function applyForCreditParticipation({ userId, participantType, businessId
       subjectUserId = String(userId);
     }
 
-    // Idempotency: one pending/active application per subject (matches the
-    // sibling's partial unique indexes).
+    // Idempotency: one application per subject (the sibling's unique
+    // indexes allow a single participant row per subject per type, with
+    // no status filter). A pending/active application replays. Slice B
+    // RC-19: a suspended/revoked row is REUSED, not re-inserted — it
+    // flips back to pending as a fresh application for admin review, so
+    // re-applying after a suspension no longer 500s on the unique index
+    // (23505). The partner stays as it was: a self-serve re-apply never
+    // undoes an admin suspension of the partner itself.
     const { rows: existing } = await client.query(
-      `SELECT id, status FROM credit_participants
+      `SELECT id, partner_id, status FROM credit_participants
         WHERE participant_type = $1
           AND restaurant_id IS NOT DISTINCT FROM $2
           AND business_id IS NOT DISTINCT FROM $3
           AND user_id IS NOT DISTINCT FROM $4::uuid
-          AND status IN ('pending', 'active')
         LIMIT 1`,
       [normalizedType, restaurantId, subjectBusinessId, subjectUserId]
     );
     if (existing.length) {
-      const { rows: full } = await client.query(
-        `SELECT * FROM credit_participants WHERE id = $1`, [existing[0].id]
+      const previousStatus = existing[0].status;
+      if (previousStatus === 'pending' || previousStatus === 'active') {
+        const { rows: full } = await client.query(
+          `SELECT * FROM credit_participants WHERE id = $1`, [existing[0].id]
+        );
+        return { participant: formatParticipant(full[0] || existing[0]), replayed: true };
+      }
+      const { rows: reopened } = await client.query(
+        `UPDATE credit_participants SET status = 'pending', updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [existing[0].id]
       );
-      return { participant: formatParticipant(full[0] || existing[0]), replayed: true };
+      await insertAudit(client, {
+        actionType: 'credit.participant.reapplied',
+        actorUserId: userId,
+        partnerId: existing[0].partner_id,
+        resourceType: 'credit_participant',
+        resourceId: String(existing[0].id),
+        reason: `Self-serve Credit re-application (${normalizedType}) after ${previousStatus}`,
+        correlationId: correlationId || null,
+        requestIp: requestIp || null,
+        beforeState: { status: previousStatus },
+        afterState: { status: 'pending', participantType: normalizedType },
+      });
+      const participant = formatParticipant(reopened[0]);
+      // Notify below with the real previous status, not null.
+      return { participant, partnerId: String(existing[0].partner_id), replayed: false, reapplied: true, previousStatus };
     }
 
     const surfaces = normalizeSurfaces(allowedSurfaces);
     const { rows: partnerRows } = await client.query(
       `INSERT INTO oxsteed_credit_partners (restaurant_id, business_id, settlement_currency_code, notes, created_by, status)
-       VALUES (NULL, $1, 'USD', $2, $3, 'pending')
+       VALUES (NULL, $1, $2, $3, $4, 'pending')
        RETURNING *`,
-      [subjectBusinessId, normalizeString(notes, 2000) || null, userId]
+      [subjectBusinessId, settlementCurrency, normalizeString(notes, 2000) || null, userId]
     );
     const partnerId = partnerRows[0].id;
     const { rows: participantRows } = await client.query(
@@ -390,9 +458,10 @@ async function applyForCreditParticipation({ userId, participantType, businessId
     return { participant: formatParticipant(participantRows[0]), partnerId: String(partnerId), replayed: false };
   }, 'credit_participant_apply');
   // Group 13 (694): the applicant hears about the new pending status.
-  // A replayed duplicate application sends nothing.
+  // A replayed duplicate application sends nothing. A re-application
+  // (RC-19) reports the previous status it reopened from.
   if (result && !result.replayed) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: null });
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus || null });
   }
   return result;
 }
@@ -414,10 +483,17 @@ async function enrollParticipant({ actorUserId, participantType, businessId, sub
     let restaurantId = null;
     let subjectBusinessId = businessId ? Number(businessId) : null;
     let subjectUserIdValue = subjectUserId ? String(subjectUserId) : null;
+    let settlementCurrency = 'USD';
     if (normalizedType === 'business' || normalizedType === 'delivery_merchant' || normalizedType === 'logistics') {
       if (!subjectBusinessId) {
         throw new AppError('A businessId is required for this participant type', 400, 'credit_participant_business_required');
       }
+      // Slice C item 18 (BO-16): same live-business checks and currency
+      // as the self-serve apply — an admin enrollment must not create a
+      // partner for a soft-deleted, suspended or unpublished business,
+      // and must settle in the business currency.
+      const business = await assertBusinessEnrollable(client, subjectBusinessId);
+      settlementCurrency = resolveBusinessSettlementCurrency(business);
       subjectUserIdValue = null;
     } else {
       if (!subjectUserIdValue) {
@@ -425,12 +501,54 @@ async function enrollParticipant({ actorUserId, participantType, businessId, sub
       }
       subjectBusinessId = null;
     }
+    // Slice B RC-19: same reuse as self-serve re-apply. The subject's
+    // unique index allows one participant row per subject, so enrolling
+    // a suspended/revoked subject must reuse that row (back to pending
+    // for admin review) instead of inserting a second row and 500ing on
+    // 23505. A pending/active row replays.
+    const { rows: existing } = await client.query(
+      `SELECT id, partner_id, status FROM credit_participants
+        WHERE participant_type = $1
+          AND restaurant_id IS NOT DISTINCT FROM $2
+          AND business_id IS NOT DISTINCT FROM $3
+          AND user_id IS NOT DISTINCT FROM $4::uuid
+        LIMIT 1`,
+      [normalizedType, restaurantId, subjectBusinessId, subjectUserIdValue]
+    );
+    if (existing.length) {
+      const previousStatus = existing[0].status;
+      if (previousStatus === 'pending' || previousStatus === 'active') {
+        const { rows: full } = await client.query(
+          `SELECT * FROM credit_participants WHERE id = $1`, [existing[0].id]
+        );
+        return { participant: formatParticipant(full[0] || existing[0]), partnerId: String(existing[0].partner_id), replayed: true };
+      }
+      const { rows: reopened } = await client.query(
+        `UPDATE credit_participants SET status = 'pending', updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [existing[0].id]
+      );
+      await insertAudit(client, {
+        actionType: 'credit.participant.reapplied',
+        actorUserId,
+        partnerId: existing[0].partner_id,
+        resourceType: 'credit_participant',
+        resourceId: String(existing[0].id),
+        reason: `Admin re-enrolled ${normalizedType} participant after ${previousStatus}`,
+        correlationId: correlationId || null,
+        requestIp: requestIp || null,
+        beforeState: { status: previousStatus },
+        afterState: { status: 'pending', participantType: normalizedType },
+      });
+      return { participant: formatParticipant(reopened[0]), partnerId: String(existing[0].partner_id), replayed: false, reapplied: true, previousStatus };
+    }
     const { rows: partnerRows } = await client.query(
       `INSERT INTO oxsteed_credit_partners (restaurant_id, business_id, settlement_currency_code, notes, created_by, status)
-       VALUES (NULL, $1, 'USD', $2, $3, 'pending')
+       VALUES (NULL, $1, $2, $3, $4, 'pending')
        RETURNING *`,
       [
         subjectBusinessId,
+        settlementCurrency,
         normalizeString(notes, 2000) || null,
         actorUserId,
       ]
@@ -465,8 +583,10 @@ async function enrollParticipant({ actorUserId, participantType, businessId, sub
     return { participant: formatParticipant(participantRows[0]), partnerId: String(partnerId) };
   }, 'credit_participant_enroll');
   // Group 13 (694): the enrolled subject hears about the new pending status.
-  if (result?.participant) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: null });
+  // A replayed duplicate sends nothing; a re-enrollment (RC-19) reports
+  // the previous status it reopened from.
+  if (result?.participant && !result.replayed) {
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus || null });
   }
   return result;
 }
@@ -487,6 +607,14 @@ async function listMyParticipants(userId) {
       ORDER BY cp.created_at DESC`,
     [userId],
   );
+  return decorateParticipants(rows);
+}
+
+// Shared participant decoration (checklist + suspended/terminated reason
+// and date): the same derivation listMyParticipants applies to the
+// caller's own rows, reused by the business Credit revenue read so the
+// hub shows the identical status the apply page shows.
+async function decorateParticipants(rows) {
   const participants = rows.map((row) => ({ ...formatParticipant(row), partnerStatus: row.partner_status || null }));
   if (!participants.length) return participants;
   // Maker-checker state (655, D-359): an open
@@ -522,6 +650,65 @@ async function listMyParticipants(userId) {
       partnerStatusReason: change?.reason || null,
     };
   });
+}
+
+/**
+ * Slice C item 15 (BO-15, D-1179): the business owner's Credit revenue
+ * read. Participants for this business (with the same activation
+ * checklist and partner status the apply page shows), the settlements
+ * of every partner row the business owns, and received / pending /
+ * paid totals. Read-only; nothing here moves money.
+ */
+async function listBusinessCreditRevenue(businessId) {
+  const normalizedBusinessId = Number(businessId);
+  if (!Number.isSafeInteger(normalizedBusinessId) || normalizedBusinessId <= 0) {
+    throw new AppError('Business not found', 404, 'business_not_found');
+  }
+  await assertCreditParticipantsReady(pool);
+  const { rows: businessRows } = await pool.query(
+    `SELECT id FROM businesses WHERE id = $1 AND deleted_at IS NULL`,
+    [normalizedBusinessId],
+  );
+  if (!businessRows.length) throw new AppError('Business not found', 404, 'business_not_found');
+  const { rows: participantRows } = await pool.query(
+    `SELECT cp.*, p.status AS partner_status FROM credit_participants cp
+      LEFT JOIN oxsteed_credit_partners p ON p.id = cp.partner_id
+      WHERE cp.business_id = $1
+      ORDER BY cp.created_at DESC`,
+    [normalizedBusinessId],
+  );
+  const participants = await decorateParticipants(participantRows);
+  const { rows: partnerRows } = await pool.query(
+    `SELECT id, status, settlement_currency_code FROM oxsteed_credit_partners
+      WHERE business_id = $1 ORDER BY id`,
+    [normalizedBusinessId],
+  );
+  const { listSettlements } = require('./oxsteedCreditAdminService');
+  const settlements = [];
+  for (const partner of partnerRows) {
+    const page = await listSettlements({ partnerId: partner.id, limit: 100 });
+    const list = Array.isArray(page) ? page : page.settlements || [];
+    settlements.push(...list);
+  }
+  settlements.sort((a, b) => new Date(b.periodEnd || b.createdAt) - new Date(a.periodEnd || a.createdAt));
+  const totals = settlements.reduce((acc, s) => {
+    acc.receivedGrossCents += Number(s.grossCents || 0);
+    if (s.status === 'paid') acc.paidNetCents += Number(s.netCents || 0);
+    else if (s.status === 'pending' || s.status === 'approved') acc.pendingNetCents += Number(s.netCents || 0);
+    else if (s.status === 'reversed') acc.reversedNetCents += Number(s.netCents || 0);
+    return acc;
+  }, { receivedGrossCents: 0, pendingNetCents: 0, paidNetCents: 0, reversedNetCents: 0 });
+  return {
+    businessId: String(normalizedBusinessId),
+    participants,
+    partners: partnerRows.map((p) => ({
+      partnerId: String(p.id),
+      status: p.status,
+      settlementCurrencyCode: p.settlement_currency_code || null,
+    })),
+    settlements: settlements.slice(0, 100),
+    totals,
+  };
 }
 
 async function getParticipant(participantId) {
@@ -583,8 +770,9 @@ async function getPartnerStatusChanges(partnerIds) {
   return new Map(rows.map((row) => [String(row.resource_id), row]));
 }
 
-async function listParticipants({ status, participantType, search, limit = 100, offset = 0 } = {}) {
-  await assertCreditParticipantsReady(pool);
+// Slice D (RC-23): the participant list filters, shared by the page and
+// the count so the pagination total can never drift from the rows.
+function participantListFilters({ status, participantType, search } = {}) {
   const params = [];
   const filters = [];
   if (status && PARTICIPANT_STATUSES.has(status)) {
@@ -597,14 +785,21 @@ async function listParticipants({ status, participantType, search, limit = 100, 
   }
   if (search && String(search).trim()) {
     params.push(`%${String(search).trim().slice(0, 80)}%`);
-    filters.push(`(cp.notes ILIKE $${params.length} OR b.name ILIKE $${params.length})`);
+    filters.push(`(cp.notes ILIKE $${params.length} OR b.business_name ILIKE $${params.length})`);
   }
+  return { params, filters };
+}
+
+async function listParticipants({ status, participantType, search, limit = 100, offset = 0 } = {}) {
+  await assertCreditParticipantsReady(pool);
+  const { params, filters } = participantListFilters({ status, participantType, search });
   params.push(Math.min(200, Math.max(1, Number(limit) || 100)));
   params.push(Math.max(0, Number(offset) || 0));
   const { rows } = await pool.query(
-    `SELECT cp.*, p.status AS partner_status, b.name AS business_name,
+    `SELECT cp.*, p.status AS partner_status, b.business_name AS business_name,
             u.didit_status AS owner_didit_status,
-            hu.display_name AS helper_name, hu.didit_status AS helper_didit_status
+            NULLIF(TRIM(COALESCE(hu.first_name, '') || ' ' || COALESCE(hu.last_name, '')), '') AS helper_name,
+            hu.didit_status AS helper_didit_status
        FROM credit_participants cp
        JOIN oxsteed_credit_partners p ON p.id = cp.partner_id
        LEFT JOIN businesses b ON b.id = cp.business_id
@@ -623,11 +818,35 @@ async function listParticipants({ status, participantType, search, limit = 100, 
   }));
 }
 
+// Slice D (RC-23): the filtered total behind the admin participant list
+// pagination object, using the same filters as listParticipants.
+async function countParticipants({ status, participantType, search } = {}) {
+  await assertCreditParticipantsReady(pool);
+  const { params, filters } = participantListFilters({ status, participantType, search });
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS total
+       FROM credit_participants cp
+       JOIN oxsteed_credit_partners p ON p.id = cp.partner_id
+       LEFT JOIN businesses b ON b.id = cp.business_id
+      ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`,
+    params
+  );
+  return rows[0]?.total || 0;
+}
+
 /**
  * Activation executor (LOCKED: Didit mandatory + maker-checker).
  * Runs inside the pending-action decision transaction when the checker
- * approves. Enforces, in order: participant still pending, Didit
- * verified, then flips participant + partner to active atomically.
+ * approves. Enforces, in order: participant still pending or suspended,
+ * partner not suspended/terminated, Didit verified, then flips
+ * participant + partner to active atomically.
+ *
+ * Slice B RC-19: a suspended participant restores to active through this
+ * same executor (the Didit gate below re-evaluates freshness at restore
+ * time, so a lapsed verification still blocks). A revoked participant
+ * stays terminal. The partner must be restored first through its own
+ * maker-checker activation: restoring a participant must never resurrect
+ * spend under a suspended partner as a side effect.
  */
 async function activateParticipantInTransaction(client, { participantId, actorUserId, reason, requestIp, correlationId }) {
   await assertCreditParticipantsReady(client);
@@ -637,9 +856,25 @@ async function activateParticipantInTransaction(client, { participantId, actorUs
   );
   const participant = rows[0];
   if (!participant) throw new AppError('Credit participant not found', 404, 'credit_participant_not_found');
-  if (participant.status === 'active') return { participant: formatParticipant(participant), replayed: true };
-  if (participant.status !== 'pending') {
+  if (participant.status === 'active') return { participant: formatParticipant(participant), replayed: true, previousStatus: 'active' };
+  if (participant.status !== 'pending' && participant.status !== 'suspended') {
     throw new AppError(`Cannot activate participant from status '${participant.status}'`, 409, 'credit_participant_transition_invalid');
+  }
+  const previousStatus = participant.status;
+  // The partner gates the restore: a suspended/terminated partner keeps
+  // its participants off even when a checker approves the participant.
+  const { rows: partnerRows } = await client.query(
+    `SELECT status FROM oxsteed_credit_partners WHERE id = $1 FOR UPDATE`,
+    [participant.partner_id]
+  );
+  const partnerStatus = partnerRows[0]?.status || null;
+  if (partnerStatus === 'suspended' || partnerStatus === 'terminated') {
+    throw new AppError(
+      'The Credit partner must be restored before its participants can be activated',
+      409,
+      'credit_participant_partner_not_active',
+      { partnerStatus },
+    );
   }
   // Didit gate (LOCKED decision 12): participant flag first, then fall
   // back to the linked owners' users.didit_status.
@@ -689,14 +924,14 @@ async function activateParticipantInTransaction(client, { participantId, actorUs
     reason: normalizedReason,
     correlationId: correlationId || null,
     requestIp: requestIp || null,
-    beforeState: { status: 'pending' },
+    beforeState: { status: previousStatus },
     afterState: { status: 'active' },
   });
   const { rows: updated } = await client.query(
     `SELECT * FROM credit_participants WHERE id = $1`,
     [participant.id]
   );
-  return { participant: formatParticipant(updated[0]), replayed: false };
+  return { participant: formatParticipant(updated[0]), replayed: false, previousStatus };
 }
 
 async function activateParticipant({ participantId, actorUserId, reason, requestIp, correlationId }) {
@@ -708,7 +943,7 @@ async function activateParticipant({ participantId, actorUserId, reason, request
   // path does not call this wrapper — it is notified from
   // decidePendingAction instead (same helper, same idempotency key).
   if (result && !result.replayed) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: 'pending' });
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus || 'pending' });
   }
   return result;
 }
@@ -852,7 +1087,9 @@ module.exports = {
   enrollParticipant,
   getParticipant,
   listMyParticipants,
+  listBusinessCreditRevenue,
   listParticipants,
+  countParticipants,
   activateParticipant,
   activateParticipantInTransaction,
   suspendParticipant,

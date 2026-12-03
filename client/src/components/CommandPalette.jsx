@@ -5,12 +5,11 @@
  * (client App and admin AdminApp); the admin variant lists admin tabs with
  * the same grant gating as the admin sidebar.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import useAccessProjection from '../hooks/useAccessProjection';
-import { useMyScopes } from '../admin/lib/GrantGuard';
 import './CommandPalette.css';
 
 // PWA startup budget (2026-11-05): commandPaletteItems pulls in the admin
@@ -18,7 +17,7 @@ import './CommandPalette.css';
 // sections. The palette dialog already renders a loading state while items
 // resolve, so the module loads on demand after the palette mounts instead
 // of riding the startup bundle.
-function usePaletteItemsModule() {
+export function usePaletteItemsModule() {
   const [module, setModule] = useState(null);
   useEffect(() => {
     let active = true;
@@ -39,14 +38,14 @@ export function openCommandPalette() {
   window.dispatchEvent(new CustomEvent('oxsteed:open-command-palette'));
 }
 
-function usePaletteOpenEvent(onOpen) {
+export function usePaletteOpenEvent(onOpen) {
   useEffect(() => {
     window.addEventListener('oxsteed:open-command-palette', onOpen);
     return () => window.removeEventListener('oxsteed:open-command-palette', onOpen);
   }, [onOpen]);
 }
 
-function usePaletteHotkey(onToggle) {
+export function usePaletteHotkey(onToggle) {
   useEffect(() => {
     const handler = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -59,7 +58,7 @@ function usePaletteHotkey(onToggle) {
   }, [onToggle]);
 }
 
-function PaletteDialog({ open, onClose, items, loading, itemsApi, fetchDiscover }) {
+export function PaletteDialog({ open, onClose, items, loading, itemsApi, fetchDiscover }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -301,29 +300,15 @@ function ClientCommandPalette({initialOpen = false}) {
   return <PaletteDialog open={open} onClose={close} items={items} loading={dynamicLoading || !itemsModule} itemsApi={itemsModule} fetchDiscover={fetchDiscover} />;
 }
 
-function AdminCommandPalette({initialOpen = false}) {
-  const { t } = useTranslation();
-  const { user } = useAuth();
-  const { scopes } = useMyScopes();
-  const [open, setOpen] = useState(initialOpen);
-  const itemsModule = usePaletteItemsModule();
-
-  const toggle = useCallback(() => setOpen((value) => !value), []);
-  usePaletteHotkey(toggle);
-  const close = useCallback(() => setOpen(false), []);
-  const openFromEvent = useCallback(() => setOpen(true), []);
-  usePaletteOpenEvent(openFromEvent);
-
-  const items = useMemo(() => itemsModule ? itemsModule.buildAdminItems(t, {
-    isSuper: user?.role === 'super_admin',
-    scopes: Array.isArray(scopes) ? scopes : [],
-  }) : [], [itemsModule, t, user, scopes]);
-
-  return <PaletteDialog open={open} onClose={close} items={items} loading={!itemsModule} itemsApi={itemsModule} />;
-}
+const AdminCommandPalette = lazy(() => import('./AdminCommandPalette'));
 
 export default function CommandPalette({initialOpen = false}) {
   const { pathname } = useLocation();
   const isAdminShell = pathname.startsWith('/admin');
-  return isAdminShell ? <AdminCommandPalette initialOpen={initialOpen} /> : <ClientCommandPalette initialOpen={initialOpen} />;
+  if (!isAdminShell) return <ClientCommandPalette initialOpen={initialOpen} />;
+  return (
+    <Suspense fallback={null}>
+      <AdminCommandPalette initialOpen={initialOpen} />
+    </Suspense>
+  );
 }

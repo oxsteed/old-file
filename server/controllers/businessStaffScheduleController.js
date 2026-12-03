@@ -3257,6 +3257,10 @@ exports.getScheduleForecast = async (req, res, next) => {
       return res.status(400).json({ error: 'Forecast range is capped at 93 days' });
     }
     const policy = await getLaborPolicy(restaurantId);
+    // BT-2: per-person pay is visible only to the owner or a member holding
+    // payroll.view. Everyone else still gets hours, tiers and aggregates.
+    const canSeePay = req.businessRole === 'owner'
+      || (req.permissions instanceof Set && req.permissions.has('payroll.view'));
     const forecast = await computeScheduleForecast(pool, {
       businessId,
       from: fromDate,
@@ -3267,6 +3271,7 @@ exports.getScheduleForecast = async (req, res, next) => {
       workweekStartDay: startDay,
       restaurantId,
       locationId,
+      includePay: canSeePay,
     });
     let currencyCode = 'USD';
     if (restaurantId) {

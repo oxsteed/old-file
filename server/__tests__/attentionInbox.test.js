@@ -465,6 +465,21 @@ describe('attention inbox — positive per category', () => {
     expect(ox.creditRail).toBe('oxsteed');
   });
 
+  // Slice C item 17: an OxSteed-credit pending action has no restaurant, so
+  // its old component destination (RestaurantCreditManager with no route)
+  // resolved to nothing in the client task registry and the Attention
+  // Center showed a generic message with no workflow and no link. It must
+  // carry a route destination to the business hub Credit tab, where the
+  // participant status is visible (item 15's Credit revenue view).
+  test('oxsteed-credit pending actions link to the business hub Credit tab', async () => {
+    mockQuery.mockImplementation(seedAll());
+    const result = await collectAttention({ userId: USER_ID, category: 'restaurant_credit', limit: 100 });
+    const ox = result.items.find((i) => i.sourceType === 'oxsteed_credit_pending_action');
+    expect(ox).toBeDefined();
+    expect(ox.taskDestination?.type).toBe('route');
+    expect(ox.taskDestination?.route).toBe('/business/7/workspace/credit');
+  });
+
   test('food credit disputes appear only under restaurant_credit (no cross-category dup)', async () => {
     mockQuery.mockImplementation(seedAll());
     const result = await collectAttention({ userId: USER_ID, limit: 100 });

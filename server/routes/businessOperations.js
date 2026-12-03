@@ -3,6 +3,7 @@ const router = express.Router();
 const { scopeExempt } = require('../middleware/scopeGates');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const requireBusinessAccess = require('../middleware/requireBusinessAccess');
+const requirePermission = require('../middleware/requirePermission');
 const { requireBusinessCalendarAccess } = require('../middleware/requireBusinessCalendarAccess');
 const { requireBusinessMessageAccess } = require('../middleware/requireBusinessMessageAccess');
 const upload = require('../middleware/upload');
@@ -39,8 +40,8 @@ router.post('/:businessId/messages/:conversationId/reassign',              requi
 // business member; the GET pair stays public storefront on both sides.
 // Staff assignment and availability below are not duplicated and stay.
 router.get ('/:businessId/services',                                                                                                    scopeExempt('public-storefront'), businessServicesController.listServices);
-router.post('/:businessId/services/:serviceId/staff',                      requireAuth, requireBusinessAccess({ minRole: 'manager' }), businessServicesController.assignStaffToService);
-router.post('/:businessId/services/:serviceId/availability',               requireAuth, requireBusinessAccess({ minRole: 'manager' }), businessServicesController.setServiceAvailability);
+router.post('/:businessId/services/:serviceId/staff',                      requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('jobs.assign'), businessServicesController.assignStaffToService);
+router.post('/:businessId/services/:serviceId/availability',               requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), businessServicesController.setServiceAvailability);
 
 // Phase 2b: real slot engine. Public (customers can see availability without auth).
 router.get ('/:businessId/services/:serviceId/slots',                                                                                   scopeExempt('public-storefront'), businessCalendarController.getServiceSlots);
@@ -66,17 +67,17 @@ router.post('/:businessId/appointments/:appointmentId/notes',              requi
 
 // ── DYNAMIC PRICING ROUTES ────────────────────────────────────
 router.get   ('/:businessId/services/:serviceId/calculate-price',                                                                       optionalAuth, scopeExempt('public-storefront'), dynamicPricingController.calculatePrice);
-router.post  ('/:businessId/pricing-rules',                                requireAuth, requireBusinessAccess({ minRole: 'manager' }), dynamicPricingController.createPricingRule);
-router.get   ('/:businessId/pricing-rules',                                requireAuth, requireBusinessAccess({ minRole: 'any' }),     dynamicPricingController.listPricingRules);
-router.get   ('/:businessId/services/:serviceId/pricing-rules',            requireAuth, requireBusinessAccess({ minRole: 'any' }),     dynamicPricingController.listPricingRules);
-router.put   ('/:businessId/pricing-rules/:ruleId',                        requireAuth, requireBusinessAccess({ minRole: 'manager' }), dynamicPricingController.updatePricingRule);
-router.delete('/:businessId/pricing-rules/:ruleId',                        requireAuth, requireBusinessAccess({ minRole: 'manager' }), dynamicPricingController.deletePricingRule);
+router.post  ('/:businessId/pricing-rules',                                requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.general'), dynamicPricingController.createPricingRule);
+router.get   ('/:businessId/pricing-rules',                                requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('business.view'),     dynamicPricingController.listPricingRules);
+router.get   ('/:businessId/services/:serviceId/pricing-rules',            requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('business.view'),     dynamicPricingController.listPricingRules);
+router.put   ('/:businessId/pricing-rules/:ruleId',                        requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.general'), dynamicPricingController.updatePricingRule);
+router.delete('/:businessId/pricing-rules/:ruleId',                        requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.general'), dynamicPricingController.deletePricingRule);
 
 // ── LOYALTY TIER ROUTES ───────────────────────────────────────
-router.get   ('/:businessId/loyalty-tiers',                   requireAuth, requireBusinessAccess({ minRole: 'any'     }), loyaltyTiersController.listLoyaltyTiers);
-router.post  ('/:businessId/loyalty-tiers',                   requireAuth, requireBusinessAccess({ minRole: 'manager' }), loyaltyTiersController.createLoyaltyTier);
-router.put   ('/:businessId/loyalty-tiers/:tierId',           requireAuth, requireBusinessAccess({ minRole: 'manager' }), loyaltyTiersController.updateLoyaltyTier);
-router.delete('/:businessId/loyalty-tiers/:tierId',           requireAuth, requireBusinessAccess({ minRole: 'manager' }), loyaltyTiersController.deleteLoyaltyTier);
-router.get   ('/:businessId/loyalty/tier/:tierId/customers',  requireAuth, requireBusinessAccess({ minRole: 'any'     }), loyaltyTiersController.listTierCustomers);
+router.get   ('/:businessId/loyalty-tiers',                   requireAuth, requireBusinessAccess({ minRole: 'any'     }), requirePermission('business.view'), loyaltyTiersController.listLoyaltyTiers);
+router.post  ('/:businessId/loyalty-tiers',                   requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.general'), loyaltyTiersController.createLoyaltyTier);
+router.put   ('/:businessId/loyalty-tiers/:tierId',           requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.general'), loyaltyTiersController.updateLoyaltyTier);
+router.delete('/:businessId/loyalty-tiers/:tierId',           requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.general'), loyaltyTiersController.deleteLoyaltyTier);
+router.get   ('/:businessId/loyalty/tier/:tierId/customers',  requireAuth, requireBusinessAccess({ minRole: 'any'     }), requirePermission('customers.view_all'), loyaltyTiersController.listTierCustomers);
 
 module.exports = router;

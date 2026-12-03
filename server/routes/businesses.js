@@ -43,6 +43,7 @@ const {
 
 const {
   listMembers, inviteMember, revokeMember, resendMemberInvite, expireMemberInvite, rehireMember,
+  approveRehire,
   listOffboardingRecords, listJobRoles,
   listMyInvitations, acceptInvitation, declineInvitation,
   listManagedBusinesses,
@@ -127,6 +128,10 @@ router.get('/:id/analytics', authenticate, bizIdAccess('any'), requirePermission
 
 // ── Invoices ──────────────────────────────────────────────────────────────────
 router.get('/:id/invoices', authenticate, bizIdAccess('any'), requirePermission(FINANCE_READ_CODES), listInvoices);
+// Slice C item 15 (BO-15, D-1179): the business owner's Credit revenue
+// read — participants, settlements, payouts and totals for this business.
+// Same tenancy + finance-read gate as the invoices read.
+router.get('/:id/credit-revenue', authenticate, bizIdAccess('any'), requirePermission(FINANCE_READ_CODES), require('../controllers/oxsteedCreditController').getBusinessCreditRevenue);
 router.get('/:id/invoices/:invoiceId', authenticate, bizIdAccess('any'), requirePermission(FINANCE_READ_CODES), getInvoice);
 router.post('/:id/invoices', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), createInvoice);
 router.put('/:id/invoices/:invoiceId', authenticate, bizIdAccess('any'), requirePermission('invoices.create'), updateInvoice);
@@ -174,7 +179,10 @@ router.delete('/:id/members/:memberId', authenticate, bizIdAccess('manager'), re
 router.post('/:id/members/:memberId/resend', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), resendMemberInvite);
 router.post('/:id/members/:memberId/expire', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), expireMemberInvite);
 router.get('/:id/members/offboarding', authenticate, bizIdAccess('manager'), requirePermission('team.view'), listOffboardingRecords);
-router.post('/:id/members/rehire', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), rehireMember);
+router.post('/:id/members/rehire', authenticate, rejectImpersonated, bizIdAccess('manager'), requirePermission('team.invite'), rehireMember);
+// Slice B BT-10: owner-only; a manager must not approve their own undo
+// of the owner's removal, and an impersonated session approves nothing.
+router.post('/:id/members/:memberId/approve-rehire', authenticate, rejectImpersonated, bizIdAccess('owner'), requirePermission('team.invite'), approveRehire);
 router.get('/:id/team/job-roles', authenticate, bizIdAccess('manager'), requirePermission('team.view'), listJobRoles);
 
 // ── Vortex tokens (per-business) ─────────────────────────────────────────────

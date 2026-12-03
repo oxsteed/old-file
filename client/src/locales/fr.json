@@ -8969,6 +8969,24 @@
     "tabCreditLabel": "Crédit des membres",
     "creditHistoryTitle": "Crédit financé",
     "creditHistoryEmpty": "Aucun Crédit de membre financé pour le moment.",
+    "creditHistoryLoadFailed": "Impossible de charger l’historique du Crédit financé. Réessayez.",
+    "creditRevenueTitle": "Revenus Crédit",
+    "creditRevenueIntro": "Le Crédit accepté par votre entreprise, ses règlements et ses paiements.",
+    "creditRevenueApplyLead": "Votre entreprise n’est pas encore inscrite pour accepter le Crédit OxSteed. Faites une demande pour commencer à l’accepter des clients.",
+    "creditRevenueApplyLink": "Demander à accepter le Crédit OxSteed",
+    "creditRevenueViewApplication": "Voir la demande",
+    "creditRevenueReceived": "Crédit reçu",
+    "creditRevenuePending": "Règlement en attente",
+    "creditRevenuePaid": "Payé",
+    "creditRevenueReversed": "Annulé",
+    "creditRevenueSettlements": "Règlements",
+    "creditRevenueNoSettlements": "Aucun règlement pour le moment.",
+    "creditRevenueLoadFailed": "Impossible de charger les revenus Crédit. Réessayez.",
+    "creditRevenueRetry": "Réessayer",
+    "creditRevenuePeriod": "Période",
+    "creditRevenueNet": "Net",
+    "creditRevenuePayout": "Paiement",
+    "creditRevenuePaidAt": "Payé",
     "creditHistoryMember": "Membre",
     "creditHistoryAmount": "Montant",
     "creditHistoryStatus": "Statut",
@@ -9412,8 +9430,14 @@
     "confirmExpireInvite": "Expirer maintenant l'invitation pour {{email}} ? Elle ne pourra plus être acceptée.",
     "toastInviteExpired": "Invitation expirée",
     "toastInviteExpireFail": "Échec de l'expiration de l'invitation",
-    "confirmRehire": "Réembaucher {{name}} ? Son rôle et son salaire précédents seront restaurés.",
+    "confirmRehire": "Envoyer à {{name}} une invitation à revenir avec son rôle et son salaire précédents ?",
     "toastRehired": "Membre réembauché",
+    "toastRehireInviteSent": "Invitation de réembauche envoyée. La personne doit l’accepter avant de revenir.",
+    "toastRehireInviteNeedsApproval": "Invitation de réembauche envoyée. Le propriétaire doit l’approuver avant qu’elle puisse l’accepter.",
+    "offboardingRehirePending": "Invitation de réembauche en attente",
+    "btnApproveRehire": "Approuver la réembauche",
+    "toastRehireApproved": "Réembauche approuvée. La personne peut maintenant accepter l’invitation.",
+    "toastRehireApproveFail": "Impossible d’approuver la réembauche.",
     "toastRehireFail": "Échec de la réembauche",
     "offboardingTitle": "Historique des départs",
     "offboardingSubtitle": "Membres retirés, travail réassigné et durée de conservation des dossiers.",
@@ -38593,10 +38617,14 @@
     "findTabPlaceholder": "Trouver un onglet...",
     "findTabSr": "Trouver un onglet d’administration",
     "franchiseHq": "Siège des franchises",
+    "franchiseRoyaltyFailures": "Échecs de redevances de franchise",
     "gateLockouts": "Verrouillages d’accès",
     "internalAccess": "Accès interne",
     "jobs": "Missions",
     "learnAiSuggestions": "Suggestions IA de Learn",
+    "learnAssessments": "Évaluations Learn",
+    "learnCohorts": "Cohortes Learn",
+    "learnCorrections": "Corrections Learn",
     "learnProductLinks": "Liens produits Learn",
     "learnSubmissions": "Soumissions Learn",
     "legal": "Juridique",
@@ -38633,6 +38661,7 @@
     "affiliatePayouts": "Paiements des affiliés",
     "affiliateQueues": "Files des affiliés",
     "paymentDisputes": "Litiges de paiement",
+    "disputes": "Litiges",
     "chargebacks": "Rétrofacturations",
     "adminSubscriptions": "Abonnements",
     "payouts": "Paiements",
@@ -38712,7 +38741,16 @@
     "mediaFlags": "Signalements médias",
     "franchiseStatus": "Statut de la demande",
     "customer360Ops": "Opérations Customer 360",
-    "lenderOversight": "Supervision des prêteurs"
+    "lenderOversight": "Supervision des prêteurs",
+    "disputes": "Litiges",
+    "learnAssessments": "Évaluations de compétences",
+    "learnCohorts": "Cohortes d’apprentissage",
+    "learnCorrections": "Corrections des dossiers de formation",
+    "franchiseRoyaltyFailures": "Échecs de redevances de franchise",
+    "superTag": "SUPER",
+    "collapseGroup": "Réduire {{group}}",
+    "expandGroup": "Développer {{group}}",
+    "openCommandPalette": "Ouvrir la palette de commandes ({{shortcut}})"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",
@@ -47693,6 +47731,192 @@
     "next": "Suivant",
     "closeBooking": "Fermer les détails de la réservation"
   },
+  "businessPermissionLabels":   {
+    "agreements": {
+      "view": "Voir les accords"
+    },
+    "analytics": {
+      "view_financial": "Voir les analyses financières",
+      "view_ops": "Voir les analyses des opérations",
+      "view_summary": "Voir les analyses récapitulatives"
+    },
+    "audit": {
+      "manage": "Gérer les audits",
+      "view": "Voir le journal d'audit"
+    },
+    "bookings": {
+      "manage": "Gérer les réservations"
+    },
+    "business": {
+      "edit_branding": "Modifier l'image de marque",
+      "edit_profile": "Modifier le profil de l'entreprise",
+      "manage_hours": "Gérer les horaires",
+      "manage_locations": "Gérer les emplacements",
+      "view": "Voir l'espace de l'entreprise"
+    },
+    "calendar": {
+      "manage_all": "Gérer tous les calendriers",
+      "manage_self": "Gérer son propre calendrier",
+      "view_all": "Voir tous les calendriers",
+      "view_self": "Voir son propre calendrier"
+    },
+    "careers": {
+      "approve_above_range": "Approuver les offres hors barème",
+      "manage_hiring": "Gérer le recrutement"
+    },
+    "credit": {
+      "manage": "Gérer le crédit du restaurant",
+      "view": "Voir le crédit du restaurant"
+    },
+    "crew": {
+      "manage": "Gérer les tâches de l'équipe",
+      "update": "Effectuer les tâches de l'équipe"
+    },
+    "customers": {
+      "edit_notes": "Modifier les notes clients",
+      "export": "Exporter les données clients",
+      "view_all": "Voir tous les clients",
+      "view_assigned": "Voir les clients assignés"
+    },
+    "display": {
+      "manage": "Gérer les écrans",
+      "view": "Voir les écrans"
+    },
+    "documents": {
+      "manage": "Gérer les documents",
+      "view": "Voir les documents"
+    },
+    "inventory": {
+      "manage": "Gérer l'inventaire",
+      "update": "Mettre à jour les comptages",
+      "view": "Voir l'inventaire"
+    },
+    "invoices": {
+      "create": "Créer des factures",
+      "view": "Voir les factures"
+    },
+    "jobs": {
+      "assign": "Attribuer des tâches",
+      "cancel": "Annuler des tâches",
+      "change_status": "Mettre à jour le statut des tâches",
+      "close": "Clôturer des tâches",
+      "create": "Créer des tâches",
+      "edit": "Modifier des tâches",
+      "reassign": "Réattribuer des tâches",
+      "view_all": "Voir toutes les tâches",
+      "view_assigned": "Voir les tâches assignées"
+    },
+    "kitchen": {
+      "manage": "Gérer la cuisine",
+      "update": "Mettre à jour les commandes en cuisine",
+      "view": "Voir la file de cuisine"
+    },
+    "leads": {
+      "create": "Créer des prospects",
+      "edit": "Modifier des prospects",
+      "view": "Voir les prospects"
+    },
+    "menu": {
+      "manage": "Gérer le menu",
+      "view": "Voir le menu"
+    },
+    "messages": {
+      "assign_threads": "Attribuer des conversations",
+      "reply": "Répondre aux conversations",
+      "use_ai": "Utiliser l'assistance IA",
+      "view_all": "Voir toutes les conversations",
+      "view_assigned": "Voir les conversations assignées",
+      "view_internal_notes": "Voir les notes internes"
+    },
+    "orders": {
+      "manage": "Gérer les commandes",
+      "view": "Voir les commandes"
+    },
+    "owner": {
+      "change_legal_entity": "Modifier l'entité juridique",
+      "delete_business": "Supprimer l'entreprise",
+      "transfer": "Transférer la propriété"
+    },
+    "payments": {
+      "view": "Voir les paiements"
+    },
+    "payouts": {
+      "manage": "Gérer les versements",
+      "view": "Voir les versements"
+    },
+    "payroll": {
+      "manage": "Gérer la paie",
+      "view": "Voir la paie"
+    },
+    "pos": {
+      "manage": "Gérer le point de vente",
+      "use": "Utiliser le point de vente"
+    },
+    "products": {
+      "manage": "Gérer les produits",
+      "view": "Voir les produits"
+    },
+    "quotes": {
+      "approve_discounts": "Approuver les remises sur devis",
+      "create": "Créer des devis",
+      "edit": "Modifier des devis",
+      "send": "Envoyer des devis"
+    },
+    "refunds": {
+      "approve": "Approuver les remboursements",
+      "request": "Demander des remboursements"
+    },
+    "representative": {
+      "manage_pipeline": "Gérer le pipeline commercial"
+    },
+    "restaurant": {
+      "manage": "Gérer les paramètres du restaurant"
+    },
+    "runner": {
+      "manage": "Gérer les tâches des livreurs",
+      "update": "Effectuer les tâches de livreur"
+    },
+    "settings": {
+      "billing": "Gérer la facturation",
+      "general": "Gérer les paramètres généraux",
+      "integrations": "Gérer les intégrations",
+      "manage": "Gérer les paramètres",
+      "notifications": "Gérer les notifications",
+      "security": "Gérer la sécurité",
+      "view": "Voir les paramètres"
+    },
+    "statements": {
+      "view": "Voir les relevés"
+    },
+    "support": {
+      "escalate": "Escalader les tickets de support",
+      "manage": "Gérer les dossiers de support",
+      "manage_help_center": "Gérer le centre d'aide",
+      "manage_macros": "Gérer les réponses enregistrées",
+      "resolve": "Résoudre les tickets de support",
+      "view": "Voir les dossiers de support",
+      "view_queue": "Voir la file de support"
+    },
+    "team": {
+      "assign_permissions": "Attribuer des autorisations",
+      "assign_roles": "Attribuer des rôles",
+      "edit_member": "Modifier les membres de l'équipe",
+      "invite": "Inviter des membres de l'équipe",
+      "remove_member": "Retirer des membres de l'équipe",
+      "view": "Voir l'équipe"
+    },
+    "templates": {
+      "apply": "Appliquer des modèles",
+      "view": "Voir les modèles"
+    },
+    "tips": {
+      "manage": "Gérer les pourboires",
+      "view": "Voir les rapports de pourboires"
+    },
+    "tools": {
+      "manage": "Gérer les outils"
+    }
+  },
   "cards": {
     "moveBack": "Revenir à {{status}}"
   },
@@ -48730,6 +48954,9 @@
     "validUntil": "Valable jusqu’au",
     "noTerms": "Aucune condition supplémentaire enregistrée.",
     "consent": "Lisez le devis et ses conditions avant d’accepter. L’acceptation enregistre votre décision sans effectuer de paiement.",
+    "responderNameLabel": "Votre nom",
+    "responderNamePlaceholder": "Saisissez votre nom complet",
+    "responderNameRequired": "Saisissez votre nom avant d’accepter ou de refuser.",
     "accept": "Accepter le devis et les conditions",
     "decline": "Refuser le devis",
     "reloadQuote": "Actualiser le devis"
@@ -50708,6 +50935,118 @@
         "payout": "Libérations de versement",
         "withdrawal": "Retraits",
         "empty": "Rien dans cette file."
+      },
+      "ov": {
+        "intro": "Files maker-checker pour les invitations, levées, confirmations de financement, paiements et retraits. Un second administrateur, différent du premier, doit finaliser chaque approbation à deux personnes.",
+        "kpi": {
+          "label": "Chiffres clés",
+          "funded": "Capital financé",
+          "fundedSub": "Toutes levées confondues",
+          "reserved": "Réservé",
+          "reservedSub": "Engagements pas encore financés",
+          "goal": "Objectif de levée",
+          "goalSub": "{{pct}} % financé · {{count}} levées ouvertes ou financées",
+          "pending": "Approbations en attente",
+          "pendingSub": "Chaque élément des files, paiements échus inclus",
+          "overdue": "Paiements échus",
+          "overdueSub": "Planifiés et échus, pas encore en file",
+          "lenders": "Prêteurs actifs",
+          "lendersSub": "{{total}} profils · {{pending}} en attente · {{suspended}} suspendus"
+        },
+        "alert": {
+          "label": "Alertes",
+          "overdue": "{{count}} paiement(s) planifié(s) sont échus. Mettez une libération en file pour lancer le maker-checker.",
+          "notice": "{{count}} retrait(s) sont encore en période de préavis. L'approbation s'ouvre à la fin.",
+          "second": "{{count}} élément(s) attendent un second administrateur. Vous ne pouvez pas finaliser une étape déjà faite par vous ou le demandeur."
+        },
+        "queueTitle": "File d'approbation",
+        "queueHint": "Une seule liste pour tous les éléments maker-checker. Seule l'action de l'étape en cours est proposée.",
+        "tabAll": "Tout",
+        "tab": {
+          "invite": "Invitations",
+          "raiseOpen": "Ouverture de levée",
+          "proof": "Preuves de fonds",
+          "duePayout": "Paiements échus",
+          "payout": "Libérations de paiement",
+          "withdrawal": "Retraits"
+        },
+        "type": {
+          "invite": "Invitation",
+          "raiseOpen": "Ouverture",
+          "proof": "Preuve",
+          "duePayout": "Paiement échu",
+          "payout": "Paiement",
+          "withdrawal": "Retrait"
+        },
+        "colType": "Type",
+        "colItem": "Élément",
+        "colAmount": "Montant",
+        "colChecker": "Maker-checker",
+        "colAction": "Action",
+        "colStatus": "Statut",
+        "colGoal": "Objectif",
+        "colFunded": "Financé",
+        "colReserved": "Réservé",
+        "colLender": "Prêteur",
+        "colBank": "Banque",
+        "colDidit": "Didit",
+        "colBook": "Encours actif",
+        "approveSend": "Approuver l'envoi",
+        "revoke": "Révoquer",
+        "reject": "Rejeter",
+        "rejectReason": "Motif du rejet (obligatoire)",
+        "rejectConfirm": "Confirmer le rejet",
+        "cancel": "Annuler",
+        "you": "(vous)",
+        "firstBy": "Premier : {{name}}",
+        "firstNeeded": "Première approbation requise",
+        "secondNeeded": "Second administrateur requis",
+        "sendApprovalNeeded": "Approbation d'envoi requise",
+        "waitingOther": "En attente d'un autre administrateur",
+        "notQueued": "Pas en file",
+        "proposedBy": "Proposé par {{name}}",
+        "dueOn": "Échéance {{date}}",
+        "overdue": "en retard",
+        "earliest": "Libération au plus tôt {{date}}",
+        "noticeActiveHint": "Le préavis n'est pas encore terminé.",
+        "blocked": {
+          "maker": "Vous avez demandé cet élément ou êtes le prêteur : un autre administrateur doit agir.",
+          "firstApprover": "Vous avez donné la première approbation : un autre administrateur doit agir."
+        },
+        "detail": {
+          "title": "Détails de l'élément",
+          "empty": "Sélectionnez un élément ou un prêteur pour voir les détails, les approbateurs et l'historique.",
+          "item": "Élément",
+          "lender": "Prêteur",
+          "raise": "Levée",
+          "reference": "Référence",
+          "submitted": "Soumis",
+          "proof": "Fichier de preuve",
+          "kind": "Nature",
+          "approvals": "Approbations",
+          "youCanComplete": "Vous pouvez finaliser cette étape.",
+          "audit": "Audit récent de cet élément",
+          "diditAt": "Didit vérifié",
+          "agreement": "Accord signé",
+          "commitments": "{{count}} engagement(s) actif(s)",
+          "joined": "Inscrit",
+          "close": "Fermer"
+        },
+        "auditTitle": "Audit récent",
+        "auditEmpty": "Aucun événement d'audit pour l'instant.",
+        "raisesTitle": "Levées",
+        "raiseTitleLabel": "Titre de la levée",
+        "progressLabel": "{{funded}} % financé, {{reserved}} % réservé",
+        "lendersTitle": "Prêteurs",
+        "lenderSearch": "Rechercher un nom ou un e-mail",
+        "lendersEmpty": "Aucun prêteur ne correspond.",
+        "notLinked": "Non lié",
+        "lenderFilter": {
+          "all": "Tous",
+          "active": "Actifs",
+          "pending_activation": "En attente",
+          "suspended": "Suspendus"
+        }
       }
     },
     "invite": {

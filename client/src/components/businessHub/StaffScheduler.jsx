@@ -761,7 +761,9 @@ export function StaffScheduler({ businessId, isManager = false }) {
                     <div key={p.user_id} className="staff-sched-forecast-row">
                       <span className="staff-sched-row-title">{p.user_name || p.user_id}</span>
                       <span>{t('businessHub.staffScheduler.forecast.hours', { hours: p.hours })}</span>
-                      <span>{formatMoney(p.cost_cents, forecast.currency_code)}</span>
+                      {/* BT-2: the server nulls per-person cost without payroll.view;
+                          hide the column instead of rendering $0. */}
+                      {!forecast.pay_restricted && <span>{formatMoney(p.cost_cents, forecast.currency_code)}</span>}
                       {p.projected_overtime && <span className="staff-sched-overtime-flag">{t('businessHub.staffScheduler.forecast.overtimeFlag', { hours: p.overtime_hours })}</span>}
                     </div>
                   ))}

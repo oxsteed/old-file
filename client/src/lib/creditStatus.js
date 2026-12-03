@@ -108,3 +108,16 @@ export function localizeCreditTransactionType(transactionType, translate) {
   const key = creditTransactionTypeTranslationKey(transactionType);
   return typeof translate === 'function' ? translate(key) : key;
 }
+
+// Display name for a Credit partner, settlement, or agreement row. Business
+// (and helper/merchant) partners have no restaurant, so their business name
+// comes first; restaurant partners keep the restaurant name. The fallback
+// only fires when the backend sent neither name.
+export function partnerDisplayName(entity, translate, fallbackKey = 'adminPartnerFallback') {
+  if (entity?.businessName) return entity.businessName;
+  if (entity?.restaurantName) return entity.restaurantName;
+  const fallbackId = entity?.businessId || entity?.restaurantId || entity?.partnerId;
+  return typeof translate === 'function'
+    ? translate(fallbackKey, { id: fallbackId })
+    : `Partner ${fallbackId ?? ''}`.trim();
+}

@@ -167,8 +167,13 @@ describe('F02 manager invite', () => {
   test('invite and rehire target lookups exclude deleted or inactive users', () => {
     const fs = require('fs');
     const src = fs.readFileSync(require.resolve('../controllers/businessMembersController'), 'utf8');
+    // Slice B (BT-10, D-1175): rehire looks up by user_id only; the old
+    // email branch (an oracle over any active user) is gone. The two
+    // remaining target lookups are the invite lookup by email and the
+    // rehire lookup by user_id, and both still exclude deleted/inactive users.
     expect(src).toContain('FROM users WHERE LOWER(email) = $1 AND is_active = TRUE AND deleted_at IS NULL');
-    expect((src.match(/is_active = TRUE AND deleted_at IS NULL/g) || []).length).toBeGreaterThanOrEqual(3);
+    expect(src).toContain('FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL');
+    expect((src.match(/is_active = TRUE AND deleted_at IS NULL/g) || []).length).toBe(2);
   });
 
   test('a manager can invite (201) and the row is scoped to the business owner', async () => {
