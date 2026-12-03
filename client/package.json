@@ -175,7 +175,9 @@
   "overrides": {
     "source-map-js": "1.2.2",
     "follow-redirects": "1.16.3",
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "glob": "14.0.7",
+    "react-router": "7.18.5"
   },
   "devDependencies": {
     "@babel/parser": "^7.29.8",

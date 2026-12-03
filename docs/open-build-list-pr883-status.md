@@ -1,7 +1,7 @@
 # Open build list — PR #883 (Emile decisions applied)
 
 Branch: `cursor/open-build-list-audit-fixes-4d01` → `old-files-claude`  
-**Head:** `e4855c679` (pushed)  
+**Head:** tip of this branch after `fix(deps): resync client lockfile after merging #884`  
 PR: [#883](https://github.com/oxsteed/old-file/pull/883)
 
 ## Decision-gated items (13) — implementation status
@@ -17,7 +17,7 @@ PR: [#883](https://github.com/oxsteed/old-file/pull/883)
 | F-1 (food cancel consent + prep fee) | **Done** | `d7bae9266`; preview test `76c422c40` |
 | BO-1 / BO-2 (invoice mark-paid proof + maker-checker) | **Done** | `475d6dd92`; settlement flow `1cb4b089b`, `e4855c679` |
 
-**Product reading:** all 13 decision-gated behaviors are implemented on the branch. CI was still being aligned via test-fix commits (`76c422c40` … `e4855c679`); not re-polled on wrap-up.
+**Product reading:** all 13 decision-gated behaviors are implemented on the branch.
 
 ## i18n — five shipped locales (en / fr / es / ht / ar)
 
@@ -45,7 +45,14 @@ Non-shipped locales: English fallback unchanged (project policy).
 
 `platform_config`: `credit_guest_*` caps, `credit_customer_didit_spend_threshold_cents`, `food_order_prep_cancel_fee_cents`.
 
-## Local verification (wrap-up)
+## Merge of `old-files-claude` (#884 Dependabot pins)
 
-- `client`: `npm run typecheck` (pass)
-- Prior batch: `client npm run build:ci`, server Jest pins listed in earlier commits
+`3dfc2b2b9` merged #884 into this branch but left `client/package.json` pinned to exact `i18next@26.3.4` and `react-router-dom@7.18.5` while the lockfile still had `i18next@26.7.2` and `react-router(-dom)@7.18.7`. CI failed at `npm ci` on “Build and validate client” and “Disposable Media safety and upload harness”.
+
+This follow-up resyncs the client lockfile to the #884 pins, restores the dropped `react-router` / `glob` (client) and `minimatch@11` / `cross-spawn` (server) overrides, and keeps this branch’s already-newer patched overrides (`ws@8.23.1`, `engine.io@6.6.13`, `glob@14.0.7`, `minimatch@11.0.10`, `cross-spawn@7.1.2`).
+
+## Local verification (merge-ready)
+
+- `client` and `server`: `npm ci` succeeds; `npm audit` reports 0 vulnerabilities
+- `client`: `npm run build:ci` passed (typecheck, unit tests, Vite production build, `verify:dist-assets` — 1325 emitted assets)
+- Branch is not behind `old-files-claude` (ahead-only after the #884 merge)
