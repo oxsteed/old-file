@@ -5,6 +5,7 @@ import { currentAuthEpoch, advanceAuthEpoch, assertCurrentAuthEpoch, startsAuthS
 import { withCrossTabRefreshLock } from './authRefreshCoordinator';
 import { readSessionStorage } from '../utils/sessionStorage';
 import { readLocalStorage } from '../utils/localStorage';
+import { PREVIEW_STORAGE_KEY } from '../utils/featureAccess';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -80,6 +81,10 @@ api.interceptors.request.use((config) => {
   // with the devtools open (plus some extensions scrape it).
 
   config.headers = config.headers || {};
+  // Access control center: an admin's "Preview as" audience. The server
+  // honors this header for admins only.
+  const previewAs = readSessionStorage(PREVIEW_STORAGE_KEY);
+  if (previewAs) config.headers['X-OxSteed-Preview-As'] = previewAs;
   const preferredLanguage = getPreferredLanguage();
   config.headers['Accept-Language'] = preferredLanguage;
   config.headers['X-OxSteed-Language'] = preferredLanguage;

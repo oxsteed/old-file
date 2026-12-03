@@ -108,7 +108,9 @@ test('client and server launch catalogs stay in lockstep', async () => {
 test('bootstrap launch visibility requests bypass browser caches', async () => {
   const source = await import('node:fs/promises');
   const mainSource = await source.readFile(new URL('../src/main.jsx', import.meta.url), 'utf8');
-  assert.match(mainSource, /fetch\('\/api\/launch-visibility', \{ credentials: 'same-origin', cache: 'no-store' \}\)/);
+  // Access control center: the request also carries an admin's Preview-as
+  // header, so match the options object rather than one exact line.
+  assert.match(mainSource, /fetch\('\/api\/launch-visibility', \{\s*credentials: 'same-origin',\s*cache: 'no-store',/);
 });
 
 // Review P3-7-F14: /orders/:id must reach the router's canonical redirect

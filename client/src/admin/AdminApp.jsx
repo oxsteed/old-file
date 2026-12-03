@@ -33,6 +33,7 @@ const Customer360Ops = lazyWithRetry(() => import('./pages/customer360/OpsPage')
 const ConversationsAdmin = lazyWithRetry(() => import('./pages/super/ConversationsAdmin'));
 const Financials = lazyWithRetry(() => import('./pages/super/Financials'));
 const PlatformSettings = lazyWithRetry(() => import('./pages/super/PlatformSettings'));
+const AccessControl = lazyWithRetry(() => import('./pages/AccessControl'));
 const AuditLog = lazyWithRetry(() => import('./pages/super/AuditLog'));
 const FeeConfig = lazyWithRetry(() => import('./pages/super/FeeConfig'));
 const PricingConfig = lazyWithRetry(() => import('./pages/super/PricingConfig'));
@@ -519,6 +520,9 @@ export default function AdminApp() {
           } />
           <Route path={adminRoute('settings').relative} element={
             <GrantGuard grant={adminRoute('settings').grant}><PlatformSettings /></GrantGuard>
+          } />
+          <Route path={adminRoute('accessControl').relative} element={
+            <GrantGuard grant={adminRoute('accessControl').grant}><AccessControl /></GrantGuard>
           } />
           <Route path={adminRoute('auditLog').relative} element={
             <GrantGuard grant={adminRoute('auditLog').grant}><AuditLog /></GrantGuard>

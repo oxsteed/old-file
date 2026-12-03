@@ -243,6 +243,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   createUser: defineRoute('/admin/super/users/create', { superOnly: true }),
   searchLogs: defineRoute('/admin/super/search-logs', { superOnly: true }),
   settings: defineRoute('/admin/super/settings', { grant: 'manage_settings' }),
+  accessControl: defineRoute('/admin/super/access-control', { grant: 'manage_settings' }),
   auditLog: defineRoute('/admin/super/audit-log', { grant: 'view_audit_log' }),
   userActionLog: defineRoute('/admin/super/audit-log/user-actions', { grant: 'view_audit_log' }),
   // P1 item 12.2: delegated trust/fraud analysts open the page; the API

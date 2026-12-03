@@ -116,7 +116,10 @@ function businessInvoiceStripeConnectEnabled() {
 }
 
 function businessInvoiceCreditPayEnabled() {
-  return process.env.BUSINESS_INVOICE_CREDIT_PAY_ENABLED === '1';
+  // Access control center: the env flag stays the hard switch; the registry
+  // level Off also hides it.
+  return process.env.BUSINESS_INVOICE_CREDIT_PAY_ENABLED === '1'
+    && require('../services/access/featureRegistry').isLevelOn('businessInvoiceCreditPay');
 }
 
 const PAYABLE_INVOICE_STATUSES = new Set(['sent', 'partial', 'overdue']);
