@@ -10,7 +10,54 @@
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const { requireDeviceCredential } = require('./restaurantAppFlowController');
+const { resolveStaffSession } = require('../services/restaurantStaffIdentityService');
 const cashier = require('../services/creditKioskCashier');
+
+// Slice B RC-20: a shift names its cashier. The kiosk has no signed-in
+// account, so the cashier unlocks with their staff PIN first (the device
+// staff-session endpoint) and the X-Staff-Session token rides the
+// open/close calls. A label-only PIN has no user to record, so it cannot
+// open or close a shift: accountability needs an identified team member.
+async function resolveCashierStaff(req) {
+  // resolveStaffSession (not resolveActingStaff): the shift open itself
+  // resolves the working location, and a managed display kiosk may have
+  // no paired location — the acting-staff helper 503s on those.
+  const session = await resolveStaffSession(req, req.cashierKioskRestaurantId);
+  if (!session) {
+    throw new AppError(
+      'Sign in with your staff PIN before opening or closing a cashier shift',
+      401,
+      'credit_kiosk_staff_session_required',
+    );
+  }
+  if (!session.staff_user_id) {
+    throw new AppError(
+      'This staff PIN is not assigned to a team member, so it cannot be recorded as the cashier',
+      403,
+      'credit_kiosk_staff_identity_required',
+    );
+  }
+  return session.staff_user_id;
+}
+
+// Resolve the cashier ids on a shift to display names for the panel and
+// the closeout review (ids stay the record; names are display only).
+async function attachShiftCashierNames(shift) {
+  if (!shift) return shift;
+  const ids = [...new Set([shift.openedByUserId, shift.closedByUserId].filter(Boolean))];
+  if (!ids.length) return shift;
+  const { rows } = await pool.query(
+    `SELECT id, COALESCE(display_name_preference, first_name || ' ' || last_name) AS name
+       FROM users WHERE id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const byId = new Map(rows.map((row) => [String(row.id), row.name]));
+  return {
+    ...shift,
+    openedByName: shift.openedByUserId ? byId.get(String(shift.openedByUserId)) || null : null,
+    closedByName: shift.closedByUserId ? byId.get(String(shift.closedByUserId)) || null : null,
+  };
+}
 
 function parsePositiveInt(value, fieldName = 'id') {
   const parsed = Number.parseInt(String(value), 10);
@@ -45,6 +92,11 @@ async function authenticateCashierKiosk(req, res, next) {
       throw new AppError('A cashier kiosk device credential is required', 403, 'credit_kiosk_cashier_device_required');
     }
     req.cashierKioskDevice = device;
+    // Slice B RC-20: staff sessions resolve against req.restaurantDevice
+    // (see resolveStaffSession), so the cashier device also plays that
+    // role here — a device-bound staff session only resolves on its own
+    // device, exactly as on the POS.
+    req.restaurantDevice = device;
     // The per-device kiosk rate limiter keys on req.kioskDeviceId; set it
     // here so the limiter keys by device instead of falling back to IP.
     req.kioskDeviceId = device.id;
@@ -108,14 +160,19 @@ async function getTransaction(req, res, next) {
 // location (the 681 picker's server commit).
 async function openShift(req, res, next) {
   try {
+    const cashierUserId = await resolveCashierStaff(req);
     const result = await cashier.openShift(pool, {
       device: req.cashierKioskDevice,
       locationId: req.body?.locationId ?? req.body?.location_id ?? null,
       // G13-B3: physical cash counted in the cassette at open; null
       // when the cashier did not count it.
       openingCashCents: req.body?.openingCashCents ?? req.body?.opening_cash_cents ?? null,
+      cashierUserId,
     });
-    res.status(result.alreadyOpen ? 200 : 201).json(result);
+    res.status(result.alreadyOpen ? 200 : 201).json({
+      ...result,
+      shift: await attachShiftCashierNames(result.shift),
+    });
   } catch (error) {
     next(error);
   }
@@ -125,13 +182,14 @@ async function getCurrentShift(req, res, next) {
   try {
     const shift = await cashier.getOpenShift(pool, req.cashierKioskDevice.id);
     if (!shift) return res.json({ shift: null, summary: null, checklist: null });
+    const namedShift = await attachShiftCashierNames(shift);
     const summary = await cashier.getShiftSummary(pool, {
       deviceId: req.cashierKioskDevice.id, shift,
     });
     const checklist = await cashier.buildCloseoutChecklist(pool, {
       deviceId: req.cashierKioskDevice.id, shift,
     });
-    return res.json({ shift, summary, checklist: checklist.items, allPassed: checklist.allPassed });
+    return res.json({ shift: namedShift, summary, checklist: checklist.items, allPassed: checklist.allPassed });
   } catch (error) {
     next(error);
   }
@@ -143,6 +201,7 @@ async function getShift(req, res, next) {
     const shift = await cashier.getShiftForDevice(pool, {
       deviceId: req.cashierKioskDevice.id, shiftId,
     });
+    const namedShift = await attachShiftCashierNames(shift);
     const summary = await cashier.getShiftSummary(pool, {
       deviceId: req.cashierKioskDevice.id, shift,
     });
@@ -150,7 +209,7 @@ async function getShift(req, res, next) {
     // the live derived checklist.
     if (shift.status === 'closed' && shift.closeout) {
       return res.json({
-        shift, summary,
+        shift: namedShift, summary,
         checklist: shift.closeout.checklist || null,
         allPassed: shift.closeout.allPassed ?? null,
       });
@@ -158,7 +217,7 @@ async function getShift(req, res, next) {
     const checklist = await cashier.buildCloseoutChecklist(pool, {
       deviceId: req.cashierKioskDevice.id, shift,
     });
-    res.json({ shift, summary, checklist: checklist.items, allPassed: checklist.allPassed });
+    res.json({ shift: namedShift, summary, checklist: checklist.items, allPassed: checklist.allPassed });
   } catch (error) {
     next(error);
   }
@@ -171,13 +230,15 @@ async function getShift(req, res, next) {
 async function closeShift(req, res, next) {
   try {
     const shiftId = parseUuid(req.params.shiftId, 'shiftId');
+    const closedByUserId = await resolveCashierStaff(req);
     const result = await cashier.closeShift(pool, {
       device: req.cashierKioskDevice, shiftId,
       physicalCashRemainingCents: req.body?.physicalCashRemainingCents
         ?? req.body?.physical_cash_remaining_cents ?? null,
       discrepancyNote: req.body?.discrepancyNote ?? req.body?.discrepancy_note ?? null,
+      closedByUserId,
     });
-    res.json(result);
+    res.json({ ...result, shift: await attachShiftCashierNames(result.shift) });
   } catch (error) {
     next(error);
   }

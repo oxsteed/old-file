@@ -61,7 +61,16 @@
     "physicalCashHelp": "Comptez les espèces physiques restantes dans la cassette. Le total est comparé au comptage d’ouverture plus les espèces confirmées comme distribuées.",
     "dispenseConfirmed": "Distribué confirmé : {{amount}}",
     "dispenseReversed": "Remboursé aux clients : {{amount}}",
-    "dispenseUnconfirmed": "{{count}} retrait(s) toujours non confirmé(s)"
+    "dispenseUnconfirmed": "{{count}} retrait(s) toujours non confirmé(s)",
+    "staffPinLabel": "Code PIN du personnel",
+    "staffPinPlaceholder": "Saisissez votre code PIN",
+    "staffSignIn": "Se connecter",
+    "staffSignedInAs": "Connecté en tant que {{name}}",
+    "staffLock": "Verrouiller",
+    "staffSignInRequired": "Connectez-vous avec votre code PIN pour ouvrir ou fermer un poste.",
+    "staffInvalidPin": "Ce code PIN ne correspond pas. Réessayez.",
+    "shiftOpenedBy": "Ouvert par {{name}}",
+    "shiftClosedBy": "Fermé par {{name}}"
   },
   "reconciliation": {
     "title": "Rapprochement par emplacement",

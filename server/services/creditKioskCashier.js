@@ -220,6 +220,9 @@ function formatShift(row) {
     status: row.status,
     openedAt: row.opened_at,
     closedAt: row.closed_at,
+    // Slice B RC-20: the staff member accountable for the drawer.
+    openedByUserId: row.opened_by_user_id || null,
+    closedByUserId: row.closed_by_user_id || null,
     // G13-B3: physical cash in the cassette when the shift opened (null
     // when the cashier did not count it). The closeout's physical leg
     // compares opening against remaining + confirmed dispensed.
@@ -233,7 +236,10 @@ function formatShift(row) {
 // authorized set when supplied. openingCashCents is the physical cash the
 // cashier counted in the cassette at open (G13-B3); null when uncounted,
 // and the closeout's physical leg is then skipped, never invented.
-async function openShift(client, { device, locationId = null, openingCashCents = null }) {
+// Slice B RC-20: cashierUserId is the staff member opening the shift
+// (resolved from the device staff session by the controller); it is the
+// cashier of record for every cash movement in the shift window.
+async function openShift(client, { device, locationId = null, openingCashCents = null, cashierUserId = null }) {
   let location = null;
   if (locationId != null) {
     location = await assertAuthorizedLocation(client, device, locationId);
@@ -257,9 +263,9 @@ async function openShift(client, { device, locationId = null, openingCashCents =
   let row;
   try {
     ({ rows: [row] } = await client.query(
-      `INSERT INTO oxsteed_credit_kiosk_shifts (device_id, restaurant_id, location_id, opening_cash_cents)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [device.id, Number(device.restaurant_id), location ? location.id : null, opening],
+      `INSERT INTO oxsteed_credit_kiosk_shifts (device_id, restaurant_id, location_id, opening_cash_cents, opened_by_user_id)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [device.id, Number(device.restaurant_id), location ? location.id : null, opening, cashierUserId || null],
     ));
   } catch (error) {
     // G13-B7 (D-762): two concurrent opens race the SELECT-then-INSERT
@@ -288,6 +294,21 @@ async function getOpenShift(client, deviceId) {
     [deviceId],
   );
   return row ? formatShift(row) : null;
+}
+
+// Slice B RC-20: money moves only inside an open shift. Kiosk cash-out
+// and redemption call this before touching the card service, so a
+// cash-out with no open shift is refused and never reaches the ledger.
+async function requireOpenShift(client, deviceId) {
+  const shift = await getOpenShift(client, deviceId);
+  if (!shift) {
+    throw new AppError(
+      'No cashier shift is open on this kiosk. Open a shift before handling cash.',
+      409,
+      'credit_kiosk_shift_required',
+    );
+  }
+  return shift;
 }
 
 async function getShiftForDevice(client, { deviceId, shiftId }) {
@@ -507,7 +528,7 @@ async function buildCloseoutChecklist(client, { deviceId, shift, physicalCashRem
 // is flagged for manager review instead of passing as clean.
 const MIN_DISCREPANCY_NOTE_LENGTH = 10;
 
-async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = null, discrepancyNote = null }) {
+async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = null, discrepancyNote = null, closedByUserId = null }) {
   const { withTransaction } = require('../utils/transaction');
   const result = await withTransaction(pool, async (client) => {
     const { rows: [row] } = await client.query(
@@ -561,9 +582,9 @@ async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = 
     };
     const { rows: [closed] } = await client.query(
       `UPDATE oxsteed_credit_kiosk_shifts
-          SET status = 'closed', closed_at = $2::timestamptz, closeout = $3::jsonb, updated_at = NOW()
+          SET status = 'closed', closed_at = $2::timestamptz, closeout = $3::jsonb, closed_by_user_id = $4, updated_at = NOW()
         WHERE id = $1 RETURNING *`,
-      [shiftId, closedAt, JSON.stringify(closeout)],
+      [shiftId, closedAt, JSON.stringify(closeout), closedByUserId || null],
     );
     return {
       shift: formatShift(closed), summary, checklist: checklist.items, allPassed: checklist.allPassed,
@@ -594,7 +615,7 @@ async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = 
 module.exports = {
   getAuthorizedLocations, assertAuthorizedLocation, defaultLocationId,
   listKioskTransactions, getKioskTransaction,
-  formatShift, openShift, getOpenShift, getShiftForDevice,
+  formatShift, openShift, getOpenShift, requireOpenShift, getShiftForDevice,
   updateOpenShiftLocation, summarizeFromAggregate, aggregateKioskTransactions,
   getShiftSummary, summarizeFromTransactions, buildCloseoutChecklist, closeShift,
 };

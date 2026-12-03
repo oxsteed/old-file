@@ -61,7 +61,16 @@
     "physicalCashHelp": "Cuente el efectivo físico que queda en el cajetín. Se compara con el conteo inicial más el efectivo confirmado como dispensado.",
     "dispenseConfirmed": "Dispensado confirmado: {{amount}}",
     "dispenseReversed": "Devuelto a los clientes: {{amount}}",
-    "dispenseUnconfirmed": "{{count}} retiro(s) aún sin confirmar"
+    "dispenseUnconfirmed": "{{count}} retiro(s) aún sin confirmar",
+    "staffPinLabel": "PIN del personal",
+    "staffPinPlaceholder": "Ingresa tu PIN de personal",
+    "staffSignIn": "Iniciar sesión",
+    "staffSignedInAs": "Sesión iniciada como {{name}}",
+    "staffLock": "Bloquear",
+    "staffSignInRequired": "Inicia sesión con tu PIN de personal para abrir o cerrar un turno.",
+    "staffInvalidPin": "Ese PIN no coincide. Inténtalo de nuevo.",
+    "shiftOpenedBy": "Abierto por {{name}}",
+    "shiftClosedBy": "Cerrado por {{name}}"
   },
   "reconciliation": {
     "title": "Conciliaci\u00f3n por ubicaci\u00f3n",

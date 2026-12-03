@@ -61,7 +61,16 @@
     "physicalCashHelp": "Konte lajan fizik ki rete nan kasèt la. Yo konpare l ak konte ouvèti a plis lajan yo konfime yo te bay.",
     "dispenseConfirmed": "Lajan yo konfime yo te bay: {{amount}}",
     "dispenseReversed": "Lajan yo te remèt kliyan yo: {{amount}}",
-    "dispenseUnconfirmed": "{{count}} retrè ki poko konfime"
+    "dispenseUnconfirmed": "{{count}} retrè ki poko konfime",
+    "staffPinLabel": "PIN anplwaye a",
+    "staffPinPlaceholder": "Antre PIN anplwaye ou",
+    "staffSignIn": "Konekte",
+    "staffSignedInAs": "Konekte kòm {{name}}",
+    "staffLock": "Kadnase",
+    "staffSignInRequired": "Konekte ak PIN anplwaye ou pou ouvri oswa fèmen yon chif.",
+    "staffInvalidPin": "PIN sa a pa koresponn. Eseye ankò.",
+    "shiftOpenedBy": "Te ouvri pa {{name}}",
+    "shiftClosedBy": "Te fèmen pa {{name}}"
   },
   "reconciliation": {
     "title": "Rekonsilyasyon pa kote",
