@@ -245,16 +245,27 @@ class PayoutController {
           `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
           [`payout-method:${helper_id}`]
         );
-        await client.query(
-          `UPDATE payout_methods SET is_primary = FALSE
-            WHERE helper_id = $1 AND is_primary = TRUE`,
+        const { rows: [existingPrimary] } = await client.query(
+          `SELECT id, status FROM payout_methods
+             WHERE helper_id = $1 AND is_primary = TRUE
+             LIMIT 1`,
           [helper_id]
         );
+        const workingPrimary = existingPrimary
+          && ['verified', 'active'].includes(String(existingPrimary.status));
+        const makePrimary = !workingPrimary;
+        if (makePrimary) {
+          await client.query(
+            `UPDATE payout_methods SET is_primary = FALSE
+              WHERE helper_id = $1 AND is_primary = TRUE`,
+            [helper_id]
+          );
+        }
         const query = `
           INSERT INTO payout_methods (
             helper_id, method_type, account_holder_name, bank_name, account_last_four,
             routing_number_last_four, account_type, paypal_email, stripe_account_id, is_primary, status
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE, 'pending')
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending')
           RETURNING *
         `;
 
@@ -267,7 +278,8 @@ class PayoutController {
           routing_number_last_four || null,
           account_type || null,
           paypal_email || null,
-          stripeAccountId
+          stripeAccountId,
+          makePrimary,
         ]);
         await client.query('COMMIT');
       } catch (txErr) {

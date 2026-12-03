@@ -6,6 +6,7 @@
 const { randomUUID } = require('crypto');
 const pool   = require('../db');
 const logger = require('../utils/logger');
+const { withTransaction } = require('../utils/transaction');
 const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/businessOwnership');
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
@@ -656,42 +657,91 @@ async function updateHelperInvoice(req, res) {
 }
 
 // ── Mark helper invoice paid ───────────────────────────────────────────────────
+const HELPER_INVOICE_MARKABLE_STATUSES = new Set(['sent', 'overdue', 'partial', 'viewed']);
+
 async function markHelperInvoicePaid(req, res) {
   try {
     const userId = req.user.id;
     const invoiceId = req.params.invoiceId;
     const { amount } = req.body;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : null;
 
-    // Fetch current invoice
-    const { rows: [existing] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL',
-      [invoiceId, userId]
-    );
-    if (!existing) return res.status(404).json({ error: 'Invoice not found' });
-    const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
-    if (paidAmount.error) {
-      const code = paidAmount.error.includes('fully paid') ? 409 : 400;
-      return res.status(code).json({ error: paidAmount.error });
-    }
-    const newPaidTotal = paidAmount.targetPaid != null
-      ? paidAmount.targetPaid
-      : round2(Number(existing.amount_paid || 0) + paidAmount.value);
+    const inv = await withTransaction(pool, async (client) => {
+      const { rows: [existing] } = await client.query(
+        `SELECT * FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL FOR UPDATE`,
+        [invoiceId, userId]
+      );
+      if (!existing) {
+        const err = new Error('Invoice not found');
+        err.status = 404;
+        throw err;
+      }
+      if (existing.status === 'paid') {
+        const err = new Error('Invoice is already fully paid');
+        err.status = 409;
+        throw err;
+      }
+      if (existing.status === 'cancelled' || existing.status === 'voided') {
+        const err = new Error(`Cannot record payment on invoice in '${existing.status}' status`);
+        err.status = 409;
+        throw err;
+      }
+      if (existing.status === 'draft') {
+        const err = new Error('Send the invoice before recording payment');
+        err.status = 409;
+        throw err;
+      }
+      if (!HELPER_INVOICE_MARKABLE_STATUSES.has(existing.status)) {
+        const err = new Error(`Cannot record payment on invoice in '${existing.status}' status`);
+        err.status = 409;
+        throw err;
+      }
+      const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
+      if (paidAmount.error) {
+        const err = new Error(paidAmount.error);
+        err.status = paidAmount.error.includes('fully paid') ? 409 : 400;
+        throw err;
+      }
+      const newPaidTotal = paidAmount.targetPaid != null
+        ? paidAmount.targetPaid
+        : round2(Number(existing.amount_paid || 0) + paidAmount.value);
+      const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
+      const newStatus = isFullyPaid ? 'paid' : 'partial';
 
-    const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
-    const newStatus   = isFullyPaid ? 'paid' : 'partial';
+      const { rows: [updated] } = await client.query(
+        `UPDATE business_invoices SET
+           amount_paid = $1,
+           status      = $2,
+           paid_at     = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
+           updated_at  = NOW()
+         WHERE id = $3 AND user_id = $4 AND business_id IS NULL
+         RETURNING *`,
+        [newPaidTotal, newStatus, invoiceId, userId]
+      );
 
-    const { rows: [inv] } = await pool.query(`
-      UPDATE business_invoices SET
-        amount_paid = $1,
-        status      = $2,
-        paid_at     = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
-        updated_at  = NOW()
-      WHERE id = $3 AND user_id = $4 AND business_id IS NULL
-      RETURNING *
-    `, [newPaidTotal, newStatus, invoiceId, userId]);
+      await client.query(
+        `INSERT INTO admin_audit_log (admin_id, action, target_type, description, after_state)
+         VALUES ($1, $2, $3, $4, $5::jsonb)`,
+        [
+          userId,
+          'helper_invoice_payment_recorded',
+          'helper_invoice',
+          reason || null,
+          {
+            invoiceId: Number(invoiceId),
+            previousStatus: existing.status,
+            newStatus,
+            amountPaid: paidAmount.value,
+            newPaidTotal,
+          },
+        ]
+      );
+      return updated;
+    }, 'helper_invoice_mark_paid');
 
     return res.json({ invoice: inv });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
     logger.error('markHelperInvoicePaid error', { err: err.message });
     return res.status(500).json({ error: 'Failed to mark invoice paid' });
   }
