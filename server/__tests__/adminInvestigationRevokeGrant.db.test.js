@@ -1,6 +1,6 @@
 'use strict';
 
-// Email-audit batch B5 (D-1012): the investigation-revoke endpoint carries
+// Uploads audit AD-P1-8 (partial) / email-audit B5 (D-1012): the investigation-revoke endpoint carries
 // the manage_users middleware grant its E13 siblings carry. The service
 // still enforces approver/requester/super as the second check.
 //

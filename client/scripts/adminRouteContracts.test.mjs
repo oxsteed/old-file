@@ -211,7 +211,7 @@ test('every manifest route except documented external surfaces is registered in 
   }
 });
 
-// Email-audit batch B5 (D-1012): every staff page in the manifest carries
+// Uploads audit AD-P1-8 / email-audit batch B5 (D-1012): every staff page in the manifest carries
 // a grant or is super-only, and the sidebar hides grant-backed pages from
 // admins who do not hold the grant. Documented exceptions:
 // - root/login/twoFactorSetup: auth surfaces, not staff pages.

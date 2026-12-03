@@ -1,6 +1,6 @@
 'use strict';
 
-// Email-audit batch A7 (D-1006): impersonation sessions carry a purpose
+// Uploads audit AD-P1-6 / email-audit A7 (D-1006): impersonation sessions carry a purpose
 // and an optional ticket, the end reaches admin_audit_log, and the
 // exchange revalidates the target (still non-admin, active, unsuspended).
 //
