@@ -326,6 +326,11 @@ function BusinessHubInner() {
     appointments: 'calendar',
     waitlist: 'calendar',
     'booking-services': 'services',
+    // Dec 2 audit batch (B1, S9): 'properties' was the old name for the
+    // property-manager maintenance tab; notification links used
+    // ?tab=properties for years. The tab is 'maintenance' now, so alias
+    // the old name (old emailed links and bookmarks keep resolving).
+    properties: 'maintenance',
   };
   // Maintenance is only part of the default tab set when this business has
   // selected the Property Manager template. For every other template the tab

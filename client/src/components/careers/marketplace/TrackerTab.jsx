@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getCareerTracker, setSavedCareerJobStatus, unsaveCareerJob } from '../../../api/careers';
 import { ActionButton, Empty, Loading, LoadError, StageChip, useLoad } from '../ui';
@@ -11,7 +11,14 @@ import MessageThread from './MessageThread';
 export default function TrackerTab() {
   const { t, i18n } = useTranslation();
   const data = useLoad(() => getCareerTracker(), []);
-  const [open, setOpen] = useState(null); // `${appId}:messages|interviews`
+  const [searchParams] = useSearchParams();
+  // Dec 2 audit batch (B1, S12): interview reminders deep-link here with
+  // ?application=<id>. Expand that application's interviews on mount so
+  // the applicant lands on the interview, not just the tracker list.
+  const [open, setOpen] = useState(() => {
+    const appId = searchParams.get('application');
+    return appId ? `${appId}:interviews` : null;
+  }); // `${appId}:messages|interviews`
   if (data.loading && !data.data) return <Loading />;
   if (data.error) return <LoadError error={data.error} onRetry={data.reload} />;
   const { saved = [], archived = [], applied = [] } = data.data || {};

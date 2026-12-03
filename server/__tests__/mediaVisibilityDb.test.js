@@ -43,7 +43,7 @@ describeDb('Media block boundaries in PostgreSQL', () => {
     // below keeps them in sync with production migrations.
     await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, city text, state text,
       deleted_at timestamptz, is_active boolean DEFAULT true, is_banned boolean DEFAULT false,
-      is_verified boolean DEFAULT true)`);
+      is_verified boolean DEFAULT true, didit_status text DEFAULT 'verified', didit_verified_at timestamptz DEFAULT now())`);
     await db.query(`CREATE TABLE helper_profiles (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id UUID, profile_slug text, service_lat numeric, service_lng numeric,
       service_city text, service_state text, is_listed boolean DEFAULT true,
@@ -206,7 +206,9 @@ describeDb('Media block boundaries in PostgreSQL', () => {
        VALUES ($1, $2, 'member-viewer', 'Member', 'user', 'none')`,
       [member, viewer]
     );
-    await db.query(`UPDATE users SET is_verified = false WHERE id = $1`, [viewer]);
+    // Dec 2 audit batch (A6, D-1101): identity is a fresh Didit record,
+    // not users.is_verified — flip the Didit record (and the legacy flag).
+    await db.query(`UPDATE users SET is_verified = false, didit_status = 'pending', didit_verified_at = NULL WHERE id = $1`, [viewer]);
     await db.query(
       `INSERT INTO media_posts (id, actor_id, body, parent_id) VALUES ($1, $2, 'A useful reply', $3), ($4, $2, 'An ineligible root', NULL)`,
       [memberReply, member, allowed, memberRoot]
@@ -232,7 +234,7 @@ describeDb('Media block boundaries in PostgreSQL', () => {
       await db.query(`DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, [allowed, viewer]);
       await db.query(`DELETE FROM media_posts WHERE actor_id = $1`, [member]);
       await db.query(`DELETE FROM media_actors WHERE id = $1`, [member]);
-      await db.query(`UPDATE users SET is_verified = true WHERE id = $1`, [viewer]);
+      await db.query(`UPDATE users SET is_verified = true, didit_status = 'verified', didit_verified_at = now() WHERE id = $1`, [viewer]);
     }
   });
 
@@ -361,7 +363,7 @@ describeDb('Media block boundaries in PostgreSQL', () => {
       await db.query(`UPDATE media_post_assets SET processing_status = 'ready', renditions = '[]' WHERE id = $1`, [assetId]);
       expect((await read()).status).toHaveBeenCalledWith(404);
       await db.query(`UPDATE media_post_assets SET renditions = $1 WHERE id = $2`, [JSON.stringify([{ storage_key: 'ready.mp4' }]), assetId]);
-      await db.query(`UPDATE users SET is_verified = false WHERE id = $1`, [allowed]);
+      await db.query(`UPDATE users SET is_verified = false, didit_status = 'pending', didit_verified_at = NULL WHERE id = $1`, [allowed]);
       expect((await read()).status).toHaveBeenCalledWith(404);
     } finally {
       if (previousMode === undefined) delete process.env.MEDIA_CSAM_MODE;

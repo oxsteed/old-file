@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { createPost } from '../../api/media';
+import { createPost, publishPost } from '../../api/media';
 import { useMediaGuestGate } from './MediaGuestGate';
 
 export default function MediaReplyComposer({ parentId, onReply }) {
@@ -22,9 +22,12 @@ export default function MediaReplyComposer({ parentId, onReply }) {
     setSubmitting(true);
     setError(null);
     try {
+      // Dec 2 audit batch (A7): createPost always inserts an unlisted
+      // draft; a reply only appears once publishPost flips it public.
       const data = await createPost({ body: body.trim(), parent_id: parentId });
+      const published = await publishPost(data.post.id);
       setBody('');
-      if (onReply) onReply(data.post);
+      if (onReply) onReply(published.post || data.post);
     } catch (err) {
       setError(err.response?.data?.error || t('media.reply.error'));
     } finally {

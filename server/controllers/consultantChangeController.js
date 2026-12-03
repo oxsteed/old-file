@@ -127,8 +127,10 @@ async function loadDeliverable(client, sessionId, deliverableId) {
 async function emailParty(email, subject, heading, body) {
   if (!email) return;
   try {
-    const html = renderOxSteedEmail({ subject, heading, body });
-    await sendEmail({ to: email, subject, html });
+    const rendered = renderOxSteedEmail({ title: heading, intro: body, preheader: subject });
+    const html = rendered.html;
+    const text = rendered.text;
+    await sendEmail({ to: email, subject, html, text });
   } catch (err) {
     logger.warn('Consulting change email failed', { email, subject, error: err.message });
   }
@@ -620,4 +622,7 @@ module.exports = {
   getEngagementHistory,
   pauseEngagement,
   resumeEngagement,
+  // Dec 2 audit batch (C9): exported for the regression test; the A3 fix
+  // lives in this helper (branded .html + .text, never a raw string).
+  emailParty,
 };

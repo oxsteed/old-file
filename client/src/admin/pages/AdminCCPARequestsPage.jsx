@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Search, Filter, RefreshCw, Calendar, Mail, MoreVertical, Eye } from 'lucide-react';
+import { Search, Filter, RefreshCw, Calendar, Mail, MoreVertical, Eye, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import adminApi from '../../lib/adminApi';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
@@ -244,6 +244,28 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
             {t('adminCcpaRequests.modal.close')}
           </button>
           <div className="flex gap-2">
+            {request.type === 'data_access' && (
+              <button
+                onClick={async () => {
+                  // Dec 2 audit batch (A11/D-1104): prepare the secure
+                  // download and email only a notice + link, never the
+                  // raw data in the body.
+                  try {
+                    await adminApi.post(`/admin/legal/ccpa-requests/${request.id}/send-notification`, {
+                      attachData: true,
+                    });
+                    toast.success(t('adminCcpaRequests.modal.downloadPrepared'));
+                  } catch (err) {
+                    console.error('Failed to prepare download:', err);
+                    toast.error(t('adminCcpaRequests.modal.downloadFailed'));
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition"
+              >
+                <Download size={16} />
+                {t('adminCcpaRequests.modal.prepareDownload')}
+              </button>
+            )}
             <button
               onClick={async () => {
                 // Await the send so a failure is surfaced instead of silently dropped.

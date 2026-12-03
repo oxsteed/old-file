@@ -18,20 +18,23 @@ import ConfirmDialog from '../lib/ConfirmDialog';
 // They now go through a confirmation dialog (reason required for remove/DMCA,
 // recorded server-side as moderation_reason), and removed/DMCA posts get a
 // restore button wired to the new DMCA-aware restore endpoint.
-const REVIEW_DIALOG_CONFIG = {
-  dismiss: { title: 'Dismiss flag', confirm: 'Dismiss', danger: false, requireReason: false },
-  remove: { title: 'Remove post', confirm: 'Remove post', danger: true, requireReason: true },
-  dmca: { title: 'DMCA takedown', confirm: 'Issue DMCA takedown', danger: true, requireReason: true },
-};
-
+// Dec 2 audit batch (B15, P2-12): the dialog copy lives on media.admin.flags
+// (five shipped locales) instead of hardcoded English. The config is built
+// inside the component because it needs t().
 export default function MediaFlagsPage() {
   const { t } = useTranslation();
+  const REVIEW_DIALOG_CONFIG = {
+    dismiss: { title: t('media.admin.flags.reviewDismissTitle'), confirm: t('media.admin.flags.reviewDismissConfirm'), danger: false, requireReason: false },
+    remove: { title: t('media.admin.flags.reviewRemoveTitle'), confirm: t('media.admin.flags.reviewRemoveConfirm'), danger: true, requireReason: true },
+    dmca: { title: t('media.admin.flags.reviewDmcaTitle'), confirm: t('media.admin.flags.reviewDmcaConfirm'), danger: true, requireReason: true },
+  };
   const [flags, setFlags] = useState([]);
   const [pendingPosts, setPendingPosts] = useState([]);
   const [approvalReasons, setApprovalReasons] = useState({});
   const [verificationRequests, setVerificationRequests] = useState([]);
   const [verificationNotes, setVerificationNotes] = useState({});
   const [verificationError, setVerificationError] = useState('');
+  const [verificationNotice, setVerificationNotice] = useState('');
   const [status, setStatus] = useState('open');
   const [loading, setLoading] = useState(true);
   const [workReviews, setWorkReviews] = useState([]);
@@ -50,6 +53,15 @@ export default function MediaFlagsPage() {
   const [restoreCounterNotice, setRestoreCounterNotice] = useState('');
   const [restoreError, setRestoreError] = useState('');
   const [restorePending, setRestorePending] = useState(false);
+  // Dec 2 audit batch (B12): restores queue for a second admin, and a DMCA
+  // restore needs a counter-notice recorded for the post first.
+  const [restoreNotices, setRestoreNotices] = useState([]);
+  const [restoreNoticesLoading, setRestoreNoticesLoading] = useState(false);
+  const [restoreQueued, setRestoreQueued] = useState(() => new Set());
+  const [restoreNotice, setRestoreNotice] = useState('');
+  const [recordRef, setRecordRef] = useState('');
+  const [recordStatement, setRecordStatement] = useState('');
+  const [recordPending, setRecordPending] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -72,7 +84,7 @@ export default function MediaFlagsPage() {
         setVerificationError('');
       } catch (verificationErr) {
         setVerificationRequests([]);
-        setVerificationError(verificationErr.response?.data?.error || 'Verification requests require the verify_users permission.');
+        setVerificationError(verificationErr.response?.data?.error || t('media.admin.flags.verificationPermissionError'));
       }
       try {
         const suggestions = await axios.get('/api/admin/media/community-suggestions', { params: { status: 'pending' } });
@@ -92,9 +104,17 @@ export default function MediaFlagsPage() {
     if (reason.length < 3 || workReviewPending) return;
     setWorkReviewPending(review.id); setWorkReviewError('');
     try {
-      await resolveMediaCreatorWorkReview(review.id, { decision, reason });
-      setWorkReviews(items => items.filter(item => item.id !== review.id));
-      setWorkReviewReasons(items => ({ ...items, [review.id]: '' }));
+      const data = await resolveMediaCreatorWorkReview(review.id, { decision, reason });
+      // Dec 2 audit batch (A5): a release queues for a distinct second
+      // admin instead of moving money now. Keep the review listed, marked
+      // queued, so the requester can see it is waiting on a checker.
+      if (data?.pendingAction) {
+        setWorkReviews(items => items.map(item => (item.id === review.id ? { ...item, pendingApproval: true } : item)));
+        setWorkReviewReasons(items => ({ ...items, [review.id]: '' }));
+      } else {
+        setWorkReviews(items => items.filter(item => item.id !== review.id));
+        setWorkReviewReasons(items => ({ ...items, [review.id]: '' }));
+      }
     } catch { setWorkReviewError(t('media.creator.reviewResolveError')); }
     finally { setWorkReviewPending(null); }
   };
@@ -103,10 +123,17 @@ export default function MediaFlagsPage() {
     const note = String(verificationNotes[id] || '').trim();
     if ((status === 'needs_changes' || status === 'rejected') && note.length < 3) return;
     try {
-      await axios.post(`/api/admin/media/verification-requests/${id}/review`, { status, note }, { headers: csrfHeaders() });
+      const res = await axios.post(`/api/admin/media/verification-requests/${id}/review`, { status, note }, { headers: csrfHeaders() });
       setVerificationNotes((current) => ({ ...current, [id]: '' }));
+      // Dec 2 audit batch (A10, D-1103): an approval queues for a second
+      // admin instead of applying immediately; say so, so the first admin
+      // does not mistake a queued approval for a decided one.
+      setVerificationNotice(res.status === 202 || res.data?.pendingAction
+        ? t('media.admin.verificationApprovalQueued')
+        : '');
       load();
     } catch (err) {
+      setVerificationNotice('');
       alert('Failed: ' + (err.response?.data?.error || err.message));
     }
   };
@@ -167,13 +194,51 @@ export default function MediaFlagsPage() {
   };
 
   // ADM-028: restore path for removed posts, including DMCA takedowns. A DMCA
-  // restore requires an explicit counter-notice reference (the server 400s
-  // without one) so a legal takedown is never lifted silently.
+  // restore requires a counter-notice reference recorded for the post (the
+  // server 400s on an unrecorded one) so a legal takedown is never lifted
+  // on a typed-in string.
+  // Dec 2 audit batch (B12): the restore itself is a second-admin
+  // oversight action — this request only queues it (202), and the post
+  // stays removed until another administrator approves it.
   const openRestoreDialog = (flag) => {
     setRestoreDialog({ flag });
     setRestoreReason('');
     setRestoreCounterNotice('');
     setRestoreError('');
+    setRestoreNotices([]);
+    setRecordRef('');
+    setRecordStatement('');
+    if (flag.status === 'dmca') {
+      setRestoreNoticesLoading(true);
+      axios.get(`/api/admin/media/posts/${flag.post_id}/counter-notices`)
+        .then((res) => setRestoreNotices(res.data?.notices || []))
+        .catch(() => setRestoreNotices([]))
+        .finally(() => setRestoreNoticesLoading(false));
+    }
+  };
+
+  const handleRecordCounterNotice = async () => {
+    const reference = recordRef.trim();
+    if (reference.length < 3) {
+      setRestoreError(t('media.admin.flags.recordNoticeRefRequired'));
+      return;
+    }
+    setRecordPending(true);
+    setRestoreError('');
+    try {
+      const res = await axios.post(`/api/admin/media/posts/${restoreDialog.flag.post_id}/counter-notices`, { reference, statement: recordStatement.trim() }, { headers: csrfHeaders() });
+      const notice = res.data?.notice;
+      if (notice) {
+        setRestoreNotices((current) => [...current, notice]);
+        setRestoreCounterNotice(notice.reference);
+        setRecordRef('');
+        setRecordStatement('');
+      }
+    } catch (err) {
+      setRestoreError(err.response?.data?.error || err.message);
+    } finally {
+      setRecordPending(false);
+    }
   };
 
   const handleRestore = async () => {
@@ -181,20 +246,24 @@ export default function MediaFlagsPage() {
     const reason = restoreReason.trim();
     const isDmca = flag.status === 'dmca';
     if (reason.length < 3) {
-      setRestoreError('A restore reason is required.');
+      setRestoreError(t('media.admin.flags.restoreReasonRequired'));
       return;
     }
     if (isDmca && restoreCounterNotice.trim().length < 10) {
-      setRestoreError('A DMCA counter-notice reference (at least 10 characters) is required.');
+      setRestoreError(t('media.admin.flags.restoreCounterNoticeRequired'));
       return;
     }
     setRestorePending(true);
     setRestoreError('');
     try {
-      await axios.post(`/api/admin/media/posts/${flag.post_id}/restore`, {
+      const res = await axios.post(`/api/admin/media/posts/${flag.post_id}/restore`, {
         reason,
         counterNoticeRef: isDmca ? restoreCounterNotice.trim() : undefined,
       }, { headers: csrfHeaders() });
+      if (res.status === 202) {
+        setRestoreQueued((current) => new Set(current).add(flag.post_id));
+        setRestoreNotice(t('media.admin.postRestoreQueued'));
+      }
       setRestoreDialog(null);
       load();
     } catch (err) {
@@ -218,7 +287,7 @@ export default function MediaFlagsPage() {
 
   return (
     <div className="admin-page">
-      <h1>Media Flags</h1>
+      <h1>{t('media.admin.flags.pageTitle')}</h1>
       {/* Track D (finding 21): the restaurant media-flag queue lives on its
           own dedicated page; this link wires the two queues together. */}
       <p>
@@ -244,31 +313,33 @@ export default function MediaFlagsPage() {
         {workReviews.map(review => <article key={review.id} className="admin-card">
           <h3>{t(`media.creator.reviewKinds.${review.kind}`)} · {review.reference_id}</h3>
           <p>{review.reason}</p>
+          {review.pendingApproval && <p role="status">{t('media.creator.workReviewQueued')}</p>}
           <label htmlFor={`media-review-reason-${review.id}`}>{t('media.creator.reviewDecisionReason')}</label>
-          <textarea id={`media-review-reason-${review.id}`} maxLength={4000} value={workReviewReasons[review.id] || ''} onChange={event => setWorkReviewReasons(items => ({ ...items, [review.id]: event.target.value }))} />
+          <textarea id={`media-review-reason-${review.id}`} maxLength={4000} value={workReviewReasons[review.id] || ''} onChange={event => setWorkReviewReasons(items => ({ ...items, [review.id]: event.target.value }))} disabled={Boolean(review.pendingApproval)} />
           <div className="admin-actions">
-            <button type="button" onClick={() => resolveWork(review, 'resume')} disabled={Boolean(workReviewPending) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.resumeWork')}</button>
-            <button type="button" onClick={() => resolveWork(review, 'release')} disabled={Boolean(workReviewPending) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.releaseWork')}</button>
+            <button type="button" onClick={() => resolveWork(review, 'resume')} disabled={Boolean(workReviewPending) || Boolean(review.pendingApproval) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.resumeWork')}</button>
+            <button type="button" onClick={() => resolveWork(review, 'release')} disabled={Boolean(workReviewPending) || Boolean(review.pendingApproval) || (workReviewReasons[review.id] || '').trim().length < 3}>{t('media.creator.releaseWork')}</button>
           </div>
         </article>)}
       </section>
       <section>
-        <h2>Publisher verification requests</h2>
+        <h2>{t('media.admin.flags.verificationTitle')}</h2>
         {verificationError && <p>{verificationError}</p>}
-        {!verificationError && !verificationRequests.length ? <p>No pending publisher verification requests.</p> : (
+        {verificationNotice && <p role="status">{verificationNotice}</p>}
+        {!verificationError && !verificationRequests.length ? <p>{t('media.admin.flags.verificationEmpty')}</p> : (
           <table className="admin-table">
-            <thead><tr><th>Entity</th><th>Requester</th><th>Details</th><th>Review note</th><th>Actions</th></tr></thead>
+            <thead><tr><th>{t('media.admin.flags.tableEntity')}</th><th>{t('media.admin.flags.tableRequester')}</th><th>{t('media.admin.flags.tableDetails')}</th><th>{t('media.admin.flags.tableReviewNote')}</th><th>{t('media.admin.flags.tableActions')}</th></tr></thead>
             <tbody>
               {verificationRequests.map((request) => (
                 <tr key={request.id}>
                   <td>{request.entity_type}: {request.entity_name || request.entity_id}</td>
                   <td>{request.requester_name || request.requester_email}</td>
                   <td>{request.details?.notes || '—'}</td>
-                  <td><input value={verificationNotes[request.id] || ''} onChange={(event) => setVerificationNotes((current) => ({ ...current, [request.id]: event.target.value }))} placeholder="Add a note for changes or rejection" /></td>
+                  <td><input value={verificationNotes[request.id] || ''} onChange={(event) => setVerificationNotes((current) => ({ ...current, [request.id]: event.target.value }))} placeholder={t('media.admin.flags.verificationNotePlaceholder')} /></td>
                   <td>
-                    <button type="button" onClick={() => handleVerificationReview(request.id, 'approved')}>Approve</button>
-                    <button type="button" onClick={() => handleVerificationReview(request.id, 'needs_changes')} disabled={(verificationNotes[request.id] || '').trim().length < 3}>Needs changes</button>
-                    <button type="button" onClick={() => handleVerificationReview(request.id, 'rejected')} disabled={(verificationNotes[request.id] || '').trim().length < 3}>Reject</button>
+                    <button type="button" onClick={() => handleVerificationReview(request.id, 'approved')}>{t('media.admin.flags.verificationApprove')}</button>
+                    <button type="button" onClick={() => handleVerificationReview(request.id, 'needs_changes')} disabled={(verificationNotes[request.id] || '').trim().length < 3}>{t('media.admin.flags.verificationNeedsChanges')}</button>
+                    <button type="button" onClick={() => handleVerificationReview(request.id, 'rejected')} disabled={(verificationNotes[request.id] || '').trim().length < 3}>{t('media.admin.flags.verificationReject')}</button>
                   </td>
                 </tr>
               ))}
@@ -277,28 +348,28 @@ export default function MediaFlagsPage() {
         )}
       </section>
       <section>
-        <h2>Space suggestions</h2>
-        {!communitySuggestions.length ? <p>No pending Space suggestions.</p> : (
+        <h2>{t('media.admin.flags.suggestionsTitle')}</h2>
+        {!communitySuggestions.length ? <p>{t('media.admin.flags.suggestionsEmpty')}</p> : (
           communitySuggestions.map((item) => (
             <article key={item.id} className="admin-card">
               <h3>{item.title}</h3>
               <p><strong>{item.geo_scope}</strong> · {item.category} · requested by {item.requester_name || item.requester_email}</p>
               {item.description && <p>{item.description}</p>}
-              <label htmlFor={`media-space-suggestion-note-${item.id}`}>Review note</label>
-              <textarea id={`media-space-suggestion-note-${item.id}`} rows={2} maxLength={2000} value={communitySuggestionNotes[item.id] || ''} onChange={(event) => setCommunitySuggestionNotes((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Explain the approval or rejection" />
+              <label htmlFor={`media-space-suggestion-note-${item.id}`}>{t('media.admin.flags.suggestionReviewNote')}</label>
+              <textarea id={`media-space-suggestion-note-${item.id}`} rows={2} maxLength={2000} value={communitySuggestionNotes[item.id] || ''} onChange={(event) => setCommunitySuggestionNotes((current) => ({ ...current, [item.id]: event.target.value }))} placeholder={t('media.admin.flags.suggestionNotePlaceholder')} />
               <div className="admin-actions">
-                <button type="button" onClick={() => handleCommunitySuggestionReview(item.id, 'approved')} disabled={(communitySuggestionNotes[item.id] || '').trim().length < 3}>Approve and publish Space</button>
-                <button type="button" onClick={() => handleCommunitySuggestionReview(item.id, 'rejected')} disabled={(communitySuggestionNotes[item.id] || '').trim().length < 3}>Reject</button>
+                <button type="button" onClick={() => handleCommunitySuggestionReview(item.id, 'approved')} disabled={(communitySuggestionNotes[item.id] || '').trim().length < 3}>{t('media.admin.flags.suggestionApprove')}</button>
+                <button type="button" onClick={() => handleCommunitySuggestionReview(item.id, 'rejected')} disabled={(communitySuggestionNotes[item.id] || '').trim().length < 3}>{t('media.admin.flags.suggestionReject')}</button>
               </div>
             </article>
           ))
         )}
       </section>
       <section>
-        <h2>Pending Media Approval</h2>
-        {!pendingPosts.length ? <p>No pending Media posts.</p> : (
+        <h2>{t('media.admin.flags.pendingTitle')}</h2>
+        {!pendingPosts.length ? <p>{t('media.admin.flags.pendingEmpty')}</p> : (
           <table className="admin-table">
-            <thead><tr><th>Post</th><th>Actor</th><th>Safety state</th><th>Approval reason</th><th>Action</th></tr></thead>
+            <thead><tr><th>{t('media.admin.flags.tablePost')}</th><th>{t('media.admin.flags.tableActor')}</th><th>{t('media.admin.flags.tableSafetyState')}</th><th>{t('media.admin.flags.tableApprovalReason')}</th><th>{t('media.admin.flags.tableAction')}</th></tr></thead>
             <tbody>
               {pendingPosts.map((post) => (
                 <tr key={post.id}>
@@ -309,10 +380,10 @@ export default function MediaFlagsPage() {
                     <input
                       value={approvalReasons[post.id] || ''}
                       onChange={(event) => setApprovalReasons((current) => ({ ...current, [post.id]: event.target.value }))}
-                      placeholder="Why is this safe to publish?"
+                      placeholder={t('media.admin.flags.pendingApproveReasonPlaceholder')}
                     />
                   </td>
-                  <td><button type="button" disabled={(approvalReasons[post.id] || '').trim().length < 3} onClick={() => handleApprove(post.id)}>Approve and publish</button></td>
+                  <td><button type="button" disabled={(approvalReasons[post.id] || '').trim().length < 3} onClick={() => handleApprove(post.id)}>{t('media.admin.flags.pendingApprove')}</button></td>
                 </tr>
               ))}
             </tbody>
@@ -330,16 +401,17 @@ export default function MediaFlagsPage() {
           </button>
         ))}
       </div>
-      {loading ? <p>Loading...</p> : (
+      {restoreNotice && <p role="status">{restoreNotice}</p>}
+      {loading ? <p>{t('media.admin.flags.loading')}</p> : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Post</th>
-              <th>Actor</th>
-              <th>Reason</th>
-              <th>Note</th>
-              <th>Created</th>
-              <th>Actions</th>
+              <th>{t('media.admin.flags.tablePost')}</th>
+              <th>{t('media.admin.flags.tableActor')}</th>
+              <th>{t('media.admin.flags.tableReason')}</th>
+              <th>{t('media.admin.flags.tableNote')}</th>
+              <th>{t('media.admin.flags.tableCreated')}</th>
+              <th>{t('media.admin.flags.tableActions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -353,13 +425,13 @@ export default function MediaFlagsPage() {
                 <td>
                   {f.status === 'open' && (
                     <>
-                      <button onClick={() => setReviewDialog({ flag: f, action: 'dismiss' })}>Dismiss</button>
-                      <button onClick={() => setReviewDialog({ flag: f, action: 'remove' })}>Remove</button>
-                      <button onClick={() => setReviewDialog({ flag: f, action: 'dmca' })}>DMCA</button>
+                      <button onClick={() => setReviewDialog({ flag: f, action: 'dismiss' })}>{t('media.admin.flags.dismiss')}</button>
+                      <button onClick={() => setReviewDialog({ flag: f, action: 'remove' })}>{t('media.admin.flags.remove')}</button>
+                      <button onClick={() => setReviewDialog({ flag: f, action: 'dmca' })}>{t('media.admin.flags.dmca')}</button>
                     </>
                   )}
                   {(f.status === 'removed' || f.status === 'dmca') && (
-                    <button onClick={() => openRestoreDialog(f)}>Restore</button>
+                    <button onClick={() => openRestoreDialog(f)} disabled={restoreQueued.has(f.post_id)}>{t('media.admin.flags.restore')}</button>
                   )}
                 </td>
               </tr>
@@ -367,7 +439,7 @@ export default function MediaFlagsPage() {
           </tbody>
         </table>
       )}
-      {!loading && !flags.length && <p>No flags.</p>}
+      {!loading && !flags.length && <p>{t('media.admin.flags.noFlags')}</p>}
 
       {reviewDialog && (
         <ConfirmDialog
@@ -376,16 +448,16 @@ export default function MediaFlagsPage() {
           message={
             <>
               <p>@{reviewDialog.flag.actor_handle}: {reviewDialog.flag.post_body?.slice(0, 140)}{reviewDialog.flag.post_body?.length > 140 ? '…' : ''}</p>
-              <p className="mt-1 text-gray-600 dark:text-gray-400">Reason reported: {reviewDialog.flag.reason}</p>
+              <p className="mt-1 text-gray-600 dark:text-gray-400">{t('media.admin.flags.reviewReasonReported')} {reviewDialog.flag.reason}</p>
             </>
           }
           confirmLabel={REVIEW_DIALOG_CONFIG[reviewDialog.action].confirm}
           danger={REVIEW_DIALOG_CONFIG[reviewDialog.action].danger}
           requireReason={REVIEW_DIALOG_CONFIG[reviewDialog.action].requireReason}
-          reasonLabel="Decision reason"
+          reasonLabel={t('media.admin.flags.reviewReasonLabel')}
           reasonPlaceholder={reviewDialog.action === 'dmca'
-            ? 'DMCA notice reference and reason for the takedown'
-            : 'Why is this post being removed?'}
+            ? t('media.admin.flags.reviewReasonPlaceholderDmca')
+            : t('media.admin.flags.reviewReasonPlaceholderRemove')}
           onConfirm={handleReviewConfirm}
           onClose={() => setReviewDialog(null)}
         />
@@ -403,38 +475,74 @@ export default function MediaFlagsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              {restoreDialog.flag.status === 'dmca' ? 'Restore DMCA-taken-down post' : 'Restore removed post'}
+              {restoreDialog.flag.status === 'dmca' ? t('media.admin.flags.restoreDmcaTitle') : t('media.admin.flags.restoreTitle')}
             </h2>
             <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
               @{restoreDialog.flag.actor_handle}: {restoreDialog.flag.post_body?.slice(0, 140)}{restoreDialog.flag.post_body?.length > 140 ? '…' : ''}
             </p>
             <div className="mt-4">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Restore reason <span className="text-red-400">*</span>
+                {t('media.admin.flags.restoreReasonLabel')} <span className="text-red-400">*</span>
               </label>
               <textarea
                 value={restoreReason}
                 onChange={(e) => setRestoreReason(e.target.value)}
                 rows={3}
-                placeholder="Why is this post being restored?"
+                placeholder={t('media.admin.flags.restoreReasonPlaceholder')}
                 className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
               />
             </div>
             {restoreDialog.flag.status === 'dmca' && (
               <div className="mt-4">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  DMCA counter-notice reference <span className="text-red-400">*</span>
+                  {t('media.admin.flags.restoreCounterNoticeLabel')} <span className="text-red-400">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={restoreCounterNotice}
-                  onChange={(e) => setRestoreCounterNotice(e.target.value)}
-                  placeholder="Reference to the counter-notice or release authorization"
-                  className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
-                />
+                {restoreNoticesLoading ? (
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('media.admin.flags.restoreNoticesLoading')}</p>
+                ) : restoreNotices.length ? (
+                  <select
+                    value={restoreCounterNotice}
+                    onChange={(e) => setRestoreCounterNotice(e.target.value)}
+                    className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="">{t('media.admin.flags.restoreCounterNoticeSelect')}</option>
+                    {restoreNotices.map((notice) => (
+                      <option key={notice.id} value={notice.reference}>
+                        {notice.reference}{notice.recorded_by_name ? ` — ${notice.recorded_by_name}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('media.admin.flags.restoreNoNotices')}</p>
+                )}
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                  Lifting a DMCA takedown requires a recorded counter-notice. This is stored in the audit log.
+                  {t('media.admin.flags.restoreCounterNoticeHint')}
                 </p>
+                <div className="mt-3 rounded-md border border-gray-300 dark:border-gray-700 p-3">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('media.admin.flags.recordNoticeTitle')}</p>
+                  <input
+                    type="text"
+                    value={recordRef}
+                    onChange={(e) => setRecordRef(e.target.value)}
+                    placeholder={t('media.admin.flags.recordNoticeRefPlaceholder')}
+                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                  />
+                  <textarea
+                    value={recordStatement}
+                    onChange={(e) => setRecordStatement(e.target.value)}
+                    rows={2}
+                    placeholder={t('media.admin.flags.recordNoticeStatementPlaceholder')}
+                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleRecordCounterNotice}
+                    disabled={recordPending}
+                    className="mt-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                  >
+                    {recordPending ? t('media.admin.flags.recordNoticeSubmitting') : t('media.admin.flags.recordNoticeSubmit')}
+                  </button>
+                </div>
               </div>
             )}
             {restoreError && (
@@ -447,7 +555,7 @@ export default function MediaFlagsPage() {
                 disabled={restorePending}
                 className="px-4 py-2 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
               >
-                Cancel
+                {t('media.admin.flags.restoreCancel')}
               </button>
               <button
                 type="button"
@@ -455,7 +563,7 @@ export default function MediaFlagsPage() {
                 disabled={restorePending}
                 className="px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50"
               >
-                {restorePending ? 'Restoring…' : 'Restore post'}
+                {restorePending ? t('media.admin.flags.restoreSubmitting') : t('media.admin.flags.restoreSubmit')}
               </button>
             </div>
           </div>

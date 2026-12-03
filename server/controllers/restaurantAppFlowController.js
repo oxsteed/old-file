@@ -9343,7 +9343,7 @@ exports.updateCrewTask = async (req, res, next) => {
         type: 'crew_task_completed',
         title: `Task completed at ${restaurant.display_name}`,
         body: task.title,
-        action_url: '/restaurants/merchant?tab=tasks',
+        action_url: '/restaurants/merchant?tab=myshift', // Dec 2 B1 (S5): was ?tab=tasks, which the merchant page does not accept; crew tasks are listed in the My shift panel
         emailChannel: false,
         data: {
           restaurantId,

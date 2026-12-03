@@ -37,8 +37,21 @@ function isDiditIdentitySatisfied(user) {
   return (ds === 'verified' && isDiditVerificationFresh(user.didit_verified_at)) || ds === 'skipped';
 }
 
+/**
+ * SQL form of the fresh-Didit predicate: a verified Didit record inside
+ * the same 2-year window `isDiditVerificationFresh` enforces. Use this
+ * (never `users.is_verified`) wherever a gate needs identity: Dec 2 audit
+ * batch (D-1101) retires the super-admin-flippable flag as a gate. Keep
+ * the interval in sync with isDiditVerificationFresh.
+ */
+function diditVerifiedSql(alias) {
+  return `(${alias}.didit_status = 'verified' AND ${alias}.didit_verified_at > NOW() - INTERVAL '${DIDIT_VERIFICATION_TTL_YEARS} years')`;
+}
+
 module.exports = {
   diditAllowUserSkip,
   isDiditVerificationFresh,
   isDiditIdentitySatisfied,
+  diditVerifiedSql,
+  DIDIT_VERIFICATION_TTL_YEARS,
 };

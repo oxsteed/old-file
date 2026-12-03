@@ -2121,7 +2121,7 @@ exports.createRecurringBooking = async (req, res) => {
       type: 'recurring_booking_new',
       body: `${subscription.service_name} ${subscription.frequency}`,
       data: { subscriptionId: subscription.id },
-      action_url: '/calendar?tab=recurring',
+      action_url: '/calendar', // Dec 2 B1 (S2): was /calendar?tab=recurring, but no recurring view exists; the calendar itself is the target
       // Item 26: explicit stable key for the worst keyless site (the
       // recurring-booking path). A retried create must not notify the
       // helper twice; the boundary derivation would also cover it via

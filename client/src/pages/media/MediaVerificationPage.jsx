@@ -35,6 +35,10 @@ export default function MediaVerificationPage() {
   const returnTo = safeReturnTo(params.get('returnTo'));
   const diditHref = `/media/verify-identity?returnTo=${encodeURIComponent(returnTo)}`;
   const displayName = user?.display_name || user?.name || user?.email || '';
+  // Dec 2 audit batch (D-1101): personal identity is the fresh-Didit
+  // predicate the server computes for the personal publisher, never the
+  // super-admin-flippable users.is_verified flag on the helper payload.
+  const identityVerified = data?.publishers?.find((publisher) => publisher.actor_type === 'user')?.verified === true;
 
   const load = () => {
     setLoading(true);
@@ -122,12 +126,12 @@ export default function MediaVerificationPage() {
             <div className="media-verification-card-copy">
               <h2>{t('media.verification.helperTitle')}</h2>
               <p>{t('media.verification.helperDescription')}</p>
-              <span className={`media-verification-status ${data.helper?.is_verified ? 'approved' : ''}`}>
-                {data.helper?.is_verified ? <CheckCircle2 size={15} aria-hidden="true" /> : null}
-                {t(`media.verification.status.${data.helper?.is_verified ? 'approved' : data.helper?.didit_status || 'pending'}`, { defaultValue: data.helper?.didit_status || 'pending' })}
+              <span className={`media-verification-status ${identityVerified ? 'approved' : ''}`}>
+                {identityVerified ? <CheckCircle2 size={15} aria-hidden="true" /> : null}
+                {t(`media.verification.status.${identityVerified ? 'approved' : data.helper?.didit_status || 'pending'}`, { defaultValue: data.helper?.didit_status || 'pending' })}
               </span>
             </div>
-            {!data.helper?.is_verified && <Link className="media-primary-button" to={diditHref}>{t('media.verification.verifyIdentity')}</Link>}
+            {!identityVerified && <Link className="media-primary-button" to={diditHref}>{t('media.verification.verifyIdentity')}</Link>}
           </section>
 
           <div className="media-verification-groups">

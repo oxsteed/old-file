@@ -68,6 +68,14 @@ async function createInvitation({ email, createdBy, expiresAt } = {}) {
   );
   const invitation = rows[0];
   const link = `${safeBaseUrl()}/investor/invite?id=${encodeURIComponent(invitation.id)}`;
+  // Dec 2 audit batch (B6): the one-time code stays in this email BY
+  // DESIGN. The invitee is an external party with no OxSteed account, so
+  // there is no in-app delivery for the code; the email is its only
+  // channel, and the link alone (a public invitation id) must not be
+  // enough to accept. Mitigations: single-use, 7-day expiry, 5-attempt
+  // lockout, hash-stored code, revocation on delivery failure — and the
+  // code alone grants nothing: accepting sends a second 15-minute OTP
+  // to the same address before any access is granted.
   const delivery = await sendEmail({
     to: normalized,
     subject: 'Your private OxSteed investor invitation',

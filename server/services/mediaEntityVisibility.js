@@ -1,12 +1,20 @@
 'use strict';
 
+const { diditVerifiedSql } = require('../utils/diditGate');
+
 // Public Media entity checks are deliberately centralized so entity search,
 // linked cards, locality ranking, and actor pages cannot drift apart.
+//
+// Dec 2 audit batch (D-1101): a person is publicly listed only with a
+// fresh Didit record, never on the super-admin-flippable users.is_verified
+// flag. A restaurant keeps its admin verification AND needs its owner's
+// fresh Didit (the verifyRestaurant toggle alone proves nothing about the
+// owner's identity).
 function publicHelperSql(profile = 'hp', user = 'u') {
   return `COALESCE(${profile}.is_listed, TRUE) = TRUE
     AND COALESCE(${profile}.is_hidden_by_admin, FALSE) = FALSE
     AND ${user}.deleted_at IS NULL AND ${user}.is_active = TRUE AND ${user}.is_banned = FALSE
-    AND COALESCE(${user}.is_verified, FALSE) = TRUE`;
+    AND ${diditVerifiedSql(user)}`;
 }
 
 function publicBusinessSql(business = 'b', user = null) {
@@ -18,11 +26,17 @@ function publicBusinessSql(business = 'b', user = null) {
 }
 
 function publicRestaurantSql(restaurant = 'r', user = null) {
-  const owner = user ? `AND ${user}.deleted_at IS NULL AND ${user}.is_active = TRUE AND ${user}.is_banned = FALSE` : '';
+  const owner = user ? `AND ${user}.deleted_at IS NULL AND ${user}.is_active = TRUE AND ${user}.is_banned = FALSE AND ${diditVerifiedSql(user)}` : '';
   return `COALESCE(${restaurant}.discovery_status, 'visible') = 'visible'
     AND COALESCE(${restaurant}.is_hidden_by_admin, FALSE) = FALSE
     AND ${restaurant}.status = 'active'
-    AND COALESCE(${restaurant}.is_verified, FALSE) = TRUE ${owner}`;
+    AND COALESCE(${restaurant}.is_verified, FALSE) = TRUE ${owner}
+    AND EXISTS (SELECT 1 FROM users public_restaurant_owner
+      WHERE public_restaurant_owner.id = ${restaurant}.owner_user_id
+        AND public_restaurant_owner.deleted_at IS NULL
+        AND public_restaurant_owner.is_active = TRUE
+        AND public_restaurant_owner.is_banned = FALSE
+        AND ${diditVerifiedSql('public_restaurant_owner')})`;
 }
 
 function publicActorSql(actor = 'a') {

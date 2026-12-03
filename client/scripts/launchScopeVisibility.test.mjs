@@ -35,6 +35,28 @@ test('server launch state overrides the build-time media default', () => {
   }
 });
 
+// Dec 2 audit batch (C6, D-1111): the creator marketplace defaults OFF
+// (locked decision #1 defers it to v3), unlike every other launch key,
+// which defaulted ON in the 2026-11-04 all-launch flip. The server is the
+// source of truth via /api/launch-visibility; an explicit server true
+// launches it, and its page bounces to the Media feed while it is off.
+test('creator marketplace defaults off and bounces to the Media feed', () => {
+  try {
+    assert.equal(LAUNCH_DEFAULTS.creatorMarketplace, false); // build default
+    assert.equal(LAUNCH_VISIBILITY.creatorMarketplace, false);
+    assert.equal(getLaunchRedirect('/media/creator'), '/media');
+    assert.equal(getLaunchRedirect('/media/creator/'), '/media');
+    applyServerLaunchVisibility({ launches: { creatorMarketplace: true } });
+    assert.equal(LAUNCH_VISIBILITY.creatorMarketplace, true);
+    assert.equal(getLaunchRedirect('/media/creator'), null);
+    applyServerLaunchVisibility({ launches: { creatorMarketplace: false } });
+    assert.equal(LAUNCH_VISIBILITY.creatorMarketplace, false);
+    assert.equal(getLaunchRedirect('/media/creator'), '/media');
+  } finally {
+    restoreLaunchVisibility();
+  }
+});
+
 test('non-boolean or missing patch values are ignored', () => {
   try {
     // Start from launched state explicitly; the build default is true

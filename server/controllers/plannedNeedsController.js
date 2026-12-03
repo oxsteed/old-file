@@ -762,7 +762,7 @@ exports.helperAccept = async (req, res) => {
       title: 'Your preferred helper accepted!',
       body: `Your preferred helper accepted the job for "${need.title}".`,
       data: { planned_need_id: need.id, job_id: need.published_job_id },
-      action_url: need.published_job_id ? `/jobs/${need.published_job_id}` : '/planned-needs',
+      action_url: need.published_job_id ? `/jobs/${need.published_job_id}` : '/dashboard', // Dec 2 B2 (D-1107): was '/planned-needs' (launch-bounced to /dashboard); the job link is primary, dashboard is the fallback
     });
 
     res.json({ message: 'Accepted successfully.', planned_need_id: need.id });
@@ -815,7 +815,7 @@ exports.helperDecline = async (req, res) => {
       title: 'Preferred helper declined',
       body: `Your preferred helper declined "${need.title}". The job is now open to all helpers.`,
       data: { planned_need_id: need.id, job_id: need.published_job_id },
-      action_url: need.published_job_id ? `/jobs/${need.published_job_id}` : '/planned-needs',
+      action_url: need.published_job_id ? `/jobs/${need.published_job_id}` : '/dashboard', // Dec 2 B2 (D-1107): was '/planned-needs' (launch-bounced to /dashboard); the job link is primary, dashboard is the fallback
     });
 
     res.json({ message: 'Declined. Job is now open to all helpers.' });

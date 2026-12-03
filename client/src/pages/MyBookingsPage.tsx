@@ -1696,7 +1696,7 @@ const MyBookingsPageContent = () => {
                   t('myBookings.browseTools'),
                   '/tool-rentals',
                   t('myBookings.plannedNeeds'),
-                  '/planned-needs'
+                  '/dashboard' // Dec 2 B2 (D-1107): was '/planned-needs' (launch-bounced to /dashboard)
                 )
               )}
             </div>

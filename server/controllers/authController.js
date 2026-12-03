@@ -5,6 +5,8 @@
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { withTransaction } = require('../utils/transaction');
+const { maskEmail } = require('../utils/directQuote'); // Dec 2 audit batch (B6): never log a full email address
+const { absoluteUrl } = require('../utils/publicSiteUrl'); // Dec 2 audit batch (A4): email links go through absoluteUrl
 const jwt = require('jsonwebtoken');
 const { authenticator } = require('@otplib/v12-adapter');
 const pool = require('../db');
@@ -2715,13 +2717,16 @@ async function changeEmail(req, res, next) {
     const oldTokenHash = crypto.createHash('sha256').update(oldEmailToken).digest('hex');
     const newTokenHash = crypto.createHash('sha256').update(newEmailToken).digest('hex');
 
-    // Store pending email change (not applied yet)
+    // Store pending email change (not applied yet). A fresh request resets
+    // both per-side confirmations (Dec 2 audit batch, A4/D-1100).
     await pool.query(
       `UPDATE users
        SET pending_email = $1,
            email_change_old_token = $2,
            email_change_new_token = $3,
-           email_change_requested_at = NOW()
+           email_change_requested_at = NOW(),
+           email_change_old_confirmed_at = NULL,
+           email_change_new_confirmed_at = NULL
        WHERE id = $4`,
       [newEmailLower, oldTokenHash, newTokenHash, req.user.id]
     );
@@ -2733,7 +2738,7 @@ async function changeEmail(req, res, next) {
         type: 'email_change_confirmation',
         token: oldEmailToken,
         newEmail: newEmailLower,
-        actionUrl: `${process.env.CLIENT_URL}/confirm-email-change?token=${oldEmailToken}&type=old`
+        actionUrl: absoluteUrl(`/confirm-email-change?token=${oldEmailToken}&type=old`)
       }, preferredLanguage);
     } catch (emailErr) {
       logger.warn('Failed to send email change confirmation to old email', { userId: req.user.id, error: emailErr.message });
@@ -2745,7 +2750,7 @@ async function changeEmail(req, res, next) {
         type: 'email_change_confirmation',
         token: newEmailToken,
         oldEmail: oldEmail,
-        actionUrl: `${process.env.CLIENT_URL}/confirm-email-change?token=${newEmailToken}&type=new`
+        actionUrl: absoluteUrl(`/confirm-email-change?token=${newEmailToken}&type=new`)
       }, preferredLanguage);
     } catch (emailErr) {
       logger.warn('Failed to send email change confirmation to new email', { userId: req.user.id, error: emailErr.message });
@@ -2760,64 +2765,113 @@ async function changeEmail(req, res, next) {
   }
 }
 
-// Confirm email change (verify both old and new email tokens)
+// Confirm email change, one token at a time (Dec 2 audit batch, A4/D-1100).
+// Each emailed link confirms one side (old or new address); the change
+// applies once both sides are confirmed, tracked by per-side flags so a
+// single link can never complete the change alone. The legacy
+// { oldToken, newToken } body still works and confirms both sides at once.
 async function confirmEmailChange(req, res, next) {
   try {
-    const { oldToken, newToken } = req.body;
+    const { oldToken, newToken, token, type } = req.body;
 
-    if (!oldToken || !newToken) {
-      return next(new AppError('Both tokens required', 400, 'validation_failed', {
-        tokens: 'Must confirm from both old and new email'
+    let sides;
+    if (token && type) {
+      if (type !== 'old' && type !== 'new') {
+        return next(new AppError('Invalid confirmation type', 400, 'validation_failed', {
+          type: 'Must be old or new',
+        }));
+      }
+      sides = [type];
+    } else if (oldToken && newToken) {
+      sides = ['old', 'new'];
+    } else {
+      return next(new AppError('Confirmation token required', 400, 'validation_failed', {
+        tokens: 'Confirm from one address at a time, or pass both tokens together',
       }));
     }
 
-    const oldTokenHash = crypto.createHash('sha256').update(oldToken).digest('hex');
-    const newTokenHash = crypto.createHash('sha256').update(newToken).digest('hex');
+    const presented = {};
+    if (sides.includes('old')) presented.old = oldToken || token;
+    if (sides.includes('new')) presented.new = newToken || token;
 
-    // Verify both tokens match and are not expired (valid for 24 hours)
-    const { rows } = await pool.query(
-      `SELECT id, email, pending_email, email_change_requested_at
-       FROM users
-       WHERE id = $1
-         AND email_change_old_token = $2
-         AND email_change_new_token = $3
-         AND email_change_requested_at > NOW() - interval '24 hours'`,
-      [req.user.id, oldTokenHash, newTokenHash]
-    );
+    const result = await withTransaction(pool, async (client) => {
+      // Verify the presented token(s) match and are not expired (24h).
+      const conditions = [];
+      const params = [req.user.id];
+      for (const side of sides) {
+        const hash = crypto.createHash('sha256').update(presented[side]).digest('hex');
+        params.push(hash);
+        conditions.push(`email_change_${side}_token = $${params.length}`);
+      }
+      const { rows } = await client.query(
+        `SELECT id, email, pending_email, email_change_requested_at,
+                email_change_old_confirmed_at, email_change_new_confirmed_at
+         FROM users
+         WHERE id = $1 AND ${conditions.join(' AND ')}
+           AND email_change_requested_at > NOW() - interval '24 hours'
+         FOR UPDATE`,
+        params,
+      );
+      if (!rows[0] || !rows[0].pending_email) {
+        return { error: 'invalid_tokens' };
+      }
+      const user = rows[0];
 
-    if (!rows[0]) {
+      const confirmed = {
+        old: Boolean(user.email_change_old_confirmed_at) || sides.includes('old'),
+        new: Boolean(user.email_change_new_confirmed_at) || sides.includes('new'),
+      };
+
+      if (confirmed.old && confirmed.new) {
+        // Both sides confirmed: apply the change atomically and clear the
+        // pending state so neither link can be replayed.
+        await client.query(
+          `UPDATE users
+           SET email = $1,
+               email_verified = TRUE,
+               pending_email = NULL,
+               email_change_old_token = NULL,
+               email_change_new_token = NULL,
+               email_change_requested_at = NULL,
+               email_change_old_confirmed_at = NULL,
+               email_change_new_confirmed_at = NULL,
+               updated_at = NOW()
+           WHERE id = $2`,
+          [user.pending_email, req.user.id],
+        );
+        return { applied: true, oldEmail: user.email, newEmail: user.pending_email };
+      }
+
+      // Only one side so far: record this side and wait for the other.
+      const side = sides[0];
+      await client.query(
+        `UPDATE users SET email_change_${side}_confirmed_at = NOW() WHERE id = $1`,
+        [req.user.id],
+      );
+      return { applied: false, confirmed: side, awaiting: side === 'old' ? 'new' : 'old' };
+    }, 'confirm_email_change');
+
+    if (result.error === 'invalid_tokens') {
       return next(new AppError('Invalid or expired confirmation tokens', 401, 'invalid_tokens'));
     }
 
-    const user = rows[0];
-    const oldEmail = user.email;
-    const newEmail = user.pending_email;
+    if (result.applied) {
+      // Log security event (mask the addresses: the log must not carry PII
+      // in full — Dec 2 audit batch, B6).
+      logger.info('Email changed', {
+        userId: req.user.id,
+        oldEmail: maskEmail(result.oldEmail),
+        newEmail: maskEmail(result.newEmail),
+        ipAddress: req.ip,
+      });
+      return res.json({ message: 'Email changed successfully', email: result.newEmail, emailChanged: true });
+    }
 
-    // Apply email change atomically
-    await pool.query(
-      `UPDATE users
-       SET email = $1,
-           email_verified = TRUE,
-           pending_email = NULL,
-           email_change_old_token = NULL,
-           email_change_new_token = NULL,
-           email_change_requested_at = NULL,
-           updated_at = NOW()
-       WHERE id = $2`,
-      [newEmail, req.user.id]
-    );
-
-    // Log security event
-    logger.info('Email changed', {
-      userId: req.user.id,
-      oldEmail: oldEmail,
-      newEmail: newEmail,
-      ipAddress: req.ip
-    });
-
-    res.json({
-      message: 'Email changed successfully',
-      email: newEmail
+    return res.json({
+      message: `Confirmed from the ${result.confirmed === 'old' ? 'current' : 'new'} address. Confirm from the ${result.awaiting === 'old' ? 'current' : 'new'} address to finish.`,
+      emailChanged: false,
+      confirmed: result.confirmed,
+      awaiting: result.awaiting,
     });
   } catch (err) {
     next(err);

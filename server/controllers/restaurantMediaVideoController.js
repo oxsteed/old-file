@@ -54,11 +54,13 @@ const { isRestaurantOwner } = require('../services/scopeModel');
 const storage = require('../utils/storage');
 const fileScanService = require('../services/fileScanService');
 const auditService = require('../services/auditService');
+// Dec 2 audit batch (A8): restaurant video uploads need the same fresh
+// Didit identity as Media video uploads.
+const { checkDidit } = require('./mediaAssetController');
 // Canonical grant predicate (audit item 7): direct grants PLUS delegation
 // grants with grantor-standing verification.
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const logger = require('../utils/logger');
-const { dualWriteToMedia } = require('./restaurantMediaController');
 
 const VIDEO_UPLOAD_MAX_BYTES = (() => {
   const n = Number.parseInt(process.env.VIDEO_UPLOAD_MAX_BYTES, 10);
@@ -247,6 +249,12 @@ async function postVideoUpload(req, res, next) {
   const tempPath = req.file?.path || null;
   let storedKey = null;
   try {
+    // Dec 2 audit batch (A8): a fresh Didit record is required before a
+    // restaurant video upload is accepted — checked first, before the file
+    // is read, scanned, or stored.
+    if (!await checkDidit(req.user.id)) {
+      throw new AppError('Identity verification required to upload video.', 403, 'media_video_didit_required');
+    }
     if (!req.file || !tempPath) {
       throw new AppError('Attach a video file in the "file" field.', 400, 'media_file_required');
     }
@@ -370,12 +378,10 @@ async function postVideoUpload(req, res, next) {
          ON CONFLICT DO NOTHING`,
         [media.id]
       );
-      await dualWriteToMedia(client, {
-        restaurantId, userId: req.user.id, ownerUserId: restaurant.owner_user_id, caption,
-        dishRows, restaurantName: null,
-        sourceRestaurantMediaId: media.id,
-        asset: { assetType: 'video', provider: 'upload', storageKey: storedKey },
-      });
+      // Dec 2 audit batch (D-1102, A9): no dual-write at submit time; the
+      // owner publishes the video to OxSteed Media once it is ready (see
+      // publishRestaurantMedia), and the transcode worker promotes the
+      // federated post if it was published while still quarantined.
       await client.query('COMMIT');
       return res.status(202).json({
         id: media.id,

@@ -321,8 +321,8 @@ describe('OxSteed Media launch contracts', () => {
       handle: 'helper-1', display_name: 'Helper One', avatar_url: null,
     };
     pool.query.mockImplementation(async (sql) => {
-      if (sql.includes('SELECT * FROM media_actors WHERE owner_user_id')) return { rows: [actor] };
-      if (sql.includes('helper_profiles hp JOIN users u')) return { rows: [{ id: 'helper-1' }] };
+      if (sql.includes('FROM media_actors WHERE media_actors.owner_user_id')) return { rows: [actor] };
+      if (sql.includes('helper_profiles hp JOIN users u')) return { rows: [{ id: 'helper-1', didit_verified: true }] };
       if (sql.includes('COUNT(*) AS c')) return { rows: [{ c: '0' }] };
       if (sql.includes('INSERT INTO media_posts')) return { rows: [{
         id: 'post-1', actor_id: actor.id, body: 'Draft body', visibility: 'unlisted', processing_status: 'draft',
@@ -340,8 +340,8 @@ describe('OxSteed Media launch contracts', () => {
     const insert = pool.query.mock.calls.find(([sql]) => sql.includes('INSERT INTO media_posts'));
     expect(insert[0]).toContain('CASE WHEN $3::uuid IS NOT NULL');
     expect(pool.query.mock.calls.some(([sql]) => sql.includes('pg_advisory_xact_lock'))).toBe(true);
-    expect(insert[0]).toContain('media_post_quota.count < $7');
-    expect(insert[1][6]).toBe(10);
+    expect(insert[0]).toContain('media_post_quota.count < $6');
+    expect(insert[1][5]).toBe(10);
   });
 
   test('returns the daily quota error when the guarded post insert has no row', async () => {
@@ -350,8 +350,8 @@ describe('OxSteed Media launch contracts', () => {
       handle: 'helper-1', display_name: 'Helper One', avatar_url: null,
     };
     pool.query.mockImplementation(async (sql) => {
-      if (sql.includes('SELECT * FROM media_actors WHERE owner_user_id')) return { rows: [actor] };
-      if (sql.includes('helper_profiles hp JOIN users u')) return { rows: [{ id: 'helper-1' }] };
+      if (sql.includes('FROM media_actors WHERE media_actors.owner_user_id')) return { rows: [actor] };
+      if (sql.includes('helper_profiles hp JOIN users u')) return { rows: [{ id: 'helper-1', didit_verified: true }] };
       if (sql.includes('INSERT INTO media_posts')) return { rows: [] };
       return { rows: [] };
     });
@@ -397,12 +397,13 @@ describe('OxSteed Media launch contracts', () => {
       .mockResolvedValueOnce({ rows: [] }) // BEGIN
       .mockResolvedValueOnce({ rows: [{ id: 'post-1' }] }) // locked public post
       .mockResolvedValueOnce({ rows: [] }) // duplicate view insert
-      .mockResolvedValueOnce({ rows: [] }) // 24h view refresh attempt
+      // Dec 2 audit batch (C4): the 24h view refresh is gone — views are
+      // lifetime-unique, so no refresh query runs on a duplicate.
       .mockResolvedValueOnce({ rows: [{ view_count: 1 }] })
       .mockResolvedValueOnce({ rows: [] }); // COMMIT
     const duplicate = resMock();
     await media.recordView({ params: { id: 'post-1' }, ip: '127.0.0.1', headers: {} }, duplicate);
-    expect(pool.query).toHaveBeenCalledTimes(7);
+    expect(pool.query).toHaveBeenCalledTimes(6);
     expect(duplicate.json).toHaveBeenCalledWith({ ok: true, recorded: false });
   });
 

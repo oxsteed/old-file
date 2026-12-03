@@ -65,6 +65,16 @@ const GATED_PREFIXES = Object.freeze([
     allow: Object.freeze([]),
   },
   {
+    // Dec 2 audit batch (C6, D-1111): the creator marketplace is deferred
+    // to v3 (locked decision #1). This entry MUST precede the /api/media
+    // entry below: the gate returns on the first prefix match, and
+    // /api/media would otherwise admit creator routes while Media itself
+    // is launched.
+    prefix: '/api/media/creator',
+    flag: 'creatorMarketplace',
+    allow: Object.freeze([]),
+  },
+  {
     prefix: '/api/media',
     flag: 'oxsteedMedia',
     allow: Object.freeze([]),
@@ -113,6 +123,13 @@ const LAUNCH_KEY_ENV = Object.freeze({
   // Defaults on since the all-launch flip; /api/launch-visibility serves
   // these to the client.
   consulting: ['CONSULTING_ENABLED', true],
+  // Dec 2 audit batch (C6, D-1111): the creator marketplace (gigs, tips,
+  // sponsorships, boosts, disputes) shipped early against locked decision
+  // #1, which defers the paid marketplace to v3. It is gated OFF by
+  // default — the specific approved decision wins over the general
+  // default-ON order. Set OXSTEED_LAUNCH_CREATOR_MARKETPLACE=true plus a
+  // redeploy to launch it.
+  creatorMarketplace: ['OXSTEED_LAUNCH_CREATOR_MARKETPLACE', false],
   oxsteedMedia: ['OXSTEED_MEDIA_LAUNCHED', true],
   discoverEverything: ['OXSTEED_LAUNCH_DISCOVER_EVERYTHING', true],
   footerUtilityPills: ['OXSTEED_LAUNCH_FOOTER_UTILITY_PILLS', true],
@@ -168,6 +185,9 @@ const LAUNCH_VISIBILITY = Object.freeze({
   productMarketplace: envFlagEnabled('OXSTEED_LAUNCH_PRODUCT_MARKETPLACE', true),
   specializedProfileTemplates: envFlagEnabled('OXSTEED_LAUNCH_SPECIALIZED_PROFILE_TEMPLATES', true),
   oxsteedMedia: envFlagEnabled('OXSTEED_MEDIA_LAUNCHED', true),
+  // Dec 2 audit batch (C6, D-1111): OFF by default, unlike the launches
+  // above — see the LAUNCH_KEY_ENV entry for why.
+  creatorMarketplace: envFlagEnabled('OXSTEED_LAUNCH_CREATOR_MARKETPLACE', false),
 });
 
 function isLaunchGateDisabled() {
@@ -190,6 +210,7 @@ function getLaunchVisibility() {
     productMarketplace: LAUNCH_VISIBILITY.productMarketplace,
     specializedProfileTemplates: LAUNCH_VISIBILITY.specializedProfileTemplates,
     oxsteedMedia: LAUNCH_VISIBILITY.oxsteedMedia,
+    creatorMarketplace: LAUNCH_VISIBILITY.creatorMarketplace,
     affiliate: envFlagEnabled('AFFILIATE_ENABLED', true),
     logisticsPayments: on(process.env.LOGISTICS_PAYMENTS_ENABLED),
   };
@@ -228,8 +249,21 @@ function launchGate() {
   };
 }
 
+// Per-route launch gate for paths a prefix entry cannot express, e.g.
+// POST /api/media/posts/:postId/boosts — a marketplace action on the
+// otherwise public posts namespace. 404s exactly like the prefix gate,
+// and reads the same boot snapshot (an env flip needs a redeploy).
+function requireLaunch(flag) {
+  return (req, res, next) => {
+    if (isLaunchGateDisabled() || LAUNCH_VISIBILITY[flag]) return next();
+    logger.info('[launchGate] blocked unlaunched product API', { path: resolveRequestPath(req), flag });
+    return res.status(404).json({ error: 'Not found' });
+  };
+}
+
 module.exports = {
   launchGate,
+  requireLaunch,
   GATED_PREFIXES,
   LAUNCH_VISIBILITY,
   getLaunchVisibility,

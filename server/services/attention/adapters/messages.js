@@ -97,7 +97,7 @@ async function collect(business, ctx) {
       deadlineAt: null,
       taskDestination: {
         type: 'route',
-        route: `/business/${business.id}/messages`,
+        route: `/business/${business.id}/workspace/messages`, // Dec 2 A13 (D-1106): was /business/:id/messages (404)
         params: { conversationId: String(c.id) },
       },
     }, ctx));

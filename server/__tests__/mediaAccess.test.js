@@ -72,7 +72,7 @@ describe('Media approval preserves safety evidence', () => {
 
   async function approve(postChanges = {}, assetChanges = {}, certified = 'true') {
     process.env.MEDIA_CSAM_CERTIFIED = certified;
-    const post = { id: 'post-1', visibility: 'unlisted', processing_status: 'ready', csam_status: 'passed', is_verified: true, current_actor_verified: true, ...postChanges };
+    const post = { id: 'post-1', visibility: 'unlisted', processing_status: 'ready', csam_status: 'passed', didit_verified: true, current_actor_verified: true, ...postChanges };
     const asset = { asset_type: 'video', processing_status: 'ready', csam_status: 'passed', renditions: [{ storage_key: 'ready.mp4' }], ...assetChanges };
     client.query.mockImplementation(async (sql) => {
       if (sql.includes('SELECT p.id')) return { rows: [post] };
@@ -87,7 +87,9 @@ describe('Media approval preserves safety evidence', () => {
 
   test.each([
     [{}, {}, 'false'],
-    [{ is_verified: false }, {}, 'true'],
+    // Dec 2 audit batch (A6, D-1101): the video gate reads the fresh-Didit
+    // predicate, not users.is_verified.
+    [{ didit_verified: false }, {}, 'true'],
     [{}, { csam_status: 'flagged' }, 'true'],
     [{}, { csam_status: 'pending' }, 'true'],
     [{}, { processing_status: 'quarantine' }, 'true'],
@@ -121,7 +123,8 @@ describe('Media approval preserves safety evidence', () => {
     const res = await approve();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ approved: true }));
     const select = client.query.mock.calls.find(([sql]) => sql.includes('SELECT p.id'));
-    expect(select[0]).toContain('u.is_verified AS is_verified');
+    expect(select[0]).toContain('AS didit_verified');
+    expect(select[0]).not.toContain('u.is_verified');
     const updates = client.query.mock.calls.filter(([sql]) => sql.includes('UPDATE media_'));
     expect(updates).toHaveLength(1);
     expect(updates[0][0]).not.toMatch(/SET.*csam_status|SET.*processing_status/s);
@@ -131,7 +134,7 @@ describe('Media approval preserves safety evidence', () => {
 
   test('fails closed when the approval transition affects no row', async () => {
     client.query.mockImplementation(async (sql) => {
-      if (sql.includes('SELECT p.id')) return { rows: [{ id: 'post-1', visibility: 'unlisted', processing_status: 'ready', csam_status: 'passed', is_verified: true, current_actor_verified: true }] };
+      if (sql.includes('SELECT p.id')) return { rows: [{ id: 'post-1', visibility: 'unlisted', processing_status: 'ready', csam_status: 'passed', didit_verified: true, current_actor_verified: true }] };
       if (sql.includes('SELECT asset_type')) return { rows: [{ asset_type: 'video', processing_status: 'ready', csam_status: 'passed', renditions: [{ storage_key: 'ready.mp4' }] }] };
       if (sql.includes('UPDATE media_posts')) return { rows: [] };
       return { rows: [] };

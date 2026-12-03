@@ -40,7 +40,7 @@ async function collect(business, ctx) {
     track.touch(inv.updated_at || inv.created_at);
     const dest = {
       type: 'route',
-      route: `/business/${business.id}/invoices`,
+      route: `/business/${business.id}/workspace/invoices`, // Dec 2 A13 (D-1106): was /business/:id/invoices (404)
       params: { invoiceId: String(inv.id) },
     };
     const cents = dollarsToCents(inv.total);

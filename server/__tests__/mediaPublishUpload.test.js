@@ -93,6 +93,7 @@ describeDatabase('media publish: attachment upload journey', () => {
     await setup.query(`CREATE SCHEMA ${schema}`);
     db = new Pool({ connectionString: database, options: `-c search_path=${schema},public`, max: 5 });
     await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, is_verified boolean DEFAULT true,
+      didit_status text DEFAULT 'pending', didit_verified_at timestamptz,
       city text DEFAULT 'Springfield', state text DEFAULT 'OH',
       deleted_at timestamptz, is_active boolean DEFAULT true, is_banned boolean DEFAULT false)`);
     await db.query(`CREATE TABLE user_blocks (id SERIAL PRIMARY KEY,
@@ -114,6 +115,9 @@ describeDatabase('media publish: attachment upload journey', () => {
       await db.query(fs.readFileSync(path.join(dir, file), 'utf8'));
     }
     await db.query('INSERT INTO users (id) VALUES ($1)', [user]);
+    // Dec 2 audit batch (D-1101): Media gates read a fresh Didit record,
+    // never users.is_verified.
+    await db.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [user]);
     await db.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [user]);
     await db.query(`INSERT INTO media_actors (id, actor_type, owner_user_id, handle, display_name)
       VALUES ($1, 'helper', $2, 'synthetic-helper', 'Synthetic helper')`, [actor, user]);
@@ -148,6 +152,23 @@ describeDatabase('media publish: attachment upload journey', () => {
     expect(() => attachments.externalVideo('https://evil-youtube.com/watch?v=dQw4w9WgXcQ')).toThrow();
     expect(() => attachments.externalVideo('https://www.youtube.com/watch?v=short')).toThrow();
     expect(() => attachments.externalVideo('not a url')).toThrow();
+  });
+
+  test('video_link attach without a fresh Didit record is refused (Dec 2 A8)', async () => {
+    const unverifiedUser = randomUUID();
+    const unverifiedActor = randomUUID();
+    const draft = randomUUID();
+    await db.query('INSERT INTO users (id) VALUES ($1)', [unverifiedUser]);
+    // No Didit record: didit_status stays 'pending' from the column default.
+    await db.query(`INSERT INTO media_actors (id, actor_type, owner_user_id, handle, display_name)
+      VALUES ($1, 'helper', $2, 'synthetic-unverified', 'Synthetic unverified')`, [unverifiedActor, unverifiedUser]);
+    await db.query(`INSERT INTO media_posts (id, actor_id, body, visibility, processing_status)
+      VALUES ($1, $2, 'Synthetic draft', 'unlisted', 'draft')`, [draft, unverifiedActor]);
+    await expect(attachments.attach({ postId: draft, userId: unverifiedUser,
+      asset: { asset_type: 'video_link', provider: 'youtube', external_url: 'https://youtu.be/dQw4w9WgXcQ' } }))
+      .rejects.toMatchObject({ statusCode: 403, code: 'media_video_didit_required' });
+    const { rows } = await db.query('SELECT COUNT(*)::int AS n FROM media_post_assets WHERE post_id = $1', [draft]);
+    expect(rows[0].n).toBe(0);
   });
 
   test('duplicate upload returns the durable attachment without a new row', async () => {

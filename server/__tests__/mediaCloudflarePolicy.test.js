@@ -58,7 +58,9 @@ test('video override retains photo delivery, author verification, and rendition 
   const sql = policy.publicPostSql('p');
   expect(sql).toContain("photo_gate.asset_type = 'image'");
   expect(sql).toContain('public_author_user.is_banned = FALSE');
-  expect(sql).toContain('safety_user.is_verified = TRUE');
+  // Dec 2 audit batch (A6, D-1101): author verification is a fresh
+  // Didit record, not users.is_verified.
+  expect(sql).toContain("safety_user.didit_status = 'verified'");
   expect(sql).toContain('jsonb_array_length(safety_asset.renditions) = 0');
   expect(policy.assetReady({ asset_type: 'image', processing_status: 'ready', csam_status: 'passed' })).toBe(false);
   const video = { asset_type: 'video', processing_status: 'ready', csam_status: 'public_without_csam',

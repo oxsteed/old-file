@@ -524,7 +524,7 @@ async function buildRecommendations(userId, userRole, capabilities = {}) {
         45,
         'Earn by referring friends',
         `Your referral code: ${code}`,
-        '/settings?tab=referrals',
+        '/settings?tab=referral', // Dec 2 B1 (S7): was ?tab=referrals (plural); the tab key is 'referral' and the tab is now launchable (launchScope.js)
         'Share your code',
         'Every successful referral earns you rewards',
         null,
@@ -625,7 +625,7 @@ async function buildRecommendations(userId, userRole, capabilities = {}) {
         68,
         'Set up recurring procurement',
         'Automate restocking with scheduled sourcing programs',
-        '/business-hub?tab=procurement',
+        '/logistics/business-procurement', // Dec 2 B1 (S8): was /business-hub?tab=procurement; no procurement tab exists in Business Hub
         'Set up now',
         'Business owners who set up recurring programs reduce supply costs by 15–30%',
         null,

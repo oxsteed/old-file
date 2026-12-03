@@ -26,6 +26,10 @@ function buildApp({ user = { id: 'user-123' }, extraUserFields = {} } = {}) {
     mediaController.mediaSubmitLimiter,
     mediaController.postRestaurantMedia
   );
+  app.post(
+    '/api/restaurants/:restaurantId/media/:mediaId/publish',
+    mediaController.publishRestaurantMedia
+  );
   app.post('/api/restaurants/:restaurantId/media/:mediaId/like', mediaController.toggleMediaLike);
   app.delete('/api/restaurants/:restaurantId/media/:mediaId', mediaController.deleteRestaurantMedia);
   app.post(
@@ -130,6 +134,7 @@ describe('postRestaurantMedia', () => {
 
   test('rejects dishes that do not belong to this restaurant', async () => {
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }) // Dec 2 A8: fresh-Didit gate
       .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
       .mockResolvedValueOnce({ rows: [{ id: 10 }] }); // only one of the two dishes exists
 
@@ -147,6 +152,7 @@ describe('postRestaurantMedia', () => {
       external_video_id: 'dQw4w9WgXcQ', caption: 'Great noodles', created_at: new Date().toISOString(),
     };
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }) // Dec 2 A8: fresh-Didit gate
       .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
       .mockResolvedValueOnce({
         rows: [{ id: 10, name: 'Ramen', price_cents: 1250, currency_code: 'USD' }],
@@ -163,9 +169,10 @@ describe('postRestaurantMedia', () => {
     expect(res.status).toBe(201);
     expect(res.body.media.provider).toBe('youtube');
     expect(res.body.media.external_video_id).toBe('dQw4w9WgXcQ');
-    expect(mockQuery.mock.calls[0][0]).toMatch(/JOIN users owner ON owner\.id = b\.user_id/);
-    expect(mockQuery.mock.calls[0][0]).toMatch(/owner\.email_verified = TRUE/);
-    expect(mockQuery.mock.calls[0][0]).toMatch(/owner\.onboarding_completed = TRUE/);
+    const restaurantQuery = mockQuery.mock.calls.find((c) => c[0].includes('FROM food_restaurants'))[0];
+    expect(restaurantQuery).toMatch(/JOIN users owner ON owner\.id = b\.user_id/);
+    expect(restaurantQuery).toMatch(/owner\.email_verified = TRUE/);
+    expect(restaurantQuery).toMatch(/owner\.onboarding_completed = TRUE/);
     const insertCall = mockQuery.mock.calls.find(
       (c) => c[0].includes('INSERT INTO restaurant_media') && !c[0].includes('restaurant_media_items')
     );
@@ -174,14 +181,29 @@ describe('postRestaurantMedia', () => {
     expect(itemCall[1]).toEqual(['media-1', 10, 'Ramen', 1250, 'USD']);
   });
 
+  test('rejects a link without a fresh Didit record before any media row', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'pending', didit_verified_at: null }] }) // Dec 2 A8: no fresh Didit
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }); // getPublicRestaurant (never reached)
+    const res = await request(buildApp())
+      .post('/api/restaurants/42/media')
+      .send({ video_url: 'https://youtu.be/dQw4w9WgXcQ', caption: 'Great noodles' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('media_video_didit_required');
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO restaurant_media'))).toBe(false);
+  });
+
   test('enforces 10 posts per day per user through the real limiter', async () => {
     // A dedicated user id keeps this bucket independent of the other tests,
     // since the limiter store is module-level.
     const app = buildApp({ user: { id: 'user-rate' } });
     const payload = { video_url: 'https://youtu.be/dQw4w9WgXcQ' };
     // Default mock: every DB call returns the restaurant row (enough for the
-    // controller to proceed through BEGIN/COMMIT on mock data).
-    mockQuery.mockImplementation(async () => ({ rows: [RESTAURANT_ROW] }));
+    // controller to proceed through BEGIN/COMMIT on mock data), except the
+    // Dec 2 A8 Didit gate, which returns a fresh verified record.
+    mockQuery.mockImplementation(async (sql) => (String(sql).includes('didit_status')
+      ? { rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }
+      : { rows: [RESTAURANT_ROW] }));
     let lastStatus = null;
     for (let i = 0; i < 11; i++) {
       const res = await request(app).post('/api/restaurants/42/media').send(payload);
@@ -189,6 +211,80 @@ describe('postRestaurantMedia', () => {
       if (i < 10) expect(res.status).toBe(201);
     }
     expect(lastStatus).toBe(429);
+  });
+});
+
+// ── POST /media/:mediaId/publish (Dec 2 A9, D-1102 owner-publish gate) ───────
+describe('publishRestaurantMedia', () => {
+  const LINK_ROW = {
+    id: 'media-1', media_type: 'video_link', provider: 'youtube',
+    video_url: 'https://youtu.be/dQw4w9WgXcQ', external_video_id: 'dQw4w9WgXcQ',
+    caption: 'Great noodles', processing_status: 'ready', csam_status: 'not_required',
+    storage_key: null, thumbnail_key: null, renditions: null,
+  };
+
+  function mockPublishDb(mediaRow = LINK_ROW) {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
+      .mockResolvedValueOnce({ rows: [mediaRow] }) // media row
+      .mockResolvedValueOnce({ rows: [] }) // dish items
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: source lookup
+      .mockResolvedValueOnce({ rows: [{ is_verified: true }] }) // dual-write: restaurant verification
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: actor lookup
+      .mockResolvedValueOnce({ rows: [{ id: 'actor-1' }] }) // dual-write: actor insert
+      .mockResolvedValueOnce({ rows: [{ id: 'post-1' }] }) // dual-write: post insert
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: asset insert
+      .mockResolvedValueOnce({ rows: [] }) // dual-write: restaurant link
+      .mockResolvedValueOnce({}); // COMMIT
+  }
+
+  test('owner publishes a link: federates once and returns the post id', async () => {
+    mockPublishDb();
+    const res = await request(buildApp({ user: { id: 'user-owner' } }))
+      .post('/api/restaurants/42/media/media-1/publish')
+      .send({});
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ success: true, postId: 'post-1', federated: true });
+    const postInsert = mockQuery.mock.calls.find((c) => c[0].includes('INSERT INTO media_posts'));
+    expect(postInsert[1].slice(2, 5)).toEqual(['public', 'ready', 'not_required']);
+  });
+
+  test('a non-owner cannot publish', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }); // getPublicRestaurant
+    const res = await request(buildApp({ user: { id: 'someone-else' } }))
+      .post('/api/restaurants/42/media/media-1/publish')
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('media_publish_forbidden');
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO media_posts'))).toBe(false);
+  });
+
+  test('a failed video cannot be published', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
+      .mockResolvedValueOnce({ rows: [{ ...LINK_ROW, media_type: 'video_upload', processing_status: 'failed' }] });
+    const res = await request(buildApp({ user: { id: 'user-owner' } }))
+      .post('/api/restaurants/42/media/media-1/publish')
+      .send({});
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('media_processing_failed');
+  });
+
+  test('submit no longer federates: a link post creates no media_posts row', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ didit_status: 'verified', didit_verified_at: new Date().toISOString() }] }) // Dec 2 A8 gate
+      .mockResolvedValueOnce({ rows: [RESTAURANT_ROW] }) // getPublicRestaurant
+      // No dish_ids: resolveMediaDishRows returns [] without a query.
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 'media-1', video_url: 'https://youtu.be/dQw4w9WgXcQ', provider: 'youtube', external_video_id: 'dQw4w9WgXcQ', caption: 'Great noodles', created_at: new Date().toISOString() }] }) // INSERT media
+      .mockResolvedValueOnce({ rows: [] }) // INSERT media_items
+      .mockResolvedValueOnce({}); // COMMIT
+    const res = await request(buildApp())
+      .post('/api/restaurants/42/media')
+      .send({ video_url: 'https://youtu.be/dQw4w9WgXcQ', caption: 'Great noodles' });
+    expect(res.status).toBe(201);
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO media_posts'))).toBe(false);
   });
 });
 
@@ -230,6 +326,20 @@ describe('listRestaurantMedia', () => {
     expect(item.verified_order).toBe(true);
     expect(item.like_count).toBe(5);
     expect(item.dishes).toEqual([]);
+  });
+
+  test('list and count queries carry the fail-closed CSAM predicate (Dec 2 B9)', async () => {
+    mockFeed();
+    const res = await request(buildApp()).get('/api/restaurants/42/media');
+    expect(res.status).toBe(200);
+    const sqlCalls = mockQuery.mock.calls.map((c) => c[0]);
+    const listSql = sqlCalls.find((s) => s.includes('FROM restaurant_media m'));
+    const countSql = sqlCalls.find((s) => s.includes('COUNT(*)') && s.includes('restaurant_media'));
+    // Videos must carry a vendor pass; photos/links carry the honest
+    // 'not_required'. A 'pending' (unscreened) or 'flagged' row never
+    // lists, even if processing_status somehow reads 'ready'.
+    expect(listSql).toContain("m.csam_status IN ('pass', 'not_required')");
+    expect(countSql).toContain("csam_status IN ('pass', 'not_required')");
   });
 
   test('verified_order is false when the poster has no completed order', async () => {

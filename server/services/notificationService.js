@@ -10,6 +10,8 @@ const mobilePushService = require('./mobilePushService');
 const { tNotif, tNotifEmail } = require('../utils/i18n');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
+const { absoluteUrl, getPublicSiteUrl } = require('../utils/publicSiteUrl');
+const { generateUnsubscribeToken } = require('../controllers/emailPreferencesController');
 
 const expo = new Expo({ accessToken: process.env.EXPO_ACCESS_TOKEN });
 
@@ -713,6 +715,7 @@ exports.sendNotification = async ({
       const safeActionUrl = isBanned ? null : action_url;
       const delivery = await sendEmailNotification({
         to: userEmail,
+        userId,
         firstName,
         type,
         title: finalTitle,
@@ -831,6 +834,7 @@ async function sendPushNotification(token, title, body, data, notifId) {
 // ─── EMAIL NOTIFICATION (Resend via utils/email.js) ───────────
 async function sendEmailNotification({
   to,
+  userId = null,
   firstName,
   type,
   title,
@@ -849,6 +853,20 @@ async function sendEmailNotification({
     || tNotifEmail('default', language).buttonText
     || 'View Dashboard';
 
+  // Dec 2 audit batch (A12, P1-6): RFC 8058 one-click unsubscribe, same
+  // pattern as broadcasts/reengagement. Best-effort: a token failure
+  // omits the headers (and the footer Unsubscribe link) rather than
+  // dropping the notification.
+  let unsubscribeUrl = null;
+  if (userId && !isBanned) {
+    try {
+      const token = await generateUnsubscribeToken(userId, 'bulk');
+      if (token) unsubscribeUrl = absoluteUrl(`/api/notifications/email/unsubscribe-one-click?token=${token}`);
+    } catch (err) {
+      logger.warn('Unsubscribe token mint failed; sending without List-Unsubscribe', { userId, error: err.message });
+    }
+  }
+
   let rendered;
   try {
     rendered = buildEmailTemplate({
@@ -859,6 +877,7 @@ async function sendEmailNotification({
       buttonText,
       isBanned,
       type,
+      unsubscribeUrl,
       footerPrefix: translations.footerPrefix,
       manageNotificationsText: translations.manageNotificationsText,
       unsubscribeText: translations.unsubscribeText,
@@ -877,6 +896,12 @@ async function sendEmailNotification({
       html: rendered.html,
       text: rendered.text,
       idempotencyKey: idempotencyKey || undefined,
+      ...(unsubscribeUrl ? {
+        headers: {
+          'List-Unsubscribe': `<${unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      } : {}),
     });
   } catch (err) {
     // Review P3-852: mask the recipient address in logs (PII).
@@ -895,6 +920,7 @@ function buildEmailTemplate({
   action_url,
   buttonText,
   isBanned,
+  unsubscribeUrl = null,
   type = '',
   footerPrefix = 'You are receiving this because you have an OxSteed account.',
   manageNotificationsText = 'Manage notifications',
@@ -902,15 +928,26 @@ function buildEmailTemplate({
   footerFallbackText = 'You received this notification from OxSteed.',
   language = 'en',
 }) {
-  // action_url must be a relative path starting with '/' to prevent open redirect
-  const safeActionUrl = (action_url && typeof action_url === 'string' && action_url.startsWith('/'))
-    ? action_url
-    : null;
+  // action_url must be a relative path starting with '/' to prevent open
+  // redirect. Dec 2 audit batch (A12, P1-6): an already-absolute
+  // same-origin URL (e.g. the signed-in "order ready" trackUrl) is
+  // accepted too, reduced to its path; anything cross-origin is dropped.
+  const safeActionUrl = (() => {
+    if (!action_url || typeof action_url !== 'string') return null;
+    if (action_url.startsWith('/')) return action_url;
+    try {
+      const siteOrigin = new URL(getPublicSiteUrl()).origin;
+      const parsed = new URL(action_url);
+      if (parsed.origin === siteOrigin) return parsed.pathname + parsed.search + parsed.hash;
+    } catch { /* not a URL: dropped below */ }
+    return null;
+  })();
 
   const lockedOut = isBanned || ['account_deletion_scheduled', 'account_suspended'].includes(type);
-  const settingsUrl = lockedOut
-    ? null
-    : `${process.env.CLIENT_URL}/settings/notifications`;
+  // Dec 2 audit batch (A12, P1-7): never build links from raw
+  // process.env.CLIENT_URL (undefined when the var is unset); the helper
+  // falls back to the public site URL.
+  const settingsUrl = lockedOut ? null : absoluteUrl('/settings/notifications');
 
   return renderOxSteedEmail({
     language,
@@ -922,6 +959,14 @@ function buildEmailTemplate({
     bodyHtml: `<p style="margin:0 0 16px;color:#334155;font-size:16px;line-height:1.65;">${escapeHtml(body)}</p>`,
     cta: safeActionUrl ? { label: buttonText, url: safeActionUrl } : null,
     footerText: `${footerPrefix} ${settingsUrl ? `${manageNotificationsText} · ${unsubscribeText}` : footerFallbackText}`,
+    // Dec 2 audit batch (A12, P1-6): the footer words are real links now
+    // (footerText is escaped and can never carry one). Unsubscribe goes
+    // to the one-click endpoint when a token was minted, else to the
+    // preferences page like Manage notifications.
+    footerLinks: settingsUrl ? [
+      { label: manageNotificationsText, url: '/settings/notifications' },
+      { label: unsubscribeText, url: unsubscribeUrl || '/settings/notifications' },
+    ] : [],
   });
 }
 

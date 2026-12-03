@@ -145,7 +145,9 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
       setFileError(
         code === 'network'
           ? t('food.restaurant.media.errors.network')
-          : t('food.restaurant.media.upload.uploadFailed'),
+          : code === 'media_video_didit_required'
+            ? t('food.restaurant.media.errors.media_video_didit_required')
+            : t('food.restaurant.media.upload.uploadFailed'),
       );
     } finally {
       setPosting(false);

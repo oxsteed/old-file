@@ -36,6 +36,17 @@ test('hiring is available in Business Hub for owners and managers', () => {
   assert.equal(LAUNCH_BUSINESS_HUB_TABS.has('team'), true);
 });
 
+test('integrations and quotes tabs are launchable (Dec 2 A13, D-1106)', () => {
+  // Both tabs have render branches and RoleMenu entries but were missing
+  // from this set, so their URLs bounced to overview. The Attention
+  // adapters now deep-link to /business/:id/workspace/integrations and
+  // .../quotes; without these entries those links would still fall through.
+  assert.equal(LAUNCH_BUSINESS_HUB_TABS.has('integrations'), true);
+  assert.equal(LAUNCH_BUSINESS_HUB_TABS.has('quotes'), true);
+  assert.equal(isBusinessHubTabLaunched('integrations'), true);
+  assert.equal(isBusinessHubTabLaunched('quotes'), true);
+});
+
 test('launched surfaces are not redirected (footer links stay live)', () => {
   assert.equal(getLaunchRedirect('/learn'), null);
   assert.equal(getLaunchRedirect('/learn/some-guide'), null);

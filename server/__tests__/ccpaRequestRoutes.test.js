@@ -28,6 +28,7 @@ jest.mock('../middleware/adminAuth', () => ({
 
 const express = require('express');
 const request = require('supertest');
+const crypto = require('crypto');
 const legalRoutes = require('../routes/legalDocuments');
 
 function buildApp() {
@@ -57,6 +58,7 @@ describe('CCPA request routes', () => {
       .filter((layer) => layer.route)
       .map((layer) => `${Object.keys(layer.route.methods).join(',').toUpperCase()} ${layer.route.path}`);
     expect(routes).toContain('GET /ccpa-requests/:requestId');
+    expect(routes).toContain('GET /ccpa-requests/:requestId/download');
     expect(routes).toContain('GET /ccpa-erasure-review');
     expect(routes).toContain('POST /ccpa-requests/bulk/mark-completed');
   });
@@ -163,5 +165,110 @@ describe('CCPA request routes', () => {
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({ success: true, requestId: 9 });
+  });
+});
+
+describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
+  const TOKEN = 'a'.repeat(64);
+  const TOKEN_HASH = crypto.createHash('sha256').update(TOKEN).digest('hex');
+  const CONTENT = JSON.stringify({ profile: { email: 'user@example.com' } }, null, 2);
+
+  function mockDownloadDb({ expiresAt, tokenHash = TOKEN_HASH, requestUserId = 'user-1' } = {}) {
+    mockQuery.mockImplementation(async (text) => {
+      const sql = String(text);
+      if (sql.includes('FROM ccpa_data_requests WHERE id = $1')) {
+        return { rows: [{ id: 7, user_id: requestUserId, request_type: 'access', email: 'user@example.com', status: 'completed' }] };
+      }
+      if (sql.includes('FROM ccpa_data_exports')) {
+        return { rows: [{ id: 'export-1', request_id: 7, token_hash: tokenHash, content: CONTENT, expires_at: expiresAt }] };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+  }
+
+  test('a valid token downloads the exact stored bytes as an attachment and logs the download', async () => {
+    mockDownloadDb({ expiresAt: new Date(Date.now() + 3600000).toISOString() });
+    const response = await applyHeaders(
+      request(buildApp()).get('/api/legal/ccpa-requests/7/download').query({ token: TOKEN }),
+      userHeaders('user-1', 'customer')
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers['content-disposition']).toContain('attachment');
+    expect(response.headers['content-disposition']).toContain('oxsteed-privacy-data-7.json');
+    expect(response.text).toBe(CONTENT);
+    const updateCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE ccpa_data_exports SET downloaded_at'));
+    expect(updateCall).toBeDefined();
+  });
+
+  test('a wrong token is refused without revealing expiry', async () => {
+    mockDownloadDb({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+    const response = await applyHeaders(
+      request(buildApp()).get('/api/legal/ccpa-requests/7/download').query({ token: 'b'.repeat(64) }),
+      userHeaders('user-1', 'customer')
+    );
+    expect(response.status).toBe(403);
+  });
+
+  test('an access delivery emails only a notice + link and stores the export (Dec 2 A11)', async () => {
+    const { sendEmail } = require('../utils/email');
+    sendEmail.mockClear();
+    mockQuery.mockImplementation(async (text) => {
+      const sql = String(text);
+      if (sql.includes('FROM ccpa_data_requests WHERE id = $1')) {
+        return { rows: [{ id: 7, user_id: 'user-1', request_type: 'access', email: 'user@example.com', status: 'pending' }] };
+      }
+      if (sql.includes('FROM users WHERE id = $1')) {
+        return { rows: [{ id: 'user-1', email: 'user@example.com', preferred_language: 'en' }] };
+      }
+      if (sql.includes('FROM messages')) return { rows: [] };
+      if (sql.includes('FROM payments')) return { rows: [] };
+      if (sql.includes('INSERT INTO ccpa_data_exports')) return { rows: [{ id: 'export-1' }] };
+      if (sql.includes('UPDATE ccpa_data_requests SET data_provided')) return { rows: [] };
+      return { rows: [], rowCount: 0 };
+    });
+
+    const response = await applyHeaders(
+      request(buildApp())
+        .post('/api/legal/ccpa-requests/7/send-notification')
+        .send({ attachData: true }),
+      userHeaders('admin-1', 'super_admin')
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ success: true });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const emailArg = sendEmail.mock.calls[0][0];
+    expect(emailArg.to).toBe('user@example.com');
+    // No raw data in the body: neither the HTML nor the text carries the dump.
+    expect(emailArg.html).toContain('privacy/data-download?request=7&amp;token=');
+    expect(emailArg.html).not.toContain('"profile"');
+    expect(emailArg.text).not.toContain('"profile"');
+    // The export was stored server-side with a hashed token + 72h expiry.
+    const exportInsert = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO ccpa_data_exports'));
+    expect(exportInsert).toBeDefined();
+    expect(exportInsert[1][2]).toMatch(/^[a-f0-9]{64}$/); // token_hash
+    expect(exportInsert[1][3]).toMatch(/^[a-f0-9]{64}$/); // content sha256
+    const deliveryUpdate = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE ccpa_data_requests SET data_provided'));
+    const delivery = JSON.parse(deliveryUpdate[1][1]);
+    expect(delivery).toMatchObject({ status: 'accepted', provider_reference: 'email-test', export_id: 'export-1' });
+    expect(delivery.download_expires_at).toBeTruthy();
+  });
+
+  test('an expired link returns 410 for a valid token', async () => {
+    mockDownloadDb({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+    const response = await applyHeaders(
+      request(buildApp()).get('/api/legal/ccpa-requests/7/download').query({ token: TOKEN }),
+      userHeaders('user-1', 'customer')
+    );
+    expect(response.status).toBe(410);
+  });
+
+  test('only the subject user can download their own export', async () => {
+    mockDownloadDb({ expiresAt: new Date(Date.now() + 3600000).toISOString() });
+    const response = await applyHeaders(
+      request(buildApp()).get('/api/legal/ccpa-requests/7/download').query({ token: TOKEN }),
+      userHeaders('user-2', 'customer')
+    );
+    expect(response.status).toBe(403);
   });
 });

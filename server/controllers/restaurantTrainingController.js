@@ -500,7 +500,7 @@ exports.submitQuiz = async (req, res, next) => {
             type: 'training_completed',
             title: 'Training completed',
             body: `Training "${modRow?.title || 'module'}" was completed.`,
-            action_url: '/restaurants/merchant?tab=training',
+            action_url: '/restaurants/merchant?tab=operations&ops=training', // Dec 2 B1 (S4): was ?tab=training, which the merchant page does not accept; training is a module inside the operations desk (?ops=)
             emailChannel: false,
             data: {
               assignment_id: assignmentId,

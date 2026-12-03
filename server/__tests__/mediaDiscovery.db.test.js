@@ -77,14 +77,22 @@ describeDatabase('media discovery and integrations', () => {
 
   async function createUser(name, opts = {}) {
     const id = crypto.randomUUID();
+    // Dec 2 audit batch (C9): the A6 fresh-Didit predicate
+    // (verifiedActorSql) requires a Didit record, not just is_verified.
+    // This suite's fixture predates that change and never set one, so
+    // every fixture actor failed verification and the feed/communities
+    // counts came back empty. Verified users get a fresh Didit record.
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role,
-                          is_active, is_banned, is_verified, city, state)
+                          is_active, is_banned, is_verified, city, state,
+                          didit_status, didit_verified_at)
        VALUES ($1, $2, 'synthetic-unusable', $3, $4, 'customer',
-               $5, $6, $7, $8, $9)`,
+               $5, $6, $7, $8, $9, $10,
+               CASE WHEN $7 THEN NOW() ELSE NULL END)`,
       [id, `disc-${tag}-${name}@example.invalid`, `Disc${name}`, `User${tag}`,
        opts.active !== false, !!opts.banned, !!opts.verified,
-       opts.city || null, opts.state || null]
+       opts.city || null, opts.state || null,
+       opts.verified ? 'verified' : 'pending']
     );
     users[name] = id;
     return id;
@@ -143,6 +151,10 @@ describeDatabase('media discovery and integrations', () => {
     await makePost('p4', 'alice', { body: 'community post', communityId });
     // A removed-visibility post must never surface.
     await makePost('pRemoved', 'alice', { body: 'removed post', visibility: 'removed' });
+    // Dec 2 audit batch (C9): a draft (unlisted) post must never surface
+    // either. A7 made createPost always insert unlisted/draft; only
+    // publishPost flips visibility, so the feed must exclude drafts.
+    await makePost('pDraft', 'alice', { body: 'draft post', visibility: 'unlisted' });
   });
 
   afterAll(async () => {
@@ -233,6 +245,10 @@ describeDatabase('media discovery and integrations', () => {
       expect(ids).not.toContain(posts.p2);
       expect(ids).not.toContain(posts.p3);
       expect(ids).not.toContain(posts.pFarJoined);
+      // Dec 2 audit batch (C9): neither a removed post nor a draft
+      // (unlisted) post may surface in the public feed.
+      expect(ids).not.toContain(posts.pRemoved);
+      expect(ids).not.toContain(posts.pDraft);
       await request(app).get('/media/feed?tab=nearby&location_mode=all').expect(400);
     });
     test('feed with city/state returns posts; city without state is rejected', async () => {
