@@ -580,6 +580,8 @@ router.put('/super/admin-accounts/:id/status',  requireAdmin, requirePermission(
 router.get('/super/admin-activity/:adminId',    requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminActivity);
 router.get('/super/admin-accounts/requests',    requireSuperAdmin, superCtrl.listAdminAccountRequests);
 router.post('/super/admin-accounts/requests/:id/approve', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.approveAdminAccountRequest);
+router.post('/super/admin-accounts/requests/:id/break-glass/seal', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.sealAdminAccountBreakGlass);
+router.post('/super/admin-accounts/requests/:id/break-glass/unlock', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.unlockAdminAccountBreakGlass);
 router.post('/super/admin-accounts/requests/:id/reject',  requireSuperAdmin, superCtrl.rejectAdminAccountRequest);
 router.post('/super/admin-accounts/requests/:id/cancel',  requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.cancelAdminAccountRequest);
 // Step-up verify for makers who are not super-admins: the shared

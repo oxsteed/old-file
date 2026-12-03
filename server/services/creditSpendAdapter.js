@@ -55,8 +55,7 @@ const SURFACE_MODES = Object.freeze({
 
 const MODES = Object.freeze(['debit', 'hold']);
 
-// Security review F-01: guest (platform-funded) Credit spend is retired; the
-// historical caps stay exported for callers and reports that still read them.
+// Guest caps (configurable via platform_config; defaults exported for UX).
 const {
   GUEST_MAX_TICKET_CENTS,
   GUEST_DAILY_CAP_CENTS,
@@ -188,19 +187,19 @@ async function spendWithCreditInTransaction(client, args) {
     description = null,
     correlationId = null,
     requestIp = null,
+    serverSessionId = null,
+    userAgent = null,
   } = args;
 
   // 1. Surface + mode matrix enforcement (fail closed on mismatch).
   const { surface: normalizedSurface, mode: normalizedMode } = assertSurfaceMode(surface, mode);
 
-  // 1b. Security review F-01 (Critical): OxSteed Credit is spent only from
-  // a signed-in customer's own account. The former guest path debited the
-  // PLATFORM treasury into the partner's payable with caps keyed on a
-  // client-chosen session id, so anyone could mint fresh allowances and a
-  // colluding merchant could cash the platform's money out. There is no
-  // server-side identity for an anonymous caller to key a cap on, so guest
-  // spend is refused outright (fail closed) on every surface.
-  if (!customerId) {
+  const normalizedServerSession = normalizeString(serverSessionId, 160);
+  const isGuestSpend = !customerId;
+  if (isGuestSpend && normalizedMode === 'hold') {
+    throw new AppError('Guest Credit does not support hold mode', 403, 'credit_guest_hold_not_supported');
+  }
+  if (isGuestSpend && !normalizedServerSession) {
     throw new AppError('Sign in to pay with OxSteed Credit', 401, 'credit_sign_in_required');
   }
 
@@ -216,8 +215,25 @@ async function spendWithCreditInTransaction(client, args) {
     throw new AppError('Currency is required', 400, 'credit_currency_required');
   }
 
-  // 4. The spender is always the signed-in customer (see 1b).
-  const effectiveCustomerId = String(customerId);
+  // 4. Customer or server-bound guest session (Emile decision #2).
+  let effectiveCustomerId = customerId ? String(customerId) : null;
+  let guestFingerprint = null;
+  if (isGuestSpend) {
+    guestFingerprint = guestPolicy.buildGuestFingerprint({
+      sessionId: normalizedServerSession,
+      ip: requestIp,
+      userAgent: userAgent || metadata?.userAgent || null,
+    });
+    const caps = await guestPolicy.getGuestCapsForDisplay();
+    if (amount > caps.maxTicketCents) {
+      throw new AppError(
+        `Guest Credit is limited to $${(caps.maxTicketCents / 100).toFixed(0)} per order`,
+        403,
+        'credit_guest_ticket_cap_exceeded',
+        { capCents: caps.maxTicketCents }
+      );
+    }
+  }
 
   // 5. Resolve participant → partner. The resolved participant id is
   // threaded into the purchase so the agreement lookup can gate on the
@@ -239,6 +255,7 @@ async function spendWithCreditInTransaction(client, args) {
     ...metadata,
     creditSpendSurface: normalizedSurface,
     creditSpendMode: normalizedMode,
+    ...(isGuestSpend ? { guestServerSession: normalizedServerSession.slice(0, 16) } : {}),
   };
 
   if (normalizedMode === 'hold') {
@@ -285,6 +302,40 @@ async function spendWithCreditInTransaction(client, args) {
       referenceType: normalizedReferenceType,
     });
     return { mode: 'hold', surface: normalizedSurface, partnerId, hold, idempotencyKey: key };
+  }
+
+  if (isGuestSpend) {
+    const purchase = await creditService.purchaseWithGuestCreditInTransaction(client, {
+      guestFingerprint,
+      partnerId,
+      amountCents: amount,
+      currencyCode,
+      idempotencyKey: key,
+      orderType,
+      category,
+      categories,
+      menuItemId,
+      menuItemIds,
+      city,
+      state,
+      postalCode,
+      country,
+      surface: normalizedSurface,
+      referenceType: normalizedReferenceType,
+      referenceId: normalizedReferenceId,
+      correlationId,
+      requestIp,
+      description: description || `Guest Credit spend · ${normalizedSurface}`,
+      metadata: baseMetadata,
+    });
+    logger.info('credit_spend_adapter.guest_debit_completed', {
+      surface: normalizedSurface,
+      partnerId,
+      amountCents: amount,
+      currencyCode,
+      referenceType: normalizedReferenceType,
+    });
+    return { mode: 'debit', surface: normalizedSurface, partnerId, purchase, idempotencyKey: key, guest: true };
   }
 
   // Debit path: immediate purchase from the customer's own account.

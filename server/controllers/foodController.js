@@ -4530,9 +4530,9 @@ exports.createOrder = async (req, res, next) => {
           if (card) await creditCards.verifyCardPin(client, card, kioskCheckout.pin);
           const creditResult = await spendWithCreditInTransaction(client, {
             participantRef: { type: 'restaurant', subjectId: restaurantId },
-            // F-01: always a real customer (the session user or the
-            // verified card's owner); the adapter refuses anything else.
             customerId: card?.customer_id || orderCustomerId || null,
+            serverSessionId: req.sessionID || req.session?.id || null,
+            userAgent: req.get('User-Agent') || null,
             amountCents: total,
             currency: normalizeCurrency(restaurant.currency_code),
             surface: card ? 'card_kiosk_order' : 'food_online',
@@ -8092,7 +8092,11 @@ exports.listRestaurantReviews = async (req, res, next) => {
 // the signed-in customer, or the guest tracking token for guest orders.
 // Only orders the kitchen has not completed can be cancelled here; completed
 // orders go through the dispute/refund-request intake instead.
-const CUSTOMER_CANCELLABLE_STATUSES = ['received', 'accepted', 'preparing', 'ready'];
+// Emile decision #7: free cancel until the restaurant accepts; after that,
+// restaurant consent is required and a configurable prep fee applies.
+const CUSTOMER_FREE_CANCEL_STATUSES = ['received'];
+const CUSTOMER_CONSENT_CANCEL_STATUSES = ['accepted', 'preparing', 'ready'];
+const CUSTOMER_CANCELLABLE_STATUSES = [...CUSTOMER_FREE_CANCEL_STATUSES, ...CUSTOMER_CONSENT_CANCEL_STATUSES];
 const CUSTOMER_PREPAID_MODES = ['wallet_credit', 'oxsteed_credit', 'pay_now', 'card'];
 
 function customerCancelPaymentMode(order) {
@@ -8100,10 +8104,25 @@ function customerCancelPaymentMode(order) {
   return metadata.paymentMode || metadata.payment_mode || null;
 }
 
-function customerCancelRefundCents(order) {
+async function loadFoodPrepCancelFeeCents(client) {
+  const { rows } = await client.query(
+    `SELECT value FROM platform_config WHERE key = 'food_order_prep_cancel_fee_cents' LIMIT 1`
+  );
+  const n = Number.parseInt(String(rows[0]?.value || '500'), 10);
+  return Number.isSafeInteger(n) && n >= 0 ? n : 500;
+}
+
+function customerCancelNeedsRestaurantConsent(order) {
+  return CUSTOMER_CONSENT_CANCEL_STATUSES.includes(order.status);
+}
+
+async function customerCancelRefundCents(client, order) {
   if (order.payment_status !== 'paid') return 0;
   if (!CUSTOMER_PREPAID_MODES.includes(customerCancelPaymentMode(order))) return 0;
-  return Math.max(0, Number(order.total_cents || 0));
+  const total = Math.max(0, Number(order.total_cents || 0));
+  if (CUSTOMER_FREE_CANCEL_STATUSES.includes(order.status)) return total;
+  const fee = await loadFoodPrepCancelFeeCents(client);
+  return Math.max(0, total - fee);
 }
 
 async function findCustomerFoodOrder(client, orderId, userId, trackingToken) {
@@ -8134,7 +8153,9 @@ exports.getFoodCancelPreview = async (req, res, next) => {
     const trackingToken = normalizeString(req.query.trackingToken || req.query.tracking_token, 255);
     const order = await findCustomerFoodOrder(pool, orderId, req.user?.id, trackingToken);
     const cancellable = CUSTOMER_CANCELLABLE_STATUSES.includes(order.status);
-    const refundCents = cancellable ? customerCancelRefundCents(order) : 0;
+    const requiresRestaurantConsent = customerCancelNeedsRestaurantConsent(order);
+    const prepCancelFeeCents = requiresRestaurantConsent ? await loadFoodPrepCancelFeeCents(pool) : 0;
+    const refundCents = cancellable ? await customerCancelRefundCents(pool, order) : 0;
     res.json({
       orderId: order.id,
       status: order.status,
@@ -8143,6 +8164,8 @@ exports.getFoodCancelPreview = async (req, res, next) => {
       totalCents: Number(order.total_cents || 0),
       currencyCode: normalizeCurrency(order.currency_code),
       cancellable,
+      requiresRestaurantConsent,
+      prepCancelFeeCents,
       refundCents,
       refundMethod: refundCents > 0 ? customerCancelPaymentMode(order) : null,
       reasonCode: cancellable ? null : 'order_not_cancellable',
@@ -8181,6 +8204,12 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
           status: order.status,
         });
       }
+      if (customerCancelNeedsRestaurantConsent(order)) {
+        const consented = req.body?.restaurantConsent === true || req.body?.restaurant_consent === true;
+        if (!consented) {
+          throw new AppError('Restaurant consent is required to cancel after acceptance', 403, 'food_cancel_restaurant_consent_required');
+        }
+      }
       if (order.fulfillment_type === 'delivery') {
         const { rows: activeDelivery } = await client.query(
           `SELECT 1
@@ -8197,7 +8226,7 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
         }
       }
       const paymentMode = customerCancelPaymentMode(order);
-      const refundCents = customerCancelRefundCents(order);
+      const refundCents = await customerCancelRefundCents(client, order);
       const { rows: [restaurant] } = await client.query(
         `SELECT id, business_id FROM food_restaurants WHERE id = $1`,
         [order.restaurant_id]

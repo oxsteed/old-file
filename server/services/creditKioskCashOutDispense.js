@@ -108,6 +108,7 @@ function parseDispenseOutcome({ status, dispensedCents, amountCents }) {
 // device's cash-out is 404, never 403, so its existence cannot be probed
 // (same rule as the 684 transaction read).
 async function confirmCashOutDispense({ deviceId, transactionId, status, dispensedCents }) {
+  throw new AppError('Kiosk cash-out is no longer available; Credit is closed-loop', 410, 'credit_kiosk_cash_out_removed');
   let incident = null;
   const result = await withTransaction(pool, async (client) => {
     // RC-4: the device cannot vouch for its own cash. A dispense outcome is

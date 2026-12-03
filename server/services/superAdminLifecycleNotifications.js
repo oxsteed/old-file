@@ -137,9 +137,37 @@ async function notifyForApprovedRequest({ actionType, targetUserId, actorId, ext
   return notifyOtherSuperAdmins({ event, targetUserId, actorId, extra });
 }
 
+async function notifySuperAdminsOfBreakGlass({ kind, requestId, sealedBy, unlockedBy }) {
+  const actorId = unlockedBy || sealedBy;
+  const copy = kind === 'unlocked'
+    ? { title: 'Admin break-glass unlocked', body: `Request ${requestId} was unlocked by a second super-admin.` }
+    : { title: 'Admin break-glass sealed', body: `Request ${requestId} was sealed for emergency bootstrap.` };
+  try {
+    const { rows } = await db.query(
+      `SELECT id FROM users WHERE role = 'super_admin' AND is_active = TRUE AND id <> $1::uuid`,
+      [actorId]
+    );
+    for (const { id } of rows) {
+      await sendNotification({
+        userId: id,
+        type: TYPE,
+        title: copy.title,
+        body: copy.body,
+        linkUrl: ADMIN_ACCOUNTS_URL,
+        metadata: { break_glass: kind, request_id: requestId },
+      });
+    }
+    return { notified: rows.length };
+  } catch (err) {
+    logger.warn('admin_account_break_glass notification failed', { err, kind, requestId });
+    return { notified: 0, reason: 'failed' };
+  }
+}
+
 module.exports = {
   TYPE,
   notifyOtherSuperAdmins,
   notifyForApprovedRequest,
   eventForApprovedRequest,
+  notifySuperAdminsOfBreakGlass,
 };

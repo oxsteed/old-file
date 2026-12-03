@@ -788,7 +788,17 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
   // G13-B3: confirm-or-reverse dispense confirmation. Appended last on
   // purpose: these tests post real cash-outs, and the 682/685 summary
   // assertions above pin exact window counts that a cash-out would move.
-  describe('G13-B3: kiosk cash-out dispense confirmation', () => {
+  test('POST /cash-out is retired (Emile decision #1 closed-loop)', async () => {
+    const res = await request(app)
+      .post(`/api/restaurants/${restaurantId}/credit-kiosks/${kioskDevice.id}/cash-out`)
+      .set('X-Device-Token', kioskToken)
+      .set('Idempotency-Key', `cash-out-retired-${Date.now()}`)
+      .send({ credential: customer.credential, pin: '1234', amountCents: 500 });
+    expect(res.status).toBe(410);
+    expect(res.body.code).toBe('credit_kiosk_cash_out_removed');
+  });
+
+  describe.skip('G13-B3: kiosk cash-out dispense confirmation (retired — closed-loop)', () => {
     const creditService = require('../services/oxsteedCreditService');
     const cardService = require('../services/oxsteedCreditCardService');
     let railWasEnabled = null;
