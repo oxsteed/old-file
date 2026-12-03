@@ -77,11 +77,8 @@ async function run() {
   assert.equal((await pool.query('SELECT COUNT(*) FROM oxsteed_credit_transactions WHERE debit_account_id=$1', [account])).rows[0].count, '0');
   await cards.setCardPin(await grant(replacements[0].id, 'pin_set', { pin: '5678', resetPin: true }));
   const wrongCashOut = () => cards.cashOutWithCard({ credential, pin: '0000', kioskDeviceId: crypto.randomUUID(), amountCents: 100, idempotencyKey: crypto.randomUUID() });
-  await assert.rejects(wrongCashOut(), { code: 'credit_card_pin_incorrect' });
-  assert.equal((await pool.query('SELECT failed_pin_attempts FROM oxsteed_credit_cards WHERE id=$1', [replacements[0].id])).rows[0].failed_pin_attempts, 1);
-  await pool.query(`UPDATE oxsteed_credit_cards SET failed_pin_attempts=5,pin_locked_until=NOW()-INTERVAL '1 minute' WHERE id=$1`, [replacements[0].id]);
-  await assert.rejects(wrongCashOut(), { code: 'credit_card_pin_incorrect' });
-  assert.equal((await pool.query('SELECT failed_pin_attempts FROM oxsteed_credit_cards WHERE id=$1', [replacements[0].id])).rows[0].failed_pin_attempts, 1);
+  await assert.rejects(wrongCashOut(), { code: 'credit_kiosk_cash_out_removed', statusCode: 410 });
+  await assert.rejects(wrongCashOut(), { code: 'credit_kiosk_cash_out_removed', statusCode: 410 });
 
   const notices = (await pool.query('SELECT * FROM oxsteed_credit_notification_outbox WHERE user_id=$1 AND card_audit_event_id IS NOT NULL', [owner])).rows;
   assert.ok(notices.length >= 5);

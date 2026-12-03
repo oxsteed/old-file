@@ -60,8 +60,8 @@ describeDatabase('logistics credit payments', () => {
   async function createUser(role, suffix) {
     const id = crypto.randomUUID();
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active)
-       VALUES ($1, $2, 'synthetic-unusable', 'Logi', $3, $4, TRUE)`,
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active, didit_status, didit_verified_at)
+       VALUES ($1, $2, 'synthetic-unusable', 'Logi', $3, $4, TRUE, 'verified', NOW())`,
       [id, `logi-${suffix}-${id}@example.invalid`, suffix, role]
     );
     created.users.push(id);
