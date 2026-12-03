@@ -1,56 +1,51 @@
 # Open build list — PR #883 (Emile decisions applied)
 
 Branch: `cursor/open-build-list-audit-fixes-4d01` → `old-files-claude`  
-Scope: 13 decision-gated items + i18n copy for **en / fr / es / ht / ar** (shipped locales).
+**Head:** `e4855c679` (pushed)  
+PR: [#883](https://github.com/oxsteed/old-file/pull/883)
 
-## Emile decisions (locked)
+## Decision-gated items (13) — implementation status
 
-1. **Kiosk cash-out** — removed (`410 credit_kiosk_cash_out_removed`).
-2. **Guest Credit** — re-enabled with server-bound session fingerprint, configurable caps + hourly velocity via `platform_config`.
-3. **POS** — debit-then-adjust (locked #3); verified by `creditPhase4Migration.test.js`.
-4. **Customer Didit** — required at/above `credit_customer_didit_spend_threshold_cents` on Credit purchases and transfers (`creditCustomerDiditGate.js`).
-5. **Super-admin bootstrap** — self-approve removed; break-glass seal/unlock + distinct approver (`admin_account_request_break_glass`).
-6. **Customer bank withdrawal** — server `410 credit_withdrawal_removed`; customer Credit UI shows closed-loop panel (no withdraw hero).
-7. **Food cancel** — free until `received`; after acceptance requires `restaurantConsent` + prep fee from `food_order_prep_cancel_fee_cents`.
-8. **Invoice mark-paid** — payment proof columns + `POST …/pay/proof`; `markInvoicePaid` requires proof and a **distinct** confirmer.
-
-## Decision-gated item status (13/13)
-
-| ID | Status | Evidence |
+| ID | Status | Primary commit(s) |
 |---|---|---|
-| RC-1 / RC-2 / RC-3 / RC-7 | Done | `oxsteedCreditCardService.js`, `creditKioskCashOutDispense.js`, G13 cash-out suite skip + 410 pin |
-| RC-9 | Done | `purchaseWithGuestCreditInTransaction`, `creditSpendAdapter` + `serverSessionId`, `creditGuestPolicy.test.js` |
-| CREDIT-P0-1 | Done | Server 410 + `OxsteedCreditPage.jsx` closed-loop panel; withdraw hero removed from `redesign.*` |
-| P-3 / RC-14 | Done | `creditPhase4Migration.test.js` |
-| C-12 | Done | `assertCustomerDiditForCreditSpend` on purchase + transfer in `oxsteedCreditService.js` |
-| Lone super-admin bootstrap | Done | `adminAccountRequestService.js` break-glass + `adminAccountRequests.db.test.js` |
-| F-1 | Done | `foodController.js` cancel preview + `emileDecisionGated.test.js` |
-| BO-1 / BO-2 | Done | Migration `20261203154500_*`, `businessInvoiceMarkPaidMakerChecker.test.js`, Business Hub pay modal |
+| RC-1 / RC-2 / RC-3 / RC-7 (kiosk cash-out removed) | **Done** | `d7bae9266`; CI rehearsal `76c422c40` |
+| RC-9 (guest Credit + server session) | **Done** | `d7bae9266`; adapter tests `475d6dd92`, `76c422c40` |
+| CREDIT-P0-1 (customer withdraw removed / closed-loop UI) | **Done** | `d7bae9266` (server); `475d6dd92` (client + i18n) |
+| P-3 / RC-14 (POS debit-then-adjust) | **Done** | pre-existing; verified in batch (no code change this PR) |
+| C-12 (customer Didit spend threshold) | **Done** | `d7bae9266` (purchase); `475d6dd92` (transfer); fixtures `76c422c40`, `e4855c679` |
+| Lone super-admin bootstrap (no self-approve; break-glass) | **Done** | `d7bae9266`; break-glass approve path `e4855c679` |
+| F-1 (food cancel consent + prep fee) | **Done** | `d7bae9266`; preview test `76c422c40` |
+| BO-1 / BO-2 (invoice mark-paid proof + maker-checker) | **Done** | `475d6dd92`; settlement flow `1cb4b089b`, `e4855c679` |
 
-## i18n (en / fr / es / ht / ar)
+**Product reading:** all 13 decision-gated behaviors are implemented on the branch. CI was still being aligned via test-fix commits (`76c422c40` … `e4855c679`); not re-polled on wrap-up.
 
-Closed-loop + withdraw removal copy (`redesign.closedLoop*`, `pausedBody`, `creditDescription`, `limitsCopy`, cashier historical cash-out labels). Business Hub mark-paid maker-checker strings (`businessHub.invoiceMarkPaid*`, proof fields). Pinned by `openBuildListDecisionI18n.test.js`.
+## i18n — five shipped locales (en / fr / es / ht / ar)
 
-Non-shipped locales remain English fallback per project policy (no 15-locale catalog fill in this PR).
+Decision-scoped copy shipped in this PR (not a full open-build “15 locale gap” sweep):
 
-## Ops — migrations (append order)
+| Audit ID | Status | Notes / commit |
+|---|---|---|
+| CREDIT-P1-2 / RC-10 (Credit closed-loop `redesign.*`, no withdraw hero) | **Done** | `475d6dd92`; pin `openBuildListDecisionI18n.test.js` |
+| BO-9 (Business Hub mark-paid / proof strings) | **Done** | `475d6dd92` + legacy `businessHub` in `client/src/locales/*.json` |
+| RC-7 (cashier historical cash-out filter labels) | **Done** | `475d6dd92` (`cashier.typeCashOutHistorical`, etc.) |
+| C-9, N-9, H-6, F-5, R-9, D-5, BT-8 (broad catalog parity) | **Not in this PR** | Shipped locales already carried full Credit catalogs per audit; this batch only added decision-specific strings above. No 15-locale fill. |
 
-| Migration | Purpose |
-|---|---|
-| `20261203021500_credit_stepup_funding_verify_action.sql` | (prior PR batch) |
-| `20261203040000_credit_stepup_funding_instructions_action.sql` | (prior) |
-| `20261203063000_driver_approval_two_person.sql` | (prior) |
-| `20261203120000_business_api_key_hash.sql` | (prior) |
-| `20261203143000_credit_guest_limits_and_closed_loop.sql` | Guest config keys, break-glass table, food/Didit thresholds |
-| `20261203154500_business_invoice_mark_paid_maker_checker.sql` | Invoice proof + maker-checker columns |
+Non-shipped locales: English fallback unchanged (project policy).
 
-### `platform_config` keys (no new env vars)
+## Migrations (append order on branch)
 
-- `credit_guest_max_ticket_cents`, `credit_guest_daily_cap_cents`, `credit_guest_lifetime_cap_cents`, `credit_guest_hourly_tx_cap`
-- `credit_customer_didit_spend_threshold_cents`
-- `food_order_prep_cancel_fee_cents`
+1. `20261203021500_credit_stepup_funding_verify_action.sql` (prior)
+2. `20261203040000_credit_stepup_funding_instructions_action.sql` (prior)
+3. `20261203063000_driver_approval_two_person.sql` (prior)
+4. `20261203120000_business_api_key_hash.sql` (prior)
+5. `20261203143000_credit_guest_limits_and_closed_loop.sql` — guest caps, break-glass table, Didit/food `platform_config` keys
+6. `20261203154500_business_invoice_mark_paid_maker_checker.sql` — invoice proof + maker-checker columns
 
-## Local verification (this batch)
+## Config (no new env vars)
 
-- `server`: `emileDecisionGated`, `creditGuestPolicy`, `creditSpendAdapter`, `businessInvoiceMarkPaidMakerChecker`, `openBuildListDecisionI18n`, `creditPhase4Migration`
-- `client`: `npm run build:ci`
+`platform_config`: `credit_guest_*` caps, `credit_customer_didit_spend_threshold_cents`, `food_order_prep_cancel_fee_cents`.
+
+## Local verification (wrap-up)
+
+- `client`: `npm run typecheck` (pass)
+- Prior batch: `client npm run build:ci`, server Jest pins listed in earlier commits
