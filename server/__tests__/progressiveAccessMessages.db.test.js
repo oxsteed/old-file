@@ -178,4 +178,22 @@ ddescribe('representative message scope (WP-050, real database)', () => {
     expect((await as(rep).get(`/api/businesses/${biz}/messages/${mine}`)).status).toBe(404);
     expect((await pool.query('SELECT customer_id FROM business_conversations WHERE id = $1', [personal])).rows[0].customer_id).toBe(rep);
   });
+
+  test('denied message access closes template reads and use', async () => {
+    // D-1193 negative: a representative denied the scoped message access
+    // holds neither templates.view / templates.apply nor
+    // messages.view_assigned / messages.reply, so template reads and use 403.
+    const owner = await newUser('owner-neg');
+    const rep = await newUser('rep-neg');
+    const biz = await newBusiness(owner, 'Denied Plumbing');
+    const { rows: [m] } = await pool.query(
+      `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status, accepted_at)
+       VALUES ($1, $2, $3, 'representative', $4, 'active', NOW()) RETURNING id`, [biz, owner, rep, `rep-neg-${rep}@example.invalid`]);
+    await pool.query(
+      `INSERT INTO membership_permission_overrides (membership_id, permission_id, effect)
+       SELECT $1, id, 'deny' FROM team_permissions WHERE code IN ('messages.view_assigned', 'messages.reply')`, [m.id]);
+    require('../services/permissionsService').invalidateCache(biz, rep);
+    expect((await as(rep).get(`/api/businesses/${biz}/message-templates`)).status).toBe(403);
+    expect((await as(rep).post(`/api/businesses/${biz}/message-templates/1/use`)).status).toBe(403);
+  });
 });
