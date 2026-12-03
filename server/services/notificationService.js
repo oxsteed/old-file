@@ -532,6 +532,12 @@ exports.sendNotification = async ({
       // Notifications audit item 20: cash-out settlement mail (paid/failed)
       // never sent because neither type was in this allow-list.
       'credit_cashout_failed', 'credit_cashout_paid',
+      // Slice C item 14 (RC-21, D-1178): settlement approve/pay mail the
+      // partner the same way as the cash-out settlements — in-app always,
+      // email when the recipient allows it (non-transactional: respects
+      // the email toggle). Reversal and payout failure are transactional
+      // (MONEY_CRITICAL_EMAIL_TYPES / pattern) and bypass the toggle.
+      'oxsteed_credit_settlement_approved', 'oxsteed_credit_settlement_paid',
       // N15 (D-744): Invest money events email like the cash-out
       // settlements — in-app always, email when the recipient allows it
       // (non-transactional: respects the email toggle).
@@ -783,6 +789,11 @@ const MONEY_CRITICAL_EMAIL_TYPES = new Set([
   'oxsteed_credit_withdrawal_failed',
   'oxsteed_credit_withdrawal_paid_then_failed',
   'oxsteed_credit_settlement_payout_failed',
+  // Slice C item 14 (RC-21, D-1178): a reversed settlement is reversed
+  // money, same class as a reversed payout. Transactional: the partner
+  // cannot opt out by email toggle, because the reversal asks them (or
+  // an operator) to act.
+  'oxsteed_credit_settlement_reversed',
   'oxsteed_credit_chargeback_unlinked',
   'oxsteed_credit_chargeback_terminal_conflict',
   'restaurant_credit_failed_pos_payments',

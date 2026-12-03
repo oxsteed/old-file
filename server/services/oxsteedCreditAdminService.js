@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
+const logger = require('../utils/logger');
 const { assertSupportedCreditCurrency, computeEntryHash, ensureAccount, getCustomerCreditLimitSummary, listCreditDisputes, postJournalTransaction, assertCreditRailEnabled } = require('./oxsteedCreditService');
 const { getReserveStatus } = require('./oxsteedCreditReserveService');
 const incidentStore = require('./incidentStore');
@@ -1689,13 +1690,112 @@ const SETTLEMENT_TRANSITIONS = {
   voided: new Set(),
 };
 
+// Slice C item 14 (RC-21, D-1178): the partner hears when a settlement
+// is approved, paid, fails or is reversed. Best-effort after commit,
+// following the participant-status notice pattern: a failed send is
+// logged and never blocks or rolls back the transition. The idempotency
+// key binds the settlement, the event and the row's updated_at, so a
+// retry of the same transition replays silently while a genuinely new
+// transition notifies again. The notice links to the partner's own
+// settlements view: the restaurant merchant page, the business hub
+// credit tab, or the apply page for a partner with neither (helper or
+// individual merchant). The settlement statement itself lives on those
+// views (the per-settlement PDF is worker-generated, so there is no
+// synchronous per-settlement download URL to attach).
+const SETTLEMENT_NOTICE_TYPES = {
+  approved: 'oxsteed_credit_settlement_approved',
+  paid: 'oxsteed_credit_settlement_paid',
+  reversed: 'oxsteed_credit_settlement_reversed',
+  payout_failed: 'oxsteed_credit_settlement_payout_failed',
+};
+
+function formatSettlementNoticeAmount(netCents, currencyCode) {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode || 'USD' })
+      .format(Number(netCents || 0) / 100);
+  } catch {
+    return `${(Number(netCents || 0) / 100).toFixed(2)} ${currencyCode || 'USD'}`;
+  }
+}
+
+function settlementNoticeActionUrl(settlement) {
+  if (settlement.restaurantId) return '/food/merchant';
+  if (settlement.businessId) return `/business/${settlement.businessId}/workspace/credit`;
+  return '/credit/apply';
+}
+
+async function resolveSettlementPartnerUserIds(settlement) {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT owner_id FROM (
+       SELECT b.user_id AS owner_id FROM businesses b WHERE b.id = $2
+       UNION
+       SELECT fr.owner_user_id AS owner_id FROM food_restaurants fr WHERE fr.id = $1
+       UNION
+       SELECT b.user_id AS owner_id FROM businesses b
+         JOIN food_restaurants fr ON fr.business_id = b.id WHERE fr.id = $1
+       UNION
+       SELECT cp.user_id AS owner_id FROM credit_participants cp
+        WHERE cp.partner_id = $3 AND cp.user_id IS NOT NULL
+     ) owners WHERE owner_id IS NOT NULL`,
+    [settlement.restaurantId || null, settlement.businessId || null, settlement.partnerId],
+  );
+  return rows.map((r) => String(r.owner_id)).filter(Boolean);
+}
+
+async function notifySettlementPartners(settlement, event, { recoveryReference = null, requiresManualReversal = false } = {}) {
+  try {
+    const type = SETTLEMENT_NOTICE_TYPES[event];
+    if (!type || !settlement) return;
+    const userIds = await resolveSettlementPartnerUserIds(settlement);
+    if (!userIds.length) return;
+    const { sendNotification } = require('./notificationService');
+    const amount = formatSettlementNoticeAmount(settlement.netCents, settlement.currencyCode);
+    const period = [settlement.periodStart, settlement.periodEnd]
+      .map((d) => (d ? String(d).slice(0, 10) : null)).filter(Boolean).join(' to ') || 'this period';
+    const bodies = {
+      approved: `Settlement of ${amount} for ${period} was approved. The payout follows once it is marked paid.`,
+      paid: `Settlement of ${amount} for ${period} was paid${settlement.paymentReference ? ` (reference ${settlement.paymentReference})` : ''}.`,
+      reversed: `Settlement of ${amount} for ${period} was reversed${recoveryReference ? ` (recovery reference ${recoveryReference})` : ''}.`,
+      payout_failed: `The payout for the settlement of ${amount} for ${period} failed. ${requiresManualReversal ? 'The settlement was already marked paid, so an operator will correct it.' : 'No money moved; the payout can be retried.'}`,
+    };
+    const updatedAt = settlement.updatedAt ? new Date(settlement.updatedAt).getTime() : 0;
+    for (const userId of userIds) {
+      await sendNotification({
+        userId,
+        type,
+        body: bodies[event],
+        data: {
+          settlement_id: String(settlement.id),
+          partner_id: String(settlement.partnerId),
+          event,
+          status: event,
+          net_cents: Number(settlement.netCents || 0),
+          currency_code: settlement.currencyCode || null,
+          payment_reference: settlement.paymentReference || null,
+          recovery_reference: recoveryReference || null,
+          period_start: settlement.periodStart ? String(settlement.periodStart).slice(0, 10) : null,
+          period_end: settlement.periodEnd ? String(settlement.periodEnd).slice(0, 10) : null,
+          payout_status: settlement.payoutStatus || null,
+          requires_manual_reversal: requiresManualReversal,
+        },
+        action_url: settlementNoticeActionUrl(settlement),
+        idempotencyKey: `credit-settlement:${settlement.id}:${event}:${updatedAt}`,
+      });
+    }
+  } catch (err) {
+    logger.warn('Credit settlement partner notification failed', {
+      settlementId: settlement?.id, event, error: err.message,
+    });
+  }
+}
+
 async function transitionSettlement({ settlementId, targetStatus, expectedStatus, actorUserId, reason, paymentReference, correlationId, requestIp, fromPayoutConfirmation = false }) {
   const normalizedTarget = normalizeString(targetStatus, 20);
   if (!['pending', 'approved', 'paid', 'disputed', 'voided'].includes(normalizedTarget)) throw new AppError('Invalid settlement status', 400, 'invalid_credit_settlement_status');
   if (expectedStatus !== undefined && expectedStatus !== null && (typeof expectedStatus !== 'string' || !normalizeString(expectedStatus, 20))) throw new AppError('Invalid expected settlement status', 400, 'invalid_credit_settlement_expected_status');
   const normalizedExpected = expectedStatus === undefined || expectedStatus === null ? null : normalizeString(expectedStatus, 20);
   if (normalizedExpected && !['pending', 'approved', 'paid', 'disputed', 'voided'].includes(normalizedExpected)) throw new AppError('Invalid expected settlement status', 400, 'invalid_credit_settlement_expected_status');
-  return withTransaction(pool, async (client) => {
+  const result = await withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT s.*, p.restaurant_id, p.business_id, p.status AS partner_status, p.settlement_currency_code,
               fr.display_name AS restaurant_name, b.business_name AS business_name
@@ -1832,6 +1932,12 @@ async function transitionSettlement({ settlementId, targetStatus, expectedStatus
     await insertAudit(client, { actionType: 'credit.settlement.transitioned', actorUserId, partnerId: settlement.partner_id, resourceType: 'credit_settlement', resourceId: settlement.id, reason: normalizedReason, correlationId, requestIp, beforeState: { status: settlement.status }, afterState: { status: normalizedTarget } });
     return { settlement: formatSettlement({ ...updatedRows[0], restaurant_id: settlement.restaurant_id, restaurant_name: settlement.restaurant_name, business_id: settlement.business_id, business_name: settlement.business_name }), replayed: false };
   }, 'credit_admin_transition_settlement');
+  // Slice C item 14 (RC-21): the partner hears about the approval and
+  // the payment. Best-effort after commit; a replay notifies nobody.
+  if (!result.replayed && ['approved', 'paid'].includes(normalizedTarget)) {
+    await notifySettlementPartners(result.settlement, normalizedTarget);
+  }
+  return result;
 }
 
 function formatSettlementReversal(row) {
@@ -1857,7 +1963,7 @@ async function reverseSettlement({ settlementId, idempotencyKey, actorUserId, re
   if (!normalizedRecoveryReference) throw new AppError('A recovery reference is required for settlement reversals', 400, 'credit_settlement_recovery_reference_required');
   const normalizedMetadata = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {};
 
-  return withTransaction(pool, async (client) => {
+  const result = await withTransaction(pool, async (client) => {
     const { rows: settlementRows } = await client.query(
       `SELECT s.*, p.restaurant_id, p.business_id, p.status AS partner_status, p.settlement_currency_code,
               fr.display_name AS restaurant_name, b.business_name AS business_name
@@ -1999,6 +2105,12 @@ async function reverseSettlement({ settlementId, idempotencyKey, actorUserId, re
       replayed: false,
     };
   }, 'credit_admin_reverse_settlement');
+  // Slice C item 14 (RC-21): the partner hears about the clawback.
+  // Best-effort after commit; a replay notifies nobody.
+  if (!result.replayed) {
+    await notifySettlementPartners(result.settlement, 'reversed', { recoveryReference: normalizedRecoveryReference });
+  }
+  return result;
 }
 
 async function reconcileCreditLedger({ currencyCode = 'USD', periodStart, periodEnd, actorUserId, reason, correlationId, requestIp }) {
@@ -3234,7 +3346,7 @@ async function failSettlementPayoutFromTransfer(stripeTransferId, reason) {
   const normalizedTransferId = normalizeString(stripeTransferId, 255);
   if (!normalizedTransferId) throw new AppError('Stripe transfer id is required', 400, 'credit_settlement_payout_transfer_required');
   const normalizedReason = normalizeString(reason, 255);
-  return withTransaction(pool, async (client) => {
+  const outcome = await withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT s.* FROM oxsteed_credit_settlements s WHERE s.stripe_transfer_id = $1 FOR UPDATE`,
       [normalizedTransferId]
@@ -3294,6 +3406,26 @@ async function failSettlementPayoutFromTransfer(stripeTransferId, reason) {
       settlementId: String(settlement.id),
     };
   }, 'credit_admin_settlement_payout_failed');
+  // Slice C item 14 (RC-21): the partner hears about the failed payout,
+  // not just the internal incident. Best-effort after commit. An
+  // already-failed payout (replay) notifies nobody; an already-paid
+  // settlement whose transfer failed still notifies, because the money
+  // correction is outstanding — the delivery key dedupes repeat calls.
+  if (outcome.payoutStatus === 'failed' || outcome.requiresManualReversal) {
+    const { rows } = await pool.query(
+      `SELECT s.*, p.restaurant_id, p.business_id
+         FROM oxsteed_credit_settlements s
+         JOIN oxsteed_credit_partners p ON p.id = s.partner_id
+        WHERE s.id = $1`,
+      [outcome.settlementId],
+    );
+    if (rows[0]) {
+      await notifySettlementPartners(formatSettlement(rows[0]), 'payout_failed', {
+        requiresManualReversal: outcome.requiresManualReversal === true,
+      });
+    }
+  }
+  return outcome;
 }
 
 module.exports = {

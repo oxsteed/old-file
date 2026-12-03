@@ -408,6 +408,12 @@ const NOTIFICATION_TYPES = [
   { type: 'enforcement_appeal_submitted', group: 'credit' },
   { type: 'oxsteed_credit_card_security', group: 'credit' },
   { type: 'oxsteed_credit_transaction', group: 'credit' },
+  // Slice C item 14 (RC-21, D-1178): settlement lifecycle notices to the
+  // partner (approved / paid / reversed / payout failed).
+  { type: 'oxsteed_credit_settlement_approved', group: 'credit' },
+  { type: 'oxsteed_credit_settlement_paid', group: 'credit' },
+  { type: 'oxsteed_credit_settlement_reversed', group: 'credit' },
+  { type: 'oxsteed_credit_settlement_payout_failed', group: 'credit' },
   { type: 'statement_amended', group: 'credit' },
   // Group 14 Slice 5d (716, D-430): a new audit request reaches the
   // bookkeeper/admin queue.
