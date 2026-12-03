@@ -1040,6 +1040,24 @@ describeDb('Group 13 Slice 4g: operate as cashier (681-685)', () => {
       expect(audit.after_state.confirmedUnderShiftId).toBeTruthy();
     });
 
+    test('BO-10: Credit funded by a business can be spent but is held back from cash-out', async () => {
+      const customer = await makeCashOutCustomer();
+      const { rows: [business] } = await pool.query('SELECT id, user_id FROM businesses ORDER BY id LIMIT 1');
+      await pool.query(
+        `INSERT INTO oxsteed_credit_topups
+           (customer_id, account_id, amount_cents, currency_code, status, idempotency_key, expires_at,
+            funded_by_user_id, funded_by_business_id, funding_reason)
+         VALUES ($1, $2, 95000, 'USD', 'completed', $3, NOW() + INTERVAL '1 day', $4, $5, 'BO-10 fixture')`,
+        [customer.user.id, customer.walletId, `bo10-${customer.user.id}`, business.user_id, business.id],
+      );
+      // 100000 balance, 95000 of it business-funded: only 5000 is cashable.
+      const tooMuch = await doCashOut(customer, 6000, `bo10-co-over-${customer.user.id}`);
+      expect(tooMuch.status).toBe(409);
+      expect(tooMuch.body.code).toBe('credit_business_funded_not_cashable');
+      const ok = await doCashOut(customer, 5000, `bo10-co-ok-${customer.user.id}`);
+      expect(ok.status).toBe(201);
+    });
+
     test('another device cannot confirm a cash-out (404, never 403)', async () => {
       const customer = await makeCashOutCustomer();
       const res = await doCashOut(customer, 2000, `b3-co-wrongdev-${customer.user.id}`);

@@ -1147,6 +1147,29 @@ async function assertCustomerCashOutCapacity(client, { customerId, amountCents, 
         AND debit_account.customer_id = $2`,
     [currency, customerId, `oxsteed-credit-cash-out-limit:${customerId}:${currency}`]
   );
+  // BO-10: Credit a business funded for a member is spendable, never cashable.
+  // There are no per-source buckets in the wallet, so the lifetime total of
+  // completed business-funded top-ups is held back from cash-out. That errs
+  // toward the closed-loop rule: spent-down balances can under-state what is
+  // cashable, but a business-funded balance can never leave as cash.
+  const { rows: [walletRow] } = await client.query(
+    `SELECT a.balance_cents, COALESCE(a.reserved_cents, 0) AS reserved_cents,
+            COALESCE((SELECT SUM(tp.amount_cents) FROM oxsteed_credit_topups tp
+                       WHERE tp.customer_id = a.customer_id AND tp.currency_code = a.currency_code
+                         AND tp.status = 'completed' AND tp.funded_by_business_id IS NOT NULL), 0) AS business_funded_cents
+       FROM oxsteed_credit_accounts a
+      WHERE a.customer_id = $1 AND a.account_type = 'customer_wallet' AND a.currency_code = $2`,
+    [customerId, currency]
+  );
+  if (walletRow) {
+    const cashableCents = Number(walletRow.balance_cents) - Number(walletRow.reserved_cents) - Number(walletRow.business_funded_cents);
+    if (Number(walletRow.business_funded_cents) > 0 && amountCents > Math.max(0, cashableCents)) {
+      throw new AppError('Credit funded by a business can be spent but not cashed out', 409, 'credit_business_funded_not_cashable', {
+        requestedCents: String(amountCents),
+        cashableCents: String(Math.max(0, cashableCents)),
+      });
+    }
+  }
   const cashOutCount = Number(rows[0]?.cash_out_count || 0);
   const cashOutCents = Number(rows[0]?.cash_out_cents || 0);
   if (cashOutCount >= MAX_DAILY_CUSTOMER_CASH_OUT_COUNT || cashOutCents + amountCents > MAX_DAILY_CUSTOMER_CASH_OUT_CENTS) {
