@@ -408,6 +408,15 @@ async function main() {
 if (require.main === module) main().catch(error => {
   console.error(`Isolated Media Credit verification failed: ${error.message} (${error.code || 'no_code'})`);
   process.exitCode = 1;
+}).finally(() => {
+  // Safety net (same as verify-media-isolated.js): if cleanup in main()'s
+  // finally ever hangs, force-exit instead of burning the CI job's
+  // 30-minute timeout. The timer is unref'd, so a clean run still exits
+  // on its own as soon as the loop drains; it only fires while something
+  // else keeps the loop alive. On run 46998135139 this script printed its
+  // success JSON and then hung until the timeout.
+  const guard = setTimeout(() => process.exit(process.exitCode || 0), 10000);
+  guard.unref();
 });
 
 module.exports = { assertIsolated, invoke, rejectsCode, main };
