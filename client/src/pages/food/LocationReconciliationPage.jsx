@@ -20,6 +20,8 @@ import {
   downloadLocationReconciliationCloseoutPackage,
 } from "../../api/oxsteedCredit";
 import LocationReconciliationSection from "../../components/credit/LocationReconciliationSection";
+import PageShell from "../../components/PageShell";
+import PageMeta from "../../components/PageMeta";
 import "./OxsteedCreditPage.css";
 
 export default function LocationReconciliationPage() {
@@ -46,7 +48,11 @@ export default function LocationReconciliationPage() {
     };
   }, [restaurantId]);
 
+  // RC-11: the page sits in the shared shell (navbar, logo, skip link, footer)
+  // and sets its own document title.
   return (
+    <PageShell>
+    <PageMeta title={t("reconciliation.title")} noIndex />
     <div className="ox-credit-page">
       <Link className="ox-credit-back" to="/oxsteed-credit">
         {t("reconciliation.backToCredit")}
@@ -76,5 +82,6 @@ export default function LocationReconciliationPage() {
         />
       )}
     </div>
+    </PageShell>
   );
 }

@@ -597,6 +597,20 @@ exports.listQuoteRequests = async (req, res) => {
   }
 };
 
+// Staff-only columns that must never reach the customer who owns the request.
+const CUSTOMER_HIDDEN_QUOTE_REQUEST_FIELDS = [
+  'admin_notes',
+  'assigned_to',
+  'assigned_at',
+  'deadline_notice_sent_at',
+];
+
+function toCustomerQuoteRequest(row) {
+  const safe = { ...row };
+  for (const field of CUSTOMER_HIDDEN_QUOTE_REQUEST_FIELDS) delete safe[field];
+  return safe;
+}
+
 exports.getMyQuoteRequests = async (req, res) => {
   if (!req.user?.id) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -631,7 +645,7 @@ exports.getMyQuoteRequests = async (req, res) => {
     }
     const now = Date.now();
     const requests = result.rows.map((r) => ({
-      ...r,
+      ...toCustomerQuoteRequest(r),
       services: servicesByRequest.get(r.id) || [],
       deadline_passed: Boolean(r.response_deadline) && new Date(r.response_deadline).getTime() <= now,
     }));
@@ -659,7 +673,7 @@ exports.getQuoteRequest = async (req, res) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    return res.json(request);
+    return res.json(toCustomerQuoteRequest(request));
   } catch (err) {
     logger.error('Error fetching quote request', { error: err.message, id: req.params.id });
     return res.status(500).json({ error: 'Failed to fetch quote request' });

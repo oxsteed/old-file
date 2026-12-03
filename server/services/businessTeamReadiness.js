@@ -11,6 +11,17 @@ async function actor(db,businessId,userId){
  if(!owner&&!membership)fail(404,'not_found');
  return {owner,business,membership};
 }
+
+// BT-4: a team document or task may only point at a job that belongs to this
+// business: one the owner or an active member posted, or is assigned to. Any
+// other job id is a 404, never a link to another business's work.
+async function jobBelongsToBusiness(db,jobId,businessId,ownerId){
+ const {rows}=await db.query(`SELECT j.id FROM jobs j WHERE j.id=$1 AND (
+  j.client_id=$2 OR j.assigned_helper_id=$2
+  OR j.client_id IN (SELECT member_id FROM business_members WHERE business_id=$3 AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW()))
+  OR j.assigned_helper_id IN (SELECT member_id FROM business_members WHERE business_id=$3 AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW())))`,[jobId,ownerId,businessId]);
+ return rows.length>0;
+}
 async function read(businessId,userId){
  const {owner,business,membership}=await actor(pool,businessId,userId);
  const canAllocate=owner||membership?.role==='manager';
@@ -39,7 +50,7 @@ async function publish(businessId,userId,body){
  return withTransaction(pool,async db=>{
   const {owner,business}=await actor(db,businessId,userId);
   if(!owner)fail(403,'access_required');
-  if(jobId&&!(await db.query('SELECT id FROM jobs WHERE id=$1',[jobId])).rows.length)fail(404,'not_found');
+  if(jobId&&!(await jobBelongsToBusiness(db,jobId,businessId,business.user_id)))fail(404,'not_found');
   if(assigneeId&&assigneeId!==String(business.user_id)&&!(await db.query("SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW()) FOR SHARE",[businessId,assigneeId])).rows.length)fail(404,'not_found');
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`team-document:${businessId}:${body.kind}:${jobId||''}:${assigneeId||''}`]);
   const {rows:[current]}=await db.query('SELECT COALESCE(MAX(version),0)::int AS n FROM business_team_documents WHERE business_id=$1 AND kind=$2 AND job_id IS NOT DISTINCT FROM $3 AND assignee_id IS NOT DISTINCT FROM $4',[businessId,body.kind,jobId,assigneeId]);if(current.n!==body.expectedVersion)fail(409,'team_record_changed');
@@ -64,7 +75,7 @@ async function createTask(businessId,userId,body){
   const {owner,business,membership}=await actor(db,businessId,userId);
   const canAllocate=owner||membership?.role==='manager';
   if(!canAllocate&&(body.kind!=='reminder'||body.assignee_id!==userId))fail(403,'access_required');
-  if(jobId&&!(await db.query('SELECT id FROM jobs WHERE id=$1',[jobId])).rows.length)fail(404,'not_found');
+  if(jobId&&!(await jobBelongsToBusiness(db,jobId,businessId,business.user_id)))fail(404,'not_found');
   if(body.assignee_id!==String(business.user_id)&&!(await db.query("SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW()) FOR SHARE",[businessId,body.assignee_id])).rows.length)fail(404,'not_found');
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`team-task:${userId}:${body.requestId}`]);
   const existing=(await db.query('SELECT * FROM business_team_tasks WHERE created_by=$1 AND request_id=$2',[userId,body.requestId])).rows[0];
@@ -76,4 +87,4 @@ async function completeTask(businessId,userId,taskId,body){
  if(!uuid(taskId)||!Number.isInteger(body?.expectedVersion)||!['open','completed'].includes(body.status))fail(400,'validation_failed');
  return withTransaction(pool,async db=>{const {owner}=await actor(db,businessId,userId);const {rows:[row]}=await db.query('UPDATE business_team_tasks SET status=$4,version=version+1 WHERE id=$1 AND business_id=$2 AND (assignee_id=$3 OR $5::boolean) AND version=$6 RETURNING *',[taskId,businessId,userId,body.status,owner,body.expectedVersion]);if(!row)fail(409,'team_record_changed');return row;},'team_task_complete');
 }
-module.exports={read,publish,acknowledge,createTask,completeTask};
+module.exports={read,publish,acknowledge,createTask,completeTask,jobBelongsToBusiness};

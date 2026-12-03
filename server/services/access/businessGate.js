@@ -10,13 +10,15 @@
  * `restaurant.own` (restaurant) — either for themself or for this exact
  * business. The first publication can bind an approved proposal to a matching
  * owned draft. A draft alone does not confer approval.
- * `shadow` logs what enforce would refuse; `off` (default) is legacy.
+ * `shadow` logs what enforce would refuse; `off` is legacy. The default is
+ * `enforce` (see flags.js businessEnforcement).
  */
 
 const flags = require('./flags');
 const logger = require('../../utils/logger');
 const { loadFacts, bumpProjection } = require('./accessService');
 const { grantIsEffective, accountActive } = require('./resolver');
+const { isIdentityVerified } = require('../helperOnboarding');
 
 function capabilityForKind(kind) {
   return kind === 'restaurant' ? 'restaurant.own' : 'business.own';
@@ -68,18 +70,47 @@ async function findPublishProposal(client, userId, business, capability, enforce
   return grant || null;
 }
 
+// R-4 / BO-6: opening a restaurant or a service business to the public needs
+// its owner to have passed Didit (the only identity provider that counts, see
+// helperOnboarding).
+async function ownerHasVerifiedIdentity(db, userId) {
+  const { rows: [owner] } = await db.query('SELECT didit_status FROM users WHERE id = $1', [userId]);
+  return isIdentityVerified(owner || {});
+}
+
+const GATE_MESSAGES = {
+  identity_verification_required: 'Verify your identity before publishing to the public.',
+};
+
+function gateMessage(gate) {
+  return GATE_MESSAGES[gate?.code] || 'This needs approved access first.';
+}
+
+const IDENTITY_REQUIRED = (capability) => ({ allowed: false, code: 'identity_verification_required', capability });
+
 /** @returns {Promise<{allowed:boolean, code?:string, capability?:string}>} */
 async function checkPublish(db, { userId, businessId, kind, proposalDraft }) {
   const mode = flags.businessEnforcement();
   if (mode === 'off') return { allowed: true };
+  const capability = capabilityForKind(kind);
+  // R-4 runs after the approval question so a user with neither is told about
+  // the approval first; it is evaluated up front only to avoid consuming a
+  // proposal grant for an owner who cannot publish yet.
+  let identityOk = await ownerHasVerifiedIdentity(db, userId);
+  if (!identityOk && mode === 'shadow') {
+    logger.info('access.shadow_mismatch', { gate: `${kind}_publish_identity`, capability });
+    identityOk = true;
+  }
   const facts = await loadFacts(userId, db);
   const now = Date.now();
-  if (factsAllowPublishing(facts, businessId, kind, now)) return { allowed: true };
-  const capability = capabilityForKind(kind);
+  if (factsAllowPublishing(facts, businessId, kind, now)) {
+    return identityOk ? { allowed: true } : IDENTITY_REQUIRED(capability);
+  }
   if (proposalDraft && !proposalDraft.published_at && accountActive(facts.user, now)) {
     const enforce = mode === 'enforce';
     const proposal = await findPublishProposal(db, userId, proposalDraft, capability, enforce);
     if (proposal) {
+      if (!identityOk) return IDENTITY_REQUIRED(capability);
       if (enforce) {
         await db.query(
           `UPDATE access_grants
@@ -100,4 +131,4 @@ async function checkPublish(db, { userId, businessId, kind, proposalDraft }) {
   return { allowed: false, code: 'access_required', capability };
 }
 
-module.exports = { checkPublish, capabilityForKind };
+module.exports = { checkPublish, capabilityForKind, gateMessage };

@@ -40,7 +40,10 @@ export const getInvoice      = (id, invId)     => api.get(`/businesses/${id}/inv
 export const createInvoice   = (id, payload)   => api.post(`/businesses/${id}/invoices`, payload).then(r => r.data?.invoice);
 export const updateInvoice   = (id, invId, p)  => api.put(`/businesses/${id}/invoices/${invId}`, p).then(r => r.data?.invoice);
 export const sendInvoice     = (id, invId)     => api.post(`/businesses/${id}/invoices/${invId}/send`).then(r => r.data);
-export const markInvoicePaid = (id, invId, amount) => api.post(`/businesses/${id}/invoices/${invId}/pay`, { amount }).then(r => r.data?.invoice);
+export const submitInvoicePaymentProof = (id, invId, payload) =>
+  api.post(`/businesses/${id}/invoices/${invId}/pay/proof`, payload).then((r) => r.data);
+export const markInvoicePaid = (id, invId, payload = {}) =>
+  api.post(`/businesses/${id}/invoices/${invId}/pay`, typeof payload === 'number' ? { amount: payload } : payload).then((r) => r.data?.invoice);
 export const deleteInvoice   = (id, invId)     => api.delete(`/businesses/${id}/invoices/${invId}`).then(r => r.data);
 
 // Group 14 Slice 5b (706, D-423): invoice-to-payment matching is a manual

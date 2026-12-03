@@ -23,8 +23,8 @@ let app, bizId, otherBizId;
 describeDb('Group 4 rest: grow into ownership (196-200)', () => {
   beforeAll(async () => {
     for (const id of [helper, customer, stranger]) {
-      await pool.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,id_verified,terms_accepted,terms_accepted_at,terms_version,city,state,country)
-        VALUES($1,$2,'x','Grow','Owner','customer',TRUE,TRUE,TRUE,TRUE,NOW(),'g4r-test','Miami','FL','US')`, [id, `g4b-${id}@example.invalid`]);
+      await pool.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version,city,state,country)
+        VALUES($1,$2,'x','Grow','Owner','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'g4r-test','Miami','FL','US')`, [id, `g4b-${id}@example.invalid`]);
     }
     await pool.query(`INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version)
       VALUES($1,'helper.offer_services','self','self','active','legacy_backfill','helper-policy-1')`, [helper]);

@@ -112,6 +112,16 @@ describe('item 1: credit-spend routes mount rejectImpersonated', () => {
     expect(routeHasMiddleware(router, 'post', '/assign', 'rejectImpersonated')).toBe(true);
   });
 
+  test.each([
+    ['post', '/:id/cancel'], ['post', '/:id/start'], ['post', '/:id/arrive'],
+    ['post', '/:id/attendance'], ['post', '/:id/no-show'], ['post', '/:id/request-changes'],
+    ['post', '/:id/complete'], ['post', '/:id/close'], ['post', '/:id/exceptions'],
+    ['patch', '/:id/exceptions/:exceptionId'],
+  ])('C-3: %s %s (job lifecycle/money mutation)', (method, routePath) => {
+    const router = require('../routes/jobs');
+    expect(routeHasMiddleware(router, method, routePath, 'rejectImpersonated')).toBe(true);
+  });
+
   test('POST /checkout (subscriptions first-period debit)', () => {
     const router = require('../routes/subscription');
     expect(routeHasMiddleware(router, 'post', '/checkout', 'rejectImpersonated')).toBe(true);

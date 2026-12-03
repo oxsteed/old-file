@@ -449,17 +449,22 @@ async function approveRequest({ requestId, approverId, freshAuth, req }) {
     if (!approverRows.length || approverRows[0].role !== 'super_admin' || !approverRows[0].is_active) {
       fail('Only an active super-admin can approve an admin account request.', 'admin_account_approval_forbidden', 403);
     }
-    const superAdminCount = await countActiveSuperAdmins(client);
     const isSelf = String(pending.requested_by) === String(approverId);
-    let selfApproved = false;
+    const selfApproved = false;
     if (isSelf) {
-      // Lone-super-admin form: self-approval only while exactly one active
-      // super-admin exists; the count is read at approval time, so the
-      // two-person rule snaps back the moment a second super-admin joins.
-      if (superAdminCount !== 1) {
-        fail('A second super-admin must approve this request.', 'admin_account_second_approver_required', 403);
-      }
-      selfApproved = true;
+      // Emile decision #5: no self-approval path, including lone super-admin bootstrap.
+      fail('A second super-admin must approve this request.', 'admin_account_second_approver_required', 403);
+    }
+    const { rows: breakGlassRows } = await client.query(
+      `SELECT id, sealed_by, unlocked_by FROM admin_account_request_break_glass WHERE request_id = $1 LIMIT 1`,
+      [pending.id]
+    );
+    const breakGlass = breakGlassRows[0];
+    if (breakGlass && !breakGlass.unlocked_by) {
+      fail('This request is sealed for break-glass and must be unlocked by a distinct super-admin first.', 'admin_account_break_glass_sealed', 403);
+    }
+    if (breakGlass?.unlocked_by && String(breakGlass.unlocked_by) === String(approverId)) {
+      fail('The break-glass unlocker cannot also approve this request.', 'admin_account_break_glass_unlocker_may_not_approve', 403);
     }
     const executor = EXECUTORS[pending.action_type];
     const result = await executor(client, pending.payload, {
@@ -636,6 +641,98 @@ async function hashTemporaryPassword(temporaryPassword) {
   return bcrypt.hash(temporaryPassword, 12);
 }
 
+async function sealBreakGlass({ requestId, sealedBy, reason, req }) {
+  const row = await withTransaction(pool, async (client) => {
+    const pending = await getRequestForUpdate(client, requestId);
+    if (!pending) fail('Admin account request not found.', 'admin_account_request_not_found', 404);
+    if (pending.status !== 'pending') {
+      fail('Only a pending request can be sealed.', 'admin_account_request_not_pending', 409);
+    }
+    if (String(pending.requested_by) !== String(sealedBy)) {
+      fail('Only the request maker can seal break-glass.', 'admin_account_break_glass_maker_only', 403);
+    }
+    const normalizedReason = String(reason || '').trim();
+    if (normalizedReason.length < 10) {
+      fail('A detailed break-glass reason is required.', 'admin_account_break_glass_reason_required', 400);
+    }
+    const { rows } = await client.query(
+      `INSERT INTO admin_account_request_break_glass (request_id, sealed_by, seal_reason)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (request_id) DO UPDATE
+          SET sealed_by = EXCLUDED.sealed_by, sealed_at = NOW(), seal_reason = EXCLUDED.seal_reason,
+              unlocked_by = NULL, unlocked_at = NULL, unlock_reason = NULL
+       RETURNING *`,
+      [pending.id, sealedBy, normalizedReason.slice(0, 2000)]
+    );
+    await logAdminAction({
+      client,
+      adminId: sealedBy,
+      action: 'admin_account_break_glass_sealed',
+      targetType: 'admin_account_request',
+      targetId: pending.id,
+      description: `Break-glass sealed: ${normalizedReason.slice(0, 240)}`,
+      before: { status: 'pending' },
+      after: { break_glass_id: rows[0].id, sealed_by: sealedBy },
+      req,
+    });
+    return rows[0];
+  }, 'admin_account_break_glass_seal');
+  const { notifySuperAdminsOfBreakGlass } = require('./superAdminLifecycleNotifications');
+  await notifySuperAdminsOfBreakGlass({ kind: 'sealed', requestId, sealedBy: row.sealed_by }).catch(() => {});
+  return row;
+}
+
+async function unlockBreakGlass({ requestId, unlockedBy, reason, req }) {
+  const row = await withTransaction(pool, async (client) => {
+    const pending = await getRequestForUpdate(client, requestId);
+    if (!pending) fail('Admin account request not found.', 'admin_account_request_not_found', 404);
+    if (pending.status !== 'pending') {
+      fail('Only a pending request can be unlocked.', 'admin_account_request_not_pending', 409);
+    }
+    const { rows: sealRows } = await client.query(
+      `SELECT * FROM admin_account_request_break_glass WHERE request_id = $1 FOR UPDATE`,
+      [pending.id]
+    );
+    const seal = sealRows[0];
+    if (!seal) fail('No break-glass seal exists for this request.', 'admin_account_break_glass_not_sealed', 404);
+    if (seal.unlocked_at) {
+      return seal;
+    }
+    if (String(seal.sealed_by) === String(unlockedBy)) {
+      fail('A distinct super-admin must unlock break-glass.', 'admin_account_break_glass_second_person_required', 403);
+    }
+    if (String(pending.requested_by) === String(unlockedBy)) {
+      fail('The request maker cannot unlock their own break-glass seal.', 'admin_account_break_glass_maker_cannot_unlock', 403);
+    }
+    const normalizedReason = String(reason || '').trim();
+    if (normalizedReason.length < 10) {
+      fail('A detailed unlock reason is required.', 'admin_account_break_glass_reason_required', 400);
+    }
+    const { rows } = await client.query(
+      `UPDATE admin_account_request_break_glass
+          SET unlocked_by = $2, unlocked_at = NOW(), unlock_reason = $3, alert_sent_at = COALESCE(alert_sent_at, NOW())
+        WHERE request_id = $1
+        RETURNING *`,
+      [pending.id, unlockedBy, normalizedReason.slice(0, 2000)]
+    );
+    await logAdminAction({
+      client,
+      adminId: unlockedBy,
+      action: 'admin_account_break_glass_unlocked',
+      targetType: 'admin_account_request',
+      targetId: pending.id,
+      description: `Break-glass unlocked: ${normalizedReason.slice(0, 240)}`,
+      before: { sealed_by: seal.sealed_by },
+      after: { unlocked_by: unlockedBy, break_glass: { admin_id: unlockedBy } },
+      req,
+    });
+    return rows[0];
+  }, 'admin_account_break_glass_unlock');
+  const { notifySuperAdminsOfBreakGlass } = require('./superAdminLifecycleNotifications');
+  await notifySuperAdminsOfBreakGlass({ kind: 'unlocked', requestId, unlockedBy: row.unlocked_by }).catch(() => {});
+  return row;
+}
+
 module.exports = {
   ACTION_TYPES,
   REQUEST_TTL_DAYS,
@@ -646,4 +743,6 @@ module.exports = {
   cancelRequest,
   listRequests,
   hashTemporaryPassword,
+  sealBreakGlass,
+  unlockBreakGlass,
 };

@@ -40,8 +40,8 @@ async function requireTier3EligibleHelper(req, res, next) {
   // Check platform onboarding requirements.
   // Review P2-7-F11: never read the legacy identity columns off the JWT or
   // the raw user row directly. Derive from the canonical helpers in
-  // services/helperOnboarding so every identity writer (Didit, legacy Didit,
-  // Stripe Identity) satisfies this gate the same way.
+  // services/helperOnboarding so Didit is the only identity writer that
+  // satisfies this gate (audit H-1).
   const { loadHelperOnboarding, isIdentityVerified, backgroundState } = require('../services/helperOnboarding');
   let onboarding = null;
   try {

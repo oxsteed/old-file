@@ -22,6 +22,19 @@ function broadcastBidEvent(jobId, event, data) {
   }
 }
 
+// H-7: the bidding helper's own open pages (My bids, bid detail) update live
+// through their user room, not only the job room the customer watches.
+function nudgeHelper(helperId, event, data) {
+  try {
+    const socketService = require('../services/socketService');
+    if (helperId && typeof socketService.broadcastToUser === 'function') {
+      socketService.broadcastToUser(helperId, event, data);
+    }
+  } catch (err) {
+    logger.warn('Failed to nudge helper about a bid change', { error: err.message, event });
+  }
+}
+
 function canViewBid(user, bid) {
   if (!user || !bid) return false;
   if (['admin', 'super_admin'].includes(user.role)) return true;
@@ -527,6 +540,7 @@ exports.withdrawBid = async (req, res, next) => {
     res.json(result);
     // Live bid stream (D-445): the room marks the bid withdrawn in place.
     broadcastBidEvent(bid.job_id, BID_WITHDRAWN_EVENT, { bidId: result.id, bid: result });
+    nudgeHelper(result.helper_id || bid.helper_id, BID_UPDATED_EVENT, { bidId: result.id, jobId: bid.job_id, status: 'withdrawn' });
   } catch (err) {
     next(err);
   }
@@ -539,7 +553,7 @@ exports.getRecentBids = async (req, res, next) => {
       `SELECT b.id, b.amount, b.created_at,
         j.title as job_title, j.location_city, j.location_state,
         u.first_name, LEFT(u.last_name, 1) as last_initial,
-        hp.avg_rating, hp.is_licensed, hp.is_insured, hp.is_verified
+        hp.avg_rating, hp.is_licensed, hp.is_insured
       FROM bids b
       JOIN jobs j ON b.job_id = j.id
       JOIN users u ON b.helper_id = u.id

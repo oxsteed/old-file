@@ -332,36 +332,23 @@ describe('idempotency', () => {
   });
 });
 
-describe('guest spend (retired by security review F-01)', () => {
-  test.each([
-    ['a fresh client-chosen session id', { guestSessionId: `sess-${Date.now()}`, amountCents: 1000 }],
-    ['a QR-style request id', { guestSessionId: 'qr:1:attacker-key-0001', amountCents: 2500 }],
-    ['no session at all', {}],
-  ])('an anonymous spend with %s never reaches the ledger', async (_label, extra) => {
+describe('guest spend (Emile decision #2)', () => {
+  test('anonymous spend without server session is refused', async () => {
     const client = mockClient(async () => { throw new Error('must not query'); });
     const guestSpy = jest.spyOn(creditService, 'purchaseWithGuestCreditInTransaction');
-    const spy = jest.spyOn(creditService, 'purchaseWithCreditInTransaction');
     try {
       await expect(
-        adapter.spendWithCreditInTransaction(client, { ...baseArgs, customerId: null, ...extra })
+        adapter.spendWithCreditInTransaction(client, { ...baseArgs, customerId: null })
       ).rejects.toMatchObject({ code: 'credit_sign_in_required', statusCode: 401 });
       expect(guestSpy).not.toHaveBeenCalled();
-      expect(spy).not.toHaveBeenCalled();
-      expect(client.query).not.toHaveBeenCalled();
     } finally {
       guestSpy.mockRestore();
-      spy.mockRestore();
     }
   });
 
-  test('the platform-funded guest purchase itself fails closed', async () => {
-    await expect(creditService.purchaseWithGuestCreditInTransaction({}, { guestFingerprint: 'fp', amountCents: 100 }))
-      .rejects.toMatchObject({ code: 'credit_sign_in_required' });
-  });
-
-  test('guests are never offered OxSteed Credit at quote time', async () => {
-    await expect(creditService.getGuestCreditEligibility({ restaurantId: 1, amountCents: 100, currencyCode: 'USD' }))
-      .resolves.toMatchObject({ eligible: false, reasonCode: 'credit_sign_in_required' });
+  test('guest purchase requires a fingerprint', async () => {
+    await expect(creditService.purchaseWithGuestCreditInTransaction({}, { amountCents: 100 }))
+      .rejects.toMatchObject({ code: 'credit_guest_session_required' });
   });
 });
 

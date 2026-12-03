@@ -297,8 +297,11 @@ describe('food controller', () => {
         completed_at: null,
         cancelled_at: null,
         stripe_payment_intent_id: 'pi_private',
+        payment_status: 'paid',
+        fulfillment_type: 'pickup',
         pickup_code: '4821',
         location_id: 9,
+        restaurant_id: 12,
         guest_email: 'guest@example.com',
         guest_phone: '+15551234567',
         customer_id: '00000000-0000-4000-8000-000000000999',
@@ -309,10 +312,7 @@ describe('food controller', () => {
         items: [{ id: 1, itemName: 'Burger', quantity: 1, lineTotalCents: 1200, specialInstructions: 'secret' }],
       }],
     }).mockResolvedValueOnce({
-      // runner-location query (no runner en route): empty
-      rows: [],
-    }).mockResolvedValueOnce({
-      // pending substitution questions
+      // pending substitution questions (pickup orders skip the runner-location query)
       rows: [{ id: 55, proposed_substitute: 'Sweet potato fries', item_name: 'Fries', created_at: '2026-09-07T09:06:00.000Z' }],
     }).mockResolvedValueOnce({
       // pickup info for location 9

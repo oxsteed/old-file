@@ -71,7 +71,7 @@ function CardPaymentForm({ cartId, intent, onPaid, onPayingChange, onCardConfirm
       <div className="border border-[var(--color-border)] rounded-xl px-4 py-3 bg-[var(--color-surface)]">
         <CardElement options={{ hidePostalCode: false }} />
       </div>
-      {cardError && <p className="text-red-700 text-sm" role="alert">{cardError}</p>}
+      {cardError && <p className="text-[var(--color-error)] text-sm" role="alert">{cardError}</p>}
       <button type="submit" className="bg-primary text-white px-5 py-3 rounded-xl font-semibold hover:bg-primary-dark disabled:opacity-50" disabled={!stripe || paying} data-track="ui.137ad6cada.6">
         {paying ? t('checkout.cardPayProcessing') : t('checkout.cardPayButton', { total: formatMoney(intent.total, resolveCheckoutCurrency({ intent })) })}
       </button>
@@ -161,7 +161,7 @@ function CheckoutPageContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-[70vh] flex items-center justify-center">
         <div className="text-center space-y-3">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto" />
           <p>{t('common.loading')}</p>
@@ -172,10 +172,10 @@ function CheckoutPageContent() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-red-50 border border-red-200 rounded-2xl p-6">
-          <h1 className="text-lg font-semibold text-red-900 mb-2">{t('common.error')}</h1>
-          <p className="text-red-700 mb-4">{error}</p>
+      <div className="min-h-[70vh] flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-[var(--color-error-bg)] border border-[var(--color-error)] rounded-2xl p-6">
+          <h1 className="text-lg font-semibold text-[var(--color-error)] mb-2">{t('common.error')}</h1>
+          <p className="text-[var(--color-text)] mb-4">{error}</p>
           <button
             onClick={() => navigate(cartId ? `/cart/${cartId}` : '/products')}
             className="w-full bg-primary text-white py-2.5 rounded-xl hover:bg-primary-dark" data-track="ui.137ad6cada.1"
@@ -198,7 +198,7 @@ function CheckoutPageContent() {
   return (
     <>
       <PageMeta title={t('checkout.title')} description={t('checkout.pageDescription')} />
-      <div className="min-h-screen bg-[var(--color-bg)] py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-[70vh] bg-[var(--color-bg)] py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl mx-auto space-y-6">
           <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
             <div className="flex items-start justify-between gap-4">
@@ -267,7 +267,7 @@ function CheckoutPageContent() {
             <p className="text-[var(--color-text-muted)] leading-relaxed">
               {t('checkout.cardPayBody')}
             </p>
-            {intentError && <p className="text-red-700 text-sm" role="alert">{intentError}</p>}
+            {intentError && <p className="text-[var(--color-error)] text-sm" role="alert">{intentError}</p>}
             {!intent && !cardPaid && (
               <button
                 onClick={startCardPayment}

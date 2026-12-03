@@ -15,8 +15,8 @@
  * Evidence sources (nothing here invents a new check; each reuses a check
  * the product already performs somewhere):
  *   - identity_verified: the canonical derived identity helper
- *     (`services/helperOnboarding.isIdentityVerified`: id_verified,
- *     identity_verified, or didit_status verified).
+ *     (`services/helperOnboarding.isIdentityVerified`: didit_status
+ *     verified only; Stripe Identity does not satisfy it).
  *   - helper_terms: recorded helper terms consent (terms_accepted with a
  *     timestamp and a version), the same facts
  *     `deriveHelperOnboarding` requires for a complete onboarding.

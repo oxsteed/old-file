@@ -369,26 +369,15 @@ exports.identityWebhook = async (req, res, next) => {
           RETURNING user_id`,
         [verifiedName, sessionId, eventCreatedTs]
       );
+      // Audit H-1: Stripe Identity is recorded on identity_verifications
+      // only. Didit is the sole identity provider for helper work
+      // eligibility, so this webhook must not write users.id_verified,
+      // users.identity_verified, users.didit_status or
+      // helper_profiles.is_identity_verified.
       if (transitioned.length) {
-        // P2-7-F11: Stripe Identity is a real identity verification, so it
-        // must satisfy the legacy id_verified gate (tierMiddleware) as well
-        // as identity_verified, plus the third model
-        // (helper_profiles.is_identity_verified) read by the directory's
-        // verified filter.
-        await db.query(
-          'UPDATE users SET identity_verified = TRUE, id_verified = TRUE, identity_verified_at = NOW() WHERE id = $1', [transitioned[0].user_id]
-        );
-        await require('../services/access/evidence').recordIdentityEvidence(transitioned[0].user_id, { provider: 'stripe_identity', outcome: 'verified' });
-        try {
-          await db.query(
-            'UPDATE helper_profiles SET is_identity_verified = TRUE, updated_at = NOW() WHERE user_id = $1',
-            [transitioned[0].user_id]
-          );
-        } catch (badgeErr) {
-          logger.error('[StripeIdentity] helper identity badge update failed (best-effort)', {
-            userId: transitioned[0].user_id, err: badgeErr.message,
-          });
-        }
+        logger.info('[StripeIdentity] session verified; helper eligibility still requires Didit', {
+          userId: transitioned[0].user_id,
+        });
       }
     }
 
@@ -421,11 +410,10 @@ exports.identityWebhook = async (req, res, next) => {
 };
 
 // Get identity verification status
-// Item 153: the status is derived from the same facts activation.js uses
-// (legacy id_verified / identity_verified columns, or a verified Didit
-// check), not from the Stripe identity_verifications table alone, so a
-// Didit-verified helper no longer reads as unverified here. The Stripe
-// row is still returned as `identity` for its detail (name, error).
+// Item 153 / H-1: `verified` is derived from the same fact activation.js
+// uses (a verified Didit check), never from the Stripe identity_verifications
+// table, so a Stripe-only result reads as unverified. The Stripe row is
+// still returned as `identity` for its detail (name, error).
 exports.getIdentityStatus = async (req, res, next) => {
   try {
     const [{ rows: stripeRows }, { rows: userRows }] = await Promise.all([
@@ -434,7 +422,7 @@ exports.getIdentityStatus = async (req, res, next) => {
          WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [req.user.id]
       ),
       db.query(
-        `SELECT id_verified, identity_verified, didit_status FROM users WHERE id = $1`,
+        `SELECT didit_status FROM users WHERE id = $1`,
         [req.user.id]
       ),
     ]);
@@ -442,13 +430,7 @@ exports.getIdentityStatus = async (req, res, next) => {
     const user = userRows[0] || {};
     const verified = isIdentityVerified(user);
     const diditStatus = String(user.didit_status || '').toLowerCase();
-    const source = stripe && stripe.status === 'verified'
-      ? 'stripe'
-      : diditStatus === 'verified'
-        ? 'didit'
-        : (user.id_verified || user.identity_verified)
-          ? 'legacy'
-          : null;
+    const source = verified ? 'didit' : null;
     const submitted = verified || ['pending', 'in_review'].includes(diditStatus);
     res.json({ identity: stripe, verified, submitted, source, didit_status: user.didit_status || null });
   } catch (err) {

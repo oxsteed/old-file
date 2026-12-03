@@ -817,14 +817,11 @@ async function revokeParticipant({ participantId, actorUserId, reason, requestIp
  * Partner activation with guards (LOCKED: Didit mandatory). Used by the
  * maker-checker executor for credit_partner_activation actions.
  *
- * Note: the Didit read happens before transitionPartner's own transaction.
- * Didit verification is a slow human process; it cannot flip in the
- * millisecond window between the check and the transition, and the
- * activation still requires a checker's explicit approval.
+ * RC-12: the Didit read runs inside transitionPartner's transaction (via
+ * beforeTransition), after the partner row is locked and before the status
+ * changes.
  */
 async function activatePartnerWithGuards({ partnerId, expectedStatus, reason, actorUserId, requestIp, correlationId }) {
-  const ownerIds = await resolvePartnerOwnerUserIds(pool, partnerId);
-  await assertOwnersDiditVerified(pool, { ownerUserIds: ownerIds, participantId: partnerId });
   return transitionPartner({
     partnerId,
     targetStatus: 'active',
@@ -833,6 +830,11 @@ async function activatePartnerWithGuards({ partnerId, expectedStatus, reason, ac
     actorUserId,
     correlationId,
     requestIp,
+    // RC-12: the Didit gate runs inside the activation transaction.
+    beforeTransition: async (client) => {
+      const ownerIds = await resolvePartnerOwnerUserIds(client, partnerId);
+      await assertOwnersDiditVerified(client, { ownerUserIds: ownerIds, participantId: partnerId });
+    },
   });
 }
 

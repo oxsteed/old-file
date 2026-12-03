@@ -198,8 +198,8 @@
   outline-offset: -3px;
 }
 .bh-tab.active {
-  color: #F4A261;
-  border-bottom-color: #F4A261;
+  color: var(--color-primary, #F4A261);
+  border-bottom-color: var(--color-primary, #F4A261);
   font-weight: 600;
 }
 
@@ -393,12 +393,12 @@
   letter-spacing: 0.04em;
 }
 .bh-status.draft    { background: rgba(156,163,175,0.18); color: var(--muted-text); }
-.bh-status.sent     { background: rgba(96,165,250,0.18);  color: #60a5fa; }
-.bh-status.paid     { background: rgba(74,222,128,0.18);  color: #4ade80; }
-.bh-status.partial  { background: rgba(244,162,97,0.18);  color: #F4A261; }
-.bh-status.overdue  { background: rgba(239,68,68,0.18);   color: #f87171; }
+.bh-status.sent     { background: var(--color-info-bg, rgba(96,165,250,0.18));  color: var(--color-info, #60a5fa); }
+.bh-status.paid     { background: var(--color-success-bg, rgba(74,222,128,0.18));  color: var(--color-success, #4ade80); }
+.bh-status.partial  { background: var(--color-warning-bg, rgba(244,162,97,0.18));  color: var(--color-warning, #F4A261); }
+.bh-status.overdue  { background: var(--color-error-bg, rgba(239,68,68,0.18));   color: var(--color-error, #f87171); }
 .bh-status.cancelled{ background: rgba(156,163,175,0.18); color: var(--muted-text); }
-.bh-status.pending  { background: rgba(244,162,97,0.18);  color: #F4A261; }
+.bh-status.pending  { background: var(--color-warning-bg, rgba(244,162,97,0.18));  color: var(--color-warning, #F4A261); }
 
 /* ── Empty state ─────────────────────────────────────────── */
 .bh-empty {

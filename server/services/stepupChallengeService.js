@@ -127,6 +127,14 @@ const STEPUP_ACTION_TYPES = Object.freeze([
   'restaurant_credit_wallet_status_update',
   'restaurant_credit_load_approve',
   'restaurant_credit_load_decline',
+  // R-1: the maker proof for verifying a manual restaurant credit funding
+  // submission (credits restaurant_credit_reserves once a second admin
+  // approves). Migration 20261203021500 extends the action_type CHECK.
+  'restaurant_credit_funding_verify',
+  // R-2: the maker proof for changing OxSteed's published manual-funding
+  // instructions (the account details restaurants are told to wire reserve
+  // funding to). Migration 20261203040000 extends the action_type CHECK.
+  'restaurant_funding_instructions_update',
 ]);
 
 // Auth-audit item 12 (product decision): the admin credit step-up action
@@ -186,6 +194,8 @@ const TOTP_STEPUP_ACTION_TYPES = Object.freeze([
   'restaurant_credit_wallet_status_update',
   'restaurant_credit_load_approve',
   'restaurant_credit_load_decline',
+  'restaurant_credit_funding_verify',
+  'restaurant_funding_instructions_update',
 ]);
 
 // Shared TOTP replay guard (Domain 6 #7): the 30-second step lives in

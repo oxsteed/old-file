@@ -170,8 +170,14 @@ ddescribe('business setup and ownership (WP-046, real database)', () => {
     await pool.query(
       `INSERT INTO access_grants (user_id, capability, subject_type, subject_key, status, provenance, policy_version)
        VALUES ($1, 'business.own', 'self', 'self', 'active', 'admin', 'business-owner-policy-1')`, [u]);
+    // BO-6: approval alone is not enough; the owner must also have passed Didit.
+    const unverified = await as(u).post(`/api/businesses/${biz.id}/onboarding/complete`);
+    expect(unverified.status).toBe(403);
+    expect(unverified.body.code).toBe('identity_verification_required');
+    await pool.query("UPDATE users SET didit_status = 'verified' WHERE id = $1", [u]);
     const allowed = await as(u).post(`/api/businesses/${biz.id}/onboarding/complete`);
     expect(allowed.body.code).not.toBe('access_required');
+    expect(allowed.body.code).not.toBe('identity_verification_required');
     delete process.env.ACCESS_BUSINESS_ENFORCEMENT;
   });
 });

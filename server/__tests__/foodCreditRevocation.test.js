@@ -12,7 +12,8 @@
  *  - the grace-period worker migrates each remaining customer balance to
  *    OxSteed Credit atomically (wallet debit + migration record in one
  *    transaction) and leaves balances untouched on ANY error;
- *  - re-approving clears the revoked/suspended state.
+ *  - re-approving clears the revoked/suspended state, but only through a
+ *    second admin's approval and only for Didit-verified owners (R-3).
  */
 
 const express = require('express');
@@ -37,7 +38,20 @@ jest.mock('../services/sanctionsScreeningService', () => ({
   assertSanctionsClear: jest.fn().mockResolvedValue({ cleared: false }),
 }));
 
+// R-3: approving a restaurant for credit queues a second-admin approval.
+jest.mock('../services/dualApprovalService', () => ({
+  ...jest.requireActual('../services/dualApprovalService'),
+  requestMoneyMovementApproval: jest.fn(),
+  getLatestDecidedApprovalId: jest.fn(),
+}));
+jest.mock('../services/auditService', () => ({
+  ...jest.requireActual('../services/auditService'),
+  logAdminAction: jest.fn().mockResolvedValue(undefined),
+}));
+
 const walletCtrl = require('../controllers/foodWalletController');
+const dualApproval = require('../services/dualApprovalService');
+const { logAdminAction } = require('../services/auditService');
 const revocationService = require('../services/restaurantCreditRevocationService');
 const { debitFoodWallet } = require('../services/foodWalletService');
 const { assertSanctionsClear } = require('../services/sanctionsScreeningService');
@@ -107,6 +121,11 @@ const dbState = {
   accounts: [],
   migrationExisting: null,
   remainingCount: 0,
+  ownerRows: [{ owner_user_id: '00000000-0000-4000-8000-0000000000a1', business_owner_user_id: '00000000-0000-4000-8000-0000000000a2' }],
+  diditUsers: [
+    { id: '00000000-0000-4000-8000-0000000000a1', didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+    { id: '00000000-0000-4000-8000-0000000000a2', didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+  ],
 };
 
 const calls = { migrationInserts: [], approvalUpdates: 0, approvalInserts: [] };
@@ -120,6 +139,23 @@ function resetDbState() {
   dbState.accounts = [];
   dbState.migrationExisting = null;
   dbState.remainingCount = 0;
+  dbState.ownerRows = [{ owner_user_id: '00000000-0000-4000-8000-0000000000a1', business_owner_user_id: '00000000-0000-4000-8000-0000000000a2' }];
+  dbState.diditUsers = [
+    { id: '00000000-0000-4000-8000-0000000000a1', didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+    { id: '00000000-0000-4000-8000-0000000000a2', didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+  ];
+  dualApproval.requestMoneyMovementApproval.mockReset();
+  dualApproval.getLatestDecidedApprovalId.mockReset();
+  dualApproval.getLatestDecidedApprovalId.mockResolvedValue('0');
+  dualApproval.requestMoneyMovementApproval.mockResolvedValue({
+    queued: true,
+    replay: false,
+    approval: {
+      id: 901, movement_type: 'restaurant_credit_approval', reference_key: `restaurant-credit-approval:${RESTAURANT_ID}`,
+      amount_cents: 1, currency_code: 'USD', status: 'pending', requested_by: OPERATOR_ID,
+    },
+  });
+  logAdminAction.mockClear();
   calls.migrationInserts = [];
   calls.approvalUpdates = 0;
   calls.approvalInserts = [];
@@ -142,6 +178,9 @@ function installDbMock() {
       calls.approvalUpdates += 1;
       return { rows: [] };
     }
+    // R-3 owner resolution + Didit status for the approval gate.
+    if (text.includes('AS business_owner_user_id')) return { rows: dbState.ownerRows };
+    if (text.includes('didit_status, didit_verified_at FROM users')) return { rows: dbState.diditUsers };
     // Admin approval upsert.
     if (text.includes('INSERT INTO restaurant_credit_approvals')) {
       const status = text.includes("'revoked'") ? 'revoked'
@@ -389,22 +428,148 @@ describe('admin credit-approval endpoints', () => {
     expect(calls.approvalInserts.some((sql) => sql.includes("NOW() + INTERVAL '30 days'"))).toBe(true);
   });
 
-  test('re-approve clears the revoked state (no grace clock, no reason)', async () => {
+  test('approving queues a second-admin approval and writes nothing (R-3)', async () => {
+    dbState.approval = approvalRow({ status: 'revoked' });
+    const app = buildApp(OPERATOR_ID);
+    const res = await request(app)
+      .post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`)
+      .set('Idempotency-Key', 'credit-approval-7-a')
+      .send({ status: 'approved' });
+
+    expect(res.status).toBe(202);
+    expect(res.body.code).toBe('money_movement_pending_approval');
+    expect(res.body.approval).toMatchObject({ id: 901, movementType: 'restaurant_credit_approval', status: 'pending' });
+    expect(dualApproval.requestMoneyMovementApproval).toHaveBeenCalledWith(expect.objectContaining({
+      movementType: 'restaurant_credit_approval',
+      forceQueue: true,
+      referenceKey: `restaurant-credit-approval:${RESTAURANT_ID}`,
+      requestedBy: OPERATOR_ID,
+      idempotencyKey: 'credit-approval-7-a',
+      payload: expect.objectContaining({ restaurantId: RESTAURANT_ID, previousStatus: 'revoked', makerAdminId: OPERATOR_ID }),
+    }));
+    // The grant is NOT written by the maker.
+    expect(calls.approvalInserts).toHaveLength(0);
+    const sqlText = mockQuery.mock.calls.map(([sql]) => String(sql)).join('\n');
+    expect(sqlText).not.toContain('INSERT INTO food_customer_wallet_operator_audit_events');
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      adminId: OPERATOR_ID, action: 'restaurant_credit_approval_requested', throwOnError: true,
+    }));
+  });
+
+  test('approve default idempotency key folds in the latest decided approval', async () => {
+    dualApproval.getLatestDecidedApprovalId.mockResolvedValue('77');
+    const app = buildApp(OPERATOR_ID);
+    await request(app).post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`).send({ status: 'approved' });
+    expect(dualApproval.requestMoneyMovementApproval).toHaveBeenCalledWith(expect.objectContaining({
+      idempotencyKey: `restaurant-credit-approval:${RESTAURANT_ID}:77`,
+    }));
+  });
+
+  test('approve requires every owner to be Didit-verified: nothing is queued otherwise', async () => {
+    dbState.diditUsers = [
+      { id: '00000000-0000-4000-8000-0000000000a1', didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+      { id: '00000000-0000-4000-8000-0000000000a2', didit_status: 'pending', didit_verified_at: null },
+    ];
     const app = buildApp(OPERATOR_ID);
     const res = await request(app)
       .post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`)
       .send({ status: 'approved' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('credit_approval_didit_required');
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+    expect(calls.approvalInserts).toHaveLength(0);
+  });
 
-    expect(res.status).toBe(200);
-    expect(res.body.approval.status).toBe('approved');
-    expect(res.body.approval.revokedAt).toBeNull();
-    expect(res.body.approval.revocationReason).toBeNull();
-    expect(res.body.approval.gracePeriodEndsAt).toBeNull();
+  test('approve refuses a stale Didit verification (older than two years)', async () => {
+    const stale = new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000).toISOString();
+    dbState.diditUsers = dbState.diditUsers.map((u) => ({ ...u, didit_verified_at: stale }));
+    const res = await request(buildApp(OPERATOR_ID))
+      .post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`)
+      .send({ status: 'approved' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('credit_approval_didit_required');
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+  });
 
-    // And the gate lets new credit through again.
-    dbState.approval = approvalRow({ status: 'approved', revoked_at: null, revocation_reason: null, grace_period_ends_at: null });
-    await expect(revocationService.assertNewRestaurantCreditAllowed(pool, RESTAURANT_ID))
-      .resolves.toBeTruthy();
+  test('approve fails closed when no owner can be resolved', async () => {
+    dbState.ownerRows = [{ owner_user_id: null, business_owner_user_id: null }];
+    const res = await request(buildApp(OPERATOR_ID))
+      .post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`)
+      .send({ status: 'approved' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('credit_approval_owner_required');
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+  });
+
+  test('approve fails closed when the approval was not queued', async () => {
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue({ queued: false });
+    const res = await request(buildApp(OPERATOR_ID))
+      .post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`)
+      .send({ status: 'approved' });
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe('credit_approval_not_queued');
+    expect(calls.approvalInserts).toHaveLength(0);
+  });
+
+  test('a replayed approve request does not write a second audit row', async () => {
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue({
+      queued: true,
+      replay: true,
+      approval: { id: 901, movement_type: 'restaurant_credit_approval', amount_cents: 1, currency_code: 'USD', status: 'pending', requested_by: OPERATOR_ID },
+    });
+    const res = await request(buildApp(OPERATOR_ID))
+      .post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`)
+      .send({ status: 'approved' });
+    expect(res.status).toBe(202);
+    expect(res.body.replay).toBe(true);
+    expect(logAdminAction).not.toHaveBeenCalled();
+  });
+
+  test('suspend and revoke stay direct (risk-reducing) and never queue', async () => {
+    const app = buildApp(OPERATOR_ID);
+    const suspended = await request(app)
+      .post(`/admin/restaurants/${RESTAURANT_ID}/credit-approval`)
+      .send({ status: 'suspended', reason: 'chargeback spike' });
+    expect(suspended.status).toBe(200);
+    expect(suspended.body.approval.status).toBe('suspended');
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+  });
+
+  test('executor (checker): writes the approval, clears the revoked state, audits both admins, and re-checks Didit', async () => {
+    const client = { query: mockQuery };
+    const outcome = await walletCtrl.executeRestaurantCreditApproval({
+      payload: { restaurantId: RESTAURANT_ID, makerAdminId: OPERATOR_ID },
+      approverId: '00000000-0000-4000-8000-000000000999',
+      requestedBy: OPERATOR_ID,
+      client,
+    });
+    expect(outcome).toMatchObject({ restaurantId: RESTAURANT_ID, status: 'approved' });
+    expect(calls.approvalInserts).toHaveLength(1);
+    const insert = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO restaurant_credit_approvals'));
+    expect(insert[1]).toEqual([RESTAURANT_ID, '00000000-0000-4000-8000-000000000999']);
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      client,
+      adminId: '00000000-0000-4000-8000-000000000999',
+      action: 'restaurant_credit_approval_dual_approved',
+      throwOnError: true,
+    }));
+    const operatorAudit = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO food_customer_wallet_operator_audit_events'));
+    expect(operatorAudit).toBeTruthy();
+  });
+
+  test('executor refuses when an owner lost Didit verification after the request was queued', async () => {
+    dbState.diditUsers = [
+      { id: '00000000-0000-4000-8000-0000000000a1', didit_status: 'failed', didit_verified_at: null },
+      { id: '00000000-0000-4000-8000-0000000000a2', didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+    ];
+    await expect(walletCtrl.executeRestaurantCreditApproval({
+      payload: { restaurantId: RESTAURANT_ID, makerAdminId: OPERATOR_ID },
+      approverId: '00000000-0000-4000-8000-000000000999',
+      requestedBy: OPERATOR_ID,
+      client: { query: mockQuery },
+    })).rejects.toMatchObject({ code: 'credit_approval_didit_required' });
+    expect(calls.approvalInserts).toHaveLength(0);
+    expect(logAdminAction).not.toHaveBeenCalled();
   });
 
   test('admin GET returns grandfathered approved when no row exists', async () => {

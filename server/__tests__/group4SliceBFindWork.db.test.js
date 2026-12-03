@@ -86,8 +86,8 @@ ddescribe('Group 4 Slice B: find work (163, 164, 165)', () => {
       // grant actually activates under the access check.
       await pool.query(
         `INSERT INTO users(id, email, password_hash, first_name, last_name, role, email_verified, is_active,
-           id_verified, terms_accepted, terms_accepted_at, terms_version, timezone)
-         VALUES($1, $2, 'x', 'SliceB', 'Fixture', $3, TRUE, TRUE, TRUE, TRUE, NOW(), 'slice-b-test', 'UTC')`,
+           id_verified,didit_status, terms_accepted, terms_accepted_at, terms_version, timezone)
+         VALUES($1, $2, 'x', 'SliceB', 'Fixture', $3, TRUE, TRUE, TRUE,'verified', TRUE, NOW(), 'slice-b-test', 'UTC')`,
         [id, `g4b-${id.slice(0, 8)}@example.invalid`, role],
       );
     }

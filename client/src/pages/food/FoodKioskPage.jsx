@@ -484,7 +484,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
   if (step === "offline") {
     return (
       <div className="fd-kiosk-start" ref={rootRef}>
-        <FoodBrand size={84} />
+        <FoodBrand size={84} showLabel={false} />
         <h1>{data?.restaurant?.display_name}</h1>
         <p>{f("offlineSaved")}</p>
         {
@@ -507,7 +507,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
   if (!data?.restaurant) {
     return (
       <div className="fd-kiosk-start" ref={rootRef}>
-        <FoodBrand size={64} />
+        <FoodBrand size={64} showLabel={false} />
         <p>{t("food.common.loading")}</p>
         <KioskOverlays rootRef={rootRef} offline={offline} />
       </div>
@@ -517,7 +517,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
   if (orderingPaused && step !== "done")
     return (
       <div className="fd-kiosk-start" ref={rootRef}>
-        <FoodBrand size={84} />
+        <FoodBrand size={84} showLabel={false} />
         <h1>{data?.restaurant?.display_name}</h1>
         <p role="status">{t("food.ownerHome.paused")}</p>
         <KioskOverlays rootRef={rootRef} offline={offline} />
@@ -539,7 +539,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
           }
         }} data-track="ui.e23c624842.2"
       >
-        <FoodBrand size={84} />
+        <FoodBrand size={84} showLabel={false} />
         <h1>{data.restaurant.display_name}</h1>
         <p>{t("food.kiosk.touchToStart")}</p>
         {managed?.device && (
@@ -565,7 +565,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
       <div className="fd-screen" ref={rootRef}>
         <KioskOverlays rootRef={rootRef} offline={offline} />
         <div className="fd-screen-header">
-          <FoodBrand size={36} />
+          <FoodBrand size={36} label={data?.restaurant?.display_name} />
           <h1 className="fd-screen-title">{t("food.kiosk.whereEating")}</h1>
           <button
             type="button"
@@ -622,7 +622,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
     <div className="fd-screen" ref={rootRef}>
       <KioskOverlays rootRef={rootRef} offline={offline} />
       <div className="fd-screen-header">
-        <FoodBrand size={36} />
+        <FoodBrand size={36} showLabel={false} />
         <h1 className="fd-screen-title">{data.restaurant.display_name}</h1>
         <span className="fd-row">
           {managed?.device && (

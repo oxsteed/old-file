@@ -4,8 +4,8 @@
  * dualApprovalService.test.js — ADM-016
  *
  * Behavior contract for the maker-checker gate on money movements:
- * - Below-threshold movements execute immediately ({ queued: false }).
- * - At/above-threshold movements are queued 'pending' and move nothing.
+ * - Every movement is queued 'pending' and moves nothing, including those
+ *   below the $500 threshold and those whose caller omits forceQueue (AD-P1-2).
  * - Idempotency-key replays return the existing approval (no duplicates).
  * - Self-approval is forbidden (403), even though the DB CHECK also guards it.
  * - Approval runs the rail executor inside the same transaction that flips
@@ -99,17 +99,41 @@ describe('movementRequiresDualApproval', () => {
 });
 
 describe('requestMoneyMovementApproval', () => {
-  test('below threshold returns { queued: false } without touching the DB', async () => {
+  test.each([
+    ['below threshold, forceQueue omitted', { amountCents: 1000 }],
+    ['below threshold, forceQueue false', { amountCents: 1000, forceQueue: false }],
+    ['one cent under threshold', { amountCents: 49999 }],
+    ['one cent', { amountCents: 1 }],
+  ])('AD-P1-2: %s is still queued for a second admin', async (_label, extra) => {
+    const row = approvalRow({ amount_cents: extra.amountCents });
+    mockQuerySequence([[], [row]]);
     const result = await dualApproval.requestMoneyMovementApproval({
       movementType: 'job_refund',
       referenceKey: 'job:9',
-      amountCents: 1000,
+      requestedBy: MAKER,
+      idempotencyKey: 'small-key-123',
+      payload: {},
+      ...extra,
+    });
+    expect(result.queued).toBe(true);
+    expect(result.approval.status).toBe('pending');
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO money_movement_approvals'))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes("SET status = 'executed'"))).toBe(false);
+  });
+
+  test('a lowered/raised threshold setting cannot re-open the single-admin bypass', async () => {
+    dualApproval.setSettingsReader(async () => '99999999');
+    const row = approvalRow({ amount_cents: 100 });
+    mockQuerySequence([[], [row]]);
+    const result = await dualApproval.requestMoneyMovementApproval({
+      movementType: 'job_refund',
+      referenceKey: 'job:9',
+      amountCents: 100,
       requestedBy: MAKER,
       idempotencyKey: 'small-key-123',
       payload: {},
     });
-    expect(result).toEqual({ queued: false });
-    expect(mockQuery).not.toHaveBeenCalled();
+    expect(result.queued).toBe(true);
   });
 
   test('at/above threshold queues a pending approval', async () => {
@@ -148,6 +172,28 @@ describe('requestMoneyMovementApproval', () => {
     expect(result.replay).toBe(true);
     expect(result.approval.id).toBe(42);
     expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO'))).toBe(false);
+  });
+
+  test('C-16: a rejected approval can be re-filed for the same movement under a suffixed key', async () => {
+    const rejected = approvalRow({ status: 'rejected', decided_by: CHECKER });
+    const refiled = approvalRow({ id: 43, idempotency_key: 'dual-approval:job_refund:test-key-1:refile:1' });
+    mockQuerySequence([
+      [rejected], // SELECT base key -> rejected
+      [], // SELECT refile:1 key -> none
+      [refiled], // INSERT
+    ]);
+    const result = await dualApproval.requestMoneyMovementApproval({
+      movementType: 'job_refund',
+      referenceKey: 'job:9',
+      amountCents: 60000,
+      requestedBy: MAKER,
+      idempotencyKey: 'test-key-1',
+      payload: { jobId: '9' },
+    });
+    expect(result.replay).toBe(false);
+    expect(result.approval.id).toBe(43);
+    const insert = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO money_movement_approvals'));
+    expect(insert[1]).toContain('dual-approval:job_refund:test-key-1:refile:1');
   });
 
   test('idempotency-key reuse with different details is a 409 conflict', async () => {

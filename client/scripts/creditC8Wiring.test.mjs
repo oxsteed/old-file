@@ -5,9 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 // Email-audit batch C8 (D-1023): Add Credit shows a real error when Stripe
-// is unconfigured, the Cards page uses the --oc-* dark-mode tokens, and the
-// withdrawal history shows localized status text. Wiring assertions on the
-// client + service source.
+// is unconfigured, the Cards page uses the --oc-* dark-mode tokens, and the customer Credit page is closed-loop (no withdrawal history).
+// Wiring assertions on the client + service source.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 
@@ -33,16 +32,18 @@ test('Cards page CSS uses --oc-* tokens, no hardcoded hex except white button te
   assert.deepEqual(hex.filter((h) => h.toLowerCase() !== '#fff'), []);
 });
 
-test('withdrawal history shows localized status text, not the raw token', () => {
+test('customer Credit page is closed-loop: no withdrawal history, localized closed-loop copy', () => {
   const page = read('src/pages/food/OxsteedCreditPage.jsx');
-  assert.match(page, /withdrawalStatusText\(withdrawal\.status\)/);
-  assert.match(page, /t\('withdrawalStatus\.requested'\)/);
-  assert.match(page, /t\('withdrawalStatus\.requires_attention'\)/);
+  assert.doesNotMatch(page, /withdrawalStatusText/);
+  assert.doesNotMatch(page, /t\('withdrawalStatus\./);
+  assert.match(page, /t\('redesign\.closedLoopTitle'\)/);
+  assert.match(page, /t\('redesign\.closedLoopNote'\)/);
+  assert.match(page, /id="credit-closed-loop-heading"/);
   for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
     const credit = JSON.parse(read(`src/i18n/locales/${lang}/credit.json`));
-    for (const status of ['requested', 'approved', 'processing', 'paid', 'failed', 'rejected', 'cancelled', 'requires_attention']) {
-      assert.equal(typeof credit.withdrawalStatus[status], 'string', `${lang}.${status}`);
-    }
+    assert.equal(typeof credit.redesign.closedLoopEyebrow, 'string', lang);
+    assert.equal(typeof credit.redesign.closedLoopTitle, 'string', lang);
+    assert.equal(typeof credit.redesign.closedLoopNote, 'string', lang);
   }
 });
 

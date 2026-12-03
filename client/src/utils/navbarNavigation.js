@@ -69,5 +69,10 @@ export function navbarLinkActive(item, pathname, mode) {
   if (item.id === 'workspace') return pathname === '/business-hub' || /^\/business\/[^/]+\/workspace(?:\/|$)/.test(pathname);
   if (item.id === 'myWork') return pathname === '/helper-dashboard' || pathname === '/dashboard';
   if (item.id === 'messages') return ['/messages', '/helper/messages'].some(path => pathname === path || pathname.startsWith(`${path}/`));
-  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+  // N-8: match on the path alone (a link like /restaurants/merchant?tab=ops
+  // used to never match, and a bare '/' target matched every page), at a
+  // path-segment boundary.
+  const target = String(item.to || '').split(/[?#]/)[0].replace(/\/+$/, '');
+  if (!target) return item.to === '/' && pathname === '/';
+  return pathname === target || pathname.startsWith(`${target}/`);
 }

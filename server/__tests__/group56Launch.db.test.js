@@ -74,8 +74,20 @@ describeDb('Groups 5-6: launch readiness, listing claims, offerings', () => {
     expect((await request(app).post('/api/business-listing-claims').set(as(owner)).send(body)).body.id).toBe(first.body.id);
     expect((await request(app).post('/api/business-listing-claims').set(as(owner)).send({ ...body, requestId: crypto.randomUUID() })).body.code).toBe('claim_already_pending');
     expect((await request(app).post(`/admin/claims/${first.body.id}`).set(as(owner)).send({ decision: 'approve' })).status).toBe(403);
-    const ok = await request(app).post(`/admin/claims/${first.body.id}`).set(as(admin)).send({ decision: 'approve' });
-    expect(ok.body.status).toBe('approved');
+    // BO-5: an approval only queues for a second admin; nothing is linked yet.
+    const queuedApproval = await request(app).post(`/admin/claims/${first.body.id}`).set(as(admin)).send({ decision: 'approve' });
+    expect(queuedApproval.body.queued).toBe(true);
+    expect(queuedApproval.body.pendingAction.actionType).toBe('business_listing_claim_approve');
+    const { rows: [pending] } = await pool.query('SELECT matched_business_id FROM prospect_businesses WHERE id=$1', [prospectId]);
+    expect(pending.matched_business_id).toBeNull();
+    const { executeClaimApproval } = require('../services/businessOwner/listingClaimService');
+    const payload = { claimId: first.body.id, requesterUserId: admin, reason: null };
+    await expect(executeClaimApproval({ client: pool, payload, actorUserId: admin })).rejects.toMatchObject({ statusCode: 403 });
+    // The claimant must have passed Didit before a second admin can approve.
+    await expect(executeClaimApproval({ client: pool, payload, actorUserId: stranger })).rejects.toMatchObject({ statusCode: 409 });
+    await pool.query("UPDATE users SET didit_status='verified' WHERE id=$1", [owner]);
+    const ok = await executeClaimApproval({ client: pool, payload, actorUserId: stranger });
+    expect(ok.status).toBe('approved');
     const { rows: [p] } = await pool.query('SELECT matched_business_id FROM prospect_businesses WHERE id=$1', [prospectId]);
     expect(p.matched_business_id).toBe(bizId);
     expect((await request(app).post('/api/business-listing-claims').set(as(owner)).send({ ...body, requestId: crypto.randomUUID() })).body.code).toBe('listing_already_claimed');

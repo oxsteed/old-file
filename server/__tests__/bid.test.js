@@ -434,15 +434,15 @@ describe('POST /api/bids/:id/reconfirm', () => {
 // ── POST /api/bids/:id/withdraw ───────────────────────────────────────────────
 describe('POST /api/bids/:id/withdraw', () => {
   test('returns 400 when bid is not pending', async () => {
-    mockAuth({ rows: [{ id: 20, helper_id: HELPER_ID, status: 'accepted' }] });
+    mockGatedAuth({ rows: [{ id: 20, helper_id: HELPER_ID, status: 'accepted' }] });
     const res = await auth(request(buildApp()).post('/api/bids/20/withdraw'));
     expect(res.status).toBe(400);
   });
 
   test('withdraws bid successfully', async () => {
-    mockAuth(
+    mockGatedAuth(
       { rows: [{ id: 20, helper_id: HELPER_ID, status: 'pending' }] },
-      { rows: [{ id: 20, status: 'withdrawn' }] }
+      { rows: [{ id: 20, status: 'withdrawn' }] },
     );
     const res = await auth(request(buildApp()).post('/api/bids/20/withdraw'));
     expect(res.status).toBe(200);

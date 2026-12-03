@@ -11,11 +11,11 @@
 //   - terms: both registration flows write terms_accepted,
 //     terms_accepted_at and terms_version together, so terms_accepted
 //     alone is exact here.
-//   - identity: every identity writer sets id_verified together with
-//     identity_verified (Didit webhooks, Stripe Identity webhook,
-//     superAdmin verify), so id_verified || didit_status === 'verified'
-//     covers the server's id_verified || identity_verified ||
-//     didit_status === 'verified'.
+//   - identity (H-1): Didit is the only identity provider that satisfies
+//     helper work eligibility, exactly like the server derivation
+//     (isIdentityVerified reads didit_status === 'verified' and nothing else).
+//     The id_verified / identity_verified flags are display flags and are
+//     never sufficient on their own.
 export function isHelperOnboardingComplete(user) {
   if (!user) return false;
   return Boolean(
@@ -23,6 +23,6 @@ export function isHelperOnboardingComplete(user) {
       user.terms_accepted &&
       user.profile_completed &&
       user.contact_completed &&
-      (user.id_verified || user.didit_status === 'verified'),
+      user.didit_status === 'verified',
   );
 }

@@ -187,11 +187,7 @@ dbDescribe('admin account requests against the real database', () => {
     await pool.query('UPDATE users SET is_active = false WHERE id = $1', [users[0].id]);
   });
 
-  test('the lone super-admin may self-approve, audit-marked', async () => {
-    // The shared test DB holds many fixture super-admins from other
-    // suites. The lone case needs exactly one active super-admin, so
-    // deactivate every other one for the duration of this test and
-    // restore them in `finally`.
+  test('the lone super-admin cannot self-approve (Emile decision #5)', async () => {
     const { rows: deactivated } = await pool.query(
       "UPDATE users SET is_active = false WHERE role = 'super_admin' AND is_active = true AND id <> $1 RETURNING id",
       [super1.id],
@@ -201,19 +197,36 @@ dbDescribe('admin account requests against the real database', () => {
       const filed = await fileCreate(super1, email, 'admin');
       expect(filed.status).toBe(202);
       const res = await approve(filed.body.request.id, super1);
-      expect(res.status).toBe(200);
-      expect(res.body.request.self_approved).toBe(true);
-      const { rows } = await pool.query(
-        "SELECT after_state FROM admin_audit_log WHERE target_id = $1 AND action = 'admin_account_request_approved'",
-        [filed.body.request.id],
-      );
-      expect(rows).toHaveLength(1);
-      expect(rows[0].after_state.self_approved).toBe(true);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('admin_account_second_approver_required');
     } finally {
       for (const row of deactivated) {
         await pool.query('UPDATE users SET is_active = true WHERE id = $1', [row.id]);
       }
     }
+  });
+
+  test('break-glass seal and distinct unlock allows a second approver', async () => {
+    const email = `a2req-bg-${Date.now()}@example.invalid`;
+    const filed = await fileCreate(super1, email, 'admin');
+    expect(filed.status).toBe(202);
+    await freshAuth(super1.id, 'admin_account_approve');
+    const seal = await auth(
+      request(app).post(`/api/admin/super/admin-accounts/requests/${filed.body.request.id}/break-glass/seal`),
+      super1,
+    ).send({ reason: 'Emergency bootstrap seal for integration test' });
+    expect(seal.status).toBe(201);
+    await freshAuth(super2.id, 'admin_account_approve');
+    const unlock = await auth(
+      request(app).post(`/api/admin/super/admin-accounts/requests/${filed.body.request.id}/break-glass/unlock`),
+      super2,
+    ).send({ reason: 'Second person unlock for integration test' });
+    expect(unlock.status).toBe(200);
+    const super3 = await makeUser('SuperThree', 'super_admin');
+    await freshAuth(super3.id, 'admin_account_approve');
+    const res = await approve(filed.body.request.id, super3);
+    expect(res.status).toBe(200);
+    expect(res.body.request.self_approved).toBe(false);
   });
 
   test('enabling a disabled admin goes through the queue; the toggle refuses to enable', async () => {

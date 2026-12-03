@@ -6,10 +6,12 @@
 const { randomUUID } = require('crypto');
 const pool   = require('../db');
 const logger = require('../utils/logger');
+const { withTransaction } = require('../utils/transaction');
 const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/businessOwnership');
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
 const { logAdminAction } = require('../services/auditService');
+const { logBusinessAction } = require('../services/businessAuditLog');
 const {
   round2,
   PUBLIC_VIEW_STATUSES,
@@ -225,46 +227,150 @@ async function updateInvoice(req, res) {
   }
 }
 
+// ── Submit payment proof (maker) ─────────────────────────────────────────────
+// POST /api/businesses/:id/invoices/:invoiceId/pay/proof
+async function submitBusinessInvoicePaymentProof(req, res) {
+  try {
+    const access = await canWriteBusinessFinance(req.user.id, req.params.id);
+    if (!access) return res.status(404).json({ error: 'Business not found' });
+    const proofRef = String(req.body?.paymentProofReference || req.body?.payment_proof_reference || '').trim().slice(0, 200);
+    const attachment = String(req.body?.paymentProofAttachment || req.body?.payment_proof_attachment || '').trim().slice(0, 2000) || null;
+    if (!proofRef) {
+      return res.status(400).json({ error: 'Payment proof reference is required', code: 'invoice_payment_proof_required' });
+    }
+    const { rows: [inv] } = await pool.query(
+      `UPDATE business_invoices SET
+         payment_proof_reference = $3,
+         payment_proof_attachment = $4,
+         payment_proof_submitted_at = NOW(),
+         payment_proof_submitted_by = $5,
+         mark_paid_confirmed_by = NULL,
+         mark_paid_confirmed_at = NULL,
+         updated_at = NOW()
+       WHERE id = $1 AND business_id = $2 AND status NOT IN ('paid', 'cancelled')
+       RETURNING *`,
+      [req.params.invoiceId, access.id, proofRef, attachment, req.user.id]
+    );
+    if (!inv) return res.status(409).json({ error: 'Invoice not found or not payable', code: 'invoice_not_payable' });
+    await logBusinessAction(req, {
+      business_id: access.id,
+      action: 'business.invoice.payment_proof_submitted',
+      target_type: 'invoice',
+      target_id: inv.id,
+      after_state: { payment_proof_reference: proofRef },
+    });
+    return res.json({ invoice: inv, pendingApproval: true });
+  } catch (err) {
+    logger.error('submitBusinessInvoicePaymentProof error', { err: err.message });
+    return res.status(500).json({ error: 'Failed to submit payment proof' });
+  }
+}
+
 // ── Mark invoice paid (full or partial) ───────────────────────────────────────
 // POST /api/businesses/:id/invoices/:invoiceId/pay
+// Requires stored proof and a distinct confirmer (maker-checker).
 async function markInvoicePaid(req, res) {
   try {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
-    const { amount } = req.body;
+    const { amount, paymentProofReference, payment_proof_reference: proofSnake } = req.body;
+    const proofRef = String(paymentProofReference || proofSnake || '').trim().slice(0, 200);
+    const attachment = String(req.body?.paymentProofAttachment || req.body?.payment_proof_attachment || '').trim().slice(0, 2000) || null;
+    const confirmerId = req.user.id;
 
-    // Fetch current invoice
-    const { rows: [existing] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2',
-      [req.params.invoiceId, access.id]
-    );
-    if (!existing) return res.status(404).json({ error: 'Invoice not found' });
-    const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
-    if (paidAmount.error) {
-      const code = paidAmount.error.includes('fully paid') ? 409 : 400;
-      return res.status(code).json({ error: paidAmount.error });
-    }
-    const newPaidTotal = paidAmount.targetPaid != null
-      ? paidAmount.targetPaid
-      : round2(Number(existing.amount_paid || 0) + paidAmount.value);
+  const invoice = await withTransaction(pool, async (client) => {
+      const { rows: [existing] } = await client.query(
+        `SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        [req.params.invoiceId, access.id]
+      );
+      if (!existing) {
+        const err = new Error('Invoice not found');
+        err.status = 404;
+        throw err;
+      }
+      let proofReference = existing.payment_proof_reference;
+      let proofSubmittedBy = existing.payment_proof_submitted_by;
+      if (!proofReference) {
+        if (!proofRef) {
+          const err = new Error('Payment proof reference is required');
+          err.status = 400;
+          err.code = 'invoice_payment_proof_required';
+          throw err;
+        }
+        proofReference = proofRef;
+        proofSubmittedBy = confirmerId;
+        await client.query(
+          `UPDATE business_invoices SET
+             payment_proof_reference = $3,
+             payment_proof_attachment = COALESCE($4, payment_proof_attachment),
+             payment_proof_submitted_at = NOW(),
+             payment_proof_submitted_by = $5
+           WHERE id = $1`,
+          [existing.id, access.id, proofReference, attachment, proofSubmittedBy]
+        );
+      }
+      if (String(proofSubmittedBy) === String(confirmerId)) {
+        const err = new Error('A second team member must confirm this payment');
+        err.status = 403;
+        err.code = 'invoice_mark_paid_second_approver_required';
+        throw err;
+      }
+      if (existing.mark_paid_confirmed_by && String(existing.mark_paid_confirmed_by) !== String(confirmerId)) {
+        const err = new Error('This payment was already confirmed');
+        err.status = 409;
+        err.code = 'invoice_mark_paid_already_confirmed';
+        throw err;
+      }
+      const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
+      if (paidAmount.error) {
+        const err = new Error(paidAmount.error);
+        err.status = paidAmount.error.includes('fully paid') ? 409 : 400;
+        throw err;
+      }
+      const newPaidTotal = paidAmount.targetPaid != null
+        ? paidAmount.targetPaid
+        : round2(Number(existing.amount_paid || 0) + paidAmount.value);
 
-    const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
-    const newStatus   = isFullyPaid ? 'paid' : 'partial';
+      const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
+      const newStatus = isFullyPaid ? 'paid' : 'partial';
 
-    const { rows: [inv] } = await pool.query(`
-      UPDATE business_invoices SET
-        amount_paid = $1::numeric(12,2),
-        status      = $2::varchar(20),
-        paid_at     = CASE WHEN $2::varchar(20) = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
-        updated_at  = NOW()
-      WHERE id = $3::bigint AND business_id = $4::integer AND user_id = $5::uuid
-      RETURNING *
-    `, [newPaidTotal, newStatus, req.params.invoiceId, access.id, access.owner_id]);
+      const { rows: [inv] } = await client.query(
+        `UPDATE business_invoices SET
+           amount_paid = $1::numeric(12,2),
+           status = $2::varchar(20),
+           paid_at = CASE WHEN $2::varchar(20) = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
+           mark_paid_confirmed_by = $5,
+           mark_paid_confirmed_at = NOW(),
+           updated_at = NOW()
+         WHERE id = $3::bigint AND business_id = $4::integer
+         RETURNING *`,
+        [newPaidTotal, newStatus, req.params.invoiceId, access.id, confirmerId]
+      );
+      await logBusinessAction(req, {
+        client,
+        business_id: access.id,
+        action: 'business.invoice.marked_paid',
+        target_type: 'invoice',
+        target_id: inv.id,
+        before_state: { amount_paid: existing.amount_paid, status: existing.status },
+        after_state: {
+          amount_paid: newPaidTotal,
+          status: newStatus,
+          payment_proof_reference: proofReference,
+          confirmed_by: confirmerId,
+          submitted_by: proofSubmittedBy,
+        },
+      });
+      return inv;
+    }, 'business_invoice_mark_paid');
 
-    await notifyInvoiceOwner(access.owner_id, inv, 'business_invoice_paid');
-    return res.json({ invoice: inv });
+    await notifyInvoiceOwner(access.owner_id, invoice, 'business_invoice_paid');
+    return res.json({ invoice });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message, code: err.code || undefined });
+    }
     logger.error('markInvoicePaid error', { err: err.message });
     return res.status(500).json({ error: 'Failed to mark invoice paid' });
   }
@@ -276,23 +382,43 @@ async function deleteInvoice(req, res) {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
-    // Verify invoice exists and is in a deletable state (draft or cancelled only)
+    // BO-8: only a draft that was never sent can be removed. A sent or
+    // cancelled invoice is a record the client may hold, so it is retained
+    // (cancel it instead). Every removal leaves an audit snapshot.
     const inv = await pool.query(
-      'SELECT id, status FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3',
+      `SELECT id, status, invoice_number, total, client_email, sent_at
+         FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3`,
       [req.params.invoiceId, access.id, access.owner_id]
     );
-    if (!inv.rows[0]) return res.status(404).json({ error: 'Invoice not found' });
+    const invoice = inv.rows[0];
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-    if (!['draft', 'cancelled'].includes(inv.rows[0].status)) {
-      return res.status(400).json({ error: `Cannot delete invoice in '${inv.rows[0].status}' status. Only draft and cancelled invoices can be deleted.` });
+    if (invoice.status !== 'draft' || invoice.sent_at) {
+      return res.status(400).json({
+        error: `Invoices that were sent or cancelled are kept for your records. Only unsent drafts can be deleted.`,
+        code: 'invoice_retained',
+      });
     }
 
-    // Soft-delete or hard-delete (status check is sufficient authorization)
     const result = await pool.query(
-      'DELETE FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3 RETURNING id',
+      `DELETE FROM business_invoices
+        WHERE id = $1 AND business_id = $2 AND user_id = $3 AND status = 'draft' AND sent_at IS NULL
+        RETURNING id`,
       [req.params.invoiceId, access.id, access.owner_id]
     );
-    if (!result.rows.length) return res.status(500).json({ error: 'Delete failed unexpectedly' });
+    if (!result.rows.length) return res.status(409).json({ error: 'The invoice changed; reload before retrying.' });
+    await logBusinessAction(req, {
+      business_id: access.id,
+      action: 'business.invoice.deleted',
+      target_type: 'invoice',
+      target_id: invoice.id,
+      before_state: {
+        invoice_number: invoice.invoice_number,
+        status: invoice.status,
+        total: invoice.total,
+        client_email: invoice.client_email,
+      },
+    });
     return res.json({ ok: true });
   } catch (err) {
     logger.error('deleteInvoice error', { userId: req.user?.id, businessId: req.params?.id, invoiceId: req.params?.invoiceId, err: err.message });
@@ -656,42 +782,91 @@ async function updateHelperInvoice(req, res) {
 }
 
 // ── Mark helper invoice paid ───────────────────────────────────────────────────
+const HELPER_INVOICE_MARKABLE_STATUSES = new Set(['sent', 'overdue', 'partial', 'viewed']);
+
 async function markHelperInvoicePaid(req, res) {
   try {
     const userId = req.user.id;
     const invoiceId = req.params.invoiceId;
     const { amount } = req.body;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : null;
 
-    // Fetch current invoice
-    const { rows: [existing] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL',
-      [invoiceId, userId]
-    );
-    if (!existing) return res.status(404).json({ error: 'Invoice not found' });
-    const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
-    if (paidAmount.error) {
-      const code = paidAmount.error.includes('fully paid') ? 409 : 400;
-      return res.status(code).json({ error: paidAmount.error });
-    }
-    const newPaidTotal = paidAmount.targetPaid != null
-      ? paidAmount.targetPaid
-      : round2(Number(existing.amount_paid || 0) + paidAmount.value);
+    const inv = await withTransaction(pool, async (client) => {
+      const { rows: [existing] } = await client.query(
+        `SELECT * FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL FOR UPDATE`,
+        [invoiceId, userId]
+      );
+      if (!existing) {
+        const err = new Error('Invoice not found');
+        err.status = 404;
+        throw err;
+      }
+      if (existing.status === 'paid') {
+        const err = new Error('Invoice is already fully paid');
+        err.status = 409;
+        throw err;
+      }
+      if (existing.status === 'cancelled' || existing.status === 'voided') {
+        const err = new Error(`Cannot record payment on invoice in '${existing.status}' status`);
+        err.status = 409;
+        throw err;
+      }
+      if (existing.status === 'draft') {
+        const err = new Error('Send the invoice before recording payment');
+        err.status = 409;
+        throw err;
+      }
+      if (!HELPER_INVOICE_MARKABLE_STATUSES.has(existing.status)) {
+        const err = new Error(`Cannot record payment on invoice in '${existing.status}' status`);
+        err.status = 409;
+        throw err;
+      }
+      const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
+      if (paidAmount.error) {
+        const err = new Error(paidAmount.error);
+        err.status = paidAmount.error.includes('fully paid') ? 409 : 400;
+        throw err;
+      }
+      const newPaidTotal = paidAmount.targetPaid != null
+        ? paidAmount.targetPaid
+        : round2(Number(existing.amount_paid || 0) + paidAmount.value);
+      const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
+      const newStatus = isFullyPaid ? 'paid' : 'partial';
 
-    const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
-    const newStatus   = isFullyPaid ? 'paid' : 'partial';
+      const { rows: [updated] } = await client.query(
+        `UPDATE business_invoices SET
+           amount_paid = $1,
+           status      = $2,
+           paid_at     = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
+           updated_at  = NOW()
+         WHERE id = $3 AND user_id = $4 AND business_id IS NULL
+         RETURNING *`,
+        [newPaidTotal, newStatus, invoiceId, userId]
+      );
 
-    const { rows: [inv] } = await pool.query(`
-      UPDATE business_invoices SET
-        amount_paid = $1,
-        status      = $2,
-        paid_at     = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
-        updated_at  = NOW()
-      WHERE id = $3 AND user_id = $4 AND business_id IS NULL
-      RETURNING *
-    `, [newPaidTotal, newStatus, invoiceId, userId]);
+      await client.query(
+        `INSERT INTO admin_audit_log (admin_id, action, target_type, description, after_state)
+         VALUES ($1, $2, $3, $4, $5::jsonb)`,
+        [
+          userId,
+          'helper_invoice_payment_recorded',
+          'helper_invoice',
+          reason || null,
+          {
+            invoiceId: Number(invoiceId),
+            previousStatus: existing.status,
+            newStatus,
+            amountPaid: paidAmount.value,
+            newPaidTotal,
+          },
+        ]
+      );
+      return updated;
+    }, 'helper_invoice_mark_paid');
 
     return res.json({ invoice: inv });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
     logger.error('markHelperInvoicePaid error', { err: err.message });
     return res.status(500).json({ error: 'Failed to mark invoice paid' });
   }
@@ -703,22 +878,36 @@ async function deleteHelperInvoice(req, res) {
     const userId = req.user.id;
     const invoiceId = req.params.invoiceId;
 
-    // Verify invoice exists and is in a deletable state
+    // BO-8: same retention rule as business invoices: only unsent drafts are
+    // removable, and the removal is logged with a snapshot.
     const inv = await pool.query(
-      'SELECT id, status FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL',
+      `SELECT id, status, invoice_number, total, sent_at
+         FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL`,
       [invoiceId, userId]
     );
-    if (!inv.rows[0]) return res.status(404).json({ error: 'Invoice not found' });
+    const invoice = inv.rows[0];
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-    if (!['draft', 'cancelled'].includes(inv.rows[0].status)) {
-      return res.status(400).json({ error: `Cannot delete invoice in '${inv.rows[0].status}' status. Only draft and cancelled invoices can be deleted.` });
+    if (invoice.status !== 'draft' || invoice.sent_at) {
+      return res.status(400).json({
+        error: 'Invoices that were sent or cancelled are kept for your records. Only unsent drafts can be deleted.',
+        code: 'invoice_retained',
+      });
     }
 
     const result = await pool.query(
-      'DELETE FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL RETURNING id',
+      `DELETE FROM business_invoices
+        WHERE id = $1 AND user_id = $2 AND business_id IS NULL AND status = 'draft' AND sent_at IS NULL
+        RETURNING id`,
       [invoiceId, userId]
     );
-    if (!result.rows.length) return res.status(500).json({ error: 'Delete failed unexpectedly' });
+    if (!result.rows.length) return res.status(409).json({ error: 'The invoice changed; reload before retrying.' });
+    logger.info('Helper invoice deleted', {
+      userId,
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoice_number,
+      total: invoice.total,
+    });
     return res.json({ ok: true });
   } catch (err) {
     logger.error('deleteHelperInvoice error', { userId: req.user?.id, invoiceId: req.params?.invoiceId, err: err.message });
@@ -1183,7 +1372,7 @@ async function getInvoicePayments(req, res) {
 
 module.exports = {
   listInvoices, getInvoice, getPublicInvoice, createInvoice,
-  updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
+  updateInvoice, markInvoicePaid, submitBusinessInvoicePaymentProof, deleteInvoice, sendInvoice,
   listHelperInvoices, createHelperInvoice, updateHelperInvoice,
   markHelperInvoicePaid, deleteHelperInvoice, sendHelperInvoice,
   voidInvoice, voidHelperInvoice,

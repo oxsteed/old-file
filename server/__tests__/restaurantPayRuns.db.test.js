@@ -119,6 +119,7 @@ ddescribe('F-22 pay-run records', () => {
   beforeAll(async () => {
     const owner = await makeUser();
     const checker = await makeUser();
+    const payrollApprover = await makeUser();
     const manager = await makeUser();
     const { rows: [biz] } = await pool.query(
       'INSERT INTO businesses (user_id, business_name) VALUES ($1, $2) RETURNING id',
@@ -142,10 +143,12 @@ ddescribe('F-22 pay-run records', () => {
     // the maker. Owner role holds every permission in the mock, same
     // as the maker, so the only difference is identity.
     accessByUser.set(String(checker), { ...base, effective_role: 'owner', effective_membership_id: null });
+    // P-5: never appears on a pay-run line; only used to approve runs that pay others.
+    accessByUser.set(String(payrollApprover), { ...base, effective_role: 'owner', effective_membership_id: null });
     accessByUser.set(String(manager), {
       ...base, effective_role: 'manager', effective_membership_id: membership.id,
     });
-    F = { owner, checker, manager, businessId: biz.id, restaurantId: rest.id };
+    F = { owner, checker, payrollApprover, manager, businessId: biz.id, restaurantId: rest.id };
   });
 
   afterAll(async () => {
@@ -436,6 +439,8 @@ ddescribe('F-22 pay-run records', () => {
     expect(created.err).toBeNull();
     const runId = created.res.payload.payRun.id;
     // Two waged lines with known totals: 17000 + 9000 = 26000.
+    const staffA = await makeUser();
+    const staffB = await makeUser();
     const { rows: lines } = await pool.query(
       `INSERT INTO restaurant_pay_run_lines
          (pay_run_id, staff_user_id, staff_label, regular_hours, overtime_hours,
@@ -445,7 +450,7 @@ ddescribe('F-22 pay-run records', () => {
          ($1, $2, 'Ana', 10, 0, 1500, 15000, 15000, 2000, 500, 0, 1500, 17000),
          ($1, $3, 'Ben', 5, 0, 1800, 9000, 9000, 0, 0, 0, 0, 9000)
        RETURNING id, total_pay_cents`,
-      [runId, F.owner, F.checker]
+      [runId, staffA, staffB]
     );
     const [lineA, lineB] = lines;
     const finalized = await call(
@@ -478,7 +483,7 @@ ddescribe('F-22 pay-run records', () => {
 
     const approved = await call(
       controller.approvePayRun,
-      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId }, user: { id: F.checker } })
+      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId }, user: { id: F.payrollApprover } })
     );
     expect(approved.err).toBeNull();
 
@@ -564,6 +569,8 @@ ddescribe('F-22 pay-run records', () => {
     );
     expect(created.err).toBeNull();
     const runId = created.res.payload.payRun.id;
+    const staffA = await makeUser();
+    const staffB = await makeUser();
     const { rows: lines } = await pool.query(
       `INSERT INTO restaurant_pay_run_lines
          (pay_run_id, staff_user_id, staff_label, regular_hours,
@@ -571,7 +578,7 @@ ddescribe('F-22 pay-run records', () => {
        VALUES ($1, $2, 'Ana', 10, 1500, 15000, 0, 0, 15000),
               ($1, $3, 'Ben', 5, 1800, 9000, 0, 0, 9000)
        RETURNING id`,
-      [runId, F.owner, F.checker]
+      [runId, staffA, staffB]
     );
     await call(
       controller.finalizePayRun,
@@ -579,7 +586,7 @@ ddescribe('F-22 pay-run records', () => {
     );
     await call(
       controller.approvePayRun,
-      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId }, user: { id: F.checker } })
+      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId }, user: { id: F.payrollApprover } })
     );
     const recorded = await call(
       controller.recordPayRunDisbursement,
@@ -607,6 +614,8 @@ ddescribe('F-22 pay-run records', () => {
     );
     expect(created.err).toBeNull();
     const runId = created.res.payload.payRun.id;
+    const staffA = await makeUser();
+    const staffB = await makeUser();
     const { rows: lines } = await pool.query(
       `INSERT INTO restaurant_pay_run_lines
          (pay_run_id, staff_user_id, staff_label, regular_hours,
@@ -614,7 +623,7 @@ ddescribe('F-22 pay-run records', () => {
        VALUES ($1, $2, 'Ana', 10, 1500, 15000, 0, 0, 15000),
               ($1, $3, 'Ben', 5, 1800, 9000, 0, 0, 9000)
        RETURNING id, total_pay_cents`,
-      [runId, F.owner, F.checker]
+      [runId, staffA, staffB]
     );
     await call(
       controller.finalizePayRun,
@@ -622,7 +631,7 @@ ddescribe('F-22 pay-run records', () => {
     );
     await call(
       controller.approvePayRun,
-      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId }, user: { id: F.checker } })
+      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId }, user: { id: F.payrollApprover } })
     );
     const payoutId = crypto.randomUUID();
     await pool.query(
@@ -669,13 +678,14 @@ ddescribe('F-22 pay-run records', () => {
     );
     expect(created2.err).toBeNull();
     const runId2 = created2.res.payload.payRun.id;
+    const staffC = await makeUser();
     const { rows: lines2 } = await pool.query(
       `INSERT INTO restaurant_pay_run_lines
          (pay_run_id, staff_user_id, staff_label, regular_hours,
           hourly_wage_cents, wages_cents, gross_tips_cents, net_tips_cents, total_pay_cents)
        VALUES ($1, $2, 'Ana', 10, 1500, 15000, 0, 0, 15000)
        RETURNING id`,
-      [runId2, F.owner]
+      [runId2, staffC]
     );
     await call(
       controller.finalizePayRun,
@@ -683,7 +693,7 @@ ddescribe('F-22 pay-run records', () => {
     );
     await call(
       controller.approvePayRun,
-      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId2 }, user: { id: F.checker } })
+      mockReq({ params: { restaurantId: F.restaurantId, payRunId: runId2 }, user: { id: F.payrollApprover } })
     );
     const recorded = await call(
       controller.recordPayRunDisbursement,

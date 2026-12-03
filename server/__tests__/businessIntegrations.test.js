@@ -146,7 +146,16 @@ describe('business integrations controls', () => {
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toMatch(/INSERT INTO business_integrations/);
     expect(params[1]).toBe('api_access');
-    expect(JSON.parse(params[5]).api_key).toBe(res.body.api_key);
+    // BO-4: only a digest and the last four characters are stored; the key is
+    // returned once and never written in plaintext.
+    const stored = JSON.parse(params[5]);
+    expect(stored.api_key).toBeUndefined();
+    expect(stored.api_key_hash).toBe(require('crypto').createHash('sha256').update(res.body.api_key).digest('hex'));
+    expect(stored.api_key_last4).toBe(res.body.api_key.slice(-4));
+    expect(sql).toMatch(/- 'api_key'\)/);
+    // BO-3: the regeneration is written to the business audit log.
+    expect(mockQuery.mock.calls[1][0]).toMatch(/INSERT INTO business_audit_log/);
+    expect(mockQuery.mock.calls[1][1][3]).toBe('business.integration.api_key_regenerated');
   });
 
   test('updates lightweight integration flags', async () => {

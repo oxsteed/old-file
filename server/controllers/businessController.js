@@ -866,11 +866,15 @@ async function completeBusinessOnboarding(req, res, next) {
     }, 'business_publish');
 
     if (denied) {
+      const businessGate = require('../services/access/businessGate');
+      const needsIdentity = denied.code === 'identity_verification_required';
       return res.status(403).json({
-        error: 'This needs approved access first.',
-        code: 'access_required',
+        error: businessGate.gateMessage(denied),
+        code: denied.code || 'access_required',
         capability: denied.capability,
-        next: `/settings/applications?apply=${encodeURIComponent(denied.capability)}`,
+        next: needsIdentity
+          ? '/verify-identity'
+          : `/settings/applications?apply=${encodeURIComponent(denied.capability)}`,
       });
     }
     return res.json({ business: withBusinessCapabilities(business), readiness });

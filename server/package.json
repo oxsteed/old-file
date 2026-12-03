@@ -96,19 +96,22 @@
   "overrides": {
     "deepmerge": "file:vendor/deepmerge",
     "axios": "1.20.0",
-    "engine.io": "6.6.12",
+    "engine.io": "6.6.13",
     "form-data": "4.0.6",
     "argparse": "2.0.1",
     "proxy-addr": "2.0.8",
-    "ws": "8.23.0",
+    "ws": "8.23.1",
     "fast-xml-parser": "5.12.1",
     "qs": "6.17.1",
     "follow-redirects": "1.16.3",
     "archiver-utils": {
-      "glob": "14.0.6"
+      "glob": {
+        ".": "14.0.7",
+        "minimatch": "11.0.10"
+      }
     },
-    "minimatch@11": "11.0.8",
-    "cross-spawn": "7.1.0"
+    "minimatch@11": "11.0.10",
+    "cross-spawn": "7.1.2"
   },
   "devDependencies": {
     "deepmerge": "file:vendor/deepmerge",

@@ -1300,6 +1300,19 @@ async function approvePayRunTx(client, { restaurantId, payRunId, approverUserId 
       'pay_run_self_approval'
     );
   }
+  const { rows: ownWages } = await client.query(
+    `SELECT 1 FROM restaurant_pay_run_lines
+      WHERE pay_run_id = $1 AND staff_user_id = $2
+      LIMIT 1`,
+    [payRunId, approverUserId]
+  );
+  if (ownWages.length) {
+    throw new AppError(
+      'You cannot approve a pay run that includes your own wages; another payroll manager must approve',
+      403,
+      'pay_run_self_wages_approval'
+    );
+  }
   const { rows: [updated] } = await client.query(
     `UPDATE restaurant_pay_runs
         SET approved_by = $2, approved_at = NOW(), updated_at = NOW()

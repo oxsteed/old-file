@@ -54,9 +54,10 @@ test('general-flow helper with summary flags but pending identity is NOT complet
   assert.equal(isHelperOnboardingComplete(freshSignup), false);
 });
 
-test('verified identity completes, via Didit or via the id_verified column', () => {
+test('H-1: only a verified Didit status completes identity; the id_verified display flag is never enough', () => {
   assert.equal(isHelperOnboardingComplete(verifiedHelper), true);
-  assert.equal(isHelperOnboardingComplete({ ...verifiedHelper, didit_status: 'pending', id_verified: true }), true);
+  assert.equal(isHelperOnboardingComplete({ ...verifiedHelper, didit_status: 'pending', id_verified: true }), false);
+  assert.equal(isHelperOnboardingComplete({ ...verifiedHelper, didit_status: null, id_verified: true, identity_verified: true }), false);
 });
 
 test('each missing step blocks completion', () => {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -1453,12 +1454,17 @@ function HelperDelivery({ t }) {
 
   const loadJobs = useCallback(async (options = {}) => {
     const append = options.append === true;
-    if (append) setLoadingMore(true);
-    else setLoading(true);
-    setError('');
+    const silent = options.silent === true;
+    if (!silent) {
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+      setError('');
+    }
     try {
       const offset = append ? jobsRef.current.length : 0;
-      const response = await listDeliveryJobs({ ...feedGeoParams(), limit: FEED_PAGE_LIMIT, offset });
+      // A live refresh keeps every page already loaded instead of snapping back to page one.
+      const limit = silent ? Math.max(FEED_PAGE_LIMIT, jobsRef.current.length) : FEED_PAGE_LIMIT;
+      const response = await listDeliveryJobs({ ...feedGeoParams(), limit, offset });
       const nextJobs = response.jobs || [];
       jobsRef.current = append ? [...jobsRef.current, ...nextJobs] : nextJobs;
       setJobs(jobsRef.current);
@@ -1466,14 +1472,19 @@ function HelperDelivery({ t }) {
       setCanDrive(response.canDrive === true);
       setInternalDriver(response.internalDriver === true);
     } catch (requestError) {
-      setError(deliveryError(requestError, t, 'delivery.errors.load'));
+      if (!silent) setError(deliveryError(requestError, t, 'delivery.errors.load'));
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (!silent) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [t, feedGeoParams]);
 
   useEffect(() => { loadJobs(); }, [loadJobs]);
+
+  // D-4: the driver job board shows newly posted, claimed and released jobs live.
+  useLiveRefresh(() => loadJobs({ silent: true }), { notificationTypes: ['delivery_*'] });
 
   // Group 9 partials Wave 2 Batch Q (491, G9-B11, D-559): "My claimed"
   // is its own server-filtered history, not a client-side slice of the

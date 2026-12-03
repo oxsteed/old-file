@@ -4,12 +4,13 @@ import PageLoadingState from './components/PageLoadingState';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import api from './api/axios';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import './i18n'; // initialise i18next before any component renders
 import ProtectedRoute from './components/ProtectedRoute';
@@ -395,12 +396,22 @@ function LegacyRegisterRedirect() {
   return <Navigate to={resolveLegacyRegisterPath(mode)} replace />;
 }
 
-// /orders/:id redirects to the canonical food order route since the
-// orders list only contains food orders.
+// C-15: /orders/:id resolves the order's family instead of assuming food.
+// A marketplace order the caller owns lands on its marketplace page; anything
+// else falls through to the food order route (which shows its own not-found).
 function OrderIdRedirect() {
   const { id } = useParams();
   const location = useLocation();
-  return <Navigate to={{ pathname: `/food/orders/${id}`, search: location.search }} replace />;
+  const [target, setTarget] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    api.get(`/orders/${encodeURIComponent(id)}`)
+      .then(() => { if (!cancelled) setTarget(`/marketplace/orders/${id}`); })
+      .catch(() => { if (!cancelled) setTarget(`/food/orders/${id}`); });
+    return () => { cancelled = true; };
+  }, [id]);
+  if (!target) return <PageShell><PageLoadingState /></PageShell>;
+  return <Navigate to={{ pathname: target, search: location.search }} replace />;
 }
 
 function RouteLoadingFallback() {
@@ -588,7 +599,7 @@ export default function App() {
                     <Route path="/saved-searches"         element={<Guarded><ProtectedRoute><SavedSearchesPage /></ProtectedRoute></Guarded>} />
                     <Route path="/jobs/:id/edit"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><JobEditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/jobs/:id"                element={<Guarded><JobDetailPage /></Guarded>} />
-                    <Route path="/bids/:bidId"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><BidDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/bids/:bidId"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><BidDetailPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/jobs/public/:jobId"      element={<JobPublicPage />} />
                     <Route path="/profile/:id"             element={<Guarded><PublicProfile /></Guarded>} />
                     <Route path="/helpers"                 element={<Guarded><HelpersDirectoryPage /></Guarded>} />
@@ -617,7 +628,7 @@ export default function App() {
                     <Route path="/media/messages"          element={<Guarded><ProtectedRoute><MediaLaunchGate><MediaShell><MediaMessagesPage /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
                     <Route path="/media/:handle"           element={<Guarded><MediaLaunchGate><MediaShell><MediaActorPage /></MediaShell></MediaLaunchGate></Guarded>} />
                     <Route path="/direct/view-quote"       element={<Guarded><DirectPortalPage view="lookup" /></Guarded>} />
-                    <Route path="/quote/:token" element={<Guarded><SharedBusinessQuotePage /></Guarded>} />
+                    <Route path="/quote/:token" element={<Guarded><PageShell><SharedBusinessQuotePage /></PageShell></Guarded>} />
                     <Route path="/direct/quotes/:id"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><DirectPortalPage view="quote" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/direct/book-slot"       element={<Guarded><DirectBookSlotPage /></Guarded>} />
                     <Route path="/direct/book/:id"         element={<Guarded><ProtectedRoute><RouteErrorBoundary><DirectPortalPage view="book" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
@@ -644,7 +655,7 @@ export default function App() {
                     <Route path="/request-quote"          element={<Guarded><DirectPortalPage view="request" /></Guarded>} />
                     <Route path="/quote-request"          element={<Guarded><DirectPortalPage view="request" /></Guarded>} />
                     <Route path="/consulting/feedback/:sessionId/:token" element={<Guarded><ConsultingFeedbackPage /></Guarded>} />
-                    <Route path="/business-launch-status"  element={<Guarded><BusinessLaunchStatusPage /></Guarded>} />
+                    <Route path="/business-launch-status"  element={<Guarded><PageShell><BusinessLaunchStatusPage /></PageShell></Guarded>} />
                     <Route path="/franchise/apply"         element={<Guarded><FranchiseIntakePage /></Guarded>} />
                     <Route path="/franchise/status"        element={<Guarded><ProtectedRoute><RouteErrorBoundary><FranchiseApplicantDashboard /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/franchise/territory"     element={<Guarded><ProtectedRoute><RouteErrorBoundary><FranchiseTerritoryOpsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
@@ -674,7 +685,7 @@ export default function App() {
                     <Route path="/my-quotes"               element={<Guarded><ProtectedRoute><MyQuotesPage /></ProtectedRoute></Guarded>} />
                     <Route path="/tool-rentals/analytics"  element={<Guarded><ProtectedRoute><ToolRentalsAnalytics /></ProtectedRoute></Guarded>} />
                     <Route path="/invoice/p/:token"        element={<Guarded><PublicInvoiceView /></Guarded>} />
-                    <Route path="/bookings/status/:token"   element={<Guarded><PublicBookingStatusPage /></Guarded>} />
+                    <Route path="/bookings/status/:token"   element={<Guarded><PageShell><PublicBookingStatusPage /></PageShell></Guarded>} />
                     {/* Slice 8e (D-974): public expiring portfolio link, token-gated, no sign-in. */}
                     <Route path="/learn/portfolio/:token"   element={<Guarded><PublicPortfolioPage /></Guarded>} />
                     {/* Slice 8h (D-988): public application result link, token-gated, no sign-in. */}
@@ -685,9 +696,9 @@ export default function App() {
                     {/* Slice 6g (D-864): buyer-facing kit preview, public like
                         product browsing — no sign-in required. */}
                     <Route path="/kits/:kitId"             element={<Guarded><KitPreviewPage /></Guarded>} />
-                    <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><ShoppingCartPage /></ProtectedRoute></Guarded>} />
-                    <Route path="/shared-cart/:shareToken" element={<Guarded><SharedCartPage /></Guarded>} />
-                    <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><CheckoutPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><PageShell><ShoppingCartPage /></PageShell></ProtectedRoute></Guarded>} />
+                    <Route path="/shared-cart/:shareToken" element={<Guarded><PageShell><SharedCartPage /></PageShell></Guarded>} />
+                    <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><CheckoutPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Marketplace order detail lives under /marketplace/orders, NOT
                         /checkout: the order page is buyer-scoped and read-only, and
                         keeping it out of the /checkout prefix avoids coupling it to
@@ -886,9 +897,9 @@ export default function App() {
                     <Route path="/delivery"                  element={<Guarded><DeliveryRoute /></Guarded>} />
                     <Route path="/delivery/jobs/:id"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><DeliveryDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Weekly self-audit 2026-11-04 item 9: driver payout history. Read-only; the endpoint scopes to the signed-in driver. */}
-                    <Route path="/delivery/payouts"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverPayoutHistoryPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/delivery/payouts"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><DriverPayoutHistoryPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 14 Slice 5j (747): payout detail. Read-only; the endpoint scopes to the payout's driver or the operations workspace. */}
-                    <Route path="/delivery/payouts/:payoutId"   element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverPayoutDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/delivery/payouts/:payoutId"   element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><DriverPayoutDetailPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 9 Slice F (item 495): the driver's weekly work report. Read-only; the endpoint scopes to the signed-in driver. */}
                     <Route path="/delivery/weekly-report"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverWeeklyReportPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 9 Slice G (item 500): the driver's shifts and closeout. The endpoint scopes to the signed-in driver. */}

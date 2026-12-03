@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import OxSteedIcon from '../components/OxSteedIcon';
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../styles/HomePage.css';
@@ -13,8 +14,11 @@ import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import { DEFAULT_DIRECT_PROFILE, loadDirectProfile } from '../api/direct';
 import { getSharedBrowserLocation } from '../utils/browserLocation';
 import RecentlyViewedStrip from '../components/RecentlyViewedStrip';
+import { routeLoaders } from '../utils/routePrefetch';
 
-const DirectCatalogPanels = lazy(() => import('./DirectCatalogLanding').then(({ DirectCatalogPanels: Component }) => ({ default: Component })));
+const DirectCatalogPanels = lazy(() =>
+  routeLoaders.direct().then((mod) => ({ default: mod.DirectCatalogPanels })),
+);
 
 const SHOW_DISCOVER_SEARCH_TAB = LAUNCH_VISIBILITY.discoverEverything;
 const SHOW_BUSINESS_ASCENSION_CONSULTING = LAUNCH_VISIBILITY.businessAscension;
@@ -63,42 +67,6 @@ const OXSTEED_SERVICE_PROFILE = {
   ],
 };
 
-/** The real OxSteed brand icon (4-arrow clockwise ring with inner circle) */
-function OxSteedIcon({ size = 26 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 512 512"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <rect width="512" height="512" rx="88" fill="#16213e"/>
-      <path d="M 40 285 A 218 218 0 0 1 173 55 L 211 26 A 178 178 0 0 0 80 279 Z" fill="#F97316"/>
-      <path d="M 228 40 A 218 218 0 0 1 457 173 L 486 211 A 178 178 0 0 0 233 80 Z" fill="#F97316"/>
-      <path d="M 472 228 A 218 218 0 0 1 339 457 L 301 486 A 178 178 0 0 0 433 233 Z" fill="#F97316"/>
-      <path d="M 284 472 A 218 218 0 0 1 55 339 L 26 301 A 178 178 0 0 0 279 433 Z" fill="#F97316"/>
-      <circle cx="256" cy="256" r="145" fill="#F97316"/>
-      <text
-        x="256" y="236"
-        textAnchor="middle"
-        dominantBaseline="middle"
-        fontFamily="Arial Black, Arial, Helvetica, system-ui, sans-serif"
-        fontWeight="900"
-        fontSize="90"
-        fill="#FFFFFF"
-      >OxS</text>
-      <polyline
-        points="131,305 172,305 184,295 194,268 204,326 214,297 224,305 381,305"
-        fill="none"
-        stroke="#FFFFFF"
-        strokeWidth="7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function HomeCompanySection() {
   const { t, i18n } = useTranslation();

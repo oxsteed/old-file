@@ -3,12 +3,14 @@
  *
  * Renders a fixed orange bar at the top of the page whenever the current
  * browser tab has an active impersonation session (detected via sessionStorage).
+ * The sticky navbar and page content are offset below it through the
+ * --ox-impersonation-banner-height custom property.
  * Clicking "Exit Impersonation" clears the session and closes the tab.
  *
  * Usage: render once, high in the component tree, e.g. in App.jsx just inside
  * the router but outside <Routes>. It renders nothing during normal sessions.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { UserX, LogOut }       from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -17,6 +19,7 @@ import {
   IMPERSONATION_JTI_KEY,
 } from '../lib/impersonationStorage';
 import api from '../api/axios';
+import './ImpersonationBanner.css';
 
 export default function ImpersonationBanner() {
   const [impUser, setImpUser] = useState(null);
@@ -28,6 +31,35 @@ export default function ImpersonationBanner() {
       try { setImpUser(JSON.parse(raw)); } catch (_) {}
     }
   }, []);
+
+  const bannerRef = useRef(null);
+  const active = !!impUser;
+
+  // The banner is fixed, so it reserves no layout space. Publish its measured
+  // height so the sticky navbar and page content sit below it instead of
+  // underneath it (see ImpersonationBanner.css and Navbar.css).
+  useEffect(() => {
+    if (!active) return undefined;
+    const root = document.documentElement;
+    const node = bannerRef.current;
+    const publish = () => {
+      if (node) root.style.setProperty('--ox-impersonation-banner-height', `${node.offsetHeight}px`);
+    };
+    root.setAttribute('data-impersonating', 'true');
+    publish();
+    let observer = null;
+    if (node && typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(publish);
+      observer.observe(node);
+    }
+    window.addEventListener('resize', publish);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', publish);
+      root.removeAttribute('data-impersonating');
+      root.style.removeProperty('--ox-impersonation-banner-height');
+    };
+  }, [active]);
 
   if (!impUser) return null;
 
@@ -59,8 +91,8 @@ export default function ImpersonationBanner() {
 
   return (
     <div
-      style={{ zIndex: 99999 }}
-      className="fixed top-0 start-0 end-0 flex items-center justify-between
+      ref={bannerRef}
+      className="ox-impersonation-banner fixed top-0 start-0 end-0 flex items-center justify-between
                  gap-3 px-4 py-2.5
                  bg-orange-500 text-white text-sm font-semibold shadow-lg"
       role="alert"

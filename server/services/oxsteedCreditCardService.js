@@ -1147,6 +1147,29 @@ async function assertCustomerCashOutCapacity(client, { customerId, amountCents, 
         AND debit_account.customer_id = $2`,
     [currency, customerId, `oxsteed-credit-cash-out-limit:${customerId}:${currency}`]
   );
+  // BO-10: Credit a business funded for a member is spendable, never cashable.
+  // There are no per-source buckets in the wallet, so the lifetime total of
+  // completed business-funded top-ups is held back from cash-out. That errs
+  // toward the closed-loop rule: spent-down balances can under-state what is
+  // cashable, but a business-funded balance can never leave as cash.
+  const { rows: [walletRow] } = await client.query(
+    `SELECT a.balance_cents, COALESCE(a.reserved_cents, 0) AS reserved_cents,
+            COALESCE((SELECT SUM(tp.amount_cents) FROM oxsteed_credit_topups tp
+                       WHERE tp.customer_id = a.customer_id AND tp.currency_code = a.currency_code
+                         AND tp.status = 'completed' AND tp.funded_by_business_id IS NOT NULL), 0) AS business_funded_cents
+       FROM oxsteed_credit_accounts a
+      WHERE a.customer_id = $1 AND a.account_type = 'customer_wallet' AND a.currency_code = $2`,
+    [customerId, currency]
+  );
+  if (walletRow) {
+    const cashableCents = Number(walletRow.balance_cents) - Number(walletRow.reserved_cents) - Number(walletRow.business_funded_cents);
+    if (Number(walletRow.business_funded_cents) > 0 && amountCents > Math.max(0, cashableCents)) {
+      throw new AppError('Credit funded by a business can be spent but not cashed out', 409, 'credit_business_funded_not_cashable', {
+        requestedCents: String(amountCents),
+        cashableCents: String(Math.max(0, cashableCents)),
+      });
+    }
+  }
   const cashOutCount = Number(rows[0]?.cash_out_count || 0);
   const cashOutCents = Number(rows[0]?.cash_out_cents || 0);
   if (cashOutCount >= MAX_DAILY_CUSTOMER_CASH_OUT_COUNT || cashOutCents + amountCents > MAX_DAILY_CUSTOMER_CASH_OUT_CENTS) {
@@ -1160,82 +1183,8 @@ async function assertCustomerCashOutCapacity(client, { customerId, amountCents, 
   }
 }
 
-async function cashOutWithCardInTransaction(client, { credential, pin, kioskDeviceId, partnerId = null, amountCents, currencyCode = null, idempotencyKey, correlationId, requestIp, metadata = {} }) {
-  const amount = parseAmountCents(amountCents);
-  const normalizedIdempotencyKey = normalizeString(idempotencyKey, 160);
-  if (!normalizedIdempotencyKey) throw new AppError('Idempotency-Key is required to cash out', 400, 'credit_idempotency_key_required');
-  if (!kioskDeviceId) throw new AppError('A kiosk device is required to cash out', 400, 'credit_cash_out_kiosk_required');
-
-  // Resolve the card identity (no status gate) and the settlement currency
-  // before the replay check, so the replay can be bound to the same card,
-  // customer, amount, and currency.
-  const cardIdentity = await resolveCardIdentityByCredential(client, credential);
-  const customerAccount = await findCustomerAccount(client, cardIdentity.customer_id, currencyCode || CREDIT_CURRENCY, true);
-  if (!customerAccount) throw new AppError('OxSteed Credit account not found', 404, 'credit_customer_not_found');
-  const currency = assertSupportedCreditCurrency(currencyCode || customerAccount.currency_code);
-
-  const existing = await getExistingCashOutTransaction(client, normalizedIdempotencyKey);
-  if (existing) {
-    assertCashOutReplayMatches(existing, {
-      cardId: cardIdentity.id,
-      customerId: cardIdentity.customer_id,
-      amountCents: amount,
-      currencyCode: currency,
-    });
-    return { transaction: { ...formatTransaction(existing, await loadAccountEntries(client, existing.id)), replayed: true }, replayed: true };
-  }
-
-  const card = await resolveCardByCredential(client, credential);
-  await assertCardOwnerIsActive(client, card.customer_id);
-  await verifyCardPin(client, card, pin);
-  await assertCreditRailEnabled(client);
-  await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`oxsteed-credit-cashout:${card.customer_id}`]);
-
-  // Credit redesign (D-799): the card's daily limit also caps cash-outs.
-  await assertCardSpendLimits(client, card, { amountCents: amount });
-  await assertCustomerCashOutCapacity(client, { customerId: card.customer_id, amountCents: amount, currencyCode: currency });
-  const treasuryAccount = await ensureAccount(client, { accountType: 'platform_treasury', currencyCode: currency });
-
-  const result = await postJournalTransaction(client, {
-    transactionType: 'cash_out',
-    debitAccountId: customerAccount.id,
-    creditAccountId: treasuryAccount.id,
-    amountCents: amount,
-    currencyCode: currency,
-    idempotencyKey: normalizedIdempotencyKey,
-    actorType: 'kiosk',
-    referenceType: 'credit_kiosk_cash_out',
-    referenceId: String(kioskDeviceId),
-    correlationId,
-    requestIp,
-    description: 'OxSteed Credit kiosk cash-out',
-    customerId: card.customer_id,
-    partnerId: null,
-    metadata: { ...normalizeMetadata(metadata), cardId: card.id, kioskDeviceId: String(kioskDeviceId), partnerId: partnerId ? String(partnerId) : null, cardLast4: card.credential_last4 },
-    existingTransaction: null,
-  });
-
-  await client.query(`UPDATE oxsteed_credit_cards SET last_used_at = NOW() WHERE id = $1`, [card.id]);
-  await client.query(
-    `INSERT INTO oxsteed_credit_audit_events
-       (action_type, customer_id, resource_type, resource_id, correlation_id, request_ip, after_state)
-     VALUES ('credit.card.cash_out_completed', $1, 'credit_card', $2, $3, $4, $5::jsonb)`,
-    [card.customer_id, String(card.id), normalizeString(correlationId, 160), requestIp || null, JSON.stringify({ amountCents: amount, currencyCode: currency, kioskDeviceId: String(kioskDeviceId) })]
-  );
-
-  // G13-B3: the cash-out is not done when the leg posts — the cash still
-  // has to leave the machine. Record the dispense as pending in the
-  // same transaction; the kiosk confirms the outcome through
-  // confirmCashOutDispense, which reverses whatever was not dispensed.
-  const { recordCashOutDispense } = require('./creditKioskCashOutDispense');
-  await recordCashOutDispense(client, {
-    transactionId: result.transaction.id,
-    kioskDeviceId,
-    customerId: card.customer_id,
-    amountCents: amount,
-  });
-
-  return { ...result, card: formatCard({ ...card, last_used_at: new Date() }) };
+async function cashOutWithCardInTransaction(_client, _args) {
+  throw new AppError('Kiosk cash-out is no longer available; Credit is closed-loop', 410, 'credit_kiosk_cash_out_removed');
 }
 
 async function cashOutWithCard(args) {

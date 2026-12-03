@@ -33,6 +33,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/food-orders/:id',
   '/admin/messages',
   '/admin/search',
+  '/admin/home/:area',
   '/admin/businesses',
   '/admin/tool-rentals',
   '/admin/planned-needs',

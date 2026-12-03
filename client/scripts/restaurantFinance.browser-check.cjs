@@ -39,22 +39,14 @@ test('restaurant finances: unavailable versus empty, permissions, safeguards, an
   await page.getByLabel(/Payout amount/).fill('24');assert.equal(await page.getByRole('button',{name:'Request payout',exact:true}).isEnabled(),false);
   await page.getByLabel(/Payout amount/).fill('101');assert.equal(await page.getByRole('button',{name:'Request payout',exact:true}).isEnabled(),false);
   await page.getByLabel(/Payout amount/).fill('30');
-  // Native dialogs are timing-sensitive in the shared CI Chrome runner: a
-  // dialog event can be auto-dismissed before Playwright's protocol accept
-  // reaches the page, producing "No dialog is showing" even though the
-  // submit handler ran. Replace confirm for this fixture so the test still
-  // verifies the user-facing amount and the synchronous confirmation branch
-  // without depending on browser-dialog scheduling.
-  await page.evaluate(() => {
-   window.__restaurantFinanceConfirmMessage = null;
-   window.confirm = message => {
-    window.__restaurantFinanceConfirmMessage = String(message);
-    return true;
-   };
-  });
+  // R-12: the payout request confirms in the shared ConfirmDialog (no native
+  // window.confirm), so the check reads the dialog text and confirms inside it.
   await page.getByRole('button',{name:'Request payout',exact:true}).click();
-  const confirmMessage = await page.evaluate(() => window.__restaurantFinanceConfirmMessage);
-  assert.ok(confirmMessage?.includes('$30.00'),'confirmation shows the requested payout amount');
+  const confirmDialog = page.getByRole('dialog');
+  await confirmDialog.waitFor();
+  const confirmMessage = await confirmDialog.innerText();
+  assert.ok(confirmMessage.includes('$30.00'),'confirmation shows the requested payout amount');
+  await confirmDialog.getByRole('button',{name:'Request payout',exact:true}).click();
   await page.waitForFunction(()=>window.calls.some(call=>call.name==='requestWalletPayout'));
   const calls=await page.evaluate(()=>window.calls);assert.equal(calls.find(c=>c.name==='requestWalletPayout').args[1].amountCents,3000);assert.ok(calls.find(c=>c.name==='requestWalletPayout').args[2]);
   await configure({}, {canManagePayouts:false,canManageCredit:true});assert.equal(await page.getByRole('heading',{name:'Bank payouts',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Connect payouts',exact:true}).count(),0);

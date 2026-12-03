@@ -1,0 +1,145 @@
+{
+  "customerOnly": {
+    "accountId": "user-1",
+    "access": {
+      "version": 3,
+      "personal": [
+        "customer"
+      ],
+      "organizations": [],
+      "locations": [],
+      "openRequestCount": 0,
+      "activation": {},
+      "signupResume": null,
+      "signupResumes": []
+    },
+    "flags": {
+      "accessRequests": true,
+      "accessProjection": true,
+      "customerFirstSignup": true,
+      "legacySwitchRetired": true
+    }
+  },
+  "helper": {
+    "accountId": "user-1",
+    "access": {
+      "version": 3,
+      "personal": [
+        "customer",
+        "helper.offer_services"
+      ],
+      "organizations": [],
+      "locations": [],
+      "openRequestCount": 0,
+      "activation": {
+        "helper.offer_services": {
+          "ready": true,
+          "missing": []
+        }
+      },
+      "signupResume": null,
+      "signupResumes": []
+    },
+    "flags": {
+      "accessRequests": true,
+      "accessProjection": true,
+      "customerFirstSignup": true,
+      "legacySwitchRetired": true
+    }
+  },
+  "helperActivationIncomplete": {
+    "accountId": "user-1",
+    "access": {
+      "version": 3,
+      "personal": [
+        "customer",
+        "helper.offer_services"
+      ],
+      "organizations": [],
+      "locations": [],
+      "openRequestCount": 0,
+      "activation": {
+        "helper.offer_services": {
+          "ready": false,
+          "missing": [
+            "identity_verified"
+          ]
+        }
+      },
+      "signupResume": null,
+      "signupResumes": []
+    },
+    "flags": {
+      "accessRequests": true,
+      "accessProjection": true,
+      "customerFirstSignup": true,
+      "legacySwitchRetired": true
+    }
+  },
+  "businessEmployee": {
+    "accountId": "user-1",
+    "access": {
+      "version": 3,
+      "personal": [
+        "customer"
+      ],
+      "organizations": [
+        {
+          "type": "business",
+          "id": "7",
+          "name": "Acme Tile",
+          "role": "employee"
+        }
+      ],
+      "locations": [],
+      "openRequestCount": 0,
+      "activation": {},
+      "signupResume": null,
+      "signupResumes": []
+    },
+    "flags": {
+      "accessRequests": true,
+      "accessProjection": true,
+      "customerFirstSignup": true,
+      "legacySwitchRetired": true
+    }
+  },
+  "restaurantStaff": {
+    "accountId": "user-1",
+    "access": {
+      "version": 3,
+      "personal": [
+        "customer"
+      ],
+      "organizations": [
+        {
+          "type": "business",
+          "id": "9",
+          "name": "Casa",
+          "role": "employee"
+        }
+      ],
+      "locations": [
+        {
+          "type": "restaurant_location",
+          "scopeType": "restaurant_location",
+          "id": "4",
+          "name": "Main",
+          "restaurantId": "5",
+          "businessId": "9",
+          "role": "cashier"
+        }
+      ],
+      "openRequestCount": 0,
+      "activation": {},
+      "signupResume": null,
+      "signupResumes": []
+    },
+    "flags": {
+      "accessRequests": true,
+      "accessProjection": true,
+      "customerFirstSignup": true,
+      "legacySwitchRetired": true
+    }
+  }
+}

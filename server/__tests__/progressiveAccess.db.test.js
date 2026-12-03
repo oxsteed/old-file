@@ -480,7 +480,7 @@ ddescribe('progressive access (real database, mounted routes)', () => {
     expect(view.readiness).toMatchObject({ identity_verified: false });
 
     // Provider callback for A (delivered twice: duplicate) touches only A.
-    await pool.query('UPDATE users SET identity_verified = TRUE WHERE id = $1', [a]);
+    await pool.query("UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1", [a]);
     expect((await evidence.recordIdentityEvidence(a, { provider: 'test' })).updated).toBe(1);
     await evidence.recordIdentityEvidence(a, { provider: 'test' });
     const revA = (await pool.query('SELECT evidence_revision FROM access_requests WHERE id = $1', [ra.id])).rows[0].evidence_revision;

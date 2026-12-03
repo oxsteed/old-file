@@ -104,6 +104,24 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     return id;
   }
 
+  // D-1: driver approval requires a fresh Didit verification.
+  async function makeVerifiedDriver() {
+    const id = await makeUser('helper', { defaultMode: 'helper' });
+    await pool.query(
+      `UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1`,
+      [id],
+    );
+    return id;
+  }
+
+  // D-1: approval is two distinct operators; the first records the request.
+  async function approveDriver(firstOpsId, secondOpsId, body) {
+    const first = await call(localDelivery.upsertDriver, { user: { id: firstOpsId, role: 'admin' }, body });
+    expect(first.next).not.toHaveBeenCalled();
+    expect(first.res.statusCode).toBe(202);
+    return call(localDelivery.upsertDriver, { user: { id: secondOpsId, role: 'admin' }, body });
+  }
+
   function helperUser(id) {
     return { id, role: 'helper', default_mode: 'helper' };
   }
@@ -367,19 +385,17 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
 
   test('454b: upsertDriver persists the dispatch form fields it used to drop', async () => {
     const opsId = await makeUser('admin');
-    const driverId = await makeUser('helper', { defaultMode: 'helper' });
+    const secondOpsId = await makeUser('admin');
+    const driverId = await makeVerifiedDriver();
     const insuranceExpires = new Date(Date.now() + 90 * 86400000).toISOString();
     const availableFrom = new Date(Date.now() + 86400000).toISOString();
     const availableUntil = new Date(Date.now() + 30 * 86400000).toISOString();
-    const { res, next } = await call(localDelivery.upsertDriver, {
-      user: { id: opsId, role: 'admin' },
-      body: {
-        userId: driverId, vehicleType: 'van', maxPayloadLbs: 800,
-        serviceArea: { states: ['OH'] }, maxPieces: 6,
-        fragileSupported: true, perishableSupported: false,
-        insuranceExpiresAt: insuranceExpires, availableFrom, availableUntil,
-        insuranceAcknowledged: true,
-      },
+    const { res, next } = await approveDriver(opsId, secondOpsId, {
+      userId: driverId, vehicleType: 'van', maxPayloadLbs: 800,
+      serviceArea: { states: ['OH'] }, maxPieces: 6,
+      fragileSupported: true, perishableSupported: false,
+      insuranceExpiresAt: insuranceExpires, availableFrom, availableUntil,
+      insuranceAcknowledged: true,
     });
     expect(next).not.toHaveBeenCalled();
     expect(res.statusCode).toBe(201);
@@ -611,14 +627,14 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
 
   test('451d (G9-A8): approval notifies the driver once, with a non-empty localized title', async () => {
     const opsId = await makeUser('admin');
-    const driverId = await makeUser('helper', { defaultMode: 'helper' });
+    const secondOpsId = await makeUser('admin');
+    const driverId = await makeVerifiedDriver();
     await call(localDelivery.selfServeDriverOnboarding, {
       user: helperUser(driverId),
       body: { insuranceAcknowledged: true, vehicleType: 'car', maxPayloadLbs: 100 },
     });
-    const approved = await call(localDelivery.upsertDriver, {
-      user: { id: opsId, role: 'admin' },
-      body: { userId: driverId, vehicleType: 'car', maxPayloadLbs: 100, insuranceAcknowledged: true },
+    const approved = await approveDriver(opsId, secondOpsId, {
+      userId: driverId, vehicleType: 'car', maxPayloadLbs: 100, insuranceAcknowledged: true,
     });
     expect(approved.next).not.toHaveBeenCalled();
     const { rows } = await pool.query(

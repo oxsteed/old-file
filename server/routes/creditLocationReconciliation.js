@@ -15,7 +15,19 @@ const { requireRestaurantAccess } = require('../middleware/scopeGates');
 const { creditExportLimiter } = require('../middleware/rateLimiter');
 const controller = require('../controllers/creditLocationReconciliationController');
 
-router.use(authenticate, requireRestaurantAccess());
+// RC-5: reconciliation shows cash-out and card activity across a restaurant's
+// locations, so the user door is for owners and managers (and audited
+// platform admins), not every member who can open the restaurant.
+function requireReconciliationRole(req, res, next) {
+  if (req.scope?.restaurantViaPlatformAdmin) return next();
+  if (['owner', 'manager'].includes(req.restaurantRole)) return next();
+  return res.status(403).json({
+    error: 'Only the owner or a manager can use Credit reconciliation',
+    code: 'reconciliation_role_required',
+  });
+}
+
+router.use(authenticate, requireRestaurantAccess(), requireReconciliationRole);
 
 // 686: the HQ location picker — every location of the caller's own restaurant.
 // 686: the per-location reconciliation summary.
@@ -41,3 +53,4 @@ router.get('/checklist', controller.userGetChecklist);
 router.post('/closeout-package', creditExportLimiter, controller.userDownloadCloseoutPackage);
 
 module.exports = router;
+module.exports.requireReconciliationRole = requireReconciliationRole;

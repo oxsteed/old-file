@@ -81,10 +81,12 @@ exports.getQuoteByToken = async (req, res, next) => {
   res.set('Cache-Control','no-store');
   try {
     const row = await pool.query(
-      `SELECT id, client_name, title, description, line_items, subtotal_cents,
-              tax_rate, total_cents, status, valid_until, created_at, updated_at, standard_terms
-         FROM business_quotes
-        WHERE token = $1 AND status <> 'draft'`,
+      `SELECT q.id, q.client_name, q.title, q.description, q.line_items, q.subtotal_cents,
+              q.tax_rate, q.total_cents, q.status, q.valid_until, q.created_at, q.updated_at, q.standard_terms,
+              b.business_name, b.logo_url AS business_logo_url
+         FROM business_quotes q
+         LEFT JOIN businesses b ON b.id = q.business_id
+        WHERE q.token = $1 AND q.status <> 'draft'`,
       [token]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Not found' });

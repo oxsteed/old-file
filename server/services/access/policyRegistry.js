@@ -100,7 +100,9 @@ const CAPABILITIES = Object.freeze({
     // business invoices assert a Connect destination
     // (businessInvoiceStripeConnectService), and Credit invoice payments
     // settle in OxSteed Credit (businessInvoiceCreditPayService).
-    activationRequirements: Object.freeze([]),
+    // BO-6: running a business needs the owner's identity (Didit); the
+    // publish gate in businessGate enforces it at the moment of publishing.
+    activationRequirements: Object.freeze(['identity_verified']),
     form: Object.freeze({
       fields: Object.freeze([
         answerField('businessName', 'string', { required: true, maxLength: 255 }),

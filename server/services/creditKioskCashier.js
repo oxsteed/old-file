@@ -501,9 +501,15 @@ async function buildCloseoutChecklist(client, { deviceId, shift, physicalCashRem
   return { items, allPassed: items.every((item) => item.passed), summary: aggSummary };
 }
 
-async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = null }) {
+// RC-6: a shift with a failed closeout item cannot be closed silently, and a
+// shift that handled cash needs a physical count. A cashier who cannot
+// reconcile may still close by writing down why (discrepancyNote); that close
+// is flagged for manager review instead of passing as clean.
+const MIN_DISCREPANCY_NOTE_LENGTH = 10;
+
+async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = null, discrepancyNote = null }) {
   const { withTransaction } = require('../utils/transaction');
-  return withTransaction(pool, async (client) => {
+  const result = await withTransaction(pool, async (client) => {
     const { rows: [row] } = await client.query(
       `SELECT * FROM oxsteed_credit_kiosk_shifts WHERE id = $1 AND device_id = $2 FOR UPDATE`,
       [shiftId, device.id],
@@ -515,6 +521,28 @@ async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = 
     const checklist = await buildCloseoutChecklist(client, {
       deviceId: device.id, shift: { ...shift, closedAt }, physicalCashRemainingCents,
     });
+    const cashHandled = shift.openingCashCents != null
+      || Number(checklist.summary?.cashOutCents || 0) > 0;
+    if (cashHandled && physicalCashRemainingCents == null) {
+      throw new AppError(
+        'Count the cash remaining in the cassette before closing this shift',
+        400,
+        'credit_kiosk_cash_count_required',
+      );
+    }
+    const note = typeof discrepancyNote === 'string' ? discrepancyNote.trim().slice(0, 1000) : '';
+    if (!checklist.allPassed && note.length < MIN_DISCREPANCY_NOTE_LENGTH) {
+      const error = new AppError(
+        'This shift has unresolved closeout items. Resolve them, or record why they cannot be resolved.',
+        409,
+        'credit_kiosk_closeout_failed',
+      );
+      error.details = {
+        failedChecks: checklist.items.filter((item) => !item.passed).map((item) => item.key),
+        checklist: checklist.items,
+      };
+      throw error;
+    }
     const summary = await getShiftSummary(client, {
       deviceId: device.id, shift: { ...shift, closedAt },
     });
@@ -523,6 +551,10 @@ async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = 
       summary,
       checklist: checklist.items,
       allPassed: checklist.allPassed,
+      // RC-4: any cash that left the cassette this shift is reviewed by a
+      // manager, whether or not the checklist passed.
+      requiresManagerReview: !checklist.allPassed || Number(checklist.summary?.cashOutCount || 0) > 0,
+      discrepancyNote: !checklist.allPassed ? note : null,
       physicalCashRemainingCents: physicalCashRemainingCents == null
         ? null
         : Number.parseInt(String(physicalCashRemainingCents), 10),
@@ -533,8 +565,30 @@ async function closeShift(pool, { device, shiftId, physicalCashRemainingCents = 
         WHERE id = $1 RETURNING *`,
       [shiftId, closedAt, JSON.stringify(closeout)],
     );
-    return { shift: formatShift(closed), summary, checklist: checklist.items, allPassed: checklist.allPassed };
+    return {
+      shift: formatShift(closed), summary, checklist: checklist.items, allPassed: checklist.allPassed,
+      requiresManagerReview: closeout.requiresManagerReview,
+    };
   }, 'credit_kiosk_shift_close');
+  if (result.requiresManagerReview) {
+    try {
+      const { recordIncident } = require('./incidentStore');
+      await recordIncident({
+        type: 'oxsteed_credit_kiosk_closeout_review',
+        severity: result.allPassed ? 'info' : 'warning',
+        message: result.allPassed
+          ? 'A kiosk shift that dispensed cash closed and needs manager review'
+          : 'A kiosk shift closed with unresolved closeout items and needs manager review',
+        dedupeKey: `credit-kiosk-closeout-review:${result.shift.id}`,
+        details: { shiftId: String(result.shift.id), deviceId: String(device.id), allPassed: result.allPassed },
+      });
+    } catch (incidentErr) {
+      require('../utils/logger').error('[oxsteed-credit] Failed to record kiosk closeout review incident', {
+        error: incidentErr.message,
+      });
+    }
+  }
+  return result;
 }
 
 module.exports = {

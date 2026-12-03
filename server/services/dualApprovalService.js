@@ -5,19 +5,21 @@
  *
  * Single-admin approval could move money on every rail (job refunds,
  * marketplace refunds, dispute refunds, restaurant payouts, affiliate
- * payouts). Movements at or above the configured threshold are recorded as
- * pending and only execute after a DIFFERENT admin approves them.
+ * payouts). Every movement is recorded as pending and only executes after a
+ * DIFFERENT admin approves it (audit AD-P1-2: maker-checker on all rails,
+ * not only above $500).
  *
- * Threshold (confirmed $500 by Emile, 2026-10-31; audit item 12):
- *   1. platform_settings.money_dual_approval_threshold_cents (runtime tunable;
- *      migration 20261031072649 seeds the confirmed 50000 where unset)
+ * Threshold (informational only since AD-P1-2):
+ *   1. platform_settings.money_dual_approval_threshold_cents
  *   2. env MONEY_DUAL_APPROVAL_THRESHOLD_CENTS
  *   3. default 50000 ($500.00)
+ * The threshold no longer gates anything: no setting, env var or caller
+ * option can make a registered movement execute on a single admin.
  *
  * Fail-closed rules:
- * - Below threshold the executor runs immediately (current single-approval
- *   behavior, now with step-up where the rail already requires it).
- * - At/above threshold the movement is queued 'pending' and nothing moves.
+ * - Every movement is queued 'pending' regardless of amount; nothing moves
+ *   until a different admin approves. requestMoneyMovementApproval never
+ *   returns an unqueued result.
  * - Approval requires a locked row (FOR UPDATE), pending status, and a
  *   checker different from the maker. The executor runs inside the same
  *   transaction that marks the row executed: a crash cannot approve without
@@ -100,18 +102,15 @@ function namespacedIdempotencyKey(movementType, supplied) {
   return `dual-approval:${movementType}:${candidate}`;
 }
 
+const MAX_REFILE_AFTER_REJECTION = 5;
+
 /**
- * Queue a money movement for dual approval, or report that it is below the
- * threshold. Never moves money itself.
+ * Queue a money movement for dual approval. Never moves money itself.
  *
- * Returns { queued: false } when below threshold (caller executes directly),
- * or { queued: true, approval, replay } when queued.
- *
- * forceQueue: always queue, even below the threshold. Business-initiated
- * refund requests (G-20) use this: the requester must never be able to
- * execute the refund themselves, so the movement always waits for a
- * platform-admin approval. Same by-design bypass as fee_config_change,
- * which queues every change.
+ * Always returns { queued: true, approval, replay }. Callers still pass
+ * forceQueue: true (pinned by forceQueueRails.test.js) but the service no
+ * longer honors a below-threshold bypass, so a call site that omits it or
+ * passes false is still queued.
  */
 async function requestMoneyMovementApproval({
   movementType,
@@ -121,7 +120,6 @@ async function requestMoneyMovementApproval({
   requestedBy,
   idempotencyKey,
   payload = {},
-  forceQueue = false,
 }) {
   // Self-healing registration: the executors are registered at server
   // startup (routes/admin.js), but a rail reached without that wiring must
@@ -143,24 +141,31 @@ async function requestMoneyMovementApproval({
   }
   if (!requestedBy) throw new AppError('requestedBy is required', 400, 'money_movement_actor_required');
 
-  if (!(await movementRequiresDualApproval(amount)) && !forceQueue) {
-    return { queued: false };
-  }
-
-  const key = namespacedIdempotencyKey(movementType, idempotencyKey);
+  const baseKey = namespacedIdempotencyKey(movementType, idempotencyKey);
   return withTransaction(pool, async (client) => {
-    const existing = await client.query(
-      'SELECT * FROM money_movement_approvals WHERE idempotency_key = $1 FOR UPDATE',
-      [key]
-    );
-    if (existing.rows.length) {
+    // C-16: a rejected approval is a closed decision, not a live request. The
+    // same movement (deterministic key, same amount) may be filed again; the
+    // retry gets its own suffixed key so the rejected row stays as history.
+    let key = baseKey;
+    for (let attempt = 0; attempt <= MAX_REFILE_AFTER_REJECTION; attempt += 1) {
+      const existing = await client.query(
+        'SELECT * FROM money_movement_approvals WHERE idempotency_key = $1 FOR UPDATE',
+        [key]
+      );
+      if (!existing.rows.length) break;
       const row = existing.rows[0];
       if (row.movement_type !== movementType
         || Number(row.amount_cents) !== amount
         || String(row.reference_key) !== String(referenceKey)) {
         throw new AppError('Idempotency key was already used for different movement details', 409, 'money_movement_idempotency_conflict');
       }
-      return { queued: true, approval: row, replay: true };
+      if (row.status !== 'rejected') {
+        return { queued: true, approval: row, replay: true };
+      }
+      if (attempt === MAX_REFILE_AFTER_REJECTION) {
+        throw new AppError('This movement was rejected too many times; start a new request', 409, 'money_movement_refile_limit');
+      }
+      key = `${baseKey}:refile:${attempt + 1}`;
     }
     const inserted = await client.query(
       `INSERT INTO money_movement_approvals
@@ -332,6 +337,13 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
           [payload.topupId]
         );
         if (topup) { resolvedSubject = `${topup.restaurant_name || 'Restaurant'} - top-up ${payload.topupId}`; subjectStatus = topup.status; }
+      } else if (row.movement_type === 'restaurant_credit_funding_verify' && payload.submissionId) {
+        const { rows: [submission] } = await pool.query(
+          `SELECT s.status, fr.display_name AS restaurant_name FROM restaurant_credit_funding_submissions s
+             JOIN food_restaurants fr ON fr.id = s.restaurant_id WHERE s.id = $1`,
+          [payload.submissionId]
+        );
+        if (submission) { resolvedSubject = `${submission.restaurant_name || 'Restaurant'} - credit reserve funding ${payload.submissionId}`; subjectStatus = submission.status; }
       } else if ((row.movement_type === 'food_refund' || row.movement_type === 'agent_food_refund') && payload.orderId) {
         const { rows: [order] } = await pool.query(
           `SELECT fo.payment_status, fr.display_name AS restaurant_name FROM food_orders fo
@@ -366,6 +378,21 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
           resolvedSubject = `${opportunity.title || 'Opportunity'} - distribution to position ${payload.positionId}`;
           subjectStatus = opportunity.position_cents != null ? `position ${opportunity.position_cents} cents` : null;
         }
+      } else if (row.movement_type === 'funding_instructions_change') {
+        // R-2: no money amount; the checker reads the country/currency and
+        // the proposed text itself (truncated) instead of a placeholder cent.
+        const snippet = String(payload.instructions || '').replace(/\s+/g, ' ').slice(0, 160);
+        resolvedSubject = `Funding instructions ${payload.countryCode}/${payload.currencyCode} (${payload.isActive === false ? 'inactive' : 'active'}): ${snippet}`;
+      } else if (row.movement_type === 'restaurant_credit_approval') {
+        resolvedSubject = `${payload.restaurantName || 'Restaurant'} - approve for restaurant credit (restaurant ${payload.restaurantId})`;
+        subjectStatus = payload.previousStatus || null;
+      } else if (row.movement_type === 'restaurant_payout_connect' || row.movement_type === 'restaurant_payout_disconnect') {
+        const { rows: [connectRestaurant] } = await pool.query(
+          `SELECT display_name FROM food_restaurants WHERE id = $1`,
+          [payload.restaurantId]
+        );
+        const verb = row.movement_type === 'restaurant_payout_connect' ? 'connect' : 'disconnect';
+        resolvedSubject = `${connectRestaurant?.display_name || 'Restaurant'} - ${verb} Stripe payout account (restaurant ${payload.restaurantId})`;
       } else if (row.movement_type === 'fee_config_change') {
         // Item 12: no money amount and no subject row to resolve; the
         // payload itself is the subject, so the checker reviews the exact
@@ -377,6 +404,25 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
     return { ...row, resolvedSubject, subjectStatus, movementReason: reason };
   }));
   return { approvals: enriched, total: Number(count.rows[0]?.total || 0), limit: parsed, offset: safeOffset };
+}
+
+/**
+ * Highest id among DECIDED (non-pending) approvals for a movement type and
+ * reference key, as a string ('0' when none). Config-style rails whose
+ * natural idempotency key repeats (the same restaurant approved again, the
+ * same payout connection toggled back) fold this into their default key so
+ * a new request after an executed or rejected one queues afresh instead of
+ * replaying the old terminal row, while repeated requests against one
+ * pending approval still dedupe.
+ */
+async function getLatestDecidedApprovalId(movementType, referenceKey) {
+  const { rows } = await pool.query(
+    `SELECT COALESCE(MAX(id), 0)::text AS id
+       FROM money_movement_approvals
+      WHERE movement_type = $1 AND reference_key = $2 AND status <> 'pending'`,
+    [movementType, String(referenceKey)]
+  );
+  return String(rows[0]?.id || '0');
 }
 
 async function getMoneyMovementApproval(approvalId) {
@@ -395,6 +441,7 @@ module.exports = {
   decideMoneyMovementApproval,
   listPendingMoneyMovementApprovals,
   getMoneyMovementApproval,
+  getLatestDecidedApprovalId,
   registerMoneyMovementExecutor,
   getMoneyMovementExecutor,
   setSettingsReader,

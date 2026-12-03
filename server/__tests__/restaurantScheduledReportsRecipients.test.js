@@ -179,3 +179,26 @@ describe('Domain 9 audit #5: scheduled-report recipient cap and bounded sends', 
     expect(outcome.errors[0]).toMatchObject({ channel: 'in_app', error: 'provider down' });
   });
 });
+
+describe('R-14: scheduled-report email uses the branded localized layout', () => {
+  const { renderScheduledReportEmail } = require('../services/restaurantScheduledReports');
+  const payload = { report_type: 'sales_summary', business_date: '2026-12-01', as_of: '2026-12-02T04:00:00Z', summary: 'Net sales were up.' };
+
+  test('English layout carries the logo, the snapshot notice and a reports link', () => {
+    const mail = renderScheduledReportEmail({ payload, schedule: {} });
+    expect(mail.subject).toBe('Scheduled report: sales_summary (2026-12-01)');
+    expect(mail.html).toContain('<img');
+    expect(mail.html).toContain('not a locked close');
+    expect(mail.html).toContain('/restaurants/merchant?tab=operations&amp;ops=reports');
+    expect(mail.text).toContain('Net sales were up.');
+  });
+
+  test('the layout follows the payload language and falls back to English', () => {
+    const fr = renderScheduledReportEmail({ payload: { ...payload, language: 'fr' }, schedule: {} });
+    expect(fr.subject).toMatch(/^Rapport planifié/);
+    const ar = renderScheduledReportEmail({ payload: { ...payload, language: 'ar' }, schedule: {} });
+    expect(ar.html).toContain('dir="rtl"');
+    const fallback = renderScheduledReportEmail({ payload: { ...payload, language: 'xx' }, schedule: {} });
+    expect(fallback.subject).toMatch(/^Scheduled report/);
+  });
+});

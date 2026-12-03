@@ -1184,6 +1184,32 @@ describe('restaurant app-flow backend', () => {
     expect(res.body.code).toBe('idempotency_key_required');
   });
 
+  test('refuses POS restaurant-credit charges without a customer payment session', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [accessRow()] })
+      .mockResolvedValueOnce({ rows: [{ id: ORDER_ID, restaurant_id: RESTAURANT_ID, total_cents: 300, payment_status: 'unpaid', pos_ticket_state: 'open' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ paid_cents: 0, refunded_cents: 0 }] });
+
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/pos/orders/${ORDER_ID}/payments`)
+      .set('Idempotency-Key', 'pos-wallet-no-session-1')
+      .send({
+        paymentType: 'wallet_credit',
+        amountCents: 300,
+        customerEmail: 'customer@example.com',
+        customerId: '11111111-1111-4111-8111-111111111111',
+        customerPhone: '+15555550100',
+        customerLookup: 'customer@example.com',
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code || res.body.error?.code).toBe('wallet_payment_session_required');
+    expect(mockQuery.mock.calls.some(([sql]) => /FROM users u/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /food_customer_wallet_accounts/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO restaurant_pos_payments/.test(sql))).toBe(false);
+  });
+
   test('requires a customer-authorized hold for OxSteed Credit POS payments', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [accessRow()] })

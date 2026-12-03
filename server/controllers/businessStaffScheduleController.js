@@ -608,6 +608,12 @@ async function isBusinessManager(req, businessId, userId) {
   return rows.length > 0;
 }
 
+async function isBusinessOwner(req, businessId, userId) {
+  if (req.businessRole) return req.businessRole === 'owner';
+  const { rows } = await pool.query('SELECT 1 FROM businesses WHERE id=$1 AND user_id=$2', [businessId, userId]);
+  return rows.length > 0;
+}
+
 async function loadTimeEntry(businessId, entryId, req) {
   await workforce.assertRecord(await workforce.context(req),'business_time_entries',entryId);
   const { rows } = await pool.query(
@@ -690,6 +696,17 @@ exports.createManualTimeEntry = async (req, res, next) => {
 
     if (!await isBusinessManager(req, businessId, userId)) return res.status(403).json({ error: 'Access denied' });
     if (!user_id || !hours_worked) return res.status(400).json({ error: 'user_id and hours_worked required' });
+
+    // P-2: the caller is recorded as approved_by, so a non-owner manager
+    // logging hours for themselves would approve their own paid time.
+    // The owner has no higher approver and is exempt.
+    if (String(user_id).toLowerCase() === String(userId).toLowerCase()
+        && !await isBusinessOwner(req, businessId, userId)) {
+      return res.status(403).json({
+        error: 'Managers cannot log or approve their own hours; ask the owner or another approver',
+        code: 'self_approval_forbidden',
+      });
+    }
 
     const memberCheck = await pool.query(
       `SELECT 1 FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'

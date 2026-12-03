@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { assertPublicWebhookTarget } = require('../utils/webhookUrlSafety');
+const { logBusinessAction } = require('../services/businessAuditLog');
 
 const TYPE_LABELS = {
   api_access: 'API Access',
@@ -155,6 +156,13 @@ function createApiKey() {
   return `oxs_live_${crypto.randomBytes(24).toString('hex')}`;
 }
 
+// BO-4: only a SHA-256 digest and the last four characters are stored. The key
+// itself is shown once at generation and cannot be read back, so a database
+// read never yields a usable credential.
+function hashApiKey(key) {
+  return crypto.createHash('sha256').update(String(key)).digest('hex');
+}
+
 async function upsertIntegrationConfig({
   businessId,
   type,
@@ -163,7 +171,12 @@ async function upsertIntegrationConfig({
   isConnected = false,
   isEnabled = true,
   config = {},
+  dropConfigKeys = [],
 }) {
+  const droppedKeys = dropConfigKeys.reduce(
+    (expression, key) => `${expression} - '${String(key).replace(/[^a-z_]/gi, '')}'`,
+    "COALESCE(business_integrations.config_json, '{}'::jsonb)"
+  );
   const { rows } = await pool.query(
     `INSERT INTO business_integrations
        (business_id, integration_type, integration_name, is_connected, is_enabled, config_json, created_by_id)
@@ -173,7 +186,7 @@ async function upsertIntegrationConfig({
        integration_name = EXCLUDED.integration_name,
        is_connected = EXCLUDED.is_connected,
        is_enabled = EXCLUDED.is_enabled,
-       config_json = COALESCE(business_integrations.config_json, '{}'::jsonb) || EXCLUDED.config_json,
+       config_json = (${droppedKeys}) || EXCLUDED.config_json,
        updated_at = NOW()
      RETURNING integration_type, is_connected, is_enabled, config_json, updated_at`,
     [businessId, type, name, isConnected, isEnabled, JSON.stringify(config), userId]
@@ -221,15 +234,16 @@ async function getIntegrations(req, res, next) {
       [businessId]
     );
 
-    const apiKey = (apiAccess.config_json && apiAccess.config_json.api_key)
-      ? apiAccess.config_json.api_key
-      : null;
+    const apiConfig = apiAccess.config_json || {};
+    // BO-4: new keys store only a digest and last4; rows written before the
+    // hash migration may still carry a legacy plaintext key, of which only
+    // the last four characters are ever read.
+    const apiKeyLast4 = apiConfig.api_key_last4
+      || (apiConfig.api_key ? String(apiConfig.api_key).slice(-4) : null);
     // M21b: never return the full API key on a read. The persistent DOM must
     // only ever see the masked form; the full key is returned once, at
     // (re)generation time, and the owner is told to store it securely.
-    const apiKeyMasked = apiKey
-      ? `••••••••${String(apiKey).slice(-4)}`
-      : null;
+    const apiKeyMasked = apiKeyLast4 ? `••••••••${apiKeyLast4}` : null;
     const businessStripe = getStripeBusinessStatus(businessRows[0] || {});
     const integrationStripeAccountId = (stripe.config_json && stripe.config_json.account_id) || null;
     const stripeAccountId = businessStripe.accountId || integrationStripeAccountId;
@@ -270,11 +284,20 @@ async function regenerateApiKey(req, res, next) {
       userId: req.user.id,
       isConnected: true,
       isEnabled: true,
+      dropConfigKeys: ['api_key'],
       config: {
-        api_key: apiKey,
+        api_key_hash: hashApiKey(apiKey),
+        api_key_last4: apiKey.slice(-4),
         regenerated_at: new Date().toISOString(),
         regenerated_by: req.user.id,
       },
+    });
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.api_key_regenerated',
+      target_type: 'integration',
+      target_id: 'api_access',
+      after_state: { api_key_last4: apiKey.slice(-4) },
     });
 
     res.json({
@@ -318,6 +341,13 @@ async function updateIntegration(req, res, next) {
       config,
     });
 
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.updated',
+      target_type: 'integration',
+      target_id: integrationType,
+      after_state: { enabled: !!enabled, setup_requested: !!setup_requested },
+    });
     res.json({
       success: true,
       integration_type: row.integration_type,
@@ -410,6 +440,13 @@ async function createWebhook(req, res, next) {
         [businessId, url, secret, events, req.user.id, pinnedIp]
       );
     });
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.webhook_created',
+      target_type: 'webhook',
+      target_id: rows[0]?.id,
+      after_state: { url: new URL(url).origin, events },
+    });
     res.status(201).json(rows[0]);
   } catch (err) {
     next(err);
@@ -429,6 +466,12 @@ async function deleteWebhook(req, res, next) {
     );
     // WP-056: another business's (or an unknown) webhook id is a plain 404.
     if (!rowCount) return res.status(404).json({ error: 'Not found' });
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.webhook_deleted',
+      target_type: 'webhook',
+      target_id: webhookId,
+    });
     res.json({ success: true });
   } catch (err) {
     if (err.code === '42P01') return res.json({ success: true });
@@ -722,6 +765,13 @@ async function disconnectStripe(req, res, next) {
       [businessId]
       );
     }, 'disconnect_business_stripe');
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.stripe_disconnected',
+      target_type: 'integration',
+      target_id: 'stripe',
+      before_state: { stripe_account_id: businessStripeAccountId },
+    });
     res.json({ success: true });
   } catch (err) {
     next(err);

@@ -8,8 +8,11 @@
 // orders but previously had no way to get paid; this is that link.
 //
 // Authorization: restaurant owner (effective_role === 'owner') or an admin
-// holding the 'view_financials' grant. Staff roles (manager, cashier, …) can
-// never connect or disconnect, and cannot read payout status here either.
+// holding the 'view_financials' grant (status reads). Staff roles (manager,
+// cashier, …) can never connect or disconnect. R-5: an admin connect or
+// disconnect needs manage_financials, a non-impersonated session, and a
+// SECOND admin's approval in Money Approvals; the request itself changes
+// nothing.
 // The Stripe account id is the source of truth for charges/payouts state;
 // the local row caches it and is refreshed from the Stripe API on reads.
 
@@ -19,10 +22,19 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveRestaurantAccess } = require('../services/scopeModel');
 const { requirePermission } = require('../middleware/adminAuth');
+const { requestMoneyMovementApproval, getLatestDecidedApprovalId } = require('../services/dualApprovalService');
+const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
+const { logAdminAction } = require('../services/auditService');
 
 // Admins act on payouts through the same grant that covers other financial
 // surfaces ("View revenue, payouts, and financial data").
 const RESTAURANT_PAYOUTS_GRANT = 'view_financials';
+// R-5: changing which Stripe account receives a restaurant's payouts is a
+// money-redirect, so an admin needs the manage grant (not just the view
+// grant) AND a second admin's approval. Owners act on their own account.
+const RESTAURANT_PAYOUT_CONNECTION_GRANT = 'manage_financials';
+const PAYOUT_CONNECT_MOVEMENT = 'restaurant_payout_connect';
+const PAYOUT_DISCONNECT_MOVEMENT = 'restaurant_payout_disconnect';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -185,29 +197,38 @@ async function refreshRestaurantConnectStatus(restaurantId, accountRow) {
 // Admins act on any restaurant (they may not be members of it), so they get
 // a plain existence check plus the grant check instead of the membership
 // query. Everyone else must be the restaurant owner; staff roles get 403.
-exports.requirePayoutManager = async (req, res, next) => {
-  try {
-    const restaurantId = parseRestaurantId(req.params.restaurantId);
-    if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
-    if (req.isAdmin) {
-      const { rows } = await pool.query('SELECT id FROM food_restaurants WHERE id = $1', [restaurantId]);
-      if (!rows[0]) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+function buildPayoutManagerGate(adminGrant) {
+  return async (req, res, next) => {
+    try {
+      const restaurantId = parseRestaurantId(req.params.restaurantId);
+      if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+      if (req.isAdmin) {
+        const { rows } = await pool.query('SELECT id FROM food_restaurants WHERE id = $1', [restaurantId]);
+        if (!rows[0]) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+        req.restaurantId = restaurantId;
+        req.restaurant = { id: restaurantId, effective_role: 'admin' };
+        // requirePermission reads req.isSuper (adminAuth convention); map the
+        // flag authenticate set before delegating to the shared grant check.
+        req.isSuper = req.isSuperAdmin;
+        return requirePermission(adminGrant)(req, res, next);
+      }
+      const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
       req.restaurantId = restaurantId;
-      req.restaurant = { id: restaurantId, effective_role: 'admin' };
-      // requirePermission reads req.isSuper (adminAuth convention); map the
-      // flag authenticate set before delegating to the shared grant check.
-      req.isSuper = req.isSuperAdmin;
-      return requirePermission(RESTAURANT_PAYOUTS_GRANT)(req, res, next);
+      req.restaurant = restaurant;
+      if (restaurant.effective_role === 'owner') return next();
+      return next(new AppError('Only the restaurant owner can manage payouts', 403, 'forbidden'));
+    } catch (err) {
+      next(err);
     }
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
-    req.restaurantId = restaurantId;
-    req.restaurant = restaurant;
-    if (restaurant.effective_role === 'owner') return next();
-    return next(new AppError('Only the restaurant owner can manage payouts', 403, 'forbidden'));
-  } catch (err) {
-    next(err);
-  }
-};
+  };
+}
+
+exports.requirePayoutManager = buildPayoutManagerGate(RESTAURANT_PAYOUTS_GRANT);
+
+// Connect/disconnect gate (R-5): identical owner path; admins must hold
+// manage_financials. The handlers then queue admin requests for a second
+// admin instead of acting.
+exports.requirePayoutConnectionManager = buildPayoutManagerGate(RESTAURANT_PAYOUT_CONNECTION_GRANT);
 
 // G-18: read gate for payout status and balance, and the gate for creating
 // payout requests. Owners and restaurant managers pass; a manager's
@@ -240,12 +261,191 @@ exports.requirePayoutReader = async (req, res, next) => {
 // Route scope guard: this is the payout domain's restaurant gate (owner via the
 // canonical restaurant gate, or a platform admin holding the payouts grant).
 require('../middleware/scopeGates').markGate(exports.requirePayoutManager, 'restaurant', 'payout-manager');
+require('../middleware/scopeGates').markGate(exports.requirePayoutConnectionManager, 'restaurant', 'payout-connection-manager');
 require('../middleware/scopeGates').markGate(exports.requirePayoutReader, 'restaurant', 'payout-reader');
+
+// R-5: an admin never connects or disconnects a restaurant's Stripe payout
+// account on their own say-so. The request is force-queued as a Money
+// Approvals item (maker-checker, fresh checker step-up) and only a DIFFERENT
+// admin's approval runs executeAdminPayoutConnect / executeAdminPayoutDisconnect.
+async function queueAdminPayoutConnectionChange(req, res, action, account) {
+  const restaurantId = req.restaurantId;
+  const movementType = action === 'connect' ? PAYOUT_CONNECT_MOVEMENT : PAYOUT_DISCONNECT_MOVEMENT;
+  const referenceKey = `restaurant-payout-${action}:${restaurantId}`;
+  const decidedId = await getLatestDecidedApprovalId(movementType, referenceKey);
+  const suppliedKey = String(req.get?.('Idempotency-Key') || req.body?.idempotencyKey || '').trim();
+  const reason = String(req.body?.reason || '').trim().slice(0, 500) || null;
+  const gate = await requestMoneyMovementApproval({
+    movementType,
+    forceQueue: true,
+    referenceKey,
+    // Connecting/disconnecting moves no money itself; amount 1 is the queue
+    // placeholder (same convention as fee_config_change). The UI renders no
+    // amount for these types.
+    amountCents: 1,
+    currencyCode: 'USD',
+    requestedBy: req.user.id,
+    idempotencyKey: suppliedKey || `${referenceKey}:${decidedId}`,
+    payload: {
+      restaurantId,
+      action,
+      // Disconnect is bound to the account the maker saw; the executor
+      // refuses if the linked account changed in the meantime.
+      stripeAccountId: account?.stripe_account_id || null,
+      reason,
+      makerAdminId: req.user.id,
+    },
+  });
+  if (!gate.queued) {
+    throw new AppError('Payout account change was not queued for dual approval', 500, 'payout_connection_not_queued');
+  }
+  if (!gate.replay) {
+    await logAdminAction({
+      adminId: req.user.id,
+      action: `restaurant_payout_${action}_requested`,
+      targetType: 'restaurant_connect_account',
+      targetId: String(restaurantId),
+      description: `Queued ${action} of the Stripe payout account for restaurant ${restaurantId} for second-admin approval${reason ? `: ${reason}` : ''}`,
+      before: { connected: Boolean(account) },
+      after: { status: 'pending_approval', approval_id: gate.approval?.id || null },
+      req,
+      throwOnError: true,
+    });
+  }
+  return sendMoneyMovementGateResult(res, gate);
+}
+
+// Shared by the owner's direct disconnect and the dual-approved admin
+// executor. `db` is the pool for the owner path and the decide
+// transaction's client for the executor.
+async function disconnectPayoutAccount(db, { restaurantId, account, userId }) {
+  if (process.env.STRIPE_SECRET_KEY && account.stripe_account_id) {
+    try {
+      await stripe.accounts.del(account.stripe_account_id);
+    } catch (stripeErr) {
+      logger.warn('Stripe restaurant account disconnect failed; removing local link', {
+        restaurantId,
+        userId,
+        error: stripeErr.message,
+      });
+    }
+  }
+  await db.query('DELETE FROM restaurant_connect_accounts WHERE restaurant_id = $1', [restaurantId]);
+  // Finding 2: requested payouts have no journal and no transfer yet, so
+  // they can be failed outright on disconnect instead of lingering for
+  // approval against a deleted account. Approved/processing payouts keep
+  // their journal; the worker revalidates their destination at claim and
+  // parks them (finding 5 fail/retry) instead of paying the old account.
+  const { rowCount } = await db.query(
+    `UPDATE restaurant_payouts
+        SET status = 'failed', failure_reason = 'Payout account disconnected', updated_at = NOW()
+      WHERE restaurant_id = $1 AND status = 'requested'`,
+    [restaurantId]
+  );
+  return rowCount;
+}
+
+/**
+ * Dual-approval executor for 'restaurant_payout_connect' (R-5). Creates the
+ * restaurant's Express account bound to the RESTAURANT OWNER (never the
+ * admin) and links it. No onboarding link is returned to the checker: the
+ * owner resumes onboarding from their own session, where connect returns
+ * the link for the existing incomplete account.
+ */
+async function executeAdminPayoutConnect({ approval, payload, approverId, client }) {
+  const restaurantId = parseRestaurantId(payload?.restaurantId);
+  if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  const { rows: [restaurant] } = await client.query(
+    `SELECT fr.id, fr.owner_user_id, u.email AS owner_email
+       FROM food_restaurants fr
+       LEFT JOIN users u ON u.id = fr.owner_user_id
+      WHERE fr.id = $1`,
+    [restaurantId]
+  );
+  if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  const { rows: [existing] } = await client.query(
+    'SELECT stripe_account_id FROM restaurant_connect_accounts WHERE restaurant_id = $1 FOR UPDATE',
+    [restaurantId]
+  );
+  if (existing) {
+    return { restaurantId, alreadyConnected: true, connected: true };
+  }
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new AppError('Stripe is not configured on the server.', 503, 'stripe_not_configured');
+  }
+  const account = await stripe.accounts.create(
+    {
+      type: 'express',
+      country: 'US',
+      ...(restaurant.owner_email ? { email: restaurant.owner_email } : {}),
+      capabilities: {
+        card_payments: { requested: true },
+        transfers: { requested: true },
+      },
+      metadata: {
+        oxsteed_restaurant_id: String(restaurantId),
+        ...(restaurant.owner_user_id ? { oxsteed_owner_user_id: String(restaurant.owner_user_id) } : {}),
+      },
+    },
+    { idempotencyKey: `oxsteed-restaurant-connect-account:${restaurantId}:approval:${approval?.id}` }
+  );
+  const { rows: persisted } = await client.query(
+    `INSERT INTO restaurant_connect_accounts (restaurant_id, stripe_account_id)
+     VALUES ($1, $2)
+     ON CONFLICT (restaurant_id)
+       DO UPDATE SET stripe_account_id = restaurant_connect_accounts.stripe_account_id
+     RETURNING stripe_account_id`,
+    [restaurantId, account.id]
+  );
+  if (!persisted[0]?.stripe_account_id) {
+    throw new AppError('Payment account could not be saved. Please retry.', 503, 'connect_account_persistence_failed');
+  }
+  logger.info('Dual-approved restaurant payout account connected', { restaurantId, approverId });
+  return { restaurantId, connected: true, alreadyConnected: false, accountId: persisted[0].stripe_account_id };
+}
+
+/**
+ * Dual-approval executor for 'restaurant_payout_disconnect' (R-5). Bound to
+ * the Stripe account the maker saw; a changed link fails closed (the
+ * approval stays pending for a reject).
+ */
+async function executeAdminPayoutDisconnect({ payload, approverId, client }) {
+  const restaurantId = parseRestaurantId(payload?.restaurantId);
+  if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  const { rows: [account] } = await client.query(
+    'SELECT * FROM restaurant_connect_accounts WHERE restaurant_id = $1 FOR UPDATE',
+    [restaurantId]
+  );
+  if (!account) {
+    return { restaurantId, disconnected: false, noAccount: true };
+  }
+  if (payload?.stripeAccountId && String(account.stripe_account_id) !== String(payload.stripeAccountId)) {
+    throw new AppError(
+      'The linked payout account changed since this disconnect was requested; reject it and request again',
+      409,
+      'payout_connection_changed'
+    );
+  }
+  const failedRequestedPayouts = await disconnectPayoutAccount(client, {
+    restaurantId,
+    account,
+    userId: approverId,
+  });
+  return { restaurantId, disconnected: true, failedRequestedPayouts };
+}
+
+exports.executeAdminPayoutConnect = executeAdminPayoutConnect;
+exports.executeAdminPayoutDisconnect = executeAdminPayoutDisconnect;
 
 // ── handlers ─────────────────────────────────────────────────────────────────
 
 exports.createConnectRestaurantAccount = async (req, res, next) => {
   try {
+    if (req.isAdmin) {
+      // R-5: an admin request queues for a second admin; nothing touches
+      // Stripe or the payout link until that approval.
+      return await queueAdminPayoutConnectionChange(req, res, 'connect', null);
+    }
     if (!process.env.STRIPE_SECRET_KEY) {
       throw new AppError('Stripe is not configured on the server.', 503, 'stripe_not_configured');
     }
@@ -392,29 +592,14 @@ exports.disconnectConnectRestaurantAccount = async (req, res, next) => {
     if (!account) {
       return res.json({ success: true, message: 'No connected payout account found.' });
     }
-    if (process.env.STRIPE_SECRET_KEY && account.stripe_account_id) {
-      try {
-        await stripe.accounts.del(account.stripe_account_id);
-      } catch (stripeErr) {
-        logger.warn('Stripe restaurant account disconnect failed; removing local link', {
-          restaurantId,
-          userId: req.user && req.user.id,
-          error: stripeErr.message,
-        });
-      }
+    if (req.isAdmin) {
+      return await queueAdminPayoutConnectionChange(req, res, 'disconnect', account);
     }
-    await pool.query('DELETE FROM restaurant_connect_accounts WHERE restaurant_id = $1', [restaurantId]);
-    // Finding 2: requested payouts have no journal and no transfer yet, so
-    // they can be failed outright on disconnect instead of lingering for
-    // approval against a deleted account. Approved/processing payouts keep
-    // their journal; the worker revalidates their destination at claim and
-    // parks them (finding 5 fail/retry) instead of paying the old account.
-    const { rowCount: failedRequested } = await pool.query(
-      `UPDATE restaurant_payouts
-          SET status = 'failed', failure_reason = 'Payout account disconnected', updated_at = NOW()
-        WHERE restaurant_id = $1 AND status = 'requested'`,
-      [restaurantId]
-    );
+    const failedRequested = await disconnectPayoutAccount(pool, {
+      restaurantId,
+      account,
+      userId: req.user && req.user.id,
+    });
     res.json({ success: true, message: 'Payout account disconnected.', failedRequestedPayouts: failedRequested });
   } catch (err) {
     logger.error('Disconnect restaurant connect account failed', {
@@ -422,6 +607,8 @@ exports.disconnectConnectRestaurantAccount = async (req, res, next) => {
       userId: req.user && req.user.id,
       error: err.message,
     });
-    next(new AppError('Failed to disconnect payout account', 500, 'connect_disconnect_failed'));
+    next(err instanceof AppError && err.statusCode < 500
+      ? err
+      : new AppError('Failed to disconnect payout account', 500, 'connect_disconnect_failed'));
   }
 };

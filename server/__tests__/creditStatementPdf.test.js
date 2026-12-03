@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const { renderStatementPdf, renderStatementCsv } = require('../services/creditStatementPdf');
 const copy = require('../locales/statement-copy.json');
 
@@ -166,3 +168,16 @@ describe('credit statement PDF renderer', () => {
 });
 
 module.exports = { fixture };
+
+describe('LB-6: statement PDFs carry the OxSteed mark on every page', () => {
+  test('the header embeds the logo image besides the wordmark, including continuation pages', async () => {
+    let balance = 10000;
+    const many = Array.from({ length: 100 }, (_, i) => ({ id: `TX-${i}`, date: '2026-09-15T12:00:00Z', type: 'purchase', description: 'Lunch and drinks', debitCents: 1, creditCents: 0, balanceAfterCents: --balance }));
+    const pdf = await renderStatementPdf(fixture({ transactions: many, transactionCount: 100, totalCreditsCents: 0, totalDebitsCents: 100, closingBalanceCents: balance }), { language: 'en' });
+    const buffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf.buffer || pdf);
+    const raw = buffer.toString('latin1');
+    expect((raw.match(/\/Type \/Page\b/g) || []).length).toBeGreaterThan(1);
+    expect(raw).toContain('/Subtype /Image');
+    expect(fs.existsSync(path.join(__dirname, '../assets/brand/oxsteed-logo.png'))).toBe(true);
+  });
+});

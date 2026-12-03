@@ -59,13 +59,14 @@ function GrantStatusBadge({ grant }) {
 
 // ── Create Grant Modal ────────────────────────────────────────────────────────
 
-function CreateGrantModal({ scopes, onClose, onCreated }) {
+function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
   const { t } = useTranslation();
   const [form,      setForm]      = useState({
     grantee_id:  '',
     permissions: [],
     expires_at:  '',
     notes:       '',
+    template:    '',
   });
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState(null);
@@ -87,12 +88,28 @@ function CreateGrantModal({ scopes, onClose, onCreated }) {
     }));
   };
 
+  const applyTemplate = (key) => {
+    const tpl = templates.find((x) => x.key === key);
+    if (!tpl) {
+      setForm((f) => ({ ...f, template: '' }));
+      return;
+    }
+    const expires = new Date(Date.now() + tpl.defaultExpiryDays * 24 * 60 * 60 * 1000);
+    setForm((f) => ({
+      ...f,
+      template: key,
+      permissions: [...tpl.permissions],
+      expires_at: toLocalDatetimeInput(expires),
+    }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
     setSaving(true);
     try {
-      const { data } = await adminApi.post('/admin/super/permission-grants', form);
+      const payload = { ...form, template: form.template || undefined };
+      const { data } = await adminApi.post('/admin/super/permission-grants', payload);
       onCreated(data.grant);
     } catch (err) {
       setError(err.response?.data?.error || t('adminPermissionGrantsCreateFailed'));
@@ -151,6 +168,28 @@ function CreateGrantModal({ scopes, onClose, onCreated }) {
               </select>
             )}
           </div>
+
+          {templates.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5" htmlFor="grant-template">
+                {t('adminPermissionGrantsTemplateLabel')}
+              </label>
+              <select
+                id="grant-template"
+                value={form.template}
+                onChange={(e) => applyTemplate(e.target.value)}
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+              >
+                <option value="">{t('adminPermissionGrantsTemplateNone')}</option>
+                {templates.map((tpl) => (
+                  <option key={tpl.key} value={tpl.key}>
+                    {t(`adminPermissionGrantsTemplate_${tpl.key}`)} {t('adminPermissionGrantsTemplateDays', { count: tpl.defaultExpiryDays })}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">{t('adminPermissionGrantsTemplateHint')}</p>
+            </div>
+          )}
 
           {/* Permissions */}
           <div>
@@ -272,10 +311,12 @@ export default function PermissionGrants() {
     return {
       grants: grantsRes.data.grants || [],
       scopes: scopesRes.data.scopes || [],
+      templates: scopesRes.data.templates || [],
     };
   }, [showExpired]);
   const grants = data?.grants || [];
   const scopes = data?.scopes || [];
+  const templates = data?.templates || [];
 
   const handleRevoke = async (grantId) => {
     // E12: destructive action goes through the shared confirm dialog.
@@ -407,6 +448,7 @@ export default function PermissionGrants() {
       {showCreate && (
         <CreateGrantModal
           scopes={scopes}
+          templates={templates}
           onClose={() => setShowCreate(false)}
           onCreated={(grant) => {
             setShowCreate(false);

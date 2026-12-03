@@ -138,13 +138,16 @@ describe('listRestaurantReviews', () => {
 
 describe('getFoodCancelPreview', () => {
   test('previews a full refund for a paid, cancellable wallet order', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [orderRow()] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [orderRow()] })
+      .mockResolvedValueOnce({ rows: [{ value: '500' }] });
     const res = await request(buildApp({ id: CUSTOMER_ID })).get('/api/food/orders/100/cancel-preview');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       orderId: 100, status: 'accepted', paymentStatus: 'paid',
       paymentMode: 'wallet_credit', totalCents: 2500,
-      cancellable: true, refundCents: 2500, refundMethod: 'wallet_credit',
+      cancellable: true, requiresRestaurantConsent: true, prepCancelFeeCents: 500,
+      refundCents: 2000, refundMethod: 'wallet_credit',
     });
   });
 

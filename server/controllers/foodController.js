@@ -885,6 +885,12 @@ function hashTrackingToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
+function trackingTokenEquals(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
 function attachRestaurantHours(row) {
   if (!row || typeof row !== 'object') return row;
   const hours = evaluateOperatingHours(row.operating_hours, row.timezone);
@@ -2832,10 +2838,11 @@ exports.createRestaurant = async (req, res, next) => {
 
       const status = req.body.status === 'active' ? 'active' : 'draft';
       if (status === 'active') {
-        const gate = await require('../services/access/businessGate').checkPublish(client, {
+        const businessGate = require('../services/access/businessGate');
+        const gate = await businessGate.checkPublish(client, {
           userId: req.user.id, businessId, kind: 'restaurant',
         });
-        if (!gate.allowed) throw new AppError('This needs approved access first.', 403, gate.code);
+        if (!gate.allowed) throw new AppError(businessGate.gateMessage(gate), 403, gate.code);
       }
 
       // F-12: no modes sent means the database default set, never an empty
@@ -4523,9 +4530,9 @@ exports.createOrder = async (req, res, next) => {
           if (card) await creditCards.verifyCardPin(client, card, kioskCheckout.pin);
           const creditResult = await spendWithCreditInTransaction(client, {
             participantRef: { type: 'restaurant', subjectId: restaurantId },
-            // F-01: always a real customer (the session user or the
-            // verified card's owner); the adapter refuses anything else.
             customerId: card?.customer_id || orderCustomerId || null,
+            serverSessionId: req.sessionID || req.session?.id || null,
+            userAgent: req.get('User-Agent') || null,
             amountCents: total,
             currency: normalizeCurrency(restaurant.currency_code),
             surface: card ? 'card_kiosk_order' : 'food_online',
@@ -6434,12 +6441,13 @@ exports.updateRestaurant = async (req, res, next) => {
           [restaurantAccess.business_id],
         );
         if (!business?.published_at) {
-          const gate = await require('../services/access/businessGate').checkPublish(client, {
+          const businessGate = require('../services/access/businessGate');
+          const gate = await businessGate.checkPublish(client, {
             userId: business?.user_id || restaurantAccess.owner_user_id,
             businessId: restaurantAccess.business_id,
             kind: 'restaurant',
           });
-          if (!gate.allowed) throw new AppError('This needs approved access first.', 403, gate.code);
+          if (!gate.allowed) throw new AppError(businessGate.gateMessage(gate), 403, gate.code);
         }
       }
       let updated;
@@ -7204,7 +7212,10 @@ exports.getTrackedOrder = async (req, res, next) => {
     // Live runner location: the latest ping is only surfaced while the
     // delivery is actually en route and the ping is fresh (10 minutes).
     // Location tracking is write-only on the server otherwise.
-    const { rows: [runnerLocation] } = await pool.query(
+    const { rows: [runnerLocation] } = order.fulfillment_type !== 'delivery'
+      || ['cancelled', 'refunded', 'completed'].includes(String(order.status || '').toLowerCase())
+      ? { rows: [] }
+      : await pool.query(
       `SELECT p.latitude, p.longitude, p.captured_at
          FROM restaurant_runner_location_pings p
          JOIN restaurant_runner_tasks t
@@ -8081,7 +8092,11 @@ exports.listRestaurantReviews = async (req, res, next) => {
 // the signed-in customer, or the guest tracking token for guest orders.
 // Only orders the kitchen has not completed can be cancelled here; completed
 // orders go through the dispute/refund-request intake instead.
-const CUSTOMER_CANCELLABLE_STATUSES = ['received', 'accepted', 'preparing', 'ready'];
+// Emile decision #7: free cancel until the restaurant accepts; after that,
+// restaurant consent is required and a configurable prep fee applies.
+const CUSTOMER_FREE_CANCEL_STATUSES = ['received'];
+const CUSTOMER_CONSENT_CANCEL_STATUSES = ['accepted', 'preparing', 'ready'];
+const CUSTOMER_CANCELLABLE_STATUSES = [...CUSTOMER_FREE_CANCEL_STATUSES, ...CUSTOMER_CONSENT_CANCEL_STATUSES];
 const CUSTOMER_PREPAID_MODES = ['wallet_credit', 'oxsteed_credit', 'pay_now', 'card'];
 
 function customerCancelPaymentMode(order) {
@@ -8089,10 +8104,25 @@ function customerCancelPaymentMode(order) {
   return metadata.paymentMode || metadata.payment_mode || null;
 }
 
-function customerCancelRefundCents(order) {
+async function loadFoodPrepCancelFeeCents(client) {
+  const { rows } = await client.query(
+    `SELECT value FROM platform_config WHERE key = 'food_order_prep_cancel_fee_cents' LIMIT 1`
+  );
+  const n = Number.parseInt(String(rows[0]?.value || '500'), 10);
+  return Number.isSafeInteger(n) && n >= 0 ? n : 500;
+}
+
+function customerCancelNeedsRestaurantConsent(order) {
+  return CUSTOMER_CONSENT_CANCEL_STATUSES.includes(order.status);
+}
+
+async function customerCancelRefundCents(client, order) {
   if (order.payment_status !== 'paid') return 0;
   if (!CUSTOMER_PREPAID_MODES.includes(customerCancelPaymentMode(order))) return 0;
-  return Math.max(0, Number(order.total_cents || 0));
+  const total = Math.max(0, Number(order.total_cents || 0));
+  if (CUSTOMER_FREE_CANCEL_STATUSES.includes(order.status)) return total;
+  const fee = await loadFoodPrepCancelFeeCents(client);
+  return Math.max(0, total - fee);
 }
 
 async function findCustomerFoodOrder(client, orderId, userId, trackingToken) {
@@ -8103,10 +8133,14 @@ async function findCustomerFoodOrder(client, orderId, userId, trackingToken) {
   const order = rows[0];
   if (!order) throw new AppError('Order not found', 404, 'order_not_found');
   const isCustomer = Boolean(userId) && order.customer_id && String(order.customer_id) === String(userId);
-  const tokenMatches = Boolean(trackingToken) && (
-    order.metadata?.trackingToken === trackingToken
-    || order.metadata?.tracking_token === trackingToken
-    || order.metadata?.trackingToken === hashTrackingToken(trackingToken)
+  // F-6: a hashed row (it carries the tracking_token marker) accepts only the
+  // raw token whose hash it stores, never the stored hash itself as a bearer
+  // value. Legacy rows that stored the raw capability still match on it.
+  const storedToken = String(order.metadata?.trackingToken || '');
+  const hashedRow = Boolean(order.metadata?.tracking_token);
+  const tokenMatches = Boolean(trackingToken) && Boolean(storedToken) && (
+    trackingTokenEquals(storedToken, hashTrackingToken(trackingToken))
+    || (!hashedRow && trackingTokenEquals(storedToken, String(trackingToken)))
   );
   if (!isCustomer && !tokenMatches) throw new AppError('Order not found', 404, 'order_not_found');
   return order;
@@ -8119,7 +8153,9 @@ exports.getFoodCancelPreview = async (req, res, next) => {
     const trackingToken = normalizeString(req.query.trackingToken || req.query.tracking_token, 255);
     const order = await findCustomerFoodOrder(pool, orderId, req.user?.id, trackingToken);
     const cancellable = CUSTOMER_CANCELLABLE_STATUSES.includes(order.status);
-    const refundCents = cancellable ? customerCancelRefundCents(order) : 0;
+    const requiresRestaurantConsent = customerCancelNeedsRestaurantConsent(order);
+    const prepCancelFeeCents = requiresRestaurantConsent ? await loadFoodPrepCancelFeeCents(pool) : 0;
+    const refundCents = cancellable ? await customerCancelRefundCents(pool, order) : 0;
     res.json({
       orderId: order.id,
       status: order.status,
@@ -8128,6 +8164,8 @@ exports.getFoodCancelPreview = async (req, res, next) => {
       totalCents: Number(order.total_cents || 0),
       currencyCode: normalizeCurrency(order.currency_code),
       cancellable,
+      requiresRestaurantConsent,
+      prepCancelFeeCents,
       refundCents,
       refundMethod: refundCents > 0 ? customerCancelPaymentMode(order) : null,
       reasonCode: cancellable ? null : 'order_not_cancellable',
@@ -8166,8 +8204,29 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
           status: order.status,
         });
       }
+      if (customerCancelNeedsRestaurantConsent(order)) {
+        const consented = req.body?.restaurantConsent === true || req.body?.restaurant_consent === true;
+        if (!consented) {
+          throw new AppError('Restaurant consent is required to cancel after acceptance', 403, 'food_cancel_restaurant_consent_required');
+        }
+      }
+      if (order.fulfillment_type === 'delivery') {
+        const { rows: activeDelivery } = await client.query(
+          `SELECT 1
+             FROM restaurant_runner_tasks
+            WHERE restaurant_id = $1
+              AND food_order_id = $2
+              AND task_type = 'Delivery'
+              AND status NOT IN ('Queued', 'Cancelled', 'Completed')
+            LIMIT 1`,
+          [order.restaurant_id, order.id]
+        );
+        if (activeDelivery.length) {
+          throw new AppError('Delivery is already in progress for this order', 409, 'delivery_in_progress');
+        }
+      }
       const paymentMode = customerCancelPaymentMode(order);
-      const refundCents = customerCancelRefundCents(order);
+      const refundCents = await customerCancelRefundCents(client, order);
       const { rows: [restaurant] } = await client.query(
         `SELECT id, business_id FROM food_restaurants WHERE id = $1`,
         [order.restaurant_id]
@@ -8536,11 +8595,12 @@ exports.createOrderReview = async (req, res, next) => {
       );
       order = rows[0];
     } else if (trackingToken) {
-      const { rows } = await pool.query(
-        `SELECT * FROM food_orders WHERE id = $1 AND metadata->>'trackingToken' = $2`,
-        [orderId, trackingToken]
-      );
-      order = rows[0];
+      try {
+        order = await findCustomerFoodOrder(pool, orderId, null, trackingToken);
+      } catch (err) {
+        if (err.status === 404) order = null;
+        else throw err;
+      }
     }
     if (!order) throw new AppError('Order not found', 404, 'order_not_found');
     if (order.status !== 'completed') {
@@ -8579,11 +8639,7 @@ async function findOwnOrderReview(orderId, userId, trackingToken) {
     );
     order = rows[0];
   } else if (trackingToken) {
-    const { rows } = await pool.query(
-      `SELECT * FROM food_orders WHERE id = $1 AND metadata->>'trackingToken' = $2`,
-      [orderId, trackingToken]
-    );
-    order = rows[0];
+    order = await findCustomerFoodOrder(pool, orderId, null, trackingToken);
   }
   if (!order) throw new AppError('Order not found', 404, 'order_not_found');
   const { rows } = await pool.query(
@@ -9545,3 +9601,4 @@ exports._clawBackFoodLoyaltyOnRefund = clawBackFoodLoyaltyOnRefund;
 exports._earnFoodLoyaltyOnComplete = earnFoodLoyaltyOnComplete;
 exports._safeReturnUrl = safeReturnUrl;
 exports._createFoodCheckoutSession = createFoodCheckoutSession;
+exports._findCustomerFoodOrder = findCustomerFoodOrder;

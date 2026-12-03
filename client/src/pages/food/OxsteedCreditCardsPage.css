@@ -4,14 +4,14 @@
 .ox-card-form-wide { grid-column: 1 / -1; }
 .ox-card-form label { display: grid; gap: 6px; color: var(--oc-muted); font-size: 11px; font-weight: 800; }
 .ox-card-form input, .ox-card-form select { width: 100%; box-sizing: border-box; min-height: 42px; padding: 0 12px; border: 1px solid var(--oc-line); border-radius: 10px; color: var(--oc-ink); background: var(--oc-surface-soft); font: inherit; font-size: 13px; outline: none; }
-.ox-card-form input:focus, .ox-card-form select:focus { border-color: var(--oc-brand); box-shadow: 0 0 0 3px rgba(214,110,12,.1); }
+.ox-card-form input:focus, .ox-card-form select:focus { border-color: var(--oc-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--oc-brand) 10%, transparent); }
 .ox-card-form button { grid-column: 1 / -1; justify-self: start; min-height: 44px; padding: 0 20px; border: 0; border-radius: 11px; color: #fff; background: var(--oc-brand); font-size: 13px; font-weight: 850; cursor: pointer; }
 .ox-card-form button:hover { background: var(--oc-brand-deep); }
 .ox-card-form button:disabled { opacity: .55; cursor: wait; }
 
 .ox-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; padding: 0 23px 23px; }
 .ox-card-tile { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--oc-line); border-radius: 18px; background: var(--oc-surface-soft); }
-.ox-card-tile-frozen { border-color: rgba(182,90,12,.3); background: var(--oc-warm-surface); }
+.ox-card-tile-frozen { border-color: color-mix(in srgb, var(--oc-brand) 30%, transparent); background: var(--oc-warm-surface); }
 .ox-card-tile-lost, .ox-card-tile-stolen, .ox-card-tile-revoked, .ox-card-tile-expired { opacity: .75; }
 .ox-card-tile-top { display: flex; align-items: flex-start; gap: 10px; }
 .ox-card-type-icon { display: grid; place-items: center; flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; color: var(--oc-teal); background: var(--oc-teal-soft); }

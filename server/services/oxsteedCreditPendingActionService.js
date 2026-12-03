@@ -29,6 +29,7 @@
 
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
+const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { assertCreditRailEnabled } = require('./oxsteedCreditService');
 const {
@@ -709,7 +710,23 @@ async function decidePendingAction(params) {
     && result.result?.participant) {
     await notifyParticipantStatusChange(result.result.participant, { previousStatus: 'pending' });
   }
+  await runAfterCommit(result);
   return result;
+}
+
+// An executor may attach a non-enumerable `afterCommit` function to its
+// result (it never reaches the stored execution refs). It runs once, after
+// the decision transaction has committed, and a failure only logs: the
+// decision itself already stands. A replayed decision runs nothing.
+async function runAfterCommit(outcome) {
+  if (!outcome || outcome.replayed) return;
+  const hook = outcome.result && outcome.result.afterCommit;
+  if (typeof hook !== 'function') return;
+  try {
+    await hook();
+  } catch (error) {
+    logger.warn('credit pending action afterCommit failed', { error: error.message });
+  }
 }
 
 /**
@@ -718,7 +735,9 @@ async function decidePendingAction(params) {
  */
 async function decideOversightAction(params) {
   ensureOversightLoaded();
-  return decidePendingActionCore(params, { oversightOnly: true });
+  const outcome = await decidePendingActionCore(params, { oversightOnly: true });
+  await runAfterCommit(outcome);
+  return outcome;
 }
 
 async function decidePendingActionCore({ actionId, decidedBy, decision, reason, stepupChallengeId, stepupCode, requestIp, correlationId }, { oversightOnly }) {

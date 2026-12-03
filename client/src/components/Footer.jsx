@@ -1,4 +1,5 @@
 import { useState, useEffect, useId } from 'react';
+import OxSteedIcon from './OxSteedIcon';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
@@ -50,16 +51,7 @@ export default function Footer() {
         <div className="site-footer__top">
           <div className="site-footer__brand">
             <Link to="/" className="site-footer__brand-link">
-              <svg className="site-footer__mark" width="26" height="26" viewBox="0 0 512 512" aria-hidden="true">
-                <rect width="512" height="512" rx="88" fill="#16213e" />
-                <path d="M 40 285 A 218 218 0 0 1 173 55 L 211 26 A 178 178 0 0 0 80 279 Z" fill="#F97316" />
-                <path d="M 228 40 A 218 218 0 0 1 457 173 L 486 211 A 178 178 0 0 0 233 80 Z" fill="#F97316" />
-                <path d="M 472 228 A 218 218 0 0 1 339 457 L 301 486 A 178 178 0 0 0 433 233 Z" fill="#F97316" />
-                <path d="M 284 472 A 218 218 0 0 1 55 339 L 26 301 A 178 178 0 0 0 279 433 Z" fill="#F97316" />
-                <circle cx="256" cy="256" r="145" fill="#F97316" />
-                <text x="256" y="236" textAnchor="middle" dominantBaseline="middle" fontFamily="Arial Black, sans-serif" fontWeight="900" fontSize="90" fill="#FFFFFF">OxS</text>
-                <polyline points="131,305 172,305 184,295 194,268 204,326 214,297 224,305 381,305" fill="none" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <OxSteedIcon className="site-footer__mark" size={26} />
               OxSteed
             </Link>
             <p className="site-footer__tagline">{t('footer.compactTagline')}</p>

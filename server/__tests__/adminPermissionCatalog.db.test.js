@@ -1,6 +1,6 @@
 'use strict';
 
-// Email-audit batch B3 (D-1010): the permission catalog lists every scope
+// Uploads audit AD-P1-3 / email-audit B3 (D-1010): the permission catalog lists every scope
 // routes enforce. manage_orders and investigate_conversations were
 // enforced but ungrantable; create_users was cataloged but its route was
 // super-only despite the comment promising the grant path.

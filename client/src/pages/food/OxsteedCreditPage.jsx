@@ -51,8 +51,6 @@ import {
   createOxsteedCreditTransfer,
   getOxsteedCreditTransferRecipient,
   resolveOxsteedCreditTransferRecipient,
-  listOxsteedCreditWithdrawals,
-  cancelOxsteedCreditWithdrawal,
   listOxsteedCreditTopups,
   listOxsteedCreditCards,
   getConsentHistory,
@@ -295,8 +293,6 @@ export default function OxsteedCreditPage() {
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [evidenceSubmitting, setEvidenceSubmitting] = useState(false);
   // Phase 6 money-out state.
-  const [withdrawals, setWithdrawals] = useState([]);
-  const [cancellingWithdrawalId, setCancellingWithdrawalId] = useState(null);
   // Group 13 Slice 4b (657): pending top-ups on the pending-activity list.
   const [pendingTopups, setPendingTopups] = useState([]);
   // Group 13 Slice 4f (680): failed top-ups are listed beside the pending
@@ -511,21 +507,6 @@ export default function OxsteedCreditPage() {
     setMenuOpen(false);
     setActiveDrawer(name);
   };
-  // C8 (D-1023, P2-5): the history badge printed the raw status token
-  // (requested, paid, ...) next to the localized label. Map every stored
-  // status to its localized string; an unknown token falls back to itself
-  // rather than rendering blank.
-  const withdrawalStatusText = (status) => ({
-    requested: t('withdrawalStatus.requested'),
-    approved: t('withdrawalStatus.approved'),
-    processing: t('withdrawalStatus.processing'),
-    paid: t('withdrawalStatus.paid'),
-    failed: t('withdrawalStatus.failed'),
-    rejected: t('withdrawalStatus.rejected'),
-    cancelled: t('withdrawalStatus.cancelled'),
-    requires_attention: t('withdrawalStatus.requires_attention'),
-  }[status] || status);
-
   const closeDrawer = () => setActiveDrawer(null);
   const openTopupDrawer = (topupId = null) => {
     setMenuOpen(false);
@@ -1003,18 +984,6 @@ export default function OxsteedCreditPage() {
     }
   };
 
-  const loadWithdrawals = useCallback(async () => {
-    try {
-      const rows = await listOxsteedCreditWithdrawals({ limit: 25, offset: 0 });
-      setWithdrawals(Array.isArray(rows) ? rows : []);
-    } catch {
-      // Withdrawal history is non-critical; the page stays usable.
-    }
-  }, []);
-
-  useEffect(() => {
-    loadWithdrawals();
-  }, [loadWithdrawals]);
 
   // Group 13 Slice 4b (657): pending top-ups are listed from the existing
   // top-up read path; completed top-ups stay out of the pending list and
@@ -1220,21 +1189,6 @@ export default function OxsteedCreditPage() {
       return;
     }
     submitTransfer(null, { challengeId: transferChallenge.id, code: transferCode.trim() });
-  };
-
-  const cancelWithdrawal = async (withdrawal) => {
-    if (!withdrawal?.id || cancellingWithdrawalId) return;
-    setCancellingWithdrawalId(withdrawal.id);
-    try {
-      await cancelOxsteedCreditWithdrawal(withdrawal.id);
-      toast.success(t('withdrawalCancelled'));
-      await loadWithdrawals();
-      await load({ quiet: true, currencyCode: selectedCurrency });
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-    } finally {
-      setCancellingWithdrawalId(null);
-    }
   };
 
   const submitRestaurantConversion = async (event) => {
@@ -1552,12 +1506,10 @@ export default function OxsteedCreditPage() {
                   <p className="ox-credit-panel-copy">{t('redesign.helpCopy')}</p>
                   <p className="ox-credit-panel-copy"><Link to="/support/escalation" className="ox-credit-detail-link">{t('contactSupport')} <ArrowUpRight size={14} /></Link></p>
                 </section>
-                {!!withdrawals.length && (
-                  <section className="ox-credit-panel ox-credit-withdraw-panel" aria-labelledby="credit-withdraw-history-heading">
-                    <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('moneyOutEyebrow')}</p><h2 id="credit-withdraw-history-heading">{t('withdrawalHistory')}</h2></div><ShieldCheck size={20} /></div>
-                    <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('withdrawalHistory')}</strong><span>{withdrawals.length}</span></div><div className="ox-credit-hold-list">{withdrawals.map((withdrawal) => <article key={withdrawal.id}><div><strong>{money(withdrawal.amountCents, withdrawal.currencyCode)}</strong><span>{t('withdrawalStatusLabel', { status: withdrawalStatusText(withdrawal.status) })}{withdrawal.feeCents ? ` · ${t('feeLabel', { fee: money(withdrawal.feeCents, withdrawal.currencyCode) })}` : ''}</span><small>{dateTime(withdrawal.createdAt, t)}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${withdrawal.status}`}>{withdrawalStatusText(withdrawal.status)}</span>{['requested'].includes(withdrawal.status) && <button type="button" onClick={() => cancelWithdrawal(withdrawal)} disabled={cancellingWithdrawalId === withdrawal.id}>{cancellingWithdrawalId === withdrawal.id ? t('cancelling') : t('cancel')}</button>}</div></article>)}</div></div>
-                  </section>
-                )}
+                <section className="ox-credit-panel" aria-labelledby="credit-closed-loop-heading">
+                  <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('redesign.closedLoopEyebrow')}</p><h2 id="credit-closed-loop-heading">{t('redesign.closedLoopTitle')}</h2></div></div>
+                  <p className="ox-credit-panel-copy">{t('redesign.closedLoopNote')}</p>
+                </section>
               </div>
             </div>
 
