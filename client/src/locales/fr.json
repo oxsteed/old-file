@@ -42354,6 +42354,7 @@
     "typeMarketplaceRefund": "Remboursement marketplace",
     "typeDisputeRefund": "Remboursement de litige",
     "typeRestaurantPayout": "Paiement au restaurant",
+    "typeRestaurantCreditFundingVerify": "Vérification du financement crédit restaurant",
     "typeInvestDistribution": "Distribution d’investissement",
     "typeAffiliatePayout": "Paiement d'affilié",
     "subject": "Objet",
