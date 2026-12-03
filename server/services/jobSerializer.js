@@ -22,6 +22,10 @@ const PARTY_ONLY = Object.freeze([
 
 const OWNER_ONLY = Object.freeze(['private_notes', 'material_edit_count', 'last_material_edit_at']);
 
+// Open build list C-4: the public job board must not expose the customer's
+// full name or postal code to anonymous visitors.
+const PUBLIC_ONLY = Object.freeze(['client_name', 'location_zip']);
+
 function isAdminUser(user) {
   return Boolean(user && ['admin', 'super_admin'].includes(user.role));
 }
@@ -55,6 +59,7 @@ function serializeJob(row, { user = null, role = null } = {}) {
   for (const key of ALWAYS_STRIPPED) delete out[key];
   if (viewer === 'public') {
     for (const key of PARTY_ONLY) delete out[key];
+    for (const key of PUBLIC_ONLY) delete out[key];
   } else if (viewer === 'helper') {
     for (const key of OWNER_ONLY) delete out[key];
     // D-451 (270, G5-4): the assigned helper sees the exact address only

@@ -724,6 +724,31 @@ const creditPurchaseLimiter = rateLimit({
   },
 });
 
+// Open build list F-3: unpaid guest food orders (pickup / pay later) are
+// capped separately from signed-in customers so a bot cannot spam kitchens.
+const guestUnpaidFoodOrderLimiter = rateLimit({
+  ...createStoreOption('rl:guest_unpaid_food_order:'),
+  windowMs: 60 * 60 * 1000,
+  max: 12,
+  skip: (req) => {
+    if (req.user?.id) return true;
+    const requestedMode = String(
+      req.body?.paymentMode || req.body?.payment_mode || 'pay_at_restaurant'
+    ).trim().toLowerCase();
+    const paidUpfront = new Set([
+      'card', 'pay_now', 'oxsteed_credit', 'restaurant_credit', 'wallet_credit',
+    ]);
+    return paidUpfront.has(requestedMode);
+  },
+  keyGenerator: (req) => `ip:${req.ip}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many guest orders. Sign in or try again later.',
+    retryAfter: '1 hour',
+  },
+});
+
 // Super Admin credit controls can issue, adjust, suspend, and settle value.
 // They use a distinct bucket so operator activity cannot exhaust a customer
 // bucket and so the audit trail remains the primary authorization control.
@@ -1059,6 +1084,7 @@ module.exports = {
   restaurantCreditMutationLimiter,
   restaurantTopupIntentLimiter,
   creditPurchaseLimiter,
+  guestUnpaidFoodOrderLimiter,
   creditAdminMutationLimiter,
   creditExportLimiter,
   foodCheckoutCompleteLimiter,

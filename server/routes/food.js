@@ -239,7 +239,8 @@ router.post('/restaurants/:restaurantId/customer-wallet-holds/:holdId/release', 
 // admin checkout restrictions like the other payment-intent routes.
 router.post('/card-payment/intent', authenticate, checkRestrictions('checkout'), paymentsLimiter, ctrl.createCardPaymentIntent);
 router.get('/payment-methods', authenticate, ctrl.listSavedPaymentMethods);
-router.post('/restaurants/:restaurantId/orders', authenticateIfPresent, creditPurchaseLimiter, scopeExempt('public-storefront'), ctrl.createOrder);
+const { guestUnpaidFoodOrderLimiter } = require('../middleware/rateLimiter');
+router.post('/restaurants/:restaurantId/orders', authenticateIfPresent, guestUnpaidFoodOrderLimiter, creditPurchaseLimiter, scopeExempt('public-storefront'), ctrl.createOrder);
 
 // Merchant order operations (kitchen feed, status flow, in-store payment).
 router.get('/restaurants/:restaurantId/orders', authenticate, requireRestaurantAccess(), ctrl.listRestaurantOrders);

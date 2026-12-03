@@ -143,6 +143,15 @@ router.post('/:restaurantId/kitchen/orders/:orderId/courses/:courseNumber/action
 // to the restaurant (and that nested rows belong to it) on every call.
 router.use(authenticate);
 
+// Open build list P-4: impersonated admin sessions must not run POS or payroll
+// money mutations.
+function rejectImpersonatedMutations(req, res, next) {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  return rejectImpersonated(req, res, next);
+}
+router.use('/:restaurantId/pos', rejectImpersonatedMutations);
+router.use('/:restaurantId/pay-runs', rejectImpersonatedMutations);
+
 // ── Restaurant Media tab (TikTok-style video feed) ────────────────────
 // POST /media is bucketed at 10/day per account; the like toggle rides the
 // general limiter; flags mirror Learn's videoFlagLimiter (30/hour).

@@ -8166,6 +8166,21 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
           status: order.status,
         });
       }
+      if (order.fulfillment_type === 'delivery') {
+        const { rows: activeDelivery } = await client.query(
+          `SELECT 1
+             FROM restaurant_runner_tasks
+            WHERE restaurant_id = $1
+              AND food_order_id = $2
+              AND task_type = 'Delivery'
+              AND status NOT IN ('Queued', 'Cancelled', 'Completed')
+            LIMIT 1`,
+          [order.restaurant_id, order.id]
+        );
+        if (activeDelivery.length) {
+          throw new AppError('Delivery is already in progress for this order', 409, 'delivery_in_progress');
+        }
+      }
       const paymentMode = customerCancelPaymentMode(order);
       const refundCents = customerCancelRefundCents(order);
       const { rows: [restaurant] } = await client.query(
@@ -8536,11 +8551,12 @@ exports.createOrderReview = async (req, res, next) => {
       );
       order = rows[0];
     } else if (trackingToken) {
-      const { rows } = await pool.query(
-        `SELECT * FROM food_orders WHERE id = $1 AND metadata->>'trackingToken' = $2`,
-        [orderId, trackingToken]
-      );
-      order = rows[0];
+      try {
+        order = await findCustomerFoodOrder(pool, orderId, null, trackingToken);
+      } catch (err) {
+        if (err.status === 404) order = null;
+        else throw err;
+      }
     }
     if (!order) throw new AppError('Order not found', 404, 'order_not_found');
     if (order.status !== 'completed') {
@@ -8579,11 +8595,7 @@ async function findOwnOrderReview(orderId, userId, trackingToken) {
     );
     order = rows[0];
   } else if (trackingToken) {
-    const { rows } = await pool.query(
-      `SELECT * FROM food_orders WHERE id = $1 AND metadata->>'trackingToken' = $2`,
-      [orderId, trackingToken]
-    );
-    order = rows[0];
+    order = await findCustomerFoodOrder(pool, orderId, null, trackingToken);
   }
   if (!order) throw new AppError('Order not found', 404, 'order_not_found');
   const { rows } = await pool.query(
@@ -9545,3 +9557,4 @@ exports._clawBackFoodLoyaltyOnRefund = clawBackFoodLoyaltyOnRefund;
 exports._earnFoodLoyaltyOnComplete = earnFoodLoyaltyOnComplete;
 exports._safeReturnUrl = safeReturnUrl;
 exports._createFoodCheckoutSession = createFoodCheckoutSession;
+exports._findCustomerFoodOrder = findCustomerFoodOrder;

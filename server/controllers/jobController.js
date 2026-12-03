@@ -2110,6 +2110,11 @@ async function autoConfirmHelperCompletions({ limit = 50 } = {}) {
         AND NOT EXISTS (
           SELECT 1 FROM disputes d
            WHERE d.job_id = j.id AND d.status IN ('open', 'in_progress', 'under_review'))
+        AND NOT EXISTS (
+          SELECT 1 FROM money_movement_approvals mma
+           WHERE mma.movement_type = 'job_refund'
+             AND mma.status = 'pending'
+             AND mma.payload ->> 'jobId' = j.id::text)
       ORDER BY j.completion_requested_at
       LIMIT $2`,
     [HELPER_COMPLETION_CONFIRM_HOURS, limit]
