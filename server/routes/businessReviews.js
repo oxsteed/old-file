@@ -27,7 +27,8 @@ router.get('/:businessId/stats', scopeExempt('public-storefront'), reviewsContro
 
 // ── Business owner endpoints ──────────────────────────────────────────────────
 
-// PUT respond to a review (business owner only)
+// PUT respond to a review (the business owner or an active manager; the
+// controller checks ownership/membership against the review's business)
 router.put('/:reviewId/respond', authenticate, reviewsController.respondToReview);
 
 module.exports = router;

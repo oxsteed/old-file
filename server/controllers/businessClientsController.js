@@ -70,6 +70,21 @@ exports.listBusinessClients = async (req, res) => {
 
     const params = [bizId];
     const whereParts = [`bc.business_id = $1`, `bc.deleted_at IS NULL`];
+    // BT-3: only customers.view_all sees the whole client book. A member with
+    // customers.view_assigned sees the clients they created and the
+    // customers of appointments assigned to them.
+    const seesAll = req.permissions instanceof Set && req.permissions.has('customers.view_all');
+    if (!seesAll) {
+      params.push(req.user.id);
+      const me = `$${params.length}`;
+      whereParts.push(`(bc.created_by = ${me}
+        OR EXISTS (
+          SELECT 1 FROM business_appointments ba
+           WHERE ba.business_id = bc.business_id AND ba.staff_id = ${me}
+             AND (ba.customer_id = bc.customer_id
+                  OR (bc.email IS NOT NULL AND LOWER(ba.customer_email) = LOWER(bc.email)))
+        ))`);
+    }
     if (status && VALID_STATUSES.has(status)) {
       params.push(status);
       whereParts.push(`bc.status = $${params.length}`);

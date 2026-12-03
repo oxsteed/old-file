@@ -284,7 +284,9 @@ exports.respondToReview = async (req, res) => {
 
     const review = reviewRes.rows[0];
 
-    // Verify the user owns the business or is an active member
+    // BO-11: the owner or an active manager may respond. (This used to say
+    // "any active member" and queried a column, user_id, that business_members
+    // does not have, so every member response failed with a 500.)
     const isOwner = await pool.query(
       `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2`,
       [review.business_id, req.user.id]
@@ -292,7 +294,7 @@ exports.respondToReview = async (req, res) => {
 
     const isMember = await pool.query(
       `SELECT 1 FROM business_members
-       WHERE business_id = $1 AND user_id = $2 AND status = 'active'`,
+       WHERE business_id = $1 AND member_id = $2 AND status = 'active' AND role = 'manager'`,
       [review.business_id, req.user.id]
     ).then(r => r.rows.length > 0);
 

@@ -166,6 +166,15 @@ router.patch('/:id/status', authenticate, requireSuperAdmin, async (req, res) =>
     // cancelled invoices are immutable; a sent invoice cannot return to
     // draft, and 'paid' must go through the mark-paid endpoint so the
     // payment math (resolvePaymentDelta) is honored.
+    // BO-12: this endpoint no longer sets 'paid' at all (the comment above
+    // always said it must go through mark-paid), and a draft that was never
+    // sent cannot jump to a paid, overdue or partial state.
+    if (status === 'paid') {
+      return res.status(400).json({ error: 'Use the mark-paid action to record a payment', code: 'use_mark_paid' });
+    }
+    if (before.status === 'draft' && !['draft', 'sent', 'cancelled'].includes(status)) {
+      return res.status(400).json({ error: 'A draft invoice must be sent before it can be overdue or partially paid', code: 'invoice_draft_transition' });
+    }
     const transitionError = validateInvoiceUpdate(before, { status });
     if (transitionError) return res.status(400).json({ error: transitionError });
     const { rows: [inv] } = await pool.query(
