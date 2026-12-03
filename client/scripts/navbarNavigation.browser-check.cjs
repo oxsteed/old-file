@@ -143,7 +143,8 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     // advertise specialist logistics/jobs or a persona-oriented join flow.
     await page.evaluate(() => window.configure({ anonymous: true, language: 'en', theme: 'dark' }));
     await page.setViewportSize({ width: 1600, height: 850 });
-    assert.deepEqual(await page.locator('.ox-nav-desktop > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), ['/helpers', '/restaurants', '/login', '/join']);
+  // N-16: guest primary links align with the public footer catalog.
+    assert.deepEqual(await page.locator('.ox-nav-desktop > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), ['/helpers', '/restaurants', '/how-it-works', '/tool-rentals', '/login', '/join']);
     assert.equal(await page.locator('.ox-nav-desktop > a.ox-btn-primary').getAttribute('href'), '/join');
     assert.equal(await page.locator('.ox-nav-desktop > a[href="/jobs"]').count(), 0);
     assert.equal(await page.locator('.ox-nav-desktop > a[href="/logistics"]').count(), 0);

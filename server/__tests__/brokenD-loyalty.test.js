@@ -163,7 +163,7 @@ describe('P3-9-F03 super-admin invoice guards', () => {
       .patch('/api/invoices/11/status')
       .send({ status: 'paid' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/Invalid status transition/);
+    expect(res.body.error).toMatch(/mark-paid/);
     expect(mockQuery).toHaveBeenCalledTimes(1);
   });
 

@@ -238,13 +238,14 @@ describe('verify route rejection (approve=false)', () => {
     const res = await request(app).post(verifyUrl).send({ approve: false, rejectionReason: 'bad proof' });
     expect(res.status).toBe(200);
     expect(res.body.rejected).toBe(true);
-    expect(fundingService.verifyManualFunding).toHaveBeenCalledWith({ submissionId: 42, adminUserId: MAKER_ID, approve: false });
-    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
-    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
-      adminId: MAKER_ID,
-      action: 'restaurant_credit_funding_rejected',
-      throwOnError: true,
+    expect(fundingService.verifyManualFunding).toHaveBeenCalledWith(expect.objectContaining({
+      submissionId: 42,
+      adminUserId: MAKER_ID,
+      approve: false,
+      rejectionReason: 'bad proof',
     }));
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+    // R-1: rejection audit runs inside verifyManualFunding's transaction now.
   });
 });
 
