@@ -64,6 +64,47 @@ test('a Spanish employee gets a Spanish invite body with no English appended', a
   expect(flat).not.toContain('support_agent');
 });
 
+test('a removed member gets the removal notice in their own language (member_removed)', async () => {
+  // Spanish recipient, support_agent role.
+  db.query
+    .mockResolvedValueOnce({ rows: [{ email: null, first_name: 'A', is_banned: false, preferred_language: 'es' }] })
+    .mockResolvedValue({ rows: [{ id: 'n-3' }], rowCount: 1 });
+  await sendNotification({
+    userId: 'u-3',
+    type: 'member_removed',
+    title: 'Removed from "Taco Spot"',
+    body: 'You have been removed as a support_agent from "Taco Spot".',
+    data: { params: { businessName: 'Taco Spot', role: 'support_agent' } },
+  });
+  const esParams = insertedNotification();
+  expect(esParams).toBeTruthy();
+  const esFlat = esParams.filter((p) => typeof p === 'string' && !p.startsWith('{')).join(' | ');
+  expect(esFlat).toContain('Eliminado de Taco Spot');
+  expect(esFlat).toContain('Has sido eliminado como agente de soporte de "Taco Spot".');
+  expect(esFlat).not.toContain('You have been removed');
+  expect(esFlat).not.toContain('support_agent');
+
+  // Arabic recipient, same removal.
+  db.query.mockReset();
+  db.query
+    .mockResolvedValueOnce({ rows: [{ email: null, first_name: 'A', is_banned: false, preferred_language: 'ar' }] })
+    .mockResolvedValue({ rows: [{ id: 'n-4' }], rowCount: 1 });
+  await sendNotification({
+    userId: 'u-4',
+    type: 'member_removed',
+    title: 'Removed from "Taco Spot"',
+    body: 'You have been removed as a support_agent from "Taco Spot".',
+    data: { params: { businessName: 'Taco Spot', role: 'support_agent' } },
+  });
+  const arParams = insertedNotification();
+  expect(arParams).toBeTruthy();
+  const arFlat = arParams.filter((p) => typeof p === 'string' && !p.startsWith('{')).join(' | ');
+  expect(arFlat).toContain('تمت إزالتك من Taco Spot');
+  expect(arFlat).toContain('تمت إزالتك بصفة وكيل دعم من "Taco Spot".');
+  expect(arFlat).not.toContain('You have been removed');
+  expect(arFlat).not.toContain('support_agent');
+});
+
 test('time-off decision renders per language from params', () => {
   const fr = tNotif('time_off_decided', 'fr', { decision: staffDecisionName('denied', 'fr'), startDate: '2026-11-01', endDate: '2026-11-03' });
   expect(fr.body).toBe('Votre demande du 2026-11-01 au 2026-11-03 a été refusée.');

@@ -49,3 +49,12 @@ test('submit errors map the server error code to a localized key', () => {
   assert.doesNotMatch(source, /throw new Error\(data\?\.error/, 'submit still throws the raw server error text');
   assert.doesNotMatch(source, /setError\(err\.message/, 'submit still shows the raw thrown message');
 });
+
+test('page chrome: PageShell with navbar and footer, plus a document title (LB-8)', () => {
+  assert.match(source, /import PageShell from '\.\.\/components\/PageShell'/, 'PageShell import missing');
+  assert.match(source, /import PageMeta from '\.\.\/components\/PageMeta'/, 'PageMeta import missing');
+  assert.match(source, /<PageShell>/, 'page does not render inside PageShell (no navbar/footer)');
+  assert.match(source, /<PageMeta title=\{t\('creditApplyTitle'\)\}/, 'page sets no document title');
+  assert.match(source, /<\/PageShell>/, 'PageShell is not closed');
+  assert.doesNotMatch(source, /return \(\s*<main>/, 'page still renders a bare <main> with no chrome');
+});

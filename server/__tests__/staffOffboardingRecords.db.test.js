@@ -422,4 +422,29 @@ suite('S-11 offboarding records, reassignment, rehire (DB)', () => {
     expect(byId[String(other)]).toBe(true);
     expect(byId[String(account)]).toBe(true);
   });
+
+  test('Slice D (BT-13): the stored removal notice renders in the removed member\'s language', async () => {
+    const memberId = uid('55555555');
+    await insertUser(memberId, `off-es-${stamp}@example.com`);
+    await db.query(`UPDATE users SET preferred_language = 'es' WHERE id = $1`, [memberId]);
+    const { rows: [mem] } = await db.query(
+      `INSERT INTO business_members
+         (business_id, owner_id, member_id, role, invite_email, status, accepted_at)
+       VALUES ($1, $2, $3, 'employee', $4, 'active', NOW())
+       RETURNING id`,
+      [bizId, OWNER, memberId, `off-es-${stamp}@example.com`]
+    );
+    const { res, error } = await call(membersCtrl.revokeMember, asOwner({}, { memberId: String(mem.id) }));
+    expect(error).toBeNull();
+    expect(res.statusCode).toBe(200);
+    const { rows: [note] } = await db.query(
+      `SELECT title, body FROM notifications WHERE user_id = $1 AND type = 'member_removed' ORDER BY created_at DESC LIMIT 1`,
+      [memberId]
+    );
+    expect(note).toBeTruthy();
+    expect(note.title).toBe(`Eliminado de Offboard Biz ${stamp}`);
+    expect(note.body).toBe(`Has sido eliminado como empleado de "Offboard Biz ${stamp}".`);
+    expect(note.body).not.toContain('You have been removed');
+    expect(note.body).not.toContain('employee');
+  });
 });
