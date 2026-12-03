@@ -38268,6 +38268,7 @@
   "adminPermissionGrantsTemplateLabel": "Role template (optional)",
   "adminPermissionGrantsTemplateNone": "Custom permissions",
   "adminPermissionGrantsTemplateHint": "A template fills the permissions and a short default expiry. You can still edit both before granting.",
+  "helperWorkNotice": {"title": "Finish helper setup to use this page", "body": "Bids, invoices and clients unlock when your helper setup is complete: verified email, accepted terms, a finished profile and identity verification with Didit. Until then, requests on this page may be refused.", "cta": "Continue setup"},
   "adminPermissionGrantsTemplateDays": "(default {{count}} days)",
   "adminPermissionGrantsTemplate_support_agent": "Support agent",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "Trust and safety reviewer",

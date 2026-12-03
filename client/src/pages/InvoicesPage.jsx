@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import HelperWorkNotice from '../components/HelperWorkNotice';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -168,6 +169,7 @@ export default function InvoicesPage() {
 
   return (
     <PageShell>
+      <HelperWorkNotice />
       <PageMeta
         title={t('invoices.metaTitle', { defaultValue: 'My Invoices - OxSteed' })}
         description={t('invoices.metaDescription', { defaultValue: 'Track OxSteed invoices, payment status, consulting receipts, service invoices, tool rental invoices, and business financial records.' })}

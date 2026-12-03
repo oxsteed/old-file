@@ -38268,6 +38268,7 @@
   "adminPermissionGrantsTemplateLabel": "Modèl wòl (opsyonèl)",
   "adminPermissionGrantsTemplateNone": "Pèmisyon pèsonalize",
   "adminPermissionGrantsTemplateHint": "Yon modèl ranpli pèmisyon yo ak yon ekspirasyon kout pa defo. Ou ka toujou modifye tou de anvan ou bay aksè a.",
+  "helperWorkNotice": {"title": "Fini konfigirasyon èd ou pou itilize paj sa a", "body": "Òf, fakti ak kliyan debloke lè konfigirasyon èd ou fini: imèl verifye, kondisyon aksepte, pwofil konplè ak verifikasyon idantite ak Didit. Jiskaske sa fèt, demann nan paj sa a ka refize.", "cta": "Kontinye konfigirasyon"},
   "adminPermissionGrantsTemplateDays": "(pa defo {{count}} jou)",
   "adminPermissionGrantsTemplate_support_agent": "Ajan sipò",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "Revizè konfyans ak sekirite",

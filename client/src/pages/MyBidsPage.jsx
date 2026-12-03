@@ -5,8 +5,8 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { formatCents } from '../lib/format';
 import useLiveRefresh from '../hooks/useLiveRefresh';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+import PageShell from '../components/PageShell';
+import HelperWorkNotice from '../components/HelperWorkNotice';
 import PageMeta from '../components/PageMeta';
 import BidDeadlineNotice from '../components/BidDeadlineNotice';
 import '../components/HelperWorkPanel.css';
@@ -15,19 +15,19 @@ import EditBidModal from '../components/jobs/EditBidModal';
 const BID_STATUS_FILTERS = ['all', 'pending', 'accepted', 'rejected', 'withdrawn'];
 
 const BID_STATUS_COLORS = {
-  pending:   'bg-yellow-500/15 text-yellow-400',
-  accepted:  'bg-emerald-500/15 text-emerald-400',
-  rejected:  'bg-red-500/15 text-red-400',
-  withdrawn: 'bg-gray-500/15 text-gray-400',
+  pending:   'bg-[var(--color-warning-bg)] text-[var(--color-warning)]',
+  accepted:  'bg-[var(--color-success-bg)] text-[var(--color-success)]',
+  rejected:  'bg-[var(--color-error-bg)] text-[var(--color-error)]',
+  withdrawn: 'bg-[var(--color-surface-2)] text-[var(--color-text-muted)]',
 };
 
 const JOB_STATUS_COLORS = {
-  published:   'bg-blue-500/15 text-blue-400',
-  matched:     'bg-blue-500/15 text-blue-400',
-  accepted:    'bg-emerald-500/15 text-emerald-400',
-  in_progress: 'bg-orange-500/15 text-orange-400',
-  completed:   'bg-gray-500/15 text-gray-400',
-  cancelled:   'bg-red-500/15 text-red-400',
+  published:   'bg-[var(--color-info-bg)] text-[var(--color-info)]',
+  matched:     'bg-[var(--color-info-bg)] text-[var(--color-info)]',
+  accepted:    'bg-[var(--color-success-bg)] text-[var(--color-success)]',
+  in_progress: 'bg-[var(--color-primary-bg)] text-[var(--color-primary)]',
+  completed:   'bg-[var(--color-surface-2)] text-[var(--color-text-muted)]',
+  cancelled:   'bg-[var(--color-error-bg)] text-[var(--color-error)]',
 };
 
 function BidStatusBadge({ status }) {
@@ -39,7 +39,7 @@ function BidStatusBadge({ status }) {
     withdrawn: t('myBids.statusWithdrawn', { defaultValue: 'Withdrawn' }),
   };
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${BID_STATUS_COLORS[status] || 'bg-gray-700 text-gray-400'}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${BID_STATUS_COLORS[status] || 'bg-[var(--color-surface-3)] text-[var(--color-text-muted)]'}`}>
       {labels[status] || status}
     </span>
   );
@@ -56,7 +56,7 @@ function JobStatusBadge({ status }) {
     cancelled:   t('myBids.jobCancelled',   { defaultValue: 'Job Cancelled' }),
   };
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${JOB_STATUS_COLORS[status] || 'bg-gray-700 text-gray-400'}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${JOB_STATUS_COLORS[status] || 'bg-[var(--color-surface-3)] text-[var(--color-text-muted)]'}`}>
       {labels[status] || status}
     </span>
   );
@@ -123,16 +123,16 @@ export default function MyBidsPage() {
   const acceptedCount = counts.accepted || 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-950">
+    <PageShell>
       <PageMeta title={t('myBids.title', { defaultValue: 'My Bids' })} noIndex />
-      <Navbar />
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
+      <HelperWorkNotice />
+      <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-white">{t('myBids.title', { defaultValue: 'My Bids' })}</h1>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <h1 className="text-2xl font-bold text-[var(--color-text)]">{t('myBids.title', { defaultValue: 'My Bids' })}</h1>
+            <p className="text-sm text-[var(--color-text-faint)] mt-0.5">
               {t('myBids.subtitle', { defaultValue: 'Jobs you have placed bids on' })}
             </p>
           </div>
@@ -150,21 +150,21 @@ export default function MyBidsPage() {
         {/* Summary strip */}
         {!loading && !error && bids.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            <div className="bg-gray-900/50 border border-gray-700/40 rounded-xl p-3 text-center">
-              <p className="text-xl font-bold text-white">{bids.length}</p>
-              <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{t('myBids.totalBids', { defaultValue: 'Total' })}</p>
+            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
+              <p className="text-xl font-bold text-[var(--color-text)]">{bids.length}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.totalBids', { defaultValue: 'Total' })}</p>
             </div>
-            <div className="bg-gray-900/50 border border-gray-700/40 rounded-xl p-3 text-center">
-              <p className="text-xl font-bold text-yellow-400">{pendingCount}</p>
-              <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{t('myBids.statusPending', { defaultValue: 'Pending' })}</p>
+            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
+              <p className="text-xl font-bold text-[var(--color-warning)]">{pendingCount}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusPending', { defaultValue: 'Pending' })}</p>
             </div>
-            <div className="bg-gray-900/50 border border-gray-700/40 rounded-xl p-3 text-center">
-              <p className="text-xl font-bold text-emerald-400">{acceptedCount}</p>
-              <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{t('myBids.statusAccepted', { defaultValue: 'Accepted' })}</p>
+            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
+              <p className="text-xl font-bold text-[var(--color-success)]">{acceptedCount}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusAccepted', { defaultValue: 'Accepted' })}</p>
             </div>
-            <div className="bg-gray-900/50 border border-gray-700/40 rounded-xl p-3 text-center">
-              <p className="text-xl font-bold text-red-400">{counts.rejected || 0}</p>
-              <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{t('myBids.statusRejected', { defaultValue: 'Rejected' })}</p>
+            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
+              <p className="text-xl font-bold text-[var(--color-error)]">{counts.rejected || 0}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusRejected', { defaultValue: 'Rejected' })}</p>
             </div>
           </div>
         )}
@@ -178,7 +178,7 @@ export default function MyBidsPage() {
               className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                 filter === s
                   ? 'bg-orange-500 text-white'
-                  : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'
+                  : 'bg-[var(--color-surface-2)] text-[var(--color-text-faint)] hover:text-white hover:bg-[var(--color-surface-3)]'
               }`} data-track="ui.e0c430728e.1"
             >
               {s === 'all'
@@ -191,9 +191,9 @@ export default function MyBidsPage() {
 
         {/* Error */}
         {error && (
-          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400 flex items-center justify-between">
+          <div className="mb-4 p-3 bg-[var(--color-error-bg)] border border-[var(--color-error)] rounded-xl text-sm text-[var(--color-error)] flex items-center justify-between">
             <span>{t('myBids.loadError', { defaultValue: 'Failed to load bids.' })}</span>
-            <button onClick={fetchBids} className="text-orange-400 hover:text-orange-300 font-medium" data-track="ui.e0c430728e.2">
+            <button onClick={fetchBids} className="text-orange-400 hover:text-[var(--color-primary)] font-medium" data-track="ui.e0c430728e.2">
               {t('dashboard.pulse.retry')}
             </button>
           </div>
@@ -203,9 +203,9 @@ export default function MyBidsPage() {
         {loading && (
           <div className="space-y-3">
             {[1, 2, 3].map(i => (
-              <div key={i} className="bg-gray-900/60 border border-gray-700/40 rounded-2xl p-5 animate-pulse">
-                <div className="h-4 bg-gray-800 rounded w-2/5 mb-3" />
-                <div className="h-3 bg-gray-800 rounded w-3/5" />
+              <div key={i} className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 animate-pulse">
+                <div className="h-4 bg-[var(--color-surface-2)] rounded w-2/5 mb-3" />
+                <div className="h-3 bg-[var(--color-surface-2)] rounded w-3/5" />
               </div>
             ))}
           </div>
@@ -213,11 +213,11 @@ export default function MyBidsPage() {
 
         {/* Empty state */}
         {!loading && !error && displayed.length === 0 && (
-          <div className="bg-gray-900/50 border border-gray-700/40 rounded-2xl p-12 text-center">
-            <svg className="w-12 h-12 text-gray-700 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-12 text-center">
+            <svg className="w-12 h-12 text-[var(--color-text-faint)] mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
-            <p className="text-gray-400 text-sm mb-4">
+            <p className="text-[var(--color-text-faint)] text-sm mb-4">
               {filter === 'all'
                 ? t('myBids.noBids', { defaultValue: 'You have not placed any bids yet.' })
                 : t('myBids.noBidsInStatus', { status: filter, defaultValue: `No ${filter} bids.` })}
@@ -243,10 +243,10 @@ export default function MyBidsPage() {
               return (
                 <div
                   key={bid.id}
-                  className={`bg-gray-900/50 border rounded-2xl p-5 transition group ${
+                  className={`bg-[var(--color-surface)] border rounded-2xl p-5 transition group ${
                     isAccepted
-                      ? 'border-emerald-500/30 hover:border-emerald-500/60'
-                      : 'border-gray-700/40 hover:border-gray-600'
+                      ? 'border-[var(--color-success)]'
+                      : 'border-[var(--color-border)] hover:border-[var(--color-border)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -260,23 +260,23 @@ export default function MyBidsPage() {
                       {/* Job title */}
                       <Link
                         to={`/bids/${bid.id}`}
-                        className="inline-block text-white font-semibold text-base group-hover:text-orange-400 transition truncate"
+                        className="inline-block text-[var(--color-text)] font-semibold text-base group-hover:text-orange-400 transition truncate"
                       >
                         {bid.job_title || t('myBids.untitledJob', { defaultValue: 'Untitled Job' })}
                       </Link>
 
                       {/* Job meta */}
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-xs text-[var(--color-text-faint)] mt-0.5">
                         {[bid.job_category, bid.location_city, bid.location_state].filter(Boolean).join(' · ')}
                       </p>
 
                       {/* Bid amount */}
-                      <p className="text-sm font-semibold text-emerald-400 mt-1">
+                      <p className="text-sm font-semibold text-[var(--color-success)] mt-1">
                         {bid.amount
                           ? formatCents(Math.round(parseFloat(bid.amount) * 100), { currency: bid.currency_code || 'USD' })
                           : t('myBids.noAmount', { defaultValue: 'No amount specified' })}
                         {bid.eta_hours && (
-                          <span className="text-gray-500 font-normal ml-2">
+                          <span className="text-[var(--color-text-faint)] font-normal ml-2">
                             · {bid.eta_hours}h {t('myBids.estimated', { defaultValue: 'est.' })}
                           </span>
                         )}
@@ -284,7 +284,7 @@ export default function MyBidsPage() {
 
                       {/* Bid message preview */}
                       {bid.message && (
-                        <p className="text-xs text-gray-500 mt-1.5 line-clamp-2 italic">
+                        <p className="text-xs text-[var(--color-text-faint)] mt-1.5 line-clamp-2 italic">
                           "{bid.message}"
                         </p>
                       )}
@@ -292,7 +292,7 @@ export default function MyBidsPage() {
                       <BidDeadlineNotice bid={bid} />
 
                       {/* Bid date */}
-                      <p className="text-[11px] text-gray-600 mt-1.5">
+                      <p className="text-[11px] text-[var(--color-text-faint)] mt-1.5">
                         {t('myBids.bidPlaced', { defaultValue: 'Bid placed' })}{' '}
                         {new Date(bid.created_at).toLocaleDateString()}
                       </p>
@@ -302,7 +302,7 @@ export default function MyBidsPage() {
                     <div className="flex flex-col gap-2 flex-shrink-0">
                       <Link
                         to={`/bids/${bid.id}`}
-                        className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition text-center"
+                        className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition text-center"
                       >
                         {t('myBids.viewBid', { defaultValue: 'View Bid' })}
                       </Link>
@@ -318,7 +318,7 @@ export default function MyBidsPage() {
                         <button
                           type="button"
                           onClick={() => setEditingBid(bid)}
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-orange-300 transition text-center" data-track="ui.e0c430728e.3"
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-primary)] transition text-center" data-track="ui.e0c430728e.3"
                         >
                           {t('myBids.edit')}
                         </button>
@@ -327,7 +327,7 @@ export default function MyBidsPage() {
                         <button
                           onClick={() => handleWithdraw(bid.id)}
                           disabled={withdrawing === bid.id}
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800/60 text-red-400 hover:text-red-300 border border-red-800/40 hover:border-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed text-center" data-track="ui.e0c430728e.4"
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-error-bg)] hover:bg-[var(--color-error-bg)] text-[var(--color-error)] border border-[var(--color-error)] transition disabled:opacity-50 disabled:cursor-not-allowed text-center" data-track="ui.e0c430728e.4"
                         >
                           {withdrawing === bid.id
                             ? t('myBids.withdrawing', { defaultValue: 'Withdrawing…' })
@@ -348,8 +348,7 @@ export default function MyBidsPage() {
             onSaved={(saved) => setBids(prev => prev.map(b => (b.id === saved?.id ? { ...b, ...saved } : b)))}
           />
         )}
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </PageShell>
   );
 }

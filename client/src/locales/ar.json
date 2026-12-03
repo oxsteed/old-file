@@ -38379,6 +38379,7 @@
   "adminPermissionGrantsTemplateLabel": "قالب الدور (اختياري)",
   "adminPermissionGrantsTemplateNone": "أذونات مخصصة",
   "adminPermissionGrantsTemplateHint": "يملأ القالب الأذونات ومدة انتهاء قصيرة افتراضية. يمكنك تعديلهما قبل المنح.",
+  "helperWorkNotice": {"title": "أكمل إعداد المساعد لاستخدام هذه الصفحة", "body": "تُفتح العروض والفواتير والعملاء عند اكتمال إعداد المساعد: بريد موثّق، شروط مقبولة، ملف شخصي مكتمل، والتحقق من الهوية عبر Didit. حتى ذلك الحين قد تُرفض الطلبات في هذه الصفحة.", "cta": "متابعة الإعداد"},
   "adminPermissionGrantsTemplateDays": "(الافتراضي {{count}} يوماً)",
   "adminPermissionGrantsTemplate_support_agent": "موظف الدعم",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "مراجع الثقة والسلامة",

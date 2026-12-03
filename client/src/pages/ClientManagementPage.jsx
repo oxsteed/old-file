@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import HelperWorkNotice from '../components/HelperWorkNotice';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -321,6 +322,7 @@ export default function ClientManagementPage() {
 
   return (
     <PageShell>
+      <HelperWorkNotice />
       <PageMeta
         title={t('clientManagement.pageTitle')}
         description={t('clientManagement.pageDescription')}
