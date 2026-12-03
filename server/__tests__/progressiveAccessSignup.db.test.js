@@ -206,6 +206,12 @@ ddescribe('customer-first signup (real database)', () => {
         .send({ expectedVersion: 1, answers: { businessName, businessType: 'llc', serviceArea: { country: 'US', region: 'OH', city: 'Columbus' } } });
       expect(submit.status).toBe(200);
       const review = await approve(app, id, submit.body.request.version);
+      // BO-6: an approved owner still needs Didit before publishing, and the
+      // refused attempt must not consume the proposal grant.
+      expect((await publish(target)).body.code).toBe('identity_verification_required');
+      expect((await pool.query('SELECT subject_type FROM access_grants WHERE id = $1', [review.grantId])).rows[0].subject_type)
+        .toBe('business_proposal');
+      await pool.query("UPDATE users SET didit_status = 'verified' WHERE id = $1", [owner.user.id]);
       expect((await publish(wrongCity)).body.code).toBe('access_required');
       expect((await publish(target)).body.code).toBe('business_setup_incomplete');
       expect((await pool.query('SELECT subject_type FROM access_grants WHERE id = $1', [review.grantId])).rows[0].subject_type)
@@ -264,6 +270,7 @@ ddescribe('customer-first signup (real database)', () => {
         .send({ expectedVersion: 1, answers: { restaurantName: name, serviceArea: { country: 'US', city: 'Columbus' } } });
       expect(submit.status).toBe(200);
       const { grantId } = await approve(app, id, submit.body.request.version);
+      await pool.query("UPDATE users SET didit_status = 'verified' WHERE id = $1", [owner.user.id]);
       expect((await publish()).body.code).toBe('business_setup_incomplete');
       await pool.query('INSERT INTO food_menu_items (restaurant_id, name, price_cents) VALUES ($1, $2, 1200)', [restaurant.id, 'Soup']);
       expect((await legacyStatus('active')).body.code).toBe('access_required');

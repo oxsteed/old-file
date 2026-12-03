@@ -70,15 +70,16 @@ async function findPublishProposal(client, userId, business, capability, enforce
   return grant || null;
 }
 
-// R-4: opening a restaurant to the public needs its owner to have passed
-// Didit (the only identity provider that counts, see helperOnboarding).
+// R-4 / BO-6: opening a restaurant or a service business to the public needs
+// its owner to have passed Didit (the only identity provider that counts, see
+// helperOnboarding).
 async function ownerHasVerifiedIdentity(db, userId) {
   const { rows: [owner] } = await db.query('SELECT didit_status FROM users WHERE id = $1', [userId]);
   return isIdentityVerified(owner || {});
 }
 
 const GATE_MESSAGES = {
-  identity_verification_required: 'Verify your identity before opening your restaurant to the public.',
+  identity_verification_required: 'Verify your identity before publishing to the public.',
 };
 
 function gateMessage(gate) {
@@ -95,13 +96,10 @@ async function checkPublish(db, { userId, businessId, kind, proposalDraft }) {
   // R-4 runs after the approval question so a user with neither is told about
   // the approval first; it is evaluated up front only to avoid consuming a
   // proposal grant for an owner who cannot publish yet.
-  let identityOk = true;
-  if (kind === 'restaurant') {
-    identityOk = await ownerHasVerifiedIdentity(db, userId);
-    if (!identityOk && mode === 'shadow') {
-      logger.info('access.shadow_mismatch', { gate: 'restaurant_publish_identity', capability });
-      identityOk = true;
-    }
+  let identityOk = await ownerHasVerifiedIdentity(db, userId);
+  if (!identityOk && mode === 'shadow') {
+    logger.info('access.shadow_mismatch', { gate: `${kind}_publish_identity`, capability });
+    identityOk = true;
   }
   const facts = await loadFacts(userId, db);
   const now = Date.now();
