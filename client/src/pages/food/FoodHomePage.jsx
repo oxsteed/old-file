@@ -5,16 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { listFoodRestaurantsPage, listMyFoodOrders, trackFeaturedPlacementClick } from '../../api/food';
 import { getNearbyPlaces } from '../../api/geo';
 import { useAuth } from '../../context/AuthContext';
-import { FoodBrand } from './foodShared';
 import PageShell from '../../components/PageShell';
 import PageMeta from '../../components/PageMeta';
 import JsonLd, { buildItemList } from '../../components/JsonLd';
 import RecentlyViewedStrip from '../../components/RecentlyViewedStrip';
 import SaveSearchButton from '../../components/SaveSearchButton';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
-import ThemeToggle from '../../components/ThemeToggle';
-import LanguageSelector from '../../components/LanguageSelector';
-import ProductHeader from '../../components/ProductHeader';
 import { ArrowDown, ArrowRight, ArrowUpRight, Search, MapPin, Map, Store, Utensils, SlidersHorizontal, X } from 'lucide-react';
 import {
   DISCOVERY_PAGE_SIZE,
@@ -26,7 +22,6 @@ import {
 } from './restaurantDiscovery';
 import '../../styles/FoodPages.css';
 import '../../styles/RestaurantDiscovery.css';
-import '../../styles/ProductHeader.css';
 
 // Keep the MapLibre engine off the restaurant discovery path until a user
 // explicitly opens the map.
@@ -492,7 +487,7 @@ export default function FoodHomePage() {
   const cuisineStrip = cuisinesFromData.map((tag) => ({ key: tag, icon: iconForCuisine(tag) }));
 
   return (
-    <PageShell hideNav>
+    <PageShell>
     <PageMeta
       title={t('food.home.title')}
       description={t('food.home.subtitle')}
@@ -505,27 +500,6 @@ export default function FoodHomePage() {
       url: `https://oxsteed.com/restaurants/r/${r.id}`,
     })))} />
     <div className="fd-home-page rd-page">
-      <ProductHeader
-        className="rd-nav"
-        brand={<FoodBrand size={36} />}
-        brandHref="/restaurants"
-        ariaLabel={t('food.home.redesign.navigation')}
-        items={[
-          {
-            to: '/',
-            label: t('food.home.redesign.network'),
-            icon: <ArrowUpRight size={15} aria-hidden="true" />,
-          },
-          {
-            to: user ? '/dashboard' : '/login',
-            label: t(user ? 'food.home.redesign.account' : 'food.home.redesign.signIn'),
-          },
-        ]}
-      >
-        <LanguageSelector />
-        <ThemeToggle />
-      </ProductHeader>
-
       {/* ── Hero banner ── */}
       <div className="fd-home-hero">
         <div className="fd-home-hero-inner">
