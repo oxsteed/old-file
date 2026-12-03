@@ -29,6 +29,7 @@ const { getJobExceptionSummary, getOpsExceptionSummary } = require('../services/
 const { listJobDocuments } = require('../services/deliveryDocumentService');
 const { buildDeliveryReceiptData, renderDeliveryReceiptPdf } = require('../services/deliveryReceiptPdf');
 const { adjustPayout, listAdjustmentsForPayouts } = require('../services/deliveryPayoutAdjustmentService');
+const { APPROVAL_MODES, resolveApprovalMode } = require('../services/deliveryDriverApprovalService');
 const { createDispute, resolveDispute } = require('../services/deliveryDisputeService');
 const { buildWeeklyReport, driverTimezone } = require('../services/deliveryWeeklyReportService');
 const { renderWeeklyReportPdf } = require('../services/deliveryWeeklyReportPdf');
@@ -1697,27 +1698,49 @@ exports.internalDrivers = async (_req, res, next) => {
 };
 
 exports.upsertDriver = async (req, res, next) => {
+  let client;
   try {
     const driverId = text(req.body.userId, 80);
     if (!driverId) throw new AppError('Driver userId is required', 400, 'delivery_driver_invalid');
-    const { rows: [prior] } = await pool.query('SELECT approved FROM delivery_driver_profiles WHERE user_id = $1', [driverId]);
     // Group 9 Slice A (item 454b): the dispatch ResourceForm collects
     // serviceArea, maxPieces, fragile/perishable support, insurance
     // expiry and the availability window, but upsertDriver persisted
     // none of them; the columns exist (migration 572) and the values
     // were silently dropped. They are written now.
-    const { rows } = await pool.query(`INSERT INTO delivery_driver_profiles (user_id, approved, active, vehicle_type, max_payload_lbs, cargo_length_in, cargo_width_in, cargo_height_in, equipment, service_area, max_pieces, fragile_supported, perishable_supported, insurance_expires_at, available_from, available_until, insurance_acknowledged, updated_by_user_id) VALUES ($1, TRUE, TRUE, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) ON CONFLICT (user_id) DO UPDATE SET approved = TRUE, active = TRUE, vehicle_type = EXCLUDED.vehicle_type, max_payload_lbs = EXCLUDED.max_payload_lbs, cargo_length_in = EXCLUDED.cargo_length_in, cargo_width_in = EXCLUDED.cargo_width_in, cargo_height_in = EXCLUDED.cargo_height_in, equipment = EXCLUDED.equipment, service_area = EXCLUDED.service_area, max_pieces = EXCLUDED.max_pieces, fragile_supported = EXCLUDED.fragile_supported, perishable_supported = EXCLUDED.perishable_supported, insurance_expires_at = EXCLUDED.insurance_expires_at, available_from = EXCLUDED.available_from, available_until = EXCLUDED.available_until, insurance_acknowledged = EXCLUDED.insurance_acknowledged, updated_by_user_id = EXCLUDED.updated_by_user_id, updated_at = NOW() RETURNING *`, [driverId, text(req.body.vehicleType, 32) || null, positiveNumber(req.body.maxPayloadLbs), positiveNumber(req.body.cargoLengthIn), positiveNumber(req.body.cargoWidthIn), positiveNumber(req.body.cargoHeightIn), JSON.stringify(normalizeHandling(req.body.equipment)), JSON.stringify(normalizeServiceArea(req.body.serviceArea ?? req.body.service_area)), Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)), req.body.fragileSupported === true || req.body.fragile_supported === true, req.body.perishableSupported === true || req.body.perishable_supported === true, isoDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, 'insuranceExpiresAt'), isoDate(req.body.availableFrom ?? req.body.available_from, 'availableFrom'), isoDate(req.body.availableUntil ?? req.body.available_until, 'availableUntil'), req.body.insuranceAcknowledged === true, req.user.id]);
+    const fields = [text(req.body.vehicleType, 32) || null, positiveNumber(req.body.maxPayloadLbs), positiveNumber(req.body.cargoLengthIn), positiveNumber(req.body.cargoWidthIn), positiveNumber(req.body.cargoHeightIn), JSON.stringify(normalizeHandling(req.body.equipment)), JSON.stringify(normalizeServiceArea(req.body.serviceArea ?? req.body.service_area)), Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)), req.body.fragileSupported === true || req.body.fragile_supported === true, req.body.perishableSupported === true || req.body.perishable_supported === true, isoDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, 'insuranceExpiresAt'), isoDate(req.body.availableFrom ?? req.body.available_from, 'availableFrom'), isoDate(req.body.availableUntil ?? req.body.available_until, 'availableUntil'), req.body.insuranceAcknowledged === true];
+    client = await pool.connect();
+    await client.query('BEGIN');
+    // Serialise approval rounds per driver so two operators cannot both
+    // observe "no request yet" and each record themselves as the requester.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`delivery-driver-approval:${driverId}`]);
+    const { rows: [prior] } = await client.query('SELECT approved, approval_requested_by_user_id FROM delivery_driver_profiles WHERE user_id = $1 FOR UPDATE', [driverId]);
+    // D-1: Didit + self-approval block + second distinct operator.
+    const mode = await resolveApprovalMode(client, { driverUserId: driverId, actorUserId: req.user.id, profile: prior });
+    const approving = mode === APPROVAL_MODES.APPROVE;
+    const requesting = mode === APPROVAL_MODES.REQUEST;
+    const { rows } = await client.query(`INSERT INTO delivery_driver_profiles (user_id, approved, active, vehicle_type, max_payload_lbs, cargo_length_in, cargo_width_in, cargo_height_in, equipment, service_area, max_pieces, fragile_supported, perishable_supported, insurance_expires_at, available_from, available_until, insurance_acknowledged, updated_by_user_id, approval_requested_by_user_id, approval_requested_at, approved_by_user_id, approved_at) VALUES ($1, FALSE, TRUE, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, CASE WHEN $17 THEN $16::uuid END, CASE WHEN $17 THEN NOW() END, NULL, NULL) ON CONFLICT (user_id) DO UPDATE SET approved = delivery_driver_profiles.approved OR $18, active = TRUE, vehicle_type = EXCLUDED.vehicle_type, max_payload_lbs = EXCLUDED.max_payload_lbs, cargo_length_in = EXCLUDED.cargo_length_in, cargo_width_in = EXCLUDED.cargo_width_in, cargo_height_in = EXCLUDED.cargo_height_in, equipment = EXCLUDED.equipment, service_area = EXCLUDED.service_area, max_pieces = EXCLUDED.max_pieces, fragile_supported = EXCLUDED.fragile_supported, perishable_supported = EXCLUDED.perishable_supported, insurance_expires_at = EXCLUDED.insurance_expires_at, available_from = EXCLUDED.available_from, available_until = EXCLUDED.available_until, insurance_acknowledged = EXCLUDED.insurance_acknowledged, updated_by_user_id = EXCLUDED.updated_by_user_id, approval_requested_by_user_id = CASE WHEN $17 THEN EXCLUDED.approval_requested_by_user_id ELSE delivery_driver_profiles.approval_requested_by_user_id END, approval_requested_at = CASE WHEN $17 THEN EXCLUDED.approval_requested_at ELSE delivery_driver_profiles.approval_requested_at END, approved_by_user_id = CASE WHEN $18 THEN EXCLUDED.updated_by_user_id ELSE delivery_driver_profiles.approved_by_user_id END, approved_at = CASE WHEN $18 THEN NOW() ELSE delivery_driver_profiles.approved_at END, updated_at = NOW() RETURNING *`, [driverId, ...fields, req.user.id, requesting, approving]);
+    await client.query('COMMIT');
     // Group 9 partials Wave 2 Batch L (451, G9-A8, D-529): tell the
     // driver they were approved, but only on the transition into
     // approval. Repeat upserts (ops updating capacity fields on an
     // already-approved profile) stay silent.
-    if (prior?.approved !== true) {
+    if (approving) {
       await notifyDriver(driverId, 'driver_approved', { driver_user_id: driverId }, '/delivery', `driver-approved:${driverId}:${new Date(rows[0].updated_at).getTime()}`);
+    }
+    if (requesting) {
+      return res.status(202).json({
+        success: true,
+        driver: rows[0],
+        pendingSecondApproval: true,
+        code: 'delivery_driver_second_approval_pending',
+        approvalRequestedBy: req.user.id,
+      });
     }
     res.status(201).json({ success: true, driver: rows[0] });
   } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     next(error);
-  }
+  } finally { client?.release(); }
 };
 
 // P2-4-F10: self-serve driver onboarding. Any authenticated helper can
@@ -1760,6 +1783,8 @@ exports.selfServeDriverOnboarding = async (req, res, next) => {
          available_until = EXCLUDED.available_until,
          insurance_acknowledged = TRUE,
          updated_by_user_id = EXCLUDED.updated_by_user_id,
+         approval_requested_by_user_id = CASE WHEN delivery_driver_profiles.approved THEN delivery_driver_profiles.approval_requested_by_user_id END,
+         approval_requested_at = CASE WHEN delivery_driver_profiles.approved THEN delivery_driver_profiles.approval_requested_at END,
          updated_at = NOW()
        RETURNING *`,
       [
@@ -1814,6 +1839,8 @@ exports.updateOwnDriverProfile = async (req, res, next) => {
          equipment = $7, service_area = $8, max_pieces = $9,
          fragile_supported = $10, perishable_supported = $11,
          insurance_expires_at = $12, available_from = $13, available_until = $14,
+         approval_requested_by_user_id = CASE WHEN approved THEN approval_requested_by_user_id END,
+         approval_requested_at = CASE WHEN approved THEN approval_requested_at END,
          updated_at = NOW()
        WHERE user_id = $1 RETURNING *`,
       [req.user.id,
@@ -2508,7 +2535,7 @@ exports.approveDriverPayout = async (req, res, next) => {  let client;
     // driver their payout was approved. After COMMIT, never blocking.
     // Re-approving an already-approved row reuses the same key, so the
     // driver is not notified twice for one approval.
-    await notifyDriver(payout.driver_user_id, 'driver_payout_approved', { payout_id: String(payout.id), delivery_job_id: payout.delivery_job_id ? String(payout.delivery_job_id) : null, payout_cents: payout.payout_cents }, '/delivery/payouts', `driver-payout-approved:${payout.id}`);
+    await notifyDriver(payout.driver_user_id, 'driver_payout_approved', { payout_id: String(payout.id), delivery_job_id: payout.delivery_job_id ? String(payout.delivery_job_id) : null, payout_cents: payout.payout_cents }, '/delivery/payouts', `driver-payout-approved:${payout.id}:${new Date(payout.approved_at).getTime()}`);
     res.json({ success: true, payout });
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }

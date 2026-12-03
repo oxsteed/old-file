@@ -132,7 +132,9 @@ router.get('/internal/handoffs', requireAuth, requireOperationsWorkspace, contro
 router.get('/internal/vehicles', requireAuth, requireOperationsWorkspace, controller.internalVehicles);
 router.post('/internal/vehicles', requireAuth, requireOperationsWorkspace, controller.createVehicle);
 router.get('/internal/drivers', requireAuth, requireOperationsWorkspace, controller.internalDrivers);
-router.post('/internal/drivers', requireAuth, requireOperationsWorkspace, controller.upsertDriver);
+// D-1: driver approval is a two-operator decision and must be a real,
+// non-impersonated session so the two approvers are verifiably distinct.
+router.post('/internal/drivers', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.upsertDriver);
 // D-56 (D-966): ops verification queue for driver documents.
 router.get('/internal/driver-documents', requireAuth, requireOperationsWorkspace, controller.listDriverDocumentsForOps);
 router.post('/internal/driver-documents/:documentId/verify', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.verifyDriverDocument);

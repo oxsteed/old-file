@@ -12,7 +12,9 @@
 // invented client-side or drift from the amount. Only accrued or
 // approved payouts can be adjusted: a paid payout is money that
 // already moved, and a voided one is closed. Adjusting never changes
-// the payout status, the approver, or the payment reference.
+// the payment reference. Adjusting an approved payout returns it to
+// accrued and clears the approval (D-2), so the two-person rule applies
+// to the new amount.
 
 const AppError = require('../utils/appError');
 const { getPayout } = require('./deliveryDriverPayoutService');
@@ -37,15 +39,27 @@ async function adjustPayout(client, payoutId, actorUserId, newPayoutCents, reaso
   if (nextCents === Number(payout.payout_cents)) {
     fail('The adjusted amount is the same as the current payout', 'driver_payout_adjustment_invalid', 400);
   }
+  // D-2: an approved payout carries a second operator's sign-off on the OLD
+  // amount. Changing the amount voids that sign-off: the payout returns to
+  // accrued with the approval stamps cleared, so a different operator must
+  // approve the new amount (approvePayout refuses the adjuster) before
+  // anyone can mark it paid. An accrued payout has no sign-off to reset.
+  const resetsApproval = payout.status === 'approved';
   const { rows: [adjustment] } = await client.query(
     `INSERT INTO delivery_payout_adjustments
-       (payout_id, previous_payout_cents, new_payout_cents, reason, adjusted_by_user_id)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [payoutId, payout.payout_cents, nextCents, cleanReason, actorUserId],
+       (payout_id, previous_payout_cents, new_payout_cents, reason, adjusted_by_user_id,
+        reset_approval, previous_approved_by_user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+    [payoutId, payout.payout_cents, nextCents, cleanReason, actorUserId,
+      resetsApproval, resetsApproval ? payout.approved_by_user_id : null],
   );
   const { rows: [updated] } = await client.query(
     `UPDATE delivery_driver_payouts
-        SET payout_cents = $2, updated_at = NOW()
+        SET payout_cents = $2,
+            status = 'accrued',
+            approved_by_user_id = NULL,
+            approved_at = NULL,
+            updated_at = NOW()
       WHERE id = $1 AND status IN ('accrued', 'approved')
       RETURNING *`,
     [payoutId, nextCents],
