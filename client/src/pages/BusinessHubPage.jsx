@@ -2757,6 +2757,9 @@ function BusinessHubInner() {
                   ))}
                 </select>
               </div>
+              {/* BT-2: the pay rate is visible only to payroll.view holders;
+                  anyone else invites without setting a rate they cannot see. */}
+              {hasPermission('payroll.view') && (
               <div className="bh-field">
                 <label>{t('businessHub.fieldPayRate')}</label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -2777,6 +2780,7 @@ function BusinessHubInner() {
                   </select>
                 </div>
               </div>
+              )}
               {formErr && <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '0.5rem' }}>{formErr}</p>}
               <div className="bh-modal-actions">
                 <button className="bh-btn" onClick={closeModal} data-track="ui.83b215c0c9.24">{t('businessHub.btnCancel')}</button>

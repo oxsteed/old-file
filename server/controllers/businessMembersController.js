@@ -155,11 +155,14 @@ function memberFieldVisibility(req, access) {
 }
 
 function redactMemberRow(row, visibility, viewerId) {
-  const own = row.user_id != null && String(row.user_id) === String(viewerId);
+  // The roster SELECT aliases the subject as user_id; raw membership rows
+  // (invite / resend / expire / rehire) carry member_id instead.
+  const subjectId = row.user_id ?? row.member_id;
+  const own = subjectId != null && String(subjectId) === String(viewerId);
   const showEmail = visibility.email || own;
   const showPayRate = visibility.payRate || own;
-  const { member_email: memberEmail, invite_email: inviteEmail, pay_rate_cents: payRateCents, pay_rate_period: payRatePeriod, ...rest } = row;
-  return {
+  const { member_email: memberEmail, invite_email: inviteEmail, pay_rate_cents: payRateCents, pay_rate_period: payRatePeriod, hourly_wage_cents: hourlyWageCents, ...rest } = row;
+  const redacted = {
     ...rest,
     invite_email: showEmail ? inviteEmail : null,
     member_email: showEmail ? memberEmail : null,
@@ -167,6 +170,13 @@ function redactMemberRow(row, visibility, viewerId) {
     pay_rate_period: showPayRate ? payRatePeriod : null,
     restricted: { email: !showEmail, pay_rate: !showPayRate },
   };
+  // Legacy wage column, surfaced by the rehire RETURNING * row; same
+  // payroll.view gate as the invite-time rate (BT-2). Only present when
+  // the source row carries it, so roster rows keep their shape.
+  if ('hourly_wage_cents' in row) {
+    redacted.hourly_wage_cents = showPayRate ? (hourlyWageCents ?? null) : null;
+  }
+  return redacted;
 }
 
 // ── GET /api/businesses/:id/members ──────────────────────────────────────────
@@ -365,7 +375,9 @@ async function inviteMember(req, res) {
       }));
     }
 
-    return res.status(201).json({ member: record, user_found: !!invitee });
+    // BT-2: the created row carries the invite-time pay rate; redact it
+    // for callers without payroll.view, exactly like the roster does.
+    return res.status(201).json({ member: redactMemberRow(record, memberFieldVisibility(req, biz), req.user.id), user_found: !!invitee });
   } catch (err) {
     if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
     if (err.code === '23505') {
@@ -548,7 +560,7 @@ async function resendMemberInvite(req, res) {
       }));
     }
 
-    return res.json({ member: updated });
+    return res.json({ member: redactMemberRow(updated, memberFieldVisibility(req, biz), req.user.id) });
   } catch (err) {
     if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
     logger.error('resendMemberInvite error', { err: err.message });
@@ -614,7 +626,7 @@ async function expireMemberInvite(req, res) {
     });
 
     if (!updated) return res.status(409).json({ error: 'Only pending invites can be expired' });
-    return res.json({ member: updated });
+    return res.json({ member: redactMemberRow(updated, memberFieldVisibility(req, biz), req.user.id) });
   } catch (err) {
     if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
     logger.error('expireMemberInvite error', { err: err.message });
@@ -771,7 +783,9 @@ async function rehireMember(req, res) {
     // G5-48 (296): drop the cached permissions with the rehire, so the
     // restored role takes effect immediately.
     permissionsService.invalidateCache(biz.id, user.id);
-    return res.status(201).json(outcome);
+    // BT-2: the restored row carries the prior pay rate and legacy wage;
+    // redact them for callers without payroll.view.
+    return res.status(201).json({ ...outcome, member: redactMemberRow(outcome.member, memberFieldVisibility(req, biz), req.user.id) });
   } catch (err) {
     if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
     logger.error('rehireMember error', { err: err.message });
