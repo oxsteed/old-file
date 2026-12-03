@@ -103,6 +103,25 @@ describe('job edit: ownership and auth', () => {
   });
 });
 
+describe('job money/lifecycle mutations: impersonation guard (C-3)', () => {
+  const MUTATIONS = [
+    ['post', 'cancel'], ['post', 'start'], ['post', 'arrive'], ['post', 'attendance'],
+    ['post', 'no-show'], ['post', 'request-changes'], ['post', 'complete'], ['post', 'close'],
+    ['post', 'exceptions'], ['patch', 'exceptions/44'],
+  ];
+
+  test.each(MUTATIONS)('%s /:id/%s from an impersonated session is 403 impersonation_blocked', async (method, suffix) => {
+    wire();
+    const res = await request(app())[method](`/api/jobs/${JOB_ID}/${suffix}`)
+      .set('Authorization', `Bearer ${TOKEN_OWNER}`)
+      .set('x-impersonated', '1')
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
+    expect(mockQuery.mock.calls.some(([sql]) => /\b(UPDATE|INSERT INTO)\s+jobs?\b/i.test(String(sql)))).toBe(false);
+  });
+});
+
 describe('job edit: status gate', () => {
   test.each(['draft', 'published', 'matched', 'negotiating'])('%s is editable', async (status) => {
     wire({ job: { ...BASE_JOB, status } });
