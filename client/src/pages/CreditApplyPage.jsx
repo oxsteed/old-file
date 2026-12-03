@@ -9,7 +9,7 @@ import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import { listBusinesses } from '../api/businesses';
 
-const SURFACE_OPTIONS = ['food_online', 'food_pos', 'chat', 'jobs', 'direct', 'qr', 'subscriptions', 'delivery', 'consulting', 'invoices', 'products', 'rentals'];
+const SURFACE_OPTIONS = ['food_online', 'food_pos', 'chat', 'jobs', 'direct', 'qr', 'subscriptions', 'delivery', 'consulting', 'invoices', 'products', 'rentals', 'logistics'];
 
 // G-25: participant status labels, keyed by the server status. The keys
 // exist in the credit catalog; the lookup is dynamic so the static-key
@@ -19,6 +19,42 @@ const STATUS_KEY = {
   active: 'creditApplyStatusActive',
   suspended: 'creditApplyStatusSuspended',
   revoked: 'creditApplyStatusRevoked',
+};
+
+// Slice C item 18 (BO-16): participant type labels for the status list.
+// The old code labeled every non-helper participant "Business", including
+// logistics and merchant types enrolled by an admin. Same map shape as
+// BusinessHubPage's credit revenue section; every key exists in the
+// credit catalog (adminParticipantTypeLogistics was added with this fix).
+const PARTICIPANT_TYPE_KEY = {
+  restaurant: 'adminParticipantTypeRestaurant',
+  business: 'adminParticipantTypeBusiness',
+  helper: 'adminParticipantTypeHelper',
+  subscription_merchant: 'adminParticipantTypeSubscriptionMerchant',
+  qr_merchant: 'adminParticipantTypeQrMerchant',
+  delivery_merchant: 'adminParticipantTypeDeliveryMerchant',
+  consulting_seller: 'adminParticipantTypeConsultingSeller',
+  invoice_seller: 'adminParticipantTypeInvoiceSeller',
+  product_seller: 'adminParticipantTypeProductSeller',
+  rental_seller: 'adminParticipantTypeRentalSeller',
+  logistics: 'adminParticipantTypeLogistics',
+};
+
+// Slice C item 18 (BO-16): server error codes from the apply endpoint
+// map to localized messages. Unknown codes (including the migration 488
+// provenance failure on a first self-serve apply, held for Emile's call)
+// fall back to the generic creditApplyFailed message, never to the
+// server's English text or a transport error string.
+const APPLY_ERROR_KEY = {
+  credit_apply_auth_required: 'creditApplyErrorAuthRequired',
+  credit_apply_type_invalid: 'creditApplyErrorTypeInvalid',
+  credit_apply_business_required: 'creditApplyErrorBusinessRequired',
+  credit_apply_business_not_found: 'creditApplyErrorBusinessNotFound',
+  credit_apply_not_owner: 'creditApplyErrorNotOwner',
+  credit_apply_helper_required: 'creditApplyErrorHelperRequired',
+  credit_apply_business_suspended: 'creditApplyErrorBusinessSuspended',
+  credit_apply_business_unpublished: 'creditApplyErrorBusinessUnpublished',
+  credit_currency_not_supported: 'creditApplyErrorCurrencyNotSupported',
 };
 
 // Group 13 (655, D-359): activation checklist. The server derives each
@@ -132,7 +168,7 @@ function ActivationChecklist({ participant }) {
  * activation needs a second admin plus Didit verification.
  */
 export default function CreditApplyPage() {
-  const { t } = useTranslation('credit');
+  const { t, i18n } = useTranslation('credit');
   const [participantType, setParticipantType] = useState('business');
   const [businessId, setBusinessId] = useState('');
   const [notes, setNotes] = useState('');
@@ -147,6 +183,13 @@ export default function CreditApplyPage() {
 
   // G-25: show the caller's real application status instead of a static
   // "submitted". A pending or active participant has no form to re-file.
+  // Returns the localized message for a known server error code, or null
+  // so the caller can use its own fallback. Never returns server text.
+  const applyErrorMessage = (data) => {
+    const key = APPLY_ERROR_KEY[data?.code];
+    return key ? t(key) : null;
+  };
+
   useEffect(() => {
     api.get('/oxsteed-credit/participants/me')
       .then((res) => {
@@ -155,11 +198,11 @@ export default function CreditApplyPage() {
       })
       .catch((err) => {
         setParticipants([]);
-        setParticipantsError(err?.response?.data?.error || err?.message || t('creditApplyStatusLoadFailed'));
+        setParticipantsError(applyErrorMessage(err?.response?.data) || t('creditApplyStatusLoadFailed'));
       });
     listBusinesses()
       .then((rows) => setOwnedBusinesses(rows || []))
-      .catch((err) => setBusinessesError(err?.message || t('creditApplyBusinessLoadFailed')));
+      .catch(() => setBusinessesError(t('creditApplyBusinessLoadFailed')));
   }, [t]);
 
   const hasOpenApplication = participants.some((p) => p.status === 'pending' || p.status === 'active');
@@ -191,20 +234,22 @@ export default function CreditApplyPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data?.error || data?.message || t('creditApplyFailed'));
+        setError(applyErrorMessage(data) || t('creditApplyFailed'));
+        return;
       }
       setDone(true);
       api.get('/oxsteed-credit/participants/me')
         .then((res) => setParticipants(res.data?.participants || []))
         .catch(() => {});
-    } catch (err) {
-      setError(err.message || t('creditApplyFailed'));
+    } catch {
+      // Transport failure: no server code to map, so the generic message.
+      setError(t('creditApplyFailed'));
     } finally {
       setBusy(false);
     }
   };
 
-  const surfaceLabel = (surface) => t(`creditApplySurface_${surface}`, { defaultValue: surface.replace(/_/g, ' ') });
+  const surfaceLabel = (surface) => t(`creditApplySurface_${surface}`);
 
   return (
     <PageShell>
@@ -227,7 +272,7 @@ export default function CreditApplyPage() {
           <ul className="space-y-1">
             {participants.map((participant) => (
               <li key={participant.participantId} className="text-sm text-gray-300">
-                {t(participant.participantType === 'helper' ? 'adminParticipantTypeHelper' : 'adminParticipantTypeBusiness')}
+                {t(PARTICIPANT_TYPE_KEY[participant.participantType] || 'adminParticipantTypeBusiness')}
                 {' · '}
                 {t(STATUS_KEY[participant.status] || 'creditApplyStatusPending')}
                 {(participant.partnerStatus === 'suspended' || participant.partnerStatus === 'terminated') && (
@@ -235,7 +280,7 @@ export default function CreditApplyPage() {
                     {' · '}
                     {t(participant.partnerStatus === 'suspended' ? 'creditApplyPartnerSuspended' : 'creditApplyPartnerTerminated')}
                     {participant.partnerStatusReason && ` · ${t('creditApplyPartnerStatusReason', { reason: participant.partnerStatusReason })}`}
-                    {participant.partnerStatusChangedAt && ` · ${t('creditApplyPartnerStatusChangedAt', { date: new Date(participant.partnerStatusChangedAt).toLocaleDateString() })}`}
+                    {participant.partnerStatusChangedAt && ` · ${t('creditApplyPartnerStatusChangedAt', { date: new Date(participant.partnerStatusChangedAt).toLocaleDateString(i18n.language) })}`}
                   </>
                 )}
               </li>

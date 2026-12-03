@@ -45,6 +45,7 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { insertAudit, transitionPartner } = require('./oxsteedCreditAdminService');
+const { assertSupportedCreditCurrency } = require('./oxsteedCreditService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 
 const PARTICIPANT_TYPES = new Set([
@@ -83,6 +84,45 @@ function normalizeSurfaces(value) {
     if (CREDIT_SURFACES.has(normalized) && !seen.has(normalized)) seen.add(normalized);
   }
   return [...seen];
+}
+
+/**
+ * Slice C item 18 (BO-16): the business behind a Credit application or
+ * admin enrollment must be a live, visible business. A soft-deleted
+ * business reads as not found; a suspended business (is_active false)
+ * and an unpublished business (is_listed false) are rejected before any
+ * partner or participant row is written. The same three codes serve both
+ * the self-serve apply and the admin enroll path, so one client error
+ * map covers them. setup_status is deliberately NOT checked here: a
+ * business mid-setup may still apply, and the admin approval queue is
+ * the gate for readiness.
+ */
+async function assertBusinessEnrollable(client, businessId) {
+  const { rows } = await client.query(
+    `SELECT id, user_id, deleted_at, is_active, is_listed, currency_code
+       FROM businesses WHERE id = $1`,
+    [businessId],
+  );
+  if (!rows.length || rows[0].deleted_at) {
+    throw new AppError('Business not found', 404, 'credit_apply_business_not_found');
+  }
+  if (rows[0].is_active === false) {
+    throw new AppError('This business is suspended and cannot apply for OxSteed Credit', 403, 'credit_apply_business_suspended');
+  }
+  if (rows[0].is_listed === false) {
+    throw new AppError('This business is not published and cannot apply for OxSteed Credit', 400, 'credit_apply_business_unpublished');
+  }
+  return rows[0];
+}
+
+// Slice C item 18 (BO-16): the settlement currency comes from the
+// business, not a hard-coded 'USD'. A blank business currency falls back
+// to USD (the historical default); a currency Credit does not support
+// fails closed via assertSupportedCreditCurrency instead of silently
+// settling in the wrong currency.
+function resolveBusinessSettlementCurrency(business) {
+  const code = String(business?.currency_code || '').trim();
+  return assertSupportedCreditCurrency(code || 'USD');
 }
 
 function formatParticipant(row) {
@@ -305,20 +345,20 @@ async function applyForCreditParticipation({ userId, participantType, businessId
     let restaurantId = null;
     let subjectBusinessId = null;
     let subjectUserId = null;
+    let settlementCurrency = 'USD';
     if (normalizedType === 'business' || normalizedType === 'delivery_merchant' || normalizedType === 'logistics') {
       const normalizedBusinessId = Number(businessId);
       if (!Number.isSafeInteger(normalizedBusinessId) || normalizedBusinessId <= 0) {
         throw new AppError('A businessId you own is required', 400, 'credit_apply_business_required');
       }
-      const { rows } = await client.query(
-        `SELECT id, user_id FROM businesses WHERE id = $1`,
-        [normalizedBusinessId]
-      );
-      if (!rows.length) throw new AppError('Business not found', 404, 'credit_apply_business_not_found');
-      if (String(rows[0].user_id) !== String(userId)) {
+      // Slice C item 18 (BO-16): status checks run before any insert —
+      // a soft-deleted, suspended or unpublished business cannot apply.
+      const business = await assertBusinessEnrollable(client, normalizedBusinessId);
+      if (String(business.user_id) !== String(userId)) {
         throw new AppError('You can only apply for businesses you own', 403, 'credit_apply_not_owner');
       }
       subjectBusinessId = normalizedBusinessId;
+      settlementCurrency = resolveBusinessSettlementCurrency(business);
     } else {
       // Helper / merchant-as-individual: the applicant's own user id.
       // A helper profile is required when applying as a helper.
@@ -384,9 +424,9 @@ async function applyForCreditParticipation({ userId, participantType, businessId
     const surfaces = normalizeSurfaces(allowedSurfaces);
     const { rows: partnerRows } = await client.query(
       `INSERT INTO oxsteed_credit_partners (restaurant_id, business_id, settlement_currency_code, notes, created_by, status)
-       VALUES (NULL, $1, 'USD', $2, $3, 'pending')
+       VALUES (NULL, $1, $2, $3, $4, 'pending')
        RETURNING *`,
-      [subjectBusinessId, normalizeString(notes, 2000) || null, userId]
+      [subjectBusinessId, settlementCurrency, normalizeString(notes, 2000) || null, userId]
     );
     const partnerId = partnerRows[0].id;
     const { rows: participantRows } = await client.query(
@@ -443,10 +483,17 @@ async function enrollParticipant({ actorUserId, participantType, businessId, sub
     let restaurantId = null;
     let subjectBusinessId = businessId ? Number(businessId) : null;
     let subjectUserIdValue = subjectUserId ? String(subjectUserId) : null;
+    let settlementCurrency = 'USD';
     if (normalizedType === 'business' || normalizedType === 'delivery_merchant' || normalizedType === 'logistics') {
       if (!subjectBusinessId) {
         throw new AppError('A businessId is required for this participant type', 400, 'credit_participant_business_required');
       }
+      // Slice C item 18 (BO-16): same live-business checks and currency
+      // as the self-serve apply — an admin enrollment must not create a
+      // partner for a soft-deleted, suspended or unpublished business,
+      // and must settle in the business currency.
+      const business = await assertBusinessEnrollable(client, subjectBusinessId);
+      settlementCurrency = resolveBusinessSettlementCurrency(business);
       subjectUserIdValue = null;
     } else {
       if (!subjectUserIdValue) {
@@ -497,10 +544,11 @@ async function enrollParticipant({ actorUserId, participantType, businessId, sub
     }
     const { rows: partnerRows } = await client.query(
       `INSERT INTO oxsteed_credit_partners (restaurant_id, business_id, settlement_currency_code, notes, created_by, status)
-       VALUES (NULL, $1, 'USD', $2, $3, 'pending')
+       VALUES (NULL, $1, $2, $3, $4, 'pending')
        RETURNING *`,
       [
         subjectBusinessId,
+        settlementCurrency,
         normalizeString(notes, 2000) || null,
         actorUserId,
       ]
