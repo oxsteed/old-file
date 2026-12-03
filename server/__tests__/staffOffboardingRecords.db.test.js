@@ -334,10 +334,13 @@ suite('S-11 offboarding records, reassignment, rehire (DB)', () => {
     // Revoke the membership first (the rehire precondition).
     await db.query(`UPDATE business_members SET status = 'revoked' WHERE id = $1`, [employeeMembershipId]);
 
+    // Slice B (BT-10, D-1175): rehire creates a PENDING invite pre-filled
+    // with the revoked membership's role/job/pay, not an active membership.
+    const before = await db.query('SELECT version FROM access_projection_versions WHERE user_id = $1', [EMPLOYEE]);
     const { res, error } = await call(membersCtrl.rehireMember, asOwner({ user_id: EMPLOYEE }));
     expect(error).toBeNull();
     expect(res.statusCode).toBe(201);
-    expect(res.body.member.status).toBe('active');
+    expect(res.body.member.status).toBe('pending');
     expect(res.body.member.role).toBe('employee');
     expect(res.body.member.job_role).toBe('cashier');
     expect(res.body.member.pay_rate_cents).toBe(1800);
@@ -349,8 +352,30 @@ suite('S-11 offboarding records, reassignment, rehire (DB)', () => {
         WHERE business_id = $1 AND user_id = $2 ORDER BY removed_at DESC LIMIT 1`,
       [bizId, EMPLOYEE]
     );
-    expect(record.rehired_at).toBeTruthy();
+    // The record is linked to the pending invite; rehired_at stays NULL
+    // until the person accepts.
+    expect(record.rehired_at).toBeNull();
     expect(String(record.rehired_membership_id)).toBe(String(res.body.member.id));
+
+    // The invite itself bumps nothing: the projection moves on accept.
+    const mid = await db.query('SELECT version FROM access_projection_versions WHERE user_id = $1', [EMPLOYEE]);
+    expect(Number(mid.rows[0]?.version || 0)).toBe(Number(before.rows[0]?.version || 0));
+
+    // Accepting restores the active membership and stamps the return date.
+    const accepted = await call(membersCtrl.acceptInvitation, {
+      user: { id: EMPLOYEE, email: `off-emp-${stamp}@example.com` },
+      params: { id: String(res.body.member.id) },
+    });
+    expect(accepted.error).toBeNull();
+    expect(accepted.res.statusCode).toBe(200);
+    expect(accepted.res.body.member.status).toBe('active');
+    const { rows: [closed] } = await db.query(
+      `SELECT rehired_at, rehired_membership_id FROM staff_offboarding_records
+        WHERE business_id = $1 AND user_id = $2 ORDER BY removed_at DESC LIMIT 1`,
+      [bizId, EMPLOYEE]
+    );
+    expect(closed.rehired_at).toBeTruthy();
+    expect(String(closed.rehired_membership_id)).toBe(String(res.body.member.id));
 
     // Rehiring an active member is a conflict, not a duplicate.
     const again = await call(membersCtrl.rehireMember, asOwner({ user_id: EMPLOYEE }));
@@ -358,13 +383,17 @@ suite('S-11 offboarding records, reassignment, rehire (DB)', () => {
   });
 
   test('rehire bumps the projection too (G5-48, 296)', async () => {
-    // One bump from the legacy revoke above, one from the rehire.
+    // Slice B (BT-10, D-1175): the bump moved from the rehire to the accept.
+    // One bump from the legacy revoke above, one from the accept in the
+    // rehire test just before this one.
     const { rows } = await db.query('SELECT version FROM access_projection_versions WHERE user_id = $1', [EMPLOYEE]);
     expect(Number(rows[0]?.version)).toBe(2);
   });
 
   test('rehire of an unknown person is a 404', async () => {
-    const { res } = await call(membersCtrl.rehireMember, asOwner({ email: `nobody-${stamp}@example.com` }));
+    // Slice B (BT-10): rehire takes user_id only, so the unknown person is
+    // an unknown user_id, not an email.
+    const { res } = await call(membersCtrl.rehireMember, asOwner({ user_id: uid('99999999') }));
     expect(res.statusCode).toBe(404);
   });
 
