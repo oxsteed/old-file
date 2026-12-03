@@ -1,6 +1,6 @@
 # Open build list — PR #883 completion status
 
-Branch: `cursor/open-build-list-audit-fixes-4d01` → `old-files-claude` @ `8cc9892be`  
+Branch: `cursor/open-build-list-audit-fixes-4d01` → `old-files-claude` @ `03200c30d`  
 Evidence: commit messages, `server/__tests__/openBuildList*.test.js`, `client/scripts/navbarNavigation.test.mjs`, and source pins in `openBuildListFinalStatus.test.js`.
 
 ## Summary (163 items)
