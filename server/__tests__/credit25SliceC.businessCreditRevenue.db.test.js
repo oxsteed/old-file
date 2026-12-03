@@ -73,6 +73,15 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
   beforeAll(async () => {
     pool = require('../db');
 
+    // Mark-paid re-checks the rail inside the settlement transaction.
+    // Enable it here so the suite does not depend on leftover state from
+    // another shard file that may have cleared or disabled the flag.
+    await pool.query(
+      `INSERT INTO feature_flags (key, is_enabled)
+       VALUES ('oxsteed_credit_enabled', TRUE)
+       ON CONFLICT (key) DO UPDATE SET is_enabled = TRUE`,
+    );
+
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
        VALUES ($1, $2, 'x', 'Slice', 'Admin', 'super_admin', TRUE, TRUE, TRUE)`,

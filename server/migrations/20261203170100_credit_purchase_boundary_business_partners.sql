@@ -1,4 +1,4 @@
--- Migration 20261203160000: let non-restaurant Credit partners receive purchases.
+-- Migration 20261203170100: let non-restaurant Credit partners receive purchases.
 --
 -- RC-17 (Slice A): validate_oxsteed_credit_purchase_boundary() (migration 449)
 -- inner-joined food_restaurants, so a purchase for a business/helper/merchant
