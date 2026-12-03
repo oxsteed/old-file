@@ -132,3 +132,49 @@ test('post-job hero has an explicit light-mode surface and readable accents', ()
   assert.equal(declarations('html:not(.dark) .pjw-hero-kicker').color, '#c2410c');
   assert.equal(declarations('html:not(.dark) .pjw-hero-panel-label,\nhtml:not(.dark) .pjw-side-note-kicker').color, '#1d4ed8');
 });
+
+test('light: role dashboard accent text meets 4.5:1 on light surfaces (LB-9)', () => {
+  const base = read('src/pages/BusinessRoleDashboardBase.jsx');
+  // Dark-mode accents are unchanged (they sit on dark surfaces); each role
+  // carries a light-mode accent that the badge, pill and CTA text use when
+  // the theme is light. Ratios are computed firsthand from the hex values.
+  const darkAccents = [...base.matchAll(/accent: '(#[0-9a-f]{6})'/g)].map(([, c]) => c);
+  assert.deepEqual(
+    darkAccents.sort(),
+    ['#34d399', '#38bdf8', '#f97316'].sort(),
+    'dark-mode role accents changed unexpectedly',
+  );
+  const lightAccents = [...base.matchAll(/accentLight: '(#[0-9a-f]{6})'/g)].map(([, c]) => c);
+  assert.equal(lightAccents.length, 3, 'each role needs a light-mode accent');
+  for (const accent of lightAccents) {
+    readable(accent, [255, 255, 255], `role accent ${accent}/white`);
+    readable(accent, [249, 250, 251], `role accent ${accent}/gray-50`);
+  }
+  // The badge, pill and primary CTA all resolve through the light accent.
+  assert.match(base, /accentForTheme|isDark \? config\.accent : config\.accentLight/);
+});
+
+test('light: admin settlement figures meet 4.5:1 (LB-10)', () => {
+  // Net payable is text-emerald-300 and the approver is text-sky-300 on
+  // bg-gray-50/40 (effectively #f9fafb over white). The light-mode
+  // overrides must darken both to at least 4.5:1, matching the existing
+  // text-orange-300 override pattern in index.css.
+  const lightOverride = (utility) => {
+    let color = null;
+    css.walkRules((rule) => {
+      if (!rule.selector.startsWith('html:not(.dark)') || !rule.selector.includes(utility)) return;
+      rule.walkDecls('color', (decl) => { color = decl.value.replace(/ !important$/, ''); });
+    });
+    return color;
+  };
+  for (const [utility, bg] of [['.text-emerald-300', [249, 250, 251]], ['.text-sky-300', [249, 250, 251]]]) {
+    const color = lightOverride(utility);
+    assert.ok(color, `no light-mode override for ${utility}`);
+    readable(color, bg, `${utility} light override on gray-50`);
+    readable(color, [255, 255, 255], `${utility} light override on white`);
+  }
+  // The settlement page still uses the 300-weight classes in dark mode.
+  const settlements = read('src/admin/pages/super/oxsteedCredit/SettlementsPage.jsx');
+  assert.match(settlements, /text-emerald-300/);
+  assert.match(settlements, /text-sky-300/);
+});

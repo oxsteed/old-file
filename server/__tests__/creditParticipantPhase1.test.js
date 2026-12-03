@@ -177,13 +177,18 @@ function installRouter() {
         }],
       });
     }
-    // Business ownership for apply
-    if (sql.includes('SELECT id, user_id FROM businesses WHERE id =')) {
-      return Promise.resolve({ rows: [{ id: '33', user_id: global.__testApplyUser || MAKER_ID }] });
+    // Business lookup for apply/enroll (Slice C item 18, BO-16): the
+    // live-business status columns and the settlement currency travel
+    // with the ownership check now.
+    if (sql.includes('SELECT id, user_id, deleted_at, is_active, is_listed, currency_code') && sql.includes('FROM businesses WHERE id =')) {
+      return Promise.resolve({ rows: [{ id: '33', user_id: global.__testApplyUser || MAKER_ID, deleted_at: null, is_active: true, is_listed: true, currency_code: global.__testBusinessCurrency || 'USD' }] });
     }
-    // Existing application check
-    if (sql.includes('FROM credit_participants') && sql.includes("status IN ('pending', 'active')") && sql.includes('participant_type = $1')) {
-      return Promise.resolve({ rows: global.__testExistingApplication ? [{ id: '99', status: 'pending' }] : [] });
+    // Existing application check (Slice C item 18: the matcher follows
+    // the current query shape — the old "status IN ('pending', 'active')"
+    // text was removed from the service long ago, so this branch never
+    // matched and 'duplicate apply replays' failed at base).
+    if (sql.includes('FROM credit_participants') && sql.includes('participant_type = $1') && sql.includes('IS NOT DISTINCT FROM')) {
+      return Promise.resolve({ rows: global.__testExistingApplication ? [{ id: '99', partner_id: PARTNER_ID, status: 'pending' }] : [] });
     }
     // Partner insert
     if (sql.includes('INSERT INTO oxsteed_credit_partners')) {
@@ -227,6 +232,7 @@ beforeEach(() => {
   global.__testDiditVerified = true;
   global.__testOwnerDiditVerified = true;
   global.__testApplyUser = MAKER_ID;
+  global.__testBusinessCurrency = 'USD';
   global.__testExistingApplication = false;
   installRouter();
 });
@@ -347,6 +353,23 @@ describe('self-serve apply', () => {
       businessId: '33',
     });
     expect(result.replayed).toBe(true);
+  });
+
+  // Slice C item 18 (BO-16): the partner settles in the business
+  // currency. The real DB cannot observe this on the apply path (the
+  // migration 488 provenance trigger blocks a first self-serve apply),
+  // so the INSERT params are captured here.
+  test('apply creates the partner in the business currency, not USD', async () => {
+    global.__testBusinessCurrency = 'EUR';
+    const result = await applyForCreditParticipation({
+      userId: MAKER_ID,
+      participantType: 'business',
+      businessId: '33',
+    });
+    expect(result.replayed).toBe(false);
+    const insert = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO oxsteed_credit_partners'));
+    expect(insert).toBeDefined();
+    expect(insert[1][1]).toBe('EUR');
   });
 
   test('unauthenticated apply is rejected', async () => {

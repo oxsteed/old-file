@@ -31,6 +31,14 @@ import {
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
 const routePath = (key) => adminRoute(key).path;
 
+// Slice D (items 19-20): one visibility rule for every menu surface
+// (sidebar, command palette, workspace home) lives in adminNavUtils
+// (isAdminNavItemVisible). An entry is visible when the admin holds its
+// grant, any of its grants array, or — for One Truth — an active
+// investigation grant. Super-admins see everything; an entry with neither
+// a grant nor a grants array is super-only in the super section and open
+// to every admin in the regular section.
+
 // AD-P2-9: groups that have a function landing page link their header to it.
 const GROUP_HOME_AREA = { support: 'support', trust: 'trust', money: 'finance', operations: 'operations' };
 

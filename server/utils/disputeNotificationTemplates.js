@@ -63,6 +63,27 @@ exports.disputeNotifications = {
     title: t('Your OxSteed Credit status changed', 'Tu estado de Crédito OxSteed cambió', 'Votre statut Crédit OxSteed a changé', 'Estati Kredi OxSteed ou a chanje', 'تغيّرت حالة رصيد OxSteed الخاص بك'),
     body: t('Your OxSteed Credit eligibility or participation status changed. Open your application to see the new status and what it means.', 'Tu elegibilidad o estado de participación de Crédito OxSteed cambió. Abre tu solicitud para ver el nuevo estado y lo que significa.', 'Votre éligibilité ou votre statut de participation au Crédit OxSteed a changé. Ouvrez votre demande pour voir le nouveau statut et ce qu’il signifie.', 'Elijibilite oswa estati patisipasyon Kredi OxSteed ou a chanje. Louvri aplikasyon ou pou wè nouvo estati a ak sa li vle di.', 'تغيّرت أهليتك أو حالة مشاركتك في رصيد OxSteed. افتح طلبك لمعرفة الحالة الجديدة وما تعنيه.'),
   },
+  // Slice C item 14 (RC-21, D-1178): settlement lifecycle notices. One
+  // type per outcome so the bell never mislabels a payment as an
+  // approval; the machine-readable ids ride in data, the caller appends
+  // the amount and period in English after the localized body, the same
+  // shape as the participant-status append.
+  oxsteed_credit_settlement_approved: {
+    title: t('Your OxSteed Credit settlement was approved', 'Se aprobó tu liquidación de Crédito OxSteed', 'Votre règlement Crédit OxSteed a été approuvé', 'Yo apwouve règleman Kredi OxSteed ou a', 'تمت الموافقة على تسوية رصيد OxSteed الخاصة بك'),
+    body: t('OxSteed approved a Credit settlement for your business. Open your settlements to see the amount and period.', 'OxSteed aprobó una liquidación de Crédito para tu negocio. Abre tus liquidaciones para ver el monto y el período.', 'OxSteed a approuvé un règlement Crédit pour votre entreprise. Ouvrez vos règlements pour voir le montant et la période.', 'OxSteed apwouve yon règleman Kredi pou biznis ou. Louvri règleman ou yo pou wè montan an ak peryòd la.', 'وافقت OxSteed على تسوية رصيد لنشاطك التجاري. افتح التسويات لمعرفة المبلغ والفترة.'),
+  },
+  oxsteed_credit_settlement_paid: {
+    title: t('Your OxSteed Credit settlement was paid', 'Se pagó tu liquidación de Crédito OxSteed', 'Votre règlement Crédit OxSteed a été payé', 'Yo peye règleman Kredi OxSteed ou a', 'تم دفع تسوية رصيد OxSteed الخاصة بك'),
+    body: t('OxSteed paid a Credit settlement to your business. Open your settlements to see the amount and payment reference.', 'OxSteed pagó una liquidación de Crédito a tu negocio. Abre tus liquidaciones para ver el monto y la referencia de pago.', 'OxSteed a payé un règlement Crédit à votre entreprise. Ouvrez vos règlements pour voir le montant et la référence de paiement.', 'OxSteed peye yon règleman Kredi pou biznis ou. Louvri règleman ou yo pou wè montan an ak referans peman an.', 'دفعت OxSteed تسوية رصيد إلى نشاطك التجاري. افتح التسويات لمعرفة المبلغ ومرجع الدفع.'),
+  },
+  oxsteed_credit_settlement_reversed: {
+    title: t('Your OxSteed Credit settlement was reversed', 'Se revirtió tu liquidación de Crédito OxSteed', 'Votre règlement Crédit OxSteed a été annulé', 'Yo anile règleman Kredi OxSteed ou a', 'تم عكس تسوية رصيد OxSteed الخاصة بك'),
+    body: t('OxSteed reversed a Credit settlement paid to your business. Open your settlements to see the amount and recovery reference.', 'OxSteed revirtió una liquidación de Crédito pagada a tu negocio. Abre tus liquidaciones para ver el monto y la referencia de recuperación.', 'OxSteed a annulé un règlement Crédit payé à votre entreprise. Ouvrez vos règlements pour voir le montant et la référence de recouvrement.', 'OxSteed anile yon règleman Kredi yo te peye biznis ou. Louvri règleman ou yo pou wè montan an ak referans rekiperasyon an.', 'عكست OxSteed تسوية رصيد دُفعت إلى نشاطك التجاري. افتح التسويات لمعرفة المبلغ ومرجع الاسترداد.'),
+  },
+  oxsteed_credit_settlement_payout_failed: {
+    title: t('Your OxSteed Credit settlement payout failed', 'Falló el pago de tu liquidación de Crédito OxSteed', 'Le paiement de votre règlement Crédit OxSteed a échoué', 'Peman règleman Kredi OxSteed ou a echwe', 'فشل دفع تسوية رصيد OxSteed الخاصة بك'),
+    body: t('A payout for one of your OxSteed Credit settlements failed. Open your settlements to see what to do next.', 'Falló un pago de una de tus liquidaciones de Crédito OxSteed. Abre tus liquidaciones para ver qué hacer.', 'Un paiement pour l’un de vos règlements Crédit OxSteed a échoué. Ouvrez vos règlements pour voir la marche à suivre.', 'Yon peman pou youn nan règleman Kredi OxSteed ou yo echwe. Louvri règleman ou yo pou wè sa pou w fè apre.', 'فشل دفع إحدى تسويات رصيد OxSteed الخاصة بك. افتح التسويات لمعرفة ما يجب فعله بعد ذلك.'),
+  },
   payment_dispute_updated: {
     title: t('Your refund request was updated', 'Tu solicitud de reembolso se actualizó', 'Votre demande de remboursement a été mise à jour', 'Demann ranbousman ou a mete ajou', 'تم تحديث طلب الاسترداد الخاص بك'),
     body: t('Our team made a decision on your refund request. Open your support tickets for details.', 'Nuestro equipo tomó una decisión sobre tu solicitud de reembolso. Abre tus tickets de soporte para ver los detalles.', 'Notre équipe a pris une décision sur votre demande de remboursement. Ouvrez vos tickets d’assistance pour les détails.', 'Ekip nou an pran yon desizyon sou demann ranbousman ou. Louvri tikè sipò ou yo pou detay.', 'اتخذ فريقنا قرارًا بشأن طلب الاسترداد. افتح تذاكر الدعم للتفاصيل.'),

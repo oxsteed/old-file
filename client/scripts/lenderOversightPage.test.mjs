@@ -108,11 +108,25 @@ test('API client points at the server routes', () => {
 });
 
 test('route is grant-guarded with every lender grant and in the manifest', () => {
+  const lenderGrants = [
+    'review_lender_participation',
+    'review_lender_raises',
+    'review_lender_funding',
+    'review_lender_payouts',
+    'review_lender_withdrawals',
+  ];
   const app = read('src/admin/AdminApp.jsx');
-  for (const g of ['review_lender_participation', 'review_lender_raises', 'review_lender_funding', 'review_lender_payouts', 'review_lender_withdrawals']) {
-    assert.match(app, new RegExp(g));
+  assert.match(
+    app,
+    /path=\{adminRoute\('lenderOversight'\)\.relative\}\s+element=\{\s*<GrantGuard grants=\{adminRoute\('lenderOversight'\)\.grants\}><LenderOversight \/><\/GrantGuard>/s,
+    'lender oversight route must guard with the manifest grants array',
+  );
+  const manifest = read('src/admin/adminRouteManifest.js');
+  assert.match(manifest, /lenderOversight: defineRoute\('\/admin\/lender\/oversight'/);
+  assert.match(manifest, /grant: 'review_lender_participation'/);
+  for (const g of lenderGrants) {
+    assert.match(manifest, new RegExp(`lenderOversight:[^\n]*${g}`), `${g} must be in the lenderOversight manifest grants`);
   }
-  assert.match(read('src/admin/adminRouteManifest.js'), /lenderOversight: defineRoute\('\/admin\/lender\/oversight', \{ grant: 'review_lender_participation' \}\)/);
 });
 
 test('every new copy key exists in en, fr, es, ht and ar', () => {

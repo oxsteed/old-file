@@ -68,4 +68,19 @@ describe('business message template permissions', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
   });
+
+  test('denies template reads and use when the caller holds neither the template code nor message access', async () => {
+    // The mock resolves no permission set, so this employee models an actor
+    // with neither templates.view/templates.apply nor the scoped message
+    // access (messages.view_assigned / messages.reply).
+    const list = await request(buildApp('employee'))
+      .get('/api/businesses/42/message-templates')
+      .set('Authorization', authHeader('employee'));
+    expect(list.status).toBe(403);
+
+    const use = await request(buildApp('employee'))
+      .post('/api/businesses/42/message-templates/1/use')
+      .set('Authorization', authHeader('employee'));
+    expect(use.status).toBe(403);
+  });
 });

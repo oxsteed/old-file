@@ -130,6 +130,17 @@ describeDb('Groups 5-6: team member jobs and crews', () => {
     const r = (await request(app).patch(`${B()}/work/exceptions/${e.id}`).set(as(owner)).send({ status: 'resolved', resolution: 'Code is 1234' }).expect(200)).body;
     expect(r.status).toBe('resolved');
     await request(app).patch(`${B()}/work/exceptions/${e.id}`).set(as(owner)).send({ status: 'dismissed', resolution: 'x' }).expect(409);
+
+    // D-1195 negative: the escalate route is self-scoped on business.view,
+    // so denying that code 403s even the exception's raiser; removing the
+    // deny restores the handler's own answer (409, already resolved).
+    const { rows: [empMem] } = await pool.query('SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2', [bizId, employee]);
+    await pool.query(`INSERT INTO membership_permission_overrides (membership_id, permission_id, effect) SELECT $1, id, 'deny' FROM team_permissions WHERE code = 'business.view'`, [empMem.id]);
+    require('../services/permissionsService').invalidateCache(bizId, employee);
+    await request(app).post(`${B()}/work/exceptions/${e.id}/escalate`).set(as(employee)).expect(403);
+    await pool.query(`DELETE FROM membership_permission_overrides WHERE membership_id=$1 AND permission_id = (SELECT id FROM team_permissions WHERE code = 'business.view')`, [empMem.id]);
+    require('../services/permissionsService').invalidateCache(bizId, employee);
+    await request(app).post(`${B()}/work/exceptions/${e.id}/escalate`).set(as(employee)).expect(409);
   });
   test('266-267, 270: crews, allocation with conflicts, crew tasks and attendance', async () => {
     const crew = (await request(app).post(`${B()}/owner/crews`).set(as(manager)).send({ name: 'Alpha', lead_user_id: employee, member_ids: [other] }).expect(201)).body;

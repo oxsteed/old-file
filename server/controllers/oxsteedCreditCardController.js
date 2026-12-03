@@ -4,6 +4,9 @@ const { AppError } = require('../middleware/errorHandler');
 const cardService = require('../services/oxsteedCreditCardService');
 const cardSecurity = require('../services/oxsteedCreditCardSecurity');
 const recovery = require('../services/oxsteedCreditCardRecovery');
+const pool = require('../db');
+// Slice B RC-20: kiosk money moves only inside an open cashier shift.
+const { requireOpenShift } = require('../services/creditKioskCashier');
 const crypto = require('crypto');
 const { requireDeviceCredential, assertDeviceApp } = require('./restaurantAppFlowController');
 // Auth audit item 16: admin card issuance creates spendable instruments, so
@@ -387,6 +390,9 @@ async function kioskRedeemCard(req, res, next) {
       throw new AppError('An Idempotency-Key is required for kiosk card redemption', 400, 'credit_idempotency_key_required');
     }
     const partnerId = await requireCreditPartnerForRestaurant(req.creditKioskRestaurantId);
+    // Slice B RC-20: no open shift, no redemption — the money must fall
+    // inside a closeout window with a named cashier.
+    await requireOpenShift(pool, req.creditKioskDevice.id);
     const result = await cardService.redeemCardAtPartner({
       credential: req.body?.credential,
       pin: req.body?.pin,
@@ -419,6 +425,8 @@ async function kioskCashOut(req, res, next) {
     // partner restaurant, same as redemption. Previously partnerId was
     // passed as null with no entitlement check at all.
     const partnerId = await requireCreditPartnerForRestaurant(req.creditKioskRestaurantId);
+    // Slice B RC-20: no open shift, no cash-out — same gate as redemption.
+    await requireOpenShift(pool, req.creditKioskDevice.id);
     const result = await cardService.cashOutWithCard({
       credential: req.body?.credential,
       pin: req.body?.pin,

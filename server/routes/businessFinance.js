@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const requireBusinessAccess = require('../middleware/requireBusinessAccess');
+const requirePermission = require('../middleware/requirePermission');
 const { requireFinanceRead, requireFinanceWrite } = require('../middleware/requireBusinessFinance');
 const refundRequests = require('../controllers/businessRefundRequestController');
 const topupController = require('../controllers/oxsteedCreditTopupController');
@@ -42,12 +43,12 @@ router.get   ('/:businessId/jobs/:jobId/refund-requests', requireAuth, financeMe
 // payment method (their own card via the returned client secret) and the
 // named member is credited. The controller enforces the owner/manager
 // gate; the self-service /api/oxsteed-credit/topups route is untouched.
-router.post  ('/:businessId/credit-topups',          requireAuth, financeMember, creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.createBusinessTopup);
-router.get   ('/:businessId/credit-topups',          requireAuth, financeMember, topupController.listBusinessTopups);
-router.get   ('/:businessId/credit-topups/:topupId', requireAuth, financeMember, topupController.getBusinessTopup);
+router.post  ('/:businessId/credit-topups',          requireAuth, financeMember, requirePermission('credit.manage'), creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.createBusinessTopup);
+router.get   ('/:businessId/credit-topups',          requireAuth, financeMember, requirePermission('credit.view'), topupController.listBusinessTopups);
+router.get   ('/:businessId/credit-topups/:topupId', requireAuth, financeMember, requirePermission('credit.view'), topupController.getBusinessTopup);
 // Group 13, item 680 (D-379): the funder retries a failed business-funded
 // top-up from its own record — same gates as funding one.
-router.post  ('/:businessId/credit-topups/:topupId/retry', requireAuth, financeMember, creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.retryBusinessTopup);
+router.post  ('/:businessId/credit-topups/:topupId/retry', requireAuth, financeMember, requirePermission('credit.manage'), creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.retryBusinessTopup);
 
 // Expenses
 router.get   ('/:businessId/expenses',               requireAuth, financeMember, financeRead, expenses.listExpenses);

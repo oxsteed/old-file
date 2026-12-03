@@ -70,7 +70,7 @@ import {
   getTax, refreshTax, markTaxPaid,
   listGoals, createGoal, updateGoal, deleteGoal,
   inviteMember, revokeMember, resendMemberInvite, expireMemberInvite, listJobRoles,
-  listOffboardingRecords, rehireMember,
+  listOffboardingRecords, rehireMember, approveRehire,
   listMyInvitations, acceptInvitation, declineInvitation,
   listManagedBusinesses,
   listVortexTokens, generateVortexToken, revokeVortexToken,
@@ -131,7 +131,7 @@ import { normalizeWebsite, DESCRIPTION_MAX } from '../utils/businessProfileEdito
 import '../styles/BusinessHubPage.css';
 import './food/OxsteedCreditPage.css';
 import OxsteedCreditTopupPanel from '../components/credit/OxsteedCreditTopupPanel';
-import { listBusinessCreditTopups } from '../api/businesses';
+import { getBusinessCreditRevenue, listBusinessCreditTopups } from '../api/businesses';
 
 // G-22: business-funded Credit tab content. The owner/manager names a
 // member, records why the business is funding them, and pays with their own
@@ -142,11 +142,15 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
   const { t: ct } = useTranslation('credit');
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
   const loadHistory = useCallback(() => {
     setHistoryLoading(true);
+    setHistoryError(false);
     listBusinessCreditTopups(businessId)
-      .then((rows) => setHistory(rows))
-      .catch(() => setHistory([]))
+      .then((rows) => { setHistory(rows); setHistoryError(false); })
+      // Slice C item 16 (BO-14): a failed load must read as a failure,
+      // not as "No member Credit funded yet."
+      .catch(() => { setHistory([]); setHistoryError(true); })
       .finally(() => setHistoryLoading(false));
   }, [businessId]);
   useEffect(() => { loadHistory(); }, [loadHistory]);
@@ -163,7 +167,12 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
       />
       <section className="bh-card" aria-labelledby="bh-credit-history">
         <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle', { defaultValue: 'Funded Credit' })}</h2>
-        {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : history.length === 0 ? (
+        {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : historyError ? (
+          <div role="alert">
+            <p>{t('businessHub.creditHistoryLoadFailed')}</p>
+            <button type="button" className="bh-btn" onClick={loadHistory} data-track="ui.83b215c0c9.119">{t('businessHub.creditRevenueRetry')}</button>
+          </div>
+        ) : history.length === 0 ? (
           <p>{t('businessHub.creditHistoryEmpty', { defaultValue: 'No member Credit funded yet.' })}</p>
         ) : (
           <table className="bh-table">
@@ -183,6 +192,128 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
         )}
       </section>
     </div>
+  );
+}
+
+// Slice C item 15 (BO-15): the business owner's Credit revenue view —
+// Credit received, settlements, payouts and participant status for this
+// business, from GET /businesses/:id/credit-revenue. A failed load shows
+// an error with a retry, never an empty state. Settlement and payout
+// statuses use the credit namespace's localized status keys; participant
+// types use the localized admin participant-type keys.
+const CREDIT_REVENUE_SETTLEMENT_STATUS_KEY = {
+  pending: 'statusPending',
+  approved: 'statusApproved',
+  paid: 'statusPaid',
+  reversed: 'statusReversed',
+  disputed: 'statusDisputed',
+  voided: 'statusVoided',
+};
+const CREDIT_REVENUE_PAYOUT_STATUS_KEY = {
+  none: 'statusNone',
+  initiated: 'statusInitiated',
+  paid: 'statusPaid',
+  failed: 'statusFailed',
+};
+const CREDIT_REVENUE_PARTICIPANT_TYPE_KEY = {
+  restaurant: 'adminParticipantTypeRestaurant',
+  business: 'adminParticipantTypeBusiness',
+  helper: 'adminParticipantTypeHelper',
+  subscription_merchant: 'adminParticipantTypeSubscriptionMerchant',
+  qr_merchant: 'adminParticipantTypeQrMerchant',
+  delivery_merchant: 'adminParticipantTypeDeliveryMerchant',
+  consulting_seller: 'adminParticipantTypeConsultingSeller',
+  invoice_seller: 'adminParticipantTypeInvoiceSeller',
+  product_seller: 'adminParticipantTypeProductSeller',
+  rental_seller: 'adminParticipantTypeRentalSeller',
+  logistics: 'adminParticipantTypeLogistics',
+};
+const CREDIT_REVENUE_PARTICIPANT_STATUS_KEY = {
+  pending: 'creditApplyStatusPending',
+  active: 'creditApplyStatusActive',
+  suspended: 'creditApplyStatusSuspended',
+  revoked: 'creditApplyStatusRevoked',
+};
+
+function BusinessCreditRevenueSection({ businessId, currency }) {
+  const { t } = useTranslation();
+  const { t: ct } = useTranslation('credit');
+  const [revenue, setRevenue] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setLoading(true);
+    setError('');
+    getBusinessCreditRevenue(businessId)
+      .then((data) => { setRevenue(data); setError(''); })
+      .catch(() => { setRevenue(null); setError(t('businessHub.creditRevenueLoadFailed')); })
+      .finally(() => setLoading(false));
+  }, [businessId, t]);
+  useEffect(() => { load(); }, [load]);
+  const totalsCurrency = revenue?.partners?.[0]?.settlementCurrencyCode || currency || 'USD';
+  return (
+    <section className="bh-card" aria-labelledby="bh-credit-revenue">
+      <h2 id="bh-credit-revenue">{t('businessHub.creditRevenueTitle')}</h2>
+      <p>{t('businessHub.creditRevenueIntro')}</p>
+      {loading ? <p className="bh-loading">{t('businessHub.loading')}</p> : error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <button type="button" className="bh-btn" onClick={load} data-track="ui.83b215c0c9.120">{t('businessHub.creditRevenueRetry')}</button>
+        </div>
+      ) : !revenue?.participants?.length ? (
+        <div>
+          <p>{t('businessHub.creditRevenueApplyLead')}</p>
+          <Link to="/credit/apply" className="bh-btn primary">{t('businessHub.creditRevenueApplyLink')}</Link>
+        </div>
+      ) : (
+        <div>
+          <ul>
+            {revenue.participants.map((participant) => (
+              <li key={participant.participantId}>
+                {ct(CREDIT_REVENUE_PARTICIPANT_TYPE_KEY[participant.participantType] || 'adminParticipantTypeBusiness')}
+                {' · '}
+                {ct(CREDIT_REVENUE_PARTICIPANT_STATUS_KEY[participant.status] || 'creditApplyStatusPending')}
+                {(participant.partnerStatus === 'suspended' || participant.partnerStatus === 'terminated') && (
+                  <>
+                    {' · '}
+                    {ct(participant.partnerStatus === 'suspended' ? 'creditApplyPartnerSuspended' : 'creditApplyPartnerTerminated')}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p>
+            <Link to="/credit/apply">{t('businessHub.creditRevenueViewApplication')}</Link>
+          </p>
+          <dl>
+            <div><dt>{t('businessHub.creditRevenueReceived')}</dt><dd>{formatMoney((revenue.totals?.receivedGrossCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+            <div><dt>{t('businessHub.creditRevenuePending')}</dt><dd>{formatMoney((revenue.totals?.pendingNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+            <div><dt>{t('businessHub.creditRevenuePaid')}</dt><dd>{formatMoney((revenue.totals?.paidNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+            <div><dt>{t('businessHub.creditRevenueReversed')}</dt><dd>{formatMoney((revenue.totals?.reversedNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
+          </dl>
+          <h3>{t('businessHub.creditRevenueSettlements')}</h3>
+          {revenue.settlements?.length === 0 ? (
+            <p>{t('businessHub.creditRevenueNoSettlements')}</p>
+          ) : (
+            <table className="bh-table">
+              <thead><tr><th>{t('businessHub.creditRevenuePeriod')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditRevenueNet')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditRevenuePayout')}</th><th>{t('businessHub.creditRevenuePaidAt')}</th></tr></thead>
+              <tbody>
+                {revenue.settlements.map((settlement) => (
+                  <tr key={settlement.id}>
+                    <td>{fmtDate(settlement.periodStart)} – {fmtDate(settlement.periodEnd)}</td>
+                    <td>{formatMoney((settlement.grossCents || 0) / 100, { currency: settlement.currencyCode || totalsCurrency })}</td>
+                    <td>{formatMoney((settlement.netCents || 0) / 100, { currency: settlement.currencyCode || totalsCurrency })}</td>
+                    <td>{ct(CREDIT_REVENUE_SETTLEMENT_STATUS_KEY[settlement.status] || 'statusPending')}</td>
+                    <td>{ct(CREDIT_REVENUE_PAYOUT_STATUS_KEY[settlement.payoutStatus || 'none'] || 'statusNone')}</td>
+                    <td>{settlement.paidAt ? fmtDate(settlement.paidAt) : '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -299,7 +430,7 @@ function BusinessHubInner() {
     && !loadingBiz
     && !businesses.some((b) => String(b.id) === routeBusinessId)
   );
-  const currentRole = currentBiz?._role || 'owner';
+  const currentRole = currentBiz?._role || null;
   const hasPermission = code => currentRole === 'owner' || currentBiz?.permissions?.includes(code) === true;
   const canEditBizProfile = ['owner', 'manager'].includes(currentRole) && hasPermission('business.edit_profile');
   // Dec 1 audit batch (A12, D-1128): the hiring tab follows hiring access
@@ -1029,6 +1160,12 @@ function BusinessHubInner() {
     }
     else if (tab === 'maintenance') loadMaintenance();
     else if (tab === 'team') loadTeam();
+    // Slice C item 16 (BO-14): the Credit tab needs the same team roster
+    // the Team tab loads — without this, opening /workspace/credit by
+    // direct link passes members=[] to the funding panel and history rows
+    // show raw recipient UUIDs. The revenue section above loads its own
+    // data; members are the only shared dependency.
+    else if (tab === 'credit') loadTeam();
   }, [loadingBiz, businesses, bizId, tab, loadProfile, loadServices, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadInvoices, loadTax, loadGoals, loadMaintenance, loadPropertyOperations, loadTradesOperations, loadBeautyOperations, loadCreativeOperations, loadProfessionalOperations, loadContinuityOperations, loadTeam]);
 
   // ── switcher ──────────────────────────────────────────────────────────────
@@ -1305,16 +1442,29 @@ function BusinessHubInner() {
     } catch { toast.error(t('businessHub.toastInviteExpireFail')); }
   }
 
-  // S-11: rehire a previously removed member; restores role/job/pay.
+  // S-11 (Slice B BT-10): rehire sends an invitation pre-filled with
+  // the previous role/job/pay; the person must accept to rejoin, and the
+  // owner must approve first when the owner removed them.
   async function handleRehire(record) {
     if (!bizId || !record.user_id) return;
     if (!window.confirm(t('businessHub.confirmRehire', { name: record.user_name || record.user_email }))) return;
     try {
-      await rehireMember(bizId, { user_id: record.user_id });
-      toast.success(t('businessHub.toastRehired'));
+      const data = await rehireMember(bizId, { user_id: record.user_id });
+      toast.success(t(data?.requiresOwnerApproval ? 'businessHub.toastRehireInviteNeedsApproval' : 'businessHub.toastRehireInviteSent'));
       await loadTeam();
     } catch (err) {
       toast.error(err?.response?.data?.error || t('businessHub.toastRehireFail'));
+    }
+  }
+
+  async function handleApproveRehire(member) {
+    if (!bizId || !member?.id) return;
+    try {
+      await approveRehire(bizId, member.id);
+      toast.success(t('businessHub.toastRehireApproved'));
+      await loadTeam();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t('businessHub.toastRehireApproveFail'));
     }
   }
 
@@ -1783,14 +1933,14 @@ function BusinessHubInner() {
                 {businesses.map(b => (
                   <option key={b.id} value={b.id}>
                     {b.business_name}
-                    {b._role !== 'owner' ? ` (${b._role === 'manager' ? t('businessHub.roleManager') : t('businessHub.roleRepresentative')})` : ''}
+                    {b._role !== 'owner' && ROLE_LABEL_KEYS[b._role] ? ` (${t(ROLE_LABEL_KEYS[b._role])})` : ''}
                   </option>
                 ))}
               </select>
               {currentBiz?.is_primary && currentRole === 'owner' && <span className="bh-primary-tag">{t('businessHub.tagPrimary')}</span>}
-              {currentRole !== 'owner' && (
+              {currentRole && currentRole !== 'owner' && ROLE_LABEL_KEYS[currentRole] && (
                 <span className="bh-primary-tag" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8', borderColor: 'rgba(99,102,241,0.3)' }}>
-                  {currentRole === 'manager' ? t('businessHub.tagManager') : t('businessHub.tagRepresentative')}
+                  {t(ROLE_LABEL_KEYS[currentRole])}
                 </span>
               )}
               {bizId && isBusinessPubliclyListed(currentBiz) && (
@@ -2355,7 +2505,10 @@ function BusinessHubInner() {
 
             {/* ── Member Credit tab (G-22) ───────────────────────────── */}
             {tab === 'credit' && bizId && ['owner', 'manager'].includes(currentRole) && (
-              <BusinessCreditFundingTab businessId={bizId} members={members} currency={currency} />
+              <>
+                <BusinessCreditRevenueSection businessId={bizId} currency={currency} />
+                <BusinessCreditFundingTab businessId={bizId} members={members} currency={currency} />
+              </>
             )}
 
             {/* ── Tax tab ──────────────────────────────────────────── */}
@@ -2423,6 +2576,7 @@ function BusinessHubInner() {
                 offboardingRecords={offboardingRecords}
                 lastOffboarding={lastOffboarding}
                 onRehire={handleRehire}
+                onApproveRehire={handleApproveRehire}
                 onApprove={handleApproveMember}
                 onDeny={handleDenyMember}
                 onChangeRole={handleChangeMemberRole}
@@ -2757,6 +2911,9 @@ function BusinessHubInner() {
                   ))}
                 </select>
               </div>
+              {/* BT-2: the pay rate is visible only to payroll.view holders;
+                  anyone else invites without setting a rate they cannot see. */}
+              {hasPermission('payroll.view') && (
               <div className="bh-field">
                 <label>{t('businessHub.fieldPayRate')}</label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -2777,6 +2934,7 @@ function BusinessHubInner() {
                   </select>
                 </div>
               </div>
+              )}
               {formErr && <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '0.5rem' }}>{formErr}</p>}
               <div className="bh-modal-actions">
                 <button className="bh-btn" onClick={closeModal} data-track="ui.83b215c0c9.24">{t('businessHub.btnCancel')}</button>
@@ -3672,7 +3830,7 @@ function TeamTab({
   onRevokeToken, onRevokeAccessCode, onRotateAccessCode,
   showVortexAccess = false,
   onInvite, onOpenHiring, businessId,
-  onRevoke, onResend, onExpireInvite, offboardingRecords = [], onRehire,
+  onRevoke, onResend, onExpireInvite, offboardingRecords = [], onRehire, onApproveRehire,
   lastOffboarding = null,
   onAccept, onDecline, onApprove, onDeny, onChangeRole,
   isOwner = false, canEditPermissions = false, onEditPermissions,
@@ -4101,6 +4259,11 @@ function TeamTab({
                           <span style={{ fontSize: '0.78rem', color: 'var(--muted-text)' }}>
                             {t('businessHub.statusAwaitingApproval')}
                           </span>
+                          {isOwner && m.rehire_owner_approval_required && !m.rehire_owner_approved_at && (
+                            <button className="bh-btn primary sm" onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.117">
+                              {t('businessHub.btnApproveRehire')}
+                            </button>
+                          )}
                           <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onResend(m)} data-track="ui.83b215c0c9.103">
                             {t('businessHub.btnResendInvite')}
                           </button>
@@ -4203,7 +4366,11 @@ function TeamTab({
                         {formatDate(r.retain_until, { month: 'short', day: 'numeric', year: 'numeric' })}
                       </td>
                       <td>
-                        {!r.rehired_at && r.user_id && (
+                        {r.rehired_membership_id && !r.rehired_at ? (
+                          <span>
+                            {t('businessHub.offboardingRehirePending')}
+                          </span>
+                        ) : !r.rehired_at && r.user_id && (
                           <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onRehire(r)} data-track="ui.83b215c0c9.109">
                             {t('businessHub.btnRehire')}
                           </button>

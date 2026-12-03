@@ -113,7 +113,9 @@ const {
   enrollParticipant,
   getParticipant,
   listMyParticipants,
+  listBusinessCreditRevenue,
   listParticipants,
+  countParticipants,
 } = require('../services/oxsteedCreditParticipantService');
 const {
   NOTIFICATION_WORKER_NAME,
@@ -2221,19 +2223,36 @@ async function requestAdminParticipantActivation(req, res, next) {
 }
 
 /**
- * GET /admin/super/oxsteed-credit/participants?status=&type=&search=
+ * GET /admin/super/oxsteed-credit/participants?status=&type=&search=&limit=&offset=
  * Admin participant queue (self-serve applications + admin enrollments).
+ * Slice D (RC-23): returns a pagination object (limit, offset, total,
+ * hasMore, nextOffset) so the admin list can page past 200 instead of
+ * silently truncating.
  */
 async function listAdminParticipants(req, res, next) {
   try {
-    const participants = await listParticipants({
+    const filters = {
       status: req.query.status || null,
       participantType: req.query.type || req.query.participantType || null,
       search: req.query.search || null,
-      limit: req.query.limit,
-      offset: req.query.offset,
+    };
+    const safeLimit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+    const safeOffset = Math.max(0, Number(req.query.offset) || 0);
+    const [participants, total] = await Promise.all([
+      listParticipants({ ...filters, limit: safeLimit, offset: safeOffset }),
+      countParticipants(filters),
+    ]);
+    const hasMore = safeOffset + participants.length < total;
+    res.json({
+      participants,
+      pagination: {
+        limit: safeLimit,
+        offset: safeOffset,
+        total,
+        hasMore,
+        nextOffset: hasMore ? safeOffset + participants.length : null,
+      },
     });
-    res.json({ participants });
   } catch (error) {
     next(error);
   }
@@ -2310,6 +2329,21 @@ async function getMyParticipants(req, res, next) {
   try {
     const participants = await listMyParticipants(req.user.id);
     return res.json({ participants });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Slice C item 15 (BO-15, D-1179): business Credit revenue read for the
+ * hub credit tab — participants, settlements, payouts and totals for one
+ * business. Tenancy + finance-read permission are enforced by the route
+ * (bizIdAccess + FINANCE_READ_CODES, same as the invoices read).
+ */
+async function getBusinessCreditRevenue(req, res, next) {
+  try {
+    const revenue = await listBusinessCreditRevenue(req.params.id);
+    return res.json(revenue);
   } catch (error) {
     return next(error);
   }
@@ -3069,6 +3103,7 @@ module.exports = {
   enrollAdminParticipant,
   applyForCredit,
   getMyParticipants,
+  getBusinessCreditRevenue,
   createAdminAgreement,
   transitionAdminAgreement,
   upsertAdminEntitlement,

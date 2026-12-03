@@ -478,6 +478,9 @@ describe('kiosk idempotency key requirement (H3)', () => {
 
   it('rejects kiosk redemption without a PIN', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [{ id: 9 }] }); // requireCreditPartnerForRestaurant
+    // Slice B RC-20: the shift gate runs before the card service, so the
+    // redemption must see an open shift to reach the PIN check.
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 1, device_id: 42, restaurant_id: 7, location_id: null, status: 'open', opened_at: new Date().toISOString(), closed_at: null, opened_by_user_id: null, closed_by_user_id: null, opening_cash_cents: null, closeout: null }] }); // requireOpenShift
     const app = createKioskApp();
     const res = await request(app)
       .post('/kiosk/redeem')

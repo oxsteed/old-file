@@ -146,7 +146,8 @@ async function ensurePartnerLedger(client, { partnerId, currencyCode, createdBy 
     `SELECT l.id AS ledger_id, l.partner_id, l.ledger_code, l.currency_code,
             l.status AS ledger_status, l.created_at AS ledger_created_at,
             l.updated_at AS ledger_updated_at,
-            p.restaurant_id, p.status AS partner_status, fr.display_name AS restaurant_name,
+            p.restaurant_id, p.business_id, p.status AS partner_status, fr.display_name AS restaurant_name,
+            b.business_name AS business_name,
             l.payable_account_id, payable.balance_cents AS payable_balance_cents,
             payable.reserved_cents AS payable_reserved_cents, payable.status AS payable_status,
             payable.ledger_version AS payable_ledger_version, payable.last_entry_hash AS payable_last_entry_hash,
@@ -159,12 +160,13 @@ async function ensurePartnerLedger(client, { partnerId, currencyCode, createdBy 
             COALESCE(SUM(f.amount_cents) FILTER (WHERE f.direction = 'release'), 0) AS total_released_cents
        FROM oxsteed_credit_partner_ledgers l
        JOIN oxsteed_credit_partners p ON p.id = l.partner_id
-       JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+       LEFT JOIN businesses b ON b.id = p.business_id
        JOIN oxsteed_credit_accounts payable ON payable.id = l.payable_account_id
        JOIN oxsteed_credit_accounts reserve ON reserve.id = l.reserve_account_id
        LEFT JOIN oxsteed_credit_partner_funding_records f ON f.partner_ledger_id = l.id
       WHERE l.partner_id = $1
-      GROUP BY l.id, p.restaurant_id, p.status, fr.display_name, payable.id, reserve.id`,
+      GROUP BY l.id, p.restaurant_id, p.business_id, p.status, fr.display_name, b.business_name, payable.id, reserve.id`,
     [normalizedPartnerId]
   );
   if (!ledgerRows[0]) throw new AppError('Credit partner ledger could not be initialized', 500, 'credit_partner_ledger_create_failed');
@@ -293,16 +295,28 @@ async function recordPartnerFundingInTransaction(client, { partnerId, currencyCo
   if (!transaction?.transaction?.id) {
     throw new AppError('Partner funding transaction could not be confirmed', 500, 'credit_partner_funding_transaction_failed');
   }
-  const { rows } = await client.query(
-    `INSERT INTO oxsteed_credit_partner_funding_records
-       (partner_ledger_id, partner_id, reserve_account_id, transaction_id, direction,
-        amount_cents, currency_code, external_reference, idempotency_key, reason,
-        actor_user_id, correlation_id, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
-     ON CONFLICT (idempotency_key) DO NOTHING
-     RETURNING *`,
-    [ledger.ledger_id, normalizedPartnerId, ledger.reserve_account_id, transaction.transaction.id, normalizedDirection, amount, ledger.currency_code, normalizedReference, normalizedIdempotencyKey, normalizedReason, actorUserId, normalizeString(correlationId, 160), JSON.stringify(normalizedMetadata)]
-  );
+  // RC-17 follow-on (Slice A): oxsteed_credit_partner_funding_records carries
+  // ON UPDATE / ON DELETE rules (migration 514, append-only ledger), and
+  // Postgres refuses INSERT ... ON CONFLICT on a table with INSERT/UPDATE
+  // rules — so this insert failed on every call against a real database
+  // (mock-only funding tests never saw it). The replay pre-check above
+  // already handles the idempotent case; a concurrent duplicate surfaces
+  // as 23505, which falls through to the winner re-read below.
+  let rows;
+  try {
+    ({ rows } = await client.query(
+      `INSERT INTO oxsteed_credit_partner_funding_records
+         (partner_ledger_id, partner_id, reserve_account_id, transaction_id, direction,
+          amount_cents, currency_code, external_reference, idempotency_key, reason,
+          actor_user_id, correlation_id, metadata)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
+       RETURNING *`,
+      [ledger.ledger_id, normalizedPartnerId, ledger.reserve_account_id, transaction.transaction.id, normalizedDirection, amount, ledger.currency_code, normalizedReference, normalizedIdempotencyKey, normalizedReason, actorUserId, normalizeString(correlationId, 160), JSON.stringify(normalizedMetadata)]
+    ));
+  } catch (err) {
+    if (err?.code !== '23505') throw err;
+    rows = [];
+  }
   // A concurrent duplicate can lose the insert race after the first request
   // commits. Re-read the winner and return it as a normal idempotent replay
   // instead of surfacing a raw unique-violation 500.

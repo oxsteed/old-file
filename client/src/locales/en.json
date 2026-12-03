@@ -8969,6 +8969,24 @@
     "tabCreditLabel": "Member Credit",
     "creditHistoryTitle": "Funded Credit",
     "creditHistoryEmpty": "No member Credit funded yet.",
+    "creditHistoryLoadFailed": "Could not load funded Credit history. Try again.",
+    "creditRevenueTitle": "Credit revenue",
+    "creditRevenueIntro": "Credit your business accepted, its settlements and payouts.",
+    "creditRevenueApplyLead": "Your business is not enrolled to accept OxSteed Credit yet. Apply to start accepting it from customers.",
+    "creditRevenueApplyLink": "Apply to accept OxSteed Credit",
+    "creditRevenueViewApplication": "View application",
+    "creditRevenueReceived": "Credit received",
+    "creditRevenuePending": "Pending settlement",
+    "creditRevenuePaid": "Paid out",
+    "creditRevenueReversed": "Reversed",
+    "creditRevenueSettlements": "Settlements",
+    "creditRevenueNoSettlements": "No settlements yet.",
+    "creditRevenueLoadFailed": "Could not load Credit revenue. Try again.",
+    "creditRevenueRetry": "Retry",
+    "creditRevenuePeriod": "Period",
+    "creditRevenueNet": "Net",
+    "creditRevenuePayout": "Payout",
+    "creditRevenuePaidAt": "Paid",
     "creditHistoryMember": "Member",
     "creditHistoryAmount": "Amount",
     "creditHistoryStatus": "Status",
@@ -9412,8 +9430,14 @@
     "confirmExpireInvite": "Expire the invite for {{email}} now? It can no longer be accepted.",
     "toastInviteExpired": "Invite expired",
     "toastInviteExpireFail": "Failed to expire the invite",
-    "confirmRehire": "Rehire {{name}}? Their previous role and pay will be restored.",
+    "confirmRehire": "Send {{name}} an invitation to rejoin with their previous role and pay?",
     "toastRehired": "Team member rehired",
+    "toastRehireInviteSent": "Rehire invitation sent. They need to accept before rejoining.",
+    "toastRehireInviteNeedsApproval": "Rehire invitation sent. The owner must approve it before they can accept.",
+    "offboardingRehirePending": "Rehire invite pending",
+    "btnApproveRehire": "Approve rehire",
+    "toastRehireApproved": "Rehire approved. They can now accept the invitation.",
+    "toastRehireApproveFail": "Could not approve the rehire.",
     "toastRehireFail": "Failed to rehire",
     "offboardingTitle": "Offboarding history",
     "offboardingSubtitle": "Removed members, reassigned work, and how long records must be kept.",
@@ -38593,10 +38617,14 @@
     "findTabPlaceholder": "Find a tab...",
     "findTabSr": "Find an admin tab",
     "franchiseHq": "Franchise HQ",
+    "franchiseRoyaltyFailures": "Franchise Royalty Failures",
     "gateLockouts": "Gate Lockouts",
     "internalAccess": "Internal Access",
     "jobs": "Jobs",
     "learnAiSuggestions": "Learn AI Suggestions",
+    "learnAssessments": "Learn Assessments",
+    "learnCohorts": "Learn Cohorts",
+    "learnCorrections": "Learn Corrections",
     "learnProductLinks": "Learn Product Links",
     "learnSubmissions": "Learn Submissions",
     "legal": "Legal",
@@ -38633,6 +38661,7 @@
     "affiliatePayouts": "Affiliate Payouts",
     "affiliateQueues": "Affiliate Queues",
     "paymentDisputes": "Payment Disputes",
+    "disputes": "Disputes",
     "chargebacks": "Chargebacks",
     "adminSubscriptions": "Subscriptions",
     "payouts": "Payouts",
@@ -47702,6 +47731,192 @@
     "next": "Next",
     "closeBooking": "Close booking details"
   },
+  "businessPermissionLabels":   {
+    "agreements": {
+      "view": "View agreements"
+    },
+    "analytics": {
+      "view_financial": "View financial analytics",
+      "view_ops": "View operations analytics",
+      "view_summary": "View summary analytics"
+    },
+    "audit": {
+      "manage": "Manage audits",
+      "view": "View audit log"
+    },
+    "bookings": {
+      "manage": "Manage bookings"
+    },
+    "business": {
+      "edit_branding": "Edit branding",
+      "edit_profile": "Edit business profile",
+      "manage_hours": "Manage business hours",
+      "manage_locations": "Manage locations",
+      "view": "View business workspace"
+    },
+    "calendar": {
+      "manage_all": "Manage all calendars",
+      "manage_self": "Manage own calendar",
+      "view_all": "View all calendars",
+      "view_self": "View own calendar"
+    },
+    "careers": {
+      "approve_above_range": "Approve above-range offers",
+      "manage_hiring": "Manage hiring"
+    },
+    "credit": {
+      "manage": "Manage restaurant credit",
+      "view": "View restaurant credit"
+    },
+    "crew": {
+      "manage": "Manage crew tasks",
+      "update": "Work crew tasks"
+    },
+    "customers": {
+      "edit_notes": "Edit customer notes",
+      "export": "Export customer data",
+      "view_all": "View all customers",
+      "view_assigned": "View assigned customers"
+    },
+    "display": {
+      "manage": "Manage displays",
+      "view": "View displays"
+    },
+    "documents": {
+      "manage": "Manage documents",
+      "view": "View documents"
+    },
+    "inventory": {
+      "manage": "Manage inventory",
+      "update": "Update inventory counts",
+      "view": "View inventory"
+    },
+    "invoices": {
+      "create": "Create invoices",
+      "view": "View invoices"
+    },
+    "jobs": {
+      "assign": "Assign jobs",
+      "cancel": "Cancel jobs",
+      "change_status": "Update job status",
+      "close": "Close jobs",
+      "create": "Create jobs",
+      "edit": "Edit jobs",
+      "reassign": "Reassign jobs",
+      "view_all": "View all jobs",
+      "view_assigned": "View assigned jobs"
+    },
+    "kitchen": {
+      "manage": "Manage kitchen",
+      "update": "Update kitchen orders",
+      "view": "View kitchen queue"
+    },
+    "leads": {
+      "create": "Create leads",
+      "edit": "Edit leads",
+      "view": "View leads"
+    },
+    "menu": {
+      "manage": "Manage menu",
+      "view": "View menu"
+    },
+    "messages": {
+      "assign_threads": "Assign conversations",
+      "reply": "Reply to conversations",
+      "use_ai": "Use AI assist",
+      "view_all": "View all conversations",
+      "view_assigned": "View assigned conversations",
+      "view_internal_notes": "View internal notes"
+    },
+    "orders": {
+      "manage": "Manage orders",
+      "view": "View orders"
+    },
+    "owner": {
+      "change_legal_entity": "Change legal entity",
+      "delete_business": "Delete business",
+      "transfer": "Transfer ownership"
+    },
+    "payments": {
+      "view": "View payments"
+    },
+    "payouts": {
+      "manage": "Manage payouts",
+      "view": "View payouts"
+    },
+    "payroll": {
+      "manage": "Manage payroll",
+      "view": "View payroll"
+    },
+    "pos": {
+      "manage": "Manage POS",
+      "use": "Use POS"
+    },
+    "products": {
+      "manage": "Manage products",
+      "view": "View products"
+    },
+    "quotes": {
+      "approve_discounts": "Approve quote discounts",
+      "create": "Create quotes",
+      "edit": "Edit quotes",
+      "send": "Send quotes"
+    },
+    "refunds": {
+      "approve": "Approve refunds",
+      "request": "Request refunds"
+    },
+    "representative": {
+      "manage_pipeline": "Manage sales pipeline"
+    },
+    "restaurant": {
+      "manage": "Manage restaurant settings"
+    },
+    "runner": {
+      "manage": "Manage runner tasks",
+      "update": "Work runner tasks"
+    },
+    "settings": {
+      "billing": "Manage billing",
+      "general": "Manage general settings",
+      "integrations": "Manage integrations",
+      "manage": "Manage settings",
+      "notifications": "Manage notifications",
+      "security": "Manage security",
+      "view": "View settings"
+    },
+    "statements": {
+      "view": "View statements"
+    },
+    "support": {
+      "escalate": "Escalate support tickets",
+      "manage": "Manage support records",
+      "manage_help_center": "Manage help center",
+      "manage_macros": "Manage saved replies",
+      "resolve": "Resolve support tickets",
+      "view": "View support records",
+      "view_queue": "View support queue"
+    },
+    "team": {
+      "assign_permissions": "Assign permissions",
+      "assign_roles": "Assign roles",
+      "edit_member": "Edit team members",
+      "invite": "Invite team members",
+      "remove_member": "Remove team members",
+      "view": "View team roster"
+    },
+    "templates": {
+      "apply": "Apply templates",
+      "view": "View templates"
+    },
+    "tips": {
+      "manage": "Manage tips",
+      "view": "View tip reports"
+    },
+    "tools": {
+      "manage": "Manage tools"
+    }
+  },
   "cards": {
     "moveBack": "Move back to {{status}}"
   },
@@ -48739,6 +48954,9 @@
     "validUntil": "Valid through",
     "noTerms": "No additional terms recorded.",
     "consent": "Read the quote and its terms before accepting. Acceptance records your decision; it does not charge a payment.",
+    "responderNameLabel": "Your name",
+    "responderNamePlaceholder": "Type your full name",
+    "responderNameRequired": "Type your name before accepting or declining.",
     "accept": "Accept quote and terms",
     "decline": "Decline quote",
     "reloadQuote": "Refresh quote"

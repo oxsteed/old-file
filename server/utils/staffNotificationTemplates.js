@@ -115,6 +115,41 @@ const staffNotifications = {
       ar: 'تمت إعادة توظيفك في "{businessName}" بصفة {role}.',
     },
   },
+  // Slice B BT-10: a rehire is an invitation the person must accept, not
+  // an automatic restore. The owner-approval notice goes out when the
+  // owner clears a rehire they had blocked by removing the person.
+  member_rehire_invite: {
+    title: {
+      en: 'You have been invited back to {businessName}',
+      es: 'Te han invitado a volver a {businessName}',
+      fr: 'Vous avez été invité à revenir à {businessName}',
+      ht: 'Yo envite ou pou retounen nan {businessName}',
+      ar: 'تمت دعوتك للعودة إلى {businessName}',
+    },
+    body: {
+      en: 'You have been invited back to "{businessName}" as a {role}. Accept the invitation to rejoin.',
+      es: 'Te han invitado a volver a "{businessName}" como {role}. Acepta la invitación para reincorporarte.',
+      fr: 'Vous avez été invité à revenir à « {businessName} » en tant que {role}. Acceptez l’invitation pour revenir.',
+      ht: 'Yo envite ou pou retounen nan "{businessName}" kòm {role}. Aksepte envitasyon an pou rantre ankò.',
+      ar: 'تمت دعوتك للعودة إلى "{businessName}" بصفة {role}. اقبل الدعوة للانضمام مجددًا.',
+    },
+  },
+  member_rehire_approved: {
+    title: {
+      en: 'Your return to {businessName} was approved',
+      es: 'Tu regreso a {businessName} fue aprobado',
+      fr: 'Votre retour à {businessName} a été approuvé',
+      ht: 'Retou ou nan {businessName} apwouve',
+      ar: 'تمت الموافقة على عودتك إلى {businessName}',
+    },
+    body: {
+      en: 'The owner approved your return to "{businessName}". Accept your invitation to rejoin as a {role}.',
+      es: 'El propietario aprobó tu regreso a "{businessName}". Acepta tu invitación para reincorporarte como {role}.',
+      fr: 'Le propriétaire a approuvé votre retour à « {businessName} ». Acceptez votre invitation pour revenir en tant que {role}.',
+      ht: 'Pwopriyetè a apwouve retou ou nan "{businessName}". Aksepte envitasyon ou pou rantre ankò kòm {role}.',
+      ar: 'وافق المالك على عودتك إلى "{businessName}". اقبل دعوتك للانضمام مجددًا بصفة {role}.',
+    },
+  },
   // Batch E (296, G5-33): one notice covers a role change and a
   // permission-override change; {role} is the member's role after
   // the change.

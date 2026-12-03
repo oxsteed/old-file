@@ -82,6 +82,11 @@ async function computeScheduleForecast(db, {
   workweekStartDay = 0,
   restaurantId = null,
   locationId = null,
+  // BT-2: when false, per-person pay is withheld. The per-person wage
+  // and the per-person cost (wage x hours, from which the wage could be
+  // derived) are nulled; hours, tiers and the aggregate totals stay, so
+  // the forecast remains a usable scheduling tool.
+  includePay = true,
 }) {
   // Money-flows audit R13: the draft-shift query is scoped to the
   // restaurant (and location, when given) the forecast was asked
@@ -254,14 +259,14 @@ async function computeScheduleForecast(db, {
     byPerson.set(userId, {
       user_id: userId,
       user_name: nameByUser.get(userId) || null,
-      hourly_wage_cents: wage,
+      hourly_wage_cents: includePay ? wage : null,
       hours: tiers.totalHours,
       regular_hours: tiers.regularHours,
       overtime_hours: tiers.overtimeHours,
       doubletime_hours: tiers.doubletimeHours,
       meal_break_premium_hours: tiers.mealBreakPremiumHours,
       missed_meal_breaks: tiers.missedMealBreaks,
-      cost_cents: cost,
+      cost_cents: includePay ? cost : null,
       projected_overtime: tiers.overtimeHours > 0 || tiers.doubletimeHours > 0,
     });
   }
@@ -303,6 +308,7 @@ async function computeScheduleForecast(db, {
     total_meal_break_premium_hours: totalMealPremiumHours,
     total_cost_cents: totalCostCents,
     missing_wage_user_ids: [...missingWage],
+    pay_restricted: !includePay,
     per_person: [...byPerson.values()].sort((a, b) => (a.user_name || '').localeCompare(b.user_name || '')),
     per_week: [...byWeek.values()].sort((a, b) => a.week_start.localeCompare(b.week_start)),
   };

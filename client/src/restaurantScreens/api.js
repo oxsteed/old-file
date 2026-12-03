@@ -166,11 +166,46 @@ export const getCashierTransaction = (id, device, transactionId) =>
     { ...deviceOptions(device), skipSessionRefresh: true },
   ).then((r) => r.data.transaction);
 
+// Slice B RC-20: the cashier unlocks with their staff PIN on the kiosk
+// itself. The device staff-session endpoint is device-credential only
+// (no signed-in account on a kiosk); the returned token rides the
+// X-Staff-Session header on shift open/close so the server can record
+// the cashier of record. The token is stored per device in sessionStorage
+// (never alongside the POS staff session, which is account-authenticated).
+const kioskStaffSessionKey = (device) => `oxsteed.kioskStaffSession.${device?.id ?? 'none'}`;
+export function readKioskStaffSession(device) {
+  try {
+    const raw = sessionStorage.getItem(kioskStaffSessionKey(device));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.token || !parsed?.expiresAt) return null;
+    if (new Date(parsed.expiresAt).getTime() <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+export function saveKioskStaffSession(device, session) {
+  try {
+    if (session) sessionStorage.setItem(kioskStaffSessionKey(device), JSON.stringify(session));
+    else sessionStorage.removeItem(kioskStaffSessionKey(device));
+  } catch {
+    // sessionStorage unavailable: the unlock still works for this mount.
+  }
+}
+export const createDeviceStaffSession = (id, device, pin) =>
+  api.post(`${base(id, device)}/staff-session`, { pin },
+    { ...deviceOptions(device), skipSessionRefresh: true },
+  ).then((r) => r.data);
+const staffSessionHeaders = (options) => (options?.staffSessionToken
+  ? { 'X-Staff-Session': options.staffSessionToken }
+  : {});
+
 // 682: the cashier shift — open (idempotent), current shift + summary,
 // one shift by id, and the working-location commit for the 681 picker.
-export const openCashierShift = (id, device, payload) =>
+export const openCashierShift = (id, device, payload, options) =>
   api.post(`${cashierBase(id, device)}/shifts`, payload || {},
-    { ...deviceOptions(device), skipSessionRefresh: true },
+    { ...deviceOptions(device), headers: { ...deviceOptions(device).headers, ...staffSessionHeaders(options) }, skipSessionRefresh: true },
   ).then((r) => r.data);
 export const getCurrentCashierShift = (id, device) =>
   api.get(`${cashierBase(id, device)}/shifts/current`,
@@ -187,9 +222,10 @@ export const updateCashierShiftLocation = (id, device, locationId) =>
 // 685: close the shift, recording the derived closeout checklist.
 // G13-B3: payload may carry physicalCashRemainingCents (physical cash
 // counted in the cassette at close); null when the cashier did not count.
-export const closeCashierShift = (id, device, shiftId, payload) =>
+// Slice B RC-20: options.staffSessionToken names the closer.
+export const closeCashierShift = (id, device, shiftId, payload, options) =>
   api.post(`${cashierBase(id, device)}/shifts/${encodeURIComponent(shiftId)}/close`, payload || {},
-    { ...deviceOptions(device), skipSessionRefresh: true },
+    { ...deviceOptions(device), headers: { ...deviceOptions(device).headers, ...staffSessionHeaders(options) }, skipSessionRefresh: true },
   ).then((r) => r.data);
 
 // Group 13 Slice 4h (686-690): the location reconciliation surface on the
