@@ -125,16 +125,6 @@ const NO_BUSINESS_PERMISSION = new Set([
   'post /:businessId/waitlist',
 ]);
 
-// D-1194: these two reads are gated in the service (scopeFor), not by a
-// route-level requirePermission. customers.view_all sees the full list,
-// customers.view_assigned sees the assigned-only list, and anyone with
-// neither gets 403 business_customer360_forbidden. A route-level
-// customers.view_all gate would 403 assigned-only staff first.
-const CONTROLLER_SCOPED = new Set([
-  'get /:businessId/customer360/customers',
-  'get /:businessId/customer360/customers/:customerKey',
-]);
-
 function routeEntries() {
   const entries = [];
   for (const [name, mod, exportKey] of ROUTERS) {
@@ -193,7 +183,7 @@ describe('BT-1: /api/businesses route permission coverage (Slice A)', () => {
   test('every business-access route carries a permission, finance, or scoped gate', () => {
     const ungated = [];
     for (const { router, key, handles } of entries) {
-      if (NO_BUSINESS_PERMISSION.has(key) || CONTROLLER_SCOPED.has(key)) continue;
+      if (NO_BUSINESS_PERMISSION.has(key)) continue;
       if (!hasBusinessAccess(handles)) continue;
       if (!isGated(handles) && !SERVICE_GATED_ROUTES.has(`${router} ${key}`)) ungated.push(`${router} ${key}`);
     }
@@ -287,6 +277,7 @@ describe('BT-1: a denied member gets 403 on a representative route per router', 
   // be denied with permission_denied. The manager passes every role floor,
   // so the denial can only come from the permission gate.
   test.each([
+    ['businessCustomer360', 'get', '/customer360/customers'],
     ['businessIntegrations', 'post', '/webhooks'],
     ['businessFinance', 'post', '/credit-topups'],
     ['businessMsgTemplates', 'post', '/message-templates'],
@@ -300,6 +291,7 @@ describe('BT-1: a denied member gets 403 on a representative route per router', 
     ['businessMarketing', 'post', '/broadcasts'],
     ['businessOperations', 'post', '/services/1/staff'],
     ['businessStaff', 'post', '/staff/shifts'],
+    ['businessOwnerConsole', 'post', '/work/exceptions/1/escalate'],
     ['businessOwnerConsole', 'post', '/owner/quotes/1/approve'],
     ['propertyManager', 'post', '/properties'],
   ])('%s: %s %s is 403 for a member without the code', async (_router, method, path) => {
