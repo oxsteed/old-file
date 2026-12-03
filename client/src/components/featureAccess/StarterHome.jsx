@@ -54,7 +54,7 @@ export default function StarterHome() {
           </p>
           <h1 className="mt-1 text-[28px] font-bold tracking-tight text-gray-900 dark:text-white">{t('accessControl.home.title')}</h1>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t('accessControl.home.lead')}</p>
-          <form onSubmit={submit} className="mt-4 flex flex-wrap gap-2" role="search">
+          <form onSubmit={submit} className="mt-4 flex flex-wrap gap-2" role="search" data-track="ui.a89a0e03cc.1">
             <label htmlFor="starter-search" className="sr-only">{t('accessControl.home.searchLabel')}</label>
             <div className="relative min-w-[14rem] flex-1">
               <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-gray-500" aria-hidden="true" />
@@ -66,7 +66,7 @@ export default function StarterHome() {
                 className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pe-3 ps-9 text-sm text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
               />
             </div>
-            <button type="submit" className="rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-semibold text-[#fff] hover:bg-orange-800">{t('accessControl.home.search')}</button>
+            <button type="submit" className="rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-semibold text-[#fff] hover:bg-orange-800" data-track="ui.a89a0e03cc.2">{t('accessControl.home.search')}</button>
           </form>
         </section>
 
