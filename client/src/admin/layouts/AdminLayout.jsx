@@ -18,7 +18,7 @@ import {
   Search, Key, ClipboardList, Building2, CreditCard, MessageSquare,
   HeartHandshake, Calendar, UserPlus, Map, MapPinned, ShoppingCart, Layers, Fingerprint,
   AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2,
-  Settings2, Check, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks,
+  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks,
 } from 'lucide-react';
 
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
@@ -36,6 +36,31 @@ function GroupHeading({ group, t, onNavigate }) {
       {t(`adminNavGroups.${group}`)}
     </NavLink>
   );
+}
+
+const GROUP_ORDER = ['overview', 'people', 'work', 'support', 'trust', 'money', 'growth', 'operations', 'learn', 'platform'];
+const ADMIN_NAV_OPEN_KEY = 'oxsteed:admin-nav-open-groups';
+
+// Merges regular and super grouped sections into one section per group,
+// in a fixed job-function order.
+export function mergeNavGroups(regularGroups, superGroups) {
+  const byGroup = new Map();
+  for (const { group, items } of [...regularGroups, ...superGroups]) {
+    if (!byGroup.has(group)) byGroup.set(group, []);
+    byGroup.get(group).push(...items);
+  }
+  const rank = (g) => { const i = GROUP_ORDER.indexOf(g); return i === -1 ? GROUP_ORDER.length : i; };
+  return [...byGroup.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([group, items]) => ({ group, items }));
+}
+
+function readOpenGroups() {
+  try {
+    return JSON.parse(localStorage.getItem(ADMIN_NAV_OPEN_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
 }
 
 export const REGULAR_NAV = [
@@ -210,14 +235,6 @@ const navClass = ({ isActive }) =>
       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
   }`;
 
-const superNavClass = ({ isActive }) =>
-  `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium
-   transition-all ${
-    isActive
-      ? 'bg-purple-600 text-white'
-      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
-  }`;
-
 export default function AdminLayout() {
   const { t } = useTranslation();
   const { user, logout }        = useAuth();
@@ -232,6 +249,32 @@ export default function AdminLayout() {
   const [simpleMode, setSimpleMode] = useState(readAdminNavMode);
   const [tabSettingsOpen, setTabSettingsOpen] = useState(false);
   const [tabPrefs, setTabPrefs] = useState({});
+  const [openGroups, setOpenGroups] = useState(readOpenGroups);
+  const desktopSearchRef = useRef(null);
+
+  const toggleGroup = (group) => {
+    setOpenGroups((current) => {
+      const next = { ...current, [group]: current[group] === false };
+      try {
+        localStorage.setItem(ADMIN_NAV_OPEN_KEY, JSON.stringify(next));
+      } catch {
+        // Collapse state is a convenience; ignore storage failures.
+      }
+      return next;
+    });
+  };
+
+  // Cmd/Ctrl+K focuses the admin search.
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        (desktopSearchRef.current?.offsetParent ? desktopSearchRef.current : searchRef.current)?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const searchRef = useRef(null);
   const {
     availability: supportAvailable,
@@ -460,52 +503,48 @@ export default function AdminLayout() {
           )}
         </div>
 
-        {visibleRegularNav.length > 0 && (
-          <>
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-3 mb-2">
-              {t('adminNav.operations')}
-            </p>
-            {groupNavItems(visibleRegularNav).map(({ group, items }) => (
-              <div key={group}>
+        {/* Admin layout redesign: one grouped sidebar. Regular and super
+            entries share a single section per job function, super-only
+            entries carry a SUPER tag, and groups collapse. */}
+        {mergeNavGroups(
+          groupNavItems(visibleRegularNav).map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, isSuperItem: false })) })),
+          groupNavItems(visibleSuperNav).map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, isSuperItem: true })) })),
+        ).map(({ group, items }) => {
+          const expanded = Boolean(query) || openGroups[group] !== false;
+          return (
+            <div key={group} className="pt-1">
+              <div className="flex items-center justify-between">
                 <GroupHeading group={group} t={t} onNavigate={closeSidebar} />
-                {items.map(({ to, icon: Icon, labelKey, external }) => (
-                  external ? (
-                    <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
-                      <Icon size={16} />
-                      {t(labelKey)}
-                    </a>
-                  ) : (
-                    <NavLink key={to} to={to} end={to === routePath('support')} className={navClass} onClick={closeSidebar}>
-                      <Icon size={16} />
-                      {t(labelKey)}
-                    </NavLink>
-                  )
-                ))}
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group)}
+                  aria-expanded={expanded}
+                  aria-label={t(`adminNavGroups.${group}`)}
+                  className="mt-3 mr-1 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-gray-900 dark:hover:text-white first:mt-0" data-track-private
+                >
+                  <span>{items.length}</span>
+                  <ChevronDown size={12} className={`transition-transform ${expanded ? '' : '-rotate-90'}`} />
+                </button>
               </div>
-            ))}
-          </>
-        )}
-
-        {visibleSuperNav.length > 0 && (
-          <>
-            <div className="pt-4 pb-2">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-3">
-                {t('adminNav.superAdmin')}
-              </p>
-            </div>
-            {groupNavItems(visibleSuperNav).map(({ group, items }) => (
-              <div key={group}>
-                <GroupHeading group={group} t={t} onNavigate={closeSidebar} />
-                {items.map(({ to, icon: Icon, labelKey }) => (
-                  <NavLink key={to} to={to} className={superNavClass} onClick={closeSidebar}>
+              {expanded && items.map(({ to, icon: Icon, labelKey, external, isSuperItem }) => (
+                external ? (
+                  <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
                     <Icon size={16} />
-                    {t(labelKey)}
+                    <span className="flex-1 truncate">{t(labelKey)}</span>
+                  </a>
+                ) : (
+                  <NavLink key={to} to={to} end={to === routePath('support')} className={navClass} onClick={closeSidebar}>
+                    <Icon size={16} />
+                    <span className="flex-1 truncate">{t(labelKey)}</span>
+                    {isSuperItem && (
+                      <span className="rounded px-1 text-[9px] font-semibold tracking-wide text-purple-500">SUPER</span>
+                    )}
                   </NavLink>
-                ))}
-              </div>
-            ))}
-          </>
-        )}
+                )
+              ))}
+            </div>
+          );
+        })}
         {!visibleRegularNav.length && !visibleSuperNav.length && (
           <p className="px-3 py-4 text-xs text-gray-500">{t('adminNav.noMatch')}</p>
         )}
@@ -629,17 +668,34 @@ export default function AdminLayout() {
 
         {/* Desktop search bar */}
         <div className="hidden lg:flex items-center px-4 py-2.5 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shrink-0">
-          <form onSubmit={handleSearchSubmit} className="w-full max-w-sm" data-track-private>
+          <form onSubmit={handleSearchSubmit} className="w-full max-w-xl" data-track-private>
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
               <input
+                ref={desktopSearchRef}
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder={t('adminNav.searchDesktop')}
-                className="w-full pl-9 pr-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                className="w-full pl-9 pr-12 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
               />
+              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-300 dark:border-gray-700 px-1.5 text-[10px] text-gray-500">⌘K</kbd>
             </div>
           </form>
+          <div className="ml-auto flex items-center gap-3 pl-4">
+            <span className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400">
+              <span className={`h-2 w-2 rounded-full ${supportLiveReady ? 'bg-green-500' : supportAvailable ? 'bg-amber-400' : 'bg-gray-500'}`} />
+              {t('adminNav.liveSupport')}: {supportLiveReady ? t('adminNav.liveReady') : supportAvailable ? t('adminNav.liveConnecting') : t('adminNav.liveOffline')}
+            </span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? t('adminNav.lightMode') : t('adminNav.darkMode')}
+              title={isDark ? t('adminNav.lightMode') : t('adminNav.darkMode')}
+              className="p-1.5 rounded-lg text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-all" data-track-private
+            >
+              {isDark ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+          </div>
         </div>
 
         <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950">
