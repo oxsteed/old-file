@@ -219,20 +219,9 @@ exports.verifyFundingSubmission = async (req, res, next) => {
         submissionId: submission.id,
         adminUserId: adminId,
         approve: false,
+        rejectionReason,
+        req,
       });
-      if (!result.replayed) {
-        await logAdminAction({
-          adminId,
-          action: 'restaurant_credit_funding_rejected',
-          targetType: 'restaurant_credit_funding_submission',
-          targetId: String(submission.id),
-          description: `Rejected manual credit funding submission ${submission.id} for restaurant ${submission.restaurant_id}: ${rejectionReason.slice(0, 500)}`,
-          before: { status: 'pending' },
-          after: { status: 'rejected', amount_cents: submission.amountCents },
-          req,
-          throwOnError: true,
-        });
-      }
       return res.json(result);
     }
 

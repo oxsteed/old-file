@@ -203,6 +203,8 @@ async function verifyManualFunding({
   makerAdminId = null,
   expectedAmountCents = null,
   expectedRestaurantId = null,
+  rejectionReason = null,
+  req = null,
 }) {
   const sid = Number(submissionId);
   if (!Number.isSafeInteger(sid) || sid <= 0) fail('Submission not found', 'credit_funding_submission_not_found', 404);
@@ -244,6 +246,7 @@ async function verifyManualFunding({
     }
 
     if (!approve) {
+      const reason = String(rejectionReason || '').trim();
       const { rows: [rejected] } = await client.query(
         `UPDATE restaurant_credit_funding_submissions
             SET status = 'rejected', verified_by_user_id = $2,
@@ -251,6 +254,21 @@ async function verifyManualFunding({
           WHERE id = $1 RETURNING *`,
         [sid, adminUserId || null]
       );
+      if (reason) {
+        const { logAdminAction } = require('./auditService');
+        await logAdminAction({
+          adminId: adminUserId,
+          action: 'restaurant_credit_funding_rejected',
+          targetType: 'restaurant_credit_funding_submission',
+          targetId: String(sid),
+          description: `Rejected manual credit funding submission ${sid} for restaurant ${rejected?.restaurant_id}: ${reason.slice(0, 500)}`,
+          before: { status: 'pending' },
+          after: { status: 'rejected', amount_cents: Number(rejected?.amount_cents) },
+          req,
+          client,
+          throwOnError: true,
+        });
+      }
       return { submission: rejected, replayed: false, reserve: null, rejected: true };
     }
 

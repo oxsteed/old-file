@@ -24,6 +24,7 @@ import {
   requestStepupChallengeCode,
   useCreditDialog,
 } from './oxsteedCredit/shared';
+import CreditFundingSubmissionsSection from './CreditFundingSubmissionsSection';
 
 const PAGE_SIZE = 25;
 
@@ -780,6 +781,8 @@ export default function RestaurantCreditAdmin() {
           {detailLoading ? <div className="flex items-center justify-center py-24 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div> : detailError ? <div className="space-y-3 py-16 text-center"><AlertTriangle className="mx-auto h-8 w-8 text-red-400" /><p className="text-sm text-red-300">{detailError}</p><button type="button" onClick={() => loadDetail(selectedAccountId)} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">{t('common.retry')}</button></div> : detail ? <WalletDetail detail={detail} onStatus={(wallet) => openModal({ kind: 'status', title: wallet.status === 'active' ? t('adminRestaurantCreditSuspendWallet') : t('adminRestaurantCreditReactivateWallet'), wallet, status: wallet.status === 'active' ? 'suspended' : 'active', reason: '' })} onRelease={(hold) => openModal({ kind: 'release', title: t('adminRestaurantCreditReleaseHold'), hold, reason: '' })} /> : <div className="flex min-h-[360px] flex-col items-center justify-center text-center"><FileText className="h-9 w-9 text-gray-700" /><h2 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">{t('adminRestaurantCreditSelectWallet')}</h2><p className="mt-2 max-w-sm text-sm leading-6 text-gray-500">{t('adminRestaurantCreditSelectWalletText')}</p></div>}
         </aside>
       </div>
+
+      <CreditFundingSubmissionsSection />
 
       <ConversionPolicySection restaurants={data?.restaurants || []} />
 

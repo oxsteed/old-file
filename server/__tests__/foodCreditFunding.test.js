@@ -169,14 +169,18 @@ describe('verifyManualFunding', () => {
       .mockResolvedValueOnce({ rows: [pendingSubmission] })
       .mockResolvedValueOnce({
         rows: [{ ...pendingSubmission, status: 'rejected' }],
-      });
+      })
+      .mockResolvedValueOnce({ rows: [] });
     const result = await fundingService.verifyManualFunding({
-      submissionId: 1, adminUserId: ADMIN_ID, approve: false,
+      submissionId: 1,
+      adminUserId: ADMIN_ID,
+      approve: false,
+      rejectionReason: 'Invalid proof',
     });
     expect(result.rejected).toBe(true);
     expect(result.reserve).toBeNull();
-    // Only two queries (SELECT + UPDATE): no reserve INSERT, no ledger INSERT.
-    expect(mockQuery).toHaveBeenCalledTimes(2);
+    // SELECT + UPDATE + audit insert: no reserve INSERT, no ledger INSERT.
+    expect(mockQuery).toHaveBeenCalledTimes(3);
   });
 
   test('approve=true refuses self-approval without a distinct checker (R-1)', async () => {
