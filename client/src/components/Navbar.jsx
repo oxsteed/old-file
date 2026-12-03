@@ -10,6 +10,7 @@ import LanguageSelector from './LanguageSelector';
 import BusinessSwitcher from './BusinessSwitcher';
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
 import { groupAccountItems } from '../utils/personaNavigation';
+import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
@@ -45,6 +46,14 @@ export default function Navbar() {
   const accountItems = navigation.account.filter(item => !isApplicationItem(item));
 
   const isActive = (path) => location.pathname === path;
+  // N-16: the guest bar offers the same discovery destinations the footer's
+  // Explore and first Resources links do, taken from one source so they cannot drift.
+  const guestPrimaryLinks = (() => {
+    const groups = footerNavigation(null);
+    const explore = groups.find((group) => group.id === 'explore')?.links || [];
+    const resources = (groups.find((group) => group.id === 'resources')?.links || []).slice(0, 2);
+    return [...explore, ...resources];
+  })();
 
   // N-11: the expanded mobile menu is a modal dialog. Focus moves into it on
   // open, Tab and Shift+Tab stay inside the bar and panel, and Escape (handled
@@ -152,8 +161,9 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <NavLink to="/helpers" active={location.pathname.startsWith('/helpers')}>{t('nav.findHelp')}</NavLink>
-                <NavLink to="/restaurants" active={location.pathname.startsWith('/restaurants')}>{t('nav.orderFood')}</NavLink>
+                {guestPrimaryLinks.map((item) => (
+                  <NavLink key={item.to} to={item.to} active={navbarLinkActive(item, location.pathname, 'customer')}>{t(item.labelKey)}</NavLink>
+                ))}
                 <NavLink to="/login" active={isActive('/login')}>{t('nav.signIn')}</NavLink>
                 {/* Customer-first entry point: /join captures intent without
                     granting professional access or asking for a persona switch. */}
@@ -288,8 +298,9 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <MobileNavLink to="/helpers" onClick={() => setMobileOpen(false)}>{t('nav.findHelp')}</MobileNavLink>
-                <MobileNavLink to="/restaurants" onClick={() => setMobileOpen(false)}>{t('nav.orderFood')}</MobileNavLink>
+                {guestPrimaryLinks.map((item) => (
+                  <MobileNavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}>{t(item.labelKey)}</MobileNavLink>
+                ))}
                 <MobileNavLink to="/login" onClick={() => setMobileOpen(false)}>{t('nav.signIn')}</MobileNavLink>
                 <div
                   style={{
