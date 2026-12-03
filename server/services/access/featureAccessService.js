@@ -218,7 +218,7 @@ async function legacyInvites(def) {
   }
 }
 
-async function applyLevel(client, { key, fromLevel, toLevel, reason, requestedBy, decidedBy = null, changeId = null, req }) {
+async function applyLevel(client, { key, fromLevel, toLevel, reason, requestedBy, decidedBy = null, changeId = null, batchId = null, req }) {
   await client.query(
     `UPDATE platform_features SET access_level = $2, updated_by = $3, updated_at = NOW() WHERE key = $1`,
     [key, toLevel, decidedBy || requestedBy],
@@ -232,10 +232,14 @@ async function applyLevel(client, { key, fromLevel, toLevel, reason, requestedBy
     );
   } else {
     await client.query(
-      `INSERT INTO platform_feature_level_changes
-         (feature_key, from_level, to_level, reason, status, requested_by, decided_by, decided_at)
-       VALUES ($1, $2, $3, $4, 'applied', $5, $5, NOW())`,
-      [key, fromLevel, toLevel, reason, requestedBy],
+      batchId
+        ? `INSERT INTO platform_feature_level_changes
+             (feature_key, from_level, to_level, reason, status, requested_by, decided_by, decided_at, batch_id)
+           VALUES ($1, $2, $3, $4, 'applied', $5, $5, NOW(), $6)`
+        : `INSERT INTO platform_feature_level_changes
+             (feature_key, from_level, to_level, reason, status, requested_by, decided_by, decided_at)
+           VALUES ($1, $2, $3, $4, 'applied', $5, $5, NOW())`,
+      batchId ? [key, fromLevel, toLevel, reason, requestedBy, batchId] : [key, fromLevel, toLevel, reason, requestedBy],
     );
   }
   await logAdminAction({
@@ -245,7 +249,7 @@ async function applyLevel(client, { key, fromLevel, toLevel, reason, requestedBy
     targetKey: key,
     description: `Access level ${fromLevel} -> ${toLevel}: ${reason}`,
     before: { level: fromLevel },
-    after: { level: toLevel, changeId, requestedBy, approvedBy: decidedBy },
+    after: { level: toLevel, changeId, requestedBy, approvedBy: decidedBy, ...(batchId ? { batchId } : {}) },
     req,
     client,
   });
@@ -900,4 +904,22 @@ module.exports = {
   listRequests,
   decideRequest,
   listAudit,
+  // Shared with the sector service (same rules, same audit trail).
+  _internals: {
+    OPEN_LEVELS,
+    EMAIL_RE,
+    INVITE_TTL_DAYS_DEFAULT,
+    INVITE_TTL_DAYS_MAX,
+    MAX_INVITES_PER_CALL,
+    inviteSecret,
+    appUrl,
+    requireReason,
+    cleanText,
+    licenseSummary,
+    expireStalePending,
+    lockFeatureRow,
+    rowLicense,
+    applyLevel,
+    grantAccess,
+  },
 };

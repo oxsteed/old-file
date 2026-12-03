@@ -40,6 +40,27 @@ router.get('/requests', manage, ctrl.listRequests);
 router.post('/requests/:id/approve', rejectImpersonated, manage, ctrl.approveRequest);
 router.post('/requests/:id/deny', rejectImpersonated, manage, ctrl.denyRequest);
 
+router.get('/sectors', manage, ctrl.listSectors);
+router.post('/sectors/bulk/preview', manage, ctrl.previewSectorBulk);
+router.post('/sectors/bulk', rejectImpersonated, manage, ctrl.applySectorBulk);
+router.get('/sectors/:key', manage, ctrl.getSector);
+router.post('/features-bulk/preview', manage, ctrl.previewFeatureBulk);
+router.post('/features-bulk', rejectImpersonated, manage, ctrl.applyFeatureBulk);
+
+router.post('/sector-changes/:id/approve', rejectImpersonated, approve, ctrl.approveSectorChange);
+router.post('/sector-changes/:id/reject', rejectImpersonated, approve, ctrl.rejectSectorChange);
+router.post('/sector-changes/:id/cancel', rejectImpersonated, manage, ctrl.cancelSectorChange);
+router.post('/batches/:id/approve', rejectImpersonated, approve, ctrl.approveBatch);
+
+router.get('/starter', manage, ctrl.getStarter);
+router.put('/starter', rejectImpersonated, manage, ctrl.saveStarter);
+
+router.post('/sector-invites/preview', manage, ctrl.previewSectorInvite);
+router.post('/sector-invites', rejectImpersonated, manage, ctrl.createSectorInvites);
+router.get('/sector-invites', manage, ctrl.listSectorInvites);
+router.post('/sector-invites/:id/revoke', rejectImpersonated, manage, ctrl.revokeSectorInvite);
+router.post('/sector-grants/:id/revoke', rejectImpersonated, manage, ctrl.revokeSectorGrant);
+
 router.get('/licenses', manage, ctrl.listLicenses);
 router.get('/audit', manage, ctrl.listAudit);
 

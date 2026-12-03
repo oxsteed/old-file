@@ -14,6 +14,9 @@ const ctrl = require('../controllers/accessControlController');
 const router = express.Router();
 
 router.get('/', ctrl.myAccess);
+// Sector routes come before '/:key' so 'sectors' is never read as a feature.
+router.post('/sectors/redeem', authenticate, strictLimiter, ctrl.redeemSector);
+router.get('/sectors/:key', ctrl.sectorStatus);
 router.get('/:key', ctrl.featureStatus);
 router.post('/:key/redeem', authenticate, strictLimiter, ctrl.redeem);
 router.post('/:key/request', authenticate, strictLimiter, ctrl.requestInvite);
