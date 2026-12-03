@@ -80,11 +80,11 @@ export function Check({ state = 'none', onChange, label, disabled = false }) {
 
 /** Mini bar + chips for features by level. */
 export function LevelMiniBar({ counts, t }) {
-  const total = LEVELS.reduce((n, l) => n + (counts[l] || 0), 0) || 1;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="flex h-1.5 w-[88px] overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" aria-hidden="true">
-        {LEVELS.map((l) => (counts[l] ? <i key={l} className={`block h-full ${BAR[l]}`} style={{ width: `${(counts[l] / total) * 100}%` }} /> : null))}
+        {/* One equal-width segment per feature keeps the bar proportional without inline styles. */}
+        {LEVELS.flatMap((l) => Array.from({ length: counts[l] || 0 }, (_, i) => <i key={`${l}-${i}`} className={`block h-full flex-1 ${BAR[l]}`} />))}
       </span>
       {LEVELS.map((l) => (counts[l] ? (
         <b key={l} className={`rounded-full px-1.5 py-px text-[11px] font-bold ${LEVEL_CHIP[l]}`}>{t(`${K}.sectors.featureCount.${l}`, { count: counts[l] })}</b>
