@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -55,22 +56,27 @@ export default function BidDetailPage() {
   const [error, setError] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
 
-  const loadBid = async () => {
+  const loadBid = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
-      setError('');
+      if (!silent) {
+        setLoading(true);
+        setError('');
+      }
       const response = await api.get(`/bids/${bidId}`);
       setBid(normalizeBid(response.data));
     } catch (err) {
-      setError(err.response?.data?.error || t('common.error', { defaultValue: 'Failed to load bid.' }));
+      if (!silent) setError(err.response?.data?.error || t('common.error', { defaultValue: 'Failed to load bid.' }));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (bidId) loadBid();
   }, [bidId]);
+
+  // H-7: the bid's status follows the customer's decision live.
+  useLiveRefresh(() => loadBid({ silent: true }), { events: ['bid:updated'], notificationTypes: ['bid_*', 'job_*'], enabled: Boolean(bidId) });
 
   const isHelperOwner = String(user?.id || '') === String(bid?.helper_id || '');
   const canWithdraw = isHelperOwner && bid?.status === 'pending';

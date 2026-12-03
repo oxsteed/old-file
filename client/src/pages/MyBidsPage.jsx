@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { formatCents } from '../lib/format';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
@@ -71,22 +72,27 @@ export default function MyBidsPage() {
   const [withdrawing, setWithdrawing] = useState(null); // bid id currently being withdrawn
   const [editingBid, setEditingBid] = useState(null);
 
-  const fetchBids = useCallback(async () => {
-    setLoading(true);
-    setError(false);
+  const fetchBids = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setError(false);
+    }
     try {
       const res = await api.get('/bids/me');
       const data = Array.isArray(res.data) ? res.data : (res.data?.bids || []);
       setBids(data);
     } catch (err) {
       console.error('MyBidsPage: failed to load bids', err);
-      setError(true);
+      if (!silent) setError(true);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => { fetchBids(); }, [fetchBids]);
+
+  // H-7: bid status (accepted, rejected, withdrawn, job changes) updates in place.
+  useLiveRefresh(() => fetchBids({ silent: true }), { events: ['bid:updated'], notificationTypes: ['bid_*', 'job_*'] });
 
   const handleWithdraw = useCallback(async (bidId) => {
     if (!window.confirm(t('myBids.withdrawConfirm', { defaultValue: 'Are you sure you want to withdraw this bid?' }))) return;

@@ -1067,9 +1067,10 @@ exports.assignHelper = async (req, res, next) => {
       );
 
       // 3. Reject all other pending bids for this job
-      await client.query(
+      const { rows: rejectedBids } = await client.query(
         `UPDATE bids SET status = 'rejected', updated_at = NOW()
-         WHERE job_id = $1 AND id != $2 AND status = 'pending'`,
+         WHERE job_id = $1 AND id != $2 AND status = 'pending'
+         RETURNING id, helper_id`,
         [bid.job_id, bid_id]
       );
 
@@ -1276,7 +1277,7 @@ exports.assignHelper = async (req, res, next) => {
       const { rows: finalJobRows } = await client.query('SELECT * FROM jobs WHERE id = $1', [jobResult.rows[0].id]);
       const { emitDomainEvent, jobEventProps } = require('../growth/emit');
       await emitDomainEvent(client, 'job.assigned', jobEventProps(finalJobRows[0] || jobResult.rows[0]), { userId: req.user.id, req });
-      return { job: finalJobRows[0] || jobResult.rows[0], bid: acceptedBid };
+      return { job: finalJobRows[0] || jobResult.rows[0], bid: acceptedBid, rejectedBids };
     }, 'assign_helper');
 
     const acceptedEtag = jobEtag(result.job);
@@ -1288,6 +1289,23 @@ exports.assignHelper = async (req, res, next) => {
     });
     // Growth Center attribution (decision 2): hiring a business's helper.
     attributePromotionJobHire(req, { helperUserId: result.bid.helper_id, jobId: result.job.id });
+
+    // H-7: tell every bidder's open pages their bid changed (accepted for the
+    // hired helper, rejected for the rest). A nudge only: pages re-fetch.
+    try {
+      const socketService = require('../services/socketService');
+      const nudges = [
+        { helperId: result.bid.helper_id, bidId: result.bid.id, status: 'accepted' },
+        ...(result.rejectedBids || []).map((row) => ({ helperId: row.helper_id, bidId: row.id, status: 'rejected' })),
+      ];
+      for (const nudge of nudges) {
+        socketService.broadcastToUser(nudge.helperId, 'bid:updated', {
+          bidId: nudge.bidId, jobId: result.job.id, status: nudge.status,
+        });
+      }
+    } catch (nudgeErr) {
+      logger.warn('Failed to nudge bidders after hire', { error: nudgeErr.message });
+    }
 
     // Notify the hired helper (non-blocking, after response)
     try {
