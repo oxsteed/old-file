@@ -55,6 +55,8 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
   const NET_CENTS = 5000;
 
   let pool;
+  let railWasEnabled;
+  let railRowExisted;
   let businessId;
   let partnerId;
   let agreementId;
@@ -70,17 +72,38 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
   const { withTransaction } = require('../utils/transaction');
   const finance = require('../services/businessOwner/financeService');
 
+  // Re-enable before each test: a concurrently running suite may flip the
+  // shared flag mid-run; the rail must be up when this suite's money paths
+  // run. Restored to its prior state in afterAll.
+  beforeEach(async () => {
+    await pool.query(`UPDATE feature_flags SET is_enabled = TRUE WHERE key = 'oxsteed_credit_enabled'`);
+  });
+
+  afterAll(async () => {
+    if (pool) {
+      if (railRowExisted) {
+        await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
+      } else {
+        await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+      }
+    }
+  });
+
   beforeAll(async () => {
     pool = require('../db');
 
-    // Mark-paid re-checks the rail inside the settlement transaction.
-    // Enable it here so the suite does not depend on leftover state from
-    // another shard file that may have cleared or disabled the flag.
-    await pool.query(
-      `INSERT INTO feature_flags (key, is_enabled)
-       VALUES ('oxsteed_credit_enabled', TRUE)
-       ON CONFLICT (key) DO UPDATE SET is_enabled = TRUE`,
-    );
+    // Full-suite hardening: another suite sharing this DB may leave the
+    // credit rail suspended (feature_flags oxsteed_credit_enabled = false),
+    // and the funding/journal paths fail closed with 503
+    // credit_rail_suspended; mark-paid also re-checks the rail inside the
+    // settlement transaction. Same mechanism as
+    // creditCashoutLifecycle.db.test.js: record the prior flag state,
+    // enable the rail for this suite, restore it afterwards.
+    const { rows: flag } = await pool.query(`SELECT is_enabled FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+    railWasEnabled = flag[0]?.is_enabled === true;
+    railRowExisted = flag.length > 0;
+    await pool.query(`INSERT INTO feature_flags (key, is_enabled) SELECT 'oxsteed_credit_enabled', TRUE WHERE NOT EXISTS (SELECT 1 FROM feature_flags WHERE key = 'oxsteed_credit_enabled')`);
+    await pool.query(`UPDATE feature_flags SET is_enabled = TRUE WHERE key = 'oxsteed_credit_enabled'`);
 
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
