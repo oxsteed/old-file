@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
@@ -422,18 +423,21 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
   const lock = useRef(false);
   const reviewSequence = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ silent = false } = {}) => {
     if (!allowed) { setLoading(false); return; }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const [queue, driverList, vehicleList] = await Promise.all([listInternalDeliveryQueue(page, PAGE_LIMIT), listDeliveryDrivers(), listDeliveryVehicles()]);
       setJobs(queue.jobs || []); setTotal(Number(queue.total || 0)); setDrivers(driverList.drivers || []); setVehicles(vehicleList.vehicles || []); setError('');
     } catch (failure) {
       setError(deliveryError(failure, t, 'delivery.dispatch.loadError'));
       if ([401, 403].includes(failure?.response?.status)) { setJobs([]); setDrivers([]); setVehicles([]); setDetail(null); setHandoffs(null); }
-    } finally { setLoading(false); }
+    } finally { if (!silent) setLoading(false); }
   }, [allowed, t, page]);
   useEffect(() => { load(); }, [load]);
+  // D-4: the dispatch board follows claims, pickups, exceptions and drops
+  // without a manual reload.
+  useLiveRefresh(() => load({ silent: true }), { notificationTypes: ['delivery_*'], enabled: allowed });
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
 
   const openReview = async (id) => {
