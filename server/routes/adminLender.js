@@ -10,6 +10,7 @@ const router = express.Router();
 
 router.get('/oversight', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.getOversight);
 router.get('/audit', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listAudit);
+router.get('/lenders', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listLenders);
 
 router.post('/invites', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.proposeInvite);
 router.post('/invites/:id/approve-send', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.approveInviteSend);
@@ -25,5 +26,8 @@ router.post('/payouts/:scheduledPayoutId/queue-release', authenticate, requireAd
 router.post('/payout-releases/:releaseId/approve', authenticate, requireAdmin, requirePermission('review_lender_payouts'), rejectImpersonated, ctrl.approvePayout);
 
 router.post('/withdrawals/:withdrawalId/approve', authenticate, requireAdmin, requirePermission('review_lender_withdrawals'), rejectImpersonated, ctrl.approveWithdrawal);
+router.post('/commitments/:commitmentId/reject-proof', authenticate, requireAdmin, requirePermission('review_lender_funding'), rejectImpersonated, ctrl.rejectProofFunding);
+router.post('/payout-releases/:releaseId/reject', authenticate, requireAdmin, requirePermission('review_lender_payouts'), rejectImpersonated, ctrl.rejectPayout);
+router.post('/withdrawals/:withdrawalId/reject', authenticate, requireAdmin, requirePermission('review_lender_withdrawals'), rejectImpersonated, ctrl.rejectWithdrawal);
 
 module.exports = router;
