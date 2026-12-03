@@ -155,6 +155,10 @@ describeDatabase('business-scoped customer 360', () => {
     const denied = await as(ids.employee).get(`/api/businesses/${ids.biz}/customer360/customers`);
     expect(denied.status).toBe(403);
     expect(denied.body.code || denied.body.error?.code).toBe('business_customer360_forbidden');
+    // The profile read is gated by the same service scope, not just the list.
+    const deniedProfile = await as(ids.employee).get(`/api/businesses/${ids.biz}/customer360/customers/u-${ids.custA}`);
+    expect(deniedProfile.status).toBe(403);
+    expect(deniedProfile.body.code || deniedProfile.body.error?.code).toBe('business_customer360_forbidden');
   });
 
   test('outsiders and other businesses get nothing', async () => {
