@@ -17,6 +17,9 @@ const { debitCreditReserveForIssuance } = require('../services/restaurantCreditR
 // CASE, same 404, plus the union of columns the variants selected.
 const { resolveRestaurantAccess: requireRestaurantAccess } = require('../services/scopeModel');
 const revocationService = require('../services/restaurantCreditRevocationService');
+const { requestMoneyMovementApproval, getLatestDecidedApprovalId } = require('../services/dualApprovalService');
+const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
+const { logAdminAction } = require('../services/auditService');
 // Phase 5: trial-tier credit cap + FIFO derisking. Applies ONLY to
 // restaurants WITHOUT a Phase 4 reserve row (no double-enforcement: the
 // reserve system governs enrolled restaurants).
@@ -2843,6 +2846,174 @@ function formatCreditApprovalResponse(approvalRow, restaurant) {
   };
 }
 
+const CREDIT_APPROVAL_MOVEMENT = 'restaurant_credit_approval';
+
+/**
+ * Owners whose identity gates a restaurant's credit approval: the
+ * restaurant's own owner and the owner of its business. Same subjects the
+ * credit-participant activation gate resolves for a restaurant participant.
+ */
+async function resolveRestaurantOwnerUserIds(client, restaurantId) {
+  const { rows } = await client.query(
+    `SELECT fr.owner_user_id, b.user_id AS business_owner_user_id
+       FROM food_restaurants fr
+       LEFT JOIN businesses b ON b.id = fr.business_id
+      WHERE fr.id = $1`,
+    [restaurantId]
+  );
+  const row = rows[0];
+  if (!row) return [];
+  return [...new Set([row.owner_user_id, row.business_owner_user_id].filter(Boolean).map(String))];
+}
+
+/**
+ * R-3: a restaurant may only be approved to offer platform credit when
+ * every owner has a fresh Didit verification (same rule as OxSteed Credit
+ * participant activation). Fails closed when no owner can be resolved.
+ */
+async function assertRestaurantOwnersDiditVerified(client, restaurantId) {
+  const { assertOwnersDiditVerified } = require('../services/oxsteedCreditParticipantService');
+  const ownerUserIds = await resolveRestaurantOwnerUserIds(client, restaurantId);
+  try {
+    await assertOwnersDiditVerified(client, { ownerUserIds, participantId: `restaurant:${restaurantId}` });
+  } catch (err) {
+    if (err instanceof AppError && err.code === 'credit_participant_didit_required') {
+      throw new AppError(
+        'Owner identity verification (Didit) is required before this restaurant can be approved for credit',
+        409,
+        'credit_approval_didit_required',
+        { restaurantId: String(restaurantId), unverifiedOwners: err.fields?.unverifiedOwners }
+      );
+    }
+    if (err instanceof AppError && err.code === 'credit_participant_owner_required') {
+      throw new AppError(
+        'Cannot verify owner identity: no owner is linked to this restaurant',
+        409,
+        'credit_approval_owner_required',
+        { restaurantId: String(restaurantId) }
+      );
+    }
+    throw err;
+  }
+}
+
+async function determineFundingPathAfterApproval(restaurantId) {
+  // When newly approved, determine the funding path so the admin response
+  // tells the restaurant exactly how to fund its reserve. Approval isn't
+  // complete until funding_status flips to 'funded'. Failure here must not
+  // break the approval itself; the merchant can fetch it via the
+  // funding-path endpoint.
+  try {
+    const fundingService = require('../services/restaurantCreditFundingService');
+    const fundingPath = await fundingService.determineFundingPath({ restaurantId });
+    await pool.query(
+      `UPDATE restaurant_credit_approvals
+          SET funding_method = $2, updated_at = NOW()
+        WHERE restaurant_id = $1 AND funding_method IS NULL`,
+      [restaurantId, fundingPath.method]
+    );
+    return fundingPath;
+  } catch (fundingErr) {
+    const logger = require('../utils/logger');
+    logger.warn('funding path determination failed after approval', {
+      restaurantId,
+      error: fundingErr.message,
+    });
+    return null;
+  }
+}
+
+/**
+ * Write an 'approved' credit approval and its operator audit row on the
+ * caller's transaction client. Only reachable as the dual-approval executor
+ * (R-3); the route never calls it directly.
+ */
+async function writeRestaurantCreditApproved(client, { restaurantId, restaurant, actorUserId, requestIp, extraAuditMetadata = {} }) {
+  // Re-approval clears the revoked/suspended state (and the grace
+  // clock). Money already migrated stays migrated.
+  const { rows } = await client.query(
+    `INSERT INTO restaurant_credit_approvals
+       (restaurant_id, status, approved_at, revoked_at, revocation_reason,
+        grace_period_ends_at, updated_by_user_id, updated_at)
+     VALUES ($1, 'approved', NOW(), NULL, NULL, NULL, $2, NOW())
+     ON CONFLICT (restaurant_id) DO UPDATE
+       SET status = 'approved',
+           approved_at = NOW(),
+           revoked_at = NULL,
+           revocation_reason = NULL,
+           grace_period_ends_at = NULL,
+           updated_by_user_id = EXCLUDED.updated_by_user_id,
+           updated_at = NOW()
+     RETURNING *`,
+    [restaurantId, actorUserId]
+  );
+  const approvalRow = rows[0];
+  await logFoodWalletOperatorAudit(client, {
+    restaurantId,
+    businessId: restaurant.business_id,
+    walletAccountId: null,
+    customerId: null,
+    operatorUserId: actorUserId,
+    actionType: 'credit_approval_changed',
+    amountCents: null,
+    currencyCode: null,
+    correlationId: `credit-approval:${restaurantId}:${Date.now()}`,
+    requestIp: requestIp || null,
+    metadata: {
+      status: 'approved',
+      reason: null,
+      gracePeriodEndsAt: null,
+      ...extraAuditMetadata,
+    },
+  });
+  return approvalRow;
+}
+
+/**
+ * Dual-approval executor for 'restaurant_credit_approval' (R-3). Runs
+ * inside the decide transaction: the approval row, the operator audit row
+ * and the money-approval flip commit or roll back together. Didit is
+ * re-checked here, not trusted from the maker's request, so an owner whose
+ * verification lapsed (or was never completed) between request and
+ * approval fails closed and the request stays pending for a reject.
+ */
+async function executeRestaurantCreditApproval({ payload, approverId, requestedBy, client }) {
+  const restaurantId = parsePositiveInt(payload?.restaurantId);
+  if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  const { rows: restaurantRows } = await client.query(
+    `SELECT id, business_id, display_name FROM food_restaurants WHERE id = $1 LIMIT 1`,
+    [restaurantId]
+  );
+  const restaurant = restaurantRows[0];
+  if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  await assertRestaurantOwnersDiditVerified(client, restaurantId);
+  const approvalRow = await writeRestaurantCreditApproved(client, {
+    restaurantId,
+    restaurant,
+    actorUserId: approverId,
+    requestIp: null,
+    extraAuditMetadata: { requestedByAdminId: String(requestedBy || payload?.makerAdminId || ''), approvedByAdminId: String(approverId), dualApproved: true },
+  });
+  await logAdminAction({
+    client,
+    adminId: approverId,
+    action: 'restaurant_credit_approval_dual_approved',
+    targetType: 'restaurant_credit_approval',
+    targetId: String(restaurantId),
+    description: `Dual-approved credit approval for restaurant ${restaurantId} (requested by ${requestedBy || payload?.makerAdminId}, approved by ${approverId})`,
+    before: { status: payload?.previousStatus || null },
+    after: { status: 'approved', requested_by: requestedBy || payload?.makerAdminId || null, approved_by: approverId },
+    throwOnError: true,
+  });
+  const result = { restaurantId, status: approvalRow.status };
+  Object.defineProperty(result, 'afterCommit', {
+    value: () => determineFundingPathAfterApproval(restaurantId),
+  });
+  return result;
+}
+
+exports.executeRestaurantCreditApproval = executeRestaurantCreditApproval;
+
 exports.setRestaurantCreditApproval = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
@@ -2865,6 +3036,55 @@ exports.setRestaurantCreditApproval = async (req, res, next) => {
     );
     const restaurant = restaurantRows[0];
     if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+
+    if (status === 'approved') {
+      // R-3: granting a restaurant platform credit exposes customer funds
+      // to it, so it is never a single-admin action. Fail fast on Didit so
+      // an ineligible restaurant never reaches the checker, then queue a
+      // second-admin approval (always; forceQueue). The grant, the funding
+      // path and the operator audit row are written by the executor only
+      // when a DIFFERENT admin approves in Money Approvals.
+      await assertRestaurantOwnersDiditVerified(pool, restaurantId);
+      const current = await revocationService.getCreditApproval(pool, restaurantId);
+      const referenceKey = `restaurant-credit-approval:${restaurantId}`;
+      const decidedId = await getLatestDecidedApprovalId(CREDIT_APPROVAL_MOVEMENT, referenceKey);
+      const suppliedKey = String(req.get?.('Idempotency-Key') || req.body?.idempotencyKey || '').trim();
+      const gate = await requestMoneyMovementApproval({
+        movementType: CREDIT_APPROVAL_MOVEMENT,
+        forceQueue: true,
+        referenceKey,
+        // Approval moves no money; amount 1 is the queue placeholder (same
+        // convention as fee_config_change). The UI renders no amount.
+        amountCents: 1,
+        currencyCode: 'USD',
+        requestedBy: req.user.id,
+        idempotencyKey: suppliedKey || `${referenceKey}:${decidedId}`,
+        payload: {
+          restaurantId,
+          restaurantName: restaurant.display_name || null,
+          previousStatus: current?.status || null,
+          reason,
+          makerAdminId: req.user.id,
+        },
+      });
+      if (!gate.queued) {
+        throw new AppError('Credit approval was not queued for dual approval', 500, 'credit_approval_not_queued');
+      }
+      if (!gate.replay) {
+        await logAdminAction({
+          adminId: req.user.id,
+          action: 'restaurant_credit_approval_requested',
+          targetType: 'restaurant_credit_approval',
+          targetId: String(restaurantId),
+          description: `Queued credit approval for restaurant ${restaurantId} for second-admin approval`,
+          before: { status: current?.status || null },
+          after: { status: 'pending_approval', approval_id: gate.approval?.id || null },
+          req,
+          throwOnError: true,
+        });
+      }
+      return sendMoneyMovementGateResult(res, gate);
+    }
 
     const approval = await withTransaction(pool, async (client) => {
       let approvalRow;
@@ -2889,9 +3109,10 @@ exports.setRestaurantCreditApproval = async (req, res, next) => {
           [restaurantId, reason, req.user.id]
         );
         approvalRow = rows[0];
-      } else if (status === 'suspended') {
+      } else {
         // Suspension is reversible: it blocks new credit but does not start
-        // (or reset) the grace clock.
+        // (or reset) the grace clock. It is a risk-reducing stop, so it
+        // stays a single-admin action; lifting it (approved) is dual.
         const { rows } = await client.query(
           `INSERT INTO restaurant_credit_approvals
              (restaurant_id, status, revocation_reason, approved_at, updated_by_user_id, updated_at)
@@ -2904,26 +3125,6 @@ exports.setRestaurantCreditApproval = async (req, res, next) => {
                  updated_at = NOW()
            RETURNING *`,
           [restaurantId, reason, req.user.id]
-        );
-        approvalRow = rows[0];
-      } else {
-        // Re-approval clears the revoked/suspended state (and the grace
-        // clock). Money already migrated stays migrated.
-        const { rows } = await client.query(
-          `INSERT INTO restaurant_credit_approvals
-             (restaurant_id, status, approved_at, revoked_at, revocation_reason,
-              grace_period_ends_at, updated_by_user_id, updated_at)
-           VALUES ($1, 'approved', NOW(), NULL, NULL, NULL, $2, NOW())
-           ON CONFLICT (restaurant_id) DO UPDATE
-             SET status = 'approved',
-                 approved_at = NOW(),
-                 revoked_at = NULL,
-                 revocation_reason = NULL,
-                 grace_period_ends_at = NULL,
-                 updated_by_user_id = EXCLUDED.updated_by_user_id,
-                 updated_at = NOW()
-           RETURNING *`,
-          [restaurantId, req.user.id]
         );
         approvalRow = rows[0];
       }
@@ -2950,35 +3151,9 @@ exports.setRestaurantCreditApproval = async (req, res, next) => {
       return approvalRow;
     }, 'food_credit_approval_update');
 
-    // When newly approved, determine the funding path so the admin response
-    // tells the restaurant exactly how to fund its reserve. Approval isn't
-    // complete until funding_status flips to 'funded'.
-    let fundingPath = null;
-    if (status === 'approved') {
-      try {
-        const fundingService = require('../services/restaurantCreditFundingService');
-        fundingPath = await fundingService.determineFundingPath({ restaurantId });
-        // Record the chosen method on the approval row.
-        await pool.query(
-          `UPDATE restaurant_credit_approvals
-              SET funding_method = $2, updated_at = NOW()
-            WHERE restaurant_id = $1 AND funding_method IS NULL`,
-          [restaurantId, fundingPath.method]
-        );
-      } catch (fundingErr) {
-        // Funding path determination must not break the approval itself;
-        // the merchant can fetch it via the funding-path endpoint.
-        const logger = require('../utils/logger');
-        logger.warn('funding path determination failed after approval', {
-          restaurantId,
-          error: fundingErr.message,
-        });
-      }
-    }
-
     res.json({
       approval: formatCreditApprovalResponse(approval, restaurant),
-      fundingPath,
+      fundingPath: null,
     });
   } catch (err) {
     next(err);

@@ -365,6 +365,21 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
           resolvedSubject = `${opportunity.title || 'Opportunity'} - distribution to position ${payload.positionId}`;
           subjectStatus = opportunity.position_cents != null ? `position ${opportunity.position_cents} cents` : null;
         }
+      } else if (row.movement_type === 'funding_instructions_change') {
+        // R-2: no money amount; the checker reads the country/currency and
+        // the proposed text itself (truncated) instead of a placeholder cent.
+        const snippet = String(payload.instructions || '').replace(/\s+/g, ' ').slice(0, 160);
+        resolvedSubject = `Funding instructions ${payload.countryCode}/${payload.currencyCode} (${payload.isActive === false ? 'inactive' : 'active'}): ${snippet}`;
+      } else if (row.movement_type === 'restaurant_credit_approval') {
+        resolvedSubject = `${payload.restaurantName || 'Restaurant'} - approve for restaurant credit (restaurant ${payload.restaurantId})`;
+        subjectStatus = payload.previousStatus || null;
+      } else if (row.movement_type === 'restaurant_payout_connect' || row.movement_type === 'restaurant_payout_disconnect') {
+        const { rows: [connectRestaurant] } = await pool.query(
+          `SELECT display_name FROM food_restaurants WHERE id = $1`,
+          [payload.restaurantId]
+        );
+        const verb = row.movement_type === 'restaurant_payout_connect' ? 'connect' : 'disconnect';
+        resolvedSubject = `${connectRestaurant?.display_name || 'Restaurant'} - ${verb} Stripe payout account (restaurant ${payload.restaurantId})`;
       } else if (row.movement_type === 'fee_config_change') {
         // Item 12: no money amount and no subject row to resolve; the
         // payload itself is the subject, so the checker reviews the exact
@@ -376,6 +391,25 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
     return { ...row, resolvedSubject, subjectStatus, movementReason: reason };
   }));
   return { approvals: enriched, total: Number(count.rows[0]?.total || 0), limit: parsed, offset: safeOffset };
+}
+
+/**
+ * Highest id among DECIDED (non-pending) approvals for a movement type and
+ * reference key, as a string ('0' when none). Config-style rails whose
+ * natural idempotency key repeats (the same restaurant approved again, the
+ * same payout connection toggled back) fold this into their default key so
+ * a new request after an executed or rejected one queues afresh instead of
+ * replaying the old terminal row, while repeated requests against one
+ * pending approval still dedupe.
+ */
+async function getLatestDecidedApprovalId(movementType, referenceKey) {
+  const { rows } = await pool.query(
+    `SELECT COALESCE(MAX(id), 0)::text AS id
+       FROM money_movement_approvals
+      WHERE movement_type = $1 AND reference_key = $2 AND status <> 'pending'`,
+    [movementType, String(referenceKey)]
+  );
+  return String(rows[0]?.id || '0');
 }
 
 async function getMoneyMovementApproval(approvalId) {
@@ -394,6 +428,7 @@ module.exports = {
   decideMoneyMovementApproval,
   listPendingMoneyMovementApprovals,
   getMoneyMovementApproval,
+  getLatestDecidedApprovalId,
   registerMoneyMovementExecutor,
   getMoneyMovementExecutor,
   setSettingsReader,

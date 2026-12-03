@@ -151,7 +151,7 @@ describe('step-up action registration', () => {
     const { STEPUP_ACTION_TYPES, TOTP_STEPUP_ACTION_TYPES } = require('../services/stepupChallengeService');
     expect(STEPUP_ACTION_TYPES).toContain('restaurant_credit_funding_verify');
     expect(TOTP_STEPUP_ACTION_TYPES).toContain('restaurant_credit_funding_verify');
-    const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261203021500_credit_stepup_funding_verify_action.sql'), 'utf8');
+    const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261203040000_credit_stepup_funding_instructions_action.sql'), 'utf8');
     for (const type of STEPUP_ACTION_TYPES) expect(sql).toContain(`'${type}'`);
   });
 });

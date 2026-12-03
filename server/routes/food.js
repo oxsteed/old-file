@@ -112,7 +112,10 @@ router.post('/admin/fraud-signals/:id/review', requireAdmin, requirePermission('
 // used by server/routes/admin.js. Revoking starts the 30-day grace clock;
 // the grace-period worker migrates remaining balances to OxSteed Credit.
 router.get('/admin/restaurants/:restaurantId/credit-approval', requireAdmin, walletCtrl.getRestaurantCreditApproval);
-router.post('/admin/restaurants/:restaurantId/credit-approval', requireAdmin, walletCtrl.setRestaurantCreditApproval);
+// R-3: 'approved' queues a two-admin Money Approvals item (and requires the
+// restaurant's owners to be Didit-verified); suspend/revoke are protective and
+// apply directly. All mutations need the financial grant and a real session.
+router.post('/admin/restaurants/:restaurantId/credit-approval', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, walletCtrl.setRestaurantCreditApproval);
 router.get('/customer/wallets/:restaurantId/refunds', scopeExempt('customer-self-service'), walletCtrl.listMyWalletRefunds);
 router.get('/customer/favorites', authenticate, ctrl.listCustomerFavoriteRestaurants);
 router.post('/customer/favorites/:restaurantId/toggle', authenticate, scopeExempt('customer-self-service'), ctrl.toggleCustomerFavoriteRestaurant);
@@ -144,6 +147,9 @@ router.get('/admin/credit-funding/submissions', requireAdmin, rejectImpersonated
 router.post('/admin/credit-funding/submissions/:id/verify', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.verifyFundingSubmission);
 router.post('/admin/credit-funding/stepup-challenges', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.issueVerifyStepupChallenge);
 router.get('/admin/funding-instructions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), fundingCtrl.listFundingInstructions);
+// R-2: publishing wire instructions is a two-admin change: the maker proves a
+// fresh step-up and queues a Money Approvals item; a different admin applies it.
+router.post('/admin/funding-instructions/stepup-challenges', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.issueFundingInstructionsStepupChallenge);
 router.post('/admin/funding-instructions', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.upsertFundingInstructions);
 
 // Admin dispute resolution. Never moves money: 'resolved_release' only
