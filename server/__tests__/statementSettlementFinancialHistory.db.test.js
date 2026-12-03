@@ -24,7 +24,7 @@ test('financial-history DB suite requires explicit synthetic disposable database
 });
 
 dbDescribe('source capture and integrated settlement builders on PostgreSQL (694)', () => {
-  let owner; let helper; let business; let invoiceId; let jobId; let today;
+  let owner; let confirmer; let helper; let business; let invoiceId; let jobId; let today;
   const migration = fs.readFileSync(path.join(__dirname, '../migrations/694_settlement_source_history.sql'), 'utf8');
   const options = product => ({ product, currencyCode: 'USD', businessId: business, helperId: helper, from: today, to: today });
   const getDocument = product => statements.getStatement(product === 'helper_earnings' ? helper : owner, options(product));
@@ -33,14 +33,19 @@ dbDescribe('source capture and integrated settlement builders on PostgreSQL (694
     // fresh disposable DB after all agents finalize their migrations.
     await pool.query(migration);
     const tag = crypto.randomBytes(8).toString('hex');
-    owner = crypto.randomUUID(); helper = crypto.randomUUID();
-    for (const [id, label] of [[owner, 'owner'], [helper, 'helper']]) {
+    owner = crypto.randomUUID(); confirmer = crypto.randomUUID(); helper = crypto.randomUUID();
+    for (const [id, label] of [[owner, 'owner'], [confirmer, 'confirmer'], [helper, 'helper']]) {
       await pool.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,created_at)
         VALUES($1,$2,'synthetic-fixture','Synthetic',$3,'customer',true,true,'2020-01-01')`, [id, `${label}-${tag}@example.test`, label]);
     }
     const { rows: [b] } = await pool.query(`INSERT INTO businesses(user_id,business_name,currency_code,created_at)
       VALUES($1,$2,'USD','2020-01-01') RETURNING id`, [owner, `Synthetic history ${tag}`]);
     business = b.id;
+    await pool.query(
+      `INSERT INTO business_members (business_id, member_id, owner_id, role, invite_email, status)
+       VALUES ($1, $2, $3, 'manager', $4, 'active')`,
+      [business, confirmer, owner, `confirmer-${tag}@example.test`]
+    );
     const { rows: [clock] } = await pool.query('SELECT (clock_timestamp() AT TIME ZONE \'UTC\')::date::text AS today'); today = clock.today;
     const { rows: [inv] } = await pool.query(`INSERT INTO business_invoices(user_id,business_id,invoice_number,client_name,status,issue_date,total,amount_paid,currency_code)
       VALUES($1,$2,$3,'=1+1','sent',$4,100,0,'USD') RETURNING id`, [owner, business, `INV-${tag}`, today]); invoiceId = inv.id;
@@ -61,8 +66,20 @@ dbDescribe('source capture and integrated settlement builders on PostgreSQL (694
     const initial = await getDocument('business');
     expect(initial.receivables).toMatchObject({ invoicedCents: 10000, collectedOrAdjustedCents: 0, closingOutstandingCents: 10000 });
     for (const amount of [30, 40, 60, 100]) {
+      const proofRef = `WIRE-${amount}-${tag}`;
+      const resProof = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+      await invoicesController.submitBusinessInvoicePaymentProof({
+        user: { id: owner },
+        params: { id: String(business), invoiceId: String(invoiceId) },
+        body: { paymentProofReference: proofRef },
+      }, resProof);
+      expect(resProof.status).not.toHaveBeenCalled();
       const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
-      await invoicesController.markInvoicePaid({ user: { id: owner }, params: { id: String(business), invoiceId: String(invoiceId) }, body: { amount } }, res);
+      await invoicesController.markInvoicePaid({
+        user: { id: confirmer },
+        params: { id: String(business), invoiceId: String(invoiceId) },
+        body: { amount, paymentProofReference: proofRef },
+      }, res);
       expect(res.status).not.toHaveBeenCalled();
       expect(res.json.mock.calls[0][0].invoice).toBeDefined();
     }
