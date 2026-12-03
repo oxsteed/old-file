@@ -33,6 +33,42 @@ async function relationColumns(table) {
   return columns;
 }
 
+// Every table getOverview's sections read. Sentry OXSTEED-BACKEND-2X / 2W
+// ("N+1 Query", one trace on GET /api/admin/operations/overview): a
+// cold-cache overview fired one information_schema lookup per table, ~26
+// identical-shape queries in parallel, because each section resolved its
+// own table through relationColumns. Warm them all in one batched lookup;
+// relationColumns stays as the per-table fallback for any cache miss.
+const OVERVIEW_TABLES = [
+  'delivery_jobs', 'delivery_issues', 'delivery_event_deliveries',
+  'jobs', 'marketplace_orders', 'support_tickets', 'support_queue',
+  'payments', 'disputes', 'queue_events', 'business_integrations',
+  'webhook_delivery_log', 'oxsteed_credit_reconciliation_runs',
+  'oxsteed_credit_disputes', 'support_conversations', 'conversation_metrics',
+  'incident_log', 'content_reports', 'security_audit_log',
+  'ccpa_data_requests', 'main_app_data_export_requests', 'admin_audit_log',
+  'feature_flags', 'platform_settings', 'business_leads', 'business_clients',
+];
+
+async function warmColumnCache(tables) {
+  const unique = [...new Set(tables.map(assertIdentifier))];
+  const { rows } = await db.query(
+    `SELECT table_name, column_name
+       FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = ANY($1)`,
+    [unique],
+  );
+  const byTable = new Map();
+  for (const row of rows) {
+    if (!byTable.has(row.table_name)) byTable.set(row.table_name, new Set());
+    byTable.get(row.table_name).add(row.column_name);
+  }
+  const at = Date.now();
+  for (const table of unique) {
+    columnsCache.set(table, { columns: byTable.get(table) || new Set(), at });
+  }
+}
+
 async function statusSummary(table, statusColumn = 'status') {
   const columns = await relationColumns(table);
   if (!columns.has(statusColumn)) {
@@ -105,6 +141,13 @@ async function loadSection(name, source, route, read, correlationId) {
 
 exports.getOverview = async (req, res) => {
   const correlationId = req.correlationId || req.id || req.requestId || 'unknown';
+  // One batched schema lookup for all section tables; a warmup failure
+  // degrades to the per-table lookups in relationColumns, never to a 500.
+  try {
+    await warmColumnCache(OVERVIEW_TABLES);
+  } catch (error) {
+    logger.warn('Admin operations column warmup failed', { error: error.message });
+  }
   const section = (name, source, route, read) => loadSection(name, source, route, read, correlationId);
   const canViewFinancials = await permissionGranted(req, 'view_financials');
   const canManageSettings = await permissionGranted(req, 'manage_settings');
