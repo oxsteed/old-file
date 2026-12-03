@@ -77,6 +77,8 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
   const RESERVE_CENTS = 100000;
 
   let pool;
+  let railWasEnabled;
+  let railRowExisted;
   let businessId;
   let partnerId;
   let agreementId;
@@ -165,9 +167,38 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     return rows;
   }
 
+  // Re-enable before each test: a concurrently running suite may flip the
+  // shared flag mid-run; the rail must be up when this suite's money paths
+  // run. Restored to its prior state in afterAll.
+  beforeEach(async () => {
+    await pool.query(`UPDATE feature_flags SET is_enabled = TRUE WHERE key = 'oxsteed_credit_enabled'`);
+  });
+
+  afterAll(async () => {
+    if (pool) {
+      if (railRowExisted) {
+        await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
+      } else {
+        await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+      }
+    }
+  });
+
   beforeAll(async () => {
     process.env.STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || 'sk_test_slice_c';
     pool = require('../db');
+
+    // Full-suite hardening: another suite sharing this DB may leave the
+    // credit rail suspended (feature_flags oxsteed_credit_enabled = false),
+    // and the funding/journal paths fail closed with 503
+    // credit_rail_suspended. Same mechanism as
+    // creditCashoutLifecycle.db.test.js: record the prior flag state,
+    // enable the rail for this suite, restore it afterwards.
+    const { rows: flag } = await pool.query(`SELECT is_enabled FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+    railWasEnabled = flag[0]?.is_enabled === true;
+    railRowExisted = flag.length > 0;
+    await pool.query(`INSERT INTO feature_flags (key, is_enabled) SELECT 'oxsteed_credit_enabled', TRUE WHERE NOT EXISTS (SELECT 1 FROM feature_flags WHERE key = 'oxsteed_credit_enabled')`);
+    await pool.query(`UPDATE feature_flags SET is_enabled = TRUE WHERE key = 'oxsteed_credit_enabled'`);
 
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
