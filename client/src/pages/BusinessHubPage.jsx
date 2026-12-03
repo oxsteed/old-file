@@ -4120,7 +4120,7 @@ function TeamTab({
                             {t('businessHub.statusAwaitingApproval')}
                           </span>
                           {isOwner && m.rehire_owner_approval_required && !m.rehire_owner_approved_at && (
-                            <button className="bh-btn primary" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.117">
+                            <button className="bh-btn primary sm" onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.117">
                               {t('businessHub.btnApproveRehire')}
                             </button>
                           )}
@@ -4227,7 +4227,7 @@ function TeamTab({
                       </td>
                       <td>
                         {r.rehired_membership_id && !r.rehired_at ? (
-                          <span style={{ fontSize: '0.78rem', color: 'var(--muted-text)' }}>
+                          <span>
                             {t('businessHub.offboardingRehirePending')}
                           </span>
                         ) : !r.rehired_at && r.user_id && (
