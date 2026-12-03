@@ -1139,12 +1139,19 @@ async function transitionPartner({ partnerId, targetStatus, expectedStatus, reas
   // collected inside the transaction and notified after it commits.
   const changedParticipants = [];
   const result = await withTransaction(pool, async (client) => {
+    // Slice B RC-18: the partner load must not assume a restaurant. A
+    // business/helper/merchant partner has restaurant_id NULL, so the
+    // old inner JOIN 404d every suspend/terminate/restore for them. The
+    // restaurant-active gate below now applies only when the partner
+    // actually has a restaurant.
     const { rows } = await client.query(
-      `SELECT p.*, fr.display_name AS restaurant_name, fr.status AS restaurant_status
+      `SELECT p.*, fr.display_name AS restaurant_name, fr.status AS restaurant_status,
+              b.business_name AS business_name
          FROM oxsteed_credit_partners p
-         JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
+         LEFT JOIN businesses b ON b.id = p.business_id
         WHERE p.id = $1
-        FOR UPDATE`,
+        FOR UPDATE OF p`,
       [normalizedPartnerId]
     );
     const partner = rows[0];
@@ -1154,7 +1161,7 @@ async function transitionPartner({ partnerId, targetStatus, expectedStatus, reas
     if (!PARTNER_TRANSITIONS[partner.status]?.has(normalizedTarget)) {
       throw new AppError(`Cannot move partner from '${partner.status}' to '${normalizedTarget}'`, 409, 'credit_partner_transition_invalid');
     }
-    if (normalizedTarget === 'active' && partner.restaurant_status !== 'active') {
+    if (normalizedTarget === 'active' && partner.restaurant_id != null && partner.restaurant_status !== 'active') {
       throw new AppError('The restaurant must be active before its credit partner can be activated', 409, 'credit_restaurant_not_active');
     }
     const normalizedReason = requireAuditReason(reason);
@@ -1221,7 +1228,7 @@ async function transitionPartner({ partnerId, targetStatus, expectedStatus, reas
       }
     }
     return {
-      partner: formatPartner({ ...updatedRows[0], restaurant_name: partner.restaurant_name }),
+      partner: formatPartner({ ...updatedRows[0], restaurant_name: partner.restaurant_name, business_name: partner.business_name }),
       replayed: false,
     };
   }, 'credit_admin_transition_partner');

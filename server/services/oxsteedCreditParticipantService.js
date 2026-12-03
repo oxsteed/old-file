@@ -334,23 +334,51 @@ async function applyForCreditParticipation({ userId, participantType, businessId
       subjectUserId = String(userId);
     }
 
-    // Idempotency: one pending/active application per subject (matches the
-    // sibling's partial unique indexes).
+    // Idempotency: one application per subject (the sibling's unique
+    // indexes allow a single participant row per subject per type, with
+    // no status filter). A pending/active application replays. Slice B
+    // RC-19: a suspended/revoked row is REUSED, not re-inserted — it
+    // flips back to pending as a fresh application for admin review, so
+    // re-applying after a suspension no longer 500s on the unique index
+    // (23505). The partner stays as it was: a self-serve re-apply never
+    // undoes an admin suspension of the partner itself.
     const { rows: existing } = await client.query(
-      `SELECT id, status FROM credit_participants
+      `SELECT id, partner_id, status FROM credit_participants
         WHERE participant_type = $1
           AND restaurant_id IS NOT DISTINCT FROM $2
           AND business_id IS NOT DISTINCT FROM $3
           AND user_id IS NOT DISTINCT FROM $4::uuid
-          AND status IN ('pending', 'active')
         LIMIT 1`,
       [normalizedType, restaurantId, subjectBusinessId, subjectUserId]
     );
     if (existing.length) {
-      const { rows: full } = await client.query(
-        `SELECT * FROM credit_participants WHERE id = $1`, [existing[0].id]
+      const previousStatus = existing[0].status;
+      if (previousStatus === 'pending' || previousStatus === 'active') {
+        const { rows: full } = await client.query(
+          `SELECT * FROM credit_participants WHERE id = $1`, [existing[0].id]
+        );
+        return { participant: formatParticipant(full[0] || existing[0]), replayed: true };
+      }
+      const { rows: reopened } = await client.query(
+        `UPDATE credit_participants SET status = 'pending', updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [existing[0].id]
       );
-      return { participant: formatParticipant(full[0] || existing[0]), replayed: true };
+      await insertAudit(client, {
+        actionType: 'credit.participant.reapplied',
+        actorUserId: userId,
+        partnerId: existing[0].partner_id,
+        resourceType: 'credit_participant',
+        resourceId: String(existing[0].id),
+        reason: `Self-serve Credit re-application (${normalizedType}) after ${previousStatus}`,
+        correlationId: correlationId || null,
+        requestIp: requestIp || null,
+        beforeState: { status: previousStatus },
+        afterState: { status: 'pending', participantType: normalizedType },
+      });
+      const participant = formatParticipant(reopened[0]);
+      // Notify below with the real previous status, not null.
+      return { participant, partnerId: String(existing[0].partner_id), replayed: false, reapplied: true, previousStatus };
     }
 
     const surfaces = normalizeSurfaces(allowedSurfaces);
@@ -390,9 +418,10 @@ async function applyForCreditParticipation({ userId, participantType, businessId
     return { participant: formatParticipant(participantRows[0]), partnerId: String(partnerId), replayed: false };
   }, 'credit_participant_apply');
   // Group 13 (694): the applicant hears about the new pending status.
-  // A replayed duplicate application sends nothing.
+  // A replayed duplicate application sends nothing. A re-application
+  // (RC-19) reports the previous status it reopened from.
   if (result && !result.replayed) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: null });
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus || null });
   }
   return result;
 }
@@ -424,6 +453,47 @@ async function enrollParticipant({ actorUserId, participantType, businessId, sub
         throw new AppError('A subject user id is required for this participant type', 400, 'credit_participant_user_required');
       }
       subjectBusinessId = null;
+    }
+    // Slice B RC-19: same reuse as self-serve re-apply. The subject's
+    // unique index allows one participant row per subject, so enrolling
+    // a suspended/revoked subject must reuse that row (back to pending
+    // for admin review) instead of inserting a second row and 500ing on
+    // 23505. A pending/active row replays.
+    const { rows: existing } = await client.query(
+      `SELECT id, partner_id, status FROM credit_participants
+        WHERE participant_type = $1
+          AND restaurant_id IS NOT DISTINCT FROM $2
+          AND business_id IS NOT DISTINCT FROM $3
+          AND user_id IS NOT DISTINCT FROM $4::uuid
+        LIMIT 1`,
+      [normalizedType, restaurantId, subjectBusinessId, subjectUserIdValue]
+    );
+    if (existing.length) {
+      const previousStatus = existing[0].status;
+      if (previousStatus === 'pending' || previousStatus === 'active') {
+        const { rows: full } = await client.query(
+          `SELECT * FROM credit_participants WHERE id = $1`, [existing[0].id]
+        );
+        return { participant: formatParticipant(full[0] || existing[0]), partnerId: String(existing[0].partner_id), replayed: true };
+      }
+      const { rows: reopened } = await client.query(
+        `UPDATE credit_participants SET status = 'pending', updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [existing[0].id]
+      );
+      await insertAudit(client, {
+        actionType: 'credit.participant.reapplied',
+        actorUserId,
+        partnerId: existing[0].partner_id,
+        resourceType: 'credit_participant',
+        resourceId: String(existing[0].id),
+        reason: `Admin re-enrolled ${normalizedType} participant after ${previousStatus}`,
+        correlationId: correlationId || null,
+        requestIp: requestIp || null,
+        beforeState: { status: previousStatus },
+        afterState: { status: 'pending', participantType: normalizedType },
+      });
+      return { participant: formatParticipant(reopened[0]), partnerId: String(existing[0].partner_id), replayed: false, reapplied: true, previousStatus };
     }
     const { rows: partnerRows } = await client.query(
       `INSERT INTO oxsteed_credit_partners (restaurant_id, business_id, settlement_currency_code, notes, created_by, status)
@@ -465,8 +535,10 @@ async function enrollParticipant({ actorUserId, participantType, businessId, sub
     return { participant: formatParticipant(participantRows[0]), partnerId: String(partnerId) };
   }, 'credit_participant_enroll');
   // Group 13 (694): the enrolled subject hears about the new pending status.
-  if (result?.participant) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: null });
+  // A replayed duplicate sends nothing; a re-enrollment (RC-19) reports
+  // the previous status it reopened from.
+  if (result?.participant && !result.replayed) {
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus || null });
   }
   return result;
 }
@@ -626,8 +698,16 @@ async function listParticipants({ status, participantType, search, limit = 100, 
 /**
  * Activation executor (LOCKED: Didit mandatory + maker-checker).
  * Runs inside the pending-action decision transaction when the checker
- * approves. Enforces, in order: participant still pending, Didit
- * verified, then flips participant + partner to active atomically.
+ * approves. Enforces, in order: participant still pending or suspended,
+ * partner not suspended/terminated, Didit verified, then flips
+ * participant + partner to active atomically.
+ *
+ * Slice B RC-19: a suspended participant restores to active through this
+ * same executor (the Didit gate below re-evaluates freshness at restore
+ * time, so a lapsed verification still blocks). A revoked participant
+ * stays terminal. The partner must be restored first through its own
+ * maker-checker activation: restoring a participant must never resurrect
+ * spend under a suspended partner as a side effect.
  */
 async function activateParticipantInTransaction(client, { participantId, actorUserId, reason, requestIp, correlationId }) {
   await assertCreditParticipantsReady(client);
@@ -637,9 +717,25 @@ async function activateParticipantInTransaction(client, { participantId, actorUs
   );
   const participant = rows[0];
   if (!participant) throw new AppError('Credit participant not found', 404, 'credit_participant_not_found');
-  if (participant.status === 'active') return { participant: formatParticipant(participant), replayed: true };
-  if (participant.status !== 'pending') {
+  if (participant.status === 'active') return { participant: formatParticipant(participant), replayed: true, previousStatus: 'active' };
+  if (participant.status !== 'pending' && participant.status !== 'suspended') {
     throw new AppError(`Cannot activate participant from status '${participant.status}'`, 409, 'credit_participant_transition_invalid');
+  }
+  const previousStatus = participant.status;
+  // The partner gates the restore: a suspended/terminated partner keeps
+  // its participants off even when a checker approves the participant.
+  const { rows: partnerRows } = await client.query(
+    `SELECT status FROM oxsteed_credit_partners WHERE id = $1 FOR UPDATE`,
+    [participant.partner_id]
+  );
+  const partnerStatus = partnerRows[0]?.status || null;
+  if (partnerStatus === 'suspended' || partnerStatus === 'terminated') {
+    throw new AppError(
+      'The Credit partner must be restored before its participants can be activated',
+      409,
+      'credit_participant_partner_not_active',
+      { partnerStatus },
+    );
   }
   // Didit gate (LOCKED decision 12): participant flag first, then fall
   // back to the linked owners' users.didit_status.
@@ -689,14 +785,14 @@ async function activateParticipantInTransaction(client, { participantId, actorUs
     reason: normalizedReason,
     correlationId: correlationId || null,
     requestIp: requestIp || null,
-    beforeState: { status: 'pending' },
+    beforeState: { status: previousStatus },
     afterState: { status: 'active' },
   });
   const { rows: updated } = await client.query(
     `SELECT * FROM credit_participants WHERE id = $1`,
     [participant.id]
   );
-  return { participant: formatParticipant(updated[0]), replayed: false };
+  return { participant: formatParticipant(updated[0]), replayed: false, previousStatus };
 }
 
 async function activateParticipant({ participantId, actorUserId, reason, requestIp, correlationId }) {
@@ -708,7 +804,7 @@ async function activateParticipant({ participantId, actorUserId, reason, request
   // path does not call this wrapper — it is notified from
   // decidePendingAction instead (same helper, same idempotency key).
   if (result && !result.replayed) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: 'pending' });
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus || 'pending' });
   }
   return result;
 }

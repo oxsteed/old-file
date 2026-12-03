@@ -1886,6 +1886,7 @@
   "adminActiveOfTotal": "{{active}} aktif / {{total}} an total",
   "adminActivate": "Aktive",
   "adminSuspend": "Sispann",
+  "adminTerminate": "Mete fen",
   "adminReactivate": "Reaktive",
   "adminShowingPartners": "Ap montre {{shown}} sou {{total}} patne",
   "adminLoading": "Ap chaje...",

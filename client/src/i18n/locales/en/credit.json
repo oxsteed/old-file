@@ -1884,6 +1884,7 @@
   "adminActiveOfTotal": "{{active}} active / {{total}} total",
   "adminActivate": "Activate",
   "adminSuspend": "Suspend",
+  "adminTerminate": "Terminate",
   "adminReactivate": "Reactivate",
   "adminShowingPartners": "Showing {{shown}} of {{total}} partners",
   "adminLoading": "Loading...",

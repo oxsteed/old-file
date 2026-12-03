@@ -1886,6 +1886,7 @@
   "adminActiveOfTotal": "{{active}} نشط من أصل {{total}}",
   "adminActivate": "تفعيل",
   "adminSuspend": "تعليق",
+  "adminTerminate": "إنهاء",
   "adminReactivate": "إعادة تفعيل",
   "adminShowingPartners": "عرض {{shown}} من أصل {{total}} شريكًا",
   "adminLoading": "جار التحميل...",
