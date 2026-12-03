@@ -712,7 +712,7 @@ async function finalizeRegistration(req, res) {
        WHERE id = $1 AND (role = 'helper' OR $2::boolean)
          AND email_verified AND profile_completed AND contact_completed
          AND terms_accepted AND terms_accepted_at IS NOT NULL AND terms_version IS NOT NULL
-         AND (id_verified OR identity_verified OR didit_status = 'verified')
+         AND didit_status = 'verified'
        RETURNING id`,
       [userId, approved]
     );

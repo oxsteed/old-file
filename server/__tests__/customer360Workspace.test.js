@@ -119,11 +119,25 @@ test("diagnostics use authoritative helper derivation; skip is not blanket eligi
     service.eligibility({
       ...facts,
       identity_verified: true,
+      id_verified: true,
       onboarding_completed: true,
-    }).helper,
-  ).toMatchObject({ listing: true, work: true });
+    }),
+  ).toMatchObject({
+    helper: { listing: false, work: false },
+    identity: { verified: false },
+  });
   expect(
-    service.eligibility({ ...facts, role: "customer", identity_verified: true })
+    service.eligibility({
+      ...facts,
+      didit_status: "verified",
+      onboarding_completed: true,
+    }),
+  ).toMatchObject({
+    helper: { listing: true, work: true },
+    identity: { verified: true },
+  });
+  expect(
+    service.eligibility({ ...facts, role: "customer", didit_status: "verified" })
       .helper.work,
   ).toBe(false);
 });

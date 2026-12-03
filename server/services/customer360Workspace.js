@@ -5,6 +5,7 @@ const { hasGlobalGrant } = require("../middleware/adminAuth");
 const { logAdminAction } = require("./auditService");
 const {
   deriveHelperOnboarding,
+  isIdentityVerified,
   ONBOARDING_COLUMNS,
 } = require("./helperOnboarding");
 const {
@@ -198,7 +199,7 @@ function eligibility(user) {
       finalized: !!user.onboarding_completed,
     },
     identity: {
-      verified: !!(user.id_verified || user.identity_verified),
+      verified: isIdentityVerified(user),
       diditStatus: user.didit_status,
       diditRequired: !!user.didit_enforcement_required,
       diditGateSatisfied: isDiditIdentitySatisfied(user),

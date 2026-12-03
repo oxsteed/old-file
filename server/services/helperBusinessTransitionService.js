@@ -28,8 +28,7 @@ const MILESTONE_TARGETS = { completedJobs: 10, reviews: 5, averageRating: 4.0 };
 async function profile(db, userId) {
   const { rows: [p] } = await db.query(
     `SELECT u.first_name, u.last_name, u.city, u.state, u.country,
-            COALESCE(u.id_verified, false) OR COALESCE(u.identity_verified, false)
-              OR COALESCE(hp.is_identity_verified, false) AS identity_verified,
+            u.didit_status = 'verified' AS identity_verified,
             hp.profile_headline, hp.bio_short, hp.bio_long, hp.service_city, hp.service_state,
             hp.service_radius_miles, hp.hourly_rate_min, hp.hourly_rate_max,
             COALESCE(hp.stripe_payouts_enabled, false) AS payouts_ready, hp.created_at AS helper_since

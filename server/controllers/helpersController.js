@@ -1409,7 +1409,7 @@ async function toggleListing(req, res, next) {
     if (is_listed) {
       const { rows: users } = await pool.query(
         `SELECT email_verified, onboarding_completed, COALESCE(is_suspended, FALSE) AS is_suspended,
-                id_verified, identity_verified, didit_status
+                didit_status
            FROM users WHERE id = $1`,
         [req.user.id],
       );
@@ -1421,8 +1421,8 @@ async function toggleListing(req, res, next) {
       // onboarding flags. General registration stamps onboarding_completed at
       // OTP verification, before identity verification lands, so the flags
       // above alone would publish an unverified helper. Reuses the canonical
-      // helperOnboarding derivation (id_verified OR identity_verified OR
-      // didit_status = 'verified'); Didit 'skipped' does not satisfy it.
+      // helperOnboarding derivation (didit_status = 'verified' only, audit
+      // H-1); Didit 'skipped' and Stripe Identity do not satisfy it.
       // Defense in depth behind requireListingEligible, which enforces the
       // same identity component via canAppearInSearch: if a future route
       // calls toggleListing without that middleware, this gate still holds.

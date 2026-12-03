@@ -6,8 +6,9 @@
 // onboarding_completed at OTP verification, before identity verification
 // lands, so that check alone would publish an unverified helper.
 // The controller now also requires the canonical helperOnboarding
-// identity derivation (id_verified OR identity_verified OR
-// didit_status = 'verified'); Didit 'skipped' does not satisfy it.
+// identity derivation (didit_status = 'verified' only, audit H-1); Didit
+// 'skipped' and the legacy id_verified / identity_verified flags (which
+// Stripe Identity used to write) do not satisfy it.
 // Unlisting is never gated. Uses the mocked-pool harness (setup.js).
 
 const { mockQuery, resetMocks } = require('./setup');
@@ -83,10 +84,13 @@ describe('toggleListing identity gate', () => {
     expect(err.code).toBe('listing_requires_identity_verification');
   });
 
-  test('verified helper (id_verified) can list', async () => {
-    const { res, next } = await runToggle(baseUser({ id_verified: true }), true);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.json).toHaveBeenCalledWith({ success: true, is_listed: true });
+  test('legacy id_verified / identity_verified flags alone cannot list (H-1)', async () => {
+    const { next } = await runToggle(baseUser({ id_verified: true, identity_verified: true }), true);
+    expect(next).toHaveBeenCalled();
+    const err = next.mock.calls[0][0];
+    expect(statusOf(err)).toBe(403);
+    expect(err.code).toBe('listing_requires_identity_verification');
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('UPDATE helper_profiles'))).toBe(false);
   });
 
   test('verified helper (didit_status verified only) can list', async () => {
