@@ -47722,6 +47722,192 @@
     "next": "Suivant",
     "closeBooking": "Fermer les détails de la réservation"
   },
+  "businessPermissionLabels":   {
+    "agreements": {
+      "view": "Voir les accords"
+    },
+    "analytics": {
+      "view_financial": "Voir les analyses financières",
+      "view_ops": "Voir les analyses des opérations",
+      "view_summary": "Voir les analyses récapitulatives"
+    },
+    "audit": {
+      "manage": "Gérer les audits",
+      "view": "Voir le journal d'audit"
+    },
+    "bookings": {
+      "manage": "Gérer les réservations"
+    },
+    "business": {
+      "edit_branding": "Modifier l'image de marque",
+      "edit_profile": "Modifier le profil de l'entreprise",
+      "manage_hours": "Gérer les horaires",
+      "manage_locations": "Gérer les emplacements",
+      "view": "Voir l'espace de l'entreprise"
+    },
+    "calendar": {
+      "manage_all": "Gérer tous les calendriers",
+      "manage_self": "Gérer son propre calendrier",
+      "view_all": "Voir tous les calendriers",
+      "view_self": "Voir son propre calendrier"
+    },
+    "careers": {
+      "approve_above_range": "Approuver les offres hors barème",
+      "manage_hiring": "Gérer le recrutement"
+    },
+    "credit": {
+      "manage": "Gérer le crédit du restaurant",
+      "view": "Voir le crédit du restaurant"
+    },
+    "crew": {
+      "manage": "Gérer les tâches de l'équipe",
+      "update": "Effectuer les tâches de l'équipe"
+    },
+    "customers": {
+      "edit_notes": "Modifier les notes clients",
+      "export": "Exporter les données clients",
+      "view_all": "Voir tous les clients",
+      "view_assigned": "Voir les clients assignés"
+    },
+    "display": {
+      "manage": "Gérer les écrans",
+      "view": "Voir les écrans"
+    },
+    "documents": {
+      "manage": "Gérer les documents",
+      "view": "Voir les documents"
+    },
+    "inventory": {
+      "manage": "Gérer l'inventaire",
+      "update": "Mettre à jour les comptages",
+      "view": "Voir l'inventaire"
+    },
+    "invoices": {
+      "create": "Créer des factures",
+      "view": "Voir les factures"
+    },
+    "jobs": {
+      "assign": "Attribuer des tâches",
+      "cancel": "Annuler des tâches",
+      "change_status": "Mettre à jour le statut des tâches",
+      "close": "Clôturer des tâches",
+      "create": "Créer des tâches",
+      "edit": "Modifier des tâches",
+      "reassign": "Réattribuer des tâches",
+      "view_all": "Voir toutes les tâches",
+      "view_assigned": "Voir les tâches assignées"
+    },
+    "kitchen": {
+      "manage": "Gérer la cuisine",
+      "update": "Mettre à jour les commandes en cuisine",
+      "view": "Voir la file de cuisine"
+    },
+    "leads": {
+      "create": "Créer des prospects",
+      "edit": "Modifier des prospects",
+      "view": "Voir les prospects"
+    },
+    "menu": {
+      "manage": "Gérer le menu",
+      "view": "Voir le menu"
+    },
+    "messages": {
+      "assign_threads": "Attribuer des conversations",
+      "reply": "Répondre aux conversations",
+      "use_ai": "Utiliser l'assistance IA",
+      "view_all": "Voir toutes les conversations",
+      "view_assigned": "Voir les conversations assignées",
+      "view_internal_notes": "Voir les notes internes"
+    },
+    "orders": {
+      "manage": "Gérer les commandes",
+      "view": "Voir les commandes"
+    },
+    "owner": {
+      "change_legal_entity": "Modifier l'entité juridique",
+      "delete_business": "Supprimer l'entreprise",
+      "transfer": "Transférer la propriété"
+    },
+    "payments": {
+      "view": "Voir les paiements"
+    },
+    "payouts": {
+      "manage": "Gérer les versements",
+      "view": "Voir les versements"
+    },
+    "payroll": {
+      "manage": "Gérer la paie",
+      "view": "Voir la paie"
+    },
+    "pos": {
+      "manage": "Gérer le point de vente",
+      "use": "Utiliser le point de vente"
+    },
+    "products": {
+      "manage": "Gérer les produits",
+      "view": "Voir les produits"
+    },
+    "quotes": {
+      "approve_discounts": "Approuver les remises sur devis",
+      "create": "Créer des devis",
+      "edit": "Modifier des devis",
+      "send": "Envoyer des devis"
+    },
+    "refunds": {
+      "approve": "Approuver les remboursements",
+      "request": "Demander des remboursements"
+    },
+    "representative": {
+      "manage_pipeline": "Gérer le pipeline commercial"
+    },
+    "restaurant": {
+      "manage": "Gérer les paramètres du restaurant"
+    },
+    "runner": {
+      "manage": "Gérer les tâches des livreurs",
+      "update": "Effectuer les tâches de livreur"
+    },
+    "settings": {
+      "billing": "Gérer la facturation",
+      "general": "Gérer les paramètres généraux",
+      "integrations": "Gérer les intégrations",
+      "manage": "Gérer les paramètres",
+      "notifications": "Gérer les notifications",
+      "security": "Gérer la sécurité",
+      "view": "Voir les paramètres"
+    },
+    "statements": {
+      "view": "Voir les relevés"
+    },
+    "support": {
+      "escalate": "Escalader les tickets de support",
+      "manage": "Gérer les dossiers de support",
+      "manage_help_center": "Gérer le centre d'aide",
+      "manage_macros": "Gérer les réponses enregistrées",
+      "resolve": "Résoudre les tickets de support",
+      "view": "Voir les dossiers de support",
+      "view_queue": "Voir la file de support"
+    },
+    "team": {
+      "assign_permissions": "Attribuer des autorisations",
+      "assign_roles": "Attribuer des rôles",
+      "edit_member": "Modifier les membres de l'équipe",
+      "invite": "Inviter des membres de l'équipe",
+      "remove_member": "Retirer des membres de l'équipe",
+      "view": "Voir l'équipe"
+    },
+    "templates": {
+      "apply": "Appliquer des modèles",
+      "view": "Voir les modèles"
+    },
+    "tips": {
+      "manage": "Gérer les pourboires",
+      "view": "Voir les rapports de pourboires"
+    },
+    "tools": {
+      "manage": "Gérer les outils"
+    }
+  },
   "cards": {
     "moveBack": "Revenir à {{status}}"
   },

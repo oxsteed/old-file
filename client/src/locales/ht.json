@@ -47722,6 +47722,192 @@
     "next": "Apre",
     "closeBooking": "Fèmen detay rezèvasyon an"
   },
+  "businessPermissionLabels":   {
+    "agreements": {
+      "view": "Wè akò yo"
+    },
+    "analytics": {
+      "view_financial": "Wè analiz finansye",
+      "view_ops": "Wè analiz operasyon",
+      "view_summary": "Wè rezime analiz"
+    },
+    "audit": {
+      "manage": "Jere odit yo",
+      "view": "Wè jounal odit"
+    },
+    "bookings": {
+      "manage": "Jere rezervasyon yo"
+    },
+    "business": {
+      "edit_branding": "Modifye mak biznis la",
+      "edit_profile": "Modifye pwofil biznis la",
+      "manage_hours": "Jere lè biznis la",
+      "manage_locations": "Jere kote biznis yo",
+      "view": "Wè espas biznis la"
+    },
+    "calendar": {
+      "manage_all": "Jere tout kalandriye yo",
+      "manage_self": "Jere pwòp kalandriye ou",
+      "view_all": "Wè tout kalandriye yo",
+      "view_self": "Wè pwòp kalandriye ou"
+    },
+    "careers": {
+      "approve_above_range": "Apwouve òf ki depase limit la",
+      "manage_hiring": "Jere anbochaj"
+    },
+    "credit": {
+      "manage": "Jere kredi restoran an",
+      "view": "Wè kredi restoran an"
+    },
+    "crew": {
+      "manage": "Jere travay ekip la",
+      "update": "Fè travay ekip la"
+    },
+    "customers": {
+      "edit_notes": "Modifye nòt kliyan yo",
+      "export": "Ekspòte done kliyan yo",
+      "view_all": "Wè tout kliyan yo",
+      "view_assigned": "Wè kliyan yo asiyen ou"
+    },
+    "display": {
+      "manage": "Jere ekran yo",
+      "view": "Wè ekran yo"
+    },
+    "documents": {
+      "manage": "Jere dokiman yo",
+      "view": "Wè dokiman yo"
+    },
+    "inventory": {
+      "manage": "Jere envantè",
+      "update": "Mete ajou konte envantè",
+      "view": "Wè envantè"
+    },
+    "invoices": {
+      "create": "Kreye fakti",
+      "view": "Wè fakti"
+    },
+    "jobs": {
+      "assign": "Bay travay yo",
+      "cancel": "Anile travay yo",
+      "change_status": "Mete ajou estati travay yo",
+      "close": "Fèmen travay yo",
+      "create": "Kreye travay",
+      "edit": "Modifye travay yo",
+      "reassign": "Bay travay yo bay yon lòt moun",
+      "view_all": "Wè tout travay yo",
+      "view_assigned": "Wè travay yo ba ou"
+    },
+    "kitchen": {
+      "manage": "Jere kwizin nan",
+      "update": "Mete ajou kòmand kwizin yo",
+      "view": "Wè liy kwizin nan"
+    },
+    "leads": {
+      "create": "Kreye pwospè",
+      "edit": "Modifye pwospè",
+      "view": "Wè pwospè"
+    },
+    "menu": {
+      "manage": "Jere meni an",
+      "view": "Wè meni an"
+    },
+    "messages": {
+      "assign_threads": "Bay konvèsasyon yo",
+      "reply": "Reponn konvèsasyon yo",
+      "use_ai": "Sèvi ak asistans IA",
+      "view_all": "Wè tout konvèsasyon yo",
+      "view_assigned": "Wè konvèsasyon yo ba ou",
+      "view_internal_notes": "Wè nòt entèn yo"
+    },
+    "orders": {
+      "manage": "Jere kòmand yo",
+      "view": "Wè kòmand yo"
+    },
+    "owner": {
+      "change_legal_entity": "Chanje antite legal la",
+      "delete_business": "Efase biznis la",
+      "transfer": "Transfere pwopriyete"
+    },
+    "payments": {
+      "view": "Wè peman yo"
+    },
+    "payouts": {
+      "manage": "Jere peman yo",
+      "view": "Wè peman yo"
+    },
+    "payroll": {
+      "manage": "Jere pewòl",
+      "view": "Wè pewòl"
+    },
+    "pos": {
+      "manage": "Jere pwen vant lan",
+      "use": "Sèvi ak pwen vant lan"
+    },
+    "products": {
+      "manage": "Jere pwodwi yo",
+      "view": "Wè pwodwi yo"
+    },
+    "quotes": {
+      "approve_discounts": "Apwouve rabè sou devis yo",
+      "create": "Kreye devis",
+      "edit": "Modifye devis",
+      "send": "Voye devis"
+    },
+    "refunds": {
+      "approve": "Apwouve ranbousman yo",
+      "request": "Mande ranbousman"
+    },
+    "representative": {
+      "manage_pipeline": "Jere tiyo lavant yo"
+    },
+    "restaurant": {
+      "manage": "Jere paramèt restoran an"
+    },
+    "runner": {
+      "manage": "Jere travay livrezon yo",
+      "update": "Fè travay livrezon yo"
+    },
+    "settings": {
+      "billing": "Jere fakti",
+      "general": "Jere paramèt jeneral yo",
+      "integrations": "Jere entegrasyon yo",
+      "manage": "Jere paramèt yo",
+      "notifications": "Jere notifikasyon yo",
+      "security": "Jere sekirite",
+      "view": "Wè paramèt yo"
+    },
+    "statements": {
+      "view": "Wè relve yo"
+    },
+    "support": {
+      "escalate": "Monte tikè sipò yo",
+      "manage": "Jere dosye sipò yo",
+      "manage_help_center": "Jere sant èd la",
+      "manage_macros": "Jere repons anrejistre yo",
+      "resolve": "Rezoud tikè sipò yo",
+      "view": "Wè dosye sipò yo",
+      "view_queue": "Wè liy sipò a"
+    },
+    "team": {
+      "assign_permissions": "Bay pèmisyon",
+      "assign_roles": "Bay wòl",
+      "edit_member": "Modifye manm ekip la",
+      "invite": "Envite manm ekip",
+      "remove_member": "Retire manm ekip",
+      "view": "Wè ekip la"
+    },
+    "templates": {
+      "apply": "Aplike modèl yo",
+      "view": "Wè modèl yo"
+    },
+    "tips": {
+      "manage": "Jere pourbwa yo",
+      "view": "Wè rapò pourbwa yo"
+    },
+    "tools": {
+      "manage": "Jere zouti yo"
+    }
+  },
   "cards": {
     "moveBack": "Tounen nan {{status}}"
   },

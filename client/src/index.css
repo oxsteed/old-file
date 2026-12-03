@@ -935,6 +935,11 @@ html:not(.dark) .text-blue-300   { color: #1d4ed8 !important; }
 html:not(.dark) .text-orange-300 { color: #c2410c !important; }
 html:not(.dark) .text-purple-300 { color: #7e22ce !important; }
 html:not(.dark) .text-yellow-400 { color: #a16207 !important; }
+/* Slice D (LB-10): admin settlement figures - net payable is
+   text-emerald-300 and the approver is text-sky-300 on bg-gray-50/40
+   (~1.5:1). Darken both past 4.5:1 on light surfaces, same pattern. */
+html:not(.dark) .text-emerald-300 { color: #047857 !important; }
+html:not(.dark) .text-sky-300    { color: #0369a1 !important; }
 html:not(.dark) .hover\:bg-red-950:hover { background-color: #fee2e2 !important; }
 html:not(.dark) .hover\:bg-red-800:hover { background-color: #fecaca !important; }
 html:not(.dark) .hover\:bg-green-800:hover { background-color: #bbf7d0 !important; }

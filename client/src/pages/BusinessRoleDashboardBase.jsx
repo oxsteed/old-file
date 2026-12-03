@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useBusinessOperations } from '../hooks/useBusinessOperations';
 import { getMyBusinesses, getMyMembership } from '../api/vortex';
 import Navbar from '../components/Navbar';
@@ -28,6 +29,7 @@ const ROLE_CONFIG = {
     primaryCta: 'Open operations workspace',
     primaryTab: 'overview',
     accent: '#f97316',
+    accentLight: '#c2410c',
     icon: ShieldCheck,
     checklistTitle: 'Manager priorities',
     checklist: [
@@ -45,6 +47,7 @@ const ROLE_CONFIG = {
     primaryCta: 'Open communication workspace',
     primaryTab: 'messages',
     accent: '#38bdf8',
+    accentLight: '#0369a1',
     icon: MessageSquare,
     checklistTitle: 'Representative priorities',
     checklist: [
@@ -62,6 +65,7 @@ const ROLE_CONFIG = {
     primaryCta: 'Open assigned workspace',
     primaryTab: 'calendar',
     accent: '#34d399',
+    accentLight: '#047857',
     icon: ClipboardList,
     checklistTitle: 'Employee priorities',
     checklist: [
@@ -70,6 +74,15 @@ const ROLE_CONFIG = {
       'Use the shared workspace to stay aligned on schedules and next steps.',
     ],
   },
+};
+
+// Slice D (item 22): the role card labels the member's actual role from the
+// localized role badges, not from the raw membership code. A role with no
+// badge here (for example support_agent) falls back to the page's role.
+const MEMBERSHIP_ROLE_BADGE_KEYS = {
+  manager: 'businessRoleDashboard.businessManager.badge',
+  representative: 'businessRoleDashboard.businessRepresentative.badge',
+  employee: 'businessRoleDashboard.businessEmployee.badge',
 };
 
 function MetricCard({ icon: Icon, label, value, accent }) {
@@ -94,6 +107,10 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
   const workspaceId = business.business_id || business.id;
   const workspaceBase = `/business/${workspaceId}/workspace`;
   const { data, loading, error, retry } = useBusinessOperations(workspaceId, viewerId, business.role);
+  const { isDark } = useTheme();
+  // Slice D (LB-9): the dark accents fail contrast on light surfaces, so
+  // the badge, pill and CTA text use the light accent when the theme is light.
+  const accent = isDark ? config.accent : config.accentLight;
   // G5-40 (252): the member's actual role + effective permissions, from
   // getMyMembership. A failed lookup leaves the static role context in
   // place instead of hiding the card.
@@ -122,14 +139,14 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
     >
       <header className="px-5 pt-4 pb-3 flex items-start justify-between gap-4" style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
         <div className="min-w-0">
-          <div className="text-[11px] uppercase tracking-[0.18em]" style={{ color: config.accent }}>
+          <div className="text-[11px] uppercase tracking-[0.18em]" style={{ color: accent }}>
             {tx(`${config.translationKey}.badge`)}
           </div>
           <div className="text-lg font-semibold mt-1 truncate">{business.business_name}</div>
         </div>
         <div
           className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-          style={{ background: `${config.accent}22`, color: config.accent }}
+          style={{ background: `${accent}22`, color: accent }}
         >
           <config.icon size={18} />
         </div>
@@ -157,11 +174,11 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
           <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-translucent)] p-3">
             <div className="text-xs font-semibold">{t('businessRoleDashboard.rolePermissionsTitle')}</div>
             <p className="text-sm mt-2 text-[var(--color-text-muted)] leading-[1.65]">
-              {t('businessRoleDashboard.roleLabel')} {membership.role || business.role}
+              {t('businessRoleDashboard.roleLabel')} {tx(MEMBERSHIP_ROLE_BADGE_KEYS[membership.role] || `${config.translationKey}.badge`, config.badge)}
             </p>
             <p className="text-sm mt-1 text-[var(--color-text-muted)] leading-[1.65]">
               {t('businessRoleDashboard.permissionsLabel')}: {Array.isArray(membership.permissions) && membership.permissions.length
-                ? membership.permissions.join(', ')
+                ? membership.permissions.map((permission) => tx(`businessPermissionLabels.${permission}`, permission)).join(', ')
                 : t('businessRoleDashboard.noPermissions')}
             </p>
           </div>
@@ -175,7 +192,7 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
         className="px-5 py-3 flex items-center justify-between gap-3 flex-wrap"
         style={{ borderTop: '1px solid var(--color-border)', background: 'var(--color-surface-translucent)' }}
       >
-        <Link to={primaryHref} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:opacity-90" style={{ color: config.accent }}>
+        <Link to={primaryHref} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:opacity-90" style={{ color: accent }}>
           {tx(`${config.translationKey}.primaryCta`, config.primaryCta)} <ArrowRight size={14} />
         </Link>
         <div className="flex items-center gap-3 flex-wrap">
@@ -202,6 +219,9 @@ export default function BusinessRoleDashboardBase({ mode }) {
 function BusinessRoleDashboardContent({ mode, viewerId }) {
   const { t } = useTranslation();
   const config = ROLE_CONFIG[mode];
+  const { isDark } = useTheme();
+  // Slice D (LB-9): see WorkspaceCard above.
+  const accent = isDark ? config.accent : config.accentLight;
   const tx = (key, fallback, options = {}) => t(key, { defaultValue: fallback, ...options });
   const [businesses, setBusinesses] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -247,7 +267,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
         <section className="rounded-[30px] border p-6 lg:p-8" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
           <div className="flex items-start justify-between gap-5 flex-wrap">
             <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold uppercase tracking-[0.18em]" style={{ background: `${config.accent}22`, color: config.accent }}>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold uppercase tracking-[0.18em]" style={{ background: `${accent}22`, color: accent }}>
                 <config.icon size={14} />
                 {tx(`${config.translationKey}.badge`)}
               </div>
@@ -268,7 +288,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
         </section>
 
         <MetricCard icon={Building2} label={tx('businessRoleDashboard.metricAssignedWorkspaces')}
-          value={loadError ? tx('businessOperations.unavailable') : businesses.length} accent={config.accent} />
+          value={loadError ? tx('businessOperations.unavailable') : businesses.length} accent={accent} />
 
         <section className="grid grid-cols-1 lg:grid-cols-[1.25fr,0.75fr] gap-4">
           <div className="grid gap-4">
@@ -277,7 +297,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
               <button type="button" onClick={() => setAttempt(n => n + 1)} className="min-h-11" data-track="business.role.workspaces.retry">{tx('businessOperations.refresh')}</button>
             </div> : businesses.length === 0 ? (
               <div className="rounded-[28px] border p-8" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full" style={{ background: `${config.accent}22`, color: config.accent }}>
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full" style={{ background: `${accent}22`, color: accent }}>
                   <config.icon size={28} />
                 </div>
                 <h2 className="text-2xl font-semibold mt-5">
@@ -307,7 +327,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
 
           <aside className="rounded-[28px] border p-6" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
             <div className="text-sm font-semibold flex items-center gap-2">
-              <CalendarRange size={16} style={{ color: config.accent }} />
+              <CalendarRange size={16} style={{ color: accent }} />
               {tx(`${config.translationKey}.checklistTitle`)}
             </div>
             <ol className="mt-4 grid gap-3 text-sm">
@@ -315,7 +335,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
                 <li key={`${config.translationKey}.checklist.${index}`} className="rounded-2xl border p-3 flex items-start gap-3" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface-translucent)' }}>
                   <div
                     className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                    style={{ background: `${config.accent}22`, color: config.accent }}
+                    style={{ background: `${accent}22`, color: accent }}
                   >
                     {index + 1}
                   </div>
@@ -328,7 +348,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
 
             <div className="rounded-2xl border p-4 mt-5" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface-translucent)' }}>
               <div className="text-sm font-semibold flex items-center gap-2">
-                <UserCheck size={15} style={{ color: config.accent }} />
+                <UserCheck size={15} style={{ color: accent }} />
                 {tx('businessRoleDashboard.roleContextTitle')}
               </div>
               <p className="text-sm mt-3" style={{ color: 'var(--color-text-muted)', lineHeight: 1.7 }}>
@@ -338,7 +358,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
                   { role: config.badge.toLowerCase() }
                 )}
               </p>
-              <Link to="/settings" className="inline-flex items-center gap-2 text-sm font-semibold mt-4 hover:opacity-90" style={{ color: config.accent }}>
+              <Link to="/settings" className="inline-flex items-center gap-2 text-sm font-semibold mt-4 hover:opacity-90" style={{ color: accent }}>
                 {tx('businessRoleDashboard.roleContextCta')} <ArrowRight size={14} />
               </Link>
             </div>
@@ -346,7 +366,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
             {businesses.length > 0 && (
               <div className="rounded-2xl border p-4 mt-5" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface-translucent)' }}>
                 <div className="text-sm font-semibold flex items-center gap-2">
-                  <BarChart3 size={15} style={{ color: config.accent }} />
+                  <BarChart3 size={15} style={{ color: accent }} />
                   {tx('businessRoleDashboard.quickJump')}
                 </div>
                 <div className="grid gap-2 mt-3">
@@ -355,7 +375,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
                       key={business.business_id || business.id}
                       to={`/business/${business.business_id || business.id}/workspace`}
                       className="text-sm hover:opacity-90"
-                      style={{ color: config.accent }}
+                      style={{ color: accent }}
                     >
                       {business.business_name} →
                     </Link>

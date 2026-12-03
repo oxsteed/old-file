@@ -430,7 +430,7 @@ function BusinessHubInner() {
     && !loadingBiz
     && !businesses.some((b) => String(b.id) === routeBusinessId)
   );
-  const currentRole = currentBiz?._role || 'owner';
+  const currentRole = currentBiz?._role || null;
   const hasPermission = code => currentRole === 'owner' || currentBiz?.permissions?.includes(code) === true;
   const canEditBizProfile = ['owner', 'manager'].includes(currentRole) && hasPermission('business.edit_profile');
   // Dec 1 audit batch (A12, D-1128): the hiring tab follows hiring access
@@ -1933,14 +1933,14 @@ function BusinessHubInner() {
                 {businesses.map(b => (
                   <option key={b.id} value={b.id}>
                     {b.business_name}
-                    {b._role !== 'owner' ? ` (${b._role === 'manager' ? t('businessHub.roleManager') : t('businessHub.roleRepresentative')})` : ''}
+                    {b._role !== 'owner' && ROLE_LABEL_KEYS[b._role] ? ` (${t(ROLE_LABEL_KEYS[b._role])})` : ''}
                   </option>
                 ))}
               </select>
               {currentBiz?.is_primary && currentRole === 'owner' && <span className="bh-primary-tag">{t('businessHub.tagPrimary')}</span>}
-              {currentRole !== 'owner' && (
+              {currentRole && currentRole !== 'owner' && ROLE_LABEL_KEYS[currentRole] && (
                 <span className="bh-primary-tag" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8', borderColor: 'rgba(99,102,241,0.3)' }}>
-                  {currentRole === 'manager' ? t('businessHub.tagManager') : t('businessHub.tagRepresentative')}
+                  {t(ROLE_LABEL_KEYS[currentRole])}
                 </span>
               )}
               {bizId && isBusinessPubliclyListed(currentBiz) && (
