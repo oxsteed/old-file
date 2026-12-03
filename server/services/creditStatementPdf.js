@@ -23,6 +23,10 @@ const TYPES = new Set(['load', 'purchase', 'refund', 'transfer', 'adjustment', '
   'settlement_reversal', 'funding', 'reserve_release', 'conversion_debit', 'conversion_fee', 'conversion_credit', 'cash_out',
   'sub_bank_load', 'sub_bank_redemption', 'sub_bank_refund', 'sub_bank_opening_balance', 'sub_bank_load_reversal', 'withdrawal_fee', 'transfer_fee', 'sub_bank_conversion']);
 const FONT_DIR = path.join(__dirname, '../assets/fonts');
+// LB-6: the statement header carries the real OxSteed mark (the app icon),
+// not just a text wordmark.
+const LOGO_PATH = path.join(__dirname, '../assets/brand/oxsteed-logo.png');
+const LOGO_SIZE = 28;
 const MAX_ROWS = 5000;
 const MAX_TEXT = 4096;
 const COLORS = { ink: '#172534', muted: '#536475', accent: '#B74712', line: '#DCE2E8', pale: '#F3F6F8' };
@@ -395,9 +399,19 @@ async function renderStatementPdf(statement, { language = 'en' } = {}) {
     lines.forEach((line, i) => drawLine(line, x, top + i * lineHeight, cellWidth, options));
     return lines.length * lineHeight;
   }
+  const logoX = rtl ? PAGE.margin + width - LOGO_SIZE : PAGE.margin;
+  const wordmarkX = rtl ? PAGE.margin : PAGE.margin + LOGO_SIZE + 8;
+  const wordmarkWidth = width - LOGO_SIZE - 8;
+  function drawLogo() {
+    try { doc.image(LOGO_PATH, logoX, 24, { width: LOGO_SIZE, height: LOGO_SIZE }); } catch (_) { /* the text wordmark still names the issuer */ }
+  }
+  function drawWordmark() {
+    drawLine('OxSteed', wordmarkX, 26, wordmarkWidth, { size: 22, bold: true, direction: false, align: rtl ? 'right' : 'left' });
+  }
   function headerContent() {
     doc.rect(0, 0, PAGE.width, 6).fill(COLORS.accent);
-    drawLine('OxSteed', PAGE.margin, 26, width, { size: 22, bold: true, direction: false, align: rtl ? 'right' : 'left' });
+    drawLogo();
+    drawWordmark();
     block(l[s.product], PAGE.margin, 59, width, { size: 10, color: COLORS.muted });
     drawLine(l.title, PAGE.margin, 86, width, { size: 18, bold: true });
     drawLine(l[s.kind], PAGE.margin, 121, width, { size: 9, color: COLORS.accent, bold: true });
@@ -409,9 +423,10 @@ async function renderStatementPdf(statement, { language = 'en' } = {}) {
       // The first-page header is real content in the structure tree; the same
       // banner on later pages is a repeated artifact so screen readers do not
       // re-announce the title on every page.
+      artifact('Layout', [logoX, 24, logoX + LOGO_SIZE, 24 + LOGO_SIZE], drawLogo);
       struct('P', () => {
         doc.rect(0, 0, PAGE.width, 6).fill(COLORS.accent);
-        drawLine('OxSteed', PAGE.margin, 26, width, { size: 22, bold: true, direction: false, align: rtl ? 'right' : 'left' });
+        drawWordmark();
       });
       struct('P', () => block(l[s.product], PAGE.margin, 59, width, { size: 10, color: COLORS.muted }));
       struct('H1', () => drawLine(l.title, PAGE.margin, 86, width, { size: 18, bold: true }));
