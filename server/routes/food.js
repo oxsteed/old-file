@@ -106,7 +106,7 @@ router.get('/customer/wallets/:restaurantId/disputes', scopeExempt('customer-sel
 // food_credit_fraud_signals. requireAdmin verifies the admin token itself,
 // the same gating used by server/routes/admin.js.
 router.get('/admin/fraud-signals', requireAdmin, requirePermission('view_financials'), walletCtrl.listFraudSignals);
-router.post('/admin/fraud-signals/:id/review', requireAdmin, requirePermission('manage_financials'), walletCtrl.reviewFraudSignal);
+router.post('/admin/fraud-signals/:id/review', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), walletCtrl.reviewFraudSignal);
 // Phase 6 (restaurant credit protection): platform credit-approval per
 // restaurant. requireAdmin verifies the admin token itself, the same gating
 // used by server/routes/admin.js. Revoking starts the 30-day grace clock;
@@ -154,7 +154,7 @@ router.post('/admin/funding-instructions', requireAdmin, rejectImpersonated, req
 
 // Admin dispute resolution. Never moves money: 'resolved_release' only
 // re-queues the load request to pending for restaurant re-review.
-router.post('/admin/wallets/disputes/:disputeId/resolve', requireAdmin, disputeCtrl.resolveDispute);
+router.post('/admin/wallets/disputes/:disputeId/resolve', requireAdmin, rejectImpersonated, disputeCtrl.resolveDispute);
 
 // Merchant onboarding and menu setup.
 router.post('/restaurants', authenticate, ctrl.createRestaurant);
