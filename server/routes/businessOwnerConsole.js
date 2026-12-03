@@ -63,7 +63,7 @@ router.get('/:businessId/owner/invoice-overview', ...finRead, h(async (req, res)
 router.get('/:businessId/owner/refund-tracker', ...finRead, h(async (req, res) => res.json(await finance.refundTracker(req.business.id))));
 router.get('/:businessId/owner/payout-reconciliation', ...finRead, h(async (req, res) => res.json(await finance.reconciliation(req.business.id))));
 router.post('/:businessId/owner/payout-deposits', ...finWrite('payouts.manage'), h(async (req, res) => res.status(201).json(await finance.recordDeposit(req.business.id, req.user.id, req.body))));
-router.delete('/:businessId/owner/payout-deposits/:depositId', ...finWrite('payouts.manage'), h(async (req, res) => res.json(await finance.deleteDeposit(req.business.id, req.params.depositId))));
+router.delete('/:businessId/owner/payout-deposits/:depositId', ...finWrite('payouts.manage'), h(async (req, res) => res.json(await finance.deleteDeposit(req.business.id, req.user.id, req.params.depositId))));
 router.get('/:businessId/owner/expense-categories', ...finRead, h(async (req, res) => res.json(await finance.listCategories(req.business.id))));
 router.post('/:businessId/owner/expense-categories', ...finWrite('invoices.create'), h(async (req, res) => res.status(201).json(await finance.saveCategory(req.business.id, req.user.id, req.body))));
 router.put('/:businessId/owner/expense-categories/:categoryId', ...finWrite('invoices.create'), h(async (req, res) => res.json(await finance.saveCategory(req.business.id, req.user.id, req.body, req.params.categoryId))));

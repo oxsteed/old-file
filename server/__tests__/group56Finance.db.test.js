@@ -34,7 +34,13 @@ describeDb('Groups 5-6: business finance', () => {
     app.use('/api/businesses', require('../routes/businessFinance'));
     app.use((err, req, res, next) => res.status(err.statusCode || err.status || 500).json({ code: err.code })); // eslint-disable-line no-unused-vars
   });
-  afterAll(async () => { await pool.query('DELETE FROM businesses WHERE id = ANY($1)', [[bizId, otherBiz]]); await pool.end(); });
+  afterAll(async () => {
+    // Slice B BO-18: deposit create/delete now writes business_audit_log
+    // rows referencing the business; remove them before the business delete
+    // clears its FK.
+    await pool.query('DELETE FROM business_audit_log WHERE business_id = ANY($1)', [[bizId, otherBiz]]);
+    await pool.query('DELETE FROM businesses WHERE id = ANY($1)', [[bizId, otherBiz]]); await pool.end();
+  });
 
   test('231: aging buckets and overdue list', async () => {
     const ins = (n, status, total, paid, dueOffset) => pool.query(`INSERT INTO business_invoices(user_id,business_id,invoice_number,client_name,status,total,amount_paid,issue_date,due_date) VALUES($1,$2,$3,'C',$4,$5,$6,CURRENT_DATE,CURRENT_DATE + $7::int)`, [owner, bizId, n, status, total, paid, dueOffset]);

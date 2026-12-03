@@ -45,6 +45,29 @@ const PAYMENT_ITEMS = `SELECT 'invoice' AS source, i.id::text AS source_id, ${to
   SELECT 'appointment', a.id::text, COALESCE(a.final_price_cents, a.base_price_cents, 0)::bigint, a.updated_at, COALESCE(s.name,'') || ' · ' || COALESCE(a.customer_name,'')
     FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
    WHERE a.business_id=$1 AND a.payment_status='paid' AND a.stripe_payment_intent_id IS NOT NULL`;
+
+// Slice B BO-18: the audit writer, mirroring continuityService.audit
+// (direct INSERT, same columns) plus before_state, so a delete can keep
+// the deleted row's trace. Runs inside the caller's transaction.
+async function audit(db, businessId, actorId, action, targetType, targetId, before, after) {
+  await db.query(
+    `INSERT INTO business_audit_log(business_id, actor_user_id, actor_role, action, target_type, target_id, before_state, after_state)
+     VALUES($1,$2,NULL,$3,$4,$5,$6,$7)`,
+    [businessId, actorId, action, targetType, String(targetId), before || null, after || null],
+  );
+}
+
+// The audit-state shape for a deposit: amounts as numbers, the date as
+// the YYYY-MM-DD string the form sent (pg returns date columns as Date).
+function depositState(d, items) {
+  return {
+    amount_cents: Number(d.amount_cents),
+    deposited_on: d.deposited_on instanceof Date ? d.deposited_on.toISOString().slice(0, 10) : d.deposited_on,
+    reference: d.reference,
+    note: d.note,
+    items: (items || []).map(i => ({ source: i.source, source_id: i.source_id, amount_cents: Number(i.amount_cents) })),
+  };
+}
 async function reconciliation(businessId) {
   const { rows: unmatched } = await pool.query(`SELECT p.* FROM (${PAYMENT_ITEMS}) p
     WHERE NOT EXISTS (SELECT 1 FROM business_payout_deposit_items d WHERE d.business_id=$1 AND d.source=p.source AND d.source_id=p.source_id)
@@ -65,6 +88,7 @@ async function recordDeposit(businessId, actorId, body) {
   if (items.length > 500 || items.some(i => !['invoice', 'appointment'].includes(i?.source) || typeof i.source_id !== 'string')) invalid('items');
   return withTransaction(pool, async db => {
     const { rows: [d] } = await db.query('INSERT INTO business_payout_deposits(business_id,amount_cents,deposited_on,reference,note,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [businessId, amount, body.deposited_on, reference, note, actorId]);
+    let matched = [];
     if (items.length) {
       // Only this business's card payments can be matched, each at most once.
       const { rows: valid } = await db.query(`SELECT p.source, p.source_id, p.amount_cents FROM (${PAYMENT_ITEMS}) p
@@ -74,15 +98,31 @@ async function recordDeposit(businessId, actorId, body) {
         const r = await db.query('INSERT INTO business_payout_deposit_items(deposit_id,business_id,source,source_id,amount_cents) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id', [d.id, businessId, v.source, v.source_id, v.amount_cents]);
         if (!r.rows.length) fail(409, 'payment_already_matched');
       }
+      ({ rows: matched } = await db.query(
+        'SELECT source, source_id, amount_cents FROM business_payout_deposit_items WHERE deposit_id=$1 ORDER BY id',
+        [d.id],
+      ));
     }
+    // Slice B BO-18: the record is an auditable bookkeeping event.
+    await audit(db, businessId, actorId, 'business.payout_deposit.recorded', 'business_payout_deposit', d.id, null, depositState(d, matched));
     return d;
   }, 'business_payout_deposit');
 }
-async function deleteDeposit(businessId, depositId) {
+async function deleteDeposit(businessId, actorId, depositId) {
   const id = int(depositId, { min: 1, field: 'deposit' });
-  const { rowCount } = await pool.query('DELETE FROM business_payout_deposits WHERE id=$1 AND business_id=$2', [id, businessId]);
-  if (!rowCount) fail(404, 'not_found');
-  return { deleted: true };
+  return withTransaction(pool, async db => {
+    // Read first: the audit row is the only trace once the deposit is gone.
+    const { rows: [d] } = await db.query(
+      'SELECT * FROM business_payout_deposits WHERE id=$1 AND business_id=$2', [id, businessId]);
+    if (!d) fail(404, 'not_found');
+    const { rows: items } = await db.query(
+      'SELECT source, source_id, amount_cents FROM business_payout_deposit_items WHERE deposit_id=$1 ORDER BY id', [id]);
+    const { rowCount } = await db.query('DELETE FROM business_payout_deposits WHERE id=$1 AND business_id=$2', [id, businessId]);
+    if (!rowCount) fail(404, 'not_found');
+    const before = { ...depositState(d, items), created_by: d.created_by };
+    await audit(db, businessId, actorId, 'business.payout_deposit.deleted', 'business_payout_deposit', id, before, { deleted: true });
+    return { deleted: true };
+  }, 'business_payout_deposit_delete');
 }
 
 // 234: business-defined categories that roll up to the fixed base set.
