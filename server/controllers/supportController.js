@@ -14,6 +14,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { resolveScope, userLocationScopeClause } = require('../utils/scopeFilter');
 const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 const escapeHtml = require('../utils/escapeHtml');
+const { absoluteUrl } = require('../utils/publicSiteUrl');
 const { transitionTicket } = require('../services/supportTicketLifecycleService');
 const { ticketEmail } = require('../utils/supportTicketEmail');
 const { scheduleSupportMessageNotifications, SUPPORT_STAFF_ALERT_LIMIT } = require('../services/supportNotificationService');
@@ -126,7 +127,7 @@ async function fetchTicketRow(ticketId) {
                 <tr><td style="color:#6b7280;">Requester</td>
                     <td>${escapeHtml(ticket.name)} (${escapeHtml(ticket.email)})</td></tr>
               </table>
-              <p><a href="https://app.oxsteed.com/admin/support" style="color:#ea580c;">View in Admin Dashboard</a></p>
+              <p><a href="${absoluteUrl('/support/agent')}" style="color:#ea580c;">View in Admin Dashboard</a></p>
             </div>`,
         }).catch((err) => { logger.error('Failed to email admin about new ticket', { err, admin: maskEmail(admin.email) }); })
       ));

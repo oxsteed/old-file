@@ -51,6 +51,7 @@ function mockGrantFacts() {
   mockQuery.mockResolvedValueOnce({ rows: [HELPER_USER] }); // activation evidence
   mockQuery.mockResolvedValueOnce({ rows: [] }); // active restaurants
   mockQuery.mockResolvedValueOnce({ rows: [] }); // launched franchises
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // lender_profiles (activation evidence)
 }
 
 // Route pool queries to the gate answers, falling back to `fallback` for

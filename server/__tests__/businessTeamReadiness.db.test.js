@@ -62,6 +62,15 @@ describeDb('scoped team guides, policy history, due reminders and offboarding',(
    await db.query("UPDATE business_members SET role='employee',role_updated_by=$3 WHERE business_id=$1 AND member_id=$2",[businessId,coworker,owner]);
   }
  });
+ test('BT-4: tasks and documents cannot point at another business\'s job',async()=>{
+  const foreignJob=(await db.query("INSERT INTO jobs(client_id,title,description) VALUES($1,'Other work','Belongs to another business') RETURNING id",[other])).rows[0].id;
+  try{
+   await expect(service.createTask(businessId,owner,task({job_id:foreignJob}))).rejects.toMatchObject({statusCode:404});
+   await expect(service.publish(businessId,owner,{kind:'guide',title:'Foreign',body:'Wrong business job.',expectedVersion:0,job_id:foreignJob})).rejects.toMatchObject({statusCode:404});
+   expect(await service.jobBelongsToBusiness(db,foreignJob,businessId,owner)).toBe(false);
+   expect(await service.jobBelongsToBusiness(db,foreignJob,otherBusiness,other)).toBe(true);
+  }finally{await db.query('DELETE FROM jobs WHERE id=$1',[foreignJob]);}
+ });
  test('269: team documents can be scoped to a job or a member, and are hidden from everyone else',async()=>{
   const jobId=(await db.query("INSERT INTO jobs(client_id,title,description,assigned_helper_id) VALUES($1,'Fix sink','Replace the kitchen tap',$2) RETURNING id",[owner,member])).rows[0].id;
   const ver=async(kind,job,assignee)=>(await db.query('SELECT COALESCE(MAX(version),0)::int AS n FROM business_team_documents WHERE business_id=$1 AND kind=$2 AND job_id IS NOT DISTINCT FROM $3 AND assignee_id IS NOT DISTINCT FROM $4',[businessId,kind,job||null,assignee||null])).rows[0].n;

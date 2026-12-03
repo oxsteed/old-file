@@ -130,7 +130,7 @@ describeDb('createUserFull in-person verification', () => {
     expect(await records(user.id)).toEqual([]);
   });
 
-  test('one attested type sets only its flag, with a full record', async () => {
+  test('identity attestation is rejected: identity is verified by Didit only (D-1101)', async () => {
     const email = `ip-one-${crypto.randomUUID()}@example.invalid`;
     const res = await create({
       ...baseBody(email),
@@ -138,39 +138,29 @@ describeDb('createUserFull in-person verification', () => {
         identity: { verified: true, id_document_type: 'passport', note: 'Checked at the front desk' },
       },
     });
-    expect(res.status).toHaveBeenCalledWith(201);
-    const user = await userFlags(email);
-    createdUserIds.push(user.id);
-    expect(user).toMatchObject({ email_verified: false, is_verified: true, background_check_passed: false });
-    const rows = await records(user.id);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      verification_type: 'identity',
-      method: 'in_person',
-      verified_by: adminId,
-      id_document_type: 'passport',
-      note: 'Checked at the front desk',
-    });
-    expect(rows[0].verified_at).not.toBeNull();
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      fields: expect.objectContaining({ 'in_person_verification.identity': expect.any(String) }),
+    }));
+    expect(await userFlags(email)).toBeUndefined();
   });
 
-  test('all three attested: all flags true, three records', async () => {
+  test('both surviving attested types set only their flags, with full records', async () => {
     const email = `ip-all-${crypto.randomUUID()}@example.invalid`;
     const res = await create({
       ...baseBody(email),
       in_person_verification: {
         email: { verified: true, id_document_type: 'drivers_license' },
-        identity: { verified: true, id_document_type: 'national_id' },
         background_check: { verified: true, id_document_type: 'other', note: 'Called the reference' },
       },
     });
     expect(res.status).toHaveBeenCalledWith(201);
     const user = await userFlags(email);
     createdUserIds.push(user.id);
-    expect(user).toMatchObject({ email_verified: true, is_verified: true, background_check_passed: true });
+    expect(user).toMatchObject({ email_verified: true, is_verified: false, background_check_passed: true });
     const rows = await records(user.id);
-    expect(rows).toHaveLength(3);
-    expect(rows.map((r) => r.verification_type)).toEqual(['background_check', 'email', 'identity']);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.verification_type)).toEqual(['background_check', 'email']);
     expect(rows.every((r) => r.method === 'in_person' && r.verified_by === adminId)).toBe(true);
   });
 
@@ -194,7 +184,7 @@ describeDb('createUserFull in-person verification', () => {
     const badType = await create({
       ...baseBody(email),
       in_person_verification: {
-        identity: { verified: true, id_document_type: 'library_card' },
+        email: { verified: true, id_document_type: 'library_card' },
       },
     });
     expect(badType.status).toHaveBeenCalledWith(400);
@@ -203,7 +193,7 @@ describeDb('createUserFull in-person verification', () => {
     const longNote = await create({
       ...baseBody(`ip-longnote-${crypto.randomUUID()}@example.invalid`),
       in_person_verification: {
-        identity: { verified: true, id_document_type: 'passport', note: 'x'.repeat(501) },
+        email: { verified: true, id_document_type: 'passport', note: 'x'.repeat(501) },
       },
     });
     expect(longNote.status).toHaveBeenCalledWith(400);

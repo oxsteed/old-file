@@ -815,7 +815,6 @@ describeDb('Group 13 Slice 4h: reconcile accounts (686-690)', () => {
     expect(res.body.annotation).toMatchObject({
       exceptionId: excAId,
       authorType: 'cashier',
-      authorDeviceId: Number(kioskDevice.id),
       body: 'Till counted twice, matches the summary.',
     });
     expect(new Date(res.body.annotation.createdAt).getTime()).not.toBeNaN();
@@ -849,8 +848,28 @@ describeDb('Group 13 Slice 4h: reconcile accounts (686-690)', () => {
     expect(res.body.annotation).toMatchObject({
       exceptionId: excRestaurantId,
       authorType: 'participant',
-      authorUserId: owner.id,
     });
+    // RC-5: the annotation never carries the author's internal user id.
+    expect(res.body.annotation).not.toHaveProperty('authorUserId');
+    expect(res.body.annotation).not.toHaveProperty('authorDeviceId');
+  });
+
+  test('RC-5: the reconciliation door is for owners and managers, not every member', async () => {
+    const { requireReconciliationRole } = require('../routes/creditLocationReconciliation');
+    const run = (req) => {
+      const out = { next: false };
+      const res = { status(code) { out.status = code; return this; }, json(body) { out.body = body; return this; } };
+      requireReconciliationRole(req, res, () => { out.next = true; });
+      return out;
+    };
+    expect(run({ restaurantRole: 'owner' }).next).toBe(true);
+    expect(run({ restaurantRole: 'manager' }).next).toBe(true);
+    expect(run({ restaurantRole: 'manager', scope: {} }).next).toBe(true);
+    expect(run({ scope: { restaurantViaPlatformAdmin: true }, restaurantRole: 'admin' }).next).toBe(true);
+    const crew = run({ restaurantRole: 'kitchen' });
+    expect(crew.next).toBe(false);
+    expect(crew.status).toBe(403);
+    expect(crew.body.code).toBe('reconciliation_role_required');
   });
 
   test('689: the period-close review shows the summary, cycle, settlements, and the non-approval', async () => {

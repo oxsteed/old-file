@@ -1,4 +1,5 @@
-import useNotifications from '../hooks/useNotifications';
+import { useContext, useEffect } from 'react';
+import { PageShellContext } from './PageShellContext';
 import useUnreadMessages from '../hooks/useUnreadMessages';
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
@@ -9,6 +10,7 @@ import LanguageSelector from './LanguageSelector';
 import BusinessSwitcher from './BusinessSwitcher';
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
 import { groupAccountItems } from '../utils/personaNavigation';
+import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
@@ -25,8 +27,10 @@ export default function Navbar() {
   const { user, logout } = useAuth();
   const { t } = useTranslation();
   const { t: accessT } = useTranslation('common');
+  const insidePageShell = useContext(PageShellContext);
   const location = useLocation();
-  const { unreadCount: unreadNotifs } = useNotifications();
+  // N-6: the bar used to load 100 notifications on every page and never render
+  // them. Notification surfaces (Dashboard, Media) load them where they show.
   const { unreadCount: unreadMsgs } = useUnreadMessages();
   const accessProjection = useAccessProjection(user);
   const showSupportWorkspaceNav = useSupportWorkspaceAccess(user);
@@ -42,9 +46,59 @@ export default function Navbar() {
   const accountItems = navigation.account.filter(item => !isApplicationItem(item));
 
   const isActive = (path) => location.pathname === path;
+  // N-16: the guest bar offers the same discovery destinations the footer's
+  // Explore and first Resources links do, taken from one source so they cannot drift.
+  const guestPrimaryLinks = (() => {
+    const groups = footerNavigation(null);
+    const explore = groups.find((group) => group.id === 'explore')?.links || [];
+    const resources = (groups.find((group) => group.id === 'resources')?.links || []).slice(0, 2);
+    return [...explore, ...resources];
+  })();
+
+  // N-11: the expanded mobile menu is a modal dialog. Focus moves into it on
+  // open, Tab and Shift+Tab stay inside the bar and panel, and Escape (handled
+  // by useNavDisclosure) closes it and returns focus to the menu button.
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const root = mobileRef.current;
+    if (!root) return undefined;
+    const focusable = () => Array.from(root.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+      .filter((node) => node.offsetParent !== null);
+    const panel = root.querySelector('.ox-nav-mobile-menu');
+    const first = panel ? Array.from(panel.querySelectorAll('a[href], button:not([disabled])')).find((node) => node.offsetParent !== null) : null;
+    first?.focus();
+    const onKeyDown = (event) => {
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) return;
+      const firstItem = items[0];
+      const lastItem = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === firstItem) { event.preventDefault(); lastItem.focus(); }
+      else if (!event.shiftKey && document.activeElement === lastItem) { event.preventDefault(); firstItem.focus(); }
+    };
+    root.addEventListener('keydown', onKeyDown);
+    return () => root.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, mobileRef]);
+
+  // N-12: pages that mount the bar by hand (outside PageShell) still get the
+  // skip link; it lands on the page's main landmark whether or not it has the id.
+  const skipToMain = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = document.getElementById('main-content') || document.querySelector('main, [role="main"]');
+    if (!target) return;
+    event.preventDefault();
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus();
+    target.scrollIntoView({ block: 'start' });
+  };
 
   return (
     <>
+    {!insidePageShell && (
+      <a href="#main-content" className="skip-nav" onClick={skipToMain} data-track="ui.0b9e115b87.8">
+        {accessT('navigation.skipToMainContent')}
+      </a>
+    )}
     <nav
       ref={mobileRef}
       data-nav-disclosure
@@ -52,7 +106,6 @@ export default function Navbar() {
       aria-label={t('common.aria.mainNavigation')}
       style={{
         position: 'sticky',
-        top: 0,
         zIndex: 50,
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
@@ -108,8 +161,9 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <NavLink to="/helpers" active={location.pathname.startsWith('/helpers')}>{t('nav.findHelp')}</NavLink>
-                <NavLink to="/restaurants" active={location.pathname.startsWith('/restaurants')}>{t('nav.orderFood')}</NavLink>
+                {guestPrimaryLinks.map((item) => (
+                  <NavLink key={item.to} to={item.to} active={navbarLinkActive(item, location.pathname, 'customer')}>{t(item.labelKey)}</NavLink>
+                ))}
                 <NavLink to="/login" active={isActive('/login')}>{t('nav.signIn')}</NavLink>
                 {/* Customer-first entry point: /join captures intent without
                     granting professional access or asking for a persona switch. */}
@@ -139,7 +193,7 @@ export default function Navbar() {
                 <circle cx="11" cy="11" r="7" />
                 <line x1="21" y1="21" x2="16.5" y2="16.5" />
               </svg>
-              <kbd style={{ fontSize: '0.7rem', opacity: 0.75 }}>Ctrl K</kbd>
+              <kbd className="ox-nav-kbd-hint" style={{ fontSize: '0.7rem', opacity: 0.75 }}>Ctrl K</kbd>
             </button>
           </div>
 
@@ -191,7 +245,7 @@ export default function Navbar() {
 
         {/* Mobile menu */}
         {mobileOpen && (
-          <div id={mobilePanelId} className="ox-nav-mobile-menu">
+          <div id={mobilePanelId} className="ox-nav-mobile-menu" role="dialog" aria-modal="true" aria-label={t('common.aria.mainNavigation')}>
             {/* Palette item 6 (D-726): an obvious labeled search entry at the
                 top of the expanded mobile menu, for signed-in and guest
                 users alike. It closes the menu, then opens the palette.
@@ -207,7 +261,7 @@ export default function Navbar() {
                 <line x1="21" y1="21" x2="16.5" y2="16.5" />
               </svg>
               <span>{t('commandPalette.search')}</span>
-              <kbd>Ctrl K</kbd>
+              <kbd className="ox-nav-kbd-hint">Ctrl K</kbd>
             </button>
             {(user || showBusinessHub) && (
               <div className="ox-nav-mobile-preferences">
@@ -244,8 +298,9 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <MobileNavLink to="/helpers" onClick={() => setMobileOpen(false)}>{t('nav.findHelp')}</MobileNavLink>
-                <MobileNavLink to="/restaurants" onClick={() => setMobileOpen(false)}>{t('nav.orderFood')}</MobileNavLink>
+                {guestPrimaryLinks.map((item) => (
+                  <MobileNavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}>{t(item.labelKey)}</MobileNavLink>
+                ))}
                 <MobileNavLink to="/login" onClick={() => setMobileOpen(false)}>{t('nav.signIn')}</MobileNavLink>
                 <div
                   style={{

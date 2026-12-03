@@ -65,7 +65,6 @@ const INITIAL = {
   subscription_status: 'none',
   in_person_verification: {
     email: { verified: false, id_document_type: '', note: '' },
-    identity: { verified: false, id_document_type: '', note: '' },
     background_check: { verified: false, id_document_type: '', note: '' },
   },
   logistics_role: '',
@@ -85,9 +84,10 @@ export default function CreateUserForm({ onCreated, onCancel }) {
 
   // One row per verification type. The label reuses the old checkbox copy:
   // it names the thing being verified, now in person instead of by tick.
+  // Dec 2 audit batch (D-1101): no identity row — identity is verified by
+  // Didit only; a single admin can no longer attest it in person.
   const VERIFICATION_TYPES = [
     { key: 'email', labelKey: 'emailVerified' },
-    { key: 'identity', labelKey: 'identityVerified' },
     { key: 'background_check', labelKey: 'backgroundCheckPassed' },
   ];
   const ID_DOCUMENT_TYPES = [

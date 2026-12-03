@@ -24,6 +24,8 @@ router.get('/flags/:id/evidence', requirePermission('moderate_content'), ctrl.ge
 router.get('/posts/pending', requirePermission('moderate_content'), ctrl.listPendingPosts);
 router.post('/flags/:id/review', requirePermission('moderate_content'), ctrl.reviewFlag);
 router.post('/posts/:id/restore', requirePermission('moderate_content'), ctrl.restorePost);
+router.post('/posts/:id/counter-notices', requirePermission('moderate_content'), ctrl.recordCounterNotice);
+router.get('/posts/:id/counter-notices', requirePermission('moderate_content'), ctrl.listCounterNotices);
 router.post('/posts/:id/approve', requirePermission('moderate_content'), ctrl.approvePost);
 router.post('/takedowns/by-url', requirePermission('moderate_content'), ctrl.takedownByPublicUrl);
 router.get('/verification-requests', requirePermission('verify_users'), verificationCtrl.listVerificationRequests);

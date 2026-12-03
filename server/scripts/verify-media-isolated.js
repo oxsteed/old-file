@@ -41,7 +41,8 @@ async function main() {
   }
   try {
     await fixtures.seed(pool);
-    const { admin, helper, business, restaurant, customer, blocked } = fixtures.personas;
+    const { approveIsolatedPendingAction } = require('./media-isolated-pending-approve');
+    const { admin, checker, helper, business, restaurant, customer, blocked } = fixtures.personas;
     // Real ownership, request, resubmission and administrator review, rather
     // than treating seeded verification flags as evidence of that journey.
     for (const [type,owner,entityId,table,flag] of [
@@ -58,7 +59,16 @@ async function main() {
       const resubmitted=await api('/verification/requests',owner,{ entity_type:type,entity_id:String(entityId),details:{ notes:'Synthetic revised ownership evidence' } },'POST');
       assert.equal(resubmitted.status,201);
       assert.equal(resubmitted.data.request.id,requestId);
-      assert.equal((await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'approved' },'POST')).status,200);
+      const queued=await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'approved' },'POST');
+      assert.equal(queued.status,202);
+      assert.equal(queued.data.pendingAction.actionType,'media_verification_approve');
+      assert.equal(queued.data.pendingAction.status,'pending');
+      const pending=await api('/verification',owner);
+      assert.equal(pending.status,200);
+      assert(!pending.data[type==='business'?'businesses':'restaurants'].some(entity=>String(entity.id)===String(entityId)&&entity.is_verified),
+        'entity must stay unverified until a second admin approves the queued action');
+      const decided=await approveIsolatedPendingAction(pool,{ actionId:queued.data.pendingAction.id, decidedBy:checker, oversight:true });
+      assert.equal(decided.pendingAction.status,'approved');
       const center=await api('/verification',owner);
       assert.equal(center.status,200);
       assert(center.data[type==='business'?'businesses':'restaurants'].some(entity=>String(entity.id)===String(entityId)&&entity.is_verified));
@@ -90,13 +100,21 @@ async function main() {
     assert.equal((await api(`/posts/${id}`, null)).status, 200);
     const reply=await api('/posts',customer,{ body:'Synthetic member reply',parent_id:id },'POST');
     assert.equal(reply.status,201,'unverified members may reply');
+    assert.equal(reply.data.draft,true,'createPost always inserts an unlisted draft (A7)');
     postIds.push(reply.data.post.id);
+    // Dec 2 audit batch (A7/D-1101): the reply is an unlisted draft until
+    // publishPost flips it public. The customer carries a fresh Didit
+    // record in the seed, so publish succeeds; only the retired legacy
+    // is_verified flag is false for this persona.
+    assert.equal((await api(`/posts/${reply.data.post.id}/publish`,customer,{},'POST')).status,200);
     const replies=await api(`/posts/${id}/replies`,null);
     assert.equal(replies.status,200);
     assert(replies.data.replies.some(post=>post.id===reply.data.post.id),'member reply must remain visible after reload');
     const quote=await api('/posts',business,{ body:'Synthetic quote',quoted_post_id:id,business_id:905 },'POST');
     assert.equal(quote.status,201);
     postIds.push(quote.data.post.id);
+    // A7: the quote is an unlisted draft until the verified business publishes it.
+    assert.equal((await api(`/posts/${quote.data.post.id}/publish`,business,{},'POST')).status,200);
     assert.equal((await api(`/posts/${quote.data.post.id}`,null)).data.post.quoted.id,id);
     assert.equal((await api(`/posts/${id}`, blocked)).status, 404, 'both directions of blocking hide public posts');
     assert.equal((await api('/assets/photo-uploads', helper, file(id, photo, 'photo.jpg', 'image/jpeg'), 'POST')).status, 409);
@@ -200,6 +218,20 @@ async function main() {
     // disposable database; use the normal owner API for post removal.
     await pool.query("UPDATE media_posts SET visibility='removed',deleted_at=NOW() WHERE id=ANY($1::uuid[])", [postIds]).catch(() => {});
     await pool.end(); await fs.rm(tmp, { recursive: true, force: true });
+    // The pending-approve helper loads the Credit services in-process, so
+    // their shared pool (require('../db')) is a second pool this script
+    // opens and must close; ending only the script's own pool leaves the
+    // process alive on idle service connections.
+    await require('../db').end().catch(() => {});
   }
 }
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+main().catch(error => { console.error(error.message); process.exitCode = 1; })
+  .finally(() => {
+    // Safety net: if cleanup ever hangs (e.g. a pool waiting on a locked
+    // row), force-exit instead of burning the CI job's 30-minute timeout.
+    // The timer is unref'd, so a clean run still exits on its own as soon
+    // as the loop drains; it only fires while something else keeps the
+    // loop alive.
+    const guard = setTimeout(() => process.exit(process.exitCode || 0), 10000);
+    guard.unref();
+  });

@@ -1,0 +1,41 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../hooks/useAuth';
+import useAccessProjection from '../../hooks/useAccessProjection';
+import PageShell from '../../components/PageShell';
+import { listLenderRaises } from '../../api/lender';
+import { lenderAccessFromProjection } from '../../utils/lender';
+import { formatUsdCents, LenderNotice } from './LenderShared';
+
+export default function LenderRaisesPage() {
+  const { user } = useAuth();
+  const { t } = useTranslation();
+  const projection = useAccessProjection(user);
+  const access = lenderAccessFromProjection(projection);
+  const [raises, setRaises] = useState([]);
+
+  useEffect(() => {
+    if (access.lenderEnabled && access.canParticipate) {
+      listLenderRaises().then((d) => setRaises(d.raises || [])).catch(() => setRaises([]));
+    }
+  }, [access]);
+
+  return (
+    <PageShell>
+      <div className="mx-auto max-w-5xl px-4 py-8">
+        <h1 className="text-2xl font-bold text-white">{t('lender.dashboard.viewRaises')}</h1>
+        {!access.canParticipate ? <LenderNotice tone="warn">{t('lender.common.inviteRequired')}</LenderNotice> : null}
+        <ul className="mt-6 space-y-3">
+          {raises.map((r) => (
+            <li key={r.id} className="rounded-xl border border-gray-700 bg-gray-900 p-4">
+              <h2 className="text-lg font-semibold text-white">{r.title}</h2>
+              <p className="text-sm text-gray-400">{formatUsdCents(r.funded_cents)} / {formatUsdCents(r.goal_cents)}</p>
+              <Link className="mt-2 inline-block text-orange-300" to={`/lender/raises/${r.id}`}>{t('lender.dashboard.openRaise')}</Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </PageShell>
+  );
+}

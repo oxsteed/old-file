@@ -37,10 +37,10 @@ test('Direct prefetch loads the catalog alone and keeps navigation during a dela
     assert.equal(await page.locator('#direct-catalog-title').count(), 0);
     releaseCatalog();
     await page.locator('#direct-catalog-title').waitFor();
-    assert.equal(assets.filter(asset => /\/DirectCatalogLanding-/.test(asset)).length, 1);
+    assert.equal(assets.filter((asset) => /\/DirectCatalogLanding-[^/]+\.js$/.test(asset)).length, 1);
     assert.equal(assets.some(asset => /\/DirectPortalPage-/.test(asset)), false);
 
-    await page.locator('.product-header a[href="/direct/request-quote"]').click();
+    await page.locator('.direct-catalog-subnav a[href="/direct/request-quote"]').click();
     await page.getByRole('heading', { name: 'Request a Direct quote', exact: true }).waitFor();
     assert.equal(assets.some(asset => /\/DirectPortalPage-/.test(asset)), true);
     assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);

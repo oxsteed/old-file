@@ -51,7 +51,7 @@ async function collect(business, ctx) {
       const start = new Date(a.start_time);
       const dest = {
         type: 'route',
-        route: `/business/${business.id}/calendar`,
+        route: `/business/${business.id}/workspace/calendar`, // Dec 2 A13 (D-1106): was /business/:id/calendar (404)
         params: { appointmentId: String(a.id) },
       };
       const base = {
@@ -112,7 +112,7 @@ async function collect(business, ctx) {
         deadlineAt: r.requested_date || null,
         taskDestination: {
           type: 'route',
-          route: `/business/${business.id}/bookings`,
+          route: `/business/${business.id}/workspace/calendar`, // Dec 2 A13 (D-1106): was /business/:id/bookings (404); the calendar hosts booking requests
           params: { requestId: String(r.id) },
         },
       }, ctx));

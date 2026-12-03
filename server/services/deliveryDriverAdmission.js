@@ -28,10 +28,10 @@ const pool = require('../db');
 const accessService = require('./access/accessService');
 const { projectionEnabled } = require('./access/flags');
 
-const HELPER_MODES = new Set([
-  'helper', 'helper_pro', 'business_owner', 'business_manager',
-  'business_representative', 'business_employee',
-]);
+// D-8: only helper identities self-onboard as marketplace drivers. Business
+// staff modes were removed; a business member who drives needs the explicit
+// `logistics.ship` capability (an approved logistics signup).
+const HELPER_MODES = new Set(['helper', 'helper_pro']);
 
 function isLegacyDeliveryHelper(user) {
   return HELPER_MODES.has(user?.default_mode) || user?.role === 'helper';

@@ -2038,7 +2038,7 @@ export default function BusinessLaunchStatusPage() {
   }, [requests]);
 
   return (
-    <PageShell hideFooter>
+    <PageShell>
       <PageMeta
         title={t('businessLaunchStatus.trackYourBusiness', { defaultValue: 'Track Your Business Launch' })}
         description={t('businessLaunchStatus.checkStatus', { defaultValue: 'Check the status of your intake form and upcoming milestones' })}

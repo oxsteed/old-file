@@ -98,7 +98,6 @@ const EDITABLE_FIELDS = [
   { key: 'subscription_status',     column: 'subscription_status',     type: 'string' },
   { key: 'role',                    column: 'role',                    type: 'enum', enumValues: ['customer', 'helper', 'helper_pro', 'broker', 'employee', 'admin', 'super_admin'] },
   { key: 'email_verified',          column: 'email_verified',          type: 'boolean' },
-  { key: 'is_verified',             column: 'is_verified',             type: 'boolean' },
   { key: 'background_check_passed', column: 'background_check_passed', type: 'boolean' },
   { key: 'is_active',               column: 'is_active',               type: 'boolean' },
 ];
@@ -170,9 +169,13 @@ function normalizeLogisticsRole(raw, fallback = null) {
 // insert, and only then is the matching flag set true. The top-level
 // email_verified / is_verified / background_check_passed fields in the
 // request body are still ignored: ticking them does nothing.
+// Dec 2 audit batch (D-1101): the `identity` attestation is retired.
+// Identity comes only from a fresh Didit record now; a single admin
+// attesting identity in person no longer sets users.is_verified (the flag
+// itself is retired as a gate). The two-admin in-person attestation the
+// audit mentions does not exist yet and is future work, not this batch.
 const IN_PERSON_VERIFICATION_TYPES = Object.freeze({
   email: 'email_verified',
-  identity: 'is_verified',
   background_check: 'background_check_passed',
 });
 const ID_DOCUMENT_TYPES = Object.freeze(['passport', 'drivers_license', 'national_id', 'other']);
@@ -182,8 +185,13 @@ function parseInPersonVerification(raw) {
   if (typeof raw !== 'object' || Array.isArray(raw)) {
     return { attestations: [], errors: { in_person_verification: 'In-person verification must be an object.' } };
   }
-  const attestations = [];
   const errors = {};
+  // Dec 2 audit batch (D-1101): an identity attestation is a 400, not a
+  // silently dropped flag — identity is verified by Didit only.
+  if (raw.identity !== undefined && raw.identity !== null) {
+    errors['in_person_verification.identity'] = 'Identity is verified by Didit only; in-person identity attestation is retired.';
+  }
+  const attestations = [];
   for (const [type, column] of Object.entries(IN_PERSON_VERIFICATION_TYPES)) {
     const entry = raw[type];
     if (entry === undefined || entry === null) continue;
@@ -412,8 +420,11 @@ exports.createUserFull = async (req, res) => {
         resolvedDefaultMode, resolvedLogisticsRole, resolvedRole, tier, subscription_status,
         // ADM-176: born unverified unless an in-person attestation in this
         // request verified the type; verification workflows set these flags.
+        // Dec 2 audit batch (D-1101): users.is_verified is retired as a
+        // gate and no writer sets it anymore, so it is always born false;
+        // identity comes only from a fresh Didit record.
         verifiedColumns.has('email_verified'),
-        verifiedColumns.has('is_verified'),
+        false,
         verifiedColumns.has('background_check_passed'),
       ]);
 
@@ -547,7 +558,9 @@ exports.editUserFull = async (req, res) => {
     // background checks), not direct flips. Super-admins retain the
     // escape hatch. (Dec 1 audit batch, A2: the manual verifyUser action
     // is removed; the Didit webhook is the only writer of didit_status.)
-    const VERIFICATION_FLAGS = ['email_verified', 'is_verified', 'background_check_passed'];
+    // Dec 2 audit batch (D-1101): is_verified is no longer editable at
+    // all — the flag is retired as a gate and no writer sets it.
+    const VERIFICATION_FLAGS = ['email_verified', 'background_check_passed'];
     const wantsVerificationFlagChange = VERIFICATION_FLAGS.some((k) =>
       Object.prototype.hasOwnProperty.call(body, k));
     if (wantsVerificationFlagChange && !callerIsSuper) {

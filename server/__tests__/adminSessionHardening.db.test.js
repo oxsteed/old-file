@@ -1,6 +1,6 @@
 'use strict';
 
-// Email-audit batch B6 (D-1013): admin session hardening.
+// Uploads audit AD-P1-5 / email-audit B6 (D-1013): admin session hardening.
 // - Admin logins mint a 12h session with an explicit 12h absolute deadline
 //   and remember-me never extends it; customers keep 7d/30d.
 // - An admin refresh after 30 idle minutes is refused (idle_timeout).

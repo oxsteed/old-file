@@ -82,9 +82,10 @@ describe('business invoice flow fixes', () => {
   });
 
   test('markInvoicePaid accumulates amount_paid', async () => {
+    const ownerId = '00000000-0000-4000-8000-000000000008';
     mockQuery
       .mockResolvedValueOnce({
-        rows: [{ id: 8, effective_role: 'owner', owner_id: '00000000-0000-4000-8000-000000000008' }],
+        rows: [{ id: 8, effective_role: 'owner', owner_id: ownerId }],
       })
       .mockResolvedValueOnce({
         rows: [{
@@ -93,6 +94,9 @@ describe('business invoice flow fixes', () => {
           total: '100.00',
           amount_paid: '25.00',
           status: 'partial',
+          payment_proof_reference: 'CHK-1',
+          payment_proof_submitted_by: '00000000-0000-4000-8000-000000000001',
+          mark_paid_confirmed_by: null,
         }],
       })
       .mockResolvedValueOnce({
@@ -100,9 +104,9 @@ describe('business invoice flow fixes', () => {
       });
 
     const req = {
-      user: { id: '00000000-0000-4000-8000-000000000008' },
+      user: { id: ownerId },
       params: { id: '8', invoiceId: '99' },
-      body: { amount: '15' },
+      body: { amount: '15', paymentProofReference: 'CHK-1' },
     };
     const res = mockResponse();
     await ctrl.markInvoicePaid(req, res);

@@ -2106,17 +2106,21 @@ exports.updatePublishing = async (req, res, next) => {
     // paused store and every other edit stay on the restaurant's own state machine.
     if (status === 'active' && (!restaurant.status || restaurant.status === 'draft')
         && require('../services/access/flags').businessEnforcement() !== 'off') {
-      const gate = await require('../services/access/businessGate').checkPublish(pool, {
+      const businessGate = require('../services/access/businessGate');
+      const gate = await businessGate.checkPublish(pool, {
         userId: restaurant.owner_user_id || restaurant.business_owner_id,
         businessId: restaurant.business_id,
         kind: 'restaurant',
       });
       if (!gate.allowed) {
+        const needsIdentity = gate.code === 'identity_verification_required';
         return res.status(403).json({
-          error: 'This needs approved access first.',
-          code: 'access_required',
+          error: businessGate.gateMessage(gate),
+          code: gate.code || 'access_required',
           capability: gate.capability,
-          next: `/settings/applications?apply=${encodeURIComponent(gate.capability)}`,
+          next: needsIdentity
+            ? '/verify-identity'
+            : `/settings/applications?apply=${encodeURIComponent(gate.capability)}`,
         });
       }
     }
@@ -3271,6 +3275,26 @@ exports.createDevicePairingCode = async (req, res, next) => {
     await assertManage(restaurant, req.user.id);
     const appKey = normalizeString(req.body.appKey || req.body.app_key, 32);
     if (!APP_KEYS.has(appKey)) throw new AppError('Validation failed', 400, 'validation_failed', { appKey: 'Unsupported app key' });
+    // RC-8: a credit_kiosk can dispense cash against a Credit balance, so
+    // pairing one is not a plain restaurant.manage action. Only the owner may
+    // issue the code, the restaurant must be an active Credit partner, and
+    // the owner must have passed Didit.
+    if (appKey === 'credit_kiosk') {
+      if (restaurant.effective_role !== 'owner') {
+        throw new AppError('Only the restaurant owner can pair a Credit kiosk', 403, 'credit_kiosk_owner_required');
+      }
+      const { rows: [partner] } = await pool.query(
+        `SELECT id FROM oxsteed_credit_partners WHERE restaurant_id = $1 AND status = 'active' LIMIT 1`,
+        [restaurantId]
+      );
+      if (!partner) {
+        throw new AppError('This restaurant is not an active OxSteed Credit partner', 409, 'credit_partner_not_active');
+      }
+      const { rows: [ownerRow] } = await pool.query('SELECT didit_status FROM users WHERE id = $1', [req.user.id]);
+      if (!require('../services/helperOnboarding').isIdentityVerified(ownerRow || {})) {
+        throw new AppError('Verify your identity before pairing a Credit kiosk', 403, 'identity_verification_required');
+      }
+    }
     const deviceName = normalizeString(req.body.deviceName || req.body.device_name, 160) || `${appKey} device`;
     const locationScope = await getLocationScope(restaurant,req.user.id);
     let locationId = parsePositiveInt(req.body.locationId ?? req.body.location_id);
@@ -6268,21 +6292,20 @@ exports.recordPosPayment = async (req, res, next) => {
             || req.body.walletQrPayload
             || req.body.wallet_qr_payload
         );
-        const customerRow = paymentSessionToken
-          ? await findPosWalletPaymentSession(client, {
-            restaurantId,
-            token: paymentSessionToken,
-            orderId,
-            amountCents,
-            currencyCode,
-          })
-          : await findPosWalletCustomer(client, {
-            restaurantId,
-            customerId: req.body.customerId || req.body.customer_id,
-            customerEmail: req.body.customerEmail || req.body.customer_email,
-            customerPhone: req.body.customerPhone || req.body.customer_phone,
-            query: req.body.customerLookup || req.body.customer_lookup,
-          });
+        if (!paymentSessionToken) {
+          throw new AppError(
+            'Restaurant credit can only be charged with a customer-authorized payment session. Ask the customer to show their wallet payment QR.',
+            409,
+            'wallet_payment_session_required'
+          );
+        }
+        const customerRow = await findPosWalletPaymentSession(client, {
+          restaurantId,
+          token: paymentSessionToken,
+          orderId,
+          amountCents,
+          currencyCode,
+        });
         const paymentSessionId = customerRow.payment_session_id || null;
         const customerWallet = formatPosCustomerWallet(customerRow);
         if (!customerWallet.wallet) {
@@ -9343,7 +9366,7 @@ exports.updateCrewTask = async (req, res, next) => {
         type: 'crew_task_completed',
         title: `Task completed at ${restaurant.display_name}`,
         body: task.title,
-        action_url: '/restaurants/merchant?tab=tasks',
+        action_url: '/restaurants/merchant?tab=myshift', // Dec 2 B1 (S5): was ?tab=tasks, which the merchant page does not accept; crew tasks are listed in the My shift panel
         emailChannel: false,
         data: {
           restaurantId,

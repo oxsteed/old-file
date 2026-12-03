@@ -224,16 +224,17 @@ exports.inviteDelegation = async (req, res) => {
         idempotencyKey: `household-delegate-invite:${row.id}`,
       });
     }
-    // Item 52 (R28): the invite is emailed with an accept link carrying
-    // the token, so an invitee with no OxSteed account can learn about
-    // the invite at all. The link lands on /household with the token;
-    // acceptance still requires signing in as the invited email
-    // (acceptDelegationByToken), so the email is delivery, not access.
+    // Item 52 (R28, Dec 2 audit batch B6): the invite email used to carry
+    // the accept token in the link (?invite=<token>), a bearer token in
+    // the mailbox. It no longer does: the invitee signs in with the
+    // invited email and accepts from the invitations list on /household
+    // (listInvitations matches by email; acceptDelegation needs no
+    // token). The accept-by-token endpoint stays for links already sent.
     try {
       await sendEmail({
         to: email,
         subject: 'You were invited to help manage a household on OxSteed',
-        text: `You were invited to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household?invite=${token} to accept the invitation. The invitation expires in 90 days.`,
+        text: `You were invited to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`,
       });
     } catch (err) {
       logger.warn('Failed to email household invite', { delegationId: row.id, error: err.message });
@@ -866,7 +867,7 @@ exports.reinviteDelegation = async (req, res) => {
       await sendEmail({
         to: created.rows[0].delegate_email,
         subject: 'You were invited again to help manage a household on OxSteed',
-        text: `You were invited again to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household?invite=${token} to accept the invitation. The invitation expires in 90 days.`,
+        text: `You were invited again to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`, // Dec 2 B6: no bearer token in the mail; accept from the invitations list on /household
       });
     } catch (err) {
       logger.warn('Failed to email household re-invite', { delegationId: created.rows[0].id, error: err.message });

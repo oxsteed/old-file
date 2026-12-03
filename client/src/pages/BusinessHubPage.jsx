@@ -326,6 +326,11 @@ function BusinessHubInner() {
     appointments: 'calendar',
     waitlist: 'calendar',
     'booking-services': 'services',
+    // Dec 2 audit batch (B1, S9): 'properties' was the old name for the
+    // property-manager maintenance tab; notification links used
+    // ?tab=properties for years. The tab is 'maintenance' now, so alias
+    // the old name (old emailed links and bookmarks keep resolving).
+    properties: 'maintenance',
   };
   // Maintenance is only part of the default tab set when this business has
   // selected the Property Manager template. For every other template the tab
@@ -1105,12 +1110,29 @@ function BusinessHubInner() {
   async function handleMarkInvoicePaid() {
     setSaving(true);
     try {
-      await markInvoicePaid(bizId, selected.id, form.amount ? parseFloat(form.amount) : undefined);
+      const proof = String(form.paymentProofReference || '').trim();
+      if (!proof) {
+        setFormErr(t('businessHub.invoicePaymentProofRequired'));
+        return;
+      }
+      await markInvoicePaid(bizId, selected.id, {
+        amount: form.amount ? parseFloat(form.amount) : undefined,
+        paymentProofReference: proof,
+        paymentProofAttachment: form.paymentProofAttachment || undefined,
+      });
       toast.success(t('businessHub.toastInvoicePaid'));
       closeModal();
       await loadInvoices();
-    } catch (e) { setFormErr(e?.response?.data?.error || t('businessHub.toastGenericFail')); }
-    finally { setSaving(false); }
+    } catch (e) {
+      const code = e?.response?.data?.code;
+      if (code === 'invoice_mark_paid_second_approver_required') {
+        setFormErr(t('businessHub.invoiceMarkPaidSecondApprover'));
+      } else {
+        setFormErr(e?.response?.data?.error || t('businessHub.toastGenericFail'));
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDeleteInvoice(inv) {
@@ -1119,7 +1141,11 @@ function BusinessHubInner() {
       await deleteInvoice(bizId, inv.id);
       toast.success(t('businessHub.toastInvoiceDeleted'));
       await loadInvoices();
-    } catch { toast.error(t('businessHub.toastInvoiceDeleteFail')); }
+    } catch (e) {
+      toast.error(t(e?.response?.data?.code === 'invoice_retained'
+        ? 'businessHub.toastInvoiceRetained'
+        : 'businessHub.toastInvoiceDeleteFail'));
+    }
   }
 
   async function handleSendInvoice(inv) {
@@ -2601,6 +2627,9 @@ function BusinessHubInner() {
               <p style={{ fontSize: '0.88rem', color: 'var(--muted-text)', marginBottom: '1rem' }}>
                 {t('businessHub.invoiceTotalLabel', { num: selected.invoice_number, total: fmt$(selected.total, currency) })}
               </p>
+              <p className="text-sm text-gray-400 mb-3">{t('businessHub.invoiceMarkPaidMakerCheckerNote')}</p>
+              <div className="bh-field"><label>{t('businessHub.fieldPaymentProofReference')}</label><input name="paymentProofReference" value={form.paymentProofReference || ''} onChange={fc} required placeholder={t('businessHub.placeholderPaymentProof')} /></div>
+              <div className="bh-field"><label>{t('businessHub.fieldPaymentProofAttachment')}</label><input name="paymentProofAttachment" value={form.paymentProofAttachment || ''} onChange={fc} placeholder={t('businessHub.placeholderPaymentProofAttachment')} /></div>
               <div className="bh-field"><label>{t('businessHub.fieldAmountReceived')}</label><input type="number" name="amount" value={form.amount || ''} onChange={fc} min="0" step="0.01" /></div>
               {formErr && <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '0.5rem' }}>{formErr}</p>}
               <div className="bh-modal-actions">

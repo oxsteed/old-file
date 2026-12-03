@@ -1,6 +1,6 @@
 'use strict';
 
-// Email-audit batch A8 (D-1007): getUserDetail masks PII by default for
+// Uploads audit AD-P1-7 / email-audit A8 (D-1007): getUserDetail masks PII by default for
 // delegated admins and reveals full identifiers only under an active
 // investigation grant covering the exact user, with the reveal audited.
 //

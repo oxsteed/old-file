@@ -100,7 +100,9 @@ const CAPABILITIES = Object.freeze({
     // business invoices assert a Connect destination
     // (businessInvoiceStripeConnectService), and Credit invoice payments
     // settle in OxSteed Credit (businessInvoiceCreditPayService).
-    activationRequirements: Object.freeze([]),
+    // BO-6: running a business needs the owner's identity (Didit); the
+    // publish gate in businessGate enforces it at the moment of publishing.
+    activationRequirements: Object.freeze(['identity_verified']),
     form: Object.freeze({
       fields: Object.freeze([
         answerField('businessName', 'string', { required: true, maxLength: 255 }),
@@ -248,6 +250,19 @@ const CAPABILITIES = Object.freeze({
     // request form. applicantMayRequest is false (see above), so no generic
     // request can stand in for the per-opportunity checks; the empty form
     // alone never prevented one.
+    form: Object.freeze({ fields: Object.freeze([]) }),
+  }),
+  'lender.participate': Object.freeze({
+    key: 'lender.participate',
+    version: 'lender-participate-policy-1',
+    intent: 'lend_on_platform_raises',
+    subjectTypes: Object.freeze(['self']),
+    reviewerClass: 'platform',
+    reviewPermission: 'review_lender_participation',
+    applicantMayRequest: false,
+    legacyModes: Object.freeze([]),
+    legacyRoles: Object.freeze([]),
+    activationRequirements: Object.freeze(['identity_verified', 'bank_account_linked', 'lender_agreement_signed']),
     form: Object.freeze({ fields: Object.freeze([]) }),
   }),
   'franchise.operate': Object.freeze({

@@ -41,8 +41,7 @@ async function collect(business, ctx) {
       : null;
     const dest = {
       type: 'route',
-      route: `/business/${business.id}/orders`,
-      params: { orderId: String(o.id) },
+      route: `/orders/${o.id}`, // Dec 2 A13 (D-1106): was /business/:id/orders?orderId= (404); /orders/:id is the per-order route
     };
     const base = {
       category: 'orders_fulfillment',

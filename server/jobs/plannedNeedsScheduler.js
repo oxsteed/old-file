@@ -226,7 +226,7 @@ async function runPlannedNeedsScheduler(database) {
           title: 'Personal care reminder',
           body: `Your personal care need "${need.title}" is coming up tomorrow and will be posted for helpers then.`,
           data: { planned_need_id: need.id, params: { title: need.title } },
-          action_url: '/planned-needs',
+          action_url: '/dashboard', // Dec 2 B2 (D-1107): was '/planned-needs' (launch-bounced to /dashboard)
           idempotencyKey: `planned-need-reminder:${need.id}:${dueDay}`,
         });
       } catch (innerErr) {

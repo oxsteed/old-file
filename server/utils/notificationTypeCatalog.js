@@ -348,6 +348,13 @@ const NOTIFICATION_TYPES = [
   { type: 'media_reply', group: 'media' },
   { type: 'maintenance_request_assigned', group: 'restaurant' },
   { type: 'restaurant_announcement', group: 'restaurant' },
+  // R-6: Credit approval, funding and top-up decisions for the owner.
+  { type: 'restaurant_credit_approved', group: 'restaurant' },
+  { type: 'restaurant_credit_funding_rejected', group: 'restaurant' },
+  { type: 'restaurant_credit_funding_verified', group: 'restaurant' },
+  { type: 'restaurant_credit_revoked', group: 'restaurant' },
+  { type: 'restaurant_credit_suspended', group: 'restaurant' },
+  { type: 'restaurant_credit_topup_credited', group: 'restaurant' },
   { type: 'restaurant_erasure_completed', group: 'restaurant' },
   { type: 'restaurant_erasure_decided', group: 'restaurant' },
   { type: 'restaurant_erasure_requested', group: 'restaurant' },
@@ -591,6 +598,15 @@ const NOTIFICATION_TYPES = [
   { type: 'restaurant_incident_assigned', group: 'work' },
   { type: 'restaurant_access_change_handoff', group: 'work' },
   // <<< Groups 5-6
+  { type: 'lender_funds_confirmed', group: 'payments' },
+  { type: 'lender_payout_released', group: 'payments' },
+  { type: 'lender_funding_failed', group: 'payments' },
+  { type: 'lender_funding_disputed', group: 'payments' },
+  { type: 'lender_funding_refunded', group: 'payments' },
+  { type: 'lender_withdrawal_requested', group: 'payments' },
+  { type: 'lender_withdrawal_released', group: 'payments' },
+  { type: 'lender_raise_opened', group: 'account' },
+  { type: 'lender_invite_sent', group: 'account' },
 ];
 
 const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'support', 'account', 'other'];

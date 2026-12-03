@@ -47,15 +47,14 @@ async function recordIdentityEvidence(userId, { provider, outcome } = {}, db = p
 /** Readiness facts a reviewer sees next to the activation requirements. */
 async function readinessFor(userId, db = pool) {
   const { rows } = await db.query(
-    `SELECT COALESCE(identity_verified, FALSE) OR COALESCE(id_verified, FALSE) AS identity_verified,
-            didit_status, didit_verified_at
+    `SELECT didit_status, didit_verified_at
        FROM users WHERE id = $1`,
     [userId],
   );
   const u = rows[0] || {};
   return {
-    identity_verified: !!u.identity_verified && u.didit_status !== 'duplicate',
-    identityStatus: u.didit_status === 'duplicate' ? 'duplicate' : (u.identity_verified ? 'verified' : (u.didit_status || 'not_started')),
+    identity_verified: u.didit_status === 'verified',
+    identityStatus: u.didit_status || 'not_started',
     identityVerifiedAt: u.didit_verified_at || null,
   };
 }

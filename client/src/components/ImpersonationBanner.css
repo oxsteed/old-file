@@ -1,0 +1,7 @@
+.ox-impersonation-banner {
+  z-index: 99999;
+}
+
+html[data-impersonating] body {
+  padding-block-start: var(--ox-impersonation-banner-height, 0px);
+}

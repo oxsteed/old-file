@@ -1,9 +1,11 @@
 'use strict';
 
+const crypto = require('crypto');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const auditService = require('../services/auditService');
 const { sendMediaError } = require('../utils/mediaError');
+const { requestPendingAction } = require('../services/oxsteedCreditPendingActionService');
 
 const REVIEW_STATUSES = new Set(['in_review', 'needs_changes', 'approved', 'rejected']);
 
@@ -87,30 +89,51 @@ async function reviewVerificationRequest(req, res) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'The linked entity is no longer available for verification.', code: 'media_verification_entity_unavailable' });
     }
-    if (status === 'approved' && entity.is_verified) {
-      await client.query(
-        `UPDATE media_verification_requests
-            SET status = 'approved', reviewed_by = $2, reviewer_note = $3, reviewed_at = NOW(), updated_at = NOW()
-          WHERE id = $1`,
-        [request.id, req.user.id, note || null]
-      );
-    } else {
-      if (status === 'approved') {
-        const table = request.entity_type === 'business' ? 'businesses' : 'food_restaurants';
-        const flag = request.entity_type === 'business' ? 'is_business_verified' : 'is_verified';
-        await client.query(
-          `UPDATE ${table} SET ${flag} = TRUE, updated_at = NOW() WHERE id::text = $1`,
-          [request.entity_id]
-        );
+    if (status === 'approved') {
+      // Dec 2 audit batch (A10, D-1103): an approval unlocks posting, so
+      // it needs two distinct admins. The reviewer queues a
+      // `media_verification_approve` oversight action; a second, distinct
+      // admin decides it in the approvals queue (the executor applies the
+      // flag flip). The requester can never approve their own request —
+      // not as maker, not as checker.
+      if (String(request.requester_user_id) === String(req.user.id)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'You cannot approve a verification request you submitted or for an entity you own.', code: 'media_verification_self_approval' });
       }
-      await client.query(
-        `UPDATE media_verification_requests
-            SET status = $2, reviewed_by = $3, reviewer_note = $4,
-                reviewed_at = NOW(), updated_at = NOW()
-          WHERE id = $1`,
-        [request.id, status, req.user.id, note || null]
-      );
+      await client.query('ROLLBACK');
+      try {
+        const idempotencyKey = (typeof req.get === 'function' && req.get('Idempotency-Key'))
+          || req.body?.idempotencyKey || req.body?.idempotency_key
+          || `media-verification-approve:${request.id}:${crypto.createHash('sha256').update(note || '').digest('hex').slice(0, 16)}`;
+        const result = await requestPendingAction({
+          actionType: 'media_verification_approve',
+          payload: {
+            requestId: request.id, entityType: request.entity_type,
+            entityId: request.entity_id, requesterUserId: request.requester_user_id, note,
+          },
+          requestedBy: req.user.id,
+          idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey.slice(0, 160) : '',
+          requestIp: req.ip || null,
+          correlationId: req.correlationId || (typeof req.get === 'function' && req.get('X-Request-ID')) || null,
+        });
+        if (result.executed) {
+          return res.status(result.result && result.result.replayed ? 200 : 201).json(result.result);
+        }
+        return res.status(result.replayed ? 200 : 202).json({
+          pendingAction: result.pendingAction,
+          replayed: Boolean(result.replayed),
+        });
+      } catch (err) {
+        return sendMediaError(res, err, 'Could not queue the verification approval.');
+      }
     }
+    await client.query(
+      `UPDATE media_verification_requests
+          SET status = $2, reviewed_by = $3, reviewer_note = $4,
+              reviewed_at = NOW(), updated_at = NOW()
+        WHERE id = $1`,
+      [request.id, status, req.user.id, note || null]
+    );
     const after = { status, entity_type: request.entity_type, entity_id: request.entity_id, note: note || null };
     await auditService.logAdminAction({
       adminId: req.user.id,

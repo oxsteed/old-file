@@ -19,6 +19,7 @@ const { logBusinessAction } = require('../services/businessAuditLog');
 const { suspendRestaurantsForBusiness } = require('../services/restaurantTombstoneService');
 const { listBusinessAudit } = require('../services/businessAuditLog');
 const { parseBoundedPagination } = require('../utils/pagination');
+const { requestPendingAction } = require('../services/oxsteedCreditPendingActionService');
 
 function parseId(value) {
   const id = Number.parseInt(value, 10);
@@ -188,11 +189,30 @@ exports.verifyRestaurant = async (req, res, next) => {
     const restaurant = id ? await loadRestaurant(pool, id) : null;
     if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
     const verified = req.body?.verified !== false && req.body?.verified !== 'false';
+    if (verified) {
+      // R-7: granting the badge is a two-distinct-admin action.
+      if (restaurant.is_verified) return res.json({ restaurant });
+      const idempotencyKey = (typeof req.get === 'function' && req.get('Idempotency-Key'))
+        || `restaurant-verified-badge:${id}:${new Date(restaurant.updated_at || 0).toISOString()}`;
+      const result = await requestPendingAction({
+        actionType: 'restaurant_verified_badge_grant',
+        payload: { restaurantId: id, requesterUserId: req.user.id },
+        requestedBy: req.user.id,
+        idempotencyKey: String(idempotencyKey).slice(0, 160),
+        requestIp: req.ip || null,
+        correlationId: req.correlationId || null,
+      });
+      return res.status(result.replayed ? 200 : 202).json({
+        pendingAction: result.pendingAction,
+        replayed: Boolean(result.replayed),
+        restaurant,
+      });
+    }
     const { rows: [updated] } = await pool.query(
       'UPDATE food_restaurants SET is_verified = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
       [id, verified]
     );
-    await auditRestaurantStatus(req, restaurant, verified ? 'restaurant_verified' : 'restaurant_unverified',
+    await auditRestaurantStatus(req, restaurant, 'restaurant_unverified',
       { is_verified: restaurant.is_verified }, { is_verified: verified });
     res.json({ restaurant: updated });
   } catch (err) {

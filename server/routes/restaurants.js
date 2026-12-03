@@ -143,6 +143,15 @@ router.post('/:restaurantId/kitchen/orders/:orderId/courses/:courseNumber/action
 // to the restaurant (and that nested rows belong to it) on every call.
 router.use(authenticate);
 
+// Open build list P-4: impersonated admin sessions must not run POS or payroll
+// money mutations.
+function rejectImpersonatedMutations(req, res, next) {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  return rejectImpersonated(req, res, next);
+}
+router.use('/:restaurantId/pos', rejectImpersonatedMutations);
+router.use('/:restaurantId/pay-runs', rejectImpersonatedMutations);
+
 // ── Restaurant Media tab (TikTok-style video feed) ────────────────────
 // POST /media is bucketed at 10/day per account; the like toggle rides the
 // general limiter; flags mirror Learn's videoFlagLimiter (30/hour).
@@ -150,6 +159,7 @@ router.post('/:restaurantId/media', media.mediaSubmitLimiter, scopeExempt('custo
 router.post('/:restaurantId/media/photo-uploads', media.mediaSubmitLimiter, media.photoUpload, enforceUploadQuota, scopeExempt('customer-media'), media.postRestaurantMediaPhoto);
 router.get('/:restaurantId/media/mine', scopeExempt('customer-media'), media.listMyRestaurantMedia);
 router.post('/:restaurantId/media/:mediaId/like', generalLimiter, scopeExempt('customer-media'), media.toggleMediaLike);
+router.post('/:restaurantId/media/:mediaId/publish', scopeExempt('customer-media'), media.publishRestaurantMedia);
 router.delete('/:restaurantId/media/:mediaId', scopeExempt('customer-media'), media.deleteRestaurantMedia);
 router.post('/:restaurantId/media/:mediaId/flags', media.mediaFlagLimiter, scopeExempt('customer-media'), media.flagMedia);
 

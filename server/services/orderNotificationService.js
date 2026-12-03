@@ -1,8 +1,18 @@
 const logger = require('../utils/logger');
+const { maskEmail } = require('../utils/directQuote');
+const escapeHtml = require('../utils/escapeHtml');
 const pool = require('../db');
+const emailService = require('./emailService');
 
-// Import email sending utility (Resend or similar)
-// const emailService = require('./emailService');
+// Dec 2 audit batch (C7): the four lifecycle sends below were commented
+// out, so these functions logged "email queued" while sending nothing —
+// checkout and the payment webhook both call them. They are restored:
+// each send carries an idempotency key (Resend dedupes on it; the SMTP
+// path turns it into a stable Message-ID), a null/throw from the sender
+// returns false instead of claiming success, and every user-controlled
+// value interpolated into the HTML is escaped. Shipped/cancelled have no
+// callers yet; when one is wired, the send works instead of lying.
+
 
 /**
  * Send order confirmation email
@@ -36,14 +46,18 @@ async function sendOrderConfirmationEmail(orderId) {
 
     const emailContent = buildOrderConfirmationEmail(order, itemsResult.rows);
 
-    // Send email via Resend or other service
-    // await emailService.send({
-    //   to: order.email,
-    //   subject: `Order Confirmation #${orderId}`,
-    //   html: emailContent
-    // });
+    const result = await emailService.send({
+      to: order.email,
+      subject: `Order Confirmation #${orderId}`,
+      html: emailContent,
+      idempotencyKey: `marketplace-order-confirmation:${orderId}`,
+    });
+    if (!result) {
+      logger.error('Order confirmation email not sent: email is not configured', { orderId });
+      return false;
+    }
 
-    logger.info('Order confirmation email queued', { orderId, email: order.email });
+    logger.info('Order confirmation email sent', { orderId, email: maskEmail(order.email) }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending order confirmation email', { error, orderId });
@@ -73,14 +87,18 @@ async function sendPaymentReceivedEmail(orderId) {
 
     const emailContent = buildPaymentReceivedEmail(order);
 
-    // Send email
-    // await emailService.send({
-    //   to: order.email,
-    //   subject: `Payment Received - Order #${orderId}`,
-    //   html: emailContent
-    // });
+    const result = await emailService.send({
+      to: order.email,
+      subject: `Payment Received - Order #${orderId}`,
+      html: emailContent,
+      idempotencyKey: `marketplace-order-payment:${orderId}`,
+    });
+    if (!result) {
+      logger.error('Payment received email not sent: email is not configured', { orderId });
+      return false;
+    }
 
-    logger.info('Payment received email queued', { orderId, email: order.email });
+    logger.info('Payment received email sent', { orderId, email: maskEmail(order.email) }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending payment received email', { error, orderId });
@@ -110,14 +128,18 @@ async function sendOrderShippedEmail(orderId, trackingNumber = null, carrier = n
 
     const emailContent = buildOrderShippedEmail(order, trackingNumber, carrier);
 
-    // Send email
-    // await emailService.send({
-    //   to: order.email,
-    //   subject: `Your Order Has Shipped - Order #${orderId}`,
-    //   html: emailContent
-    // });
+    const result = await emailService.send({
+      to: order.email,
+      subject: `Your Order Has Shipped - Order #${orderId}`,
+      html: emailContent,
+      idempotencyKey: `marketplace-order-shipped:${orderId}`,
+    });
+    if (!result) {
+      logger.error('Order shipped email not sent: email is not configured', { orderId });
+      return false;
+    }
 
-    logger.info('Order shipped email queued', { orderId, email: order.email, trackingNumber });
+    logger.info('Order shipped email sent', { orderId, email: maskEmail(order.email), trackingNumber }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending order shipped email', { error, orderId });
@@ -147,14 +169,18 @@ async function sendOrderCancelledEmail(orderId, reason = null) {
 
     const emailContent = buildOrderCancelledEmail(order, reason);
 
-    // Send email
-    // await emailService.send({
-    //   to: order.email,
-    //   subject: `Order Cancelled - Order #${orderId}`,
-    //   html: emailContent
-    // });
+    const result = await emailService.send({
+      to: order.email,
+      subject: `Order Cancelled - Order #${orderId}`,
+      html: emailContent,
+      idempotencyKey: `marketplace-order-cancelled:${orderId}`,
+    });
+    if (!result) {
+      logger.error('Order cancelled email not sent: email is not configured', { orderId });
+      return false;
+    }
 
-    logger.info('Order cancelled email queued', { orderId, email: order.email });
+    logger.info('Order cancelled email sent', { orderId, email: maskEmail(order.email) }); // Dec 2 B6
     return true;
   } catch (error) {
     logger.error('Error sending order cancelled email', { error, orderId });
@@ -172,7 +198,7 @@ function buildOrderConfirmationEmail(order, items) {
     .map(item => `
       <tr>
         <td style="padding: 12px; border-bottom: 1px solid #eee;">
-          <strong>${item.name}</strong><br>
+          <strong>${escapeHtml(item.name)}</strong><br>
           Qty: ${item.quantity}
         </td>
         <td style="padding: 12px; border-bottom: 1px solid #eee; text-align: right;">
@@ -203,7 +229,7 @@ function buildOrderConfirmationEmail(order, items) {
         </div>
 
         <div class="content">
-          <p>Hi ${order.first_name || 'there'},</p>
+          <p>Hi ${escapeHtml(order.first_name) || 'there'},</p>
 
           <p>Thank you for your order. We've received it and will process it right away.</p>
 
@@ -239,7 +265,7 @@ function buildOrderConfirmationEmail(order, items) {
         </div>
 
         <div class="footer">
-          <p>© 2026 OxSteed Marketplace. All rights reserved.</p>
+          <p>© ${new Date().getFullYear()} OxSteed Marketplace. All rights reserved.</p>
         </div>
       </div>
     </body>
@@ -263,7 +289,7 @@ function buildPaymentReceivedEmail(order) {
         </div>
 
         <div style="padding: 20px;">
-          <p>Hi ${order.first_name || 'there'},</p>
+          <p>Hi ${escapeHtml(order.first_name) || 'there'},</p>
           <p>Your payment has been successfully received and processed for order #${order.id}.</p>
 
           <div style="background-color: #f9f9f9; padding: 15px; border-radius: 4px;">
@@ -284,8 +310,11 @@ function buildPaymentReceivedEmail(order) {
  * Build order shipped email HTML
  */
 function buildOrderShippedEmail(order, trackingNumber = null, carrier = null) {
+  // No carrier tracking URL is known here, so the number renders as plain
+  // text. The old builder linked https://tracking.example.com, a placeholder
+  // domain that must never go out in customer mail.
   const trackingInfo = trackingNumber
-    ? `<p><strong>Tracking Number:</strong> <a href="https://tracking.example.com/${trackingNumber}">${trackingNumber}</a></p><p><strong>Carrier:</strong> ${carrier || 'Standard Shipping'}</p>`
+    ? `<p><strong>Tracking Number:</strong> ${escapeHtml(trackingNumber)}</p><p><strong>Carrier:</strong> ${escapeHtml(carrier) || 'Standard Shipping'}</p>`
     : '';
 
   return `
@@ -298,7 +327,7 @@ function buildOrderShippedEmail(order, trackingNumber = null, carrier = null) {
         </div>
 
         <div style="padding: 20px;">
-          <p>Hi ${order.first_name || 'there'},</p>
+          <p>Hi ${escapeHtml(order.first_name) || 'there'},</p>
           <p>Great news! Your order #${order.id} has been shipped.</p>
 
           <div style="background-color: #f9f9f9; padding: 15px; border-radius: 4px;">
@@ -318,7 +347,7 @@ function buildOrderShippedEmail(order, trackingNumber = null, carrier = null) {
  * Build order cancelled email HTML
  */
 function buildOrderCancelledEmail(order, reason = null) {
-  const reasonText = reason ? `<p><strong>Reason:</strong> ${reason}</p>` : '';
+  const reasonText = reason ? `<p><strong>Reason:</strong> ${escapeHtml(reason)}</p>` : '';
 
   return `
     <!DOCTYPE html>
@@ -330,7 +359,7 @@ function buildOrderCancelledEmail(order, reason = null) {
         </div>
 
         <div style="padding: 20px;">
-          <p>Hi ${order.first_name || 'there'},</p>
+          <p>Hi ${escapeHtml(order.first_name) || 'there'},</p>
           <p>Your order #${order.id} has been cancelled.</p>
 
           <div style="background-color: #f9f9f9; padding: 15px; border-radius: 4px;">

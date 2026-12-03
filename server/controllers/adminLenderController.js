@@ -1,0 +1,163 @@
+'use strict';
+
+const inviteService = require('../services/lender/inviteService');
+const raiseService = require('../services/lender/raiseService');
+const fundingService = require('../services/lender/fundingService');
+const payoutService = require('../services/lender/payoutService');
+const withdrawalService = require('../services/lender/withdrawalService');
+const adminOverviewService = require('../services/lender/adminOverviewService');
+const AppError = require('../utils/appError');
+
+async function revokeInvite(req, res, next) {
+  try {
+    const invitation = await inviteService.revokeInvitation({
+      invitationId: req.params.id,
+      actorId: req.user.id,
+    });
+    res.json({ invitation });
+  } catch (err) { next(err); }
+}
+
+async function proposeInvite(req, res, next) {
+  try {
+    const { invitation } = await inviteService.proposeInvitation({
+      email: req.body?.email,
+      createdBy: req.user.id,
+      expiresAt: req.body?.expiresAt,
+    });
+    res.status(201).json({ invitation });
+  } catch (err) { next(err); }
+}
+
+async function approveInviteSend(req, res, next) {
+  try {
+    const approved = await inviteService.approveInvitationSend({
+      invitationId: req.params.id,
+      approverId: req.user.id,
+    });
+    await inviteService.deliverApprovedInvitation({
+      ...approved,
+      actorId: req.user.id,
+    });
+    res.json({ invitationId: approved.invitationId, sent: true });
+  } catch (err) { next(err); }
+}
+
+async function createRaise(req, res, next) {
+  try {
+    const raise = await raiseService.createRaise({
+      title: req.body?.title,
+      goalCents: Number(req.body?.goalCents),
+      annualRateBps: Number(req.body?.annualRateBps),
+      termMonths: Number(req.body?.termMonths),
+      deadlineAt: req.body?.deadlineAt || null,
+      minimumSliceCents: req.body?.minimumSliceCents != null ? Number(req.body.minimumSliceCents) : null,
+      createdBy: req.user.id,
+    });
+    res.status(201).json({ raise });
+  } catch (err) { next(err); }
+}
+
+async function submitRaiseOpen(req, res, next) {
+  try {
+    const raise = await raiseService.submitRaiseForOpen({ raiseId: req.params.id, requesterId: req.user.id });
+    res.json({ raise });
+  } catch (err) { next(err); }
+}
+
+async function approveRaiseOpen(req, res, next) {
+  try {
+    const stage = req.body?.stage;
+    if (!['first', 'second'].includes(stage)) throw new AppError('stage must be first or second.', 400, 'validation_failed');
+    const raise = await raiseService.approveRaiseOpen({
+      raiseId: req.params.id,
+      approverId: req.user.id,
+      stage,
+    });
+    res.json({ raise });
+  } catch (err) { next(err); }
+}
+
+async function closeRaise(req, res, next) {
+  try {
+    const raise = await raiseService.closeRaiseEarly({ raiseId: req.params.id, adminId: req.user.id });
+    res.json({ raise });
+  } catch (err) { next(err); }
+}
+
+async function confirmProofFunding(req, res, next) {
+  try {
+    const commitment = await fundingService.confirmFunds({
+      commitmentId: req.params.commitmentId,
+      interestStartsAt: new Date(),
+      confirmedByAdmin: req.user.id,
+    });
+    res.json({ commitment });
+  } catch (err) { next(err); }
+}
+
+async function queuePayout(req, res, next) {
+  try {
+    const release = await payoutService.queuePayoutRelease({
+      scheduledPayoutId: req.params.scheduledPayoutId,
+      requesterId: req.user.id,
+    });
+    res.json({ release });
+  } catch (err) { next(err); }
+}
+
+async function approvePayout(req, res, next) {
+  try {
+    const release = await payoutService.approvePayoutRelease({
+      releaseId: req.params.releaseId,
+      approverId: req.user.id,
+    });
+    res.json({ release });
+  } catch (err) { next(err); }
+}
+
+async function approveWithdrawal(req, res, next) {
+  try {
+    const withdrawal = await withdrawalService.approveWithdrawal({
+      withdrawalId: req.params.withdrawalId,
+      approverId: req.user.id,
+    });
+    res.json({ withdrawal });
+  } catch (err) { next(err); }
+}
+
+async function getOversight(req, res, next) {
+  try {
+    const snapshot = await adminOverviewService.getOversightSnapshot();
+    res.json(snapshot);
+  } catch (err) { next(err); }
+}
+
+async function listAudit(req, res, next) {
+  try {
+    const db = require('../db');
+    const { rows } = await db.query(
+      `SELECT id, event_type, entity_type, entity_id, actor_user_id, payload, created_at
+         FROM lender_audit_events
+        ORDER BY created_at DESC
+        LIMIT 200`,
+    );
+    res.json({ events: rows });
+  } catch (err) { next(err); }
+}
+
+module.exports = {
+  proposeInvite,
+  revokeInvite,
+  approveInviteSend,
+  createRaise,
+  submitRaiseOpen,
+  approveRaiseOpen,
+  closeRaise,
+  confirmProofFunding,
+  queuePayout,
+  approvePayout,
+  approveWithdrawal,
+  getOversight,
+  listAudit,
+};

@@ -109,6 +109,19 @@ function assertTransition(payout, nextStatus) {
   }
 }
 
+// D-2: the operator who last changed the payout amount must not be the one
+// who approves it, so an adjustment can never be approved by its own author.
+async function assertApproverDidNotAdjust(client, payoutId, approverUserId) {
+  const { rows: [latest] } = await client.query(
+    `SELECT adjusted_by_user_id FROM delivery_payout_adjustments
+      WHERE payout_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [payoutId]
+  );
+  if (latest?.adjusted_by_user_id && String(latest.adjusted_by_user_id) === String(approverUserId)) {
+    fail('The operator who adjusted this payout cannot also approve it', 'driver_payout_self_approve_adjustment', 403);
+  }
+}
+
 async function approvePayout(client, payoutId, approverUserId, note) {
   const payout = await getPayout(client, payoutId, { lock: true });
   assertTransition(payout, 'approved');
@@ -119,6 +132,7 @@ async function approvePayout(client, payoutId, approverUserId, note) {
     // approver exactly once; a different operator must then mark it paid.
     // Rows with a recorded approver stay an idempotent no-op.
     if (payout.approved_by_user_id == null) {
+      await assertApproverDidNotAdjust(client, payoutId, approverUserId);
       const { rows: [updated] } = await client.query(
         `UPDATE delivery_driver_payouts
             SET approved_by_user_id = $2,
@@ -133,6 +147,7 @@ async function approvePayout(client, payoutId, approverUserId, note) {
     }
     return payout;
   }
+  await assertApproverDidNotAdjust(client, payoutId, approverUserId);
   const { rows: [updated] } = await client.query(
     `UPDATE delivery_driver_payouts
         SET status = 'approved',

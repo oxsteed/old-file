@@ -1,0 +1,30 @@
+/* Dec 2 audit batch (A9, gate fix): the owner Publish button and the
+   Published badge use classes, not inline styles, so the
+   no-new-inline-styles gate stays at its baseline. The rest of this
+   component predates the gate and keeps its inline styles. */
+.rmf-publish-wrap {
+  pointer-events: auto;
+  margin-top: 10px;
+}
+
+.rmf-publish-btn {
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: none;
+  background: #fff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rmf-publish-btn:disabled {
+  cursor: wait;
+}
+
+.rmf-published {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}

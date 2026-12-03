@@ -1,5 +1,6 @@
 import { businessHubLandingPath } from './businessProfileForm.js';
 import { investNavLinks } from './invest.js';
+import { lenderNavLinks } from './lender.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
 
 export function navbarWorkspacePath(pathname = '', savedBusinessId) {
@@ -40,6 +41,10 @@ export function navbarNavigation(user, { dashboardPath = '/dashboard', workspace
     if (!item.section) item.section = 'money';
     if (![...primary, ...account].some((x) => x.id === item.id || x.to === item.to)) account.push(item);
   }
+  for (const item of lenderNavLinks(projection)) {
+    if (!item.section) item.section = 'money';
+    if (![...primary, ...account].some((x) => x.id === item.id || x.to === item.to)) account.push(item);
+  }
   // Wave 4, item 61 (F17): /household was reachable only from the saved
   // locations page. Signed-in users get it in the account menu, ahead of
   // the support entry, which stays the final account action.
@@ -64,5 +69,10 @@ export function navbarLinkActive(item, pathname, mode) {
   if (item.id === 'workspace') return pathname === '/business-hub' || /^\/business\/[^/]+\/workspace(?:\/|$)/.test(pathname);
   if (item.id === 'myWork') return pathname === '/helper-dashboard' || pathname === '/dashboard';
   if (item.id === 'messages') return ['/messages', '/helper/messages'].some(path => pathname === path || pathname.startsWith(`${path}/`));
-  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+  // N-8: match on the path alone (a link like /restaurants/merchant?tab=ops
+  // used to never match, and a bare '/' target matched every page), at a
+  // path-segment boundary.
+  const target = String(item.to || '').split(/[?#]/)[0].replace(/\/+$/, '');
+  if (!target) return item.to === '/' && pathname === '/';
+  return pathname === target || pathname.startsWith(`${target}/`);
 }

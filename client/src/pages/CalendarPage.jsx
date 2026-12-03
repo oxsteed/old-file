@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   CalendarClock,
   Clock3,
@@ -126,7 +126,16 @@ export default function CalendarPage() {
   const locale = i18n.resolvedLanguage || i18n.language;
   const { user, hasHelperAccess } = useAuth();
   const isHelper = hasHelperAccess;
-  const [viewMode, setViewMode] = useState('month');
+  const [searchParams] = useSearchParams();
+  // Dec 2 audit batch (B1, S1): notification links deep-link here with
+  // ?tab=bookingRequests. viewMode used to be internal state only, so the
+  // param was ignored and the link landed on the month view. Unknown tabs
+  // (e.g. the old ?tab=recurring, which has no view) fall back to month.
+  const [viewMode, setViewMode] = useState(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'bookingRequests' || tab === 'booking-requests') return 'booking-requests';
+    return 'month';
+  });
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [blockModalRequest, setBlockModalRequest] = useState(false);
 

@@ -39,8 +39,7 @@ async function collect(business, ctx) {
       };
       const dest = {
         type: 'route',
-        route: `/business/${business.id}/payouts`,
-        params: { payoutId: String(p.id) },
+        route: `/business/statements`, // Dec 2 A13 (D-1106): was /business/:id/payouts?payoutId= (404); statements list ignores the param
       };
       if (p.status === 'failed') {
         items.push(buildItem({
@@ -104,8 +103,7 @@ async function collect(business, ctx) {
         deadlineAt: null,
         taskDestination: {
           type: 'route',
-          route: `/business/${business.id}/payouts`,
-          params: { exceptionId: String(e.id) },
+          route: `/business/statements`, // Dec 2 A13 (D-1106): was /business/:id/payouts?exceptionId= (404); statements list ignores the param
         },
       }, ctx));
     }

@@ -3,7 +3,9 @@ const pool = require('../db');
 const AppError = require('../utils/appError');
 const auditService = require('../services/auditService');
 const { queueCreatorNotification, deliverCreatorNotification } = require('../services/mediaCreatorNotificationService');
-const { getActiveReservation, releaseReservation } = require('../services/oxsteedCreditReservationService');
+const { getActiveReservation } = require('../services/oxsteedCreditReservationService');
+const { requestPendingAction } = require('../services/oxsteedCreditPendingActionService');
+const crypto = require('crypto');
 
 async function listWorkReviews(req, res, next) {
   try {
@@ -22,8 +24,57 @@ async function listWorkReviews(req, res, next) {
 async function resolveWorkReview(req, res, next) {
   const decision = req.body?.decision;
   const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-  if (!['release','resume'].includes(decision) || reason.length < 3 || reason.length > 4000) {
+  if (!['release', 'resume'].includes(decision) || reason.length < 3 || reason.length > 4000) {
     return next(new AppError('A release or resume decision and reason are required.', 400, 'media_creator_work_review_decision_invalid'));
+  }
+  // Dec 2 audit batch (A5): a `release` decision moves reserved Credit, so
+  // it queues for a distinct second admin via the Credit pending-action
+  // path (actionType media_creator_work_release) instead of releasing
+  // immediately. The resolver is never the requester: the decision path
+  // refuses self-approval (credit_self_approval_forbidden). `resume`
+  // moves no money and stays a direct, audited decision below.
+  if (decision === 'release') {
+    try {
+      const { rows: pointers } = await pool.query(
+        'SELECT kind, reference_id FROM media_creator_work_reviews WHERE id = $1',
+        [req.params.reviewId],
+      );
+      if (!pointers[0]) throw new AppError('Creator work review not found.', 404, 'media_creator_work_review_not_found');
+      const { kind, reference_id: referenceId } = pointers[0];
+      const table = kind === 'gig' ? 'media_creator_gigs' : 'media_creator_sponsorships';
+      const { rows: works } = await pool.query(`SELECT * FROM ${table} WHERE id = $1`, [referenceId]);
+      const { rows: reviews } = await pool.query('SELECT * FROM media_creator_work_reviews WHERE id = $1', [req.params.reviewId]);
+      const review = reviews[0];
+      const work = works[0];
+      if (!review || !work) throw new AppError('Creator work review not found.', 404, 'media_creator_work_review_not_found');
+      if (review.status !== 'open') throw new AppError('This review was resolved with a different decision.', 409, 'media_creator_work_review_conflict');
+      if (work.credit_transaction_id || ['completed', 'cancelled'].includes(work.status)) {
+        throw new AppError('Creator work no longer has an unresolved reservation.', 409, 'media_creator_work_review_state_invalid');
+      }
+      const reservation = await getActiveReservation(pool, { referenceType: `media_creator_${kind}`, referenceId });
+      const amount = kind === 'gig' ? work.award_amount_cents : work.amount_cents;
+      if (!reservation || String(reservation.id) !== String(work.credit_reservation_id) || Number(reservation.amountCents) !== Number(amount)) {
+        throw new AppError('Credit reservation does not match the work under review.', 409, 'media_creator_reservation_mismatch');
+      }
+      const idempotencyKey = (typeof req.get === 'function' && req.get('Idempotency-Key'))
+        || req.body?.idempotencyKey || req.body?.idempotency_key
+        || `media-creator-work-release:${req.params.reviewId}:${crypto.createHash('sha256').update(reason).digest('hex').slice(0, 16)}`;
+      const result = await requestPendingAction({
+        actionType: 'media_creator_work_release',
+        payload: { reviewId: req.params.reviewId, reason, amountCents: Number(amount) },
+        requestedBy: req.user.id,
+        idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey.slice(0, 160) : '',
+        requestIp: req.ip || null,
+        correlationId: req.correlationId || req.get('X-Request-ID') || null,
+      });
+      if (result.executed) {
+        return res.status(result.result && result.result.replayed ? 200 : 201).json(result.result);
+      }
+      return res.status(result.replayed ? 200 : 202).json({
+        pendingAction: result.pendingAction,
+        replayed: Boolean(result.replayed),
+      });
+    } catch (err) { return next(err); }
   }
   const client = await pool.connect();
   try {
@@ -37,21 +88,15 @@ async function resolveWorkReview(req, res, next) {
     const { rows: reviews } = await client.query(`SELECT * FROM media_creator_work_reviews WHERE id = $1 FOR UPDATE`, [req.params.reviewId]);
     const review = reviews[0]; const work = works[0];
     if (!review || !work) throw new AppError('Creator work review not found.', 404, 'media_creator_work_review_not_found');
-    const targetStatus = decision === 'release' ? 'released' : 'resumed';
+    // From here on the decision is always `resume` (`release` returned
+    // above via the pending-action queue); this path moves no money.
+    const targetStatus = 'resumed';
     if (review.status !== 'open') {
       if (review.status !== targetStatus || review.decision_reason !== reason) throw new AppError('This review was resolved with a different decision.', 409, 'media_creator_work_review_conflict');
       await client.query('COMMIT'); return res.json({ workReview: review, replayed: true });
     }
-    if (work.credit_transaction_id || ['completed','cancelled'].includes(work.status)) throw new AppError('Creator work no longer has an unresolved reservation.', 409, 'media_creator_work_review_state_invalid');
-    if (decision === 'release') {
-      const reservation = await getActiveReservation(client, { referenceType: `media_creator_${kind}`, referenceId });
-      const amount = kind === 'gig' ? work.award_amount_cents : work.amount_cents;
-      if (!reservation || String(reservation.id) !== String(work.credit_reservation_id) || Number(reservation.amountCents) !== Number(amount)) throw new AppError('Credit reservation does not match the work under review.', 409, 'media_creator_reservation_mismatch');
-      const released = await releaseReservation(client, { reservationId: reservation.id, reason: `Admin work review: ${reason}` });
-      if (!released.released) throw new AppError('The reserved Credit could not be released.', 409, 'media_creator_reservation_mismatch');
-      await client.query(`UPDATE ${table} SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [referenceId]);
-      if (kind === 'gig') await client.query(`UPDATE media_creator_applications SET status = 'rejected', updated_at = NOW() WHERE gig_id = $1 AND status IN ('awarded','delivered')`, [referenceId]);
-    } else if (kind === 'gig') {
+    if (work.credit_transaction_id || ['completed', 'cancelled'].includes(work.status)) throw new AppError('Creator work no longer has an unresolved reservation.', 409, 'media_creator_work_review_state_invalid');
+    if (kind === 'gig') {
       await client.query(`UPDATE media_creator_deliverables SET status = 'changes_requested', reviewed_at = NOW() WHERE application_id IN (SELECT id FROM media_creator_applications WHERE gig_id = $1 AND status IN ('awarded','delivered')) AND status IN ('submitted','rejected')`, [referenceId]);
       await client.query(`UPDATE media_creator_applications SET status = 'awarded', updated_at = NOW() WHERE gig_id = $1 AND status = 'delivered'`, [referenceId]);
     } else {

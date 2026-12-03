@@ -22,6 +22,16 @@ const MODULES = [
   './dormancyService',
   './accessReviewService',
   './windDownService',
+  // Dec 2 audit batch (A10, D-1103): Media verification approvals are
+  // oversight actions — two distinct admins, rail-off safe.
+  '../../services/mediaVerificationApprovalService',
+  // Dec 2 audit batch (B12, P2-14): Media post restores are oversight
+  // actions — two distinct admins, and the remover cannot approve.
+  '../../services/mediaPostRestoreService',
+  // R-7: the verified-restaurant badge grant is a two-admin oversight action.
+  '../../services/restaurantVerifiedBadgeService',
+  // BO-5: a directory listing claim approval is a two-admin oversight action.
+  '../../services/businessOwner/listingClaimService',
 ];
 
 function registerOversightActions(register) {

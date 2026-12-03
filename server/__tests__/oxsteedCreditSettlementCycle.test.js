@@ -350,6 +350,23 @@ describe('settlement calendar (pure UTC)', () => {
     expect(nextBusinessDay(new Date('2026-09-28T12:00:00Z')).toISOString()).toBe('2026-09-28T12:00:00.000Z');
   });
 
+  test('RC-13: nextBusinessDay skips currency holidays and honors extra holidays and zones', () => {
+    const { nextBusinessDay: next, isBusinessDay, usFederalHolidayKeys } = require('../services/oxsteedCreditSettlementCalendar');
+    // Christmas 2026 is a Friday: USD settles the following Monday; other currencies only skip weekends.
+    expect(next(new Date('2026-12-25T12:00:00Z'), { currencyCode: 'USD' }).toISOString()).toBe('2026-12-28T12:00:00.000Z');
+    expect(next(new Date('2026-12-25T12:00:00Z')).toISOString()).toBe('2026-12-25T12:00:00.000Z');
+    // Independence Day 2026 falls on Saturday, so the observed holiday is Friday July 3.
+    expect(usFederalHolidayKeys(2026).has('2026-07-03')).toBe(true);
+    expect(isBusinessDay(new Date('2026-07-03T12:00:00Z'), { currencyCode: 'USD' })).toBe(false);
+    // Haiti's fixed holidays apply to HTG; Easter-dependent days come in as extraHolidays.
+    expect(next(new Date('2026-11-18T12:00:00Z'), { currencyCode: 'HTG' }).toISOString()).toBe('2026-11-19T12:00:00.000Z');
+    expect(next(new Date('2026-04-03T12:00:00Z'), { currencyCode: 'HTG', extraHolidays: ['2026-04-03'] }).toISOString())
+      .toBe('2026-04-06T12:00:00.000Z');
+    // The default zone is UTC; a zone changes which calendar day an instant belongs to.
+    expect(isWeekend(new Date('2026-09-26T03:00:00Z'))).toBe(true);
+    expect(isWeekend(new Date('2026-09-26T03:00:00Z'), { timeZone: 'America/New_York' })).toBe(false);
+  });
+
   test('addBusinessDays skips weekends', () => {
     expect(addBusinessDays(new Date('2026-09-25T00:00:00Z'), 1).toISOString()).toBe('2026-09-28T00:00:00.000Z');
     expect(addBusinessDays(new Date('2026-09-28T00:00:00Z'), 5).toISOString()).toBe('2026-10-05T00:00:00.000Z');

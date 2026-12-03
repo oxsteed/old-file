@@ -1,6 +1,7 @@
 // FIX #6: Login Alert Service - detect and alert on new/unfamiliar IPs
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { maskEmail } = require('../utils/directQuote');
 const { tNotif } = require('../utils/i18n');
 
 /**
@@ -58,7 +59,7 @@ async function checkAndAlertNewLogin(userId, ipAddress, userAgent) {
     ).catch(emailErr => {
       logger.warn('Failed to send login alert email', {
         userId,
-        email: user.email,
+        email: maskEmail(user.email), // Dec 2 B6: never log a full address
         error: emailErr.message,
       });
     });

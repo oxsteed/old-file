@@ -11,7 +11,7 @@ async function job(currency='USD'){const {rows:[row]}=await db.query(`INSERT INT
 function app(){const express=require('express');const instance=express();instance.use(express.json());instance.use('/api/helper-quotes',require('../routes/helperQuotes'));instance.use(require('../middleware/errorHandler').errorHandler);return instance;}
 describeDb('itemized helper quote lifecycle',()=>{
  beforeAll(async()=>{
-  for(const id of [helper,customer,outsider])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Quote','Fixture','customer',TRUE,TRUE,TRUE,TRUE,NOW(),'quote-test')`,[id,`quote-${id}@example.invalid`]);
+  for(const id of [helper,customer,outsider])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Quote','Fixture','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'quote-test')`,[id,`quote-${id}@example.invalid`]);
   for(const id of [helper,outsider])await db.query(`INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version) VALUES($1,'helper.offer_services','self','self','active','legacy_backfill','helper-policy-1')`,[id]);
  });
  afterAll(async()=>{if(jobs.length)await db.query('DELETE FROM jobs WHERE id=ANY($1::uuid[])',[jobs]);await db.query('DELETE FROM helper_material_templates WHERE helper_id=ANY($1::uuid[])',[[helper,outsider]]);await db.query('DELETE FROM access_grants WHERE user_id=ANY($1::uuid[])',[[helper,outsider]]);await db.end();});

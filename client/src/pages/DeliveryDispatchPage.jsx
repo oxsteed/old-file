@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
@@ -64,14 +65,15 @@ function ResourceForm({ kind, drivers, busy, run, t }) {
       equipment: form.equipment,
     };
     run(async () => {
-      await (driver ? saveDeliveryDriver(payload) : createDeliveryVehicle(payload));
+      const saved = await (driver ? saveDeliveryDriver(payload) : createDeliveryVehicle(payload));
       setForm(emptyResource());
+      return saved;
     });
   };
   return <form onSubmit={submit} data-track="ui.49bdb74b31.1"><fieldset className="delivery-form-fields" disabled={busy}>
     <h3>{t(driver ? 'delivery.ui.saveDriver' : 'delivery.ui.addVehicle')}</h3>
     {driver && <label className="delivery-field">{t('delivery.ui.editDriver')}<select className="delivery-input" onChange={(event) => edit(event.target.value)} value={drivers.some((item) => String(item.user_id) === String(form.userId)) ? form.userId : ''}>
-      <option value="">{t('delivery.ui.newDriver')}</option>{drivers.map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}</option>)}
+      <option value="">{t('delivery.ui.newDriver')}</option>{drivers.map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}
     </select></label>}
     <label className="delivery-field">{t(driver ? 'delivery.ui.userId' : 'delivery.ui.vehicleLabel')}<input className="delivery-input" value={driver ? form.userId : form.label} onChange={(event) => set(driver ? 'userId' : 'label', event.target.value)} required maxLength={120} /></label>
     <label className="delivery-field">{t('delivery.ui.vehicleType')}<select className="delivery-input" value={form.vehicleType} onChange={(event) => set('vehicleType', event.target.value)}>{['car', 'van', 'pickup', 'box_truck', 'cargo_bike'].map((type) => <option key={type} value={type}>{t(`delivery.ui.vehicleTypes.${type}`)}</option>)}</select></label>
@@ -352,6 +354,7 @@ function PayoutAdjustments({ t, language, busy, run }) {
       return <article key={payout.id} className="delivery-review-item">
         <h4>{payout.job_reference || payout.delivery_job_id} · {deliveryMoney(payout.payout_cents, language, 'USD')} · {payout.status}</h4>
         {(payout.adjustments || []).map((adjustment) => <p key={adjustment.id}>{deliveryMoney(adjustment.previous_payout_cents, language, 'USD')} → {deliveryMoney(adjustment.new_payout_cents, language, 'USD')} · {adjustment.reason}</p>)}
+        {payout.status === 'approved' && <p role="note">{t('delivery.dispatch.payoutAdjustApprovalReset')}</p>}
         {adjustable && <form onSubmit={(event) => { event.preventDefault(); run(async () => { await adjustInternalDriverPayout(payout.id, { newPayoutCents: Math.round(Number(entry.amount) * 100), reason: entry.reason }); await load(); }); }} data-track="ui.49bdb74b31.26"><fieldset className="delivery-form-fields" disabled={busy}>
           <label className="delivery-field">{t('delivery.dispatch.payoutAdjustAmount')}<input className="delivery-input" type="number" min="0.01" step="0.01" required value={entry.amount || ''} onChange={(event) => set(payout.id, 'amount', event.target.value)} /></label>
           <label className="delivery-field">{t('delivery.dispatch.payoutAdjustReason')}<input className="delivery-input" required maxLength={1000} minLength={10} value={entry.reason || ''} onChange={(event) => set(payout.id, 'reason', event.target.value)} /></label>
@@ -420,18 +423,21 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
   const lock = useRef(false);
   const reviewSequence = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ silent = false } = {}) => {
     if (!allowed) { setLoading(false); return; }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const [queue, driverList, vehicleList] = await Promise.all([listInternalDeliveryQueue(page, PAGE_LIMIT), listDeliveryDrivers(), listDeliveryVehicles()]);
       setJobs(queue.jobs || []); setTotal(Number(queue.total || 0)); setDrivers(driverList.drivers || []); setVehicles(vehicleList.vehicles || []); setError('');
     } catch (failure) {
       setError(deliveryError(failure, t, 'delivery.dispatch.loadError'));
       if ([401, 403].includes(failure?.response?.status)) { setJobs([]); setDrivers([]); setVehicles([]); setDetail(null); setHandoffs(null); }
-    } finally { setLoading(false); }
+    } finally { if (!silent) setLoading(false); }
   }, [allowed, t, page]);
   useEffect(() => { load(); }, [load]);
+  // D-4: the dispatch board follows claims, pickups, exceptions and drops
+  // without a manual reload.
+  useLiveRefresh(() => load({ silent: true }), { notificationTypes: ['delivery_*'], enabled: allowed });
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
 
   const openReview = async (id) => {
@@ -449,7 +455,8 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(''); setNotice('');
     try {
-      await operation(); setNotice(t('delivery.ui.saved'));
+      const result = await operation();
+      setNotice(t(result?.pendingSecondApproval ? 'delivery.ui.driverApprovalPending' : 'delivery.ui.saved'));
       if (detail?.job?.id) { setDetail(await getInternalDelivery(detail.job.id)); setHandoffs(await getInternalDeliveryHandoffs(detail.job.id)); }
       await load();
     } catch (failure) { setError(deliveryError(failure, t)); }
@@ -496,7 +503,7 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
           {job.delay_escalated_at && <p>{t('delivery.dispatch.delayed')}</p>}
           {Number(job.decline_count) > 0 && <p>{t('delivery.dispatch.declinesCount', { count: Number(job.decline_count) })}</p>}
           {dispatchable && <fieldset className="delivery-form-fields" disabled={busy || loading}>
-            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={choice.driverUserId || ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}</option>)}</select></label>
+            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={choice.driverUserId || ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}</select></label>
               <label className="delivery-field">{t('delivery.dispatch.vehicle')}<select className="delivery-input" value={choice.vehicleId || ''} onChange={(event) => choiceFor(job.id, 'vehicleId', event.target.value)}><option value="">{t('delivery.dispatch.chooseVehicle')}</option>{vehicles.filter((item) => item.active !== false).map((item) => <option key={item.id} value={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</option>)}</select></label></div>
             <p>{t('delivery.ui.capacityHint')}</p>
             <button className="delivery-button delivery-button--primary" disabled={!choice.driverUserId || !choice.vehicleId} onClick={() => run(() => assignInternalDelivery(job.id, { driverUserId: choice.driverUserId, vehicleId: choice.vehicleId }))} data-track="ui.49bdb74b31.16">{t('delivery.dispatch.assign')}</button>
@@ -512,7 +519,7 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
           {transferable && <fieldset className="delivery-form-fields" disabled={busy || loading}>
             <h3>{t('delivery.dispatch.transferTitle')}</h3>
             <p>{t('delivery.dispatch.transferHint')}</p>
-            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={choice.driverUserId || ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}</option>)}</select></label>
+            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={choice.driverUserId || ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}</select></label>
               <label className="delivery-field">{t('delivery.dispatch.vehicle')}<select className="delivery-input" value={choice.vehicleId || ''} onChange={(event) => choiceFor(job.id, 'vehicleId', event.target.value)}><option value="">{t('delivery.dispatch.chooseVehicle')}</option>{vehicles.filter((item) => item.active !== false).map((item) => <option key={item.id} value={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</option>)}</select></label></div>
             <label className="delivery-field">{t('delivery.dispatch.transferReason')}<input className="delivery-input" maxLength={1000} value={choice.transferReason || ''} onChange={(event) => choiceFor(job.id, 'transferReason', event.target.value)} /></label>
             <button className="delivery-button delivery-button--primary" disabled={!choice.driverUserId || !choice.vehicleId} onClick={() => run(() => transferInternalDelivery(job.id, { driverUserId: choice.driverUserId, vehicleId: choice.vehicleId, reason: choice.transferReason || '' }))} data-track="ui.49bdb74b31.30">{t('delivery.dispatch.transferSubmit')}</button>

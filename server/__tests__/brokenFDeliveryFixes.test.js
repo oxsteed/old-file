@@ -275,10 +275,22 @@ test('approvePayout moves accrued to approved', async () => {
   const client = { query: mockQuery };
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 10, status: 'accrued', payout_cents: 450 }] })
+    .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{ id: 10, status: 'approved', payout_cents: 450 }] });
 
   const payout = await payoutService.approvePayout(client, 10, USER_ID, 'ok');
   expect(payout.status).toBe('approved');
+});
+
+test('approvePayout refuses the operator who adjusted the amount (D-2)', async () => {
+  const client = { query: mockQuery };
+  mockQuery
+    .mockResolvedValueOnce({ rows: [{ id: 10, status: 'accrued', payout_cents: 450 }] })
+    .mockResolvedValueOnce({ rows: [{ adjusted_by_user_id: USER_ID }] });
+
+  await expect(payoutService.approvePayout(client, 10, USER_ID, 'ok'))
+    .rejects.toMatchObject({ code: 'driver_payout_self_approve_adjustment', status: 403 });
+  expect(mockQuery.mock.calls.filter((c) => /UPDATE delivery_driver_payouts/.test(c[0]))).toHaveLength(0);
 });
 
 // ── F10: self-serve driver onboarding ──

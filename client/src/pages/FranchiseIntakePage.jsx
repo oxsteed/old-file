@@ -328,7 +328,8 @@ export default function FranchiseIntakePage() {
               <Link to="/login?next=/franchise/apply" style={{ padding: '0.95rem 1.25rem', borderRadius: '999px', background: '#f97316', color: '#fff', textDecoration: 'none', fontWeight: 800 }}>
                 {t('franchiseIntakePage.signInRequired.cta.signIn')}
               </Link>
-              <Link to="/register" style={{ padding: '0.95rem 1.25rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.16)', color: 'var(--app-text)', textDecoration: 'none', fontWeight: 700 }}>
+              {/* Dec 2 B3 (D-1106): was /register, which has no bare route (only /register/:mode) and 404d */}
+              <Link to="/join" style={{ padding: '0.95rem 1.25rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.16)', color: 'var(--app-text)', textDecoration: 'none', fontWeight: 700 }}>
                 {t('franchiseIntakePage.signInRequired.cta.createAccount')}
               </Link>
             </div>

@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
+import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
+import { CheckCircle2, Mail, ShieldAlert } from 'lucide-react';
+import Footer from '../components/Footer';
+
+// Dec 2 audit batch (A4/D-1100): the email-change confirmation page. Each
+// emailed link confirms one side (old or new address); the change applies
+// once both sides are confirmed. The confirm endpoint is behind
+// `authenticate`, so a signed-out visitor is sent to login and returned
+// here via ?next= (the same mechanism the login page already supports).
+export default function ConfirmEmailChangePage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user, initialized } = useAuth();
+  const { t } = useTranslation();
+  const [status, setStatus] = useState('idle'); // idle | confirming | confirmed | changed | error
+  const [detail, setDetail] = useState(null);
+  const attemptedRef = useRef(false);
+
+  const token = searchParams.get('token') || '';
+  const type = searchParams.get('type') || '';
+  const returnUrl = `/confirm-email-change?token=${encodeURIComponent(token)}&type=${encodeURIComponent(type)}`;
+
+  useEffect(() => {
+    if (!initialized || !user) return;
+    if (!token || (type !== 'old' && type !== 'new')) {
+      setStatus('error');
+      setDetail({ message: t('confirmEmailChange.errorInvalidLink') });
+      return;
+    }
+    if (attemptedRef.current) return;
+    attemptedRef.current = true;
+    setStatus('confirming');
+    api.post('/auth/confirm-email-change', { token, type })
+      .then(({ data }) => {
+        if (data?.emailChanged) {
+          setStatus('changed');
+          setDetail(data);
+          toast.success(t('confirmEmailChange.successToast'));
+          setTimeout(() => navigate('/settings'), 4000);
+        } else {
+          setStatus('confirmed');
+          setDetail(data);
+        }
+      })
+      .catch((err) => {
+        setStatus('error');
+        setDetail({ message: err.response?.data?.error || t('confirmEmailChange.errorInvalidLink') });
+      });
+  }, [initialized, user, token, type, navigate, t]);
+
+  if (initialized && !user) {
+    return <Navigate to={`/login?next=${encodeURIComponent(returnUrl)}`} replace />;
+  }
+
+  const heading = status === 'changed'
+    ? t('confirmEmailChange.changedTitle')
+    : status === 'confirmed'
+      ? t('confirmEmailChange.confirmedTitle')
+      : status === 'error'
+        ? t('confirmEmailChange.errorTitle')
+        : t('confirmEmailChange.title');
+  const subtitle = status === 'changed'
+    ? t('confirmEmailChange.changedSubtitle')
+    : status === 'confirmed'
+      ? (detail?.awaiting === 'new'
+        ? t('confirmEmailChange.confirmedAwaitingNew')
+        : t('confirmEmailChange.confirmedAwaitingOld'))
+      : status === 'error'
+        ? (detail?.message || t('confirmEmailChange.errorInvalidLink'))
+        : status === 'confirming'
+          ? t('confirmEmailChange.confirming')
+          : t('confirmEmailChange.subtitle');
+
+  return (
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] flex flex-col">
+      <main className="flex-1 flex items-center justify-center px-4">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center">
+            <Link to="/" className="text-3xl font-bold text-orange-500">OxSteed</Link>
+            <div className="mt-6 flex justify-center">
+              {status === 'error'
+                ? <ShieldAlert className="h-12 w-12 text-red-500" />
+                : status === 'changed' || status === 'confirmed'
+                  ? <CheckCircle2 className="h-12 w-12 text-green-500" />
+                  : <Mail className="h-12 w-12 text-orange-500" />}
+            </div>
+            <h2 className="mt-4 text-2xl font-bold text-[var(--color-text)]">{heading}</h2>
+            <p className="mt-2 text-[var(--color-text-muted)] text-sm">{subtitle}</p>
+          </div>
+
+          {status === 'confirmed' && (
+            <p className="text-center text-sm text-[var(--color-text-muted)]">
+              {t('confirmEmailChange.confirmedHint')}
+            </p>
+          )}
+          {status === 'changed' && (
+            <p className="text-center text-sm">
+              <Link to="/settings" className="text-orange-500 font-semibold hover:underline">
+                {t('confirmEmailChange.goToSettings')}
+              </Link>
+            </p>
+          )}
+          {status === 'error' && (
+            <p className="text-center text-sm">
+              <Link to="/settings" className="text-orange-500 font-semibold hover:underline">
+                {t('confirmEmailChange.goToSettings')}
+              </Link>
+            </p>
+          )}
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+}

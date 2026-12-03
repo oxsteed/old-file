@@ -15,7 +15,9 @@ const statementController = require('../controllers/creditStatementController');
 const kiosk = require('../controllers/restaurantKioskController');
 const oxsteedCreditPartnerCtrl = require('../controllers/oxsteedCreditPartnerController');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
-const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, generalLimiter } = require('../middleware/rateLimiter');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { strictLimiter } = require('../middleware/rateLimiter');
+const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, foodGuestTrackingLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const checkRestrictions = require('../middleware/checkRestrictions');
 // Kitchen-display device auth for the order status route: a paired kitchen
 // token authorizes Ready/Handoff transitions without a staff session (see
@@ -43,7 +45,7 @@ router.post('/restaurants/:restaurantId/campaign-click', optionalAuth, generalLi
 router.get('/restaurants/:restaurantId/locations', optionalAuth, scopeExempt('public-storefront'), ctrl.listRestaurantLocations);
 router.get('/restaurants/:restaurantId/kiosk-config', scopeExempt('public-storefront'), kiosk.getPublicKioskConfig);
 router.get('/payment-config', ctrl.getPaymentConfig);
-router.get('/orders/track/:trackingToken', ctrl.getTrackedOrder);
+router.get('/orders/track/:trackingToken', foodGuestTrackingLimiter, ctrl.getTrackedOrder);
 // Customer cancel for food orders: the marketplace cancel handler only
 // knows marketplace orders, so food orders get their own preview + cancel
 // path (optionalAuth so guest orders can cancel with their tracking token).
@@ -104,13 +106,16 @@ router.get('/customer/wallets/:restaurantId/disputes', scopeExempt('customer-sel
 // food_credit_fraud_signals. requireAdmin verifies the admin token itself,
 // the same gating used by server/routes/admin.js.
 router.get('/admin/fraud-signals', requireAdmin, requirePermission('view_financials'), walletCtrl.listFraudSignals);
-router.post('/admin/fraud-signals/:id/review', requireAdmin, requirePermission('manage_financials'), walletCtrl.reviewFraudSignal);
+router.post('/admin/fraud-signals/:id/review', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), walletCtrl.reviewFraudSignal);
 // Phase 6 (restaurant credit protection): platform credit-approval per
 // restaurant. requireAdmin verifies the admin token itself, the same gating
 // used by server/routes/admin.js. Revoking starts the 30-day grace clock;
 // the grace-period worker migrates remaining balances to OxSteed Credit.
 router.get('/admin/restaurants/:restaurantId/credit-approval', requireAdmin, walletCtrl.getRestaurantCreditApproval);
-router.post('/admin/restaurants/:restaurantId/credit-approval', requireAdmin, walletCtrl.setRestaurantCreditApproval);
+// R-3: 'approved' queues a two-admin Money Approvals item (and requires the
+// restaurant's owners to be Didit-verified); suspend/revoke are protective and
+// apply directly. All mutations need the financial grant and a real session.
+router.post('/admin/restaurants/:restaurantId/credit-approval', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, walletCtrl.setRestaurantCreditApproval);
 router.get('/customer/wallets/:restaurantId/refunds', scopeExempt('customer-self-service'), walletCtrl.listMyWalletRefunds);
 router.get('/customer/favorites', authenticate, ctrl.listCustomerFavoriteRestaurants);
 router.post('/customer/favorites/:restaurantId/toggle', authenticate, scopeExempt('customer-self-service'), ctrl.toggleCustomerFavoriteRestaurant);
@@ -138,14 +143,18 @@ router.get('/merchant/credit-approval/funding-path', authenticate, noStoreCredit
 router.post('/merchant/credit-approval/funding-proof', authenticate, restaurantCreditMutationLimiter, fundingCtrl.submitFundingProof);
 
 // Admin: manual funding verification queue + OxSteed funding instructions CRUD.
-router.get('/admin/credit-funding/submissions', requireAdmin, fundingCtrl.listFundingSubmissions);
-router.post('/admin/credit-funding/submissions/:id/verify', requireAdmin, fundingCtrl.verifyFundingSubmission);
-router.get('/admin/funding-instructions', requireAdmin, fundingCtrl.listFundingInstructions);
-router.post('/admin/funding-instructions', requireAdmin, fundingCtrl.upsertFundingInstructions);
+router.get('/admin/credit-funding/submissions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), fundingCtrl.listFundingSubmissions);
+router.post('/admin/credit-funding/submissions/:id/verify', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.verifyFundingSubmission);
+router.post('/admin/credit-funding/stepup-challenges', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.issueVerifyStepupChallenge);
+router.get('/admin/funding-instructions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), fundingCtrl.listFundingInstructions);
+// R-2: publishing wire instructions is a two-admin change: the maker proves a
+// fresh step-up and queues a Money Approvals item; a different admin applies it.
+router.post('/admin/funding-instructions/stepup-challenges', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.issueFundingInstructionsStepupChallenge);
+router.post('/admin/funding-instructions', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.upsertFundingInstructions);
 
 // Admin dispute resolution. Never moves money: 'resolved_release' only
 // re-queues the load request to pending for restaurant re-review.
-router.post('/admin/wallets/disputes/:disputeId/resolve', requireAdmin, disputeCtrl.resolveDispute);
+router.post('/admin/wallets/disputes/:disputeId/resolve', requireAdmin, rejectImpersonated, disputeCtrl.resolveDispute);
 
 // Merchant onboarding and menu setup.
 router.post('/restaurants', authenticate, ctrl.createRestaurant);
@@ -230,7 +239,8 @@ router.post('/restaurants/:restaurantId/customer-wallet-holds/:holdId/release', 
 // admin checkout restrictions like the other payment-intent routes.
 router.post('/card-payment/intent', authenticate, checkRestrictions('checkout'), paymentsLimiter, ctrl.createCardPaymentIntent);
 router.get('/payment-methods', authenticate, ctrl.listSavedPaymentMethods);
-router.post('/restaurants/:restaurantId/orders', authenticateIfPresent, creditPurchaseLimiter, scopeExempt('public-storefront'), ctrl.createOrder);
+const { guestUnpaidFoodOrderLimiter } = require('../middleware/rateLimiter');
+router.post('/restaurants/:restaurantId/orders', authenticateIfPresent, guestUnpaidFoodOrderLimiter, creditPurchaseLimiter, scopeExempt('public-storefront'), ctrl.createOrder);
 
 // Merchant order operations (kitchen feed, status flow, in-store payment).
 router.get('/restaurants/:restaurantId/orders', authenticate, requireRestaurantAccess(), ctrl.listRestaurantOrders);

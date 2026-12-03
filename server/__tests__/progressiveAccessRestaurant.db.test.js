@@ -131,6 +131,12 @@ ddescribe('restaurant activation needs the owner approval (WP-060, real database
     await pool.query(
       `INSERT INTO access_grants (user_id, capability, subject_type, subject_id, subject_key, status, provenance, policy_version)
        VALUES ($1, 'restaurant.own', 'business', $2, $3, 'active', 'admin', 'restaurant-owner-policy-1')`, [owner, String(a.biz), `business:${a.biz}`]);
+    // R-4: approval alone is not enough; the owner must also have passed Didit.
+    const noIdentity = await publish(mgr, a.r);
+    expect(noIdentity.status).toBe(403);
+    expect(noIdentity.body).toMatchObject({ code: 'identity_verification_required', next: '/verify-identity' });
+    expect(await statusOf(a.r)).toBe('draft');
+    await pool.query(`UPDATE users SET didit_status = 'verified' WHERE id = $1`, [owner]);
     expect((await publish(mgr, a.r)).status).toBe(200);
     expect(await statusOf(a.r)).toBe('active');
     expect((await publish(owner, c.r)).body.code).toBe('access_required');

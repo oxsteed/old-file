@@ -15,7 +15,12 @@
  *  - The issuance gate blocks approved-but-unfunded restaurants.
  */
 
+jest.mock('../services/restaurantCreditOwnerNotices', () => ({
+  notifyRestaurantOwner: jest.fn().mockResolvedValue({ sent: true }),
+}));
+
 const { mockQuery, resetMocks } = require('./setup');
+const { notifyRestaurantOwner } = require('../services/restaurantCreditOwnerNotices');
 const { isStripeAvailableFor } = require('../utils/stripeAvailability');
 const fundingService = require('../services/restaurantCreditFundingService');
 const instructionsService = require('../services/oxsteedFundingInstructionsService');
@@ -23,6 +28,8 @@ const instructionsService = require('../services/oxsteedFundingInstructionsServi
 const RESTAURANT_ID = 7;
 const OPERATOR_ID = '00000000-0000-4000-8000-000000000123';
 const ADMIN_ID = '00000000-0000-4000-8000-000000000999';
+const MAKER_ID = '00000000-0000-4000-8000-000000000888';
+const ADMIN_B_ID = '00000000-0000-4000-8000-000000000998';
 
 beforeEach(() => {
   resetMocks();
@@ -153,13 +160,16 @@ describe('verifyManualFunding', () => {
       .mockResolvedValueOnce({ rows: [{ ...pendingSubmission, status: 'verified' }] }) // UPDATE submission
       .mockResolvedValueOnce({ rows: [] });                            // UPDATE approval
     const result = await fundingService.verifyManualFunding({
-      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+      submissionId: 1, adminUserId: ADMIN_B_ID, makerAdminId: ADMIN_ID, approve: true,
     });
     expect(result.submission.status).toBe('verified');
     expect(result.reserve.balanceCents).toBe(9750); // 10000 - 250 fee
     expect(result.feeCents).toBe(250);
     expect(result.issuableCents).toBe(9750);
     expect(result.replayed).toBe(false);
+    expect(notifyRestaurantOwner).toHaveBeenCalledWith(expect.objectContaining({
+      restaurantId: RESTAURANT_ID, event: 'funding_verified',
+    }));
   });
 
   test('approve=false rejects without touching the reserve', async () => {
@@ -167,14 +177,65 @@ describe('verifyManualFunding', () => {
       .mockResolvedValueOnce({ rows: [pendingSubmission] })
       .mockResolvedValueOnce({
         rows: [{ ...pendingSubmission, status: 'rejected' }],
-      });
+      })
+      .mockResolvedValueOnce({ rows: [] });
     const result = await fundingService.verifyManualFunding({
-      submissionId: 1, adminUserId: ADMIN_ID, approve: false,
+      submissionId: 1,
+      adminUserId: ADMIN_ID,
+      approve: false,
+      rejectionReason: 'Invalid proof',
     });
     expect(result.rejected).toBe(true);
     expect(result.reserve).toBeNull();
-    // Only two queries (SELECT + UPDATE): no reserve INSERT, no ledger INSERT.
-    expect(mockQuery).toHaveBeenCalledTimes(2);
+    // R-6: the owner is told the proof was rejected.
+    expect(notifyRestaurantOwner).toHaveBeenCalledWith(expect.objectContaining({ event: 'funding_rejected' }));
+    // SELECT + UPDATE + audit insert: no reserve INSERT, no ledger INSERT.
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+  });
+
+  test('approve=true refuses self-approval without a distinct checker (R-1)', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, makerAdminId: ADMIN_ID, approve: true,
+    })).rejects.toMatchObject({ code: 'credit_funding_self_approval' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('approve=true requires maker and checker ids (R-1)', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+    })).rejects.toMatchObject({ code: 'credit_funding_dual_approval_required' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('R-1: crediting without a maker admin is refused before any query', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+    })).rejects.toMatchObject({ code: 'credit_funding_dual_approval_required' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('R-1: the maker cannot also be the verifying admin', async () => {
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true, makerAdminId: ADMIN_ID,
+    })).rejects.toMatchObject({ code: 'credit_funding_self_approval' });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('R-1: execution is bound to the queued amount and restaurant', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [pendingSubmission] });
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true, makerAdminId: MAKER_ID,
+      expectedAmountCents: 99999,
+    })).rejects.toMatchObject({ code: 'credit_funding_amount_changed' });
+    const sqlText = mockQuery.mock.calls.map(([sql]) => String(sql)).join('\n');
+    expect(sqlText).not.toContain('INSERT INTO restaurant_credit_reserves');
+
+    resetMocks();
+    mockQuery.mockResolvedValueOnce({ rows: [pendingSubmission] });
+    await expect(fundingService.verifyManualFunding({
+      submissionId: 1, adminUserId: ADMIN_ID, approve: true, makerAdminId: MAKER_ID,
+      expectedAmountCents: 10000, expectedRestaurantId: 8,
+    })).rejects.toMatchObject({ code: 'credit_funding_restaurant_changed' });
   });
 
   test('idempotent: already-verified submission replays without double-credit', async () => {
@@ -182,7 +243,7 @@ describe('verifyManualFunding', () => {
       rows: [{ ...pendingSubmission, status: 'verified' }],
     });
     const result = await fundingService.verifyManualFunding({
-      submissionId: 1, adminUserId: ADMIN_ID, approve: true,
+      submissionId: 1, adminUserId: ADMIN_B_ID, makerAdminId: ADMIN_ID, approve: true,
     });
     expect(result.replayed).toBe(true);
     expect(result.reserve).toBeNull();

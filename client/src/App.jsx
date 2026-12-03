@@ -4,12 +4,13 @@ import PageLoadingState from './components/PageLoadingState';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import api from './api/axios';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import './i18n'; // initialise i18next before any component renders
 import ProtectedRoute from './components/ProtectedRoute';
@@ -81,6 +82,8 @@ const CareerInterviewTipsPage = lazyWithRetry(() => import('./pages/CareerInterv
 const CareerInterviewRoomPage = lazyWithRetry(() => import('./pages/CareerInterviewRoomPage'));
 const ForgotPasswordPage = lazyWithRetry(() => import('./pages/ForgotPassword'));
 const ResetPasswordPage = lazyWithRetry(() => import('./pages/ResetPassword'));
+const ConfirmEmailChangePage = lazyWithRetry(() => import('./pages/ConfirmEmailChangePage')); // Dec 2 audit batch (A4/D-1100)
+const PrivacyDataDownloadPage = lazyWithRetry(() => import('./pages/PrivacyDataDownloadPage')); // Dec 2 audit batch (A11/D-1104)
 const TwoFactorSetup = lazyWithRetry(() => import('./pages/Settings/TwoFactorSetup'));
 const PasskeysSetup = lazyWithRetry(() => import('./pages/Settings/PasskeysSetup'));
 const SessionsSetup = lazyWithRetry(() => import('./pages/Settings/SessionsSetup'));
@@ -274,6 +277,7 @@ const MediaCommunityPage = lazyWithRetry(() => import('./pages/media/MediaCommun
 const MediaNotificationsPage = lazyWithRetry(() => import('./pages/media/MediaNotificationsPage'));
 const MediaMessagesPage = lazyWithRetry(() => import('./pages/media/MediaMessagesPage'));
 const MediaLaunchGate = lazyWithRetry(() => import('./pages/media/MediaLaunchGate'));
+const CreatorMarketplaceLaunchGate = lazyWithRetry(() => import('./pages/media/CreatorMarketplaceLaunchGate'));
 const MediaActorPage = lazyWithRetry(() => import('./pages/media/MediaActorPage'));
 const MediaVerificationPage = lazyWithRetry(() => import('./pages/media/MediaVerificationPage'));
 const MediaCreatorPage = lazyWithRetry(() => import('./pages/media/MediaCreatorPage'));
@@ -296,6 +300,10 @@ const InvestCommitPage = lazyWithRetry(() => import('./pages/invest/InvestCommit
 const InvestMyInvestmentsPage = lazyWithRetry(() => import('./pages/invest/InvestMyInvestmentsPage'));
 const InvestEntityRaisePage = lazyWithRetry(() => import('./pages/invest/InvestEntityRaisePage'));
 const InvestEntityRaiseEditPage = lazyWithRetry(() => import('./pages/invest/InvestEntityRaiseEditPage'));
+const LenderDashboardPage = lazyWithRetry(() => import('./pages/lender/LenderDashboardPage'));
+const LenderRaisesPage = lazyWithRetry(() => import('./pages/lender/LenderRaisesPage'));
+const LenderRaisePage = lazyWithRetry(() => import('./pages/lender/LenderRaisePage'));
+const LenderInvitePage = lazyWithRetry(() => import('./pages/lender/LenderInvitePage'));
 const InvestEntityRaisesPage = lazyWithRetry(() => import('./pages/invest/InvestEntityRaisesPage'));
 const InvestEntityManagePage = lazyWithRetry(() => import('./pages/invest/InvestEntityManagePage'));
 const AffiliateDashboardPage = lazyWithRetry(() => import('./pages/AffiliateDashboardPage'));
@@ -388,12 +396,22 @@ function LegacyRegisterRedirect() {
   return <Navigate to={resolveLegacyRegisterPath(mode)} replace />;
 }
 
-// /orders/:id redirects to the canonical food order route since the
-// orders list only contains food orders.
+// C-15: /orders/:id resolves the order's family instead of assuming food.
+// A marketplace order the caller owns lands on its marketplace page; anything
+// else falls through to the food order route (which shows its own not-found).
 function OrderIdRedirect() {
   const { id } = useParams();
   const location = useLocation();
-  return <Navigate to={{ pathname: `/food/orders/${id}`, search: location.search }} replace />;
+  const [target, setTarget] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    api.get(`/orders/${encodeURIComponent(id)}`)
+      .then(() => { if (!cancelled) setTarget(`/marketplace/orders/${id}`); })
+      .catch(() => { if (!cancelled) setTarget(`/food/orders/${id}`); });
+    return () => { cancelled = true; };
+  }, [id]);
+  if (!target) return <PageShell><PageLoadingState /></PageShell>;
+  return <Navigate to={{ pathname: target, search: location.search }} replace />;
 }
 
 function RouteLoadingFallback() {
@@ -535,6 +553,7 @@ export default function App() {
                     <Route path="/login"                   element={<Guarded><Login /></Guarded>} />
                     <Route path="/investor/login"          element={<Navigate to="/login" replace />} />
                     <Route path="/investor/invite"         element={<Guarded><InvestorInvitePage /></Guarded>} />
+                    <Route path="/lender/invite"            element={<Guarded><LenderInvitePage /></Guarded>} />
                     <Route path="/register/:mode"         element={<LegacyRegisterRedirect />} />
                     {/* ── Unified signup. /join is the single registration  */}
                     {/*    page; the static /register/customer and            */}
@@ -544,6 +563,8 @@ export default function App() {
                     <Route path="/join"                    element={<Guarded><JoinPage /></Guarded>} />
                     <Route path="/forgot-password"         element={<Guarded><ForgotPasswordPage /></Guarded>} />
                     <Route path="/reset-password/:token"   element={<Guarded><ResetPasswordPage /></Guarded>} />
+                    <Route path="/confirm-email-change"    element={<Guarded><ConfirmEmailChangePage /></Guarded>} /> {/* Dec 2 audit batch (A4/D-1100) */}
+                    <Route path="/privacy/data-download"   element={<Guarded><PrivacyDataDownloadPage /></Guarded>} /> {/* Dec 2 audit batch (A11/D-1104) */}
                     <Route path="/how-it-works"            element={<Guarded><FeatureGuidePage /></Guarded>} />
                     <Route path="/how-it-works/:area"      element={<Guarded><ExperienceGuidePage /></Guarded>} />
                     <Route path="/features"                element={<Navigate to="/how-it-works" replace />} />
@@ -578,7 +599,7 @@ export default function App() {
                     <Route path="/saved-searches"         element={<Guarded><ProtectedRoute><SavedSearchesPage /></ProtectedRoute></Guarded>} />
                     <Route path="/jobs/:id/edit"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><JobEditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/jobs/:id"                element={<Guarded><JobDetailPage /></Guarded>} />
-                    <Route path="/bids/:bidId"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><BidDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/bids/:bidId"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><BidDetailPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/jobs/public/:jobId"      element={<JobPublicPage />} />
                     <Route path="/profile/:id"             element={<Guarded><PublicProfile /></Guarded>} />
                     <Route path="/helpers"                 element={<Guarded><HelpersDirectoryPage /></Guarded>} />
@@ -598,7 +619,7 @@ export default function App() {
                     <Route path="/media/bookmarks"         element={<Guarded><ProtectedRoute><MediaLaunchGate><MediaShell><MediaBookmarksPage /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
                     <Route path="/media/verification"      element={<Guarded><ProtectedRoute requireOnboarded={false}><MediaLaunchGate><MediaShell><MediaVerificationPage /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
                     <Route path="/media/verify-identity"   element={<Guarded><ProtectedRoute requireOnboarded={false}><MediaLaunchGate><MediaShell><VerifyIdentityPage embedded /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
-                    <Route path="/media/creator"           element={<Guarded><MediaLaunchGate><MediaShell><MediaCreatorPage /></MediaShell></MediaLaunchGate></Guarded>} />
+                    <Route path="/media/creator"           element={<Guarded><MediaLaunchGate><CreatorMarketplaceLaunchGate><MediaShell><MediaCreatorPage /></MediaShell></CreatorMarketplaceLaunchGate></MediaLaunchGate></Guarded>} />
                     <Route path="/media/post/:id"          element={<Guarded><MediaLaunchGate><MediaShell><MediaPostDetailPage /></MediaShell></MediaLaunchGate></Guarded>} />
                     <Route path="/media/search"            element={<Guarded><MediaLaunchGate><MediaShell><MediaSearchPage /></MediaShell></MediaLaunchGate></Guarded>} />
                     <Route path="/media/communities"       element={<Guarded><MediaLaunchGate><MediaShell><MediaCommunitiesPage /></MediaShell></MediaLaunchGate></Guarded>} />
@@ -607,7 +628,7 @@ export default function App() {
                     <Route path="/media/messages"          element={<Guarded><ProtectedRoute><MediaLaunchGate><MediaShell><MediaMessagesPage /></MediaShell></MediaLaunchGate></ProtectedRoute></Guarded>} />
                     <Route path="/media/:handle"           element={<Guarded><MediaLaunchGate><MediaShell><MediaActorPage /></MediaShell></MediaLaunchGate></Guarded>} />
                     <Route path="/direct/view-quote"       element={<Guarded><DirectPortalPage view="lookup" /></Guarded>} />
-                    <Route path="/quote/:token" element={<Guarded><SharedBusinessQuotePage /></Guarded>} />
+                    <Route path="/quote/:token" element={<Guarded><PageShell><SharedBusinessQuotePage /></PageShell></Guarded>} />
                     <Route path="/direct/quotes/:id"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><DirectPortalPage view="quote" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/direct/book-slot"       element={<Guarded><DirectBookSlotPage /></Guarded>} />
                     <Route path="/direct/book/:id"         element={<Guarded><ProtectedRoute><RouteErrorBoundary><DirectPortalPage view="book" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
@@ -634,7 +655,7 @@ export default function App() {
                     <Route path="/request-quote"          element={<Guarded><DirectPortalPage view="request" /></Guarded>} />
                     <Route path="/quote-request"          element={<Guarded><DirectPortalPage view="request" /></Guarded>} />
                     <Route path="/consulting/feedback/:sessionId/:token" element={<Guarded><ConsultingFeedbackPage /></Guarded>} />
-                    <Route path="/business-launch-status"  element={<Guarded><BusinessLaunchStatusPage /></Guarded>} />
+                    <Route path="/business-launch-status"  element={<Guarded><PageShell><BusinessLaunchStatusPage /></PageShell></Guarded>} />
                     <Route path="/franchise/apply"         element={<Guarded><FranchiseIntakePage /></Guarded>} />
                     <Route path="/franchise/status"        element={<Guarded><ProtectedRoute><RouteErrorBoundary><FranchiseApplicantDashboard /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/franchise/territory"     element={<Guarded><ProtectedRoute><RouteErrorBoundary><FranchiseTerritoryOpsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
@@ -664,7 +685,7 @@ export default function App() {
                     <Route path="/my-quotes"               element={<Guarded><ProtectedRoute><MyQuotesPage /></ProtectedRoute></Guarded>} />
                     <Route path="/tool-rentals/analytics"  element={<Guarded><ProtectedRoute><ToolRentalsAnalytics /></ProtectedRoute></Guarded>} />
                     <Route path="/invoice/p/:token"        element={<Guarded><PublicInvoiceView /></Guarded>} />
-                    <Route path="/bookings/status/:token"   element={<Guarded><PublicBookingStatusPage /></Guarded>} />
+                    <Route path="/bookings/status/:token"   element={<Guarded><PageShell><PublicBookingStatusPage /></PageShell></Guarded>} />
                     {/* Slice 8e (D-974): public expiring portfolio link, token-gated, no sign-in. */}
                     <Route path="/learn/portfolio/:token"   element={<Guarded><PublicPortfolioPage /></Guarded>} />
                     {/* Slice 8h (D-988): public application result link, token-gated, no sign-in. */}
@@ -675,9 +696,9 @@ export default function App() {
                     {/* Slice 6g (D-864): buyer-facing kit preview, public like
                         product browsing — no sign-in required. */}
                     <Route path="/kits/:kitId"             element={<Guarded><KitPreviewPage /></Guarded>} />
-                    <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><ShoppingCartPage /></ProtectedRoute></Guarded>} />
-                    <Route path="/shared-cart/:shareToken" element={<Guarded><SharedCartPage /></Guarded>} />
-                    <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><CheckoutPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><PageShell><ShoppingCartPage /></PageShell></ProtectedRoute></Guarded>} />
+                    <Route path="/shared-cart/:shareToken" element={<Guarded><PageShell><SharedCartPage /></PageShell></Guarded>} />
+                    <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><CheckoutPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Marketplace order detail lives under /marketplace/orders, NOT
                         /checkout: the order page is buyer-scoped and read-only, and
                         keeping it out of the /checkout prefix avoids coupling it to
@@ -747,6 +768,9 @@ export default function App() {
                     <Route path="/invest/opportunities/:id/commit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><InvestCommitPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/invest/apply"                 element={<Guarded><ProtectedRoute><RouteErrorBoundary><InvestApplicationPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/invest/my-investments"        element={<Guarded><ProtectedRoute><RouteErrorBoundary><InvestMyInvestmentsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/lender/dashboard"            element={<Guarded><ProtectedRoute><RouteErrorBoundary><LenderDashboardPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/lender/raises"               element={<Guarded><ProtectedRoute><RouteErrorBoundary><LenderRaisesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/lender/raises/:id"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><LenderRaisePage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* OxSteed Invest: entity fundraising. "Raise capital"
                         lives in the business workspace (BusinessHubPage
                         links here); these pages manage the entity's own
@@ -873,9 +897,9 @@ export default function App() {
                     <Route path="/delivery"                  element={<Guarded><DeliveryRoute /></Guarded>} />
                     <Route path="/delivery/jobs/:id"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><DeliveryDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Weekly self-audit 2026-11-04 item 9: driver payout history. Read-only; the endpoint scopes to the signed-in driver. */}
-                    <Route path="/delivery/payouts"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverPayoutHistoryPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/delivery/payouts"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><DriverPayoutHistoryPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 14 Slice 5j (747): payout detail. Read-only; the endpoint scopes to the payout's driver or the operations workspace. */}
-                    <Route path="/delivery/payouts/:payoutId"   element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverPayoutDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/delivery/payouts/:payoutId"   element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><DriverPayoutDetailPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 9 Slice F (item 495): the driver's weekly work report. Read-only; the endpoint scopes to the signed-in driver. */}
                     <Route path="/delivery/weekly-report"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverWeeklyReportPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 9 Slice G (item 500): the driver's shifts and closeout. The endpoint scopes to the signed-in driver. */}

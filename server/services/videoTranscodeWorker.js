@@ -446,6 +446,44 @@ async function processTranscodeJob(job) {
         WHERE id = $1`,
       [media.id, JSON.stringify(renditions), thumbnailKey]
     );
+    // Dec 2 audit batch (A9, P3-18): a federated post published while the
+    // source was still quarantined stays unlisted until the source
+    // finishes. CSAM already passed (the transcode job only runs on
+    // csam_status='pass'), so promoting the federated post — and its asset
+    // row, which the public read checks per asset — to public/ready/passed
+    // with the source's renditions is honest. Only a still-quarantined
+    // federated post is touched; a removed one stays removed. The
+    // Media-side screening jobs enqueued at publish time are superseded
+    // by the restaurant-side pass and marked done so the video is not
+    // screened and transcoded a second time.
+    await pool.query(
+      `UPDATE media_posts
+          SET visibility = 'public', processing_status = 'ready', csam_status = 'passed'
+        WHERE source_restaurant_media_id = $1
+          AND visibility = 'unlisted' AND processing_status = 'quarantine'`,
+      [media.id]
+    );
+    await pool.query(
+      `UPDATE media_post_assets a
+          SET processing_status = 'ready', csam_status = 'passed',
+              renditions = $2::jsonb, thumbnail_key = $3
+        WHERE a.asset_type = 'video' AND a.processing_status = 'quarantine'
+          AND EXISTS (SELECT 1 FROM media_posts p
+                       WHERE p.id = a.post_id
+                         AND p.source_restaurant_media_id = $1
+                         AND p.visibility = 'public' AND p.processing_status = 'ready')`,
+      [media.id, JSON.stringify(renditions), thumbnailKey]
+    );
+    await pool.query(
+      `UPDATE media_processing_jobs
+          SET status = 'done', last_error = NULL, lease_token = NULL,
+              lease_expires_at = NULL, updated_at = NOW()
+        WHERE status IN ('pending', 'queued')
+          AND post_id IN (SELECT id FROM media_posts
+                           WHERE source_restaurant_media_id = $1
+                             AND visibility = 'public' AND processing_status = 'ready')`,
+      [media.id]
+    );
     await markJobDone(job.id);
     logger.info('Video transcode complete', { mediaId: media.id, renditions: renditions.length });
   } catch (err) {

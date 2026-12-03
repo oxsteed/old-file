@@ -371,7 +371,7 @@ async function confirmReservePurchase({ restaurantId, purchaseId, getStripe = de
     fail('The card payment does not match this purchase', 'credit_reserve_amount_mismatch', 409);
   }
 
-  return withTransaction(pool, async (client) => {
+  const confirmed = await withTransaction(pool, async (client) => {
     const { rows: [locked] } = await client.query(
       `SELECT * FROM restaurant_credit_reserve_purchases
         WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
@@ -390,6 +390,15 @@ async function confirmReservePurchase({ restaurantId, purchaseId, getStripe = de
     const credited = await creditReserveForPurchase(client, { purchase: locked });
     return { ...credited, duplicate: false };
   }, 'credit_reserve_purchase_confirm');
+  if (!confirmed.duplicate) {
+    // R-6: tell the owner the top-up landed (best-effort, idempotent per purchase).
+    await require('./restaurantCreditOwnerNotices').notifyRestaurantOwner({
+      restaurantId: parsedRestaurantId,
+      event: 'topup_credited',
+      referenceId: `purchase-${parsedPurchaseId}`,
+    });
+  }
+  return confirmed;
 }
 
 /**

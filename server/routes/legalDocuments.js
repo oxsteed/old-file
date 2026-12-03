@@ -490,6 +490,11 @@ router.get('/ccpa-requests',
 
 // Single-request detail. Authenticated users may read their own requests;
 // admins may read any (the handler enforces the split).
+router.get('/ccpa-requests/:requestId/download',
+  authenticate,
+  ccpaController.downloadCCPAExport
+);
+
 router.get('/ccpa-requests/:requestId',
   authenticate,
   ccpaController.getCCPARequest

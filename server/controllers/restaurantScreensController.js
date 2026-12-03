@@ -26,6 +26,11 @@ async function access(req, manage = false) {
       [restaurantId],
     );
     restaurant = rows[0];
+    // P-6: a paired device must not keep serving a suspended restaurant.
+    if (!restaurant) throw new AppError("Restaurant not found", 404, "restaurant_not_found");
+    if (restaurant.status === "suspended") {
+      throw new AppError("This restaurant is suspended", 403, "restaurant_suspended");
+    }
   } else {
     if (!req.user?.id)
       throw new AppError("Sign in required", 401, "unauthorized");

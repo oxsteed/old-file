@@ -28,6 +28,7 @@ const Customer360 = lazyWithRetry(() => import('./pages/Customer360'));
 const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
 const ReportDetailPage = lazyWithRetry(() => import('./pages/ReportDetailPage'));
 const AdminNotFound = lazyWithRetry(() => import('./pages/AdminNotFound'));
+const WorkspaceHomePage = lazyWithRetry(() => import('./pages/WorkspaceHomePage'));
 const Customer360Ops = lazyWithRetry(() => import('./pages/customer360/OpsPage'));
 const ConversationsAdmin = lazyWithRetry(() => import('./pages/super/ConversationsAdmin'));
 const Financials = lazyWithRetry(() => import('./pages/super/Financials'));
@@ -143,6 +144,7 @@ const QuoteRequestsInbox = lazyWithRetry(() => import('./pages/QuoteRequestsInbo
 const MediaFlags = lazyWithRetry(() => import('./pages/MediaFlags'));
 const AccessRequestsQueue = lazyWithRetry(() => import('./pages/AccessRequestsQueue'));
 const InvestReviewQueue = lazyWithRetry(() => import('./pages/InvestReviewQueue'));
+const LenderOversight = lazyWithRetry(() => import('./pages/LenderOversight'));
 const RestaurantSupport = lazyWithRetry(() => import('./pages/RestaurantSupport'));
 const RestaurantSupportCase = lazyWithRetry(() => import('./pages/RestaurantSupportCase'));
 const AdminRestaurants = lazyWithRetry(() => import('./pages/AdminRestaurants'));
@@ -294,6 +296,7 @@ export default function AdminApp() {
           <Route path={adminRoute('jobs').relative} element={<GrantGuard grant={adminRoute('jobs').grant}><JobsList /></GrantGuard>} />
           <Route path={adminRoute('jobDetail').relative} element={<GrantGuard grant={adminRoute('jobDetail').grant}><JobDetail /></GrantGuard>} />
           <Route path={adminRoute('reports').relative} element={<GrantGuard grant={adminRoute('reports').grant}><ReportsList /></GrantGuard>} />
+          <Route path={adminRoute('workspaceHome').relative} element={<WorkspaceHomePage />} />
           <Route path={adminRoute('reportDetail').relative} element={<GrantGuard grant={adminRoute('reportDetail').grant}><ReportDetailPage /></GrantGuard>} />
           <Route path={adminRoute('moderation').relative} element={<GrantGuard grant={adminRoute('moderation').grant}><Moderation /></GrantGuard>} />
           <Route path={adminRoute('disputeList').relative} element={<GrantGuard grant={adminRoute('disputeList').grant}><Disputes /></GrantGuard>} />
@@ -307,6 +310,7 @@ export default function AdminApp() {
           <Route path={adminRoute('mediaFlags').relative} element={<GrantGuard grant={adminRoute('mediaFlags').grant}><MediaFlags /></GrantGuard>} />
           <Route path={adminRoute('accessRequests').relative} element={<GrantGuard grant={adminRoute('accessRequests').grant}><AccessRequestsQueue /></GrantGuard>} />
           <Route path={adminRoute('investReviewQueue').relative} element={<GrantGuard grants={['review_invest_participation', 'review_invest_opportunity_publish', 'review_invest_close', 'review_invest_release_proceeds']}><InvestReviewQueue /></GrantGuard>} />
+          <Route path={adminRoute('lenderOversight').relative} element={<GrantGuard grants={['review_lender_participation', 'review_lender_raises', 'review_lender_funding', 'review_lender_payouts', 'review_lender_withdrawals']}><LenderOversight /></GrantGuard>} />
           <Route path={adminRoute('restaurantSupport').relative} element={<GrantGuard grant={adminRoute('restaurantSupport').grant}><RestaurantSupport /></GrantGuard>} />
           <Route path={adminRoute('restaurantSupportCase').relative} element={<GrantGuard grant={adminRoute('restaurantSupportCase').grant}><RestaurantSupportCase /></GrantGuard>} />
           <Route path={adminRoute('restaurants').relative} element={<GrantGuard grant={adminRoute('restaurants').grant}><AdminRestaurants /></GrantGuard>} />

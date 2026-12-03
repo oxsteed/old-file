@@ -1,6 +1,6 @@
 'use strict';
 
-// Email-audit batch B4 (D-1011): Credit finance surfaces move from
+// Uploads audit AD-P1-4 (partial) / email-audit B4 (D-1011): Credit finance surfaces move from
 // super-only onto the finance grants. Reads need view_financials,
 // mutations need manage_financials, maker-checker is untouched, and the
 // rail freeze/unfreeze break-glass stays super-only.

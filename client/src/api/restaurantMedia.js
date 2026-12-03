@@ -44,8 +44,15 @@ export const listRestaurantMedia = (restaurantId, { page = 1, pageSize = 10 } = 
       pageSize: ps,
       hasMore: p * ps < total,
       viewerCanModerate: Boolean(r.data?.viewer_can_moderate),
+      viewerIsOwner: Boolean(r.data?.viewer_is_owner),
     };
   });
+
+// Dec 2 audit batch (D-1102, A9): owner-publish gate — the owner publishes
+// a customer submission to OxSteed Media; submissions never federate at
+// submit time.
+export const publishRestaurantMedia = (restaurantId, mediaId) =>
+  api.post(`/restaurants/${restaurantId}/media/${mediaId}/publish`).then((r) => r.data);
 
 export const postRestaurantMedia = (restaurantId, { video_url, caption, dish_ids }) =>
   api.post(`/restaurants/${restaurantId}/media`, { video_url, caption, dish_ids }).then((r) => r.data);

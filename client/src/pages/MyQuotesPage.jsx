@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
@@ -45,6 +46,12 @@ export default function MyQuotesPage() {
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState([]);
   const [comparing, setComparing] = useState(false);
+
+  // C-10: quotes answered while the page is open appear without a reload.
+  useLiveRefresh(async () => {
+    const r = await api.get('/quote-requests/my');
+    setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
+  }, { notificationTypes: ['quote_*', 'quote'] });
 
   useEffect(() => {
     let cancelled = false;

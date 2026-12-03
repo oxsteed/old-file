@@ -17,3 +17,7 @@
 .helper-work__text { white-space:pre-wrap; }
 /* Group 11 item 587: photo evidence on the report timeline. */
 .equipment-evidence-photo { max-width: 160px; border-radius: 8px; }
+
+/* LB-3: the issuing business on a public quote. */
+.helper-work__issuer { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.helper-work__issuer img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }

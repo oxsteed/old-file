@@ -4,6 +4,7 @@ const T = {
   ...require('./reviewW11NotificationTemplates').reviewW11Notifications,
   ...require('./reviewLifecycleNotificationTemplates').reviewLifecycleNotifications,
   ...require('./mediaCreatorNotifications').creatorNotifications,
+  ...require('./restaurantCreditOwnerNotifications').restaurantCreditOwnerNotifications,
   ...require('./disputeNotificationTemplates').disputeNotifications,
   // G11 rental lifecycle notices (D-603 onwards).
   ...require('./toolRentalNotificationTemplates').toolRentalNotifications,

@@ -411,6 +411,9 @@ describe('food order loop E2E (F7)', () => {
       customer_id: CUSTOMER_ID,
       guest_phone: null,
       guest_email: null,
+      // Dec 2 audit batch (C9): the signed-in customer's mail must carry
+      // the personal track link, not the public queue board.
+      tracking_token: 'track-hash-1',
     });
 
     const readyRes = await request(app)
@@ -425,6 +428,10 @@ describe('food order loop E2E (F7)', () => {
       type: 'food_order_ready',
       title: 'Order ready for pickup',
       body: expect.stringContaining('#7'),
+      // Dec 2 audit batch (C9): the Track CTA is the personal track URL
+      // for this order. A12 made same-origin absolute action_urls survive
+      // into the mail; this pins the food path actually passing one.
+      action_url: 'https://oxsteed.com/food/track/track-hash-1',
       data: expect.objectContaining({
         orderId: String(ORDER_ID),
         status: 'ready',

@@ -438,7 +438,12 @@ async function confirmPayment(req, res) {
     if (paymentIntent.status === 'succeeded') {
       // Keep the paid transition and its growth event in one transaction so
       // an outbox row can never describe a payment state that did not commit.
-      await withTransaction(pool, async (client) => {
+      // Dec 2 audit batch (C7): the order-lifecycle mails were restored from
+      // commented-out dead code, so the send below must fire only when THIS
+      // call transitioned the order. The webhook path already guards on its
+      // own transitioned flag; without this guard, a webhook that won the
+      // race would send one copy and this path would send a second.
+      const transitioned = await withTransaction(pool, async (client) => {
         const transitioned = await client.query(
           `UPDATE marketplace_orders
            SET status = $1, updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
@@ -462,6 +467,8 @@ async function confirmPayment(req, res) {
             currency: actualCurrency.toUpperCase(),
           }), { userId, req });
         }
+
+        return transitioned.rows.length > 0;
       }, 'marketplace_order_paid_growth');
 
       // Clear cart items after successful payment
@@ -520,11 +527,15 @@ async function confirmPayment(req, res) {
         logger.warn('Failed to accrue franchise royalty for marketplace order (non-fatal)', { error: royaltyErr.message, orderId });
       }
 
-      // Send confirmation and payment emails (async, don't block response)
-      setImmediate(async () => {
-        await sendOrderConfirmationEmail(orderId);
-        await sendPaymentReceivedEmail(orderId);
-      });
+      // Send confirmation and payment emails (async, don't block response).
+      // Only when this call transitioned the order (see the guard above):
+      // the webhook sends the same two mails when it is the transitioner.
+      if (transitioned) {
+        setImmediate(async () => {
+          await sendOrderConfirmationEmail(orderId);
+          await sendPaymentReceivedEmail(orderId);
+        });
+      }
 
       res.json({
         success: true,

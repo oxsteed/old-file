@@ -44,9 +44,37 @@ const PERMISSION_SCOPES = {
   review_invest_close: 'Review and execute investment opportunity closings',
   review_invest_release_proceeds: 'Release entity proceeds after an approved closing',
   review_franchise_access: 'Review franchise operation access',
+  review_lender_participation: 'Review lender invitations and participation',
+  review_lender_raises: 'Review and open lender raises',
+  review_lender_funding: 'Confirm lender proof-of-payment funding',
+  review_lender_payouts: 'Approve lender interest and principal payouts',
+  review_lender_withdrawals: 'Approve lender withdrawal releases',
 };
 
 const VALID_PERMISSIONS = Object.keys(PERMISSION_SCOPES);
+
+// AD-P2-11: staff role templates. Each template is a named permission bundle
+// with a short default expiry so standing access is the exception; a grant
+// created from a template still caps at one year like any other grant.
+const ROLE_TEMPLATES = {
+  support_agent: {
+    permissions: ['manage_support', 'message_users'],
+    defaultExpiryDays: 14,
+  },
+  trust_safety_reviewer: {
+    permissions: ['moderate_content', 'manage_profile_visibility', 'manage_disputes'],
+    defaultExpiryDays: 14,
+  },
+  operations_dispatcher: {
+    permissions: ['manage_orders', 'manage_operations'],
+    defaultExpiryDays: 7,
+  },
+  access_reviewer: {
+    permissions: ['review_access_requests'],
+    defaultExpiryDays: 30,
+  },
+};
+exports.ROLE_TEMPLATES = ROLE_TEMPLATES;
 
 // Shared by workforce delegation validation so a delegation can never mint
 // an arbitrary permission string that no route understands.
@@ -198,10 +226,23 @@ exports.listGrants = async (req, res) => {
 exports.createGrant = async (req, res) => {
   try {
     const grantorId = req.user.id;
-    const { grantee_id, permissions, expires_at, notes, region_id = null } = req.body;
+    const { grantee_id, notes, region_id = null, template = null } = req.body;
+    let { permissions, expires_at } = req.body;
+
+    let roleTemplate = null;
+    if (template != null && template !== '') {
+      roleTemplate = Object.prototype.hasOwnProperty.call(ROLE_TEMPLATES, template)
+        ? ROLE_TEMPLATES[template]
+        : null;
+      if (!roleTemplate) return res.status(400).json({ error: 'Unknown role template.' });
+      if (!permissions?.length) permissions = roleTemplate.permissions;
+      if (!expires_at) {
+        expires_at = new Date(Date.now() + roleTemplate.defaultExpiryDays * 24 * 60 * 60 * 1000).toISOString();
+      }
+    }
 
     if (!grantee_id)           return res.status(400).json({ error: 'grantee_id is required.' });
-    if (!permissions?.length)  return res.status(400).json({ error: 'At least one permission is required.' });
+    if (!Array.isArray(permissions) || !permissions.length) return res.status(400).json({ error: 'At least one permission is required.' });
     if (!expires_at)           return res.status(400).json({ error: 'expires_at is required.' });
 
     // Validate permissions
@@ -259,8 +300,8 @@ exports.createGrant = async (req, res) => {
       action: 'permission_grant_create',
       targetType: 'admin_permission_grant',
       targetId: grantee_id,
-      description: `Granted [${permissions.join(', ')}] to ${granteeRows[0].email}${regionRow ? ` for region "${regionRow.name}"` : ''} until ${expiresAt.toISOString()}`,
-      after: { grant_id: rows[0].id, permissions, expires_at: expiresAt, region_id: region_id || null },
+      description: `Granted [${permissions.join(', ')}]${roleTemplate ? ` (template ${template})` : ''} to ${granteeRows[0].email}${regionRow ? ` for region "${regionRow.name}"` : ''} until ${expiresAt.toISOString()}`,
+      after: { grant_id: rows[0].id, permissions, expires_at: expiresAt, region_id: region_id || null, template: roleTemplate ? template : null },
       req,
     });
 
@@ -318,5 +359,10 @@ exports.getScopes = (req, res) => {
     key,
     description,
   }));
-  res.json({ scopes });
+  const templates = Object.entries(ROLE_TEMPLATES).map(([key, tpl]) => ({
+    key,
+    permissions: tpl.permissions,
+    defaultExpiryDays: tpl.defaultExpiryDays,
+  }));
+  res.json({ scopes, templates });
 };

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -118,9 +119,11 @@ export default function MyJobsPage() {
   const { scheduleUndo } = useUndo({ notify: notifyUndo });
   const undoLabel = t('undoToast.undo', { defaultValue: 'Undo' });
 
-  const fetchJobs = useCallback(async () => {
-    setLoading(true);
-    setError(false);
+  const fetchJobs = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setError(false);
+    }
     try {
       const [jobsRes, bookingsRes] = await Promise.all([
         api.get('/jobs/me/list'),
@@ -155,13 +158,16 @@ export default function MyJobsPage() {
       }
     } catch (err) {
       console.error('MyJobsPage: failed to load jobs', err);
-      setError(true);
+      if (!silent) setError(true);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => { fetchJobs(); }, [fetchJobs]);
+
+  // C-10: new bids, hires, bookings and job progress show up without a reload.
+  useLiveRefresh(() => fetchJobs({ silent: true }), { events: ['bid:created', 'bid:updated'], notificationTypes: ['bid_*', 'job_*', 'booking_*'] });
 
   const handleCancelJob = useCallback(() => {
     if (!cancelModal.id || cancelModal.type !== 'job') return;

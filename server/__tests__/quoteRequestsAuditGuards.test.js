@@ -11,7 +11,9 @@
 //  - #53 public creation caps metadata.photoAttachments at 10
 
 const { mockQuery, resetMocks } = require('./setup');
-const { createQuoteRequest, updateQuoteRequestAdmin } = require('../controllers/quoteRequestsController');
+const {
+  createQuoteRequest, updateQuoteRequestAdmin, getMyQuoteRequests, getQuoteRequest,
+} = require('../controllers/quoteRequestsController');
 
 const validBody = {
   first_name: 'Ada',
@@ -332,5 +334,49 @@ describe('admin updateQuoteRequestAdmin full-crew guards (P1-4-F02)', () => {
     }));
     // the request row itself must not be updated on conflict
     expect(mockQuery.mock.calls.find(([query]) => query.startsWith('UPDATE quote_requests'))).toBeFalsy();
+  });
+});
+
+describe('customer quote request reads hide staff-only fields (C-2)', () => {
+  const staffRow = {
+    id: 12,
+    user_id: 'user-1',
+    service_category: 'Electrical',
+    status: 'quoted',
+    details: 'Please provide a quote.',
+    admin_notes: 'INTERNAL: chargeback risk, do not discount',
+    assigned_to: 'staff-9',
+    assigned_at: '2026-11-01T10:00:00Z',
+    deadline_notice_sent_at: '2026-11-02T10:00:00Z',
+    response_deadline: null,
+  };
+
+  test('getMyQuoteRequests omits admin_notes and assignment internals but keeps customer fields', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ ...staffRow }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const res = response();
+    await getMyQuoteRequests({ user: { id: 'user-1' } }, res);
+
+    const { requests } = res.json.mock.calls[0][0];
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toEqual(expect.objectContaining({
+      id: 12, status: 'quoted', service_category: 'Electrical', services: [], deadline_passed: false,
+    }));
+    for (const field of ['admin_notes', 'assigned_to', 'assigned_at', 'deadline_notice_sent_at']) {
+      expect(requests[0]).not.toHaveProperty(field);
+    }
+    expect(JSON.stringify(res.json.mock.calls[0][0])).not.toContain('INTERNAL');
+  });
+
+  test('getQuoteRequest (owner view) omits the same staff-only fields', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...staffRow }] });
+    const res = response();
+    await getQuoteRequest({ params: { id: '12' }, user: { id: 'user-1' } }, res);
+
+    const body = res.json.mock.calls[0][0];
+    expect(body).toEqual(expect.objectContaining({ id: 12, status: 'quoted' }));
+    expect(body).not.toHaveProperty('admin_notes');
+    expect(body).not.toHaveProperty('assigned_to');
   });
 });

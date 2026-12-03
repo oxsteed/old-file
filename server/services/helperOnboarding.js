@@ -5,22 +5,24 @@
 // (columns written by real flows and verification webhooks), not from
 // users.onboarding_status, whose CHECK constraint allows only four values.
 //
-// P2-7-F11 writer contract: identity lives in three parallel column sets
-// (id_verified / identity_verified + didit_status / helper_profiles.is_identity_verified,
-// and background_check_passed / background_check_status). Every flow that
-// marks identity verified MUST write the full set together:
+// Audit H-1: Didit is the ONLY identity provider that satisfies helper work
+// eligibility. isIdentityVerified reads didit_status = 'verified' and nothing
+// else. The legacy id_verified / identity_verified columns and
+// helper_profiles.is_identity_verified are display/denormalised flags written
+// by the Didit webhooks together with didit_status; they are never sufficient
+// on their own, so a Stripe Identity result (which writes none of them) or a
+// stray single-column write cannot open a gate.
 //   - Didit webhook (diditController): didit_status + id_verified + identity_verified + helper_profiles.is_identity_verified
 //   - legacy Didit webhook (webhookController): same four
-//   - Stripe Identity webhook (verificationController): identity_verified + id_verified + helper_profiles.is_identity_verified
+//   - Stripe Identity webhook (verificationController): identity_verifications row only
 //   (Dec 1 audit batch, A2: the manual superAdmin verifyUser action is
 //   removed; the Didit webhook is the only writer of didit_status.)
-// Every flow that resolves a background check MUST write both
-// background_check_status and background_check_passed (Checkr webhook,
-// superAdmin). Readers must use the derived helpers below (isIdentityVerified,
-// backgroundState), never a single column, so a future single-column write
-// cannot silently split the gates. The directory's verified filter reads
-// helper_profiles.is_identity_verified directly, which is why webhooks must
-// reconcile it too.
+// Background checks keep a parallel pair: every flow that resolves one MUST
+// write both background_check_status and background_check_passed (Checkr
+// webhook, superAdmin). Readers must use the derived helpers below
+// (isIdentityVerified, backgroundState), never a single column. The
+// directory's verified filter reads helper_profiles.is_identity_verified
+// directly, which is why only the Didit webhooks may set it.
 const db = require('../db');
 
 const ONBOARDING_COLUMNS = `id, role, email_verified, profile_completed, contact_completed,
@@ -29,7 +31,7 @@ const ONBOARDING_COLUMNS = `id, role, email_verified, profile_completed, contact
   onboarding_status`;
 
 function isIdentityVerified(u = {}) {
-  return Boolean(u.id_verified || u.identity_verified || String(u.didit_status || '').toLowerCase() === 'verified');
+  return String(u.didit_status || '').toLowerCase() === 'verified';
 }
 
 function identitySubmitted(u = {}) {

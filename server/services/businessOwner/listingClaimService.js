@@ -76,29 +76,82 @@ async function queue({ status = 'pending' } = {}) {
   return { claims: rows };
 }
 
-async function decide(adminId, claimId, body) {
+// BO-5: approving a listing claim links a directory listing to a business, so
+// it needs (a) the claimant to have passed Didit and (b) two distinct admins.
+// The first admin's approval queues a `business_listing_claim_approve`
+// oversight action; a second admin decides it in the approvals queue and
+// approveClaimInTransaction applies the link inside that transaction.
+// Rejections only reduce what a claimant gets, so they stay one admin.
+async function approveClaimInTransaction(db, { claimId, adminId, requesterUserId = null, reason = null }) {
+  const { isIdentityVerified } = require('../helperOnboarding');
+  const { rows: [c] } = await db.query('SELECT * FROM business_listing_claims WHERE id=$1 FOR UPDATE', [claimId]);
+  if (!c) fail(404, 'not_found');
+  if (c.status !== 'pending') fail(409, 'claim_not_pending');
+  if (String(c.claimant_id) === String(adminId)) fail(403, 'self_review_forbidden');
+  if (requesterUserId && String(requesterUserId) === String(adminId)) fail(403, 'self_approval_forbidden');
+  const { rows: [claimant] } = await db.query('SELECT didit_status FROM users WHERE id=$1', [c.claimant_id]);
+  if (!isIdentityVerified(claimant || {})) fail(409, 'claimant_identity_required');
+  const { rows: [listing] } = await db.query('SELECT matched_business_id FROM prospect_businesses WHERE id=$1 FOR UPDATE', [c.prospect_id]);
+  if (listing.matched_business_id) fail(409, 'listing_already_claimed');
+  await db.query('UPDATE prospect_businesses SET matched_business_id=$2, updated_at=NOW() WHERE id=$1', [c.prospect_id, c.business_id]);
+  await db.query(`UPDATE business_listing_claims SET status='rejected', decided_at=NOW(), decision_reason='listing_claimed_by_another', updated_at=NOW()
+    WHERE prospect_id=$1 AND status='pending' AND id<>$2`, [c.prospect_id, c.id]);
+  const { rows: [row] } = await db.query(`UPDATE business_listing_claims SET status='approved', decided_by=$2, decided_at=NOW(), decision_reason=$3, updated_at=NOW()
+    WHERE id=$1 RETURNING *`, [claimId, adminId, reason]);
+  return row;
+}
+
+async function notifyDecision(out) {
+  await notify(out.claimant_id, out.status === 'approved' ? 'business_listing_claim_approved' : 'business_listing_claim_rejected',
+    { claim_id: out.id, business_id: out.business_id }, `listing-claim:${out.id}:${out.status}`, `/business/${out.business_id}/workspace/owner-console`);
+}
+
+async function decide(adminId, claimId, body, { requestPendingAction = null } = {}) {
   uuid(claimId, 'claim');
   if (!['approve', 'reject'].includes(body?.decision)) invalid('decision');
   const reason = text(body?.reason, 500, { required: body.decision === 'reject' });
+  if (body.decision === 'approve') {
+    const { rows: [c] } = await pool.query('SELECT * FROM business_listing_claims WHERE id=$1', [claimId]);
+    if (!c) fail(404, 'not_found');
+    if (c.status !== 'pending') fail(409, 'claim_not_pending');
+    if (String(c.claimant_id) === String(adminId)) fail(403, 'self_review_forbidden');
+    const queue = requestPendingAction || require('../oxsteedCreditPendingActionService').requestPendingAction;
+    const queued = await queue({
+      actionType: 'business_listing_claim_approve',
+      payload: { claimId, requesterUserId: adminId, reason },
+      requestedBy: adminId,
+      idempotencyKey: `business-listing-claim-approve:${claimId}`,
+    });
+    return { queued: true, pendingAction: queued.pendingAction, replayed: Boolean(queued.replayed) };
+  }
   const out = await withTransaction(pool, async db => {
     const { rows: [c] } = await db.query('SELECT * FROM business_listing_claims WHERE id=$1 FOR UPDATE', [claimId]);
     if (!c) fail(404, 'not_found');
     if (c.status !== 'pending') fail(409, 'claim_not_pending');
     if (String(c.claimant_id) === String(adminId)) fail(403, 'self_review_forbidden');
-    if (body.decision === 'approve') {
-      const { rows: [listing] } = await db.query('SELECT matched_business_id FROM prospect_businesses WHERE id=$1 FOR UPDATE', [c.prospect_id]);
-      if (listing.matched_business_id) fail(409, 'listing_already_claimed');
-      await db.query('UPDATE prospect_businesses SET matched_business_id=$2, updated_at=NOW() WHERE id=$1', [c.prospect_id, c.business_id]);
-      await db.query(`UPDATE business_listing_claims SET status='rejected', decided_at=NOW(), decision_reason='listing_claimed_by_another', updated_at=NOW()
-        WHERE prospect_id=$1 AND status='pending' AND id<>$2`, [c.prospect_id, c.id]);
-    }
-    const { rows: [row] } = await db.query(`UPDATE business_listing_claims SET status=$2, decided_by=$3, decided_at=NOW(), decision_reason=$4, updated_at=NOW()
-      WHERE id=$1 RETURNING *`, [claimId, body.decision === 'approve' ? 'approved' : 'rejected', adminId, reason]);
+    const { rows: [row] } = await db.query(`UPDATE business_listing_claims SET status='rejected', decided_by=$2, decided_at=NOW(), decision_reason=$3, updated_at=NOW()
+      WHERE id=$1 RETURNING *`, [claimId, adminId, reason]);
     return row;
   }, 'business_listing_claim_decide');
-  await notify(out.claimant_id, out.status === 'approved' ? 'business_listing_claim_approved' : 'business_listing_claim_rejected',
-    { claim_id: out.id, business_id: out.business_id }, `listing-claim:${out.id}:${out.status}`, `/business/${out.business_id}/workspace/owner-console`);
+  await notifyDecision(out);
   return out;
 }
 
-module.exports = { searchListings, submit, listMine, withdraw, queue, decide };
+// Oversight executor: runs in the second admin's decision transaction.
+async function executeClaimApproval({ client, payload, actorUserId }) {
+  const row = await approveClaimInTransaction(client, {
+    claimId: payload?.claimId,
+    adminId: actorUserId,
+    requesterUserId: payload?.requesterUserId || null,
+    reason: payload?.reason || null,
+  });
+  const result = { claimId: row.id, status: row.status, businessId: row.business_id };
+  Object.defineProperty(result, 'afterCommit', { value: () => notifyDecision(row) });
+  return result;
+}
+
+function registerOversightActions(register) {
+  register('business_listing_claim_approve', executeClaimApproval);
+}
+
+module.exports = { searchListings, submit, listMine, withdraw, queue, decide, approveClaimInTransaction, executeClaimApproval, registerOversightActions };

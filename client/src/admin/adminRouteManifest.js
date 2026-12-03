@@ -63,6 +63,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   // grants=[...four invest review permissions], the nav shows it to
   // admins, and the server scopes each queue (403 when unpermitted).
   investReviewQueue: defineRoute('/admin/invest/review-queue'),
+  lenderOversight: defineRoute('/admin/lender/oversight', { grant: 'review_lender_participation' }),
   foodOrders: defineRoute('/admin/food-orders', { grant: 'manage_orders' }),
   foodOrderDetail: defineRoute('/admin/food-orders/:id', { grant: 'manage_orders' }),
   // Track D: restaurant admin and support surfaces.
@@ -90,6 +91,9 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   directCatalog: defineRoute('/admin/direct-catalog', { grant: 'manage_operations' }),
   messages: defineRoute('/admin/messages', { grant: 'message_users' }),
   search: defineRoute('/admin/search', { grant: 'view_search_logs' }),
+  // AD-P2-9: per-function landing pages (support, trust, finance, operations).
+  // No grant of its own: it lists only the sidebar links the admin's grants allow.
+  workspaceHome: defineRoute('/admin/home/:area'),
   businesses: defineRoute('/admin/businesses', { grant: 'manage_users' }),
   toolRentals: defineRoute('/admin/tool-rentals', { grant: 'manage_operations' }),
   plannedNeeds: defineRoute('/admin/planned-needs', { grant: 'manage_operations' }),

@@ -1122,7 +1122,7 @@ const PARTNER_TRANSITIONS = {
   terminated: new Set(),
 };
 
-async function transitionPartner({ partnerId, targetStatus, expectedStatus, reason, actorUserId, correlationId, requestIp }) {
+async function transitionPartner({ partnerId, targetStatus, expectedStatus, reason, actorUserId, correlationId, requestIp, beforeTransition = null }) {
   const normalizedPartnerId = parsePositiveInt(partnerId, 'partnerId');
   const normalizedTarget = normalizeString(targetStatus, 24);
   if (!PARTNER_STATUSES.has(normalizedTarget)) throw new AppError('Invalid partner status', 400, 'invalid_partner_status');
@@ -1153,6 +1153,11 @@ async function transitionPartner({ partnerId, targetStatus, expectedStatus, reas
     }
     const normalizedReason = requireAuditReason(reason);
     requireAdministrativeActor(actorUserId, 'An identified administrator is required to change a Credit partner', 'credit_partner_actor_required');
+    // RC-12: a caller-supplied guard (the Didit gate for activation) runs on
+    // this transaction's client, after the partner row is locked and before
+    // the status flips, so a verification that lapses mid-request cannot slip
+    // between the check and the write.
+    if (typeof beforeTransition === 'function') await beforeTransition(client, partner);
     const { rows: updatedRows } = await client.query(
       `UPDATE oxsteed_credit_partners
           SET status = $1, updated_at = NOW()

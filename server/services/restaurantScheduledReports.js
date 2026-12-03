@@ -69,6 +69,7 @@ const { formatMinorUnits } = require('../utils/currencyPrecision');
 const { mapBounded } = require('../utils/boundedBatch');
 const { sendNotification } = require('./notificationService');
 const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { computeLabor, computeExceptions } = require('./restaurantPayrollService');
 const reportsController = require('../controllers/restaurantReportsController');
 const brandService = require('./restaurantBrandService');
@@ -331,6 +332,42 @@ async function buildScheduledReport(db, { restaurant, schedule, businessDate, as
   };
 }
 
+
+// R-14: scheduled-report mail uses the shared branded layout (logo, localized
+// footer, dark-mode safe) instead of a bare text body. The recipient list is
+// plain addresses, so the language follows the report payload or schedule and
+// defaults to English.
+const REPORT_EMAIL_COPY = {
+  en: { eyebrow: 'RESTAURANT REPORTS', title: 'Scheduled report', type: 'Report', date: 'Business date', asOf: 'Snapshot as of', notLocked: 'This is a snapshot, not a locked close.', cta: 'Open reports' },
+  es: { eyebrow: 'INFORMES DEL RESTAURANTE', title: 'Informe programado', type: 'Informe', date: 'Fecha comercial', asOf: 'Instantánea a las', notLocked: 'Es una instantánea, no un cierre bloqueado.', cta: 'Abrir informes' },
+  fr: { eyebrow: 'RAPPORTS DU RESTAURANT', title: 'Rapport planifié', type: 'Rapport', date: 'Date commerciale', asOf: 'Instantané au', notLocked: 'Il s’agit d’un instantané, pas d’une clôture verrouillée.', cta: 'Ouvrir les rapports' },
+  ht: { eyebrow: 'RAPÒ RESTORAN', title: 'Rapò pwograme', type: 'Rapò', date: 'Dat biznis', asOf: 'Foto nan dat', notLocked: 'Sa a se yon foto, se pa yon fèmti ki bloke.', cta: 'Louvri rapò yo' },
+  ar: { eyebrow: 'تقارير المطعم', title: 'تقرير مجدول', type: 'التقرير', date: 'تاريخ العمل', asOf: 'لقطة بتاريخ', notLocked: 'هذه لقطة وليست إغلاقاً مقفلاً.', cta: 'فتح التقارير' },
+};
+
+function renderScheduledReportEmail({ payload, schedule }) {
+  const language = Object.keys(REPORT_EMAIL_COPY).includes(String(payload?.language || schedule?.language || '').toLowerCase())
+    ? String(payload?.language || schedule?.language).toLowerCase()
+    : 'en';
+  const copy = REPORT_EMAIL_COPY[language];
+  const subject = `${copy.title}: ${payload.report_type} (${payload.business_date})`;
+  const rendered = renderOxSteedEmail({
+    language,
+    title: copy.title,
+    preheader: payload.summary,
+    eyebrow: copy.eyebrow,
+    intro: payload.summary,
+    details: [
+      { label: copy.type, value: payload.report_type },
+      { label: copy.date, value: payload.business_date },
+      { label: copy.asOf, value: payload.as_of },
+    ],
+    notice: { tone: 'neutral', title: copy.notLocked, body: `${copy.asOf} ${payload.as_of}` },
+    cta: { label: copy.cta, url: '/restaurants/merchant?tab=operations&ops=reports' },
+  });
+  return { subject, html: rendered.html, text: rendered.text };
+}
+
 async function deliverScheduledReport(db, { schedule, payload, deliveryId = null } = {}) {
   // Domain 9 audit #5: the cap is re-applied here so a schedule
   // created before it existed cannot send to an unbounded list.
@@ -412,7 +449,7 @@ async function deliverScheduledReport(db, { schedule, payload, deliveryId = null
         snapshot: true,
         locked_close: false,
       },
-      action_url: '/restaurants/merchant?tab=reports',
+      action_url: '/restaurants/merchant?tab=operations&ops=reports', // Dec 2 B1 (S3): was ?tab=reports, which the merchant page does not accept; reports is a module inside the operations desk (?ops=)
       idempotencyKey: `scheduled-report:${schedule.id}:${payload.business_date}:${userId}`,
     }));
     results.forEach((result, index) => countResult(pendingUsers[index], 'user', 'in_app', result));
@@ -424,10 +461,12 @@ async function deliverScheduledReport(db, { schedule, payload, deliveryId = null
     }
   }
   if (channel === 'email' || channel === 'both') {
+    const emailContent = renderScheduledReportEmail({ payload, schedule });
     const results = await mapBounded(pendingEmails, SEND_CONCURRENCY, async (email) => sendEmail({
       to: email,
-      subject: `Scheduled report: ${payload.report_type} (${payload.business_date})`,
-      text: `${payload.summary}\nSnapshot as of ${payload.as_of}; not a locked close.`,
+      subject: emailContent.subject,
+      text: emailContent.text,
+      html: emailContent.html,
       idempotencyKey: `scheduled-report:${schedule.id}:${payload.business_date}:${email}`,
     }));
     results.forEach((result, index) => countResult(pendingEmails[index], 'email', 'email', result));
@@ -737,6 +776,7 @@ async function runDueScheduledReports(db = pool, { now = new Date(), fence = nul
 }
 
 module.exports = {
+  renderScheduledReportEmail,
   REPORT_TYPES,
   FREQUENCIES,
   CHANNELS,

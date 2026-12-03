@@ -44,8 +44,7 @@ async function collect(business, ctx) {
       };
       const dest = {
         type: 'route',
-        route: `/business/${business.id}/refunds`,
-        params: { refundId: String(r.id) },
+        route: `/disputes`, // Dec 2 A13 (D-1106): was /business/:id/refunds?refundId= (404); re-point only, no refunds queue built (D-1106)
       };
       if (r.status === 'failed') {
         items.push(buildItem({

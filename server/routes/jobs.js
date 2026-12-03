@@ -90,8 +90,8 @@ router.post('/:id/payment-reauthorization/:attemptId/confirm', ...reauthGuards, 
 const customerRefundRequests = require('../controllers/customerRefundRequestController');
 router.post('/:id/refund-request', authenticate, rejectImpersonated, paymentsLimiter, customerRefundRequests.requestRefund);
 router.get('/:id/refund-requests', authenticate, generalLimiter, customerRefundRequests.listRefundRequests);
-router.post('/:id/cancel',    authenticate, cancelJob);
-router.post('/:id/start',    authenticate, startJob);
+router.post('/:id/cancel',    authenticate, rejectImpersonated, cancelJob);
+router.post('/:id/start',    authenticate, rejectImpersonated, startJob);
 // G-15: helper marks arrival (customer notified); either party marks a no-show.
 // Group 4 rest (181): job-level reschedule proposals (jobs without an appointment).
 const jobReschedule = require('../services/jobRescheduleService');
@@ -106,17 +106,17 @@ router.post('/:id/change-requests/:requestId/respond', authenticate, rejectImper
 const jobHandback = require('../services/jobHandbackService');
 // Group 4 rest item 184: the assigned helper hands a hired job back before it starts.
 router.post('/:id/hand-back', authenticate, rejectImpersonated, jobEditLimiter, async (req, res, next) => { try { res.json({ handback: await jobHandback.handBack(req.user.id, req.params.id, req.body) }); } catch (e) { next(e); } });
-router.post('/:id/arrive',   authenticate, markJobArrived);
-router.post('/:id/attendance', authenticate, confirmJobAttendance);
+router.post('/:id/arrive',   authenticate, rejectImpersonated, markJobArrived);
+router.post('/:id/attendance', authenticate, rejectImpersonated, confirmJobAttendance);
 // G5-5 (265): job exceptions, participant-scoped and manager-routed.
 router.get('/:id/exceptions', authenticate, getJobExceptions);
-router.post('/:id/exceptions', authenticate, raiseJobException);
-router.patch('/:id/exceptions/:exceptionId', authenticate, updateJobException);
-router.post('/:id/no-show',  authenticate, markJobNoShow);
+router.post('/:id/exceptions', authenticate, rejectImpersonated, raiseJobException);
+router.patch('/:id/exceptions/:exceptionId', authenticate, rejectImpersonated, updateJobException);
+router.post('/:id/no-show',  authenticate, rejectImpersonated, markJobNoShow);
 // G-16: customer asks for changes on a completion request (rework, not a dispute).
-router.post('/:id/request-changes', authenticate, requestJobChanges);
-router.post('/:id/complete', authenticate, completeJob);
-router.post('/:id/close',    authenticate, closeJob);
+router.post('/:id/request-changes', authenticate, rejectImpersonated, requestJobChanges);
+router.post('/:id/complete', authenticate, rejectImpersonated, completeJob);
+router.post('/:id/close',    authenticate, rejectImpersonated, closeJob);
 
 // Route-local JSON error handler for consistent API responses when this router
 // is mounted without the global server error handler (tests, serverless, etc.).

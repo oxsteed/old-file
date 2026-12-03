@@ -1,6 +1,9 @@
 'use strict';
+const crypto = require('crypto');
 const mediaSafety = require('../services/mediaSafetyPolicy');
 const { verifiedActorSql } = require('../services/mediaPublisherPolicy');
+const { diditVerifiedSql } = require('../utils/diditGate');
+const { requestPendingAction } = require('../services/oxsteedCreditPendingActionService');
 
 // OxSteed Media admin: flag queue + post moderation.
 
@@ -262,6 +265,15 @@ async function reviewFlag(req, res) {
 
 async function getFlagEvidence(req, res) {
   try {
+    // Dec 2 audit batch (C3, P3-16): the route param is a FLAG id
+    // (GET /flags/:id/evidence), but the post lookup below used it as a
+    // POST id and 404d unless the two UUIDs happened to match. Resolve the
+    // flag to its post first, then load that post's evidence.
+    const flag = await pool.query(
+      'SELECT post_id FROM media_post_flags WHERE id = $1',
+      [req.params.id]
+    );
+    if (!flag.rows[0]) return res.status(404).json({ error: 'Flag not found' });
     const { rows } = await pool.query(
       `SELECT p.id, p.body, p.visibility, p.moderation_state, p.moderation_reason,
               p.processing_status, p.csam_status, p.created_at,
@@ -278,7 +290,7 @@ async function getFlagEvidence(req, res) {
               COALESCE((SELECT json_agg(f ORDER BY f.created_at DESC)
                   FROM media_post_flags f WHERE f.post_id = p.id), '[]'::json) AS flags
          FROM media_posts p JOIN media_actors a ON a.id = p.actor_id
-        WHERE p.id = $1`, [req.params.id]
+        WHERE p.id = $1`, [flag.rows[0].post_id]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Post not found' });
     return res.json({ evidence: rows[0] });
@@ -294,75 +306,142 @@ async function restorePost(req, res) {
   // ADM-028: a DMCA takedown finally has a restore path, but lifting a legal
   // takedown requires an explicit counter-notice reference — a plain
   // "restore" must never silently undo a DMCA removal.
+  // Dec 2 audit batch (B12, P2-14): restoring a removed post now needs a
+  // second, distinct admin. This endpoint only REQUESTS the restore and
+  // queues a `media_post_restore` oversight action (see
+  // services/mediaPostRestoreService.js); the admin who removed the post
+  // cannot approve its restore, and neither can the admin who requested
+  // it. The executor re-checks every safety gate at decision time.
   const counterNoticeRef = String(req.body?.counterNoticeRef || '').trim();
-  const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    const { rows } = await client.query(
+    const { rows } = await pool.query(
       `SELECT p.*, a.actor_type, ${verifiedActorSql('a')} AS current_actor_verified
          FROM media_posts p JOIN media_actors a ON a.id = p.actor_id
-        WHERE p.id = $1 AND p.deleted_at IS NULL FOR UPDATE OF p`, [req.params.id]
+        WHERE p.id = $1 AND p.deleted_at IS NULL`,
+      [req.params.id]
     );
     if (!rows[0]) {
-      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Post not found' });
     }
     const post = rows[0];
     if (['safety_blocked'].includes(post.moderation_state)
         || post.csam_status === 'flagged' || post.processing_status === 'blocked') {
-      await client.query('ROLLBACK');
       return res.status(409).json({ error: 'This post is protected by a safety block and cannot be restored.', code: 'media_restore_safety_blocked' });
     }
-    if (post.moderation_state === 'dmca_removed' && counterNoticeRef.length < 10) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'A DMCA counter-notice reference is required to restore a DMCA takedown.', code: 'media_restore_dmca_ref_required' });
+    if (post.visibility !== 'removed') {
+      return res.status(409).json({ error: 'This post is not in a removed state.', code: 'media_restore_not_removed' });
     }
-    const { rows: assets } = await client.query(
-      `SELECT * FROM media_post_assets WHERE post_id = $1 FOR UPDATE`, [req.params.id]
+    if (post.moderation_state === 'dmca_removed') {
+      if (counterNoticeRef.length < 10) {
+        return res.status(400).json({ error: 'A DMCA counter-notice reference is required to restore a DMCA takedown.', code: 'media_restore_dmca_ref_required' });
+      }
+      // The reference must match a counter-notice recorded for this post
+      // (see recordCounterNotice); any unrecorded string fails closed.
+      const { rows: notices } = await pool.query(
+        `SELECT id FROM media_counter_notices WHERE post_id = $1 AND reference = $2 LIMIT 1`,
+        [req.params.id, counterNoticeRef]
+      );
+      if (!notices[0]) {
+        return res.status(400).json({ error: 'The counter-notice reference does not match a recorded counter-notice for this post.', code: 'media_restore_dmca_ref_unknown' });
+      }
+    }
+    const { rows: assets } = await pool.query(
+      `SELECT * FROM media_post_assets WHERE post_id = $1`,
+      [req.params.id]
     );
     if (post.current_actor_verified !== true || post.processing_status !== 'ready'
         || !mediaSafety.postVerdictAllowed(post.csam_status)
         || assets.some((asset) => !mediaSafety.assetReady(asset))) {
-      await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Current verification and safety checks must pass before restore.', code: 'media_restore_safety_pending' });
     }
-    await client.query(
-      `UPDATE media_posts
-          SET visibility = 'public', moderation_state = 'clear', moderation_reason = $2,
-              moderation_updated_by = $3, moderation_updated_at = NOW(),
-              admin_override_by = $3, admin_override_at = NOW(), admin_override_reason = $2
-        WHERE id = $1`, [req.params.id, reason, req.user.id]
-    );
-    // ADM-028: a DMCA restore must also lift the DMCA revocation markers, not
-    // just the admin_removed ones, or the post stays dark after restore.
-    await client.query(
-      `UPDATE media_post_assets
-          SET delivery_revoked_at = NULL, delivery_revoke_reason = NULL
-        WHERE post_id = $1 AND delivery_revoke_reason IN ('admin_removed', 'dmca_removed')`, [req.params.id]
-    );
-    await client.query(
-      `UPDATE media_asset_cleanup_jobs SET status = 'done', updated_at = NOW()
-        WHERE post_id = $1 AND status IN ('pending','failed') AND reason IN ('admin_removed', 'dmca_removed')`, [req.params.id]
-    );
-    await auditService.logAdminAction({
-      adminId: req.user.id, action: 'media_post_restored', targetType: 'media_post', targetId: req.params.id,
-      description: post.moderation_state === 'dmca_removed'
-        ? 'Administrator restored a DMCA-taken-down Media post against a recorded counter-notice reference.'
-        : 'Administrator restored a Media post after current safety checks.',
-      before: { visibility: post.visibility, moderation_state: post.moderation_state },
-      after: {
-        visibility: 'public', moderation_state: 'clear', reason,
-        ...(post.moderation_state === 'dmca_removed' ? { counter_notice_ref: counterNoticeRef } : {}),
-      }, client, throwOnError: true,
+    const idempotencyKey = (typeof req.get === 'function' && req.get('Idempotency-Key'))
+      || req.body?.idempotencyKey || req.body?.idempotency_key
+      || `media-post-restore:${req.params.id}:${crypto.createHash('sha256').update(`${reason}:${counterNoticeRef}`).digest('hex').slice(0, 16)}`;
+    const result = await requestPendingAction({
+      actionType: 'media_post_restore',
+      payload: {
+        postId: req.params.id,
+        reason,
+        counterNoticeRef: counterNoticeRef || undefined,
+        requesterUserId: req.user.id,
+        removedBy: post.moderation_updated_by || null,
+        moderationState: post.moderation_state,
+      },
+      requestedBy: req.user.id,
+      idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey.slice(0, 160) : '',
+      requestIp: req.ip || null,
+      correlationId: req.correlationId || (typeof req.get === 'function' && req.get('X-Request-ID')) || null,
     });
-    await client.query('COMMIT');
-    return res.json({ ok: true, restored: true, moderation_state: 'clear' });
+    if (result.executed) {
+      return res.status(result.result && result.result.replayed ? 200 : 201).json(result.result);
+    }
+    return res.status(result.replayed ? 200 : 202).json({
+      pendingAction: result.pendingAction,
+      replayed: Boolean(result.replayed),
+    });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
     logger.error('mediaAdmin.restorePost error', { message: err.message });
-    return sendMediaError(res, err, 'Failed to restore post');
-  } finally {
-    client.release();
+    return sendMediaError(res, err, 'Could not queue the post restore.');
+  }
+}
+
+// Dec 2 audit batch (B12, P2-14): record a DMCA counter-notice that
+// arrived for a removed post. A restore of a dmca_removed post must quote
+// a reference recorded here; the restore endpoint checks the exact match
+// and a second admin approves the restore itself.
+async function recordCounterNotice(req, res) {
+  const reference = String(req.body?.reference || '').trim();
+  const statement = typeof req.body?.statement === 'string' ? req.body.statement.trim().slice(0, 4000) : '';
+  if (reference.length < 3) {
+    return res.status(400).json({ error: 'A counter-notice reference is required.', code: 'media_counter_notice_ref_required' });
+  }
+  try {
+    const { rows: posts } = await pool.query(
+      `SELECT id, moderation_state FROM media_posts WHERE id = $1 AND deleted_at IS NULL`,
+      [req.params.id]
+    );
+    if (!posts[0]) return res.status(404).json({ error: 'Post not found' });
+    const { rows } = await pool.query(
+      `INSERT INTO media_counter_notices (post_id, reference, statement, recorded_by)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (post_id, reference) DO NOTHING
+       RETURNING id, post_id, reference, statement, recorded_by, recorded_at`,
+      [req.params.id, reference, statement, req.user.id]
+    );
+    if (!rows[0]) {
+      return res.status(409).json({ error: 'That reference is already recorded for this post.', code: 'media_counter_notice_duplicate' });
+    }
+    await auditService.logAdminAction({
+      adminId: req.user.id,
+      action: 'media_counter_notice_recorded',
+      targetType: 'media_post',
+      targetId: req.params.id,
+      description: 'Administrator recorded a DMCA counter-notice reference for a removed Media post.',
+      after: { counter_notice_ref: reference },
+      throwOnError: true,
+    });
+    return res.status(201).json({ notice: rows[0] });
+  } catch (err) {
+    logger.error('mediaAdmin.recordCounterNotice error', { message: err.message });
+    return sendMediaError(res, err, 'Could not record the counter-notice.');
+  }
+}
+
+async function listCounterNotices(req, res) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT n.id, n.post_id, n.reference, n.statement, n.recorded_by, n.recorded_at,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS recorded_by_name
+         FROM media_counter_notices n
+         LEFT JOIN users u ON u.id = n.recorded_by
+        WHERE n.post_id = $1
+        ORDER BY n.recorded_at ASC`,
+      [req.params.id]
+    );
+    return res.json({ notices: rows });
+  } catch (err) {
+    logger.error('mediaAdmin.listCounterNotices error', { message: err.message });
+    return sendMediaError(res, err, 'Could not load counter-notices.');
   }
 }
 
@@ -374,7 +453,7 @@ async function approvePost(req, res) {
     await client.query('BEGIN');
     const { rows } = await client.query(
       `SELECT p.id, p.visibility, p.processing_status, p.csam_status,
-              u.is_verified AS is_verified, a.actor_type,
+              ${diditVerifiedSql('u')} AS didit_verified, a.actor_type,
               ${verifiedActorSql('a')} AS current_actor_verified
          FROM media_posts p
          JOIN media_actors a ON a.id = p.actor_id
@@ -405,7 +484,7 @@ async function approvePost(req, res) {
     if (post.visibility === 'removed' || post.processing_status !== 'ready'
         || !mediaSafety.postVerdictAllowed(post.csam_status)
         || assets.some((asset) => !mediaSafety.assetReady(asset))
-        || (videos.length > 0 && !post.is_verified)) {
+        || (videos.length > 0 && !post.didit_verified)) {
       await client.query('ROLLBACK');
       return res.status(409).json({
         error: 'Required safety checks and processing must finish before this post can be approved.',
@@ -563,6 +642,8 @@ module.exports = {
   listPendingPosts,
   reviewFlag,
   restorePost,
+  recordCounterNotice,
+  listCounterNotices,
   approvePost,
   takedownByPublicUrl,
   listCommunitySuggestions,

@@ -48,6 +48,8 @@ function expectProposal(res, kind, key, value) {
   expect(mockQuery.mock.calls.some(([sql, params]) => /INSERT INTO admin_audit_log/.test(sql) && params.includes('settings_change_proposed'))).toBe(true);
 }
 
+// Uploads audit AD-P1-4 (control-plane maker-checker): direct settings/flag
+// writes propose change requests; a different admin approves via approve_settings.
 describe('admin control-plane hardening', () => {
   test('rejects an out-of-range setting without proposing or updating it', async () => {
     mockProposal({ key: 'bid_expiry_hours', value: '72', value_type: 'number', min_numeric_value: 1, max_numeric_value: 720, version: 3 });

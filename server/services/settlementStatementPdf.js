@@ -29,6 +29,9 @@
 
 const path = require('path');
 const PDFDocument = require('pdfkit');
+// LB-6: the header carries the real OxSteed mark, not just a text wordmark.
+const LOGO_PATH = path.join(__dirname, '../assets/brand/oxsteed-logo.png');
+const LOGO_SIZE = 28;
 const {
   text, languageCopy, amount, utcDate, visualRuns, RENDERER_VERSIONS, amendmentMoneyKeys,
 } = require('./creditStatementPdf');
@@ -637,12 +640,22 @@ async function renderSettlementStatementPdf(document, { language = 'en' } = {}) 
     });
     y += 14;
   }
+  const logoX = rtl ? PAGE.margin + width - LOGO_SIZE : PAGE.margin;
+  const wordmarkX = rtl ? PAGE.margin : PAGE.margin + LOGO_SIZE + 8;
+  const wordmarkWidth = width - LOGO_SIZE - 8;
+  function drawLogo() {
+    try { doc.image(LOGO_PATH, logoX, 24, { width: LOGO_SIZE, height: LOGO_SIZE }); } catch (_) { /* the text wordmark still names the issuer */ }
+  }
+  function drawWordmark() {
+    drawLine('OxSteed', wordmarkX, 26, wordmarkWidth, { size: 22, bold: true, direction: false, align: rtl ? 'right' : 'left' });
+  }
   function newPage(first) {
     doc.addPage();
     if (first) {
+      artifact('Layout', [logoX, 24, logoX + LOGO_SIZE, 24 + LOGO_SIZE], drawLogo);
       struct('P', () => {
         doc.rect(0, 0, PAGE.width, 6).fill(COLORS.accent);
-        drawLine('OxSteed', PAGE.margin, 26, width, { size: 22, bold: true, direction: false, align: rtl ? 'right' : 'left' });
+        drawWordmark();
       });
       struct('P', () => block(l[s.product], PAGE.margin, 59, width, { size: 10, color: COLORS.muted }));
       struct('H1', () => drawLine(l.title, PAGE.margin, 86, width, { size: 18, bold: true }));
@@ -654,7 +667,8 @@ async function renderSettlementStatementPdf(document, { language = 'en' } = {}) 
     } else {
       artifact('Layout', [PAGE.margin, 14, PAGE.margin + width, 168], () => {
         doc.rect(0, 0, PAGE.width, 6).fill(COLORS.accent);
-        drawLine('OxSteed', PAGE.margin, 26, width, { size: 22, bold: true, direction: false, align: rtl ? 'right' : 'left' });
+        drawLogo();
+        drawWordmark();
         block(l[s.product], PAGE.margin, 59, width, { size: 10, color: COLORS.muted });
         drawLine(l.title, PAGE.margin, 86, width, { size: 18, bold: true });
         drawLine(l[s.kind], PAGE.margin, 121, width, { size: 9, color: COLORS.accent, bold: true });

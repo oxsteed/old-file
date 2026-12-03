@@ -14,9 +14,24 @@ jest.mock('../middleware/rateLimiter', () => ({
   connectAccountLimiter: (_req, _res, next) => next(),
 }));
 
+// R-5: admin connect/disconnect requests queue for a second admin through the
+// real dual-approval contract; the queue itself is stubbed so these tests
+// assert what the route hands it and that nothing else happens.
+jest.mock('../services/dualApprovalService', () => ({
+  ...jest.requireActual('../services/dualApprovalService'),
+  requestMoneyMovementApproval: jest.fn(),
+  getLatestDecidedApprovalId: jest.fn(),
+}));
+jest.mock('../services/auditService', () => ({
+  ...jest.requireActual('../services/auditService'),
+  logAdminAction: jest.fn().mockResolvedValue(undefined),
+}));
+
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
+const dualApproval = require('../services/dualApprovalService');
+const { logAdminAction } = require('../services/auditService');
 
 const restaurantPayoutRoutes = require('../routes/restaurantPayouts');
 
@@ -70,9 +85,23 @@ function mockAuth(user, ...extras) {
   extras.forEach((e) => mockQuery.mockResolvedValueOnce(e));
 }
 
+function queuedGate(movementType, overrides = {}) {
+  return {
+    queued: true,
+    replay: false,
+    approval: {
+      id: 900, movement_type: movementType, reference_key: `restaurant-payout:${RESTAURANT_ID}`,
+      amount_cents: 1, currency_code: 'USD', status: 'pending', requested_by: 3,
+      ...overrides,
+    },
+  };
+}
+
 beforeEach(() => {
   resetMocks();
   jest.clearAllMocks();
+  dualApproval.getLatestDecidedApprovalId.mockResolvedValue('0');
+  dualApproval.requestMoneyMovementApproval.mockReset();
   stripeMock.accounts.create.mockReset();
   stripeMock.accounts.retrieve.mockReset();
   stripeMock.accounts.del.mockReset();
@@ -199,20 +228,117 @@ describe('POST /api/restaurants/:id/payouts/connect', () => {
     expect(res.body.message).toBe('Account already set up');
   });
 
-  test('super_admin can connect for a restaurant they do not own', async () => {
-    stripeMock.accounts.create.mockResolvedValue({ id: 'acct_rest_7' });
+  test('super_admin connect only QUEUES a second-admin approval and never touches Stripe (R-5)', async () => {
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue(queuedGate('restaurant_payout_connect'));
     mockAuth(
       baseUser({ id: 3, email: 'super@test.com', role: 'super_admin' }),
-      { rows: [{ id: RESTAURANT_ID }] },
-      { rows: [] },
-      { rows: [{ stripe_account_id: 'acct_rest_7' }] }
+      { rows: [{ id: RESTAURANT_ID }] }
     );
     const res = await request(buildApp())
       .post(`/api/restaurants/${RESTAURANT_ID}/payouts/connect`)
       .set('Authorization', `Bearer ${SUPER_TOKEN}`)
+      .set('Idempotency-Key', 'payout-connect-7-a')
+      .send({ reason: 'owner asked support to connect' });
+    expect(res.status).toBe(202);
+    expect(res.body.code).toBe('money_movement_pending_approval');
+    expect(res.body.approval).toMatchObject({ id: 900, movementType: 'restaurant_payout_connect', status: 'pending' });
+    expect(dualApproval.requestMoneyMovementApproval).toHaveBeenCalledWith(expect.objectContaining({
+      movementType: 'restaurant_payout_connect',
+      forceQueue: true,
+      referenceKey: `restaurant-payout-connect:${RESTAURANT_ID}`,
+      requestedBy: 3,
+      idempotencyKey: 'payout-connect-7-a',
+      payload: expect.objectContaining({ restaurantId: RESTAURANT_ID, action: 'connect', makerAdminId: 3 }),
+    }));
+    expect(stripeMock.accounts.create).not.toHaveBeenCalled();
+    const sqlText = mockQuery.mock.calls.map(([sql]) => String(sql)).join('\n');
+    expect(sqlText).not.toContain('INSERT INTO restaurant_connect_accounts');
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      adminId: 3, action: 'restaurant_payout_connect_requested', throwOnError: true,
+    }));
+  });
+
+  test('admin connect default idempotency key folds in the latest decided approval so a new request queues afresh', async () => {
+    dualApproval.getLatestDecidedApprovalId.mockResolvedValue('55');
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue(queuedGate('restaurant_payout_connect'));
+    mockAuth(baseUser({ id: 3, email: 'super@test.com', role: 'super_admin' }), { rows: [{ id: RESTAURANT_ID }] });
+    await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/connect`)
+      .set('Authorization', `Bearer ${SUPER_TOKEN}`)
       .send({});
-    expect(res.status).toBe(200);
-    expect(res.body.url).toBe('https://stripe.com/onboard');
+    expect(dualApproval.requestMoneyMovementApproval).toHaveBeenCalledWith(expect.objectContaining({
+      idempotencyKey: `restaurant-payout-connect:${RESTAURANT_ID}:55`,
+    }));
+  });
+
+  test('a replayed admin connect request does not write a second audit row', async () => {
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue({ ...queuedGate('restaurant_payout_connect'), replay: true });
+    mockAuth(baseUser({ id: 3, email: 'super@test.com', role: 'super_admin' }), { rows: [{ id: RESTAURANT_ID }] });
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/connect`)
+      .set('Authorization', `Bearer ${SUPER_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(202);
+    expect(res.body.replay).toBe(true);
+    expect(logAdminAction).not.toHaveBeenCalled();
+  });
+
+  test('admin connect fails closed when the approval was not queued', async () => {
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue({ queued: false });
+    mockAuth(baseUser({ id: 3, email: 'super@test.com', role: 'super_admin' }), { rows: [{ id: RESTAURANT_ID }] });
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/connect`)
+      .set('Authorization', `Bearer ${SUPER_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe('payout_connection_not_queued');
+    expect(stripeMock.accounts.create).not.toHaveBeenCalled();
+  });
+
+  test('an admin holding only view_financials (not manage_financials) is rejected', async () => {
+    mockAuth(
+      baseUser({ id: 4, email: 'admin@test.com', role: 'admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/connect`)
+      .set('Authorization', `Bearer ${ADMIN_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(403);
+    const grantLookup = mockQuery.mock.calls.find(([, params]) => Array.isArray(params) && params.includes('manage_financials'));
+    expect(grantLookup).toBeTruthy();
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+  });
+
+  test('an admin with manage_financials queues; the grant row is what unlocks the request', async () => {
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue(queuedGate('restaurant_payout_connect', { requested_by: 4 }));
+    mockAuth(
+      baseUser({ id: 4, email: 'admin@test.com', role: 'admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [{ region_id: null, grant_source: 'direct' }] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/connect`)
+      .set('Authorization', `Bearer ${ADMIN_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(202);
+    expect(dualApproval.requestMoneyMovementApproval).toHaveBeenCalledWith(expect.objectContaining({ requestedBy: 4 }));
+  });
+
+  test('impersonated sessions cannot connect, even as the owner', async () => {
+    const impersonatedOwner = jwt.sign(
+      { typ: 'access', sid: 'test-session', id: 1, email: 'owner@test.com', role: 'customer', impersonated_by: 'admin-9' },
+      process.env.JWT_SECRET
+    );
+    mockAuth(baseUser(), OWNER_ACCESS);
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/connect`)
+      .set('Authorization', `Bearer ${impersonatedOwner}`)
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
+    expect(stripeMock.accounts.create).not.toHaveBeenCalled();
   });
 
   test('regular admin without the grant is rejected', async () => {
@@ -304,6 +430,82 @@ describe('POST /api/restaurants/:id/payouts/disconnect', () => {
       .send({});
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+    expect(stripeMock.accounts.del).not.toHaveBeenCalled();
+  });
+});
+
+describe('admin disconnect (R-5)', () => {
+  test('super_admin disconnect queues a second-admin approval bound to the linked account; nothing is deleted', async () => {
+    dualApproval.requestMoneyMovementApproval.mockResolvedValue(queuedGate('restaurant_payout_disconnect'));
+    mockAuth(
+      baseUser({ id: 3, email: 'super@test.com', role: 'super_admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [CONNECT_ROW] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/disconnect`)
+      .set('Authorization', `Bearer ${SUPER_TOKEN}`)
+      .set('Idempotency-Key', 'payout-disconnect-7-a')
+      .send({ reason: 'fraud review' });
+    expect(res.status).toBe(202);
+    expect(res.body.approval).toMatchObject({ movementType: 'restaurant_payout_disconnect', status: 'pending' });
+    expect(dualApproval.requestMoneyMovementApproval).toHaveBeenCalledWith(expect.objectContaining({
+      movementType: 'restaurant_payout_disconnect',
+      forceQueue: true,
+      referenceKey: `restaurant-payout-disconnect:${RESTAURANT_ID}`,
+      idempotencyKey: 'payout-disconnect-7-a',
+      payload: expect.objectContaining({ stripeAccountId: 'acct_rest_7', action: 'disconnect', makerAdminId: 3, reason: 'fraud review' }),
+    }));
+    expect(stripeMock.accounts.del).not.toHaveBeenCalled();
+    const sqlText = mockQuery.mock.calls.map(([sql]) => String(sql)).join('\n');
+    expect(sqlText).not.toContain('DELETE FROM restaurant_connect_accounts');
+    expect(sqlText).not.toContain('UPDATE restaurant_payouts');
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      adminId: 3, action: 'restaurant_payout_disconnect_requested', throwOnError: true,
+    }));
+  });
+
+  test('admin disconnect with no linked account is a no-op and queues nothing', async () => {
+    mockAuth(
+      baseUser({ id: 3, email: 'super@test.com', role: 'super_admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/disconnect`)
+      .set('Authorization', `Bearer ${SUPER_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+  });
+
+  test('an admin without manage_financials is rejected before anything is queued', async () => {
+    mockAuth(
+      baseUser({ id: 4, email: 'admin@test.com', role: 'admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/disconnect`)
+      .set('Authorization', `Bearer ${ADMIN_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(403);
+    expect(dualApproval.requestMoneyMovementApproval).not.toHaveBeenCalled();
+    expect(stripeMock.accounts.del).not.toHaveBeenCalled();
+  });
+
+  test('impersonated sessions cannot disconnect', async () => {
+    const impersonatedOwner = jwt.sign(
+      { typ: 'access', sid: 'test-session', id: 1, email: 'owner@test.com', role: 'customer', impersonated_by: 'admin-9' },
+      process.env.JWT_SECRET
+    );
+    mockAuth(baseUser(), OWNER_ACCESS, { rows: [CONNECT_ROW] });
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/payouts/disconnect`)
+      .set('Authorization', `Bearer ${impersonatedOwner}`)
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
     expect(stripeMock.accounts.del).not.toHaveBeenCalled();
   });
 });

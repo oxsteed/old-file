@@ -24,6 +24,20 @@ import {
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
 const routePath = (key) => adminRoute(key).path;
 
+// AD-P2-9: groups that have a function landing page link their header to it.
+const GROUP_HOME_AREA = { support: 'support', trust: 'trust', money: 'finance', operations: 'operations' };
+
+function GroupHeading({ group, t, onNavigate }) {
+  const className = 'mt-3 block px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500 first:mt-0';
+  const area = GROUP_HOME_AREA[group];
+  if (!area) return <p className={className}>{t(`adminNavGroups.${group}`)}</p>;
+  return (
+    <NavLink to={routePath('workspaceHome').replace(':area', area)} onClick={onNavigate} className={className} data-track-private>
+      {t(`adminNavGroups.${group}`)}
+    </NavLink>
+  );
+}
+
 export const REGULAR_NAV = [
   { group: 'overview', tabKey: 'dashboard', to: routePath('dashboard'),        icon: LayoutDashboard, labelKey: 'adminNav.dashboard', grant: adminRoute('dashboard').grant },
   { group: 'overview', tabKey: 'operations', to: routePath('operations'),       icon: Activity,        labelKey: 'adminNav.operationsOverview', grant: adminRoute('operations').grant },
@@ -82,7 +96,7 @@ export const REGULAR_NAV = [
   { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
   { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
   { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},
-  { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search'           },
+  { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search', grant: adminRoute('search').grant },
 ];
 
 export const SUPER_NAV = [
@@ -453,9 +467,7 @@ export default function AdminLayout() {
             </p>
             {groupNavItems(visibleRegularNav).map(({ group, items }) => (
               <div key={group}>
-                <p className="mt-3 px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500 first:mt-0">
-                  {t(`adminNavGroups.${group}`)}
-                </p>
+                <GroupHeading group={group} t={t} onNavigate={closeSidebar} />
                 {items.map(({ to, icon: Icon, labelKey, external }) => (
                   external ? (
                     <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
@@ -483,9 +495,7 @@ export default function AdminLayout() {
             </div>
             {groupNavItems(visibleSuperNav).map(({ group, items }) => (
               <div key={group}>
-                <p className="mt-3 px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500 first:mt-0">
-                  {t(`adminNavGroups.${group}`)}
-                </p>
+                <GroupHeading group={group} t={t} onNavigate={closeSidebar} />
                 {items.map(({ to, icon: Icon, labelKey }) => (
                   <NavLink key={to} to={to} className={superNavClass} onClick={closeSidebar}>
                     <Icon size={16} />

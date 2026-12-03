@@ -2,12 +2,13 @@
 
 const pool = require('../db');
 const AppError = require('../utils/appError');
+const { diditVerifiedSql } = require('../utils/diditGate');
 
 // Publication takes the same post lock. Expensive file checks happen before
 // this transaction, so always recheck the draft at the moment of attachment.
 async function requireDraft(db, postId, userId, lock = false) {
   const { rows } = await db.query(
-    `SELECT p.id, p.visibility, p.processing_status, p.csam_status, u.is_verified
+    `SELECT p.id, p.visibility, p.processing_status, p.csam_status, ${diditVerifiedSql('u')} AS didit_verified
        FROM media_posts p JOIN media_actors a ON a.id = p.actor_id
        JOIN users u ON u.id = a.owner_user_id
       WHERE p.id = $1 AND a.owner_user_id = $2 AND p.deleted_at IS NULL
@@ -50,7 +51,11 @@ async function attach({ postId, userId, asset, replace = false, replaceAssetId =
   try {
     await db.query('BEGIN');
     const draft = await requireDraft(db, postId, userId, true);
-    if (asset.asset_type === 'video' && !draft.is_verified) {
+    // Dec 2 audit batch (D-1101/A8): video attach needs a fresh Didit
+    // record, never the super-admin-flippable users.is_verified flag.
+    // An external video link is still video: it skips the platform CSAM
+    // scan by nature (third-party content), but it must not skip identity.
+    if ((asset.asset_type === 'video' || asset.asset_type === 'video_link') && !draft.didit_verified) {
       throw new AppError('Identity verification required to upload video', 403, 'media_video_didit_required');
     }
     const { rows: current } = await db.query('SELECT * FROM media_post_assets WHERE post_id = $1 FOR UPDATE', [postId]);

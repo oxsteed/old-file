@@ -52,7 +52,9 @@ function MediaShellContent({ children }) {
   const activeTab = ['/media/compose', '/media/verification', '/media/verify-identity', '/media/creator'].some(path => currentPath.startsWith(path)) ? null
     : TABS.find(tab => tab.path !== '/media' && currentPath.startsWith(tab.path))?.path || '/media';
   const displayName = user?.display_name || user?.name || [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email || '';
-  const verified = user?.is_verified === true || ['approved', 'verified'].includes(user?.didit_status);
+  // Dec 2 audit batch (D-1101): identity is a fresh Didit record, never
+  // the super-admin-flippable users.is_verified flag.
+  const verified = ['approved', 'verified'].includes(user?.didit_status);
   const completed = [Boolean(displayName), Boolean(user?.profile_photo_url), Boolean(user?.city && user?.state), verified].filter(Boolean).length;
   const mediaMetaTitle = currentPath === '/media/creator' ? t('media.creator.title')
     : currentPath === '/media/search' ? t('media.search.title')

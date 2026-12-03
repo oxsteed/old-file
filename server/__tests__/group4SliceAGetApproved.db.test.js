@@ -138,8 +138,8 @@ ddescribe('Group 4 Slice A: get approved, polished (153, 156, 159, 160)', () => 
     app.use('/api/helper-profile', helperProfileRoutes);
     app.use('/api/helpers', helpersRoutes);
 
-    helperId = await makeUser({ idVerified: true, terms: true });
-    otherHelperId = await makeUser({ idVerified: true, terms: true });
+    helperId = await makeUser({ idVerified: true, diditStatus: 'verified', terms: true });
+    otherHelperId = await makeUser({ idVerified: true, diditStatus: 'verified', terms: true });
     diditUserId = await makeUser({ diditStatus: 'verified' });
     unverifiedUserId = await makeUser({});
     stripeUserId = await makeUser({ idVerified: true, terms: true });
@@ -191,11 +191,11 @@ ddescribe('Group 4 Slice A: get approved, polished (153, 156, 159, 160)', () => 
     expect(res.payload.submitted).toBe(false);
   });
 
-  test('153: Stripe-verified row reads verified with source stripe', async () => {
+  test('153 / H-1: a Stripe-verified row is returned as detail but does not read verified', async () => {
     const res = mockRes();
     await verificationController.getIdentityStatus({ user: { id: stripeUserId } }, res, (err) => { throw err; });
-    expect(res.payload.verified).toBe(true);
-    expect(res.payload.source).toBe('stripe');
+    expect(res.payload.verified).toBe(false);
+    expect(res.payload.source).toBeNull();
     expect(res.payload.identity.status).toBe('verified');
   });
 

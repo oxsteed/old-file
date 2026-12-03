@@ -48,7 +48,7 @@ async function collect(business, ctx) {
       deadlineAt: null,
       taskDestination: {
         type: 'route',
-        route: `/business/${business.id}/integrations`,
+        route: `/business/${business.id}/workspace/integrations`, // Dec 2 A13 (D-1106): was /business/:id/integrations (404); tab made launchable in launchScope.js
         params: { integrationId: String(g.id) },
       },
     }, ctx));

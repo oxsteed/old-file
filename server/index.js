@@ -695,6 +695,12 @@ app.use('/api/recommendations',  recommendationRoutes);
 app.use('/api/investor',         investorRoutes);
 app.use('/api/investor-invitations', investorInvitationRoutes);
 app.use('/api/invest',           investRoutes);
+const lenderRoutes = require('./routes/lender');
+const adminLenderRoutes = require('./routes/adminLender');
+const lenderInvitationRoutes = require('./routes/lenderInvitations');
+app.use('/api/lender', lenderRoutes);
+app.use('/api/lender-invitations', lenderInvitationRoutes);
+app.use('/api/admin/lender', adminLenderRoutes);
 app.use('/api/settings',     settingsRoutes);
 app.use('/api/discover',     discoverRoutes);
 app.use('/api/growth',       growthRoutes);
@@ -983,6 +989,19 @@ if (process.env.NODE_ENV === 'production' || process.env.CREDIT_TEST_SERVE_STATI
       }
     },
   }));
+
+  // Dec 2 audit batch (C1): the PWA manifest declares /post-job/share-target
+  // as a POST share target, and the service worker normally intercepts that
+  // POST (sw.js receiveSharedJob) and stashes the payload in IndexedDB.
+  // When the worker is absent — first visit, cleared storage — the POST
+  // reaches the server and the SPA fallback would answer a plain-text 404.
+  // Redirect to the job form with an explicit error flag instead; the
+  // PostJob page already reads ?share_error= and shows the share-error
+  // state, so the share degrades to a usable page. 303 drops the multipart
+  // body, which the server cannot use without the worker anyway.
+  app.post('/post-job/share-target', (req, res) => {
+    res.set('Cache-Control', 'no-store').redirect(303, '/post-job?share_error=unavailable');
+  });
 
   // Canonical admin document contract, then the main SPA. Missing API/file
   // requests terminate here with a real 404 rather than either HTML shell.

@@ -7,7 +7,7 @@ beforeEach(() => pool.query.mockReset().mockResolvedValue({ rows: [] }));
 test('a previous unverified reply actor does not strand a newly verified helper', async () => {
   pool.query.mockImplementation(async sql => {
     if (sql.includes('SELECT * FROM media_actors')) return { rows: [{ id: 'reply', actor_type: 'user', verified_kind: 'none' }] };
-    if (sql.includes('SELECT hp.id')) return { rows: [{ id: 9, profile_slug: 'existing-slug', is_verified: true, first_name: 'Synthetic', last_name: 'Helper' }] };
+    if (sql.includes('SELECT hp.id')) return { rows: [{ id: 9, profile_slug: 'existing-slug', didit_verified: true, first_name: 'Synthetic', last_name: 'Helper' }] };
     if (sql.includes('INSERT INTO media_actors')) return { rows: [{ id: 'helper', actor_type: 'helper', verified_kind: 'identity' }] };
     return { rows: [] };
   });

@@ -5,6 +5,9 @@ import { CheckCircle2, AlertTriangle, Clock, Loader2, XCircle } from 'lucide-rea
 import { getCsrfToken } from '../api/csrfToken';
 import api from '../api/axios';
 import CreditDomainRecoveryLinks from '../components/credit/CreditDomainRecoveryLinks';
+import PageShell from '../components/PageShell';
+import PageMeta from '../components/PageMeta';
+import { listBusinesses } from '../api/businesses';
 
 const SURFACE_OPTIONS = ['food_online', 'food_pos', 'chat', 'jobs', 'direct', 'qr', 'subscriptions', 'delivery', 'consulting', 'invoices', 'products', 'rentals'];
 
@@ -138,14 +141,26 @@ export default function CreditApplyPage() {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [participants, setParticipants] = useState([]);
+  const [participantsError, setParticipantsError] = useState('');
+  const [ownedBusinesses, setOwnedBusinesses] = useState([]);
+  const [businessesError, setBusinessesError] = useState('');
 
   // G-25: show the caller's real application status instead of a static
   // "submitted". A pending or active participant has no form to re-file.
   useEffect(() => {
     api.get('/oxsteed-credit/participants/me')
-      .then((res) => setParticipants(res.data?.participants || []))
-      .catch(() => {});
-  }, []);
+      .then((res) => {
+        setParticipants(res.data?.participants || []);
+        setParticipantsError('');
+      })
+      .catch((err) => {
+        setParticipants([]);
+        setParticipantsError(err?.response?.data?.error || err?.message || t('creditApplyStatusLoadFailed'));
+      });
+    listBusinesses()
+      .then((rows) => setOwnedBusinesses(rows || []))
+      .catch((err) => setBusinessesError(err?.message || t('creditApplyBusinessLoadFailed')));
+  }, [t]);
 
   const hasOpenApplication = participants.some((p) => p.status === 'pending' || p.status === 'active');
 
@@ -189,14 +204,23 @@ export default function CreditApplyPage() {
     }
   };
 
+  const surfaceLabel = (surface) => t(`creditApplySurface_${surface}`, { defaultValue: surface.replace(/_/g, ' ') });
+
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
+    <PageShell>
+      <PageMeta title={t('creditApplyTitle')} description={t('creditApplyDescription')} />
+      <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
       <header>
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">{t('creditApplyEyebrow')}</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('creditApplyTitle')}</h1>
         <p className="mt-2 text-sm leading-6 text-gray-400">{t('creditApplyDescription')}</p>
         <p className="mt-2 text-sm leading-6 text-gray-400">{t('creditApplyCustomerNote')}</p>
       </header>
+      {participantsError && (
+        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-red-300">
+          {participantsError}
+        </p>
+      )}
       {participants.length > 0 && (
         <div className="space-y-2 rounded-xl border border-gray-800 bg-gray-950/40 px-4 py-4">
           <p className="text-sm font-semibold text-white">{t('creditApplyMyStatus')}</p>
@@ -259,17 +283,32 @@ export default function CreditApplyPage() {
             </div>
           </div>
           {participantType === 'business' && (
-            <label>
+            <div>
               <span className="mb-1 block text-xs font-semibold text-gray-400">{t('creditApplyBusinessId')}</span>
-              <input required value={businessId} onChange={(event) => setBusinessId(event.target.value)} inputMode="numeric" placeholder={t('adminBusinessIdPlaceholder')} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-orange-400" />
-            </label>
+              {ownedBusinesses.length > 0 ? (
+                <select
+                  required
+                  value={businessId}
+                  onChange={(event) => setBusinessId(event.target.value)}
+                  className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none focus:border-orange-400"
+                >
+                  <option value="">{t('creditApplyBusinessChoose')}</option>
+                  {ownedBusinesses.map((biz) => (
+                    <option key={biz.id} value={String(biz.id)}>{biz.business_name || biz.name || `#${biz.id}`}</option>
+                  ))}
+                </select>
+              ) : (
+                <input required value={businessId} onChange={(event) => setBusinessId(event.target.value)} inputMode="numeric" placeholder={t('adminBusinessIdPlaceholder')} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-orange-400" />
+              )}
+              {businessesError && <p className="mt-1 text-xs text-amber-300">{businessesError}</p>}
+            </div>
           )}
           <div>
             <span className="mb-2 block text-xs font-semibold text-gray-400">{t('creditApplySurfaces')}</span>
             <div className="flex flex-wrap gap-2">
               {SURFACE_OPTIONS.map((surface) => (
                 <button key={surface} type="button" onClick={() => toggleSurface(surface)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${surfaces.includes(surface) ? 'border-orange-400 bg-orange-500/15 text-orange-300' : 'border-gray-700 text-gray-400 hover:border-gray-500'}`}>
-                  {surface}
+                  {surfaceLabel(surface)}
                 </button>
               ))}
             </div>
@@ -284,6 +323,7 @@ export default function CreditApplyPage() {
           </button>
         </form>
       )}
-    </main>
+      </div>
+    </PageShell>
   );
 }

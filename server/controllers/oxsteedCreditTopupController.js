@@ -300,6 +300,19 @@ async function createBusinessTopup(req, res, next) {
       });
     }
 
+    // BO-10: the funder is the party whose money moves, so the compliance gate
+    // (sanctions, identity tier) runs for the funder as well as the recipient.
+    if (String(funderId) !== String(member.user_id)) {
+      await evaluateFundingCompliance({
+        customerId: funderId,
+        amountCents,
+        currencyCode,
+        fundingMethod: 'stripe_topup',
+        actorUserId: funderId,
+        requestIp,
+        correlationId,
+      });
+    }
     // Compliance gate for the recipient, with the funder as actor.
     await evaluateFundingCompliance({
       customerId: member.user_id,

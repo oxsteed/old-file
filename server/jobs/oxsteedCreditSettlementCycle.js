@@ -282,7 +282,8 @@ async function settlePartnerForCycle(cycleRow, { partnerId, currencyCode }, fenc
   }, fence);
   const settlementTotals = await computeSettlementTotals(partnerId, currencyCode, cycleRow.period_start, cycleRow.period_end);
   const valueDate = formatUtcDate(new Date(cycleRow.period_end));
-  const settlementDate = formatUtcDate(nextBusinessDay(new Date(cycleRow.period_end)));
+  // RC-13: each settlement skips its own currency's holidays as well as weekends.
+  const settlementDate = formatUtcDate(nextBusinessDay(new Date(cycleRow.period_end), { currencyCode }));
   try {
     const { settlement, replayed } = await createSettlement({
       partnerId,

@@ -1,6 +1,7 @@
 'use strict';
 
 const logger = require('../utils/logger');
+const { diditVerifiedSql } = require('../utils/diditGate');
 const {
   cloudflareMediaHostConfigured,
   photoDeliveryAllowed,
@@ -86,9 +87,15 @@ function videoVerdictSql(column) {
 // Apply to every public read as well as publishing, including share previews.
 function publicPostSql(alias = 'p') {
   const override = publicVideoWithoutCsamOverride();
+  // Dec 2 audit batch (A8): 'not_required' is an admissible post verdict.
+  // It is the honest stamp for an external video link (third-party content
+  // the platform never screened); no other writer stamps a post
+  // 'not_required' — ordinary posts default to 'passed' (migration 709).
+  // The asset-level checks below still apply per asset, so a 'not_required'
+  // post with an unscreened uploaded video stays invisible.
   const postStatuses = override
-    ? "'passed', 'cloudflare_deferred', 'public_without_csam'"
-    : mode() === 'cloudflare' ? "'passed', 'cloudflare_deferred'" : "'passed'";
+    ? "'passed', 'cloudflare_deferred', 'public_without_csam', 'not_required'"
+    : mode() === 'cloudflare' ? "'passed', 'cloudflare_deferred', 'not_required'" : "'passed', 'not_required'";
   const photoGateSql = mode() === 'cloudflare' && !photoDeliveryAllowed()
     ? `AND NOT EXISTS (
       SELECT 1 FROM media_post_assets photo_gate
@@ -118,7 +125,7 @@ function publicPostSql(alias = 'p') {
            WHERE COALESCE(TRIM(rendition->>'storage_key'), '') = '')
          OR NOT EXISTS (SELECT 1 FROM media_actors safety_actor JOIN users safety_user
            ON safety_user.id = safety_actor.owner_user_id
-           WHERE safety_actor.id = ${alias}.actor_id AND safety_user.is_verified = TRUE)
+           WHERE safety_actor.id = ${alias}.actor_id AND ${diditVerifiedSql('safety_user')})
        ))
      )
   )`;

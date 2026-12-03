@@ -61,17 +61,23 @@ router.get(
   team.getMyMembership
 );
 
+// BT-5: role and override edits change who can move money and read pay data,
+// so an impersonated session may not make them, and both need team.assign_roles.
 router.patch(
   '/:businessId/memberships/:membershipId/role',
   authenticate,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'owner' }),
+  requirePermission('team.assign_roles'),
   team.changeMembershipRole
 );
 
 router.put(
   '/:businessId/memberships/:membershipId/overrides',
   authenticate,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'manager' }),
+  requirePermission('team.assign_roles'),
   team.setMembershipOverrides
 );
 

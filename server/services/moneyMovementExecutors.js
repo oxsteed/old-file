@@ -13,8 +13,35 @@
 const { registerMoneyMovementExecutor } = require('./dualApprovalService');
 const { logAdminAction } = require('./auditService');
 const logger = require('../utils/logger');
+const AppError = require('../utils/appError');
 
 let registered = false;
+
+/**
+ * The Money Approvals route lets an admin holding manage_financials OR
+ * issue_refunds decide any queued item. The rails below change who can
+ * receive money (funding instructions, payout destination, credit
+ * eligibility), so the checker must hold manage_financials (or be a
+ * super-admin) specifically. Enforced here, in the decide transaction, so
+ * the check cannot be bypassed by a route that skips the grant middleware.
+ */
+async function assertFinancialChecker(client, approverId) {
+  const { rows } = await client.query(
+    'SELECT role FROM users WHERE id = $1 AND deleted_at IS NULL',
+    [approverId]
+  );
+  const role = rows[0]?.role;
+  if (role === 'super_admin') return;
+  if (role === 'admin') {
+    const { hasGlobalGrant } = require('../middleware/adminAuth');
+    if (await hasGlobalGrant(approverId, 'manage_financials')) return;
+  }
+  throw new AppError(
+    'Approving this change requires the manage_financials grant',
+    403,
+    'checker_financial_grant_required'
+  );
+}
 
 function registerMoneyMovementExecutors() {
   if (registered) return;
@@ -309,6 +336,161 @@ function registerMoneyMovementExecutors() {
       status: 'clawed_back',
       clawback: result || null,
     };
+  });
+
+  // ── restaurant_credit_funding_verify: R-1. Verifying a manual funding
+  // proof credits restaurant_credit_reserves, so a single admin must not
+  // be able to do it. The maker queues (forceQueue) and only a DIFFERENT
+  // admin with a fresh step-up proves it in Money Approvals. The service
+  // re-checks maker != checker and binds execution to the queued amount
+  // and restaurant; it is idempotent per submission (a verified
+  // submission replays without a second credit). A submission rejected
+  // in the meantime throws, so the approval stays pending for a reject.
+  registerMoneyMovementExecutor('restaurant_credit_funding_verify', async ({ payload, approverId }) => {
+    const fundingService = require('./restaurantCreditFundingService');
+    const result = await fundingService.verifyManualFunding({
+      submissionId: payload.submissionId,
+      adminUserId: approverId,
+      approve: true,
+      makerAdminId: payload.makerAdminId,
+      expectedAmountCents: payload.amountCents,
+      expectedRestaurantId: payload.restaurantId,
+    });
+    if (result.replayed && result.submission?.status !== 'verified') {
+      throw new AppError(
+        `Funding submission is already ${result.submission?.status}; reject this approval`,
+        409,
+        'credit_funding_submission_not_pending'
+      );
+    }
+    try {
+      await logAdminAction({
+        adminId: approverId,
+        action: 'restaurant_credit_funding_dual_approved',
+        targetType: 'restaurant_credit_funding_submission',
+        targetId: String(payload.submissionId),
+        description:
+          `Dual-approved manual credit funding submission ${payload.submissionId} ` +
+          `for restaurant ${payload.restaurantId} (requested by ${payload.makerAdminId}, approved by ${approverId})`,
+        before: { status: 'pending_approval' },
+        after: {
+          status: result.submission?.status || 'verified',
+          amount_cents: payload.amountCents,
+          issuable_cents: result.issuableCents ?? null,
+          fee_cents: result.feeCents ?? null,
+          requested_by: payload.makerAdminId,
+          approved_by: approverId,
+          replayed: !!result.replayed,
+        },
+      });
+    } catch (e) {
+      logger.error('restaurant_credit_funding_verify executor audit write failed AFTER reserve credited', {
+        submissionId: payload.submissionId,
+        approverId,
+        error: e.message,
+      });
+    }
+    return {
+      submissionId: payload.submissionId,
+      restaurantId: payload.restaurantId,
+      status: result.submission?.status || 'verified',
+      issuableCents: result.issuableCents ?? null,
+      feeCents: result.feeCents ?? null,
+      replayed: !!result.replayed,
+    };
+  });
+
+  // ── funding_instructions_change: R-2. Publishes the account details
+  // restaurants are told to wire reserve funding to. The maker queues
+  // (forceQueue, fresh step-up); a DIFFERENT admin holding
+  // manage_financials applies it here, in the decide transaction, so the
+  // row write and the approval flip commit or roll back together.
+  registerMoneyMovementExecutor('funding_instructions_change', async ({ payload, approverId, requestedBy, client }) => {
+    await assertFinancialChecker(client, approverId);
+    const instructionsService = require('./oxsteedFundingInstructionsService');
+    const before = await instructionsService.findFundingInstructions(payload.countryCode, payload.currencyCode, client);
+    const instructions = await instructionsService.upsertFundingInstructions({
+      countryCode: payload.countryCode,
+      currencyCode: payload.currencyCode,
+      instructions: payload.instructions,
+      qrUrl: payload.qrUrl,
+      referenceHint: payload.referenceHint,
+      isActive: payload.isActive !== false,
+      adminUserId: payload.makerAdminId || requestedBy,
+      db: client,
+    });
+    await logAdminAction({
+      client,
+      adminId: approverId,
+      action: 'funding_instructions_dual_approved',
+      targetType: 'oxsteed_funding_instructions',
+      targetId: `${instructions.countryCode}:${instructions.currencyCode}`,
+      description:
+        `Dual-approved OxSteed funding instructions ${instructions.countryCode}/${instructions.currencyCode} ` +
+        `(requested by ${payload.makerAdminId || requestedBy}, approved by ${approverId})`,
+      before: before ? { is_active: before.isActive, has_qr: Boolean(before.qrUrl) } : null,
+      after: {
+        is_active: instructions.isActive,
+        has_qr: Boolean(instructions.qrUrl),
+        requested_by: payload.makerAdminId || requestedBy,
+        approved_by: approverId,
+      },
+      throwOnError: true,
+    });
+    return {
+      countryCode: instructions.countryCode,
+      currencyCode: instructions.currencyCode,
+      isActive: instructions.isActive,
+      instructionsId: instructions.id,
+    };
+  });
+
+  // ── restaurant_credit_approval: R-3. Approving a restaurant for platform
+  // credit exposes customer funds to it. Two admins, and the restaurant's
+  // owners must be Didit-verified at execution time.
+  registerMoneyMovementExecutor('restaurant_credit_approval', async (args) => {
+    await assertFinancialChecker(args.client, args.approverId);
+    const { executeRestaurantCreditApproval } = require('../controllers/foodWalletController');
+    return executeRestaurantCreditApproval(args);
+  });
+
+  // ── restaurant_payout_connect / restaurant_payout_disconnect: R-5.
+  // Changing the Stripe account that receives a restaurant's payouts is a
+  // money redirect; an admin request needs a second admin.
+  registerMoneyMovementExecutor('restaurant_payout_connect', async (args) => {
+    await assertFinancialChecker(args.client, args.approverId);
+    const { executeAdminPayoutConnect } = require('../controllers/restaurantPayoutController');
+    const result = await executeAdminPayoutConnect(args);
+    await logAdminAction({
+      client: args.client,
+      adminId: args.approverId,
+      action: 'restaurant_payout_connect_dual_approved',
+      targetType: 'restaurant_connect_account',
+      targetId: String(args.payload.restaurantId),
+      description: `Dual-approved Stripe payout account connect for restaurant ${args.payload.restaurantId} (requested by ${args.payload.makerAdminId || args.requestedBy}, approved by ${args.approverId})`,
+      before: null,
+      after: { connected: true, already_connected: Boolean(result.alreadyConnected), requested_by: args.payload.makerAdminId || args.requestedBy, approved_by: args.approverId },
+      throwOnError: true,
+    });
+    return result;
+  });
+
+  registerMoneyMovementExecutor('restaurant_payout_disconnect', async (args) => {
+    await assertFinancialChecker(args.client, args.approverId);
+    const { executeAdminPayoutDisconnect } = require('../controllers/restaurantPayoutController');
+    const result = await executeAdminPayoutDisconnect(args);
+    await logAdminAction({
+      client: args.client,
+      adminId: args.approverId,
+      action: 'restaurant_payout_disconnect_dual_approved',
+      targetType: 'restaurant_connect_account',
+      targetId: String(args.payload.restaurantId),
+      description: `Dual-approved Stripe payout account disconnect for restaurant ${args.payload.restaurantId} (requested by ${args.payload.makerAdminId || args.requestedBy}, approved by ${args.approverId})`,
+      before: { connected: !result.noAccount },
+      after: { disconnected: Boolean(result.disconnected), requested_by: args.payload.makerAdminId || args.requestedBy, approved_by: args.approverId },
+      throwOnError: true,
+    });
+    return result;
   });
 
   logger.info('[dualApproval] money movement executors registered');

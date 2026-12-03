@@ -5,6 +5,7 @@ const pool   = require('../db');
 const AppError = require('../utils/appError');
 const workforce = require('../services/restaurantWorkforceScope');
 const logger = require('../utils/logger');
+const { maskEmail } = require('../utils/directQuote');
 const { ownedBusiness, canAccessBusinessTeam } = require('../utils/businessOwnership');
 const { enrichBusinessesWithRestaurantFields } = require('../utils/businessListRestaurantEnrichment');
 const { withTransaction } = require('../utils/transaction');
@@ -138,8 +139,39 @@ async function insertNotification(client, { userId, type, title, body, data, act
   return existing[0]?.id || null;
 }
 
+// BT-2: the roster is readable by every active member (the restaurant
+// employee portal needs coworker names for shift swaps), but a member's
+// email and pay rate are not roster data. Emails need team.view and pay
+// rates need payroll.view (owners hold both); a member always sees their own
+// row. Restricted fields come back null with a `restricted` flag so the
+// client can tell "hidden" from "not set".
+function memberFieldVisibility(req, access) {
+  const isOwner = String(access.owner_id) === String(req.user.id);
+  const perms = req.permissions instanceof Set ? req.permissions : new Set();
+  return {
+    email: isOwner || perms.has('team.view'),
+    payRate: isOwner || perms.has('payroll.view'),
+  };
+}
+
+function redactMemberRow(row, visibility, viewerId) {
+  const own = row.user_id != null && String(row.user_id) === String(viewerId);
+  const showEmail = visibility.email || own;
+  const showPayRate = visibility.payRate || own;
+  const { member_email: memberEmail, invite_email: inviteEmail, pay_rate_cents: payRateCents, pay_rate_period: payRatePeriod, ...rest } = row;
+  return {
+    ...rest,
+    invite_email: showEmail ? inviteEmail : null,
+    member_email: showEmail ? memberEmail : null,
+    pay_rate_cents: showPayRate ? payRateCents : null,
+    pay_rate_period: showPayRate ? payRatePeriod : null,
+    restricted: { email: !showEmail, pay_rate: !showPayRate },
+  };
+}
+
 // ── GET /api/businesses/:id/members ──────────────────────────────────────────
-// Owner lists all members (active + pending) for their business.
+// Lists all members (active + pending) for the business. Email and pay rate
+// are redacted for callers without team.view / payroll.view (BT-2).
 async function listMembers(req, res) {
   try {
     const access = await canAccessBusinessTeam(req.user.id, req.params.id);
@@ -176,7 +208,8 @@ async function listMembers(req, res) {
       params
     );
 
-    return res.json({ members: rows });
+    const visibility = memberFieldVisibility(req, access);
+    return res.json({ members: rows.map((row) => redactMemberRow(row, visibility, req.user.id)) });
   } catch (err) {
     logger.error('listMembers error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load members' });
@@ -328,7 +361,7 @@ async function inviteMember(req, res) {
         inviteId: record.id,
         jobRole: jobRolePreset ? jobRolePreset.name : null,
       }).catch((err) => logger.warn('inviteMember email failed', {
-        err: err?.message, inviteId: record.id, email: normalizedEmail,
+        err: err?.message, inviteId: record.id, email: maskEmail(normalizedEmail), // Dec 2 B6
       }));
     }
 
@@ -511,7 +544,7 @@ async function resendMemberInvite(req, res) {
         language: req.user.preferred_language,
         inviteId: updated.id,
       }).catch((err) => logger.warn('resendMemberInvite email failed', {
-        err: err?.message, inviteId: updated.id, email: member.invite_email,
+        err: err?.message, inviteId: updated.id, email: maskEmail(member.invite_email), // Dec 2 B6
       }));
     }
 
@@ -804,6 +837,8 @@ async function listMyInvitations(req, res) {
 }
 
 // ── POST /api/businesses/invitations/:id/accept ───────────────────────────────
+const IDENTITY_REQUIRED_INVITE_ROLES = new Set(['manager']);
+
 async function acceptInvitation(req, res) {
   try {
     const { rows: [record] } = await withTransaction(pool, async (client) => {
@@ -819,6 +854,17 @@ async function acceptInvitation(req, res) {
          RETURNING *`,
         [req.user.id, req.params.id, req.user.email?.toLowerCase()]
       );
+      // BT-6: a manager can move money and read pay data, so accepting a
+      // manager invitation needs the invitee's Didit identity. The check runs
+      // inside the accept transaction: a failure rolls the accept back.
+      if (accepted.rows[0]?.member_id && IDENTITY_REQUIRED_INVITE_ROLES.has(accepted.rows[0].role)) {
+        const { rows: [invitee] } = await client.query('SELECT didit_status FROM users WHERE id = $1', [req.user.id]);
+        if (!require('../services/helperOnboarding').isIdentityVerified(invitee || {})) {
+          const error = new Error('identity_verification_required');
+          error.identityRequired = true;
+          throw error;
+        }
+      }
       if (accepted.rows[0]?.member_id) {
         // Membership and the member's access projection version commit
         // together so the new workspace appears without a stale-session gap.
@@ -870,7 +916,7 @@ async function acceptInvitation(req, res) {
     for (const a of (record.activatedAssignments || [])) {
       try {
         const { notify } = require('../services/businessOwner/common');
-        await notify(req.user.id, 'property_assigned', { property: a.label }, `property_assigned:${a.id}`, `/business/${record.business_id}/workspace?tab=properties&property=${a.property_id || ''}`);
+        await notify(req.user.id, 'property_assigned', { property: a.label }, `property_assigned:${a.id}`, `/business/${record.business_id}/workspace/maintenance`);
       } catch (_notifyErr) { /* activation already committed; never fail the accept */ }
     }
     // F-12: join the new member's live sockets to the rooms their role allows.
@@ -886,6 +932,13 @@ async function acceptInvitation(req, res) {
     } catch (_consumeErr) { /* consumption never fails the accept */ }
     return res.json({ ok: true, member: record });
   } catch (err) {
+    if (err && err.identityRequired) {
+      return res.status(403).json({
+        error: 'Verify your identity before accepting a manager invitation.',
+        code: 'identity_verification_required',
+        next: '/verify-identity',
+      });
+    }
     logger.error('acceptInvitation error', { err: err.message });
     return res.status(500).json({ error: 'Failed to accept invitation' });
   }

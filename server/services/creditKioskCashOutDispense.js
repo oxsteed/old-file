@@ -108,8 +108,24 @@ function parseDispenseOutcome({ status, dispensedCents, amountCents }) {
 // device's cash-out is 404, never 403, so its existence cannot be probed
 // (same rule as the 684 transaction read).
 async function confirmCashOutDispense({ deviceId, transactionId, status, dispensedCents }) {
+  throw new AppError('Kiosk cash-out is no longer available; Credit is closed-loop', 410, 'credit_kiosk_cash_out_removed');
   let incident = null;
   const result = await withTransaction(pool, async (client) => {
+    // RC-4: the device cannot vouch for its own cash. A dispense outcome is
+    // only recorded while a cashier shift is open on the device (a person
+    // is signed on and will count the cassette at close), and the shift id
+    // is stamped on the audit event so the outcome can be reviewed.
+    const { rows: [openShift] } = await client.query(
+      `SELECT id FROM oxsteed_credit_kiosk_shifts WHERE device_id = $1 AND status = 'open' LIMIT 1`,
+      [Number(deviceId)],
+    );
+    if (!openShift) {
+      throw new AppError(
+        'A cashier must have a shift open to confirm a cash dispense',
+        409,
+        'credit_kiosk_shift_required',
+      );
+    }
     const { rows: [tx] } = await client.query(
       `SELECT id, transaction_type, status, amount_cents, currency_code,
               debit_account_id, credit_account_id, metadata
@@ -203,6 +219,7 @@ async function confirmCashOutDispense({ deviceId, transactionId, status, dispens
           status, dispensedCents: dispensed, amountCents,
           reversalTransactionId: reversalTransactionId ? String(reversalTransactionId) : null,
           kioskDeviceId: String(deviceId),
+          confirmedUnderShiftId: String(openShift.id),
         }),
       ],
     );

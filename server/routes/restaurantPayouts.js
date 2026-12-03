@@ -3,19 +3,22 @@
 // OxSteed Restaurants — merchant payout routes (mounted at /api/restaurants).
 //
 // Mirrors the helper Stripe Connect surface in routes/payments.js, but scoped
-// per restaurant: the restaurant owner (or an admin with the 'view_financials'
-// grant) creates a Stripe Express account for the restaurant, resumes
-// onboarding, reads payout status, or disconnects. All routes sit behind the
-// Payments feature flag and the connect-account rate limiter, like the
-// helper flow.
+// per restaurant: the restaurant owner creates a Stripe Express account for
+// the restaurant, resumes onboarding, reads payout status, or disconnects.
+// R-5: an admin (manage_financials, real session only) can only QUEUE a
+// connect/disconnect for a second admin's approval in Money Approvals; owners
+// act on their own account. All routes sit behind the Payments feature flag
+// and the connect-account rate limiter, like the helper flow.
 
 const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
 const { connectAccountLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const { requireFeatureEnabled } = require('../middleware/featureFlags');
 const { errorHandler } = require('../middleware/errorHandler');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const {
   requirePayoutManager,
+  requirePayoutConnectionManager,
   requirePayoutReader,
   createConnectRestaurantAccount,
   getRestaurantConnectStatus,
@@ -29,8 +32,9 @@ router.post(
   '/:restaurantId/payouts/connect',
   authenticate,
   requirePaymentsEnabled,
+  rejectImpersonated,
   connectAccountLimiter,
-  requirePayoutManager,
+  requirePayoutConnectionManager,
   createConnectRestaurantAccount
 );
 router.get(
@@ -44,8 +48,9 @@ router.post(
   '/:restaurantId/payouts/disconnect',
   authenticate,
   requirePaymentsEnabled,
+  rejectImpersonated,
   connectAccountLimiter,
-  requirePayoutManager,
+  requirePayoutConnectionManager,
   disconnectConnectRestaurantAccount
 );
 

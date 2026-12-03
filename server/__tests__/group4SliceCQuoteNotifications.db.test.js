@@ -23,7 +23,7 @@ async function legacyQuote(target,{expired=false}={}){
 }
 describeDb('Group 4 Slice C: quote negotiation notifications and validity',()=>{
  beforeAll(async()=>{
-  for(const id of [helper,customer,outsider])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Quote','Fixture','customer',TRUE,TRUE,TRUE,TRUE,NOW(),'quote-test')`,[id,`quote-${id}@example.invalid`]);
+  for(const id of [helper,customer,outsider])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Quote','Fixture','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'quote-test')`,[id,`quote-${id}@example.invalid`]);
   for(const id of [helper,outsider])await db.query(`INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version) VALUES($1,'helper.offer_services','self','self','active','legacy_backfill','helper-policy-1')`,[id]);
  });
  afterAll(async()=>{

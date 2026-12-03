@@ -38,11 +38,26 @@ describe('deriveHelperOnboarding', () => {
   test('terms flag without a record does not count (P2-477)', () => {
     expect(deriveHelperOnboarding({ ...done, terms_accepted_at: null }).missing).toContain('terms');
   });
-  test('identity from Didit or legacy columns', () => {
+  test('identity is satisfied by Didit only (audit H-1)', () => {
     expect(isIdentityVerified({ didit_status: 'verified' })).toBe(true);
-    expect(isIdentityVerified({ identity_verified: true })).toBe(true);
+    expect(isIdentityVerified({ didit_status: 'VERIFIED' })).toBe(true);
     expect(isIdentityVerified({ didit_status: 'pending' })).toBe(false);
+    expect(isIdentityVerified({ didit_status: 'skipped' })).toBe(false);
+    expect(isIdentityVerified({})).toBe(false);
     expect(deriveHelperOnboarding(done).complete).toBe(true);
+  });
+  test('Stripe-style id_verified / identity_verified flags never satisfy identity (audit H-1)', () => {
+    for (const flags of [{ id_verified: true }, { identity_verified: true }, { id_verified: true, identity_verified: true }]) {
+      expect(isIdentityVerified(flags)).toBe(false);
+      expect(isIdentityVerified({ ...flags, didit_status: 'pending' })).toBe(false);
+      expect(isIdentityVerified({ ...flags, didit_status: 'failed' })).toBe(false);
+      const o = deriveHelperOnboarding({ ...done, ...flags, didit_status: null });
+      expect(o.steps.identityVerified).toBe(false);
+      expect(o.complete).toBe(false);
+      expect(o.canAppearInSearch).toBe(false);
+      expect(o.missing).toEqual(['identity']);
+      expect(missingFor('finalize', o)).toEqual(['identityVerified']);
+    }
   });
   test('every step is reachable in order (P2-594)', () => {
     const fresh = deriveHelperOnboarding({ email_verified: true });

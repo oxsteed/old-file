@@ -1,5 +1,6 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+const { maskEmail } = require('../utils/directQuote');
 const { sendEmail } = require('../utils/email');
 const escapeHtml = require('../utils/escapeHtml');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
@@ -837,7 +838,7 @@ async function updateBusinessLaunchRequestStatus(req, res) {
 
       // Send notification email to customer (non-blocking)
       sendStatusUpdateEmail(request, status).catch(err => {
-        logger.error('Failed to send status update email', { requestId: id, email: request.email, err });
+        logger.error('Failed to send status update email', { requestId: id, email: maskEmail(request.email), err }); // Dec 2 B6
       });
 
       return res.json({
@@ -1077,7 +1078,7 @@ async function sendStatusUpdateEmail(request, newStatus) {
       idempotencyKey: `founder-program:status:${request.id}:${newStatus}`,
     });
   } catch (err) {
-    logger.error('Failed to send status update email', { email: request.email, err });
+    logger.error('Failed to send status update email', { email: maskEmail(request.email), err }); // Dec 2 B6
     throw err;
   }
 }

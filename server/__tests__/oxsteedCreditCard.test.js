@@ -254,14 +254,8 @@ describe('admin card issuance', () => {
 });
 
 describe('cashOutWithCard PIN handling', () => {
-  it('rejects cash-out when the card has no PIN configured', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID }] }) // resolveCardIdentityByCredential
-      .mockResolvedValueOnce({ rows: [{ id: 501, customer_id: CUSTOMER_ID, currency_code: 'USD' }] }) // findCustomerAccount
-      .mockResolvedValueOnce({ rows: [] }) // getExistingCashOutTransaction: no replay
-      .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID, account_id: 501, status: 'active', owner_is_active: true, pin_hash: null, pin_salt: null, failed_pin_attempts: 0, pin_locked_until: null, expires_at: null, credential_last4: 'AB12' }] }) // resolveCardByCredential
-      .mockResolvedValueOnce({ rows: [{ is_active: true }] }); // assertCardOwnerIsActive
-
+  // Decision 1: kiosk cash-out is removed. PIN / idempotency paths are unreachable.
+  it('rejects cash-out with 410 because Credit is closed-loop', async () => {
     await expect(cardService.cashOutWithCard({
       credential: 'raw-credential',
       pin: '1234',
@@ -269,25 +263,10 @@ describe('cashOutWithCard PIN handling', () => {
       amountCents: 2000,
       currencyCode: 'USD',
       idempotencyKey: 'cash-out-1',
-    })).rejects.toMatchObject({ code: 'credit_card_pin_not_set' });
+    })).rejects.toMatchObject({ code: 'credit_kiosk_cash_out_removed', statusCode: 410 });
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  it('rejects cash-out when the card owner is deactivated (H17)', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID }] }) // resolveCardIdentityByCredential
-      .mockResolvedValueOnce({ rows: [{ id: 501, customer_id: CUSTOMER_ID, currency_code: 'USD' }] }) // findCustomerAccount
-      .mockResolvedValueOnce({ rows: [] }) // getExistingCashOutTransaction: no replay
-      .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID, account_id: 501, status: 'active', owner_is_active: false, pin_hash: 'x', pin_salt: 'y', failed_pin_attempts: 0, pin_locked_until: null, expires_at: null, credential_last4: 'AB12' }] }); // resolveCardByCredential
-
-    await expect(cardService.cashOutWithCard({
-      credential: 'raw-credential',
-      pin: '1234',
-      kioskDeviceId: 42,
-      amountCents: 2000,
-      currencyCode: 'USD',
-      idempotencyKey: 'cash-out-inactive',
-    })).rejects.toMatchObject({ code: 'credit_card_customer_inactive', statusCode: 403 });
-  });
 
   it.each([
     ['suspended', { owner_is_suspended: true }],
@@ -301,83 +280,6 @@ describe('cashOutWithCard PIN handling', () => {
     expect(client.query.mock.calls[0][0]).toMatch(/deleted_at IS NULL/);
   });
 
-  it('rejects an idempotent replay whose key was used by a different card (H3)', async () => {
-    const otherCardId = '88888888-8888-4888-8888-888888888888';
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID }] }) // resolveCardIdentityByCredential
-      .mockResolvedValueOnce({ rows: [{ id: 501, customer_id: CUSTOMER_ID, currency_code: 'USD' }] }) // findCustomerAccount
-      .mockResolvedValueOnce({
-        rows: [{
-          id: 'txn-1',
-          transaction_type: 'cash_out',
-          debit_customer_id: CUSTOMER_ID,
-          amount_cents: 2000,
-          currency_code: 'USD',
-          metadata: { cardId: otherCardId },
-        }],
-      }); // getExistingCashOutTransaction: replay bound to another card
-
-    await expect(cardService.cashOutWithCard({
-      credential: 'raw-credential',
-      pin: '1234',
-      kioskDeviceId: 42,
-      amountCents: 2000,
-      currencyCode: 'USD',
-      idempotencyKey: 'cash-out-replay-mismatch',
-    })).rejects.toMatchObject({ code: 'credit_idempotency_conflict', statusCode: 409 });
-  });
-
-  it('rejects an idempotent replay whose key was used for a different amount (H3)', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID }] }) // resolveCardIdentityByCredential
-      .mockResolvedValueOnce({ rows: [{ id: 501, customer_id: CUSTOMER_ID, currency_code: 'USD' }] }) // findCustomerAccount
-      .mockResolvedValueOnce({
-        rows: [{
-          id: 'txn-1',
-          transaction_type: 'cash_out',
-          debit_customer_id: CUSTOMER_ID,
-          amount_cents: 9999,
-          currency_code: 'USD',
-          metadata: { cardId: CARD_ID },
-        }],
-      }); // getExistingCashOutTransaction: replay with different amount
-
-    await expect(cardService.cashOutWithCard({
-      credential: 'raw-credential',
-      pin: '1234',
-      kioskDeviceId: 42,
-      amountCents: 2000,
-      currencyCode: 'USD',
-      idempotencyKey: 'cash-out-replay-amount',
-    })).rejects.toMatchObject({ code: 'credit_idempotency_conflict', statusCode: 409 });
-  });
-
-  it('replays a matching cash-out idempotently without re-verifying card status (H3)', async () => {
-    const replayedTxn = {
-      id: 'txn-1',
-      transaction_type: 'cash_out',
-      debit_customer_id: CUSTOMER_ID,
-      amount_cents: 2000,
-      currency_code: 'USD',
-      metadata: { cardId: CARD_ID },
-    };
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID }] }) // resolveCardIdentityByCredential
-      .mockResolvedValueOnce({ rows: [{ id: 501, customer_id: CUSTOMER_ID, currency_code: 'USD' }] }) // findCustomerAccount
-      .mockResolvedValueOnce({ rows: [replayedTxn] }) // getExistingCashOutTransaction
-      .mockResolvedValueOnce({ rows: [] }); // loadAccountEntries
-
-    const result = await cardService.cashOutWithCard({
-      credential: 'raw-credential',
-      pin: '1234',
-      kioskDeviceId: 42,
-      amountCents: 2000,
-      currencyCode: 'USD',
-      idempotencyKey: 'cash-out-replay-ok',
-    });
-    expect(result.replayed).toBe(true);
-    expect(result.transaction.replayed).toBe(true);
-  });
 });
 
 describe('redeemCardAtPartner PIN requirement (H17)', () => {

@@ -395,6 +395,18 @@ export default function Dashboard() {
     }
   }, [searchParams, tab]);
 
+  // Dec 2 audit batch (B2, D-1107): Stripe checkout cancellations return
+  // here with ?cancelled=true (the old /upgrade?cancelled=true target was
+  // launch-bounced to /dashboard, which dropped the query, so the user got
+  // no explanation). Same consume-and-clear pattern as the subscribed
+  // toast on the helper dashboard.
+  useEffect(() => {
+    if (searchParams.get('cancelled') === 'true') {
+      toast(t('dashboard.checkoutCancelled'));
+      setSearchParams({}, { replace: true });
+    }
+  }, []);
+
   // Modal state
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showGoalModal, setShowGoalModal] = useState(false);

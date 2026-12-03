@@ -4,7 +4,8 @@ const router = express.Router();
 const pool = require('../db');
 const { authenticate } = require('../middleware/auth');
 const { requireSuperAdmin } = require('../middleware/adminAuth');
-const { generalLimiter, strictLimiter } = require('../middleware/rateLimiter');
+const { generalLimiter, strictLimiter, invoiceResendPerInvoiceLimiter, invoiceResendPerSenderLimiter } = require('../middleware/rateLimiter');
+const { canWriteBusinessFinance } = require('../utils/businessOwnership');
 const logger = require('../utils/logger');
 const { logAdminAction } = require('../services/auditService');
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
@@ -165,6 +166,15 @@ router.patch('/:id/status', authenticate, requireSuperAdmin, async (req, res) =>
     // cancelled invoices are immutable; a sent invoice cannot return to
     // draft, and 'paid' must go through the mark-paid endpoint so the
     // payment math (resolvePaymentDelta) is honored.
+    // BO-12: this endpoint no longer sets 'paid' at all (the comment above
+    // always said it must go through mark-paid), and a draft that was never
+    // sent cannot jump to a paid, overdue or partial state.
+    if (status === 'paid') {
+      return res.status(400).json({ error: 'Use the mark-paid action to record a payment', code: 'use_mark_paid' });
+    }
+    if (before.status === 'draft' && !['draft', 'sent', 'cancelled'].includes(status)) {
+      return res.status(400).json({ error: 'A draft invoice must be sent before it can be overdue or partially paid', code: 'invoice_draft_transition' });
+    }
     const transitionError = validateInvoiceUpdate(before, { status });
     if (transitionError) return res.status(400).json({ error: transitionError });
     const { rows: [inv] } = await pool.query(
@@ -202,7 +212,7 @@ router.patch('/:id/status', authenticate, requireSuperAdmin, async (req, res) =>
   }
 });
 
-router.post('/:id/resend-email', authenticate, generalLimiter, async (req, res) => {
+router.post('/:id/resend-email', authenticate, generalLimiter, invoiceResendPerSenderLimiter, invoiceResendPerInvoiceLimiter, async (req, res) => {
   try {
     if (String(req.params.id).startsWith('tr-')) {
       return res.status(400).json({ error: 'Tool rental invoices use in-app delivery only' });
@@ -213,6 +223,7 @@ router.post('/:id/resend-email', authenticate, generalLimiter, async (req, res) 
       userId: req.user.id,
       userEmail: req.user.email,
       role: req.user.role,
+      businessIds: await listFinanceReadableBusinessIds(req.user.id),
     });
     if (!inv || inv.invoice_kind !== 'business') {
       return res.status(404).json({ error: 'Invoice not found' });
@@ -238,9 +249,14 @@ router.post('/:id/resend-email', authenticate, generalLimiter, async (req, res) 
     if (!full) {
       return res.status(404).json({ error: 'Invoice not found' });
     }
+    // BO-7: the issuer or a team member who may write the business's
+    // finances (invoices.create) can resend; other members cannot.
     const isIssuer = String(full.user_id) === String(req.user.id);
-    if (!isAdmin && !isIssuer) {
-      return res.status(403).json({ error: 'Only the invoice issuer can resend email' });
+    const isFinanceMember = !isIssuer && !isAdmin && full.business_id
+      ? Boolean(await canWriteBusinessFinance(req.user.id, full.business_id))
+      : false;
+    if (!isAdmin && !isIssuer && !isFinanceMember) {
+      return res.status(403).json({ error: 'Only the invoice issuer or a team member who manages invoices can resend email' });
     }
 
     if (!full.client_email) {

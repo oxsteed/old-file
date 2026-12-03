@@ -1,6 +1,6 @@
 const cron = require('node-cron');
 const db = require('../db');
-const { sendEmailOrThrow } = require('../utils/email');
+const { sendEmailOrThrow, EMAIL_ADDRESSES } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const escapeHtml = require('../utils/escapeHtml');
 const logger = require('../utils/logger');
@@ -64,6 +64,10 @@ const startConsultingNoShowFollowup = () => {
             subject: 'We Missed You - Your OxSteed Consulting Session',
             text: noShowCustomer.text,
             html: noShowCustomer.html,
+            // Dec 2 audit batch (B7): the body says "reply to this email",
+            // so the mail carries a real Reply-To instead of bouncing
+            // replies off the noreply From address.
+            replyTo: EMAIL_ADDRESSES.support,
           });
 
           // Send admin notification about no-show.

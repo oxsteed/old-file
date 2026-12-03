@@ -62,8 +62,7 @@ async function collect(business, ctx) {
       deadlineAt: null,
       taskDestination: {
         type: 'route',
-        route: `/business/${business.id}/support`,
-        params: { caseId: String(c.id) },
+        route: `/business/${business.id}/workspace/messages`, // Dec 2 A13 (D-1106): was /business/:id/support?caseId= (404); support cases are handled in messages
       },
     }, ctx));
   }

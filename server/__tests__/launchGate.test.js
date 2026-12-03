@@ -233,15 +233,20 @@ describe('server launch visibility map (Nov 1 audit item 11)', () => {
     }
   });
 
-  test('defaults mirror the current client behavior: all 33 keys on after the all-launch flip', () => {
+  test('defaults mirror the current client behavior: all 34 keys on after the all-launch flip, except the deferred creator marketplace', () => {
     const { getServerLaunchVisibility } = require('../middleware/launchGate');
     const launches = getServerLaunchVisibility();
-    expect(Object.keys(launches)).toHaveLength(33);
+    expect(Object.keys(launches)).toHaveLength(34);
     // All-launch flip (2026-11-04, Emile-authorized): nothing defaults
     // off anymore, including the three dead keys with zero consumers
     // (businessHubAdvancedOps, businessHubFinancialPlanning,
     // businessHubSpecializedTemplates), which flip for completeness.
-    expect(Object.values(launches).every((v) => v === true)).toBe(true);
+    // The one exception is the creator marketplace (Dec 2 audit batch,
+    // D-1111): locked decision #1 defers it to v3, so it defaults OFF —
+    // the specific approved decision wins over the general default-ON
+    // order. Every other key stays on.
+    expect(Object.entries(launches).filter(([key, v]) => key !== 'creatorMarketplace').every(([, v]) => v === true)).toBe(true);
+    expect(launches.creatorMarketplace).toBe(false);
     expect(launches).toMatchObject({
       consulting: true,
       franchise: true,
@@ -328,5 +333,90 @@ describe('server launch visibility map (Nov 1 audit item 11)', () => {
       expect(next).toHaveBeenCalled();
       expect(res.status).not.toHaveBeenCalled();
     });
+  });
+
+  // Dec 2 audit batch (C6, D-1111): the creator marketplace is deferred to
+  // v3 (locked decision #1), so it defaults OFF — unlike the all-launch
+  // flip keys, which default on. The prefix gate must fire for creator
+  // routes even while Media itself is launched: the creator entry precedes
+  // the /api/media entry, because the gate returns on the first prefix
+  // match.
+  test('creator marketplace APIs 404 by default, even while Media is launched', () => {
+    const prev = process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+    const prevMedia = process.env.OXSTEED_MEDIA_LAUNCHED;
+    delete process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+    process.env.OXSTEED_MEDIA_LAUNCHED = 'true';
+    try {
+      jest.isolateModules(() => {
+        const { launchGate: freshGate, LAUNCH_VISIBILITY } = require('../middleware/launchGate');
+        expect(LAUNCH_VISIBILITY.creatorMarketplace).toBe(false);
+        expect(LAUNCH_VISIBILITY.oxsteedMedia).toBe(true);
+        const gate = freshGate();
+        for (const path of ['/creator/gigs', '/creator/tips', '/creator/sponsorships', '/creator/work-reviews', '/creator/boosts/abc/settle']) {
+          const res = mockRes();
+          const next = jest.fn();
+          gate(mockReq({ baseUrl: '/api/media', path }), res, next);
+          expect(res.status).toHaveBeenCalledWith(404);
+          expect(next).not.toHaveBeenCalled();
+        }
+        // The public Media feed is unaffected by the marketplace gate.
+        const res = mockRes();
+        const next = jest.fn();
+        gate(mockReq({ baseUrl: '/api/media', path: '/feed' }), res, next);
+        expect(next).toHaveBeenCalled();
+      });
+    } finally {
+      if (prev === undefined) delete process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+      else process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE = prev;
+      if (prevMedia === undefined) delete process.env.OXSTEED_MEDIA_LAUNCHED;
+      else process.env.OXSTEED_MEDIA_LAUNCHED = prevMedia;
+    }
+  });
+
+  test('creator marketplace APIs pass when explicitly launched', () => {
+    const prev = process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+    process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE = 'true';
+    try {
+      jest.isolateModules(() => {
+        const { launchGate: freshGate, LAUNCH_VISIBILITY, getServerLaunchVisibility } = require('../middleware/launchGate');
+        expect(LAUNCH_VISIBILITY.creatorMarketplace).toBe(true);
+        expect(getServerLaunchVisibility().creatorMarketplace).toBe(true);
+        const gate = freshGate();
+        const res = mockRes();
+        const next = jest.fn();
+        gate(mockReq({ baseUrl: '/api/media', path: '/creator/gigs' }), res, next);
+        expect(next).toHaveBeenCalled();
+        expect(res.status).not.toHaveBeenCalled();
+      });
+    } finally {
+      if (prev === undefined) delete process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+      else process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE = prev;
+    }
+  });
+
+  test('requireLaunch gates the boosts route, which no prefix can express', () => {
+    const prev = process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+    delete process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+    try {
+      jest.isolateModules(() => {
+        const { requireLaunch } = require('../middleware/launchGate');
+        const res = mockRes();
+        const next = jest.fn();
+        requireLaunch('creatorMarketplace')(mockReq({ baseUrl: '/api/media', path: '/posts/post-1/boosts' }), res, next);
+        expect(res.status).toHaveBeenCalledWith(404);
+        expect(next).not.toHaveBeenCalled();
+      });
+      process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE = 'true';
+      jest.isolateModules(() => {
+        const { requireLaunch } = require('../middleware/launchGate');
+        const res = mockRes();
+        const next = jest.fn();
+        requireLaunch('creatorMarketplace')(mockReq({ baseUrl: '/api/media', path: '/posts/post-1/boosts' }), res, next);
+        expect(next).toHaveBeenCalled();
+      });
+    } finally {
+      if (prev === undefined) delete process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE;
+      else process.env.OXSTEED_LAUNCH_CREATOR_MARKETPLACE = prev;
+    }
   });
 });

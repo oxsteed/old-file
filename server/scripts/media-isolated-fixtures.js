@@ -2,8 +2,23 @@
 
 // Extend the established synthetic Credit fixture without moving or funding
 // any money. Used only inside the uniquely scoped disposable compose project.
+const { encrypt } = require('../utils/encryption');
+
+// The synthetic 20-byte TOTP seed shared by the isolated admin personas.
+// credit-isolated-env.sh writes the same value for local runs; fixtures.seed()
+// provisions it here too, because the CI harness seeds users from
+// credit-isolated-seed.sql only (which sets no totp_secret) and never runs
+// the env script's seed step. The pending-approve helper reads it back
+// (decrypt) to complete the checker's TOTP step-up.
+const SYNTHETIC_ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const personas = Object.freeze({
   admin: '22222222-2222-4222-8222-222222222222',
+  // Distinct checker already seeded by scripts/credit-isolated-seed.sql
+  // (role admin, TOTP enrolled); fixtures.seed() below provisions the
+  // synthetic TOTP secret the pending-approve helper needs.
+  // Maker-checker forbids the requesting super-admin from approving their
+  // own queued action.
+  checker: '11111111-1111-4111-8111-111111111111',
   restaurant: '33333333-3333-4333-8333-333333333333',
   helper: '44444444-4444-4444-8444-444444444444',
   business: '55555555-5555-4555-8555-555555555555',
@@ -25,6 +40,15 @@ async function seed(pool) {
     await db.query('BEGIN');
     const { rows } = await db.query('SELECT id FROM users WHERE id = ANY($1::uuid[])', [Object.values(personas)]);
     if (rows.length !== Object.values(personas).length) throw new Error('Run the isolated Credit seed first');
+    // The CI harness seeds users from credit-isolated-seed.sql only, which
+    // sets no totp_secret, and never runs the env script's TOTP step; without
+    // this the pending-approve helper throws 'Isolated checker is missing a
+    // TOTP secret'. Idempotent: the same encrypted value is written on
+    // every seed (both verifier scripts call seed()).
+    await db.query(
+      `UPDATE users SET totp_secret = $2, totp_enabled = TRUE WHERE id = $1`,
+      [personas.checker, encrypt(SYNTHETIC_ADMIN_TOTP_SECRET)]
+    );
     // The disposable verifier reaches authenticated Media routes through the
     // normal Didit middleware. Keep the identity gate and Media publisher
     // flag explicit for every synthetic publisher persona; the production
@@ -53,4 +77,4 @@ async function seed(pool) {
   } catch (error) { await db.query('ROLLBACK'); throw error; }
   finally { db.release(); }
 }
-module.exports = { personas, assertIsolated, seed };
+module.exports = { personas, assertIsolated, seed, SYNTHETIC_ADMIN_TOTP_SECRET };

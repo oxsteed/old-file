@@ -3789,6 +3789,44 @@ exports.listAdminAccountRequests = async (req, res) => {
 // requireFreshAuth('admin_account_approve') on the route enforces the
 // approver's fresh step-up; the service executes the action in the same
 // transaction that marks the request approved.
+exports.sealAdminAccountBreakGlass = async (req, res) => {
+  try {
+    const seal = await adminAccountRequestService.sealBreakGlass({
+      requestId: req.params.id,
+      sealedBy: req.user.id,
+      reason: req.body?.reason,
+      req,
+    });
+    res.status(201).json({ seal, message: 'Break-glass seal recorded; a distinct super-admin must unlock.' });
+  } catch (err) {
+    if (err.code) {
+      const status = err.status || 400;
+      return res.status(status).json({ error: err.message, code: err.code });
+    }
+    logger.error('sealAdminAccountBreakGlass error', { err });
+    res.status(500).json({ error: 'Failed to seal break-glass.' });
+  }
+};
+
+exports.unlockAdminAccountBreakGlass = async (req, res) => {
+  try {
+    const seal = await adminAccountRequestService.unlockBreakGlass({
+      requestId: req.params.id,
+      unlockedBy: req.user.id,
+      reason: req.body?.reason,
+      req,
+    });
+    res.json({ seal, message: 'Break-glass unlocked; a different super-admin may approve.' });
+  } catch (err) {
+    if (err.code) {
+      const status = err.status || 400;
+      return res.status(status).json({ error: err.message, code: err.code });
+    }
+    logger.error('unlockAdminAccountBreakGlass error', { err });
+    res.status(500).json({ error: 'Failed to unlock break-glass.' });
+  }
+};
+
 exports.approveAdminAccountRequest = async (req, res) => {
   try {
     const request = await adminAccountRequestService.approveRequest({

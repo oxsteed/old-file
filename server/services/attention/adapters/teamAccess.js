@@ -42,7 +42,7 @@ async function collect(business, ctx) {
       deadlineAt: null,
       taskDestination: {
         type: 'route',
-        route: `/business/${business.id}/team`,
+        route: `/business/${business.id}/workspace/team`, // Dec 2 A13 (D-1106): was /business/:id/team (404)
         params: { inviteId: String(m.id) },
       },
     }, ctx));

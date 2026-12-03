@@ -71,6 +71,10 @@ describeDatabase('media core interactions matrix', () => {
     );
     if (verified) {
       await pool.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [id]);
+      // Dec 2 audit batch (D-1101): Media gates read a fresh Didit record,
+      // never users.is_verified — a verified fixture user needs one, or
+      // createPost 403s with media_not_verified_poster.
+      await pool.query(`UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1`, [id]);
     }
     userIds.push(id);
     return id;
@@ -94,7 +98,13 @@ describeDatabase('media core interactions matrix', () => {
       throw new Error(`createPost failed with ${status}: ${JSON.stringify(payload)}`);
     }
     postIds.push(payload.post.id);
-    return payload.post;
+    // Dec 2 audit batch (A7): createPost always creates a draft now. This
+    // matrix predates that and expects a public post, so publish it.
+    const published = await call(media.publishPost, mockReq({ userId, params: { id: payload.post.id } }));
+    if (published.status !== 200) {
+      throw new Error(`publishPost failed with ${published.status}: ${JSON.stringify(published.payload)}`);
+    }
+    return published.payload.post;
   }
 
   async function tableCount(table, postId) {
@@ -243,6 +253,24 @@ describeDatabase('media core interactions matrix', () => {
     expect(v2.payload.recorded).toBe(false);
     expect(await tableCount('media_shares', root.id)).toBe(1);
     expect(await tableCount('media_post_views', root.id)).toBe(1);
+  });
+
+  // Dec 2 audit batch (C4, P3-17): a repeat view after 24h used to
+  // re-increment view_count (and drift it above the row count). Views are
+  // lifetime-unique per viewer now, like shares: backdating the row must
+  // not make a repeat view count again.
+  test('a view older than 24h does not re-count', async () => {
+    const author = await poster();
+    const viewer = await poster();
+    const root = await createPostAs(author, 'Matrix stale view target');
+    const v1 = await call(media.recordView, mockReq({ userId: viewer, params: { id: root.id } }));
+    expect(v1.payload.recorded).toBe(true);
+    await pool.query(`UPDATE media_post_views SET created_at = NOW() - INTERVAL '25 hours' WHERE post_id = $1`, [root.id]);
+    const v2 = await call(media.recordView, mockReq({ userId: viewer, params: { id: root.id } }));
+    expect(v2.payload.recorded).toBe(false);
+    expect(await tableCount('media_post_views', root.id)).toBe(1);
+    const { rows } = await pool.query('SELECT view_count FROM media_posts WHERE id = $1', [root.id]);
+    expect(Number(rows[0].view_count)).toBe(1);
   });
 
   test('views matrix: feed, search, actor, detail, replies, quotes', async () => {

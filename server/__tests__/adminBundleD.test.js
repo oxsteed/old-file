@@ -126,6 +126,7 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
       }
       if (/FROM messages/.test(sql)) return { rows: [], rowCount: 0 };
       if (/FROM payments/.test(sql)) return { rows: [], rowCount: 0 };
+      if (/INSERT INTO ccpa_data_exports/.test(sql)) return { rows: [{ id: 'export-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     });
 
@@ -137,7 +138,22 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const options = sendEmail.mock.calls[0][0];
-    const profile = JSON.parse(options.text).profile;
+    // Dec 2 audit batch (A11, D-1104): the mail carries only a notice +
+    // download link — the raw export never sits in a mailbox. The profile
+    // data lives in the stored export instead.
+    expect(options.text).toContain('/privacy/data-download?request=7&token=');
+    expect(options.html).toContain('/privacy/data-download?request=7&amp;token=');
+    expect(options.html).toContain('Download your data');
+    for (const secret of ['SHOULDNEVERLEAK', 'TOTPSECRET', 'RESETTOKEN', 'VERIFYTOKEN', 'CHECKR-ID', 'IPHASH']) {
+      expect(options.text).not.toContain(secret);
+      expect(options.html).not.toContain(secret);
+    }
+    expect(options.text).not.toContain('"profile"');
+    // The stored export holds the compiled profile (allowlist columns
+    // only — the credential/secret columns never enter it).
+    const stored = mockQuery.mock.calls.find(([sql]) => /INSERT INTO ccpa_data_exports/.test(sql));
+    expect(stored).toBeDefined();
+    const profile = JSON.parse(stored[1][4]).profile;
     expect(profile).toBeDefined();
     // Credential/secret columns must not be present
     for (const secret of ['password_hash', 'totp_secret', 'reset_token', 'reset_token_expires',
@@ -156,6 +172,7 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
         return { rows: [{ id: 7, user_id: 'user-1', request_type: 'access', email: 'u@e.com', status: 'completed' }], rowCount: 1 };
       }
       if (/FROM users WHERE id/.test(sql)) return { rows: [{ id: 'user-1', email: 'u@e.com' }], rowCount: 1 };
+      if (/INSERT INTO ccpa_data_exports/.test(sql)) return { rows: [{ id: 'export-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     });
     await request(app)

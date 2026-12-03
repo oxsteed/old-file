@@ -262,8 +262,7 @@ describe('attention inbox — response shape', () => {
     });
     expect(item.taskDestination).toEqual({
       type: 'route',
-      route: '/business/7/orders',
-      params: { orderId: '1' },
+      route: '/orders/1',
     });
     expect(typeof item.ageDays).toBe('number');
     expect(item.deadlineAt).toBeNull();

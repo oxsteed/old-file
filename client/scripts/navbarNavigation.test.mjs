@@ -91,6 +91,12 @@ test('nested routes highlight messages, work, settings and workspace without pre
     assert.equal(navbarLinkActive(item, path), true);
   }
   assert.equal(navbarLinkActive({id:'messages',to:'/messages'}, '/messages-extra'), false);
+  // N-8: query strings in a link target do not break matching, and a root target never matches every page.
+  assert.equal(navbarLinkActive({id:'ops',to:'/restaurants/merchant?tab=operations'}, '/restaurants/merchant'), true);
+  assert.equal(navbarLinkActive({id:'ops',to:'/restaurants/merchant?tab=operations'}, '/restaurants/merchant/support'), true);
+  assert.equal(navbarLinkActive({id:'ops',to:'/restaurants/merchant?tab=operations'}, '/restaurants/merchants'), false);
+  assert.equal(navbarLinkActive({id:'home',to:'/'}, '/jobs'), false);
+  assert.equal(navbarLinkActive({id:'home',to:'/'}, '/'), true);
   assert.equal(navbarLinkActive({id:'workspace',to:'/business-hub'}, '/business/2'), false);
 });
 test('the operational homepage highlights work without marking customer discovery as a dashboard', () => {
@@ -222,5 +228,37 @@ test('invest navigation appears only when the projection flag is on', () => {
     assert.deepEqual(result.account.filter((item) => item.to.startsWith('/invest')).map((item) => item.to),
       ['/investments']);
     assert.deepEqual(result.primary.map(({ id, to }) => [id, to]), CUSTOMER_PRIMARY);
+  }
+});
+
+
+// N-17: navigation is asserted against REAL /api/me/access payloads, generated
+// by the server resolver and pinned by server/__tests__/accessSnapshotFixture.test.js,
+// instead of hand-built projection objects.
+import { readFileSync } from 'node:fs';
+const realSnapshots = JSON.parse(readFileSync(new URL('./fixtures/accessSnapshots.json', import.meta.url), 'utf8'));
+
+test('real access snapshots drive the navbar (N-17)', () => {
+  const customer = navbarNavigation({ role: 'customer' }, { projection: realSnapshots.customerOnly });
+  assert.equal(customer.mode, 'customer');
+  assert.equal(customer.showBusinessSwitcher, false);
+  assert.ok(!customer.account.some((i) => i.to === '/helper-dashboard'));
+
+  const helper = navbarNavigation({ role: 'customer' }, { projection: realSnapshots.helper });
+  assert.ok([...helper.primary, ...helper.account].some((i) => i.to === '/helper-dashboard'));
+
+  const business = navbarNavigation({ role: 'customer' }, { projection: realSnapshots.businessEmployee });
+  assert.equal(business.showBusinessSwitcher, true);
+  assert.ok(business.account.some((i) => i.to === '/business-hub'));
+
+  // A restaurant location grant gives the team member a workplace link (N-1).
+  const staff = navbarNavigation({ role: 'customer' }, { projection: realSnapshots.restaurantStaff });
+  assert.ok([...staff.primary, ...staff.account].some((i) => /restaurants|employee|portal/.test(i.to)));
+
+  // The payload the server really emits carries the shape the client reads.
+  for (const snap of Object.values(realSnapshots)) {
+    assert.ok(Array.isArray(snap.access.personal) && snap.access.personal[0] === 'customer');
+    assert.ok(Array.isArray(snap.access.organizations));
+    assert.equal(typeof snap.flags.accessProjection, 'boolean');
   }
 });

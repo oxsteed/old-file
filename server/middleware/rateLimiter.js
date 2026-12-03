@@ -465,6 +465,59 @@ const invoiceLimiter = rateLimit({
   },
 });
 
+// BO-7: resending an invoice emails a third party, so it is capped per
+// invoice (an owner or team member cannot hammer one client's inbox) and per
+// sender (the endpoint cannot be used to spam many clients).
+const invoiceResendPerInvoiceLimiter = rateLimit({
+  ...createStoreOption('rl:invoice_resend_invoice:'),
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => `inv:${String(req.params?.id || '').slice(0, 80)}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'This invoice was resent too many times. Please try again later.',
+    retryAfter: '1 hour',
+  },
+});
+
+const invoiceResendPerSenderLimiter = rateLimit({
+  ...createStoreOption('rl:invoice_resend_sender:'),
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : req.ip),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many invoice emails sent. Please try again later.',
+    retryAfter: '1 hour',
+  },
+});
+
+// Media view/share recording limiter: 60 per 15 minutes per actor.
+// Dec 2 audit batch (C4, P3-17): guest view/share counts key on a hash of
+// IP + user-agent, which is trivially rotatable — a new UA mints a new
+// count. The hash cannot be hardened server-side without a client device
+// id, so the count is bounded here instead: the limiter keys by verified
+// user id when signed in and by IP otherwise, so rotating the UA does not
+// buy a new budget. 60 per 15 minutes leaves ample headroom for real
+// browsing (one view per post viewed) while capping inflation from one
+// actor. Views and shares share one budget because both feed public
+// counts from the same guest hash.
+const mediaEngagementLimiter = rateLimit({
+  ...createStoreOption('rl:media_engagement:'),
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => req.user?.id ? `user:${req.user.id}` : req.ip,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many Media view/share requests. Please try again later.',
+    code: 'media_engagement_rate_limited',
+    retryAfter: '15 minutes',
+  },
+});
+
 // Report submission limiter: 10 per hour per user
 // Prevents spam reports and abuse of reporting system
 const reportLimiter = rateLimit({
@@ -696,6 +749,47 @@ const creditPurchaseLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     error: 'Too many OxSteed Credit purchase attempts. Please wait before trying again.',
+    retryAfter: '15 minutes',
+  },
+});
+
+// Open build list F-3: unpaid guest food orders (pickup / pay later) are
+// capped separately from signed-in customers so a bot cannot spam kitchens.
+const guestUnpaidFoodOrderLimiter = rateLimit({
+  ...createStoreOption('rl:guest_unpaid_food_order:'),
+  windowMs: 60 * 60 * 1000,
+  max: 12,
+  skip: (req) => {
+    if (req.user?.id) return true;
+    const requestedMode = String(
+      req.body?.paymentMode || req.body?.payment_mode || 'pay_at_restaurant'
+    ).trim().toLowerCase();
+    const paidUpfront = new Set([
+      'card', 'pay_now', 'oxsteed_credit', 'restaurant_credit', 'wallet_credit',
+    ]);
+    return paidUpfront.has(requestedMode);
+  },
+  keyGenerator: (req) => `ip:${req.ip}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many guest orders. Sign in or try again later.',
+    retryAfter: '1 hour',
+  },
+});
+
+// Open build list F-7: the public guest order tracker is polled by the page
+// but must not be an unmetered token oracle or live-location feed. Keyed by
+// client IP; the ceiling is far above a polling tab (~10 per minute).
+const foodGuestTrackingLimiter = rateLimit({
+  ...createStoreOption('rl:food_guest_tracking:'),
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  keyGenerator: (req) => `ip:${req.ip}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many tracking requests. Please slow down.',
     retryAfter: '15 minutes',
   },
 });
@@ -1024,7 +1118,10 @@ module.exports = {
   geoLimiter,
   directoryLimiter,
   invoiceLimiter,
+  invoiceResendPerInvoiceLimiter,
+  invoiceResendPerSenderLimiter,
   reportLimiter,
+  mediaEngagementLimiter,
   termsLimiter,
   paymentsLimiter,
   connectAccountLimiter,
@@ -1034,6 +1131,8 @@ module.exports = {
   restaurantCreditMutationLimiter,
   restaurantTopupIntentLimiter,
   creditPurchaseLimiter,
+  guestUnpaidFoodOrderLimiter,
+  foodGuestTrackingLimiter,
   creditAdminMutationLimiter,
   creditExportLimiter,
   foodCheckoutCompleteLimiter,

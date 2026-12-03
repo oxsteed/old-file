@@ -824,8 +824,13 @@ export const verifyCreditFundingSubmission = (id, payload) =>
 export const listOxsteedFundingInstructions = () =>
   api.get('/food/admin/funding-instructions').then((r) => r.data?.instructions || []);
 
+// R-2: changing the instructions queues a second-admin approval (202). The
+// resolved value is the pending Money Approvals response, not the instructions.
+export const issueOxsteedFundingInstructionsStepup = () =>
+  api.post('/food/admin/funding-instructions/stepup-challenges').then((r) => r.data || null);
+
 export const upsertOxsteedFundingInstructions = (payload) =>
-  api.post('/food/admin/funding-instructions', payload).then((r) => r.data?.instructions || null);
+  api.post('/food/admin/funding-instructions', payload).then((r) => r.data || null);
 
 // ── Shared formatting ────────────────────────────────────────────────────────
 export function formatFoodMoney(cents, currency = 'USD') {

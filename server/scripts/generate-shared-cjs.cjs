@@ -6,12 +6,16 @@
 const fs = require('fs');
 const path = require('path');
 
-const MODULES = ['money', 'countries'];
+const MODULES = ['money', 'countries', 'lenderInterestOnlyReturn'];
 const root = path.resolve(__dirname, '..', '..');
 
 function toCjs(source, name) {
   const exported = [];
-  const body = source.replace(/^export (const|function) (\w+)/gm, (_, kind, id) => {
+  let body = source.replace(/^import \{([^}]+)\} from '(\.\/[^']+)';$/gm, (_, imports, mod) => {
+    const req = mod.replace(/\.js$/, '');
+    return `const { ${imports.trim()} } = require('${req}');`;
+  });
+  body = body.replace(/^export (const|function) (\w+)/gm, (_, kind, id) => {
     exported.push(id);
     return `${kind} ${id}`;
   });

@@ -8,7 +8,7 @@ const { cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeop
 
 const OPEN = `status NOT IN ('completed','cancelled','rejected')`;
 const TRADES = ['general', 'plumbing', 'electrical', 'hvac', 'appliance', 'roofing', 'pest', 'cleaning', 'landscaping', 'locksmith', 'painting', 'other'];
-const reqUrl = (b, r) => `/business/${b}/workspace?tab=properties&request=${r}`;
+const reqUrl = (b) => `/business/${b}/workspace/maintenance`; // Dec 2 B1 (S9): was /workspace?tab=properties&request=; the tab is 'maintenance' and it reads no request param
 const event = (db, requestId, actor, type, note, metadata) => db.query('INSERT INTO property_maintenance_request_events(request_id, actor_id, event_type, note, metadata) VALUES($1,$2,$3,$4,$5)', [requestId, actor, type, note || null, metadata || {}]);
 
 // 314 duplicate candidates: same property (or unit label) + category, open, within 30 days
@@ -105,7 +105,7 @@ async function decideApproval(user, requestId, body) {
     await event(db, r.id, user, `approval_${decision}`, note);
     return r;
   });
-  if (out.approval_requested_by) await notify(out.approval_requested_by, 'property_approval_decided', { property: out.label, title: out.title, decision }, `property_approval_decided:${out.id}:${decision}`, reqUrl(out.business_id, out.id));
+  if (out.approval_requested_by) await notify(out.approval_requested_by, 'property_approval_decided', { property: out.label, title: out.title, decision }, `property_approval_decided:${out.id}:${decision}`, reqUrl(out.business_id));
   return { id: out.id, approval_status: decision };
 }
 // 319 vendor directory
@@ -306,7 +306,7 @@ async function selectWindow(user, requestId, body) {
   });
   const people = out.r.property_id ? await propertyPeople(pool, out.r.property_id, ['manager', 'coverage']) : [];
   const targets = people.length ? people : [(await ownerOf(pool, out.r.business_id)).user_id];
-  for (const t of targets) await notify(t, 'property_entry_window_selected', { title: out.r.title }, `property_entry_window_selected:${out.r.id}:${out.w.start}`, reqUrl(out.r.business_id, out.r.id));
+  for (const t of targets) await notify(t, 'property_entry_window_selected', { title: out.r.title }, `property_entry_window_selected:${out.r.id}:${out.w.start}`, reqUrl(out.r.business_id));
   return { selected: out.w };
 }
 // 324 key handover tracking
@@ -362,7 +362,7 @@ async function routeEmergency(businessId, requestId, user, role) {
   const people = r.property_id ? await propertyPeople(pool, r.property_id) : [];
   const targets = [...new Set([...people, owner].map(String))].filter(id => id !== String(user));
   const { rows: [s] } = await pool.query('SELECT emergency_phone, emergency_instructions FROM property_operation_settings WHERE business_id=$1', [businessId]).catch(() => ({ rows: [] }));
-  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, `property_emergency:${r.id}`, reqUrl(businessId, r.id));
+  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, `property_emergency:${r.id}`, reqUrl(businessId));
   await event(pool, r.id, user, 'emergency_routed', null, { notified: targets.length });
   const { rows: contacts } = await pool.query(`SELECT a.role, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, u.phone FROM property_staff_assignments a JOIN users u ON u.id=a.user_id
     WHERE a.property_id=$1 AND a.user_id = ANY($2::uuid[])`, [r.property_id, people]).catch(() => ({ rows: [] }));
@@ -393,7 +393,7 @@ async function createIncident(businessId, propertyId, user, role, body) {
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`, [businessId, p.id, unit, reqId, text(body?.title, 160), severity, text(body?.relocation_note, 2000, { required: false }), day(body?.relocation_until, 'relocation_until'), day(body?.follow_up_on, 'follow_up_on'), text(body?.category, 80, { required: false }), assignedTo, user]);
   if (severity === 'critical') {
     const owner = (await ownerOf(pool, businessId)).user_id;
-    for (const t of [...new Set([...(await propertyPeople(pool, p.id)), owner].map(String))].filter(x => x !== String(user))) await notify(t, 'property_emergency', { title: i.title }, `property_incident:${i.id}`, `/business/${businessId}/workspace?tab=properties&property=${p.id}`);
+    for (const t of [...new Set([...(await propertyPeople(pool, p.id)), owner].map(String))].filter(x => x !== String(user))) await notify(t, 'property_emergency', { title: i.title }, `property_incident:${i.id}`, `/business/${businessId}/workspace/maintenance`); // Dec 2 B1 (S9): was /workspace?tab=properties&property=
   }
   return i;
 }

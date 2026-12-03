@@ -41,13 +41,14 @@ async function rejectsCode(operation, code) {
 async function main() {
   assertIsolated(); // Must precede loading the pool or any financial service.
   const fixtures = require('./media-isolated-fixtures');
+  const { approveIsolatedPendingAction } = require('./media-isolated-pending-approve');
   const pool = require('../db');
   const credit = require('../services/oxsteedCreditService');
   const controller = require('../controllers/mediaCreatorController');
   const workAdmin = require('../controllers/mediaCreatorWorkAdminController');
   const disputeService = require('../services/oxsteedCreditDisputeService');
   const sanctions = require('../services/sanctionsScreeningService');
-  const { admin, helper, business, customer, blocked } = fixtures.personas;
+  const { admin, checker, helper, business, customer, blocked } = fixtures.personas;
   const runId = `media-credit-${Date.now()}-${randomUUID()}`;
   const key = suffix => `${runId}:${suffix}`;
   const checks = [];
@@ -210,13 +211,23 @@ async function main() {
     await rejectsCode(() => call('settleSponsorship', customer, {}, { sponsorshipId: contestedSponsor.id }),
       'media_creator_work_review_pending');
     const releaseDecision = { decision: 'release', reason: 'Synthetic audited cancellation release' };
-    await invoke(workAdmin.resolveWorkReview, admin, releaseDecision, { reviewId: contest.workReview.id });
-    assert((await invoke(workAdmin.resolveWorkReview, admin, releaseDecision, { reviewId: contest.workReview.id })).replayed);
+    const releaseKey = key('work-release-sponsorship');
+    const queuedRelease = await invoke(workAdmin.resolveWorkReview, admin, releaseDecision, { reviewId: contest.workReview.id }, releaseKey);
+    assert.equal(queuedRelease.status, 202);
+    assert.equal(queuedRelease.pendingAction.actionType, 'media_creator_work_release');
+    assert.equal(queuedRelease.pendingAction.status, 'pending');
+    assert((await invoke(workAdmin.resolveWorkReview, admin, releaseDecision, { reviewId: contest.workReview.id }, releaseKey)).replayed);
+    assert.equal((await amounts(customer)).reserved, heldBeforeContest.reserved + 60,
+      'reserved funds must stay held until a second admin approves the release');
+    const decidedRelease = await approveIsolatedPendingAction(pool, {
+      actionId: queuedRelease.pendingAction.id, decidedBy: checker, oversight: false,
+    });
+    assert.equal(decidedRelease.pendingAction.status, 'approved');
     await rejectsCode(() => invoke(workAdmin.resolveWorkReview, admin,
       { decision: 'resume', reason: releaseDecision.reason }, { reviewId: contest.workReview.id }), 'media_creator_work_review_conflict');
     assert.equal((await amounts(customer)).reserved, heldBeforeContest.reserved);
     assert.equal((await row(`SELECT COUNT(*)::int AS count FROM admin_audit_log
-      WHERE target_id=$1 AND action='media_creator_work_released' AND admin_id=$2`, [contest.workReview.id, admin])).count, 1);
+      WHERE target_id=$1 AND action='media_creator_work_released' AND admin_id=$2`, [contest.workReview.id, checker])).count, 1);
 
     const heldBeforeGigContest = await amounts(business);
     const contestedGig = await gig(70, 'contested-gig');
@@ -397,6 +408,15 @@ async function main() {
 if (require.main === module) main().catch(error => {
   console.error(`Isolated Media Credit verification failed: ${error.message} (${error.code || 'no_code'})`);
   process.exitCode = 1;
+}).finally(() => {
+  // Safety net (same as verify-media-isolated.js): if cleanup in main()'s
+  // finally ever hangs, force-exit instead of burning the CI job's
+  // 30-minute timeout. The timer is unref'd, so a clean run still exits
+  // on its own as soon as the loop drains; it only fires while something
+  // else keeps the loop alive. On run 46998135139 this script printed its
+  // success JSON and then hung until the timeout.
+  const guard = setTimeout(() => process.exit(process.exitCode || 0), 10000);
+  guard.unref();
 });
 
 module.exports = { assertIsolated, invoke, rejectsCode, main };

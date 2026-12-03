@@ -13,7 +13,7 @@ const db = require('../db');
 const { sendError, sendSuccess } = require('../utils/apiError');
 const { logBusinessAction } = require('../services/businessAuditLog');
 const { businessEnforcement } = require('../services/access/flags');
-const { checkPublish } = require('../services/access/businessGate');
+const { checkPublish, gateMessage } = require('../services/access/businessGate');
 
 // List / create products
 router.get ('/:businessId/products',                          requireAuth, requireBusinessAccess({ minRole: 'any' }),     ctrl.listProducts);
@@ -46,7 +46,7 @@ router.post('/:businessId/products/:productId/publish',
           kind: 'service',
         });
         if (!gate.allowed) {
-          return sendError(res, 403, 'This needs approved access first.', 'access_required');
+          return sendError(res, 403, gateMessage(gate), gate.code || 'access_required');
         }
       }
       const result = await sync.publishBusinessProduct(req.params.productId);

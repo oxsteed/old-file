@@ -12,7 +12,7 @@ Legend: **Done** | **Partial** | **Missing** | **Blocked (external)**
 
 | # | Decision | Status | Evidence |
 |---|----------|--------|----------|
-| 1 | Option C marketplace deferred to v3; MVP = discovery shell | **Partial** | Marketplace + Credit flows shipped early: creator controllers, migrations `740`+, `MediaCreatorPage.jsx` — product-complete but ahead of written phasing |
+| 1 | Option C marketplace deferred to v3; MVP = discovery shell | **Gated** | Dec 2 audit batch (D-1111): creator marketplace APIs 404 behind `OXSTEED_LAUNCH_CREATOR_MARKETPLACE` (default OFF; set true + redeploy to launch), `/media/creator` bounces to the Media feed, and boosts carry the same gate. Creator controllers, migrations `740`+, `MediaCreatorPage.jsx` remain in the tree, dormant until launched |
 | 2 | MVP posters: verified helpers, businesses, restaurants | **Done** | `mediaPublisherPolicy.js`, `createPost` |
 | 3 | Public entity links, ~5 cap | **Done** | `MAX_LINKS_PER_POST`, compose/detail UI |
 | 4 | Keep restaurant Media tab; dual-write later (v2) | **Done** | `restaurantMediaController.js` `dualWriteToMedia` |
