@@ -27,7 +27,21 @@ const MOVEMENT_TYPE_LABELS = {
   invest_distribution: 'adminMoneyApprovals.typeInvestDistribution',
   affiliate_payout: 'adminMoneyApprovals.typeAffiliatePayout',
   fee_config_change: 'adminMoneyApprovals.typeFeeConfig',
+  funding_instructions_change: 'adminMoneyApprovals.typeFundingInstructionsChange',
+  restaurant_credit_approval: 'adminMoneyApprovals.typeRestaurantCreditApproval',
+  restaurant_payout_connect: 'adminMoneyApprovals.typeRestaurantPayoutConnect',
+  restaurant_payout_disconnect: 'adminMoneyApprovals.typeRestaurantPayoutDisconnect',
 };
+
+// These queue with a 1-cent placeholder amount (they move no money
+// themselves), so the amount column must not render it.
+const NO_AMOUNT_MOVEMENT_TYPES = new Set([
+  'fee_config_change',
+  'funding_instructions_change',
+  'restaurant_credit_approval',
+  'restaurant_payout_connect',
+  'restaurant_payout_disconnect',
+]);
 
 function formatMoney(cents, currency) {
   const n = Number(cents);
@@ -201,7 +215,7 @@ export default function MoneyApprovals() {
                     <td className="px-4 py-3 text-sm text-gray-300">{approval.movementReason || '—'}</td>
                     <td className="px-4 py-3 font-mono text-xs">{approval.referenceKey}</td>
                     <td className="px-4 py-3 font-semibold text-white">
-                      {approval.movementType === 'fee_config_change'
+                      {NO_AMOUNT_MOVEMENT_TYPES.has(approval.movementType)
                         ? '—'
                         : formatMoney(approval.amountCents, approval.currencyCode)}
                     </td>

@@ -42474,7 +42474,11 @@
     "subject": "الموضوع",
     "reason": "السبب",
     "subjectUnknown": "موضوع غير معروف",
-    "typeFeeConfig": "تغيير إعدادات الرسوم"
+    "typeFeeConfig": "تغيير إعدادات الرسوم",
+    "typeFundingInstructionsChange": "تغيير تعليمات التمويل",
+    "typeRestaurantCreditApproval": "اعتماد ائتمان المطعم",
+    "typeRestaurantPayoutConnect": "ربط حساب مدفوعات المطعم",
+    "typeRestaurantPayoutDisconnect": "فصل حساب مدفوعات المطعم"
   },
   "adminOrderFilters": {
     "searchOrders": "البحث في الطلبات",
@@ -47273,6 +47277,7 @@
   "adminCreditApprovalMigratedAt": "تم ترحيل الأرصدة",
   "adminCreditApprovalGrandfathered": "معتمد (لا يوجد سجل اعتماد)",
   "display": {
+  "adminCreditApprovalQueued": "تمت إضافة الاعتماد إلى قائمة الانتظار. يجب أن يعتمده مسؤول آخر في اعتمادات الأموال قبل اعتماد المطعم للائتمان.",
     "fullscreen": {
       "enter": "ملء الشاشة",
       "exit": "الخروج من ملء الشاشة"

@@ -42360,7 +42360,11 @@
     "subject": "Asunto",
     "reason": "Motivo",
     "subjectUnknown": "Asunto desconocido",
-    "typeFeeConfig": "Cambio de configuración de tarifas"
+    "typeFeeConfig": "Cambio de configuración de tarifas",
+    "typeFundingInstructionsChange": "Cambio de instrucciones de financiamiento",
+    "typeRestaurantCreditApproval": "Aprobación de crédito del restaurante",
+    "typeRestaurantPayoutConnect": "Conexión de la cuenta de pagos del restaurante",
+    "typeRestaurantPayoutDisconnect": "Desconexión de la cuenta de pagos del restaurante"
   },
   "adminOrderFilters": {
     "searchOrders": "Buscar pedidos",
@@ -47159,6 +47163,7 @@
   "adminCreditApprovalMigratedAt": "Saldos migrados",
   "adminCreditApprovalGrandfathered": "Aprobado (sin registro de aprobación)",
   "display": {
+  "adminCreditApprovalQueued": "Aprobación en cola. Otro administrador debe aprobarla en Aprobaciones de dinero antes de que el restaurante sea aprobado para crédito.",
     "fullscreen": {
       "enter": "Pantalla completa",
       "exit": "Salir de pantalla completa"

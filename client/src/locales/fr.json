@@ -42360,7 +42360,11 @@
     "subject": "Objet",
     "reason": "Motif",
     "subjectUnknown": "Objet inconnu",
-    "typeFeeConfig": "Modification de la configuration des frais"
+    "typeFeeConfig": "Modification de la configuration des frais",
+    "typeFundingInstructionsChange": "Modification des instructions de financement",
+    "typeRestaurantCreditApproval": "Approbation de crédit du restaurant",
+    "typeRestaurantPayoutConnect": "Connexion du compte de versement du restaurant",
+    "typeRestaurantPayoutDisconnect": "Déconnexion du compte de versement du restaurant"
   },
   "adminOrderFilters": {
     "searchOrders": "Rechercher des commandes",
@@ -47159,6 +47163,7 @@
   "adminCreditApprovalMigratedAt": "Soldes migrés",
   "adminCreditApprovalGrandfathered": "Approuvé (aucun dossier d'approbation)",
   "display": {
+  "adminCreditApprovalQueued": "Approbation mise en file d'attente. Un autre administrateur doit l'approuver dans Approbations monétaires avant que le restaurant soit approuvé pour le crédit.",
     "fullscreen": {
       "enter": "Plein écran",
       "exit": "Quitter le plein écran"

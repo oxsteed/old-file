@@ -260,9 +260,16 @@ function CreditApprovalPanel({ restaurantId, restaurantName }) {
         status: newStatus,
         reason: reason.trim() || undefined,
       });
-      setApproval(response.data?.approval || null);
       setReason('');
-      setNotice(t('adminCreditApprovalUpdated'));
+      if (response.status === 202) {
+        // R-3: approving queues a second-admin approval; the body is the
+        // pending Money Approvals item, not the restaurant's approval row.
+        setNotice(t('adminCreditApprovalQueued'));
+        await loadApproval();
+      } else {
+        setApproval(response.data?.approval || null);
+        setNotice(t('adminCreditApprovalUpdated'));
+      }
     } catch (err) {
       setError(getErrorMessage(err, t('adminCreditApprovalUpdateFailed'), t));
     } finally {

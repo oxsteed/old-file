@@ -42360,7 +42360,11 @@
     "subject": "Sijè",
     "reason": "Rezon",
     "subjectUnknown": "Sijè enkoni",
-    "typeFeeConfig": "Chanjman konfigirasyon frè"
+    "typeFeeConfig": "Chanjman konfigirasyon frè",
+    "typeFundingInstructionsChange": "Chanjman enstriksyon finansman",
+    "typeRestaurantCreditApproval": "Apwobasyon kredi restoran",
+    "typeRestaurantPayoutConnect": "Koneksyon kont peman restoran",
+    "typeRestaurantPayoutDisconnect": "Dekoneksyon kont peman restoran"
   },
   "adminOrderFilters": {
     "searchOrders": "Chèche kòmann",
@@ -47159,6 +47163,7 @@
   "adminCreditApprovalMigratedAt": "Balans yo deplase",
   "adminCreditApprovalGrandfathered": "Apwouve (pa gen dosye apwobasyon)",
   "display": {
+  "adminCreditApprovalQueued": "Apwobasyon an nan fil datant. Yon lòt administratè dwe apwouve li nan Apwobasyon lajan anvan restoran an apwouve pou kredi.",
     "fullscreen": {
       "enter": "Mete plen ekran",
       "exit": "Soti nan plen ekran"

@@ -42360,7 +42360,11 @@
     "subject": "Subject",
     "reason": "Reason",
     "subjectUnknown": "Unknown subject",
-    "typeFeeConfig": "Fee config change"
+    "typeFeeConfig": "Fee config change",
+    "typeFundingInstructionsChange": "Funding instructions change",
+    "typeRestaurantCreditApproval": "Restaurant credit approval",
+    "typeRestaurantPayoutConnect": "Restaurant payout account connect",
+    "typeRestaurantPayoutDisconnect": "Restaurant payout account disconnect"
   },
   "adminOrderFilters": {
     "searchOrders": "Search Orders",
@@ -47159,6 +47163,7 @@
   "adminCreditApprovalMigratedAt": "Balances migrated",
   "adminCreditApprovalGrandfathered": "Approved (no approval record)",
   "display": {
+  "adminCreditApprovalQueued": "Approval queued. A different admin must approve it in Money Approvals before the restaurant is approved for credit.",
     "fullscreen": {
       "enter": "Enter fullscreen",
       "exit": "Exit fullscreen"
