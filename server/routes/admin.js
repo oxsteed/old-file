@@ -241,7 +241,11 @@ router.get('/business-listing-claims', requireAdmin, requirePermission('manage_o
   try { res.json(await require('../services/businessOwner/listingClaimService').queue({ status: req.query.status || 'pending' })); } catch (e) { next(e); }
 });
 router.post('/business-listing-claims/:claimId/decision', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), async (req, res, next) => {
-  try { res.json(await require('../services/businessOwner/listingClaimService').decide(req.user.id, req.params.claimId, req.body)); } catch (e) { next(e); }
+  try {
+    const result = await require('../services/businessOwner/listingClaimService').decide(req.user.id, req.params.claimId, req.body);
+    // BO-5: an approval queues for a second admin (202); a rejection is direct.
+    res.status(result && result.queued ? 202 : 200).json(result);
+  } catch (e) { next(e); }
 });
 
 // Groups 5-6 item 241: ownership transfers of businesses with a payout account.

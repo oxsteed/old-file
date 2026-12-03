@@ -30,6 +30,8 @@ const MODULES = [
   '../../services/mediaPostRestoreService',
   // R-7: the verified-restaurant badge grant is a two-admin oversight action.
   '../../services/restaurantVerifiedBadgeService',
+  // BO-5: a directory listing claim approval is a two-admin oversight action.
+  '../../services/businessOwner/listingClaimService',
 ];
 
 function registerOversightActions(register) {
