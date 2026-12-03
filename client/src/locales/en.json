@@ -8969,6 +8969,7 @@
     "tabCreditLabel": "Member Credit",
     "creditHistoryTitle": "Funded Credit",
     "creditHistoryEmpty": "No member Credit funded yet.",
+    "creditHistoryLoadFailed": "Could not load funded Credit history. Try again.",
     "creditRevenueTitle": "Credit revenue",
     "creditRevenueIntro": "Credit your business accepted, its settlements and payouts.",
     "creditRevenueApplyLead": "Your business is not enrolled to accept OxSteed Credit yet. Apply to start accepting it from customers.",

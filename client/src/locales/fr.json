@@ -8969,6 +8969,7 @@
     "tabCreditLabel": "Crédit des membres",
     "creditHistoryTitle": "Crédit financé",
     "creditHistoryEmpty": "Aucun Crédit de membre financé pour le moment.",
+    "creditHistoryLoadFailed": "Impossible de charger l’historique du Crédit financé. Réessayez.",
     "creditRevenueTitle": "Revenus Crédit",
     "creditRevenueIntro": "Le Crédit accepté par votre entreprise, ses règlements et ses paiements.",
     "creditRevenueApplyLead": "Votre entreprise n’est pas encore inscrite pour accepter le Crédit OxSteed. Faites une demande pour commencer à l’accepter des clients.",

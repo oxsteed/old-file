@@ -142,11 +142,15 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
   const { t: ct } = useTranslation('credit');
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
   const loadHistory = useCallback(() => {
     setHistoryLoading(true);
+    setHistoryError(false);
     listBusinessCreditTopups(businessId)
-      .then((rows) => setHistory(rows))
-      .catch(() => setHistory([]))
+      .then((rows) => { setHistory(rows); setHistoryError(false); })
+      // Slice C item 16 (BO-14): a failed load must read as a failure,
+      // not as "No member Credit funded yet."
+      .catch(() => { setHistory([]); setHistoryError(true); })
       .finally(() => setHistoryLoading(false));
   }, [businessId]);
   useEffect(() => { loadHistory(); }, [loadHistory]);
@@ -163,7 +167,12 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
       />
       <section className="bh-card" aria-labelledby="bh-credit-history">
         <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle', { defaultValue: 'Funded Credit' })}</h2>
-        {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : history.length === 0 ? (
+        {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : historyError ? (
+          <div role="alert">
+            <p>{t('businessHub.creditHistoryLoadFailed')}</p>
+            <button type="button" className="bh-btn" onClick={loadHistory}>{t('businessHub.creditRevenueRetry')}</button>
+          </div>
+        ) : history.length === 0 ? (
           <p>{t('businessHub.creditHistoryEmpty', { defaultValue: 'No member Credit funded yet.' })}</p>
         ) : (
           <table className="bh-table">
@@ -1151,6 +1160,12 @@ function BusinessHubInner() {
     }
     else if (tab === 'maintenance') loadMaintenance();
     else if (tab === 'team') loadTeam();
+    // Slice C item 16 (BO-14): the Credit tab needs the same team roster
+    // the Team tab loads — without this, opening /workspace/credit by
+    // direct link passes members=[] to the funding panel and history rows
+    // show raw recipient UUIDs. The revenue section above loads its own
+    // data; members are the only shared dependency.
+    else if (tab === 'credit') loadTeam();
   }, [loadingBiz, businesses, bizId, tab, loadProfile, loadServices, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadInvoices, loadTax, loadGoals, loadMaintenance, loadPropertyOperations, loadTradesOperations, loadBeautyOperations, loadCreativeOperations, loadProfessionalOperations, loadContinuityOperations, loadTeam]);
 
   // ── switcher ──────────────────────────────────────────────────────────────

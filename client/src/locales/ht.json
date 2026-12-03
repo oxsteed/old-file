@@ -9831,6 +9831,7 @@
     "tabCreditLabel": "Kredi Manm",
     "creditHistoryTitle": "Kredi Finanse",
     "creditHistoryEmpty": "Pa gen Kredi manm ki finanse ankò.",
+    "creditHistoryLoadFailed": "Yo pa t ka chaje istwa Kredi finanse a. Eseye ankò.",
     "creditRevenueTitle": "Revni Kredi",
     "creditRevenueIntro": "Kredi biznis ou te aksepte, règleman li yo ak peman li yo.",
     "creditRevenueApplyLead": "Biznis ou poko enskri pou aksepte Kredi OxSteed. Aplike pou kòmanse aksepte l nan men kliyan yo.",
