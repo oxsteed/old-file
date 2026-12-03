@@ -5,6 +5,7 @@ const router = express.Router();
 const { scopeExempt } = require('../middleware/scopeGates');
 const { requireAuth } = require('../middleware/auth');
 const requireBusinessAccess = require('../middleware/requireBusinessAccess');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const ctrl = require('../controllers/businessIntegrationsController');
 // WP-056: integration status, Stripe account ids and webhook URLs are
 // sensitive settings, not public brand data — reading them needs
@@ -33,6 +34,7 @@ router.get(
 router.post(
   '/:businessId/webhooks',
   requireAuth,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'manager' }),
   ctrl.createWebhook
 );
@@ -41,6 +43,7 @@ router.post(
 router.delete(
   '/:businessId/webhooks/:webhookId',
   requireAuth,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'manager' }),
   ctrl.deleteWebhook
 );
@@ -49,6 +52,7 @@ router.delete(
 router.post(
   '/:businessId/integrations/api-key/regenerate',
   requireAuth,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'owner' }),
   ctrl.regenerateApiKey
 );
@@ -57,6 +61,7 @@ router.post(
 router.patch(
   '/:businessId/integrations/:integrationType',
   requireAuth,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'manager' }),
   ctrl.updateIntegration
 );
@@ -65,6 +70,7 @@ router.patch(
 router.post(
   '/:businessId/integrations/stripe/auth',
   requireAuth,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'owner' }),
   ctrl.stripeAuthUrl
 );
@@ -80,6 +86,7 @@ router.get(
 router.post(
   '/:businessId/integrations/stripe/continue-setup',
   requireAuth,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'owner' }),
   ctrl.stripeContinueSetup
 );
@@ -88,6 +95,7 @@ router.post(
 router.post(
   '/:businessId/integrations/stripe/disconnect',
   requireAuth,
+  rejectImpersonated,
   requireBusinessAccess({ minRole: 'owner' }),
   ctrl.disconnectStripe
 );
