@@ -222,7 +222,9 @@ dbDescribe('admin account requests against the real database', () => {
       super2,
     ).send({ reason: 'Second person unlock for integration test' });
     expect(unlock.status).toBe(200);
-    const res = await approve(filed.body.request.id, super1);
+    const super3 = await makeUser('SuperThree', 'super_admin');
+    await freshAuth(super3.id, 'admin_account_approve');
+    const res = await approve(filed.body.request.id, super3);
     expect(res.status).toBe(200);
     expect(res.body.request.self_approved).toBe(false);
   });

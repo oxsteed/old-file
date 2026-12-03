@@ -24,7 +24,7 @@ test('financial-history DB suite requires explicit synthetic disposable database
 });
 
 dbDescribe('source capture and integrated settlement builders on PostgreSQL (694)', () => {
-  let owner; let confirmer; let helper; let business; let invoiceId; let jobId; let today;
+  let owner; let confirmer; let helper; let business; let invoiceId; let jobId; let today; let suiteTag;
   const migration = fs.readFileSync(path.join(__dirname, '../migrations/694_settlement_source_history.sql'), 'utf8');
   const options = product => ({ product, currencyCode: 'USD', businessId: business, helperId: helper, from: today, to: today });
   const getDocument = product => statements.getStatement(product === 'helper_earnings' ? helper : owner, options(product));
@@ -33,6 +33,7 @@ dbDescribe('source capture and integrated settlement builders on PostgreSQL (694
     // fresh disposable DB after all agents finalize their migrations.
     await pool.query(migration);
     const tag = crypto.randomBytes(8).toString('hex');
+    suiteTag = tag;
     owner = crypto.randomUUID(); confirmer = crypto.randomUUID(); helper = crypto.randomUUID();
     for (const [id, label] of [[owner, 'owner'], [confirmer, 'confirmer'], [helper, 'helper']]) {
       await pool.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,created_at)
@@ -66,7 +67,7 @@ dbDescribe('source capture and integrated settlement builders on PostgreSQL (694
     const initial = await getDocument('business');
     expect(initial.receivables).toMatchObject({ invoicedCents: 10000, collectedOrAdjustedCents: 0, closingOutstandingCents: 10000 });
     for (const amount of [30, 40, 60, 100]) {
-      const proofRef = `WIRE-${amount}-${tag}`;
+      const proofRef = `WIRE-${amount}-${suiteTag}`;
       const resProof = { status: jest.fn().mockReturnThis(), json: jest.fn() };
       await invoicesController.submitBusinessInvoicePaymentProof({
         user: { id: owner },

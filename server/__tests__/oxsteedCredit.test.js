@@ -2542,7 +2542,9 @@ test('passes the requested agreement through purchase authorization', async () =
   const transaction = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', transaction_type: 'purchase', status: 'posted', debit_account_id: 7001, credit_account_id: 8001, amount_cents: '100', currency_code: 'USD', partner_id: 41, agreement_id: agreementId, idempotency_key: 'purchase-agreement-1', reference_type: 'food_order', reference_id: 'order-1', metadata: {}, posted_at: '2026-09-12T12:00:00.000Z' };
   const entry = { id: 1, account_id: 7001, entry_side: 'debit', amount_cents: '100', balance_after_cents: '900', sequence: 1, previous_entry_hash: null, entry_hash: 'hash-1' };
 
+  resetMocks();
   mockQuery
+    .mockResolvedValueOnce({ rows: [{ value: '10000' }] })
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{ is_enabled: true }] })
@@ -2576,9 +2578,9 @@ test('passes the requested agreement through purchase authorization', async () =
     referenceId: 'order-1',
   });
 
-  expect(mockQuery.mock.calls[5][0]).toContain('AND ($3::uuid IS NULL OR a.id = $3::uuid)');
-  expect(mockQuery.mock.calls[5][1]).toEqual([CUSTOMER_ID, 41, agreementId]);
-  expect(mockQuery.mock.calls[6][1]).toEqual([41, agreementId, CUSTOMER_ID, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc']);
+  expect(mockQuery.mock.calls[6][0]).toContain('AND ($3::uuid IS NULL OR a.id = $3::uuid)');
+  expect(mockQuery.mock.calls[6][1]).toEqual([CUSTOMER_ID, 41, agreementId]);
+  expect(mockQuery.mock.calls[7][1]).toEqual([41, agreementId, CUSTOMER_ID, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc']);
 });
 
 test('replays a committed purchase while the credit rail is suspended', async () => {
