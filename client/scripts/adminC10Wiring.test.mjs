@@ -14,7 +14,7 @@ const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 test('every sidebar entry carries a group, and the sidebar renders group headers', () => {
   const layout = read('src/admin/layouts/AdminLayout.jsx');
   const entries = layout.match(/\{ group: '[^']+', tabKey: '[^']+'/g) || [];
-  assert.equal(entries.length, 108);
+  assert.equal(entries.length, 115);
   const groups = new Set(entries.map((e) => e.match(/group: '([^']+)'/)[1]));
   assert.deepEqual([...groups].sort(), ['growth', 'learn', 'money', 'operations', 'overview', 'people', 'platform', 'support', 'trust', 'work']);
   assert.match(layout, /groupNavItems\(visibleRegularNav\)/);

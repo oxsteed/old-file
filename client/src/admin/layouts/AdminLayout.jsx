@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect }  from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth }   from '../../hooks/useAuth';
 import { useTheme }  from '../../context/ThemeContext';
@@ -6,6 +6,13 @@ import useAdminSupportAvailability from '../hooks/useAdminSupportAvailability';
 import { useMyScopes } from '../lib/GrantGuard';
 import { useOneTruthNavAccess } from '../hooks/useOneTruthNavAccess';
 import { adminRoute } from '../adminRouteManifest';
+import {
+  isAdminNavItemVisible,
+  isNavGroupExpanded,
+  mergeNavGroups,
+  modifierHotkeyLabel,
+  nextOpenGroups,
+} from './adminNavUtils';
 import { OxSteedIcon } from '../../components/OxSteedIcon';
 import AdminOperationalNotices from '../components/AdminOperationalNotices';
 import { useTranslation } from 'react-i18next';
@@ -38,22 +45,23 @@ function GroupHeading({ group, t, onNavigate }) {
   );
 }
 
-const GROUP_ORDER = ['overview', 'people', 'work', 'support', 'trust', 'money', 'growth', 'operations', 'learn', 'platform'];
 const ADMIN_NAV_OPEN_KEY = 'oxsteed:admin-nav-open-groups';
 
-// Merges regular and super grouped sections into one section per group,
-// in a fixed job-function order.
-export function mergeNavGroups(regularGroups, superGroups) {
-  const byGroup = new Map();
-  for (const { group, items } of [...regularGroups, ...superGroups]) {
-    if (!byGroup.has(group)) byGroup.set(group, []);
-    byGroup.get(group).push(...items);
-  }
-  const rank = (g) => { const i = GROUP_ORDER.indexOf(g); return i === -1 ? GROUP_ORDER.length : i; };
-  return [...byGroup.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b))
-    .map(([group, items]) => ({ group, items }));
-}
+const INVEST_REVIEW_GRANTS = [
+  'review_invest_participation',
+  'review_invest_opportunity_publish',
+  'review_invest_close',
+  'review_invest_release_proceeds',
+];
+const LENDER_OVERSIGHT_GRANTS = [
+  'review_lender_participation',
+  'review_lender_raises',
+  'review_lender_funding',
+  'review_lender_payouts',
+  'review_lender_withdrawals',
+];
+const MONEY_APPROVAL_GRANTS = ['manage_financials', 'issue_refunds'];
+
 
 function readOpenGroups() {
   try {
@@ -101,9 +109,14 @@ export const REGULAR_NAV = [
   // nav, so they were URL-only. Same pattern as the dead-ends item-6 set.
   { group: 'trust', tabKey: 'mediaFlags', to: routePath('mediaFlags'), icon: Flag, labelKey: 'adminNav.mediaFlags', grant: adminRoute('mediaFlags').grant },
   { group: 'trust', tabKey: 'accessRequests', to: routePath('accessRequests'), icon: FileText, labelKey: 'progressiveAccess.admin.nav', grant: adminRoute('accessRequests').grant },
-  { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue' },
+  { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue', grants: INVEST_REVIEW_GRANTS },
+  { group: 'trust', tabKey: 'lenderOversight', to: routePath('lenderOversight'), icon: Scale, labelKey: 'adminNav.lenderOversight', grants: LENDER_OVERSIGHT_GRANTS },
+  { group: 'trust', tabKey: 'disputeList', to: routePath('disputeList'), icon: ShieldAlert, labelKey: 'adminNav.disputes', grant: adminRoute('disputeList').grant },
   { group: 'trust', tabKey: 'restaurantMediaFlags', to: routePath('restaurantMediaFlags'), icon: Flag, labelKey: 'adminNav.restaurantMediaFlags', grant: adminRoute('restaurantMediaFlags').grant },
   { group: 'trust', tabKey: 'foodFraudSignals', to: routePath('foodFraudSignals'), icon: ShieldAlert, labelKey: 'adminNav.foodFraudSignals', grant: adminRoute('foodFraudSignals').grant },
+  // C6 (D-1022, P2-13): no manifest grant; visible to super-admins and to
+  // analysts holding an active investigation grant (isAdminNavItemVisible).
+  { group: 'trust', tabKey: 'oneTruth', to: routePath('oneTruth'), icon: Fingerprint, labelKey: 'adminNav.oneTruth', investigationGrant: true },
   { group: 'money', tabKey: 'payments', to: routePath('payments'),             icon: CreditCard,         labelKey: 'adminNav.payments',        grant: adminRoute('payments').grant },
   { group: 'money', tabKey: 'orders', to: routePath('orders'),               icon: ShoppingCart,       labelKey: 'adminNav.orders'          , grant: adminRoute('orders').grant },
   // UI gaps item 18: food orders were routed and grant-guarded but in no
@@ -121,6 +134,9 @@ export const REGULAR_NAV = [
   { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
   { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
   { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},
+  { group: 'learn', tabKey: 'learnAssessments', to: routePath('learnAssessments'), icon: ClipboardList, labelKey: 'adminNav.learnAssessments', grant: adminRoute('learnAssessments').grant },
+  { group: 'learn', tabKey: 'learnCohorts', to: routePath('learnCohorts'), icon: Users, labelKey: 'adminNav.learnCohorts', grant: adminRoute('learnCohorts').grant },
+  { group: 'learn', tabKey: 'learnCorrections', to: routePath('learnCorrections'), icon: ListChecks, labelKey: 'adminNav.learnCorrections', grant: adminRoute('learnCorrections').grant },
   { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search', grant: adminRoute('search').grant },
 ];
 
@@ -128,7 +144,7 @@ export const SUPER_NAV = [
   { group: 'overview', tabKey: 'superDashboard', to: routePath('superDashboard'),      icon: BarChart2,     labelKey: 'adminNav.superDashboard'  },
   { group: 'money', tabKey: 'money', to: routePath('money'),          icon: DollarSign,    labelKey: 'adminNav.money',            grant: adminRoute('money').grant },
   // ADM-016: dual-approval queue for above-threshold money movements.
-  { group: 'money', tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grant: adminRoute('moneyApprovals').grant },
+  { group: 'money', tabKey: 'moneyApprovals', to: routePath('moneyApprovals'), icon: ShieldCheck, labelKey: 'adminNav.moneyApprovals', grants: MONEY_APPROVAL_GRANTS },
   { group: 'money', tabKey: 'restaurantCredit', to: routePath('restaurantCredit'), icon: Wallet,      labelKey: 'adminNav.restaurantCredit' },
   { group: 'money', tabKey: 'restaurantTopupApprovals', to: routePath('restaurantTopupApprovals'), icon: Wallet, labelKey: 'adminNav.restaurantTopupApprovals', grant: adminRoute('restaurantTopupApprovals').grant },
   { group: 'money', tabKey: 'oxsteedCredit', to: routePath('oxsteedCredit'), icon: Wallet,         labelKey: 'adminNav.oxsteedCredit'    , grant: adminRoute('oxsteedCredit').grant },
@@ -142,6 +158,7 @@ export const SUPER_NAV = [
   { group: 'money', tabKey: 'financials', to: routePath('financials'),     icon: DollarSign,    labelKey: 'adminNav.financials',       grant: adminRoute('financials').grant },
   { group: 'money', tabKey: 'payouts', to: routePath('payouts'),          icon: FileText,       labelKey: 'adminNav.payouts',          grant: adminRoute('payouts').grant },
   { group: 'money', tabKey: 'affiliatePayouts', to: routePath('affiliatePayouts'), icon: DollarSign, labelKey: 'adminNav.affiliatePayouts', grant: adminRoute('affiliatePayouts').grant },
+  { group: 'money', tabKey: 'affiliateQueues', to: routePath('affiliateQueues'), icon: ListChecks, labelKey: 'adminNav.affiliateQueues', grant: adminRoute('affiliateQueues').grant },
   // Weekly self-audit 2026-11-04 item 6: these four money pages were wired
   // in manifest, AdminApp, and allowlist but appeared in no nav and no
   // palette, so they were URL-only. Each entry carries its page's grant.
@@ -175,10 +192,6 @@ export const SUPER_NAV = [
   { group: 'trust', tabKey: 'legalCcpaErasureReview', to: routePath('legalCcpaErasureReview'), icon: Trash2, labelKey: 'adminNav.legalCcpaErasureReview', grant: adminRoute('legalCcpaErasureReview').grant },
   { group: 'trust', tabKey: 'visitors', to: routePath('visitors'),    icon: Eye,         labelKey: 'adminNav.visitors',    grant: adminRoute('visitors').grant },
   { group: 'trust', tabKey: 'profileVisibility', to: routePath('profileVisibility'), icon: EyeOff, labelKey: 'adminNav.profileVisibility', grant: adminRoute('profileVisibility').grant },
-  // C6 (D-1022, P2-13): no manifest grant; the entry shows to super-admins
-  // and to analysts holding an active investigation grant (see the
-  // visibleRegularNav filter below and useOneTruthNavAccess).
-  { group: 'trust', tabKey: 'oneTruth', to: routePath('oneTruth'),              icon: Fingerprint,   labelKey: 'adminNav.oneTruth', investigationGrant: true },
   { group: 'growth', tabKey: 'queryBuilder', to: routePath('queryBuilder'), icon: TrendingUp, labelKey: 'queryBuilder.title', grant: adminRoute('queryBuilder').grant },
   { group: 'operations', tabKey: 'serviceOps', to: routePath('serviceOps'),          icon: Activity,      labelKey: 'adminNav.serviceOps',    grant: adminRoute('serviceOps').grant },
   { group: 'operations', tabKey: 'reliability', to: routePath('reliability'),          icon: Activity,      labelKey: 'adminNav.reliability',    grant: adminRoute('reliability').grant },
@@ -186,6 +199,7 @@ export const SUPER_NAV = [
   { group: 'platform', tabKey: 'auditLog', to: routePath('auditLog'),      icon: ScrollText,    labelKey: 'adminNav.auditLog',        grant: adminRoute('auditLog').grant },
   { group: 'platform', tabKey: 'userActionLog', to: routePath('userActionLog'), icon: ScrollText,    labelKey: 'adminNav.userActionLog', grant: adminRoute('userActionLog').grant },
   { group: 'platform', tabKey: 'franchiseHq', to: routePath('franchiseHq'),             icon: Globe,         labelKey: 'adminNav.franchiseHq'    },
+  { group: 'platform', tabKey: 'franchiseRoyaltyFailures', to: routePath('franchiseRoyaltyFailures'), icon: AlertTriangle, labelKey: 'adminNav.franchiseRoyaltyFailures' },
   { group: 'platform', tabKey: 'careers', to: routePath('careers'),                icon: Briefcase,     labelKey: 'adminNav.careers'         },
   { group: 'platform', tabKey: 'countryPacks', to: routePath('countryPacks'),          icon: Globe,         labelKey: 'adminNav.countryPacks'   },
   { group: 'platform', tabKey: 'corporateSetup', to: routePath('corporateSetup'),  icon: Building2,     labelKey: 'adminNav.corporateSetup' },
@@ -250,11 +264,11 @@ export default function AdminLayout() {
   const [tabSettingsOpen, setTabSettingsOpen] = useState(false);
   const [tabPrefs, setTabPrefs] = useState({});
   const [openGroups, setOpenGroups] = useState(readOpenGroups);
-  const desktopSearchRef = useRef(null);
+  const [hotkeyHint] = useState(() => modifierHotkeyLabel('K'));
 
   const toggleGroup = (group) => {
     setOpenGroups((current) => {
-      const next = { ...current, [group]: current[group] === false };
+      const next = nextOpenGroups(current, group);
       try {
         localStorage.setItem(ADMIN_NAV_OPEN_KEY, JSON.stringify(next));
       } catch {
@@ -264,18 +278,9 @@ export default function AdminLayout() {
     });
   };
 
-  // Cmd/Ctrl+K focuses the admin search.
-  useEffect(() => {
-    const onKey = (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        (desktopSearchRef.current?.offsetParent ? desktopSearchRef.current : searchRef.current)?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  const searchRef = useRef(null);
+  const openCommandPalette = () => {
+    window.dispatchEvent(new CustomEvent('oxsteed:open-command-palette'));
+  };
   const {
     availability: supportAvailable,
     liveReady: supportLiveReady,
@@ -359,15 +364,15 @@ export default function AdminLayout() {
       ? SUPER_NAV.filter(({ to }) => SIMPLE_SUPER_NAV.includes(to))
       : SUPER_NAV;
     // Super-admins see everything. Plain admins only see entries backed by
-    // an explicit grant; super-admin-only pages have no grant and must not be
-    // advertised to a regular admin who would be rejected after navigation.
-    const superNav = fullSuperNav.filter(
-      (item) => isSuper || (item.grant && myScopes.includes(item.grant))
-    );
-    const visibleRegularNav = regularNav.filter(
-      (item) => (!item.grant || isSuper || myScopes.includes(item.grant)) && (!item.investigationGrant || isSuper || hasOneTruthAccess) && matches(item) && isEssential(item)
-    );
-    const visibleSuperNav = superNav.filter((item) => matches(item) && isEssential(item));
+    // an explicit grant (or any-of grants); super-admin-only pages have no
+    // grant and must not be advertised to a regular admin who would be
+    // rejected after navigation. One Truth also opens for analysts with an
+    // active investigation grant.
+    const visibility = { isSuper, scopes: myScopes, hasOneTruthAccess };
+    const allowedRegularNav = regularNav.filter((item) => isAdminNavItemVisible(item, { ...visibility, superSection: false }));
+    const allowedSuperNav = fullSuperNav.filter((item) => isAdminNavItemVisible(item, { ...visibility, superSection: true }));
+    const visibleRegularNav = allowedRegularNav.filter((item) => matches(item) && isEssential(item));
+    const visibleSuperNav = allowedSuperNav.filter((item) => matches(item) && isEssential(item));
     // C10 (D-1025, P2-9): the sidebar groups entries by job function.
     // The arrays are pre-ordered by group, so consecutive same-group items
     // form one section; a search or grant filter can split a group, and the
@@ -383,7 +388,7 @@ export default function AdminLayout() {
       return groups;
     };
 
-    const totalAdminTabs = regularNav.length + superNav.length;
+    const totalAdminTabs = allowedRegularNav.length + allowedSuperNav.length;
     const visibleAdminTabs = visibleRegularNav.length + visibleSuperNav.length;
 
     return (
@@ -510,22 +515,26 @@ export default function AdminLayout() {
           groupNavItems(visibleRegularNav).map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, isSuperItem: false })) })),
           groupNavItems(visibleSuperNav).map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, isSuperItem: true })) })),
         ).map(({ group, items }) => {
-          const expanded = Boolean(query) || openGroups[group] !== false;
+          const expanded = isNavGroupExpanded(openGroups, group, query);
+          const groupPanelId = `admin-nav-group-${group}`;
           return (
             <div key={group} className="pt-1">
               <div className="flex items-center justify-between">
                 <GroupHeading group={group} t={t} onNavigate={closeSidebar} />
                 <button
                   type="button"
-                  onClick={() => toggleGroup(group)}
+                  onClick={() => { if (!query) toggleGroup(group); }}
+                  disabled={Boolean(query)}
                   aria-expanded={expanded}
-                  aria-label={t(`adminNavGroups.${group}`)}
-                  className="mt-3 mr-1 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-gray-900 dark:hover:text-white first:mt-0" data-track-private
+                  aria-controls={groupPanelId}
+                  aria-label={t(expanded ? 'adminNav.collapseGroup' : 'adminNav.expandGroup', { group: t(`adminNavGroups.${group}`) })}
+                  className="mr-1 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-gray-900 dark:hover:text-white disabled:cursor-default disabled:hover:text-gray-500" data-track-private
                 >
                   <span>{items.length}</span>
                   <ChevronDown size={12} className={`transition-transform ${expanded ? '' : '-rotate-90'}`} />
                 </button>
               </div>
+              <div id={groupPanelId} hidden={!expanded}>
               {expanded && items.map(({ to, icon: Icon, labelKey, external, isSuperItem }) => (
                 external ? (
                   <a key={to} href={to} className={navClass({ isActive: false })} onClick={closeSidebar} data-track-private>
@@ -537,11 +546,12 @@ export default function AdminLayout() {
                     <Icon size={16} />
                     <span className="flex-1 truncate">{t(labelKey)}</span>
                     {isSuperItem && (
-                      <span className="rounded px-1 text-[9px] font-semibold tracking-wide text-purple-500">SUPER</span>
+                      <span className="inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-semibold tracking-wide bg-purple-700 text-white">{t('adminNav.superTag')}</span>
                     )}
                   </NavLink>
                 )
               ))}
+              </div>
             </div>
           );
         })}
@@ -647,7 +657,6 @@ export default function AdminLayout() {
             <div className="relative">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
               <input
-                ref={searchRef}
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder={t('adminNav.searchMobile')}
@@ -672,13 +681,20 @@ export default function AdminLayout() {
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
               <input
-                ref={desktopSearchRef}
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder={t('adminNav.searchDesktop')}
-                className="w-full pl-9 pr-12 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                className="w-full pl-9 pr-16 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
               />
-              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-300 dark:border-gray-700 px-1.5 text-[10px] text-gray-500">⌘K</kbd>
+              {/* Cmd/Ctrl+K is owned by CommandPalette; this hint only opens it. */}
+              <button
+                type="button"
+                onClick={openCommandPalette}
+                aria-label={t('adminNav.openCommandPalette', { shortcut: hotkeyHint })}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-300 dark:border-gray-700 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-gray-900 dark:hover:text-white" data-track-private
+              >
+                <kbd className="font-sans">{hotkeyHint}</kbd>
+              </button>
             </div>
           </form>
           <div className="ml-auto flex items-center gap-3 pl-4">

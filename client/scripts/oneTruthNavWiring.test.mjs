@@ -14,7 +14,7 @@ const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 test('oneTruth nav entry carries the investigationGrant flag and the filter honors it', () => {
   const layout = read('src/admin/layouts/AdminLayout.jsx');
   assert.match(layout, /tabKey: 'oneTruth'[^}]*investigationGrant: true/);
-  assert.match(layout, /!item\.investigationGrant \|\| isSuper \|\| hasOneTruthAccess/);
+  assert.match(layout, /isAdminNavItemVisible/);
   assert.match(layout, /useOneTruthNavAccess/);
   const hook = read('src/admin/hooks/useOneTruthNavAccess.js');
   assert.match(hook, /\/admin\/one-truth\/grants\/mine/);

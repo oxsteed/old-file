@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useMyScopes } from '../admin/lib/GrantGuard';
+import { useOneTruthNavAccess } from '../admin/hooks/useOneTruthNavAccess';
 import './CommandPalette.css';
 
 // PWA startup budget (2026-11-05): commandPaletteItems pulls in the admin
@@ -305,6 +306,7 @@ function AdminCommandPalette({initialOpen = false}) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { scopes } = useMyScopes();
+  const { hasAccess: hasOneTruthAccess } = useOneTruthNavAccess();
   const [open, setOpen] = useState(initialOpen);
   const itemsModule = usePaletteItemsModule();
 
@@ -317,7 +319,8 @@ function AdminCommandPalette({initialOpen = false}) {
   const items = useMemo(() => itemsModule ? itemsModule.buildAdminItems(t, {
     isSuper: user?.role === 'super_admin',
     scopes: Array.isArray(scopes) ? scopes : [],
-  }) : [], [itemsModule, t, user, scopes]);
+    hasOneTruthAccess,
+  }) : [], [itemsModule, t, user, scopes, hasOneTruthAccess]);
 
   return <PaletteDialog open={open} onClose={close} items={items} loading={!itemsModule} itemsApi={itemsModule} />;
 }

@@ -38712,7 +38712,16 @@
     "mediaFlags": "Signalements médias",
     "franchiseStatus": "Statut de la demande",
     "customer360Ops": "Opérations Customer 360",
-    "lenderOversight": "Supervision des prêteurs"
+    "lenderOversight": "Supervision des prêteurs",
+    "disputes": "Litiges",
+    "learnAssessments": "Évaluations de compétences",
+    "learnCohorts": "Cohortes d’apprentissage",
+    "learnCorrections": "Corrections des dossiers de formation",
+    "franchiseRoyaltyFailures": "Échecs de redevances de franchise",
+    "superTag": "SUPER",
+    "collapseGroup": "Réduire {{group}}",
+    "expandGroup": "Développer {{group}}",
+    "openCommandPalette": "Ouvrir la palette de commandes ({{shortcut}})"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",

@@ -420,7 +420,7 @@ export default function AdminApp() {
           <Route path={adminRoute('restaurantTopupApprovals').relative} element={
             <GrantGuard grant={adminRoute('restaurantTopupApprovals').grant}><RestaurantTopupApprovals /></GrantGuard>
           } />
-          <Route path={adminRoute('featuredPlacements').relative} element={<FeaturedPlacementReview />} />
+          <Route path={adminRoute('featuredPlacements').relative} element={<GrantGuard grant={adminRoute('featuredPlacements').grant}><FeaturedPlacementReview /></GrantGuard>} />
           <Route path={adminRoute('statementOperations').relative} element={
             <GrantGuard grant={adminRoute('statementOperations').grant}><StatementOperations /></GrantGuard>
           } />

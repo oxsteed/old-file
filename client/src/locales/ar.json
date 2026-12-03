@@ -38823,7 +38823,16 @@
     "mediaFlags": "بلاغات الوسائط",
     "franchiseStatus": "حالة الطلب",
     "customer360Ops": "عمليات Customer 360",
-    "lenderOversight": "إشراف المُقرِضين"
+    "lenderOversight": "إشراف المُقرِضين",
+    "disputes": "النزاعات",
+    "learnAssessments": "تقييمات المهارات",
+    "learnCohorts": "مجموعات التعلّم",
+    "learnCorrections": "تصحيحات السجلات التدريبية",
+    "franchiseRoyaltyFailures": "إخفاقات رسوم امتياز الفروع",
+    "superTag": "مشرف",
+    "collapseGroup": "طي {{group}}",
+    "expandGroup": "توسيع {{group}}",
+    "openCommandPalette": "فتح لوحة الأوامر ({{shortcut}})"
   },
   "adminProfileVisibility": {
     "title": "ظهور الملفات الشخصية",

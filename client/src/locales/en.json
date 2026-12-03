@@ -38712,7 +38712,16 @@
     "mediaFlags": "Media flags",
     "franchiseStatus": "Application status",
     "customer360Ops": "Customer 360 operations",
-    "lenderOversight": "Lender oversight"
+    "lenderOversight": "Lender oversight",
+    "disputes": "Disputes",
+    "learnAssessments": "Skill assessments",
+    "learnCohorts": "Learn cohorts",
+    "learnCorrections": "Training record corrections",
+    "franchiseRoyaltyFailures": "Franchise Royalty Failures",
+    "superTag": "SUPER",
+    "collapseGroup": "Collapse {{group}}",
+    "expandGroup": "Expand {{group}}",
+    "openCommandPalette": "Open command palette ({{shortcut}})"
   },
   "adminProfileVisibility": {
     "title": "Profile visibility",
