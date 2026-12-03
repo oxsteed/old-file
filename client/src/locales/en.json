@@ -47189,8 +47189,8 @@
   "adminCreditApprovalRevokedAt": "Revoked at",
   "adminCreditApprovalMigratedAt": "Balances migrated",
   "adminCreditApprovalGrandfathered": "Approved (no approval record)",
-  "display": {
   "adminCreditApprovalQueued": "Approval queued. A different admin must approve it in Money Approvals before the restaurant is approved for credit.",
+  "display": {
     "fullscreen": {
       "enter": "Enter fullscreen",
       "exit": "Exit fullscreen"

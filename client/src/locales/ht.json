@@ -47189,8 +47189,8 @@
   "adminCreditApprovalRevokedAt": "Revoke nan",
   "adminCreditApprovalMigratedAt": "Balans yo deplase",
   "adminCreditApprovalGrandfathered": "Apwouve (pa gen dosye apwobasyon)",
-  "display": {
   "adminCreditApprovalQueued": "Apwobasyon an nan fil datant. Yon lòt administratè dwe apwouve li nan Apwobasyon lajan anvan restoran an apwouve pou kredi.",
+  "display": {
     "fullscreen": {
       "enter": "Mete plen ekran",
       "exit": "Soti nan plen ekran"

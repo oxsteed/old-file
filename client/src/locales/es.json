@@ -47189,8 +47189,8 @@
   "adminCreditApprovalRevokedAt": "Revocado el",
   "adminCreditApprovalMigratedAt": "Saldos migrados",
   "adminCreditApprovalGrandfathered": "Aprobado (sin registro de aprobación)",
-  "display": {
   "adminCreditApprovalQueued": "Aprobación en cola. Otro administrador debe aprobarla en Aprobaciones de dinero antes de que el restaurante sea aprobado para crédito.",
+  "display": {
     "fullscreen": {
       "enter": "Pantalla completa",
       "exit": "Salir de pantalla completa"

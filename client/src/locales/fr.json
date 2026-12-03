@@ -47189,8 +47189,8 @@
   "adminCreditApprovalRevokedAt": "Révoqué le",
   "adminCreditApprovalMigratedAt": "Soldes migrés",
   "adminCreditApprovalGrandfathered": "Approuvé (aucun dossier d'approbation)",
-  "display": {
   "adminCreditApprovalQueued": "Approbation mise en file d'attente. Un autre administrateur doit l'approuver dans Approbations monétaires avant que le restaurant soit approuvé pour le crédit.",
+  "display": {
     "fullscreen": {
       "enter": "Plein écran",
       "exit": "Quitter le plein écran"

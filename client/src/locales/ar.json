@@ -47303,8 +47303,8 @@
   "adminCreditApprovalRevokedAt": "أُلغي في",
   "adminCreditApprovalMigratedAt": "تم ترحيل الأرصدة",
   "adminCreditApprovalGrandfathered": "معتمد (لا يوجد سجل اعتماد)",
-  "display": {
   "adminCreditApprovalQueued": "تمت إضافة الاعتماد إلى قائمة الانتظار. يجب أن يعتمده مسؤول آخر في اعتمادات الأموال قبل اعتماد المطعم للائتمان.",
+  "display": {
     "fullscreen": {
       "enter": "ملء الشاشة",
       "exit": "الخروج من ملء الشاشة"
