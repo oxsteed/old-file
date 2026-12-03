@@ -295,7 +295,18 @@ async function collect(business, ctx) {
           createdAt: a.requested_at,
           deadlineAt: a.expires_at || null,
           creditRail: 'oxsteed',
-          taskDestination: creditDest(business.id, { view: 'oxsteed', actionId: String(a.id) }),
+          // Slice C item 17: a route destination, not the component
+          // destination the restaurant-scoped items use. This item has no
+          // restaurant, so the client task registry returned null for the
+          // component form and the Attention Center showed a generic
+          // message with no workflow and no link. The hub Credit tab is
+          // where the participant status lives (item 15's Credit revenue
+          // view). The template literal is pinned against App.jsx by
+          // attentionAdapterRoutes.test.js.
+          taskDestination: {
+            type: 'route',
+            route: `/business/${business.id}/workspace/credit`,
+          },
         }, ctx));
       }
       track.done(false);
