@@ -151,7 +151,10 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.setViewportSize({ width: 390, height: 850 });
     const guestMenu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
     await guestMenu.click(); await waitExpanded(guestMenu, 'true');
-    assert.deepEqual(await page.locator('.ox-nav-mobile-menu > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), ['/helpers', '/restaurants', '/login']);
+    assert.deepEqual(
+      await page.locator('.ox-nav-mobile-menu > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))),
+      ['/helpers', '/restaurants', '/how-it-works', '/tool-rentals', '/login'],
+    );
     assert.equal(await page.locator('.ox-nav-mobile-menu a.ox-nav-primary').getAttribute('href'), '/join');
     await guestMenu.click();
     await page.setViewportSize({ width: 1600, height: 850 });
