@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../hooks/useAuth';
 import {
   approveLenderInviteSend,
   approveLenderPayoutRelease,
@@ -8,25 +9,80 @@ import {
   closeLenderRaise,
   confirmLenderProofFunding,
   createLenderRaise,
+  fetchLenderAudit,
+  fetchLenderDirectory,
   fetchLenderOversight,
   proposeLenderInvite,
   queueLenderPayoutRelease,
+  rejectLenderPayoutRelease,
+  rejectLenderProof,
+  rejectLenderWithdrawal,
+  revokeLenderInvite,
   submitLenderRaiseOpen,
 } from '../../api/adminLender';
+import {
+  buildQueueItems, computeKpis, diditLabel, filterLenders,
+} from '../lib/lenderOversightModel';
 
-const btn = 'rounded border border-orange-500/60 px-2 py-1 text-xs text-orange-200 hover:bg-orange-500/10 disabled:opacity-40';
-const card = 'rounded border border-gray-700 bg-gray-900/60 p-3 text-sm';
+const OV = 'lender.admin.ov';
+const btn = 'rounded-lg border border-orange-600/60 px-2.5 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:border-orange-500/60 dark:text-orange-200';
+const btnSolid = 'rounded-lg border border-orange-700 bg-orange-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-40';
+const btnDanger = 'rounded-lg border border-red-600/50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300';
+const panel = 'rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#111318]';
+const input = 'w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white';
+const muted = 'text-gray-600 dark:text-gray-400';
+const faint = 'text-gray-500';
+
+const TYPE_STYLE = {
+  invite: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  raiseOpen: 'bg-orange-500/10 text-orange-800 dark:text-orange-300',
+  proof: 'bg-purple-500/10 text-purple-800 dark:text-purple-300',
+  duePayout: 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300',
+  payout: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+  withdrawal: 'bg-sky-500/10 text-sky-800 dark:text-sky-300',
+};
+const STATUS_STYLE = {
+  active: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+  verified: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+  suspended: 'bg-red-500/10 text-red-700 dark:text-red-300',
+  pending_activation: 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300',
+  required: 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300',
+};
 
 function cents(n) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(n || 0) / 100);
 }
+function when(v) {
+  return v ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+}
+function day(v) {
+  return v ? new Date(v).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—';
+}
+const shortId = (id) => String(id || '').slice(0, 8);
+
+function Badge({ className = '', children }) {
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${className}`}>{children}</span>;
+}
 
 export default function LenderOversight() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const userId = user?.id;
   const [snapshot, setSnapshot] = useState(null);
+  const [lenders, setLenders] = useState(null);
+  const [audit, setAudit] = useState([]);
   const [error, setError] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
   const [message, setMessage] = useState(null);
+  const [tab, setTab] = useState('all');
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [selectedLender, setSelectedLender] = useState(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [lenderStatus, setLenderStatus] = useState('all');
+  const [lenderQuery, setLenderQuery] = useState('');
+  const [showInvite, setShowInvite] = useState(false);
+  const [showRaise, setShowRaise] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [raiseTitle, setRaiseTitle] = useState('');
   const [raiseGoal, setRaiseGoal] = useState('100000');
@@ -36,9 +92,11 @@ export default function LenderOversight() {
 
   const reload = useCallback(() => {
     setError(null);
-    return fetchLenderOversight()
-      .then(setSnapshot)
-      .catch((e) => setError(e?.response?.data?.error || e.message));
+    const side = [
+      fetchLenderDirectory().then(setLenders).catch(() => setLenders([])),
+      fetchLenderAudit().then(setAudit).catch(() => setAudit([])),
+    ];
+    return Promise.all([fetchLenderOversight().then(setSnapshot).catch((e) => setError(e?.response?.data?.error || e.message)), ...side]);
   }, []);
 
   useEffect(() => { reload(); }, [reload]);
@@ -48,224 +106,458 @@ export default function LenderOversight() {
     setMessage(null);
     try {
       await fn();
-      setMessage(t('lender.admin.actionOk'));
+      setMessage({ ok: true, text: t('lender.admin.actionOk') });
       await reload();
+      return true;
     } catch (e) {
-      setMessage(e?.response?.data?.error || e.message);
+      setMessage({ ok: false, text: e?.response?.data?.error || e.message });
+      return false;
     } finally {
       setBusyKey(null);
     }
   }
 
-  if (error) return <p className="p-4 text-sm text-red-300">{error}</p>;
-  if (!snapshot) return <p className="p-4 text-sm text-gray-400">{t('common.loading')}</p>;
+  const items = useMemo(() => buildQueueItems(snapshot, userId), [snapshot, userId]);
+  const kpis = useMemo(() => computeKpis(snapshot, items), [snapshot, items]);
+  const visible = useMemo(() => (tab === 'all' ? items : items.filter((i) => i.type === tab)), [items, tab]);
+  const selected = items.find((i) => i.key === selectedKey) || null;
+  const shownLenders = useMemo(() => filterLenders(lenders, { status: lenderStatus, query: lenderQuery }), [lenders, lenderStatus, lenderQuery]);
+  const lender = (lenders || []).find((l) => l.user_id === selectedLender) || null;
 
-  return (
-    <main className="p-4 text-white">
-      <h1 className="text-2xl font-bold">{t('lender.admin.title')}</h1>
-      <p className="mt-2 text-sm text-gray-400">{t('lender.admin.intro')}</p>
-      {message && <p className="mt-3 text-sm text-orange-200">{message}</p>}
+  if (error) return <p className="p-4 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>;
+  if (!snapshot) return <p className={`p-4 text-sm ${muted}`}>{t('common.loading')}</p>;
 
-      <section className="mt-6">
-        <h2 className="text-lg font-semibold">{t('lender.admin.proposeInvite')}</h2>
-        <form
-          className="mt-2 flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run('propose', () => proposeLenderInvite(inviteEmail.trim()));
-          }}
-        >
-          <input
-            className="min-w-[16rem] flex-1 rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm"
-            type="email"
-            required
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder={t('lender.admin.inviteEmailPlaceholder')}
-          />
-          <button type="submit" className={btn} disabled={busyKey === 'propose'}>
-            {t('lender.admin.proposeInviteBtn')}
+  const typeLabel = (type) => t(`${OV}.type.${type}`);
+  const tabs = ['all', 'invite', 'raiseOpen', 'proof', 'duePayout', 'payout', 'withdrawal'];
+
+  function itemSub(i) {
+    const parts = [];
+    if (i.lenderName) parts.push(i.lenderName);
+    if (i.type === 'duePayout' || i.type === 'payout') parts.push(t(`${OV}.dueOn`, { date: day(i.dueDate) }));
+    if (i.type === 'duePayout' && i.overdue) parts.push(t(`${OV}.overdue`));
+    if (i.type === 'invite') parts.push(t('lender.admin.expiresAt', { date: when(i.expiresAt) }));
+    if (i.makerName) parts.push(t(`${OV}.proposedBy`, { name: i.makerName }));
+    if (i.type === 'withdrawal') parts.push(t(`${OV}.earliest`, { date: when(i.earliestReleaseAt) }));
+    return parts.join(' · ');
+  }
+
+  function itemTitle(i) {
+    if (['proof', 'withdrawal'].includes(i.type)) return `${typeLabel(i.type)} ${shortId(i.id)}`;
+    return i.title;
+  }
+
+  function stepLines(i) {
+    if (!i.steps) return <Badge className="bg-yellow-500/15 text-yellow-800 dark:text-yellow-300">{t(`${OV}.notQueued`)}</Badge>;
+    const first = i.steps[0];
+    const last = i.type === 'invite' ? t(`${OV}.sendApprovalNeeded`) : t(`${OV}.secondNeeded`);
+    return (
+      <div className="flex flex-col gap-0.5 text-[11px]">
+        <span className="flex items-center gap-1.5">
+          <span className={`h-2 w-2 rounded-full ${first.done ? 'bg-emerald-500' : 'bg-yellow-500'}`} />
+          {first.done
+            ? t(`${OV}.firstBy`, { name: first.who || '—' }) + (first.you ? ` ${t(`${OV}.you`)}` : '')
+            : t(`${OV}.firstNeeded`)}
+        </span>
+        {(first.done || i.type === 'invite') && (
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-yellow-500" />
+            {first.done && i.canApprove === false && i.blockedReason ? t(`${OV}.waitingOther`) : last}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  function approveFn(i) {
+    const r = i.raw;
+    switch (i.type) {
+      case 'invite': return () => approveLenderInviteSend(r.id);
+      case 'raiseOpen': return () => approveLenderRaiseOpen(r.id, i.stage);
+      case 'proof': return () => confirmLenderProofFunding(r.id, i.stage);
+      case 'duePayout': return () => queueLenderPayoutRelease(r.id);
+      case 'payout': return () => approveLenderPayoutRelease(r.id, i.stage);
+      default: return () => approveLenderWithdrawal(r.id, i.stage);
+    }
+  }
+  function rejectFn(i, reason) {
+    if (i.type === 'proof') return () => rejectLenderProof(i.id, reason);
+    if (i.type === 'payout') return () => rejectLenderPayoutRelease(i.id, reason);
+    return () => rejectLenderWithdrawal(i.id, reason);
+  }
+  const approveLabel = (i) => {
+    if (i.type === 'duePayout') return t('lender.admin.queuePayoutBtn');
+    if (i.type === 'invite') return t(`${OV}.approveSend`);
+    return i.stage === 'second' ? t('lender.admin.secondApproval') : t('lender.admin.firstApproval');
+  };
+  const blockedTitle = (i) => {
+    if (i.canApprove) return undefined;
+    if (i.noticeActive && !i.blockedReason) return t(`${OV}.noticeActiveHint`);
+    return t(`${OV}.blocked.${i.blockedReason || 'maker'}`);
+  };
+
+  function ActionButtons({ i, solid = true, withReject = false }) {
+    const busy = busyKey === i.key;
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" className={i.type === 'duePayout' ? btn : (solid ? btnSolid : btn)} disabled={busy || !i.canApprove} title={blockedTitle(i)}
+          aria-label={`${approveLabel(i)}: ${itemTitle(i)}`}
+          onClick={(e) => { e.stopPropagation(); run(i.key, approveFn(i)); }}>
+          {approveLabel(i)}
+        </button>
+        {i.revocable && (
+          <button type="button" className={btnDanger} disabled={busy} aria-label={`${t(`${OV}.revoke`)}: ${i.title}`}
+            onClick={(e) => { e.stopPropagation(); run(`revoke-${i.id}`, () => revokeLenderInvite(i.id)); }}>
+            {t(`${OV}.revoke`)}
           </button>
-        </form>
-      </section>
+        )}
+        {withReject && i.rejectable && (
+          <button type="button" className={btnDanger} disabled={busy || !i.canReject} title={i.canReject ? undefined : t(`${OV}.blocked.${i.blockedReason || 'maker'}`)}
+            onClick={(e) => { e.stopPropagation(); setSelectedKey(i.key); setRejecting(true); }}>
+            {t(`${OV}.reject`)}
+          </button>
+        )}
+      </div>
+    );
+  }
 
-      <section className="mt-6">
-        <h2 className="text-lg font-semibold">{t('lender.admin.createRaiseTitle')}</h2>
-        <form
-          className="mt-2 grid gap-2 md:grid-cols-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run('create-raise', async () => {
-              const result = await createLenderRaise({
-                title: raiseTitle.trim(),
-                goalCents: Math.round(Number(raiseGoal) * 100),
-                annualRateBps: Number(raiseRateBps),
-                termMonths: Number(raiseTermMonths),
-              });
-              setDraftRaiseId(result.raise?.id || null);
-            });
-          }}
-        >
-          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseTitle} onChange={(e) => setRaiseTitle(e.target.value)} placeholder={t('lender.admin.createRaiseTitle')} />
-          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseGoal} onChange={(e) => setRaiseGoal(e.target.value)} inputMode="decimal" placeholder={t('lender.admin.goalUsdPlaceholder')} aria-label={t('lender.admin.goalUsdPlaceholder')} />
-          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseRateBps} onChange={(e) => setRaiseRateBps(e.target.value)} inputMode="numeric" placeholder={t('lender.admin.rateBpsPlaceholder')} aria-label={t('lender.admin.rateBpsPlaceholder')} />
-          <input className="rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm" required value={raiseTermMonths} onChange={(e) => setRaiseTermMonths(e.target.value)} inputMode="numeric" placeholder={t('lender.admin.termMonthsPlaceholder')} aria-label={t('lender.admin.termMonthsPlaceholder')} />
-          <button type="submit" className={btn} disabled={busyKey === 'create-raise'}>{t('lender.admin.createRaiseBtn')}</button>
-          {draftRaiseId ? (
-            <div className="flex flex-wrap gap-2 md:col-span-2">
-              <button type="button" className={btn} disabled={busyKey === 'submit-open'} onClick={() => run('submit-open', () => submitLenderRaiseOpen(draftRaiseId))}>
-                {t('lender.admin.submitOpenBtn')}
-              </button>
-              <button type="button" className={btn} disabled={busyKey === 'close-raise'} onClick={() => run('close-raise', () => closeLenderRaise(draftRaiseId))}>
-                {t('lender.admin.closeRaiseBtn')}
-              </button>
-            </div>
-          ) : null}
-        </form>
-      </section>
+  const entityAudit = selected ? audit.filter((e) => String(e.entity_id) === String(selected.id)).slice(0, 6) : [];
+  const kpiCards = [
+    { label: t(`${OV}.kpi.funded`), value: cents(kpis.fundedCents), sub: t(`${OV}.kpi.fundedSub`) },
+    { label: t(`${OV}.kpi.reserved`), value: cents(kpis.reservedCents), sub: t(`${OV}.kpi.reservedSub`) },
+    { label: t(`${OV}.kpi.goal`), value: cents(kpis.goalCents), sub: t(`${OV}.kpi.goalSub`, { pct: kpis.fundedPct, count: kpis.liveRaises }) },
+    { label: t(`${OV}.kpi.pending`), value: kpis.pending, sub: t(`${OV}.kpi.pendingSub`) },
+    { label: t(`${OV}.kpi.overdue`), value: kpis.overdue, sub: t(`${OV}.kpi.overdueSub`), warn: kpis.overdue > 0 },
+    { label: t(`${OV}.kpi.lenders`), value: kpis.activeLenders, sub: t(`${OV}.kpi.lendersSub`, { total: kpis.lenderTotal, pending: kpis.lenderPending, suspended: kpis.lenderSuspended }) },
+  ];
+  const alerts = [
+    kpis.overdue > 0 && { key: 'overdue', tone: 'warn', text: t(`${OV}.alert.overdue`, { count: kpis.overdue }) },
+    kpis.noticeActive > 0 && { key: 'notice', tone: 'info', text: t(`${OV}.alert.notice`, { count: kpis.noticeActive }) },
+    kpis.waitingSecond > 0 && { key: 'second', tone: 'warn', text: t(`${OV}.alert.second`, { count: kpis.waitingSecond }) },
+  ].filter(Boolean);
 
-      <ul className="mt-6 grid gap-2 text-sm md:grid-cols-2">
-        {(snapshot.raiseSummary || []).map((row) => (
-          <li key={row.status} className={card}>
-            {t('lender.admin.raiseSummaryLine', {
-              status: row.status,
-              goal: cents(row.goal_cents),
-              funded: cents(row.funded_cents),
-              reserved: cents(row.reserved_cents),
-            })}
-          </li>
-        ))}
-      </ul>
-
-      <QueueSection title={t('lender.admin.duePayouts')} empty={t('lender.admin.queues.empty')}>
-        {(snapshot.duePayoutQueue || []).map((row) => (
-          <li key={row.id} className={card}>
-            <div className="font-medium">{row.raise_title}</div>
-            <div className="mt-1 text-xs text-gray-500">
-              {cents(row.amount_cents)} · {row.due_date} · {row.kind}
-            </div>
-            <button
-              type="button"
-              className={`mt-2 ${btn}`}
-              disabled={busyKey === `due-${row.id}`}
-              onClick={() => run(`due-${row.id}`, () => queueLenderPayoutRelease(row.id))}
-            >
-              {t('lender.admin.queuePayoutBtn')}
-            </button>
-          </li>
-        ))}
-      </QueueSection>
-
-      <QueueSection title={t('lender.admin.queues.invite')} empty={t('lender.admin.queues.empty')}>
-        {(snapshot.inviteQueue || []).map((row) => (
-          <li key={row.id} className={card}>
-            <div>{row.email}</div>
-            <div className="mt-1 text-xs text-gray-500">{t(`lender.admin.status.${row.status}`, { defaultValue: row.status })} · {t('lender.admin.expiresAt', { date: new Date(row.expires_at).toLocaleString() })}</div>
-            <button
-              type="button"
-              className={`mt-2 ${btn}`}
-              disabled={busyKey === `invite-${row.id}`}
-              onClick={() => run(`invite-${row.id}`, () => approveLenderInviteSend(row.id))}
-            >
-              {t('lender.admin.approveSend')}
-            </button>
-          </li>
-        ))}
-      </QueueSection>
-
-      <QueueSection title={t('lender.admin.queues.raiseOpen')} empty={t('lender.admin.queues.empty')}>
-        {(snapshot.raiseOpenQueue || []).map((row) => (
-          <li key={row.id} className={card}>
-            <div className="font-medium">{row.title}</div>
-            <div className="mt-1 text-xs text-gray-500">
-              {t('lender.admin.raiseOpenLine', { goal: cents(row.goal_cents), status: t(`lender.admin.status.${row.status}`, { defaultValue: row.status }) })}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={btn} disabled={busyKey === `raise1-${row.id}`} aria-label={t('lender.admin.firstApprovalFor', { id: row.id })} onClick={() => run(`raise1-${row.id}`, () => approveLenderRaiseOpen(row.id, 'first'))}>
-                {t('lender.admin.firstApproval')}
-              </button>
-              <button type="button" className={btn} disabled={busyKey === `raise2-${row.id}`} aria-label={t('lender.admin.secondApprovalFor', { id: row.id })} onClick={() => run(`raise2-${row.id}`, () => approveLenderRaiseOpen(row.id, 'second'))}>
-                {t('lender.admin.secondApproval')}
-              </button>
-            </div>
-          </li>
-        ))}
-      </QueueSection>
-
-      <QueueSection title={t('lender.admin.queues.proof')} empty={t('lender.admin.queues.empty')}>
-        {(snapshot.proofFundingQueue || []).map((row) => (
-          <li key={row.id} className={card}>
-            <div>{t('lender.admin.commitment', { id: row.id })}</div>
-            <div className="mt-1 text-xs text-gray-500">{cents(row.amount_cents)} · lender {row.lender_user_id}</div>
-            {row.proofDownloadUrl ? (
-              <a className="mt-2 inline-block text-xs text-orange-300" href={row.proofDownloadUrl} target="_blank" rel="noreferrer">
-                {t('lender.admin.viewProof')}
-              </a>
-            ) : null}
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={btn} disabled={busyKey === `proof1-${row.id}`} onClick={() => run(`proof1-${row.id}`, () => confirmLenderProofFunding(row.id, 'first'))}>
-                {t('lender.admin.firstApproval')}
-              </button>
-              <button type="button" className={btn} disabled={busyKey === `proof2-${row.id}`} onClick={() => run(`proof2-${row.id}`, () => confirmLenderProofFunding(row.id, 'second'))}>
-                {t('lender.admin.secondApproval')}
-              </button>
-            </div>
-          </li>
-        ))}
-      </QueueSection>
-
-      <QueueSection title={t('lender.admin.queues.payout')} empty={t('lender.admin.queues.empty')}>
-        {(snapshot.payoutQueue || []).map((row) => (
-          <li key={row.id} className={card}>
-            <div>{t('lender.admin.payoutRelease', { id: row.id })}</div>
-            <div className="mt-1 text-xs text-gray-500">
-              {cents(row.amount_cents)} · due {row.due_date} · {row.status}
-              {row.requested_by ? ` · requested ${row.requested_by}` : ''}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={btn} disabled={busyKey === `pay1-${row.id}`} onClick={() => run(`pay1-${row.id}`, () => approveLenderPayoutRelease(row.id, 'first'))}>
-                {t('lender.admin.firstApproval')}
-              </button>
-              <button type="button" className={btn} disabled={busyKey === `pay2-${row.id}`} onClick={() => run(`pay2-${row.id}`, () => approveLenderPayoutRelease(row.id, 'second'))}>
-                {t('lender.admin.secondApproval')}
-              </button>
-            </div>
-          </li>
-        ))}
-      </QueueSection>
-
-      <QueueSection title={t('lender.admin.queues.withdrawal')} empty={t('lender.admin.queues.empty')}>
-        {(snapshot.withdrawalQueue || []).map((row) => (
-          <li key={row.id} className={card}>
-            <div>{t('lender.admin.withdrawal', { id: row.id })}</div>
-            <div className="mt-1 text-xs text-gray-500">
-              {cents(row.amount_cents)} · {row.status} · earliest {new Date(row.earliest_release_at).toLocaleString()}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={btn} disabled={busyKey === `wd1-${row.id}`} onClick={() => run(`wd1-${row.id}`, () => approveLenderWithdrawal(row.id, 'first'))}>
-                {t('lender.admin.firstApproval')}
-              </button>
-              <button type="button" className={btn} disabled={busyKey === `wd2-${row.id}`} onClick={() => run(`wd2-${row.id}`, () => approveLenderWithdrawal(row.id, 'second'))}>
-                {t('lender.admin.secondApproval')}
-              </button>
-            </div>
-          </li>
-        ))}
-      </QueueSection>
-    </main>
-  );
-}
-
-function QueueSection({ title, empty, children }) {
-  const items = React.Children.toArray(children);
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {items.length === 0 ? (
-        <p className="mt-2 text-sm text-gray-500">{empty}</p>
-      ) : (
-        <ul className="mt-3 grid gap-3 lg:grid-cols-2">{items}</ul>
+    <main className="p-4 text-gray-900 dark:text-white md:p-6" data-testid="lender-oversight">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight">{t('lender.admin.title')}</h1>
+          <p className={`mt-1.5 max-w-3xl text-sm ${muted}`}>{t(`${OV}.intro`)}</p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className={btn} aria-expanded={showInvite} onClick={() => setShowInvite((v) => !v)}>{t('lender.admin.proposeInvite')}</button>
+          <button type="button" className={btnSolid} aria-expanded={showRaise} onClick={() => setShowRaise((v) => !v)}>{t('lender.admin.createRaiseTitle')}</button>
+        </div>
+      </div>
+
+      {message && (
+        <p role="status" className={`mt-3 text-sm ${message.ok ? 'text-orange-800 dark:text-orange-200' : 'text-red-700 dark:text-red-300'}`}>{message.text}</p>
       )}
-    </section>
+
+      {showInvite && (
+        <form className={`${panel} mt-4 flex flex-wrap gap-2 p-3`} onSubmit={(e) => {
+          e.preventDefault();
+          run('propose', () => proposeLenderInvite(inviteEmail.trim())).then((ok) => { if (ok) { setInviteEmail(''); setShowInvite(false); } });
+        }}>
+          <input className={`${input} min-w-[16rem] flex-1`} type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)}
+            placeholder={t('lender.admin.inviteEmailPlaceholder')} aria-label={t('lender.admin.inviteEmailPlaceholder')} />
+          <button type="submit" className={btnSolid} disabled={busyKey === 'propose'}>{t('lender.admin.proposeInviteBtn')}</button>
+        </form>
+      )}
+      {showRaise && (
+        <form className={`${panel} mt-4 grid gap-2 p-3 md:grid-cols-4`} onSubmit={(e) => {
+          e.preventDefault();
+          run('create-raise', async () => {
+            const result = await createLenderRaise({
+              title: raiseTitle.trim(), goalCents: Math.round(Number(raiseGoal) * 100),
+              annualRateBps: Number(raiseRateBps), termMonths: Number(raiseTermMonths),
+            });
+            setDraftRaiseId(result.raise?.id || null);
+          });
+        }}>
+          <input className={input} required value={raiseTitle} onChange={(e) => setRaiseTitle(e.target.value)} placeholder={t(`${OV}.raiseTitleLabel`)} aria-label={t(`${OV}.raiseTitleLabel`)} />
+          <input className={input} required value={raiseGoal} onChange={(e) => setRaiseGoal(e.target.value)} inputMode="decimal" placeholder={t('lender.admin.goalUsdPlaceholder')} aria-label={t('lender.admin.goalUsdPlaceholder')} />
+          <input className={input} required value={raiseRateBps} onChange={(e) => setRaiseRateBps(e.target.value)} inputMode="numeric" placeholder={t('lender.admin.rateBpsPlaceholder')} aria-label={t('lender.admin.rateBpsPlaceholder')} />
+          <input className={input} required value={raiseTermMonths} onChange={(e) => setRaiseTermMonths(e.target.value)} inputMode="numeric" placeholder={t('lender.admin.termMonthsPlaceholder')} aria-label={t('lender.admin.termMonthsPlaceholder')} />
+          <div className="flex flex-wrap gap-2 md:col-span-4">
+            <button type="submit" className={btnSolid} disabled={busyKey === 'create-raise'}>{t('lender.admin.createRaiseBtn')}</button>
+            {draftRaiseId && (
+              <>
+                <button type="button" className={btn} disabled={busyKey === 'submit-open'} onClick={() => run('submit-open', () => submitLenderRaiseOpen(draftRaiseId))}>{t('lender.admin.submitOpenBtn')}</button>
+                <button type="button" className={btnDanger} disabled={busyKey === 'close-raise'} onClick={() => run('close-raise', () => closeLenderRaise(draftRaiseId))}>{t('lender.admin.closeRaiseBtn')}</button>
+              </>
+            )}
+          </div>
+        </form>
+      )}
+
+      <section aria-label={t(`${OV}.kpi.label`)} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        {kpiCards.map((k) => (
+          <div key={k.label} className={`${panel} flex min-h-[92px] flex-col gap-1 p-4 ${k.warn ? 'border-yellow-500/50 dark:border-yellow-500/40' : ''}`}>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{k.label}</p>
+            <p className="text-2xl font-bold leading-tight">{k.value}</p>
+            <p className={`text-[11px] ${faint}`}>{k.sub}</p>
+          </div>
+        ))}
+      </section>
+
+      {alerts.length > 0 && (
+        <section aria-label={t(`${OV}.alert.label`)} className="mt-4 grid gap-2">
+          {alerts.map((a) => (
+            <p key={a.key} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${a.tone === 'warn'
+              ? 'border-yellow-500/40 bg-yellow-500/10 text-yellow-900 dark:text-yellow-100'
+              : 'border-blue-500/30 bg-blue-500/10 text-blue-900 dark:text-blue-100'}`}>
+              <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${a.tone === 'warn' ? 'bg-amber-500' : 'bg-blue-500'}`} />
+              <span>{a.text}</span>
+            </p>
+          ))}
+        </section>
+      )}
+
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <section aria-labelledby="ov-queue">
+          <h2 id="ov-queue" className="text-base font-semibold">{t(`${OV}.queueTitle`)}</h2>
+          <p className={`mb-2 text-xs ${faint}`}>{t(`${OV}.queueHint`)}</p>
+          <div className={`${panel} overflow-hidden`}>
+            <div role="tablist" aria-label={t(`${OV}.queueTitle`)} className="flex gap-1 overflow-x-auto px-2 pt-2">
+              {tabs.map((id) => {
+                const n = id === 'all' ? items.length : items.filter((i) => i.type === id).length;
+                return (
+                  <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                    className={`whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-semibold ${tab === id ? 'border-orange-500 text-gray-900 dark:text-white' : `border-transparent ${muted}`}`}>
+                    {id === 'all' ? t(`${OV}.tabAll`) : t(`${OV}.tab.${id}`)}
+                    <span className="ms-1 rounded-full bg-gray-100 px-1.5 text-[10px] dark:bg-gray-800">{n}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {visible.length === 0 ? (
+              <p className={`p-4 text-sm ${faint}`}>{t('lender.admin.queues.empty')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-gray-500 dark:border-gray-800">
+                      {['colType', 'colItem', 'colAmount', 'colChecker', 'colAction'].map((c) => <th key={c} scope="col" className="px-2.5 py-2 text-start font-semibold">{t(`${OV}.${c}`)}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((i) => (
+                      <tr key={i.key} onClick={() => { setSelectedKey(i.key); setRejecting(false); setRejectReason(''); setSelectedLender(null); }}
+                        aria-selected={selectedKey === i.key}
+                        className={`cursor-pointer border-b border-gray-200 align-top last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/5 ${selectedKey === i.key ? 'bg-orange-500/10' : ''}`}>
+                        <td className="px-2.5 py-2.5"><Badge className={TYPE_STYLE[i.type]}>{typeLabel(i.type)}</Badge></td>
+                        <td className="px-2.5 py-2.5">
+                          <button type="button" className="text-start font-semibold hover:underline" onClick={() => { setSelectedKey(i.key); setRejecting(false); }}>{itemTitle(i)}</button>
+                          <p className={`mt-0.5 ${faint}`}>{itemSub(i)}</p>
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5">{i.amountCents == null ? '—' : cents(i.amountCents)}</td>
+                        <td className="px-2.5 py-2.5">{stepLines(i)}</td>
+                        <td className="px-2.5 py-2.5"><ActionButtons i={i} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <aside aria-label={t(`${OV}.detail.title`)} className={`${panel} lg:sticky lg:top-4`}>
+          {selected ? (
+            <>
+              <div className="border-b border-gray-200 px-4 py-3 dark:border-gray-800">
+                <h3 className="text-sm font-semibold">{typeLabel(selected.type)}</h3>
+                <p className={`mt-1 break-all text-[11px] ${faint}`}>{selected.id}</p>
+              </div>
+              <div className="space-y-4 p-4 text-xs">
+                <dl className="grid grid-cols-[6.5rem_1fr] gap-x-2 gap-y-1.5">
+                  <dt className={faint}>{t(`${OV}.detail.item`)}</dt><dd className="font-medium">{itemTitle(selected)}</dd>
+                  {selected.amountCents != null && (<><dt className={faint}>{t(`${OV}.colAmount`)}</dt><dd className="font-medium">{cents(selected.amountCents)}</dd></>)}
+                  {selected.lenderName && (<><dt className={faint}>{t(`${OV}.detail.lender`)}</dt><dd className="font-medium">{selected.lenderName}</dd></>)}
+                  {selected.type === 'proof' && (
+                    <>
+                      <dt className={faint}>{t(`${OV}.detail.raise`)}</dt><dd className="font-medium">{selected.raw.raise_title}</dd>
+                      <dt className={faint}>{t(`${OV}.detail.reference`)}</dt><dd className="font-medium">{selected.raw.proof_reference || '—'}</dd>
+                      <dt className={faint}>{t(`${OV}.detail.submitted`)}</dt><dd className="font-medium">{when(selected.raw.proof_submitted_at)}</dd>
+                      <dt className={faint}>{t(`${OV}.detail.proof`)}</dt>
+                      <dd>{selected.raw.proofDownloadUrl
+                        ? <a className="font-medium text-orange-800 underline dark:text-orange-300" href={selected.raw.proofDownloadUrl} target="_blank" rel="noreferrer">{t('lender.admin.viewProof')}</a>
+                        : '—'}</dd>
+                    </>
+                  )}
+                  {selected.type === 'payout' && (<><dt className={faint}>{t(`${OV}.detail.kind`)}</dt><dd className="font-medium">{selected.raw.kind} · {day(selected.dueDate)}</dd></>)}
+                  {selected.type === 'withdrawal' && (<><dt className={faint}>{t(`${OV}.detail.kind`)}</dt><dd className="font-medium">{selected.raw.kind} · {selected.raw.status}</dd></>)}
+                </dl>
+
+                {selected.steps && (
+                  <ol className="space-y-2" aria-label={t(`${OV}.detail.approvals`)}>
+                    <li className={`flex gap-2 rounded-lg border p-2.5 ${selected.steps[0].done ? 'border-emerald-500/40' : 'border-yellow-500/40 bg-yellow-500/10'}`}>
+                      <span className="font-bold">1</span>
+                      <span>
+                        <span className="block font-semibold">{t('lender.admin.firstApproval')}</span>
+                        <span className={faint}>{selected.steps[0].done ? t(`${OV}.firstBy`, { name: selected.steps[0].who || '—' }) : t(`${OV}.firstNeeded`)}</span>
+                      </span>
+                    </li>
+                    <li className={`flex gap-2 rounded-lg border p-2.5 ${selected.steps[0].done ? 'border-yellow-500/40 bg-yellow-500/10' : 'border-gray-200 dark:border-gray-800'}`}>
+                      <span className="font-bold">2</span>
+                      <span>
+                        <span className="block font-semibold">{t('lender.admin.secondApproval')}</span>
+                        <span className={faint}>{selected.canApprove ? t(`${OV}.detail.youCanComplete`) : t(`${OV}.waitingOther`)}</span>
+                      </span>
+                    </li>
+                  </ol>
+                )}
+
+                {rejecting && selected.rejectable ? (
+                  <form className="space-y-2" onSubmit={(e) => {
+                    e.preventDefault();
+                    run(selected.key, rejectFn(selected, rejectReason.trim())).then((ok) => { if (ok) { setRejecting(false); setRejectReason(''); setSelectedKey(null); } });
+                  }}>
+                    <label className="block font-semibold" htmlFor="ov-reject-reason">{t(`${OV}.rejectReason`)}</label>
+                    <textarea id="ov-reject-reason" className={input} rows={3} required minLength={3} maxLength={1000} value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
+                    <div className="flex gap-2">
+                      <button type="submit" className={btnDanger} disabled={busyKey === selected.key || rejectReason.trim().length < 3}>{t(`${OV}.rejectConfirm`)}</button>
+                      <button type="button" className={btn} onClick={() => setRejecting(false)}>{t(`${OV}.cancel`)}</button>
+                    </div>
+                  </form>
+                ) : (
+                  <ActionButtons i={selected} withReject />
+                )}
+                {!selected.canApprove && <p className={faint}>{blockedTitle(selected)}</p>}
+
+                <div className="-mx-4 -mb-4 border-t border-gray-200 px-4 py-3 dark:border-gray-800">
+                  <h4 className="mb-1 font-semibold">{t(`${OV}.detail.audit`)}</h4>
+                  {entityAudit.length === 0 ? <p className={faint}>{t(`${OV}.auditEmpty`)}</p> : (
+                    <ul className="space-y-1.5">
+                      {entityAudit.map((e) => (
+                        <li key={e.id} className="flex justify-between gap-2">
+                          <span>{e.event_type}<span className={`block ${faint}`}>{e.actor_name || shortId(e.actor_user_id)}</span></span>
+                          <span className={`shrink-0 ${faint}`}>{when(e.created_at)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : lender ? (
+            <>
+              <div className="border-b border-gray-200 px-4 py-3 dark:border-gray-800">
+                <h3 className="text-sm font-semibold">{lender.name || lender.email}</h3>
+                <p className={`mt-1 text-[11px] ${faint}`}>{lender.email}</p>
+              </div>
+              <dl className="grid grid-cols-[7rem_1fr] gap-x-2 gap-y-1.5 p-4 text-xs">
+                <dt className={faint}>{t(`${OV}.colStatus`)}</dt><dd><Badge className={STATUS_STYLE[lender.status]}>{lender.status}</Badge></dd>
+                <dt className={faint}>{t(`${OV}.colDidit`)}</dt><dd><Badge className={STATUS_STYLE[diditLabel(lender)]}>{diditLabel(lender)}</Badge></dd>
+                <dt className={faint}>{t(`${OV}.detail.diditAt`)}</dt><dd className="font-medium">{when(lender.didit_verified_at)}</dd>
+                <dt className={faint}>{t(`${OV}.colBank`)}</dt><dd className="font-medium">{lender.bank_account_linked_at ? `•••• ${lender.bank_account_last_four || ''}` : t(`${OV}.notLinked`)}</dd>
+                <dt className={faint}>{t(`${OV}.detail.agreement`)}</dt><dd className="font-medium">{when(lender.agreement_signed_at)}</dd>
+                <dt className={faint}>{t(`${OV}.colBook`)}</dt><dd className="font-medium">{cents(lender.active_book_cents)} · {t(`${OV}.detail.commitments`, { count: lender.active_commitments })}</dd>
+                <dt className={faint}>{t(`${OV}.detail.joined`)}</dt><dd className="font-medium">{when(lender.created_at)}</dd>
+              </dl>
+              <div className="px-4 pb-4"><button type="button" className={btn} onClick={() => setSelectedLender(null)}>{t(`${OV}.detail.close`)}</button></div>
+            </>
+          ) : (
+            <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.detail.empty`)}</p>
+          )}
+        </aside>
+      </div>
+
+      <div className="mt-6 grid items-start gap-4 xl:grid-cols-[1fr_1.2fr]">
+        <section aria-labelledby="ov-raises">
+          <h2 id="ov-raises" className="mb-2 text-base font-semibold">{t(`${OV}.raisesTitle`)}</h2>
+          <div className={`${panel} overflow-x-auto`}>
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-gray-500 dark:border-gray-800">
+                  {['colStatus', 'colGoal', 'colFunded', 'colReserved'].map((c) => <th key={c} scope="col" className="px-2.5 py-2 text-start font-semibold">{t(`${OV}.${c}`)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {(snapshot.raiseSummary || []).map((r) => {
+                  const goal = Number(r.goal_cents) || 0;
+                  const fundedPct = goal ? Math.min(100, Math.round((Number(r.funded_cents) / goal) * 100)) : 0;
+                  const reservedPct = goal ? Math.min(100 - fundedPct, Math.round((Number(r.reserved_cents) / goal) * 100)) : 0;
+                  return (
+                    <tr key={r.status} className="border-b border-gray-200 align-top last:border-0 dark:border-gray-800">
+                      <td className="px-2.5 py-2.5">
+                        <Badge className="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{t(`lender.admin.status.${r.status}`, { defaultValue: r.status })}</Badge>
+                        <span className={`ms-1 ${faint}`}>×{r.count}</span>
+                        <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" role="img"
+                          aria-label={t(`${OV}.progressLabel`, { funded: fundedPct, reserved: reservedPct })}>
+                          <span className="bg-orange-500" style={{ width: `${fundedPct}%` }} />
+                          <span className="bg-orange-300 dark:bg-orange-700" style={{ width: `${reservedPct}%` }} />
+                        </div>
+                      </td>
+                      <td className="px-2.5 py-2.5">{cents(r.goal_cents)}</td>
+                      <td className="px-2.5 py-2.5">{cents(r.funded_cents)}</td>
+                      <td className="px-2.5 py-2.5">{cents(r.reserved_cents)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="ov-lenders">
+          <h2 id="ov-lenders" className="mb-2 text-base font-semibold">{t(`${OV}.lendersTitle`)}</h2>
+          <div className={`${panel} overflow-hidden`}>
+            <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 p-2.5 dark:border-gray-800">
+              {['all', 'active', 'pending_activation', 'suspended'].map((s) => (
+                <button key={s} type="button" aria-pressed={lenderStatus === s} onClick={() => setLenderStatus(s)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${lenderStatus === s ? 'border-orange-500 bg-orange-500/10' : `border-gray-300 dark:border-gray-700 ${muted}`}`}>
+                  {t(`${OV}.lenderFilter.${s}`)}
+                </button>
+              ))}
+              <input className={`${input} !w-52 !py-1.5 text-xs`} type="search" value={lenderQuery} onChange={(e) => setLenderQuery(e.target.value)}
+                placeholder={t(`${OV}.lenderSearch`)} aria-label={t(`${OV}.lenderSearch`)} />
+            </div>
+            {lenders === null ? <p className={`p-4 text-sm ${muted}`}>{t('common.loading')}</p> : shownLenders.length === 0 ? (
+              <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.lendersEmpty`)}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-gray-500 dark:border-gray-800">
+                      {['colLender', 'colStatus', 'colBank', 'colDidit', 'colBook'].map((c) => <th key={c} scope="col" className="px-2.5 py-2 text-start font-semibold">{t(`${OV}.${c}`)}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownLenders.map((l) => (
+                      <tr key={l.user_id} className={`border-b border-gray-200 last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/5 ${selectedLender === l.user_id ? 'bg-orange-500/10' : ''}`}>
+                        <td className="px-2.5 py-2.5">
+                          <button type="button" className="text-start font-semibold hover:underline" onClick={() => { setSelectedLender(l.user_id); setSelectedKey(null); }}>{l.name || l.email}</button>
+                          <p className={faint}>{l.email}</p>
+                        </td>
+                        <td className="px-2.5 py-2.5"><Badge className={STATUS_STYLE[l.status]}>{l.status}</Badge></td>
+                        <td className="px-2.5 py-2.5">{l.bank_account_linked_at ? `•••• ${l.bank_account_last_four || ''}` : t(`${OV}.notLinked`)}</td>
+                        <td className="px-2.5 py-2.5"><Badge className={STATUS_STYLE[diditLabel(l)] || 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'}>{diditLabel(l)}</Badge></td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5">{l.active_commitments > 0 ? cents(l.active_book_cents) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section aria-labelledby="ov-audit" className="mt-6">
+        <h2 id="ov-audit" className="text-base font-semibold">{t(`${OV}.auditTitle`)}</h2>
+        <div className={`${panel} mt-2`}>
+          {audit.length === 0 ? <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.auditEmpty`)}</p> : (
+            <ul>
+              {audit.slice(0, 8).map((e) => (
+                <li key={e.id} className="flex justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs last:border-0 dark:border-gray-800">
+                  <span>{e.event_type}<span className={`block ${faint}`}>{e.actor_name || shortId(e.actor_user_id)}</span></span>
+                  <span className={`shrink-0 ${faint}`}>{when(e.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </main>
   );
 }
