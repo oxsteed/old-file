@@ -48736,6 +48736,9 @@
     "validUntil": "Valab jiska",
     "noTerms": "Pa gen kondisyon anplis ki anrejistre.",
     "consent": "Li devis la ak kondisyon li yo anvan ou aksepte. Aksepte anrejistre desizyon ou; li pa chaje yon peman.",
+    "responderNameLabel": "Non ou",
+    "responderNamePlaceholder": "Tape non konplè ou",
+    "responderNameRequired": "Tape non ou anvan ou aksepte oswa refize.",
     "accept": "Aksepte devis ak kondisyon",
     "decline": "Refize devis",
     "reloadQuote": "Rafrechi devis"

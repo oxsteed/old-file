@@ -1535,6 +1535,41 @@ const T = {
       ar: 'رفض العميل عرض السعر الخاص بك.',
     },
   },
+  // Slice B BO-17: the business that sent a quote is told who answered
+  // it. The responder typed their own name on the public page, so the
+  // body names them; the quote title rides in params.
+  business_quote_accepted: {
+    title: {
+      en: 'Your quote was accepted',
+      fr: 'Votre devis a été accepté',
+      es: 'Tu cotización fue aceptada',
+      ht: 'Yo aksepte devis ou',
+      ar: 'تم قبول عرض السعر الخاص بك',
+    },
+    body: {
+      en: '{responderName} accepted your quote "{quoteTitle}".',
+      fr: '{responderName} a accepté votre devis « {quoteTitle} ».',
+      es: '{responderName} aceptó tu cotización "{quoteTitle}".',
+      ht: '{responderName} aksepte devis ou "{quoteTitle}".',
+      ar: 'قبل {responderName} عرض السعر "{quoteTitle}".',
+    },
+  },
+  business_quote_declined: {
+    title: {
+      en: 'Your quote was declined',
+      fr: 'Votre devis a été refusé',
+      es: 'Tu cotización fue rechazada',
+      ht: 'Yo refize devis ou',
+      ar: 'تم رفض عرض السعر الخاص بك',
+    },
+    body: {
+      en: '{responderName} declined your quote "{quoteTitle}".',
+      fr: '{responderName} a refusé votre devis « {quoteTitle} ».',
+      es: '{responderName} rechazó tu cotización "{quoteTitle}".',
+      ht: '{responderName} refize devis ou "{quoteTitle}".',
+      ar: 'رفض {responderName} عرض السعر "{quoteTitle}".',
+    },
+  },
   // Group 4 Slice B (164): the helper's pending bid expires within 24 hours.
   // The body carries no hour count (the server catalog has no plural
   // forms); the exact deadline is shown on /my-bids by BidDeadlineNotice.

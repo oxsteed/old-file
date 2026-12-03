@@ -195,6 +195,9 @@ const NOTIFICATION_TYPES = [
   { type: 'lead_rejected', group: 'work' },
   { type: 'quote_deadline_passed', group: 'work' },
   { type: 'quote_received', group: 'work' },
+  // Slice B BO-17: the business that sent a quote is told who answered it.
+  { type: 'business_quote_accepted', group: 'work' },
+  { type: 'business_quote_declined', group: 'work' },
   { type: 'recurring_booking_new', group: 'work' },
   { type: 'staff_document_expiring', group: 'work' },
   { type: 'staff_time_entry_closeout_failed', group: 'work' },

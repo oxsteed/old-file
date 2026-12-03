@@ -48850,6 +48850,9 @@
     "validUntil": "صالح حتى",
     "noTerms": "لا توجد شروط إضافية مسجلة.",
     "consent": "اقرأ العرض وشروطه قبل القبول. يسجل القبول قرارك ولا يجري أي دفع.",
+    "responderNameLabel": "اسمك",
+    "responderNamePlaceholder": "اكتب اسمك الكامل",
+    "responderNameRequired": "اكتب اسمك قبل القبول أو الرفض.",
     "accept": "قبول العرض والشروط",
     "decline": "رفض العرض",
     "reloadQuote": "تحديث العرض"

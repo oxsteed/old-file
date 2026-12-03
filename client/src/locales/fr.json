@@ -48736,6 +48736,9 @@
     "validUntil": "Valable jusqu’au",
     "noTerms": "Aucune condition supplémentaire enregistrée.",
     "consent": "Lisez le devis et ses conditions avant d’accepter. L’acceptation enregistre votre décision sans effectuer de paiement.",
+    "responderNameLabel": "Votre nom",
+    "responderNamePlaceholder": "Saisissez votre nom complet",
+    "responderNameRequired": "Saisissez votre nom avant d’accepter ou de refuser.",
     "accept": "Accepter le devis et les conditions",
     "decline": "Refuser le devis",
     "reloadQuote": "Actualiser le devis"

@@ -48736,6 +48736,9 @@
     "validUntil": "Valid through",
     "noTerms": "No additional terms recorded.",
     "consent": "Read the quote and its terms before accepting. Acceptance records your decision; it does not charge a payment.",
+    "responderNameLabel": "Your name",
+    "responderNamePlaceholder": "Type your full name",
+    "responderNameRequired": "Type your name before accepting or declining.",
     "accept": "Accept quote and terms",
     "decline": "Decline quote",
     "reloadQuote": "Refresh quote"

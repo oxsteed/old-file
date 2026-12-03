@@ -1,5 +1,7 @@
 const pool = require('../db');
 const crypto = require('crypto');
+const { withTransaction } = require('../utils/transaction');
+const { logBusinessAction } = require('../services/businessAuditLog');
 
 const VALID_STATUSES = new Set(['draft', 'sent', 'approved', 'declined', 'expired', 'converted']);
 
@@ -83,7 +85,7 @@ exports.getQuoteByToken = async (req, res, next) => {
     const row = await pool.query(
       `SELECT q.id, q.client_name, q.title, q.description, q.line_items, q.subtotal_cents,
               q.tax_rate, q.total_cents, q.status, q.valid_until, q.created_at, q.updated_at, q.standard_terms,
-              b.business_name, b.logo_url AS business_logo_url
+              b.business_name, b.logo_url AS business_logo_url, b.currency_code
          FROM business_quotes q
          LEFT JOIN businesses b ON b.id = q.business_id
         WHERE q.token = $1 AND q.status <> 'draft'`,
@@ -175,6 +177,14 @@ exports.sendQuote = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// The IP the response came from, same source as the audit log's pickIp:
+// X-Forwarded-For first hop, else the socket address.
+function responseIp(req) {
+  const fwd = req.headers && req.headers['x-forwarded-for'];
+  if (fwd) return String(fwd).split(',')[0].trim();
+  return req.ip || (req.connection && req.connection.remoteAddress) || null;
+}
+
 exports.respondToQuote = async (req, res, next) => {
   const { token } = req.params;
   res.set('Cache-Control','no-store');
@@ -182,19 +192,65 @@ exports.respondToQuote = async (req, res, next) => {
   if (!['approved','declined'].includes(response)) {
     return res.status(400).json({ error: 'response must be approved or declined' });
   }
+  // Slice B BO-17: the responder types their name. The name is the proof
+  // of who accepted; without it there is nothing to record.
+  const rawName = req.body?.responderName ?? req.body?.responder_name;
+  const responderName = typeof rawName === 'string' ? rawName.trim() : '';
+  if (!responderName || responderName.length > 200) {
+    return res.status(400).json({ error: 'responderName is required', code: 'responder_name_required' });
+  }
   try {
-    const row = await pool.query(
-      `UPDATE business_quotes
-          SET status = $1, updated_at = NOW()
-        WHERE token = $2
-          AND status = 'sent'
-          AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
-        RETURNING id, client_name, title, description, line_items, subtotal_cents,
-                  tax_rate, total_cents, status, valid_until, created_at, updated_at, standard_terms`,
-      [response, token]
-    );
-    if (!row.rows.length) return res.status(404).json({ error: 'Quote not found or already responded' });
-    res.json(row.rows[0]);
+    const outcome = await withTransaction(pool, async (client) => {
+      const { rows: [quote] } = await client.query(
+        `SELECT * FROM business_quotes
+          WHERE token = $1
+            AND status = 'sent'
+            AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+          FOR UPDATE`,
+        [token]
+      );
+      if (!quote) return null;
+      const ip = responseIp(req);
+      const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex') : null;
+      // The terms shown at response time, hashed so the consent can be
+      // matched to the exact terms later (terms lock once sent).
+      const termsHash = crypto.createHash('sha256').update(quote.standard_terms || '').digest('hex');
+      const { rows: [updated] } = await client.query(
+        `UPDATE business_quotes
+            SET status = $1, updated_at = NOW(),
+                response_by_name = $2, responded_at = NOW(),
+                response_ip_hash = $3, terms_hash = $4
+          WHERE id = $5
+          RETURNING id, business_id, client_name, title, description, line_items, subtotal_cents,
+                    tax_rate, total_cents, status, valid_until, created_at, updated_at, standard_terms,
+                    response_by_name, responded_at, response_ip_hash, terms_hash`,
+        [response, responderName, ipHash, termsHash, quote.id]
+      );
+      // The raw IP goes to the audit log (which already stores one); the
+      // quote row keeps only the hash.
+      await logBusinessAction(req, {
+        action: response === 'approved' ? 'business.quote.approved' : 'business.quote.declined',
+        target_type: 'business_quotes',
+        target_id: updated.id,
+        before_state: { status: 'sent' },
+        after_state: { status: response, respondedBy: responderName, termsHash },
+        metadata: { ipHash },
+        business_id: updated.business_id,
+        client,
+      });
+      return updated;
+    }, 'business_quote_respond');
+    if (!outcome) return res.status(404).json({ error: 'Quote not found or already responded' });
+    // Best-effort, after commit: tell the business owner who answered.
+    // A notification failure never fails the response itself.
+    const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id = $1', [outcome.business_id]);
+    const { notify } = require('../services/businessOwner/common');
+    notify(biz?.user_id, outcome.status === 'approved' ? 'business_quote_accepted' : 'business_quote_declined', {
+      quote_id: outcome.id, business_id: outcome.business_id,
+      quoteTitle: outcome.title, responderName,
+      params: { quoteTitle: outcome.title || '', responderName },
+    }, `business-quote-responded:${outcome.id}:${outcome.status}`, `/business/${outcome.business_id}/workspace/quotes`);
+    res.json(outcome);
   } catch (err) { next(err); }
 };
 

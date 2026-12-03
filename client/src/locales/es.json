@@ -48736,6 +48736,9 @@
     "validUntil": "Válida hasta",
     "noTerms": "No se registraron condiciones adicionales.",
     "consent": "Lee la cotización y sus condiciones antes de aceptar. Aceptar registra tu decisión; no cobra ningún pago.",
+    "responderNameLabel": "Tu nombre",
+    "responderNamePlaceholder": "Escribe tu nombre completo",
+    "responderNameRequired": "Escribe tu nombre antes de aceptar o rechazar.",
     "accept": "Aceptar cotización y condiciones",
     "decline": "Rechazar cotización",
     "reloadQuote": "Actualizar cotización"
