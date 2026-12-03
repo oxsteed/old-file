@@ -3079,7 +3079,7 @@
   "transferTitle": "Transfer credit",
   "transferCopy": "Send OxSteed Credit to another customer. A fee may apply; the quote below shows what the recipient receives.",
   "transferRecipientLabel": "Recipient customer ID",
-  "transferRecipientPlaceholder": "Recipient's OxSteed customer ID",
+  "transferRecipientPlaceholder": "Member code, account number, or OxSteed customer ID",
   "transferRecipientHint": "Ask the recipient for their OxSteed customer ID. Transfers only go to customer accounts.",
   "transferRecipientInvalid": "Enter a valid recipient: a customer ID, account number, or card number.",
   "transferRecipientLookingUp": "Looking up recipient...",

@@ -1108,3 +1108,8 @@ html:not(.dark) .theme-toggle-thumb { transform: translateX(20px); }
 .ox-brand-icon { border-radius: 17.2%; }
 html.dark .ox-brand-icon,
 [data-theme="dark"] .ox-brand-icon { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+
+/* N-15: the command-palette shortcut hint is desktop-only. */
+@media (max-width: 767px) {
+  .ox-nav-kbd-hint { display: none !important; }
+}

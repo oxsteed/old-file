@@ -3079,7 +3079,7 @@
   "transferTitle": "تحويل رصيد",
   "transferCopy": "أرسل رصيد OxSteed إلى عميل آخر. قد تُطبق رسوم؛ عرض السعر أدناه يوضح ما سيستلمه المستلم.",
   "transferRecipientLabel": "معرّف العميل المستلم",
-  "transferRecipientPlaceholder": "معرّف عميل OxSteed للمستلم",
+  "transferRecipientPlaceholder": "رمز العضو أو رقم الحساب أو معرّف عميل OxSteed",
   "transferRecipientHint": "اطلب من المستلم معرّف عميل OxSteed الخاص به. التحويلات تذهب فقط إلى حسابات العملاء.",
   "transferRecipientInvalid": "أدخل مستلمًا صالحًا: معرّف عميل أو رقم حساب أو رقم بطاقة.",
   "transferRecipientLookingUp": "جارٍ البحث عن المستلم...",

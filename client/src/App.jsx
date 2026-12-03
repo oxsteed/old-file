@@ -655,7 +655,7 @@ export default function App() {
                     <Route path="/request-quote"          element={<Guarded><DirectPortalPage view="request" /></Guarded>} />
                     <Route path="/quote-request"          element={<Guarded><DirectPortalPage view="request" /></Guarded>} />
                     <Route path="/consulting/feedback/:sessionId/:token" element={<Guarded><ConsultingFeedbackPage /></Guarded>} />
-                    <Route path="/business-launch-status"  element={<Guarded><BusinessLaunchStatusPage /></Guarded>} />
+                    <Route path="/business-launch-status"  element={<Guarded><PageShell><BusinessLaunchStatusPage /></PageShell></Guarded>} />
                     <Route path="/franchise/apply"         element={<Guarded><FranchiseIntakePage /></Guarded>} />
                     <Route path="/franchise/status"        element={<Guarded><ProtectedRoute><RouteErrorBoundary><FranchiseApplicantDashboard /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/franchise/territory"     element={<Guarded><ProtectedRoute><RouteErrorBoundary><FranchiseTerritoryOpsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
@@ -897,9 +897,9 @@ export default function App() {
                     <Route path="/delivery"                  element={<Guarded><DeliveryRoute /></Guarded>} />
                     <Route path="/delivery/jobs/:id"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><DeliveryDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Weekly self-audit 2026-11-04 item 9: driver payout history. Read-only; the endpoint scopes to the signed-in driver. */}
-                    <Route path="/delivery/payouts"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverPayoutHistoryPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/delivery/payouts"             element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><DriverPayoutHistoryPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 14 Slice 5j (747): payout detail. Read-only; the endpoint scopes to the payout's driver or the operations workspace. */}
-                    <Route path="/delivery/payouts/:payoutId"   element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverPayoutDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/delivery/payouts/:payoutId"   element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><DriverPayoutDetailPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 9 Slice F (item 495): the driver's weekly work report. Read-only; the endpoint scopes to the signed-in driver. */}
                     <Route path="/delivery/weekly-report"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><DriverWeeklyReportPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Group 9 Slice G (item 500): the driver's shifts and closeout. The endpoint scopes to the signed-in driver. */}

@@ -3079,7 +3079,7 @@
   "transferTitle": "Transfere kredi",
   "transferCopy": "Voye kredi OxSteed bay yon lòt kliyan. Yon frè ka aplike; estimasyon anba a montre sa moun k ap resevwa a ap resevwa.",
   "transferRecipientLabel": "ID kliyan k ap resevwa a",
-  "transferRecipientPlaceholder": "ID kliyan OxSteed moun k ap resevwa a",
+  "transferRecipientPlaceholder": "Kòd manm, nimewo kont oswa ID kliyan OxSteed",
   "transferRecipientHint": "Mande moun k ap resevwa a ID kliyan OxSteed li. Transfè yo ale sèlman nan kont kliyan.",
   "transferRecipientInvalid": "Antre yon moun k ap resevwa ki valab: yon ID kliyan, yon nimewo kont, oswa yon nimewo kat.",
   "transferRecipientLookingUp": "N ap chèche moun k ap resevwa a...",

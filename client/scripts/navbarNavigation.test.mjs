@@ -91,6 +91,12 @@ test('nested routes highlight messages, work, settings and workspace without pre
     assert.equal(navbarLinkActive(item, path), true);
   }
   assert.equal(navbarLinkActive({id:'messages',to:'/messages'}, '/messages-extra'), false);
+  // N-8: query strings in a link target do not break matching, and a root target never matches every page.
+  assert.equal(navbarLinkActive({id:'ops',to:'/restaurants/merchant?tab=operations'}, '/restaurants/merchant'), true);
+  assert.equal(navbarLinkActive({id:'ops',to:'/restaurants/merchant?tab=operations'}, '/restaurants/merchant/support'), true);
+  assert.equal(navbarLinkActive({id:'ops',to:'/restaurants/merchant?tab=operations'}, '/restaurants/merchants'), false);
+  assert.equal(navbarLinkActive({id:'home',to:'/'}, '/jobs'), false);
+  assert.equal(navbarLinkActive({id:'home',to:'/'}, '/'), true);
   assert.equal(navbarLinkActive({id:'workspace',to:'/business-hub'}, '/business/2'), false);
 });
 test('the operational homepage highlights work without marking customer discovery as a dashboard', () => {

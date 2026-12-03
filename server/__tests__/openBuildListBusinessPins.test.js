@@ -136,4 +136,12 @@ describe('route-level pins', () => {
       expect(src).toContain(`${route},requireHelperCapability`);
     }
   });
+
+  test('LB-3: token quote view joins issuing business name and logo', () => {
+    const src = read('controllers/businessQuotesController.js');
+    expect(src).toContain('b.business_name');
+    expect(src).toContain('business_logo_url');
+    const page = fs.readFileSync(path.join(__dirname, '../../client/src/pages/SharedBusinessQuotePage.jsx'), 'utf8');
+    expect(page).toContain('business_name');
+  });
 });

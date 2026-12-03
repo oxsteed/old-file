@@ -1,4 +1,4 @@
-import useNotifications from '../hooks/useNotifications';
+import { useEffect } from 'react';
 import useUnreadMessages from '../hooks/useUnreadMessages';
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
@@ -26,7 +26,8 @@ export default function Navbar() {
   const { t } = useTranslation();
   const { t: accessT } = useTranslation('common');
   const location = useLocation();
-  const { unreadCount: unreadNotifs } = useNotifications();
+  // N-6: the bar used to load 100 notifications on every page and never render
+  // them. Notification surfaces (Dashboard, Media) load them where they show.
   const { unreadCount: unreadMsgs } = useUnreadMessages();
   const accessProjection = useAccessProjection(user);
   const showSupportWorkspaceNav = useSupportWorkspaceAccess(user);
@@ -42,6 +43,31 @@ export default function Navbar() {
   const accountItems = navigation.account.filter(item => !isApplicationItem(item));
 
   const isActive = (path) => location.pathname === path;
+
+  // N-11: the expanded mobile menu is a modal dialog. Focus moves into it on
+  // open, Tab and Shift+Tab stay inside the bar and panel, and Escape (handled
+  // by useNavDisclosure) closes it and returns focus to the menu button.
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const root = mobileRef.current;
+    if (!root) return undefined;
+    const focusable = () => Array.from(root.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+      .filter((node) => node.offsetParent !== null);
+    const panel = root.querySelector('.ox-nav-mobile-menu');
+    const first = panel ? Array.from(panel.querySelectorAll('a[href], button:not([disabled])')).find((node) => node.offsetParent !== null) : null;
+    first?.focus();
+    const onKeyDown = (event) => {
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) return;
+      const firstItem = items[0];
+      const lastItem = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === firstItem) { event.preventDefault(); lastItem.focus(); }
+      else if (!event.shiftKey && document.activeElement === lastItem) { event.preventDefault(); firstItem.focus(); }
+    };
+    root.addEventListener('keydown', onKeyDown);
+    return () => root.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, mobileRef]);
 
   return (
     <>
@@ -138,7 +164,7 @@ export default function Navbar() {
                 <circle cx="11" cy="11" r="7" />
                 <line x1="21" y1="21" x2="16.5" y2="16.5" />
               </svg>
-              <kbd style={{ fontSize: '0.7rem', opacity: 0.75 }}>Ctrl K</kbd>
+              <kbd className="ox-nav-kbd-hint" style={{ fontSize: '0.7rem', opacity: 0.75 }}>Ctrl K</kbd>
             </button>
           </div>
 
@@ -190,7 +216,7 @@ export default function Navbar() {
 
         {/* Mobile menu */}
         {mobileOpen && (
-          <div id={mobilePanelId} className="ox-nav-mobile-menu">
+          <div id={mobilePanelId} className="ox-nav-mobile-menu" role="dialog" aria-modal="true" aria-label={t('common.aria.mainNavigation')}>
             {/* Palette item 6 (D-726): an obvious labeled search entry at the
                 top of the expanded mobile menu, for signed-in and guest
                 users alike. It closes the menu, then opens the palette.
@@ -206,7 +232,7 @@ export default function Navbar() {
                 <line x1="21" y1="21" x2="16.5" y2="16.5" />
               </svg>
               <span>{t('commandPalette.search')}</span>
-              <kbd>Ctrl K</kbd>
+              <kbd className="ox-nav-kbd-hint">Ctrl K</kbd>
             </button>
             {(user || showBusinessHub) && (
               <div className="ox-nav-mobile-preferences">
