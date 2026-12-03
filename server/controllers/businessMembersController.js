@@ -139,8 +139,39 @@ async function insertNotification(client, { userId, type, title, body, data, act
   return existing[0]?.id || null;
 }
 
+// BT-2: the roster is readable by every active member (the restaurant
+// employee portal needs coworker names for shift swaps), but a member's
+// email and pay rate are not roster data. Emails need team.view and pay
+// rates need payroll.view (owners hold both); a member always sees their own
+// row. Restricted fields come back null with a `restricted` flag so the
+// client can tell "hidden" from "not set".
+function memberFieldVisibility(req, access) {
+  const isOwner = String(access.owner_id) === String(req.user.id);
+  const perms = req.permissions instanceof Set ? req.permissions : new Set();
+  return {
+    email: isOwner || perms.has('team.view'),
+    payRate: isOwner || perms.has('payroll.view'),
+  };
+}
+
+function redactMemberRow(row, visibility, viewerId) {
+  const own = row.user_id != null && String(row.user_id) === String(viewerId);
+  const showEmail = visibility.email || own;
+  const showPayRate = visibility.payRate || own;
+  const { member_email: memberEmail, invite_email: inviteEmail, pay_rate_cents: payRateCents, pay_rate_period: payRatePeriod, ...rest } = row;
+  return {
+    ...rest,
+    invite_email: showEmail ? inviteEmail : null,
+    member_email: showEmail ? memberEmail : null,
+    pay_rate_cents: showPayRate ? payRateCents : null,
+    pay_rate_period: showPayRate ? payRatePeriod : null,
+    restricted: { email: !showEmail, pay_rate: !showPayRate },
+  };
+}
+
 // ── GET /api/businesses/:id/members ──────────────────────────────────────────
-// Owner lists all members (active + pending) for their business.
+// Lists all members (active + pending) for the business. Email and pay rate
+// are redacted for callers without team.view / payroll.view (BT-2).
 async function listMembers(req, res) {
   try {
     const access = await canAccessBusinessTeam(req.user.id, req.params.id);
@@ -177,7 +208,8 @@ async function listMembers(req, res) {
       params
     );
 
-    return res.json({ members: rows });
+    const visibility = memberFieldVisibility(req, access);
+    return res.json({ members: rows.map((row) => redactMemberRow(row, visibility, req.user.id)) });
   } catch (err) {
     logger.error('listMembers error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load members' });

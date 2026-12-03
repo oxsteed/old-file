@@ -32,7 +32,7 @@ function requirePermission(perms, options = {}) {
   const wanted = asArray(perms);
   const mode = options.mode === 'all' ? 'all' : 'any';
 
-  return function requirePermissionMw(req, res, next) {
+  function requirePermissionMw(req, res, next) {
     const set = req.permissions;
     if (!(set instanceof Set)) {
       return sendError(res, 500, 'Permission set not resolved. requireBusinessAccess must run first.', 'permission_set_missing');
@@ -53,7 +53,15 @@ function requirePermission(perms, options = {}) {
       });
     }
     next();
-  };
+  }
+
+  // Lets route-table tests prove a route is permission-gated without
+  // executing it (__tests__/businessesRoutePermissions.test.js).
+  Object.defineProperty(requirePermissionMw, 'requiredPermissions', {
+    value: Object.freeze({ codes: Object.freeze([...wanted]), mode }),
+    enumerable: false,
+  });
+  return requirePermissionMw;
 }
 
 module.exports = requirePermission;
