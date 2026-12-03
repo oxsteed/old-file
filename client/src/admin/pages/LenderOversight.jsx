@@ -482,11 +482,11 @@ export default function LenderOversight() {
                       <td className="px-2.5 py-2.5">
                         <Badge className="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{t(`lender.admin.status.${r.status}`, { defaultValue: r.status })}</Badge>
                         <span className={`ms-1 ${faint}`}>×{r.count}</span>
-                        <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" role="img"
+                        <svg className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" viewBox="0 0 100 6" preserveAspectRatio="none" role="img"
                           aria-label={t(`${OV}.progressLabel`, { funded: fundedPct, reserved: reservedPct })}>
-                          <span className="bg-orange-500" style={{ width: `${fundedPct}%` }} />
-                          <span className="bg-orange-300 dark:bg-orange-700" style={{ width: `${reservedPct}%` }} />
-                        </div>
+                          <rect x="0" y="0" height="6" width={fundedPct} className="fill-orange-500" />
+                          <rect x={fundedPct} y="0" height="6" width={reservedPct} className="fill-orange-300 dark:fill-orange-700" />
+                        </svg>
                       </td>
                       <td className="px-2.5 py-2.5">{cents(r.goal_cents)}</td>
                       <td className="px-2.5 py-2.5">{cents(r.funded_cents)}</td>
