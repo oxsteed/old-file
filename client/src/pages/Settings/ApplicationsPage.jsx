@@ -613,8 +613,16 @@ function AccountApplications({ accountId, epoch }) {
                 <ApplicationsInbox
                   refreshKey={inboxRefresh}
                   accountId={accountId}
-                  onContinue={(item) => {
+                  onContinue={(item, event) => {
+                    // The editor gives focus back to the control that opened
+                    // it when it closes, so the inbox passes the click along.
+                    if (event?.currentTarget) returnFocusRef.current = event.currentTarget;
                     if (item.source === 'access_request') openRequest(item.sourceId);
+                    // A signup resume with a capability resumes in place: going
+                    // through its ?apply href would reload the page and drop
+                    // the signup context (returnTo and the idempotency key)
+                    // that startApplication needs to resume it as a signup.
+                    else if (item.source === 'signup_resume' && item.capability) startApplication(item.capability);
                     else if (item.href) window.location.assign(item.href);
                   }}
                   onAccept={(item) => decideInvitation({ id: item.sourceId, business_name: item.title }, 'accept').then(() => setInboxRefresh((n) => n + 1))}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
@@ -63,6 +63,7 @@ export default function ApplicationsInbox({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [localDetail, setLocalDetail] = useState(null);
+  const returnFocusRef = useRef(null);
   const selected = detailItem || localDetail;
 
   const load = () => {
@@ -86,12 +87,17 @@ export default function ApplicationsInbox({
   }, [items, filter]);
 
   const openDetail = (item) => {
+    returnFocusRef.current = document.activeElement;
     setLocalDetail(item);
     onDetails?.(item);
   };
   const closeDetail = () => {
+    const trigger = returnFocusRef.current;
+    returnFocusRef.current = null;
     setLocalDetail(null);
     onCloseDetail?.();
+    // A modal drawer gives focus back to the row that opened it.
+    if (trigger && document.contains(trigger)) trigger.focus();
   };
 
   const groups = filter === 'all'
@@ -221,12 +227,12 @@ function ApplicationRow({ item, t, language, accountId, onContinue, onDetails, o
           </Link>
         )}
         {(item.status === 'draft') && (
-          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={() => onContinue?.(item)}>
+          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={(event) => onContinue?.(item, event)}>
             {t('progressiveAccess.actions.continue', { ns: 'common' })}
           </button>
         )}
         {item.status === 'needs_information' && (
-          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={() => onContinue?.(item)}>
+          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={(event) => onContinue?.(item, event)}>
             {t('applications.cta.upload')}
           </button>
         )}
@@ -284,7 +290,7 @@ function DetailDrawer({ item, t, language, onClose, onContinue }) {
             <p>{item.reviewerPrompt ? '' : t('applications.proofBody')}</p>
             {item.responseDueAt && <p>{t('applications.responseDue', { date: formatWhen(item.responseDueAt, language) })}</p>}
             <p className="ox-apps-drop">{t('applications.noFiles')}</p>
-            <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={() => onContinue?.(item)}>
+            <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={(event) => onContinue?.(item, event)}>
               {t('applications.cta.upload')}
             </button>
           </div>
