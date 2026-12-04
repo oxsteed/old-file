@@ -327,6 +327,9 @@ function AccountApplications({ accountId, epoch }) {
   const [detail, setDetail] = useState(null);
   const [withdrawTarget, setWithdrawTarget] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Inbox refresh key: bumping it reloads ApplicationsInbox after an
+  // invitation accept/decline, without a full page reload.
+  const [inboxRefresh, setInboxRefresh] = useState(0);
   const returnFocusRef = useRef(null);
 
   // WP-016: an approval or revocation while this page is open is picked up
