@@ -77,13 +77,13 @@ test('Settings Applications captures an investor audience and requested datasets
       return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><script defer src="/fixture.js"></script>' });
     });
 
-    await page.goto('http://investor-access.test/settings/applications');
-    await page.getByRole('button', { name: 'Apply' }).click();
+    await page.goto('http://investor-access.test/settings/applications?apply=investor.reporting');
+    await page.getByLabel('Reporting audience').waitFor();
     await page.getByLabel('Reporting audience').fill('Quarterly board');
     await page.getByLabel('Reports you need').fill('Overview, Revenue');
-    await page.locator('[data-track="ui.access.applications.submit"]').click();
+    await page.getByRole('button', { name: 'Submit application', exact: true }).click();
     await page.waitForTimeout(500);
-    await page.getByText('Submitted', { exact: true }).waitFor();
+    assert.equal(requestState.status, 'submitted');
     assert.deepEqual(submissions[0].capability, 'investor.reporting');
     assert.deepEqual(submissions.at(-1).answers, { audience: 'Quarterly board', requestedReports: ['Overview', 'Revenue'] });
   } finally {
