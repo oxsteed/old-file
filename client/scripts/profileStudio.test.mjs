@@ -1,27 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import {
   HELPER_SECTION_IDS,
   HELPER_STICKY_SECTIONS,
   HELPER_AUTO_SAVE_SECTIONS,
+  PER_ITEM_SAVE_SECTIONS,
   PUBLIC_PROFILE_SUMMARY_MODEL_KEYS,
   applySectionCompleteness,
+  buildCompletenessStrip,
   buildFullProfileHeaderSummaryModel,
   buildHelperSectionCompleteness,
   buildBusinessStudioSummaryModel,
   buildHelperStudioSummaryModel,
   buildPublicProfileSummaryModel,
+  copyWeekdaySlotsToSaturday,
   createHelperSaveStatus,
   formatHelperPlace,
   formatHelperPreviewMeta,
   formatHelperRateBits,
+  formatSkillChipLabel,
+  groupProfileStudioSections,
   isHelperCoreDirty,
+  perItemSaveKeyForSection,
   publicProfileSummaryCardClassName,
   resolveHelperSaveBar,
   resolvePreviewField,
+  resolveTrustCheckStates,
   serializeHelperCore,
   shouldPromptLeaveStickySection,
 } from '../src/utils/profileStudio.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
 test('helper section completeness flags cover all section ids', () => {
   const empty = buildHelperSectionCompleteness({});
@@ -581,4 +596,507 @@ test('helperProfile chat locale keys exist with en/es/fr/ht/ar parity (no defaul
       );
     }
   }
+});
+
+test('groupProfileStudioSections groups the 11 helper sections in first-seen order', () => {
+  const sections = [
+    { id: 'cover', label: 'Cover', group: 'Your profile' },
+    { id: 'basics', label: 'Basic info', group: 'Your profile' },
+    { id: 'qualifications', label: 'Licenses & insurance', group: 'Your profile' },
+    { id: 'hours', label: 'Availability', group: 'What you offer' },
+    { id: 'services', label: 'Services', group: 'What you offer', count: 3 },
+    { id: 'skills', label: 'Skills', group: 'What you offer', count: 4 },
+    { id: 'faqs', label: 'FAQs', group: 'Trust & details' },
+    { id: 'policies', label: 'Policies', group: 'Trust & details' },
+    { id: 'gallery', label: 'Photos', group: 'Trust & details' },
+    { id: 'media', label: 'Media', group: 'Trust & details' },
+    { id: 'visibility', label: 'Visibility', group: 'Trust & details' },
+  ];
+  const { grouped, groups } = groupProfileStudioSections(sections);
+  assert.equal(grouped, true);
+  assert.deepEqual(groups.map((g) => g.group), ['Your profile', 'What you offer', 'Trust & details']);
+  assert.deepEqual(groups.map((g) => g.sections.map((s) => s.id)), [
+    ['cover', 'basics', 'qualifications'],
+    ['hours', 'services', 'skills'],
+    ['faqs', 'policies', 'gallery', 'media', 'visibility'],
+  ]);
+  // Every section id survives grouping exactly once, in original order.
+  assert.deepEqual(
+    groups.flatMap((g) => g.sections.map((s) => s.id)),
+    sections.map((s) => s.id),
+  );
+  // Count badges ride along untouched.
+  assert.equal(groups[1].sections[1].count, 3);
+  assert.equal(groups[1].sections[2].count, 4);
+});
+
+test('groupProfileStudioSections returns flat when no group is set', () => {
+  const sections = [
+    { id: 'cover', label: 'Cover' },
+    { id: 'basics', label: 'Basics' },
+    { id: 'services', label: 'Services', count: 2 },
+  ];
+  const { grouped, groups } = groupProfileStudioSections(sections);
+  assert.equal(grouped, false);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].group, null);
+  assert.deepEqual(groups[0].sections.map((s) => s.id), ['cover', 'basics', 'services']);
+  assert.equal(groups[0].sections[2].count, 2);
+
+  // Empty / non-array input stays flat and empty.
+  assert.deepEqual(groupProfileStudioSections([]), { grouped: false, groups: [] });
+  assert.deepEqual(groupProfileStudioSections(null), { grouped: false, groups: [] });
+});
+
+test('buildCompletenessStrip computes pct and first-missing target', () => {
+  const strip = buildCompletenessStrip([
+    { label: 'Bio', done: true, target: 'basics' },
+    { label: 'Headline', done: true, target: 'basics' },
+    { label: 'Min. rate', done: false, target: 'basics' },
+    { label: 'Service', done: true, target: 'services' },
+    { label: 'FAQ', done: false, target: 'faqs' },
+    { label: 'Policy', done: true, target: 'policies' },
+    { label: 'Photo', done: true, target: 'gallery' },
+    { label: 'Schedule', done: true, target: 'hours' },
+  ]);
+  assert.equal(strip.pct, 75);
+  assert.equal(strip.doneCount, 6);
+  assert.equal(strip.total, 8);
+  assert.equal(strip.nextTarget, 'basics');
+  assert.equal(strip.nextLabel, 'Min. rate');
+  assert.equal(strip.checks.length, 8);
+
+  const complete = buildCompletenessStrip([
+    { label: 'Bio', done: true, target: 'basics' },
+    { label: 'Service', done: true, target: 'services' },
+  ]);
+  assert.equal(complete.pct, 100);
+  assert.equal(complete.nextTarget, null);
+  assert.equal(complete.nextLabel, null);
+
+  const empty = buildCompletenessStrip([]);
+  assert.equal(empty.pct, 0);
+  assert.equal(empty.doneCount, 0);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.nextTarget, null);
+});
+
+// ── Slice B: helper profile edit redesign panels ────────────────────────────
+
+test('slice B: copyWeekdaySlotsToSaturday copies Monday onto Saturday only', () => {
+  const slots = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+    day,
+    active: day >= 1 && day <= 5,
+    start: '09:00',
+    end: '17:00',
+  }));
+  const out = copyWeekdaySlotsToSaturday(slots);
+  assert.notEqual(out, slots);
+  assert.equal(out[6].active, true);
+  assert.equal(out[6].start, '09:00');
+  assert.equal(out[6].end, '17:00');
+  // Monday-Friday and Sunday are untouched.
+  assert.equal(out[0].active, false);
+  assert.equal(out[1].active, true);
+  assert.equal(out[5].active, true);
+  // Input is not mutated.
+  assert.equal(slots[6].active, false);
+
+  // A Monday that is off turns Saturday off too, copying Monday's times
+  // verbatim (D-1209).
+  const satOn = slots.map((s) => (s.day === 6 ? { ...s, active: true, start: '10:00', end: '14:00' } : s));
+  const off = copyWeekdaySlotsToSaturday(
+    satOn.map((s) => (s.day === 1 ? { ...s, active: false } : s)),
+  );
+  assert.equal(off[6].active, false);
+  assert.equal(off[6].start, '09:00');
+  assert.equal(off[6].end, '17:00');
+  assert.equal(off[5].active, true);
+
+  // No Monday row: nothing changes.
+  const noMonday = slots.filter((s) => s.day !== 1);
+  assert.deepEqual(copyWeekdaySlotsToSaturday(noMonday), noMonday);
+});
+
+test('slice B: resolveTrustCheckStates maps real flags to card states', () => {
+  assert.deepEqual(
+    resolveTrustCheckStates({ isIdentityVerified: true, isBackgroundChecked: false }),
+    { id: 'verified', background: 'pending' },
+  );
+  assert.deepEqual(
+    resolveTrustCheckStates({ isIdentityVerified: false, isBackgroundChecked: false }),
+    { id: 'missing', background: 'pending' },
+  );
+  assert.deepEqual(
+    resolveTrustCheckStates({ isIdentityVerified: true, isBackgroundChecked: true }),
+    { id: 'verified', background: 'verified' },
+  );
+  assert.deepEqual(resolveTrustCheckStates({}), { id: 'missing', background: 'pending' });
+  assert.deepEqual(resolveTrustCheckStates(), { id: 'missing', background: 'pending' });
+});
+
+test('slice B: profile slug lives in Cover, not Visibility', () => {
+  const src = read('src/components/EditProfileTab.jsx');
+  const cover = src.slice(
+    src.indexOf("if (section === 'cover')"),
+    src.indexOf("} else if (section === 'basics')"),
+  );
+  assert.match(cover, /<ProfileSlugField/);
+  assert.match(cover, /profileStudio\.copyLink/);
+  assert.match(cover, /data-track="ui\.c78adb519b\.16"/);
+  // The Copy link handler builds the URL from the current host (D-1211).
+  assert.match(src, /\$\{window\.location\.origin\}\/h\/\$\{profileSlug\}/);
+
+  const visibility = src.slice(src.indexOf("} else if (section === 'visibility')"));
+  assert.doesNotMatch(visibility, /<ProfileSlugField/);
+  assert.doesNotMatch(visibility, /<ProgressBar/);
+  assert.match(visibility, /<TrustChecksCard/);
+
+  // Exactly one slug field in the whole editor: no duplication.
+  assert.equal((src.match(/<ProfileSlugField/g) || []).length, 1);
+});
+
+test('slice B: basics radius slider, character counters, price guidance callout', () => {
+  const src = read('src/components/EditProfileTab.jsx');
+  const basics = src.slice(
+    src.indexOf("} else if (section === 'basics')"),
+    src.indexOf("} else if (section === 'qualifications')"),
+  );
+  assert.match(basics, /type="range"/);
+  assert.match(basics, /min="1"/);
+  assert.match(basics, /max="100"/);
+  assert.match(basics, /service_radius_miles: Number\(e\.target\.value\)/);
+  assert.doesNotMatch(basics, /type="number" min="1" max="100"/);
+  assert.match(basics, /profileStudio\.charCount/);
+  assert.match(basics, /max: 280/);
+  assert.match(basics, /max: 1500/);
+  assert.match(basics, /profileStudio\.radiusMiles/);
+  assert.match(basics, /<PriceGuidance[\s\S]*?callout/);
+
+  // The callout restyles the guidance; the server copy is unchanged and
+  // the mockup's sample range is never hardcoded (D-1208).
+  const guidance = read('src/components/PriceGuidance.jsx');
+  assert.match(guidance, /callout = false/);
+  assert.match(guidance, /priceGuide\.label/);
+  assert.match(guidance, /Helpers like you charge/);
+  assert.doesNotMatch(guidance, /\$40-\$95/);
+  assert.doesNotMatch(guidance, /40–95/);
+});
+
+test('slice B: qualifications verified callout renders from real flags', () => {
+  const src = read('src/components/EditProfileTab.jsx');
+  const qualifications = src.slice(
+    src.indexOf("} else if (section === 'qualifications')"),
+    src.indexOf("} else if (section === 'hours')"),
+  );
+  assert.match(qualifications, /resolveTrustCheckStates/);
+  assert.match(qualifications, /profileStudio\.verifiedIdLine/);
+  assert.match(qualifications, /profileStudio\.bgPendingLine/);
+  assert.match(qualifications, /profileStudio\.bgCheckedLine/);
+  assert.match(qualifications, /profileStudio\.idNotVerifiedLine/);
+  assert.match(qualifications, /to="\/verify-identity"/);
+
+  // The flags arrive on /me (D-1210): additive select columns, no migration.
+  const route = read('../server/routes/helperProfile.js');
+  assert.match(route, /is_identity_verified, is_background_checked,/);
+  assert.match(src, /is_identity_verified/);
+  assert.match(src, /is_background_checked/);
+});
+
+test('slice B: hours week grid Mon-first with Closed and Copy control, overrides kept', () => {
+  const src = read('src/components/HelperAvailabilityEditor.jsx');
+  assert.match(src, /RENDER_ORDER = \[1, 2, 3, 4, 5, 6, 0\]/);
+  assert.match(src, /availability\.closed/);
+  assert.doesNotMatch(src, /availability\.unavailable/);
+  assert.match(src, /availability\.copyWeekdays/);
+  assert.match(src, /availability\.copiedToSaturday/);
+  assert.match(src, /data-track="ui\.008c76b67b\.7"/);
+  assert.match(src, /copyWeekdaySlotsToSaturday/);
+  // Overrides stay in the editor (D-1206): no helper calendar surface
+  // manages availability blocks.
+  assert.match(src, /hae-overrides-section/);
+  assert.match(src, /availability\.blockDates/);
+  assert.match(src, /availability\.blockHint/);
+});
+
+test('slice B: visibility trust card has no member-since and no pct bar', () => {
+  const card = read('src/components/profileStudio/TrustChecksCard.jsx');
+  assert.match(card, /profileStudio\.trustTitle/);
+  assert.match(card, /profileStudio\.trustIdVerified/);
+  assert.match(card, /profileStudio\.trustIdNotVerified/);
+  assert.match(card, /profileStudio\.trustBgPending/);
+  assert.match(card, /profileStudio\.trustBgChecked/);
+  assert.match(card, /to="\/verify-identity"/);
+  assert.doesNotMatch(card, /created_at/);
+  assert.doesNotMatch(card, /member since/i);
+
+  const tab = read('src/components/EditProfileTab.jsx');
+  const visibility = tab.slice(
+    tab.indexOf("} else if (section === 'visibility')"),
+    tab.indexOf('  return (\n    <ProfileStudioShell'),
+  );
+  assert.doesNotMatch(visibility, /profileCompleteness/);
+  // The pct logic itself stays for the header strip and pill.
+  assert.match(tab, /const pct = Math\.round/);
+});
+
+async function renderTrustCard(props) {
+  const mocks = {
+    'react-i18next': `export const useTranslation = () => ({ t: (key) => key });`,
+    'react-router-dom': `import React from 'react'; export const Link = ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>;`,
+  };
+  const result = await build({
+    stdin: {
+      contents: `import React from 'react';
+        import { renderToString } from 'react-dom/server';
+        import TrustChecksCard from './src/components/profileStudio/TrustChecksCard.jsx';
+        export const render = (props) => renderToString(<TrustChecksCard {...props} />);`,
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+      loader: 'jsx',
+    },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'cjs',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react-dom/*'],
+    loader: { '.css': 'empty' },
+    define: { 'import.meta.env': '{}' },
+    plugins: [{ name: 'trust-card-test', setup(plugin) {
+      plugin.onResolve({ filter: /.*/ }, ({ path: p }) => mocks[p]
+        ? { path: p, namespace: 'trust-card-test' } : undefined);
+      plugin.onLoad({ filter: /.*/, namespace: 'trust-card-test' }, ({ path: p }) => ({
+        contents: mocks[p], loader: 'jsx',
+      }));
+    }}],
+  });
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', result.outputFiles[0].text)(
+    createRequire(import.meta.url), module, module.exports);
+  return module.exports.render(props);
+}
+
+test('slice B: trust checks card renders verified and unverified states', async () => {
+  const verified = await renderTrustCard({ idVerified: true, bgChecked: true });
+  assert.match(verified, /profileStudio\.trustTitle/);
+  assert.match(verified, /profileStudio\.trustIdVerified/);
+  assert.match(verified, /profileStudio\.trustBgChecked/);
+  assert.doesNotMatch(verified, /profileStudio\.trustIdNotVerified/);
+  assert.doesNotMatch(verified, /profileStudio\.trustBgPending/);
+  assert.doesNotMatch(verified, /\/verify-identity/);
+
+  const pending = await renderTrustCard({ idVerified: false, bgChecked: false });
+  assert.match(pending, /profileStudio\.trustIdNotVerified/);
+  assert.match(pending, /profileStudio\.trustBgPending/);
+  assert.match(pending, /\/verify-identity/);
+  assert.match(pending, /helperDashboard\.verifyId/);
+  assert.doesNotMatch(pending, /profileStudio\.trustIdVerified/);
+  assert.doesNotMatch(pending, /profileStudio\.trustBgChecked/);
+});
+
+test('slice B: new profile edit strings exist in every shipped locale with matching placeholders', () => {
+  const languages = ['en', 'es', 'fr', 'ht', 'ar'];
+  const catalog = (lang) => JSON.parse(read(`src/locales/${lang}.json`));
+  const required = {
+    profileStudio: [
+      'charCount', 'radiusMiles', 'trustTitle', 'trustIdVerified', 'trustIdNotVerified',
+      'trustBgPending', 'trustBgChecked', 'verifiedIdLine', 'bgPendingLine', 'bgCheckedLine',
+      'idNotVerifiedLine', 'copyLink', 'linkCopied', 'linkCopyFailed',
+    ],
+    availability: ['closed', 'copyWeekdays', 'copiedToSaturday'],
+    priceGuide: ['label'],
+  };
+  const placeholders = (value) => [...value.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+  for (const lang of languages) {
+    const cat = catalog(lang);
+    for (const [ns, keys] of Object.entries(required)) {
+      for (const key of keys) {
+        const value = cat[ns]?.[key];
+        assert.equal(typeof value, 'string', `${lang}: ${ns}.${key} missing`);
+        assert.ok(value.trim().length > 0, `${lang}: ${ns}.${key} is empty`);
+        assert.ok(!value.includes('—'), `${lang}: ${ns}.${key} contains an em dash`);
+        assert.deepEqual(
+          placeholders(value),
+          placeholders(catalog('en')[ns][key]),
+          `${lang}: ${ns}.${key} placeholders differ from en`,
+        );
+      }
+    }
+  }
+  for (const ns of Object.keys(required)) {
+    const enKeys = Object.keys(catalog('en')[ns]).sort();
+    for (const lang of languages.slice(1)) {
+      assert.deepEqual(
+        Object.keys(catalog(lang)[ns]).sort(),
+        enKeys,
+        `${lang} ${ns} key parity drift`,
+      );
+    }
+  }
+});
+
+test('slice B: new strings use t() with no defaultValue fallback', () => {
+  const files = [
+    'src/components/EditProfileTab.jsx',
+    'src/components/HelperAvailabilityEditor.jsx',
+    'src/components/PriceGuidance.jsx',
+    'src/components/profileStudio/TrustChecksCard.jsx',
+  ];
+  const keys = [
+    'profileStudio.charCount', 'profileStudio.radiusMiles', 'profileStudio.trustTitle',
+    'profileStudio.trustIdVerified', 'profileStudio.trustIdNotVerified',
+    'profileStudio.trustBgPending', 'profileStudio.trustBgChecked',
+    'profileStudio.verifiedIdLine', 'profileStudio.bgPendingLine', 'profileStudio.bgCheckedLine',
+    'profileStudio.idNotVerifiedLine', 'profileStudio.copyLink', 'profileStudio.linkCopied',
+    'profileStudio.linkCopyFailed',
+    'availability.closed', 'availability.copyWeekdays', 'availability.copiedToSaturday',
+    'priceGuide.label',
+  ];
+  for (const file of files) {
+    const src = read(file);
+    for (const key of keys) {
+      let idx = src.indexOf(`t('${key}'`);
+      while (idx !== -1) {
+        assert.doesNotMatch(
+          src.slice(idx, idx + 220),
+          /defaultValue/,
+          `${file}: t('${key}') uses a defaultValue fallback`,
+        );
+        idx = src.indexOf(`t('${key}'`, idx + 1);
+      }
+    }
+  }
+});
+
+test('slice B decisions D-1206 to D-1211 are recorded', () => {
+  const decisions = fs.readFileSync(path.join(root, '..', 'persona-roadmap-decisions.md'), 'utf8');
+  assert.match(decisions, /D-1206\. Helper profile edit Hours date overrides kept in the editor/);
+  assert.match(decisions, /D-1207\. Helper profile edit Trust checks card omits member since/);
+  assert.match(decisions, /D-1208\. Helper profile edit price guidance keeps the server copy/);
+  assert.match(decisions, /D-1209\. Helper profile edit Copy Mon-Fri to Saturday copies Monday verbatim/);
+  assert.match(decisions, /D-1210\. Helper profile edit verification flags on GET \/helper-profile\/me/);
+  assert.match(decisions, /D-1211\. Helper profile edit Copy link uses the current host/);
+});
+
+// ── Slice C: per-item save callouts + skills chips ──────────────────────────
+
+test('slice C: perItemSaveKeyForSection maps the six auto-save CRUD sections', () => {
+  assert.deepEqual([...PER_ITEM_SAVE_SECTIONS], ['services', 'skills', 'faqs', 'policies', 'gallery', 'media']);
+  assert.equal(perItemSaveKeyForSection('services'), 'profileStudio.perItemSaveServices');
+  assert.equal(perItemSaveKeyForSection('skills'), 'profileStudio.perItemSaveSkills');
+  assert.equal(perItemSaveKeyForSection('faqs'), 'profileStudio.perItemSaveFaqs');
+  assert.equal(perItemSaveKeyForSection('policies'), 'profileStudio.perItemSavePolicies');
+  assert.equal(perItemSaveKeyForSection('gallery'), 'profileStudio.perItemSavePhotos');
+  assert.equal(perItemSaveKeyForSection('media'), 'profileStudio.perItemSaveMedia');
+  // Cover (upload) and Visibility (toggles) are auto-save but carry no
+  // item list, so they keep the save bar status with no panel callout (D-1213).
+  assert.equal(perItemSaveKeyForSection('cover'), null);
+  assert.equal(perItemSaveKeyForSection('visibility'), null);
+  assert.equal(perItemSaveKeyForSection('basics'), null);
+  assert.equal(perItemSaveKeyForSection('hours'), null);
+  assert.equal(perItemSaveKeyForSection('qualifications'), null);
+  assert.equal(perItemSaveKeyForSection('mystery'), null);
+  assert.equal(perItemSaveKeyForSection(), null);
+  // Every mapped section is an auto-save section.
+  for (const section of PER_ITEM_SAVE_SECTIONS) {
+    assert.equal(HELPER_AUTO_SAVE_SECTIONS.has(section), true, `${section} is not auto-save`);
+  }
+  assert.equal(HELPER_AUTO_SAVE_SECTIONS.has('basics'), false);
+  assert.equal(HELPER_AUTO_SAVE_SECTIONS.has('hours'), false);
+});
+
+test('slice C: formatSkillChipLabel is name + years, never a count', () => {
+  assert.equal(formatSkillChipLabel({ skill_name: 'Plumbing', years_exp: 8 }, 'yrs'), 'Plumbing · 8 yrs');
+  assert.equal(formatSkillChipLabel({ skill_name: 'Plumbing', years_exp: 8 }, 'años'), 'Plumbing · 8 años');
+  assert.equal(formatSkillChipLabel({ skill_name: 'Drain cleaning', years_exp: null }), 'Drain cleaning');
+  assert.equal(formatSkillChipLabel({ skill_name: 'Leak detection', years_exp: '' }), 'Leak detection');
+  assert.equal(formatSkillChipLabel({ skill_name: '  ', years_exp: 3 }), '3 yrs');
+  assert.equal(formatSkillChipLabel({}), '');
+  assert.equal(formatSkillChipLabel(), '');
+  // A count field on the row is never rendered, even if one arrives (D-1212).
+  assert.equal(
+    formatSkillChipLabel({ skill_name: 'Plumbing', years_exp: 8, endorsement_count: 34 }),
+    'Plumbing · 8 yrs',
+  );
+});
+
+test('slice C: SkillChipList renders chips from the label helper with no count', () => {
+  const src = read('src/components/profileStudio/SkillChipList.jsx');
+  assert.match(src, /formatSkillChipLabel/);
+  assert.match(src, /onRemove\?\.\(s\.id\)/);
+  assert.match(src, /title=\{s\.category_name/);
+  assert.match(src, /helperDashboard\.skillYearsUnit/);
+  assert.match(src, /helperDashboard\.delete/);
+  assert.doesNotMatch(src, /★/);
+  assert.doesNotMatch(src, /endorsement_count/);
+  assert.doesNotMatch(src, /endorsementCount/);
+});
+
+test('slice C: new profile edit strings exist in every shipped locale with matching placeholders', () => {
+  const languages = ['en', 'es', 'fr', 'ht', 'ar'];
+  const catalog = (lang) => JSON.parse(read(`src/locales/${lang}.json`));
+  const required = [
+    'perItemSaveLabel', 'perItemSaveServices', 'perItemSaveSkills', 'perItemSaveFaqs',
+    'perItemSavePolicies', 'perItemSavePhotos', 'perItemSaveMedia', 'endorsementsNote',
+  ];
+  const placeholders = (value) => [...value.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+  for (const lang of languages) {
+    const cat = catalog(lang);
+    for (const key of required) {
+      const value = cat.profileStudio?.[key];
+      assert.equal(typeof value, 'string', `${lang}: profileStudio.${key} missing`);
+      assert.ok(value.trim().length > 0, `${lang}: profileStudio.${key} is empty`);
+      assert.ok(!value.includes('—'), `${lang}: profileStudio.${key} contains an em dash`);
+      assert.deepEqual(
+        placeholders(value),
+        placeholders(catalog('en').profileStudio[key]),
+        `${lang}: profileStudio.${key} placeholders differ from en`,
+      );
+    }
+  }
+  // Mockup wording for the Services pattern, verbatim.
+  assert.equal(
+    catalog('en').profileStudio.perItemSaveServices,
+    'adding, editing, or removing a service saves it right away. No need to use the Save bar below.',
+  );
+  assert.equal(catalog('en').profileStudio.perItemSaveLabel, 'Per-item save:');
+});
+
+test('slice C: new strings use t() with no defaultValue fallback', () => {
+  const files = [
+    'src/components/EditProfileTab.jsx',
+    'src/components/profileStudio/ProfileMediaSection.jsx',
+    'src/components/profileStudio/SkillChipList.jsx',
+  ];
+  const keys = [
+    'profileStudio.perItemSaveLabel', 'profileStudio.endorsementsNote',
+    'profileStudio.perItemSaveServices', 'profileStudio.perItemSaveSkills',
+    'profileStudio.perItemSaveFaqs', 'profileStudio.perItemSavePolicies',
+    'profileStudio.perItemSavePhotos', 'profileStudio.perItemSaveMedia',
+  ];
+  for (const file of files) {
+    const src = read(file);
+    for (const key of keys) {
+      let idx = src.indexOf(`t('${key}'`);
+      while (idx !== -1) {
+        assert.doesNotMatch(
+          src.slice(idx, idx + 220),
+          /defaultValue/,
+          `${file}: t('${key}') uses a defaultValue fallback`,
+        );
+        idx = src.indexOf(`t('${key}'`, idx + 1);
+      }
+    }
+  }
+  // The Media callout resolves its key through the section map, not a literal.
+  const media = read('src/components/profileStudio/ProfileMediaSection.jsx');
+  assert.match(media, /perItemSaveKeyForSection\('media'\)/);
+  assert.doesNotMatch(media, /defaultValue/);
+});
+
+test('slice C decisions D-1212 to D-1214 are recorded', () => {
+  const decisions = fs.readFileSync(path.join(root, '..', 'persona-roadmap-decisions.md'), 'utf8');
+  assert.match(decisions, /D-1212\. Helper profile edit skills chips carry no endorsement count/);
+  assert.match(decisions, /D-1213\. Helper profile edit per-item save callout on the six CRUD sections/);
+  assert.match(decisions, /D-1214\. Helper profile edit route registered for growth analytics/);
 });

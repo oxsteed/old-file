@@ -8,13 +8,31 @@ import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
  * Reads from the client-side store maintained by recordView() in
  * useRecentlyViewed.js. Renders nothing when there is nothing to resume.
  */
-export default function RecentlyViewedStrip({ kind, className = '', excludeIds = [] }) {
+export default function RecentlyViewedStrip({ kind, className = '', excludeIds = [], variant = 'cards', label }) {
   const { t } = useTranslation();
   const recent = useRecentlyViewed(kind);
   const excluded = new Set(excludeIds.map(String));
   const items = recent.filter(item => typeof item.title === 'string' && item.title.trim() && !excluded.has(String(item.id)));
 
   if (items.length === 0) return null;
+
+  // Compact chip row (Learn redesign): a label plus one pill per item.
+  if (variant === 'chips') {
+    return (
+      <div className={`flex flex-wrap items-center gap-2 ${className}`} aria-label={label || t('recentlyViewed.title')}>
+        <span className="text-sm text-gray-500 dark:text-gray-400">{label || t('recentlyViewed.title')}</span>
+        {items.map((item) => (
+          <Link
+            key={item.id}
+            to={item.href}
+            className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1 text-sm font-semibold text-gray-900 dark:text-white hover:shadow-sm"
+          >
+            {item.title}
+          </Link>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <section className={className} aria-label={t('recentlyViewed.title')}>

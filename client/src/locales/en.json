@@ -18344,7 +18344,10 @@
     "allDay": "All day",
     "travelAdded": "Travel time blocked.",
     "blockTravel": "Block travel time",
-    "travelBlock": "Travel"
+    "travelBlock": "Travel",
+    "closed": "Closed",
+    "copyWeekdays": "Copy Mon-Fri to Saturday",
+    "copiedToSaturday": "Saturday now matches Monday."
   },
   "cancellationSettings": {
     "pageTitle": "Payment & Cancellation Policies",
@@ -29958,6 +29961,20 @@
       "addAnotherVideo": "Add another video",
       "videoDuplicate": "This video is already on this guide.",
       "stepsHeading": "Steps",
+      "progressTitle": "Your progress",
+      "progressHint": "Keep going. Every guide earns XP toward your next badge.",
+      "upNext": "Up next: {{title}}",
+      "incomeCardTitle": "Turn skills into income",
+      "incomeCardHint": "Complete enough guides in a category and you can list yourself as a Helper.",
+      "incomeCardCta": "See how it works",
+      "shareCardTitle": "Share what you know",
+      "shareCardHint": "Helpers and consultants can submit a guide. Submissions are reviewed before they go live.",
+      "myLearning": "My learning",
+      "myLearningSubtitle": "Your goal, training, mentors, and records, in one workspace instead of one long scroll",
+      "startHereSubtitle": "Most completed by learners",
+      "needHelpTitle": "Still need help?",
+      "needHelpText": "Hand the job to a local Helper.",
+      "continueLabel": "Continue where you left off:",
       "stillNeedHelp": "Still need help?",
       "askAi": "Ask AI",
       "askAiTitle": "Ask AI about this step",
@@ -30046,7 +30063,8 @@
         "eyebrow": "Learn Mode",
         "guest": {
           "title": "Learn. Do. Earn.",
-          "sub": "Step-by-step guides for home repair and car care. Every skill you build connects to the tools, kits, and Helpers you need to finish the job."
+          "sub": "Step-by-step guides for home repair and car care. Every skill you build connects to the tools, kits, and Helpers you need to finish the job.",
+          "cta": "Browse guides"
         },
         "customer": {
           "title": "Learn. Do. Earn.",
@@ -37019,7 +37037,46 @@
     "autoSaveHint": "Changes in this section save when you add, edit, or remove items.",
     "savingStatus": "Saving…",
     "saveError": "Couldn’t save. Try again.",
-    "sectionMedia": "Media"
+    "sectionMedia": "Media",
+    "completenessCount": "{{done}} of {{total}} complete",
+    "nextMissing": "Next: add your {{check}}",
+    "completeAll": "Profile complete. Nice work.",
+    "showPreview": "Preview",
+    "backToEditing": "Back to editing",
+    "completenessStrip": "Profile completeness",
+    "checkBio": "Bio",
+    "checkHeadline": "Headline",
+    "checkMinRate": "Min. rate",
+    "checkService": "Service",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Policy",
+    "checkPhoto": "Photo",
+    "checkSchedule": "Schedule",
+    "groupYourProfile": "Your profile",
+    "groupWhatYouOffer": "What you offer",
+    "groupTrustDetails": "Trust & details",
+    "charCount": "{{count}} of {{max}} characters",
+    "radiusMiles": "{{miles}} miles",
+    "trustTitle": "Trust checks",
+    "trustIdVerified": "ID verified",
+    "trustIdNotVerified": "ID not verified",
+    "trustBgPending": "Background check pending",
+    "trustBgChecked": "Background check complete",
+    "verifiedIdLine": "Your ID is verified.",
+    "bgPendingLine": "Background check is still pending. Customers see ID verified but not the background-check badge until it clears.",
+    "bgCheckedLine": "Background check is complete.",
+    "idNotVerifiedLine": "Your ID is not verified yet. Verify your ID to show the verified badge and list your profile.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "linkCopyFailed": "Could not copy the link.",
+    "perItemSaveLabel": "Per-item save:",
+    "perItemSaveServices": "adding, editing, or removing a service saves it right away. No need to use the Save bar below.",
+    "perItemSaveSkills": "adding or removing a skill saves it right away. No need to use the Save bar below.",
+    "perItemSaveFaqs": "adding, editing, or removing a question saves it right away. No need to use the Save bar below.",
+    "perItemSavePolicies": "adding, editing, or removing a policy saves it right away. No need to use the Save bar below.",
+    "perItemSavePhotos": "adding or removing a photo saves it right away. No need to use the Save bar below.",
+    "perItemSaveMedia": "posting, editing, or removing a post saves it right away. No need to use the Save bar below.",
+    "endorsementsNote": "Endorsements come from completed jobs only, one per customer per skill. You cannot add them yourself."
   },
   "chatLiveStatus": {
     "sending": "Sending…",
@@ -45711,7 +45768,8 @@
   "priceGuide": {
     "similarJobs": "Similar jobs budget ${{lo}}-${{hi}}/hr",
     "helperRange": "Helpers like you charge ${{lo}}-${{hi}}/hr",
-    "sampleNote": "Based on {{n}} recent rates"
+    "sampleNote": "Based on {{n}} recent rates",
+    "label": "Price guidance:"
   },
   "savedSearch": {
     "saveThisSearch": "Save this search",
@@ -47225,6 +47283,9 @@
     "done": "Done",
     "todo": "To do",
     "failed": "Something went wrong. Please try again."
+  },
+  "helperProfileEdit": {
+    "title": "Edit profile"
   },
   "helperPayouts": {
     "title": "Payouts",

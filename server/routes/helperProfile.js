@@ -99,6 +99,7 @@ router.get('/me', helperOnly, async (req, res) => {
               flat_rate_available, contact_for_pricing,
               is_available_now, response_rate,
               is_licensed, is_insured, license_details, insurance_details,
+              is_identity_verified, is_background_checked,
               show_services, show_faqs, show_policies, show_gallery, show_hours,
               ai_knowledge,
               profile_slug, profile_slug_updated_at,
