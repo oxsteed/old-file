@@ -29958,6 +29958,20 @@
       "addAnotherVideo": "Ajouter une autre vidéo",
       "videoDuplicate": "Cette vidéo est déjà sur ce guide.",
       "stepsHeading": "Étapes",
+      "progressTitle": "Votre progression",
+      "progressHint": "Continuez. Chaque guide rapporte des XP pour votre prochain badge.",
+      "upNext": "Ensuite : {{title}}",
+      "incomeCardTitle": "Transformez vos compétences en revenus",
+      "incomeCardHint": "Terminez suffisamment de guides dans une catégorie pour vous inscrire comme Helper.",
+      "incomeCardCta": "Voir comment ça marche",
+      "shareCardTitle": "Partagez ce que vous savez",
+      "shareCardHint": "Les Helpers et consultants peuvent proposer un guide. Les propositions sont relues avant publication.",
+      "myLearning": "Mon apprentissage",
+      "myLearningSubtitle": "Votre objectif, votre formation, vos mentors et vos dossiers, dans un seul espace au lieu d’un long défilement",
+      "startHereSubtitle": "Les plus terminées par les apprenants",
+      "needHelpTitle": "Besoin d’aide ?",
+      "needHelpText": "Confiez le travail à un Helper local.",
+      "continueLabel": "Reprenez là où vous étiez :",
       "stillNeedHelp": "Encore besoin d'aide ?",
       "askAi": "Demander à l'IA",
       "askAiTitle": "Demander à l'IA sur cette étape",
@@ -30046,7 +30060,8 @@
         "eyebrow": "Mode Apprentissage",
         "guest": {
           "title": "Apprendre. Faire. Gagner.",
-          "sub": "Guides étape par étape pour la réparation domicile et l'entretien auto, chaque compétence acquise vous connecte aux outils, kits et intervenants dont vous avez besoin."
+          "sub": "Guides étape par étape pour la réparation domicile et l'entretien auto, chaque compétence acquise vous connecte aux outils, kits et intervenants dont vous avez besoin.",
+          "cta": "Parcourir les guides"
         },
         "customer": {
           "title": "Apprendre. Faire. Gagner.",
