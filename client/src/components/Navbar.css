@@ -173,3 +173,169 @@
         .auth-navbar__link--wide-only { display: none; }
         @media (min-width: 640px) { .auth-navbar__link--wide-only { display: inline-flex; } }
         @media (max-width: 480px) { .auth-navbar .ox-nav-brand-name { display: none; } }
+
+/* Account avatar trigger and single account menu (navbar account redesign). */
+.ox-nav-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.ox-nav-avatar-btn.open,
+.ox-nav-avatar-btn:hover {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+.ox-nav-avatar-chevron { font-size: 10px; color: var(--color-text-muted); }
+.ox-nav-account-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  overflow: hidden;
+}
+.ox-nav-account-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ox-nav-account-avatar--lg { width: 2.5rem; height: 2.5rem; }
+.ox-acct-panel {
+  width: 332px;
+  max-height: none;
+  overflow: visible;
+  border-radius: 16px;
+  padding: 8px;
+}
+.ox-acct-avatar-wrap { position: relative; display: inline-flex; flex: none; }
+.ox-acct-cam {
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+.ox-acct-cam::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+.ox-acct-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.ox-acct-verified {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #047857;
+  background: rgba(16, 185, 129, 0.14);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.ox-acct-workspace { padding: 6px 4px 4px; }
+.ox-acct-workspace .ox-biz-switcher,
+.ox-acct-workspace .ox-biz-switcher__btn,
+.ox-acct-workspace .ox-biz-switcher--single { width: 100%; }
+.ox-acct-ws-personal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--color-surface-2);
+}
+.ox-acct-ws-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #f97316;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  flex: none;
+}
+.ox-acct-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.ox-acct-row:hover { background: var(--color-surface-2); }
+.ox-acct-row-text { display: flex; flex-direction: column; min-width: 0; }
+.ox-acct-hint { font-size: 0.72rem; font-weight: 500; color: var(--color-text-muted); }
+.ox-acct-badge { background: #c2410c; }
+.ox-acct-group { margin-top: 6px; }
+.ox-acct-grid { display: grid; gap: 6px; padding: 0 4px 4px; }
+.ox-acct-grid--2 { grid-template-columns: 1fr 1fr; }
+.ox-acct-grid--3 { grid-template-columns: 1fr 1fr 1fr; }
+.ox-acct-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.ox-acct-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; border-top: 1px solid var(--color-border); padding-top: 4px; }
+.ox-acct-scrim {
+  position: fixed;
+  inset: 0;
+  top: calc(3.75rem + var(--ox-impersonation-banner-height, 0px));
+  border: 0;
+  background: rgba(15, 23, 42, 0.35);
+  z-index: 70;
+}
+@media (max-width: 1360px) {
+  .ox-nav-account-panel.ox-acct-panel--drawer {
+    position: fixed;
+    top: calc(3.75rem + var(--ox-impersonation-banner-height, 0px));
+    bottom: 0;
+    inset-inline-end: 0;
+    width: min(360px, 92vw);
+    border-radius: 0;
+    overflow: auto;
+    z-index: 80;
+  }
+}
+.ox-nav-account-panel.ox-acct-panel {
+  max-height: none;
+  overflow: visible;
+}

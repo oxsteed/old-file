@@ -1,0 +1,47 @@
+.ox-apps { display: flex; flex-direction: column; gap: 1rem; }
+.ox-apps-head h1 { font-size: 1.75rem; font-weight: 750; margin: 0; color: var(--color-text); }
+.ox-apps-head p { margin: 0.35rem 0 0; color: var(--color-text-muted); font-size: 0.95rem; }
+.ox-apps-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ox-apps-filter {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  min-height: 36px; padding: 0.25rem 0.75rem;
+  border-radius: 999px; border: 1px solid var(--color-border);
+  background: var(--color-surface); color: var(--color-text); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+}
+.ox-apps-filter.is-active { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+.ox-apps-filter-count { font-variant-numeric: tabular-nums; opacity: 0.85; }
+.ox-apps-group h2 { font-size: 0.95rem; margin: 0.75rem 0 0.4rem; color: var(--color-text); }
+.ox-apps-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.ox-apps-row {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem;
+  border: 1px solid var(--color-border); border-radius: 14px; padding: 0.85rem 1rem;
+  background: var(--color-surface);
+}
+.ox-apps-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.ox-apps-badge { font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 0.1rem 0.5rem; background: var(--color-surface-2); color: var(--color-text); }
+.ox-apps-badge--draft, .ox-apps-badge--needs_information, .ox-apps-badge--invited { background: rgba(194, 65, 12, 0.14); color: #c2410c; }
+.ox-apps-badge--approved { background: rgba(16, 185, 129, 0.16); color: #047857; }
+.ox-apps-needed, .ox-apps-meta { margin: 0.25rem 0 0; font-size: 0.8rem; color: var(--color-text-muted); }
+.ox-apps-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.ox-apps-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; padding: 0.3rem 0.75rem; border-radius: 10px;
+  border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text);
+  font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.ox-apps-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.ox-apps-empty, .ox-apps-state { padding: 1.5rem 0.25rem; color: var(--color-text-muted); }
+.ox-apps-empty h2 { color: var(--color-text); margin: 0 0 0.35rem; }
+.ox-apps-partial { color: var(--color-text-muted); font-size: 0.85rem; }
+.ox-apps-drawer-scrim { position: fixed; inset: 0; border: 0; background: rgba(15, 23, 42, 0.35); z-index: 70; }
+.ox-apps-drawer {
+  position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(420px, 94vw);
+  background: var(--color-surface); color: var(--color-text); z-index: 80;
+  padding: 1.25rem; overflow: auto; box-shadow: -8px 0 30px rgba(0,0,0,0.12);
+}
+.ox-apps-drawer-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; }
+.ox-apps-timeline { list-style: none; padding: 0; margin: 1rem 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.ox-apps-timeline li { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; color: var(--color-text-muted); }
+.ox-apps-timeline li.is-current { color: var(--color-text); font-weight: 700; }
+.ox-apps-drop { border: 1px dashed var(--color-border); border-radius: 12px; padding: 0.85rem; font-size: 0.85rem; }
+[dir="rtl"] .ox-apps-drawer { box-shadow: 8px 0 30px rgba(0,0,0,0.12); }

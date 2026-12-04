@@ -5,11 +5,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, BadgeCheck, FileText } from 'lucide-react';
+import { ArrowLeft, BadgeCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../../components/Navbar';
 import RequestEditor from '../../components/registration/AccessRequestEditor';
 import Footer from '../../components/Footer';
+import ApplicationsInbox from '../../components/applications/ApplicationsInbox';
 import { accessAPI } from '../../api/access';
 import api from '../../api/axios';
 import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest } from '../../api/signupProvisioning';
@@ -193,6 +194,7 @@ function RequestAttachments({ t, language, request, onChanged }) {
   const [failed, setFailed] = useState(false);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [inboxRefresh, setInboxRefresh] = useState(0);
   const [removing, setRemoving] = useState(null);
   const loadAttachments = useCallback(async () => {
     setLoading(true);
@@ -577,19 +579,12 @@ function AccountApplications({ accountId, epoch }) {
       <Navbar />
       <main className="flex-1 px-4 py-10">
         <p className="sr-only" role="status" aria-live="polite">{announce}</p>
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto max-w-4xl">
           <Link to="/settings" className="mb-8 inline-flex items-center gap-2 text-sm text-muted transition hover:text-content" data-track="ui.access.applications.back">
             <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" /> {t('progressiveAccess.backToSettings', { ns: NS })}
           </Link>
 
           <div className="rounded-2xl border border-border bg-surface p-5 sm:p-8">
-            <div className="mb-6 flex items-center gap-3">
-              <FileText className="shrink-0 text-primary" size={28} aria-hidden="true" />
-              <div>
-                <h1 className="text-2xl font-bold text-content">{t('progressiveAccess.pageTitle', { ns: NS })}</h1>
-                <p className="text-sm text-muted">{t('progressiveAccess.pageSubtitle', { ns: NS })}</p>
-              </div>
-            </div>
 
             {loading ? (
               <p className="text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
@@ -604,6 +599,35 @@ function AccountApplications({ accountId, epoch }) {
               </div>
             ) : (
               <div className="space-y-8">
+                <ApplicationsInbox
+                  refreshKey={inboxRefresh}
+                  onContinue={(item) => {
+                    if (item.source === 'access_request') openRequest(item.sourceId);
+                    else if (item.href) window.location.assign(item.href);
+                  }}
+                  onAccept={(item) => decideInvitation({ id: item.sourceId, business_name: item.title }, 'accept').then(() => setInboxRefresh((n) => n + 1))}
+                  onDecline={(item) => decideInvitation({ id: item.sourceId, business_name: item.title }, 'decline').then(() => setInboxRefresh((n) => n + 1))}
+                  onApplyAgain={(item) => { if (item.capability) startApplication(item.capability); }}
+                />
+                {openId && detail?.request && (
+                  <div className="rounded-xl border border-border p-4">
+                    <RequestHistory t={t} language={language} history={detail.history} />
+                    {EDITABLE.includes(detail.request.status) && (
+                      <RequestAttachments t={t} language={language} request={detail.request} onChanged={onChanged} />
+                    )}
+                    {EDITABLE.includes(detail.request.status) && (
+                      <RequestEditor
+                        key={detail.request.id}
+                        t={t}
+                        request={detail.request}
+                        policy={policyFor(detail.request.capability)}
+                        onChanged={onChanged}
+                        onClose={closeEditor}
+                      />
+                    )}
+                  </div>
+                )}
+                <div hidden>
                 {domainResumes.length > 0 && (
                   <section aria-labelledby="access-signup-resume-title" className="space-y-3">
                     <h2 id="access-signup-resume-title" className="text-lg font-semibold text-content">
@@ -939,6 +963,7 @@ function AccountApplications({ accountId, epoch }) {
                     </ul>
                   </section>
                 )}
+                </div>
               </div>
             )}
           </div>

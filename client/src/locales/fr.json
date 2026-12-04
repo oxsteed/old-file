@@ -3189,7 +3189,17 @@
     "sectionLearnEarn": "Apprendre et gagner",
     "sectionAccount": "Compte",
     "household": "Foyer",
-    "lender": "Prêteur"
+    "lender": "Prêteur",
+    "profile": "Profil",
+    "access": "Accès",
+    "accessHint": "Débloquer d’autres secteurs",
+    "appsHint": "demandent votre attention",
+    "identityVerified": "Identité vérifiée",
+    "changePhoto": "Changer la photo",
+    "personalAccount": "Compte personnel",
+    "personalHint": "Votre compte client",
+    "switchWorkspace": "Changer d’espace",
+    "switch": "Changer"
   },
   "superModeApprovals": {
     "allModes": "Tous les modes",
@@ -38910,8 +38920,19 @@
   "adminPermissionGrantsTemplateLabel": "Modèle de rôle (facultatif)",
   "adminPermissionGrantsTemplateNone": "Autorisations personnalisées",
   "adminPermissionGrantsTemplateHint": "Un modèle remplit les autorisations et une courte expiration par défaut. Vous pouvez encore modifier les deux avant d'accorder.",
-  "adminHome": {"support": "Accueil du support", "trust": "Accueil confiance et sécurité", "finance": "Accueil des finances", "operations": "Accueil des opérations", "subtitle": "Les pages que vos autorisations permettent dans ce domaine.", "empty": "Aucune page de ce domaine n’est disponible pour votre compte."},
-  "helperWorkNotice": {"title": "Terminez la configuration d’assistant pour utiliser cette page", "body": "Les offres, factures et clients se débloquent lorsque votre configuration est terminée : e-mail vérifié, conditions acceptées, profil complet et vérification d’identité avec Didit. D’ici là, les demandes de cette page peuvent être refusées.", "cta": "Continuer la configuration"},
+  "adminHome": {
+    "support": "Accueil du support",
+    "trust": "Accueil confiance et sécurité",
+    "finance": "Accueil des finances",
+    "operations": "Accueil des opérations",
+    "subtitle": "Les pages que vos autorisations permettent dans ce domaine.",
+    "empty": "Aucune page de ce domaine n’est disponible pour votre compte."
+  },
+  "helperWorkNotice": {
+    "title": "Terminez la configuration d’assistant pour utiliser cette page",
+    "body": "Les offres, factures et clients se débloquent lorsque votre configuration est terminée : e-mail vérifié, conditions acceptées, profil complet et vérification d’identité avec Didit. D’ici là, les demandes de cette page peuvent être refusées.",
+    "cta": "Continuer la configuration"
+  },
   "adminPermissionGrantsTemplateDays": "(par défaut {{count}} jours)",
   "adminPermissionGrantsTemplate_support_agent": "Agent du support",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "Réviseur confiance et sécurité",
@@ -39234,9 +39255,9 @@
     "internalAccess": "Accès interne",
     "jobs": "Missions",
     "learnAiSuggestions": "Suggestions IA de Learn",
-    "learnAssessments": "Évaluations Learn",
-    "learnCohorts": "Cohortes Learn",
-    "learnCorrections": "Corrections Learn",
+    "learnAssessments": "Évaluations de compétences",
+    "learnCohorts": "Cohortes d’apprentissage",
+    "learnCorrections": "Corrections des dossiers de formation",
     "learnProductLinks": "Liens produits Learn",
     "learnSubmissions": "Soumissions Learn",
     "legal": "Juridique",
@@ -39354,11 +39375,6 @@
     "franchiseStatus": "Statut de la demande",
     "customer360Ops": "Opérations Customer 360",
     "lenderOversight": "Supervision des prêteurs",
-    "disputes": "Litiges",
-    "learnAssessments": "Évaluations de compétences",
-    "learnCohorts": "Cohortes d’apprentissage",
-    "learnCorrections": "Corrections des dossiers de formation",
-    "franchiseRoyaltyFailures": "Échecs de redevances de franchise",
     "superTag": "SUPER",
     "collapseGroup": "Réduire {{group}}",
     "expandGroup": "Développer {{group}}",
@@ -48343,7 +48359,7 @@
     "next": "Suivant",
     "closeBooking": "Fermer les détails de la réservation"
   },
-  "businessPermissionLabels":   {
+  "businessPermissionLabels": {
     "agreements": {
       "view": "Voir les accords"
     },
@@ -51889,5 +51905,58 @@
         "short": "Équipe du restaurant"
       }
     }
+  },
+  "applications": {
+    "lead": "Suivez vos invitations et demandes pour utiliser OxSteed de plus de façons.",
+    "filter": {
+      "all": "Toutes",
+      "action": "Action requise",
+      "inReview": "En examen",
+      "approved": "Approuvées",
+      "closed": "Clôturées"
+    },
+    "group": {
+      "action": "Nécessite votre attention",
+      "inReview": "En examen",
+      "ready": "Prêt à l’emploi",
+      "closed": "Clôturées"
+    },
+    "status": {
+      "invited": "Invitation"
+    },
+    "steps": {
+      "start": "Commencée",
+      "submit": "Envoyée",
+      "review": "En examen",
+      "decision": "Décision",
+      "needs": "Infos requises"
+    },
+    "whatNeeded": "Prochaine étape :",
+    "cta": {
+      "upload": "Téléverser un document",
+      "details": "Voir les détails",
+      "openSector": "Ouvrir le secteur"
+    },
+    "emptyTitle": "Vous n’avez encore aucune demande.",
+    "emptyLead": "Parcourez les espaces déjà ouverts, ou déposez une demande pour un espace qui nécessite quelques détails.",
+    "emptyCta": "Aller à Accès",
+    "emptyFilter": "Aucun élément dans ce filtre.",
+    "reapplyAfter": "Vous pourrez redemander à partir du {{date}}",
+    "proofTitle": "Preuve d’identité.",
+    "proofBody": "Veuillez fournir une pièce d’identité correspondant au nom figurant sur cette demande.",
+    "responseDue": "Réponse demandée pour le {{date}}",
+    "noFiles": "Aucun fichier pour le moment. PDF, images ou photos de votre pièce d’identité, jusqu’à 10 Mo.",
+    "afterSend": "Après l’envoi du document",
+    "waitingOnYou": "En attente de votre part",
+    "toast": {
+      "uploaded": "Document ajouté. Votre demande est maintenant en examen.",
+      "accepted": "Invitation acceptée. {{name}} est prêt à l’emploi.",
+      "declined": "Invitation refusée.",
+      "open": "Ouverture de {{name}}…"
+    },
+    "loadError": "Impossible de charger vos demandes. Veuillez réessayer.",
+    "partialError": "Certaines demandes n’ont pas pu être chargées.",
+    "photoUpdated": "Photo de profil mise à jour.",
+    "photoError": "Impossible de mettre à jour la photo. Veuillez réessayer."
   }
 }
