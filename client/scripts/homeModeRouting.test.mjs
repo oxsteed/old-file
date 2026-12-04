@@ -26,6 +26,8 @@ function component(file, imports) {
 test('home selects the active mode without rendering the wrong landing page or bypassing verification', () => {
   let auth = { user: null, loading: true };
   let projection = null;
+  let featureAccess = null;
+  const rendered = [];
   const imports = {
     '../context/AuthContext': { useAuth: () => auth },
     '../utils/launchScope': { normalizeLaunchDashboardMode },
@@ -37,6 +39,7 @@ test('home selects the active mode without rendering the wrong landing page or b
     '../hooks/useAccessProjection': { __esModule: true, default: () => projection },
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
     './RouteErrorBoundary': { __esModule: true, default: ({ children }) => children },
+    './featureAccess/FeatureAccessContext': { useFeatureAccess: () => featureAccess },
     'react-router-dom': { useLocation: () => ({ pathname: '/' }),
       Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children),
       Navigate: ({ to }) => React.createElement('i', { 'data-redirect': to }) },
@@ -44,9 +47,8 @@ test('home selects the active mode without rendering the wrong landing page or b
   imports['./ProtectedRoute'] = { __esModule: true, default: component('components/ProtectedRoute.jsx', imports) };
   imports['./PersonaWorkspaceNotice'] = { __esModule: true, default: component('components/PersonaWorkspaceNotice.jsx', imports) };
   const Home = component('components/ModeHomeRoute.jsx', imports);
-  const rendered = [];
   const page = name => () => { rendered.push(name); return React.createElement('h1', null, name); };
-  const props = { DiscoveryPage: page('discovery'), DashboardPage: page('work'), LoadingState: page('verifying') };
+  const props = { DiscoveryPage: page('discovery'), StarterPage: page('starter'), DashboardPage: page('work'), LoadingState: page('verifying') };
   const render = () => { rendered.length = 0; return renderToStaticMarkup(React.createElement(Home, props)); };
   render(); assert.deepEqual(rendered, ['verifying']);
   auth = { user: null, loading: false };
@@ -134,6 +136,23 @@ test('home selects the active mode without rendering the wrong landing page or b
   auth.user = { ...base, role: 'admin', default_mode: 'admin' };
   projection = on(['customer']);
   render(); assert.deepEqual(rendered, ['discovery'], 'staff roles are not projected');
+  // Access control center: a new account inside the starter window gets the
+  // simplified starter home instead of Discovery; guests and the legacy work
+  // dashboard path are unchanged.
+  featureAccess = { loading: false, starter: { active: true, sectorKeys: ['food'] } };
+  auth.user = { ...base, default_mode: 'customer' };
+  projection = on(['customer']);
+  render(); assert.deepEqual(rendered, ['starter'], 'starter home replaces discovery');
+  auth.user = null;
+  render(); assert.deepEqual(rendered, ['discovery'], 'guests keep the landing page');
+  auth.user = { ...base, default_mode: 'helper' };
+  projection = { flags: { accessProjection: false } };
+  render(); assert.deepEqual(rendered, ['work'], 'legacy work dashboard is untouched');
+  featureAccess = { loading: true, starter: { active: true, sectorKeys: [] } };
+  auth.user = { ...base, default_mode: 'customer' };
+  projection = on(['customer']);
+  render(); assert.deepEqual(rendered, ['discovery'], 'no starter home while access loads');
+  featureAccess = null;
   projection = null;
 });
 

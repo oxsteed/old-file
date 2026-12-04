@@ -1,4 +1,692 @@
 {
+  "accessControl": {
+    "level": {
+      "public": "Público",
+      "pro": "Pro",
+      "invite_only": "Solo con invitación",
+      "off": "Desactivado"
+    },
+    "levelShort": {
+      "public": "Público",
+      "pro": "Pro",
+      "invite_only": "Invitación",
+      "off": "Desactivado"
+    },
+    "audience": {
+      "guest": "Visitante",
+      "free": "Miembro gratuito",
+      "pro": "Miembro Pro",
+      "invited": "Miembro invitado"
+    },
+    "sector": {
+      "lending": "Préstamos e inversión",
+      "money": "Dinero y Crédito",
+      "food": "Comida y restaurantes",
+      "jobs": "Trabajos y ayudantes",
+      "hiring": "Contratación",
+      "growth": "Crecimiento del negocio",
+      "platform": "Plataforma"
+    },
+    "preview": {
+      "banner": "Vista previa como {{audience}}",
+      "exit": "Salir de la vista previa"
+    },
+    "features": {
+      "lender": "OxSteed Lender",
+      "invest": "OxSteed Invest",
+      "investCommitments": "Compromisos de inversión",
+      "creditCashout": "Retiro de Crédito",
+      "creditWallet": "Billetera OxSteed Credit",
+      "qrCredit": "Pagar por QR con Crédito",
+      "businessInvoiceCreditPay": "Pagar facturas con Crédito",
+      "restaurantCredit": "Recargas de Crédito para restaurantes",
+      "restaurantGiftCards": "Tarjetas de regalo de restaurantes",
+      "restaurantPayroll": "Nómina de restaurantes",
+      "helperBackgroundChecks": "Verificación de antecedentes de ayudantes",
+      "careersBackgroundChecks": "Verificación de antecedentes para contratar",
+      "careersEor": "Empleador de registro (EOR)",
+      "franchise": "Franquicia",
+      "logisticsFreightPayments": "Pagos de carga",
+      "aiKnowledge": "Conocimiento de IA",
+      "businessAscension": "Business Ascension",
+      "businessHubAdvancedOps": "Operaciones avanzadas de Business Hub",
+      "businessHubFinancialPlanning": "Planificación financiera de Business Hub",
+      "businessHubGrowthTools": "Herramientas de crecimiento de Business Hub",
+      "businessHubProductCommerce": "Comercio de productos de Business Hub",
+      "businessHubRoleMenu": "Menú de roles de Business Hub",
+      "businessHubRoleMenuWidgets": "Widgets del menú de roles de Business Hub",
+      "businessHubSpecializedTemplates": "Plantillas especializadas de Business Hub",
+      "businessHubVortexAccess": "Acceso a Vortex de Business Hub",
+      "consulting": "Consultoría",
+      "oxsteedMedia": "OxSteed Media",
+      "discoverEverything": "Descubrir todo",
+      "footerUtilityPills": "Atajos del pie de página",
+      "investor": "Relaciones con inversionistas",
+      "genericQrGenerator": "Generador de códigos QR",
+      "helperEarnings": "Ganancias de ayudantes",
+      "helperGrowthCenter": "Centro de crecimiento para ayudantes",
+      "helperInvoices": "Facturas de ayudantes",
+      "jobEscrowLabels": "Etiquetas de depósito en garantía",
+      "jobMaterialsLogistics": "Entrega de materiales para trabajos",
+      "networkBranchSwitcher": "Selector de sucursal de la red",
+      "personalLifeDashboard": "Panel de vida personal",
+      "productMarketplace": "Mercado de productos",
+      "resourcesMenu": "Menú de recursos",
+      "specializedProfileTemplates": "Plantillas de perfil especializadas",
+      "subscriptions": "Suscripciones",
+      "templates": "Plantillas",
+      "toolRentals": "Alquiler de herramientas",
+      "vortexWorkspaceEntry": "Espacio de trabajo Vortex",
+      "affiliateRewards": "Recompensas de afiliados",
+      "creatorMarketplace": "Mercado de creadores"
+    },
+    "early": {
+      "badge": "Acceso anticipado",
+      "genericName": "Esta función",
+      "lead": "{{name}} está abierto por invitación mientras lo lanzamos. Pide una invitación o ingresa el código que recibiste.",
+      "requestTitle": "Pedir una invitación",
+      "requestBody": "Cuéntanos un poco cómo lo usarías y te responderemos.",
+      "requestSignedOut": "Inicia sesión y te agregaremos a la lista.",
+      "signIn": "Inicia sesión para pedirla",
+      "requestCta": "Pedir una invitación",
+      "requestPending": "Recibimos tu solicitud. Te escribiremos cuando tu invitación esté lista.",
+      "requestDenied": "Todavía no podemos abrirlo para ti. Puedes volver a pedirlo cuando quieras.",
+      "noteLabel": "¿Algo que debamos saber? (opcional)",
+      "codeTitle": "Ingresar código de invitación",
+      "codeBody": "¿Tienes una invitación? Ingresa tu código para empezar.",
+      "codeLabel": "Código de invitación",
+      "codeCta": "Ingresar código",
+      "signInToRedeem": "Inicia sesión para usar tu código",
+      "redeemed": "¡Listo, ya tienes acceso! Abriéndolo ahora.",
+      "invalidCode": "Ese código no funcionó. Revísalo e inténtalo de nuevo.",
+      "requestFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo.",
+      "youreIn": "Tienes acceso a {{name}}",
+      "continue": "Continuar",
+      "footnote": "Las invitaciones son personales y están ligadas al correo electrónico al que se enviaron.",
+      "sectorLead": "{{name}} está abierto solo con invitación por ahora. Si recibiste un código de invitación, escríbelo abajo.",
+      "sectorCodeTitle": "Escribe tu código de invitación",
+      "sectorCodeLead": "Usa el código de tu correo para abrir las áreas de OxSteed a las que te invitaron.",
+      "sectorYoureIn": "Ya tienes acceso"
+    },
+    "admin": {
+      "title": "Centro de control de acceso",
+      "subtitle": "Elige quién puede usar cada función: todos, los miembros Pro, solo personas invitadas o nadie. Los cambios se aplican de inmediato.",
+      "previewAs": "Vista previa como",
+      "previewOpen": "Abrir vista previa",
+      "previewFeature": "Vista previa como {{audience}}",
+      "tilesLabel": "Resumen de acceso",
+      "tileOf": "de {{total}} funciones",
+      "licenseTile": "Licencias por revisar",
+      "licenseTileHint": "Funciones con licencia sin un registro válido",
+      "tabs": {
+        "features": "Funciones",
+        "invites": "Invitaciones",
+        "requests": "Solicitudes",
+        "audit": "Registro de auditoría",
+        "licenses": "Licencias",
+        "sectors": "Sectores",
+        "starter": "Conjunto inicial"
+      },
+      "search": "Buscar funciones",
+      "filterLevel": "Filtrar por nivel",
+      "allLevels": "Todos los niveles",
+      "loading": "Cargando…",
+      "empty": "Ninguna función coincide.",
+      "levelLabel": "Nivel de acceso",
+      "lockedTooltip": "Registra una licencia válida para esta función antes de abrirla al público.",
+      "killSwitch": "Desactivado por {{env}}",
+      "killSwitchReady": "Interruptor de apagado: {{env}}",
+      "effective": "Acceso real: {{level}}",
+      "platformScope": "Interruptor de toda la plataforma: Desactivado la detiene; cualquier otro nivel la deja funcionar donde su interruptor de entorno esté activado.",
+      "close": "Cerrar",
+      "saved": "Guardado",
+      "counts": {
+        "grants": "Acceso: {{count}}",
+        "requests": "Solicitudes: {{count}}"
+      },
+      "pending": {
+        "banner": "{{name}}: {{from}} → {{to}} espera a un segundo administrador (solicitado por {{admin}}).",
+        "anotherAdmin": "otro administrador",
+        "waiting": "Esperando a otro administrador",
+        "cancel": "Cancelar solicitud",
+        "approve": "Aprobar",
+        "reject": "Rechazar",
+        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} espera a un segundo administrador (solicitado por {{admin}})."
+      },
+      "confirm": {
+        "levelTitle": "¿Cambiar el acceso a {{name}}?",
+        "levelBody": "De {{from}} a {{to}}.",
+        "secondAdminNote": "Abrir una función con licencia requiere un segundo administrador. Esto crea una solicitud que otro administrador debe aprobar en 72 horas.",
+        "requestCta": "Pedir aprobación",
+        "applyCta": "Aplicar cambio",
+        "reason": "Motivo (obligatorio)",
+        "reasonPlaceholder": "¿Por qué haces este cambio?",
+        "reasonHint": "Al menos 5 caracteres. Se guarda en el registro de auditoría.",
+        "cancel": "Cancelar"
+      },
+      "license": {
+        "title": "Registro de licencia",
+        "required": "Obligatorio antes de que esta función pueda ser Público o Pro. Solo lo ven los administradores.",
+        "optional": "Opcional para esta función. Solo lo ven los administradores.",
+        "missing": "Falta licencia",
+        "valid": "Licencia registrada",
+        "expiring_soon": "Licencia por vencer",
+        "expired": "Licencia vencida",
+        "type": "Tipo de licencia",
+        "number": "Número de licencia",
+        "region": "Región",
+        "expiresAt": "Vence",
+        "documentRef": "Enlace del documento",
+        "notes": "Notas",
+        "save": "Guardar licencia",
+        "saveTitle": "¿Guardar el registro de licencia de {{name}}?",
+        "remove": "Eliminar",
+        "removeTitle": "¿Eliminar el registro de licencia de {{name}}?",
+        "removeBody": "Si la función está en Público o Pro, pasará a Solo con invitación hasta que se registre una licencia válida.",
+        "expires": "vence el {{date}}",
+        "noRecord": "Sin licencia registrada",
+        "mark": "Marcar como que requiere licencia",
+        "markTitle": "¿Marcar {{name}} como que requiere licencia?",
+        "markBody": "A partir de ahora, Público y Pro necesitarán un registro de licencia válido y un segundo administrador. Si hoy está en Público o Pro, pasa de inmediato a Solo con invitación. Esto no se puede deshacer aquí."
+      },
+      "invites": {
+        "title": "Invitaciones",
+        "emails": "Correos para invitar",
+        "emailsPlaceholder": "nombre@ejemplo.com, otro@ejemplo.com",
+        "days": "Vence en (días)",
+        "send": "Enviar invitaciones",
+        "codesOnce": "Los códigos se muestran una sola vez. También se enviaron por correo.",
+        "legacy": "Invitaciones anteriores",
+        "none": "Aún no hay invitaciones.",
+        "revoke": "Revocar",
+        "revokeTitle": "¿Revocar esta invitación?",
+        "revokeRedeemed": "Esta persona ya usó la invitación. Revocarla también le quita el acceso.",
+        "filter": "Filtrar invitaciones",
+        "all": "Todas las invitaciones",
+        "status": {
+          "sent": "Enviada",
+          "redeemed": "Usada",
+          "expired": "Vencida",
+          "revoked": "Revocada",
+          "locked": "Bloqueada",
+          "consumed": "Usada",
+          "pending_send_approval": "Esperando aprobación",
+          "approved_to_send": "Envío aprobado"
+        }
+      },
+      "grants": {
+        "title": "Personas con acceso ({{count}})",
+        "none": "Nadie todavía.",
+        "remove": "Quitar acceso",
+        "removeTitle": "¿Quitar el acceso a {{name}}?",
+        "source": {
+          "invite": "invitación",
+          "request": "solicitud",
+          "admin": "agregado por un administrador"
+        }
+      },
+      "requests": {
+        "asked": "pidió una invitación",
+        "approve": "Aprobar",
+        "deny": "Rechazar",
+        "none": "No hay solicitudes pendientes."
+      },
+      "history": {
+        "title": "Historial",
+        "none": "Aún no hay cambios.",
+        "approvedBy": "aprobado por {{name}}",
+        "status": {
+          "applied": "Aplicado",
+          "pending_second_approval": "Esperando a un segundo administrador",
+          "rejected": "Rechazado",
+          "cancelled": "Cancelado",
+          "expired": "Vencido"
+        }
+      },
+      "audit": {
+        "when": "Cuándo",
+        "admin": "Administrador",
+        "feature": "Función",
+        "action": "Acción",
+        "none": "Aún no hay actividad.",
+        "actions": {
+          "level_changed": "Nivel cambiado",
+          "level_change_requested": "Cambio solicitado",
+          "level_change_rejected": "Cambio rechazado",
+          "level_change_cancelled": "Cambio cancelado",
+          "license_recorded": "Licencia registrada",
+          "license_removed": "Licencia eliminada",
+          "invites_created": "Invitaciones enviadas",
+          "invite_revoked": "Invitación revocada",
+          "access_removed": "Acceso quitado",
+          "request_approved": "Solicitud aprobada",
+          "request_denied": "Solicitud rechazada",
+          "marked_requires_license": "Marcado como que requiere licencia"
+        }
+      },
+      "toast": {
+        "requested": "Enviado a un segundo administrador para su aprobación.",
+        "applied": "Nivel de acceso actualizado.",
+        "cancelled": "Solicitud cancelada.",
+        "approved": "Aprobado y aplicado.",
+        "rejected": "Solicitud rechazada.",
+        "licenseSaved": "Registro de licencia guardado.",
+        "licenseRemoved": "Registro de licencia eliminado.",
+        "invitesSent": "Invitaciones creadas.",
+        "inviteRevoked": "Invitación revocada.",
+        "accessRemoved": "Acceso quitado.",
+        "requestApproved": "Solicitud aprobada.",
+        "requestDenied": "Solicitud rechazada.",
+        "markedLicensed": "Marcado como que requiere licencia."
+      },
+      "errors": {
+        "generic": "Algo salió mal. Inténtalo de nuevo.",
+        "license_required": "Registra una licencia válida y vigente antes de abrir esta función al público.",
+        "access_control_self_approval_forbidden": "Otro administrador debe aprobar este cambio.",
+        "change_pending": "Otro cambio para esta función está esperando aprobación.",
+        "level_unchanged": "La función ya está en ese nivel.",
+        "change_expired": "Esta solicitud venció. Vuelve a solicitarla.",
+        "change_stale": "La función cambió desde que se hizo esta solicitud.",
+        "reason_required": "Agrega un motivo (al menos 5 caracteres).",
+        "invite_email_invalid": "Uno o más correos electrónicos no son válidos.",
+        "license_expired": "Esa licencia ya venció.",
+        "already_requires_license": "Esta función ya requiere licencia.",
+        "sector_not_found": "No se encontró ese sector.",
+        "invalid_level": "Nivel de acceso desconocido.",
+        "bulk_too_large": "Demasiados elementos a la vez. Selecciona menos e inténtalo de nuevo.",
+        "sector_required": "Selecciona al menos un sector.",
+        "feature_required": "Selecciona al menos una función.",
+        "starter_empty": "Elige al menos un sector para los nuevos.",
+        "starter_staff_sector": "Los sectores del personal no pueden estar en el conjunto inicial.",
+        "starter_days_invalid": "El periodo de usuario nuevo debe ser de 1 a 365 días.",
+        "starter_sector_not_public": "Solo los sectores abiertos a todos pueden estar en el conjunto inicial.",
+        "starter_too_large": "Demasiados sectores.",
+        "sector_invite_off": "Un sector desactivado no se puede compartir por invitación. Actívalo primero.",
+        "sector_invite_staff": "Los sectores del personal no se pueden compartir por invitación.",
+        "batch_not_found": "No hay nada pendiente en ese lote.",
+        "change_not_pending": "Ese cambio ya no está pendiente.",
+        "invite_expiry_invalid": "Elige un vencimiento entre 1 y 90 días.",
+        "invite_target_required": "Añade al menos un correo.",
+        "invite_batch_too_large": "Máximo 200 invitaciones a la vez.",
+        "invite_user_not_found": "No se encontró a una o más personas."
+      },
+      "kicker": "Admin · Plataforma",
+      "new": "Nuevo",
+      "sectorTiles": {
+        "label": {
+          "public": "Público",
+          "pro": "Suscripción Pro",
+          "invite_only": "Solo con invitación",
+          "off": "Desactivado"
+        },
+        "hint": {
+          "public": "de {{total}} sectores · {{starter}} en el conjunto inicial",
+          "pro": "Miembros Pro y personas invitadas",
+          "invite_only": "{{invited}} personas invitadas en estos sectores",
+          "off": "{{staff}} son solo para el personal"
+        }
+      },
+      "sectors": {
+        "search": "Buscar sectores…",
+        "filterAccess": "Filtrar por acceso",
+        "accessAny": "Acceso: todos",
+        "staffOnly": "Solo personal",
+        "filterStarter": "Filtrar por conjunto inicial",
+        "starterAny": "Conjunto inicial: todos",
+        "starterYes": "En el conjunto inicial",
+        "starterNo": "Fuera del conjunto inicial",
+        "filterLicensed": "Filtrar por funciones con licencia",
+        "licensedAny": "Funciones con licencia: todas",
+        "licensedYes": "Con funciones con licencia",
+        "licensedNo": "Sin funciones con licencia",
+        "count": "{{count}} sectores",
+        "starterNote": "Los usuarios nuevos solo ven el conjunto inicial ({{count}} sectores). Invita a alguien a un sector y obtendrá todas las funciones ya abiertas de ese sector.",
+        "selectAll": "Seleccionar todo",
+        "selectGroup": "Seleccionar todo en {{group}}",
+        "col": {
+          "sector": "Sector",
+          "access": "Acceso",
+          "features": "Funciones por nivel",
+          "invited": "Invitados",
+          "starter": "Inicial"
+        },
+        "groups": {
+          "starter": "Diario · conjunto inicial",
+          "public_other": "Abiertos, fuera del menú inicial",
+          "pro": "Suscripción Pro",
+          "invite_only": "Solo con invitación",
+          "off": "Desactivados"
+        },
+        "starterTag": "Inicial",
+        "staffTag": "Personal",
+        "accessFor": "Acceso para {{name}}",
+        "pendingTo": "Esperando a un segundo administrador → {{level}}",
+        "noFeatures": "Sin funciones controladas",
+        "featureCount": {
+          "public": "{{count}} públicas",
+          "pro": "{{count}} pro",
+          "invite_only": "{{count}} con invitación",
+          "off": "{{count}} desactivadas"
+        },
+        "lockedHint": "Funciones con licencia bloqueadas en solo con invitación hasta que se registre una licencia",
+        "yes": "Sí",
+        "footnote": "35 sectores del mapa de sectores del 2 de diciembre. Un sector Público mantiene las funciones con licencia en solo con invitación hasta que se registre una licencia y un segundo administrador la apruebe. Las áreas solo para personal siguen ocultas a los clientes aunque estén activadas."
+      },
+      "bulk": {
+        "label": "Acciones masivas",
+        "selected": "{{count}} seleccionados",
+        "sectorHint": "Define el acceso de todos los sectores seleccionados a la vez.",
+        "featureHint": "Define el acceso de todas las funciones seleccionadas a la vez.",
+        "set": {
+          "public": "Poner en Público",
+          "pro": "Poner en Pro",
+          "invite_only": "Poner en solo con invitación",
+          "off": "Desactivar"
+        },
+        "invite": "Invitar personas",
+        "clear": "Borrar",
+        "confirmKicker": "Confirmar cambio masivo",
+        "confirmTitle": {
+          "sectors": "¿Pasar {{count}} sectores a {{level}}?",
+          "features": "¿Pasar {{count}} funciones a {{level}}?"
+        },
+        "confirmLead": {
+          "sectors": "Los sectores seleccionados pasan a {{level}}. Las funciones ya abiertas los siguen. Las funciones con licencia se retienen.",
+          "features": "Las funciones seleccionadas pasan a {{level}}. Las funciones con licencia se retienen o esperan a un segundo administrador."
+        },
+        "mixed": "Mixto",
+        "rows": {
+          "apply": {
+            "sectors": "Sectores que cambian ahora",
+            "features": "Funciones que cambian ahora"
+          },
+          "featuresChanged": "Funciones cuyo acceso cambia",
+          "skipped": "Omitidos",
+          "skippedHint": "Ya están en ese nivel, esperan aprobación o son solo para personal",
+          "heldBack": "Elementos con licencia retenidos",
+          "pending": "Requiere un segundo administrador",
+          "pendingCount": "{{count}} en espera"
+        },
+        "heldBackTitle": "{{count}} elementos con licencia siguen en solo con invitación.",
+        "heldBackBody": "Un cambio nunca los abre; primero se necesita una licencia registrada y un segundo administrador.",
+        "pendingBody": "requieren un segundo administrador porque abrirían funciones con licencia. El resto se aplica de inmediato.",
+        "reason": "Motivo (obligatorio, queda en el registro de auditoría)",
+        "reasonPlaceholder": "¿Por qué haces este cambio?",
+        "ack": "Entiendo que {{heldBack}} elementos con licencia no cambian y que {{pending}} cambios esperan a un segundo administrador.",
+        "ctaApply": "Aplicar a {{count}}",
+        "ctaPending": "Solicitar aprobación de un segundo administrador",
+        "footnote": "{{count}} cambian en cuanto confirmes. Los {{pending}} que requieren aprobación no cambian hasta que otro administrador los apruebe.",
+        "done": "Listo: {{applied}} aplicados, {{pending}} esperan a un segundo administrador, {{held}} retenidos."
+      },
+      "detail": {
+        "crumb": "Admin · Plataforma",
+        "kicker": "Sector",
+        "lead": "El sector está en {{level}}. Sus funciones con licencia ({{count}}) mantienen su propio bloqueo.",
+        "back": "Volver a sectores",
+        "sectorAccess": "Acceso al sector",
+        "inStarter": "En el conjunto inicial",
+        "notInStarter": "Fuera del conjunto inicial",
+        "features": "Funciones",
+        "invited": "Personas invitadas",
+        "invitedHint": "Ya tienen todas las funciones abiertas de este sector",
+        "pending": "Aprobación pendiente",
+        "pendingHint": "{{from}} → {{to}}, esperando a un segundo administrador",
+        "nonePending": "Nada pendiente",
+        "featuresIn": "Funciones de este sector",
+        "featuresHint": "Selecciona varias y ajústalas juntas. Las filas con licencia muestran un candado en Público.",
+        "selectOpen": "Seleccionar abiertas",
+        "col": {
+          "feature": "Función",
+          "license": "Licencia",
+          "lastChange": "Último cambio"
+        },
+        "lockedLine": "Público está bloqueado hasta que se registre una licencia. Un cambio de sector no lo abrirá.",
+        "systemDefault": "Valor predeterminado",
+        "notRequired": "No requerida",
+        "selectedSector": "Sector seleccionado",
+        "licensedNote": "Este sector tiene {{count}} funciones con licencia. Abrir el sector lo muestra en el menú, pero esas funciones siguen en solo con invitación o desactivadas hasta que se registre una licencia.",
+        "invites": "Invitaciones",
+        "inviteUsers": "Invitar usuarios",
+        "noInvites": "Aún no hay invitaciones de sector.",
+        "inviteNote": "Una invitación de sector da todas las funciones ya abiertas aquí. Las funciones desactivadas no se incluyen.",
+        "history": "Historial de cambios",
+        "historyLine": "{{from}} → {{to}}",
+        "noHistory": "Aún no hay cambios.",
+        "status": {
+          "applied": "aplicado",
+          "pending_second_approval": "esperando a un segundo administrador",
+          "rejected": "rechazado",
+          "cancelled": "cancelado",
+          "expired": "vencido"
+        }
+      },
+      "starter": {
+        "lead": "Elige los sectores Públicos que un usuario nuevo ve primero. El resto no aparece en su menú ni en su inicio, así la app se siente más sencilla. Más adelante pueden invitarlo a otros sectores.",
+        "reset": "Volver a lo recomendado",
+        "save": "Guardar conjunto inicial",
+        "onlyPublic": "Solo los sectores Públicos pueden estar en el conjunto inicial. Los sectores con invitación, Pro o desactivados aparecen abajo, deshabilitados, hasta que se abran. Las funciones con licencia de un sector inicial mantienen su propio bloqueo.",
+        "inSet": "En el conjunto inicial · {{count}} sectores",
+        "inSetHint": "Esto es lo que ve una cuenta recién creada.",
+        "enabled": "Simplificar para usuarios nuevos",
+        "emptySet": "Aún no hay sectores en el conjunto inicial.",
+        "publicOther": "Públicos, fuera del menú",
+        "publicOtherHint": "Siguen disponibles en la búsqueda, pero no ocupan espacio en el menú ni en el inicio simplificados.",
+        "hidden": "Oculto del menú para nuevos",
+        "notEligible": "Aún no elegibles",
+        "notEligibleHint": "Primero abre el sector en Público y luego añádelo al conjunto inicial.",
+        "why": {
+          "pro": "Suscripción Pro — añádelo cuando sea Público",
+          "invite_only": "Solo con invitación — abre primero el sector",
+          "off": "Desactivado — abre primero el sector"
+        },
+        "staffNever": "Las áreas solo para personal nunca pueden estar en el conjunto inicial.",
+        "previewTitle": "Vista previa como usuario nuevo",
+        "previewBadge": "Invitado · conjunto inicial",
+        "previewLead": "Lo que vería una persona nueva el primer día con este conjunto inicial.",
+        "days": "Periodo de usuario nuevo (días)",
+        "daysHint": "Las cuentas más recientes ven el conjunto inicial. Los visitantes siempre lo ven.",
+        "saveTitle": "¿Guardar el conjunto inicial?",
+        "saveBody": "{{count}} sectores para cuentas con menos de {{days}} días.",
+        "saved": "Conjunto inicial guardado.",
+        "showMore": "Mostrar {{count}} sectores más con invitación, Pro o desactivados",
+        "showFewer": "Mostrar menos"
+      },
+      "sectorInvite": {
+        "title": "Nueva invitación de sector",
+        "multi": "Varios sectores",
+        "sendTo": "Enviar a",
+        "emailPlaceholder": "Escribe otra dirección…",
+        "remove": "Quitar {{email}}",
+        "people": "Personas: {{count}}",
+        "sectors": "Sectores a los que acceden",
+        "open": "{{count}} funciones abiertas",
+        "openWithOff": "{{count}} abiertas · {{off}} desactivadas, no incluidas",
+        "selected": "Seleccionados: {{count}}. Una invitación de sector da todas las funciones ya abiertas de ese sector.",
+        "expires": "Vence",
+        "inDays": "En {{count}} días",
+        "type": "Tipo de invitación",
+        "typeValue": "Correo + código para canjear",
+        "note": "Nota para los destinatarios (opcional)",
+        "send": "Enviar invitaciones ({{count}})",
+        "sent": "Invitaciones de sector enviadas.",
+        "getTitle": "Lo que obtendrán",
+        "getLead": "Solo lo ves tú. Su correo y la página de canje describen el producto de forma sencilla.",
+        "getSummary": "{{people}} personas · {{sectors}} sectores · {{features}} funciones abiertas",
+        "noneOpen": "Aún no hay funciones abiertas.",
+        "leftOut": "No incluidas ({{count}}):",
+        "later": "Si luego abres más funciones en estos sectores, puedes ampliar el acceso desde la página del sector. Esta invitación no concede automáticamente funciones activadas después de aceptarla.",
+        "recent": "Invitaciones de sector recientes",
+        "colWhen": "Fecha",
+        "colEmail": "Correo",
+        "colSectors": "Sectores",
+        "colStatus": "Estado",
+        "featureInvites": "Invitaciones de función"
+      },
+      "subtitleSectors": "Decide, para cada sector y sus funciones, quién puede usarlo. Desactivar un sector lo quita del menú, la búsqueda y los enlaces. Las funciones con licencia mantienen su propio bloqueo: un cambio de sector nunca las abre."
+    },
+    "sectors": {
+      "customer_jobs": "Trabajos y servicios",
+      "food": "Comida",
+      "helper": "Ayudantes",
+      "business_owner": "Dueño de negocio",
+      "business_team": "Equipo del negocio",
+      "restaurant_owner": "Dueño de restaurante / sede central",
+      "restaurant_team": "Equipo de restaurante / TPV / nómina",
+      "local_delivery": "Entrega local",
+      "logistics": "Logística / carga",
+      "consultant": "Consultor",
+      "tool_rental": "Alquiler de herramientas / equipo",
+      "franchise": "Franquicia",
+      "investor": "Inversor",
+      "fundraiser": "Recaudación de fondos",
+      "household_life": "Hogar y vida diaria",
+      "household_delegate": "Delegado del hogar",
+      "recipient_sponsor": "Beneficiario y patrocinador",
+      "property_manager": "Administrador de propiedades / instalaciones",
+      "careers": "Empleos",
+      "media": "Medios / creadores",
+      "direct_booking": "Reserva directa",
+      "product_marketplace": "Mercado de productos",
+      "partner_affiliate": "Socio / afiliado / proveedor",
+      "learn": "Aprender / mentoría / empleo",
+      "oxsteed_credit": "OxSteed Credit",
+      "restaurant_credit": "Crédito para restaurantes",
+      "bookkeeper": "Contable / registros / auditor",
+      "support_agent": "Agente de soporte",
+      "reviewer": "Revisor / gestión de accesos",
+      "admin_ops": "Administración / equipo de operaciones",
+      "discover": "Descubrir / buscar",
+      "calendar": "Calendario / citas",
+      "translator": "Traductor",
+      "device_kiosk": "Cuentas de dispositivo / quiosco",
+      "vortex_network": "Vortex y red"
+    },
+    "sectorSub": {
+      "customer_jobs": "Cliente — trabajos y servicios",
+      "food": "Cliente / comensal",
+      "helper": "Proveedor de servicios",
+      "business_owner": "Espacio del dueño de negocio",
+      "business_team": "Personal y roles del equipo",
+      "restaurant_owner": "Dueño y sede central del restaurante",
+      "restaurant_team": "Gerentes, personal, cajeros y dispositivos",
+      "local_delivery": "Repartidores y pedidos locales",
+      "logistics": "Envíos, carga y almacenamiento",
+      "consultant": "Consultores y asesores",
+      "tool_rental": "Alquiler de herramientas y equipo",
+      "franchise": "Franquiciados y aspirantes",
+      "investor": "Inversión y préstamos",
+      "fundraiser": "Organizadores y donantes",
+      "household_life": "Hogar y vida diaria, incluido el cuidado del auto",
+      "household_delegate": "Personas que ayudan a gestionar un hogar",
+      "recipient_sponsor": "Patrocinadores y las personas que apoyan",
+      "property_manager": "Administradores de propiedades e instalaciones",
+      "careers": "Empleos — candidatos y empleadores",
+      "media": "Medios y creadores",
+      "direct_booking": "Reserva directa con negocios",
+      "product_marketplace": "Mercado de productos y kits",
+      "partner_affiliate": "Socios, afiliados y proveedores",
+      "learn": "Estudiantes, mentores y programas de empleo",
+      "oxsteed_credit": "OxSteed Credit — billetera del cliente",
+      "restaurant_credit": "Crédito, liquidación y quiosco TPV para restaurantes",
+      "bookkeeper": "Contables, registros y auditores",
+      "support_agent": "Equipo de soporte",
+      "reviewer": "Revisores y gestión de accesos",
+      "admin_ops": "Admin, superadmin y equipo de operaciones",
+      "discover": "Descubrimiento y búsqueda compartida",
+      "calendar": "Calendario compartido y citas",
+      "translator": "Traducción en vivo",
+      "device_kiosk": "Cuentas de dispositivo, quiosco e integración",
+      "vortex_network": "Espacio Vortex y red de negocios"
+    },
+    "sectorNav": {
+      "customer_jobs": "Trabajos",
+      "food": "Comida",
+      "helper": "Ayudantes",
+      "business_owner": "Negocio",
+      "business_team": "Equipo",
+      "restaurant_owner": "Restaurantes",
+      "restaurant_team": "Equipo del restaurante",
+      "local_delivery": "Entrega",
+      "logistics": "Logística",
+      "consultant": "Consultoría",
+      "tool_rental": "Alquiler de herramientas",
+      "franchise": "Franquicia",
+      "investor": "Invertir",
+      "fundraiser": "Recaudaciones",
+      "household_life": "Hogar",
+      "household_delegate": "Ayuda en el hogar",
+      "recipient_sponsor": "Patrocinio",
+      "property_manager": "Propiedades",
+      "careers": "Empleos",
+      "media": "Medios",
+      "direct_booking": "Reservar",
+      "product_marketplace": "Mercado",
+      "partner_affiliate": "Socios",
+      "learn": "Aprender",
+      "oxsteed_credit": "Crédito",
+      "restaurant_credit": "Crédito restaurante",
+      "bookkeeper": "Registros",
+      "support_agent": "Soporte",
+      "reviewer": "Revisiones",
+      "admin_ops": "Admin",
+      "discover": "Descubrir",
+      "calendar": "Calendario",
+      "translator": "Traductor",
+      "device_kiosk": "Dispositivos",
+      "vortex_network": "Red"
+    },
+    "sectorCard": {
+      "customer_jobs": "Consigue ayuda cerca para mudanzas, reparaciones, limpieza y más.",
+      "food": "Pide en restaurantes cercanos para llevar, a domicilio o para comer allí.",
+      "helper": "Ofrece tus habilidades, acepta trabajos y cobra cerca de ti.",
+      "business_owner": "Gestiona el perfil, los servicios y las herramientas de crecimiento de tu negocio.",
+      "business_team": "Herramientas para quienes trabajan con un negocio.",
+      "restaurant_owner": "Menús, horarios, locales, personal e informes.",
+      "restaurant_team": "Caja, cocina, fichajes y recibos de pago.",
+      "local_delivery": "Envía y entrega por la ciudad.",
+      "logistics": "Planifica envíos y sigue la carga.",
+      "consultant": "Reserva u ofrece asesoría experta.",
+      "tool_rental": "Alquila herramientas y equipo cerca de ti.",
+      "franchise": "Explora y gestiona una franquicia.",
+      "investor": "Apoya negocios locales y sigue tus compromisos.",
+      "fundraiser": "Recauda dinero para una causa o un proyecto.",
+      "household_life": "Casa, auto y ayuda diaria: todo lo que mantiene el hogar en marcha.",
+      "household_delegate": "Ayuda a gestionar un hogar al que te añadieron.",
+      "recipient_sponsor": "Apoya a alguien o recibe apoyo.",
+      "property_manager": "Gestiona propiedades, unidades y mantenimiento.",
+      "careers": "Encuentra trabajo por turnos o de tiempo completo cerca de ti.",
+      "media": "Comparte y descubre historias y creadores locales.",
+      "direct_booking": "Reserva servicios directamente con un negocio.",
+      "product_marketplace": "Piezas, kits y suministros para los trabajos que encargas o haces.",
+      "partner_affiliate": "Gana recompensas y abastece a la red.",
+      "learn": "Cursos, mentores y programas de empleo.",
+      "oxsteed_credit": "Tu billetera de OxSteed Credit.",
+      "restaurant_credit": "Crédito y liquidación para restaurantes.",
+      "bookkeeper": "Registros y solicitudes de auditoría.",
+      "support_agent": "Herramientas de soporte del personal.",
+      "reviewer": "Herramientas de revisión del personal.",
+      "admin_ops": "Administración del personal.",
+      "discover": "Busca todo lo que hay cerca de ti.",
+      "calendar": "Todas tus citas en un solo lugar.",
+      "translator": "Traduce conversaciones en tiempo real.",
+      "device_kiosk": "Cuentas de dispositivo del personal.",
+      "vortex_network": "Trabaja en toda tu red de negocios."
+    },
+    "home": {
+      "welcome": "Bienvenido",
+      "welcomeName": "Hola de nuevo, {{name}}",
+      "title": "¿Qué necesitas hoy?",
+      "lead": "Busca trabajos, comida, anuncios y empleos cerca de ti.",
+      "searchLabel": "Buscar en OxSteed",
+      "searchPlaceholder": "Prueba «cena entre semana», «ayuda con mudanza» o «cocinero»…",
+      "search": "Buscar",
+      "explore": "Explorar",
+      "navHome": "Inicio",
+      "moreTitle": "Pronto habrá más",
+      "moreBody": "Aquí aparecerán nuevas formas de usar OxSteed cuando estén listas. No tienes que hacer nada.",
+      "browseAll": "Ver todo"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "Planea tu visita",
     "steps": "Pasos para solicitar una reserva",
@@ -2004,7 +2692,7 @@
     "resumeSubmit": "Continuar registro",
     "resumeTitle": "Continúa un registro que empezaste",
     "title": "Crea tu cuenta",
-    "subtitle": "Una cuenta. Tú eliges.",
+    "subtitle": "Una sola cuenta. Empieza como cliente.",
     "headline": "Tu próxima oportunidad",
     "headlineAccent": "empieza aquí.",
     "intro": "Busca ayuda local, comparte tus habilidades o haz crecer tu negocio.",
@@ -2015,87 +2703,9 @@
     "benefitSkillsText": "Convierte tu experiencia en oportunidades.",
     "benefitBusiness": "Haz crecer tu negocio",
     "benefitBusinessText": "Encuentra talento y llega a más personas cerca de ti.",
-    "modePrompt": "¿Cómo usarás OxSteed?",
     "setupNote": "Otras formas de usar OxSteed",
-    "intentNote": "Todas las personas comienzan con acceso de cliente. Elige el camino que describe tus necesidades; el proceso de admisión comienza después de verificarte.",
-    "moreWays": "Más formas de usar OxSteed",
-    "changeGoal": "Cambiar objetivo",
     "invitedGoal": "Únete al equipo que te invitó",
     "invitedGoalHelp": "Crea tu cuenta de cliente y verifica tu correo electrónico. Después revisa y responde a tu invitación.",
-    "personas": {
-      "customer": {
-        "title": "Contratar ayuda local",
-        "description": "Publica un trabajo, encuentra ayuda y pide comida."
-      },
-      "helper": {
-        "title": "Ofrecer servicios",
-        "description": "Crea un perfil, responde a oportunidades y recibe pagos."
-      },
-      "businessOwner": {
-        "title": "Administrar un negocio",
-        "description": "Crea una presencia comercial y gestiona su trabajo."
-      },
-      "businessTeam": {
-        "title": "Unirse a un equipo empresarial",
-        "description": "Trabaja para un negocio invitado con herramientas delimitadas."
-      },
-      "restaurantOwner": {
-        "title": "Administrar un restaurante",
-        "description": "Configura un restaurante y gestiona sus operaciones."
-      },
-      "restaurantTeam": {
-        "title": "Trabajar en un restaurante",
-        "description": "Usa solo las herramientas de tu ubicación asignada."
-      },
-      "logistics": {
-        "title": "Mover mercancías y entregas",
-        "description": "Coordina envíos, entregas o despachos."
-      },
-      "consultant": {
-        "title": "Asesorar clientes",
-        "description": "Comparte experiencia y acepta trabajos aprobados."
-      },
-      "equipmentOwner": {
-        "title": "Publicar equipos",
-        "description": "Ofrece herramientas y equipos para uso local aprobado."
-      },
-      "franchise": {
-        "title": "Operar una franquicia",
-        "description": "Sigue la inscripción territorial y la preparación operativa."
-      },
-      "investorReporting": {
-        "title": "Ver informes de inversión",
-        "description": "Solicita informes; no permite invertir."
-      },
-      "creditParticipant": {
-        "title": "Participar en OxSteed Credit",
-        "description": "Sigue la inscripción y elegibilidad del programa."
-      },
-      "partnerAffiliate": {
-        "title": "Ser socio o afiliado",
-        "description": "Únete a un programa aprobado de socios."
-      },
-      "workforceLearning": {
-        "title": "Aprender o enseñar",
-        "description": "Únete a programas de trabajo o aprendizaje."
-      },
-      "reviewer": {
-        "title": "Revisar solicitudes",
-        "description": "Solicita provisión interna para trabajo autorizado."
-      },
-      "supportAgent": {
-        "title": "Ayudar a clientes",
-        "description": "Solicita provisión interna como agente de soporte."
-      },
-      "operationsStaff": {
-        "title": "Gestionar operaciones",
-        "description": "Solicita acceso interno de operaciones."
-      },
-      "deviceServiceAccount": {
-        "title": "Conectar un dispositivo o servicio",
-        "description": "Usa credenciales no humanas provistas por un administrador."
-      }
-    },
     "admission": {
       "baseline": "El acceso de cliente está disponible de inmediato.",
       "platform_review": "Tras verificar tu correo, completa la revisión de la plataforma. Las herramientas requieren aprobación y activación.",
@@ -3521,7 +4131,8 @@
     "vortexCodeError": "Ingresa un código de acceso válido.",
     "vortexCodeRedeemed": "Te uniste a {{name}}.",
     "vortexCodePending": "Solicitud enviada. El propietario ha sido notificado para aprobar tu acceso.",
-    "creditTerms": "Términos de OxSteed Credit"
+    "creditTerms": "Términos de OxSteed Credit",
+    "access": "Acceso"
   },
   "accountTermination": {
     "pageTitle": "Política de Cancelación de Cuenta",
@@ -38579,6 +39190,7 @@
     "platform": "Plataforma"
   },
   "adminNav": {
+    "accessControl": "Control de acceso",
     "investReviewQueue": "Revisiones de inversión",
     "modeApprovals": "Aprobaciones de modo",
     "moneyApprovals": "Aprobaciones de dinero",
@@ -51141,6 +51753,140 @@
         "bodyHtml": "<p>Ingrese este código en la página de invitación después de abrir el enlace de abajo.</p>",
         "ctaLabel": "Abrir su invitación",
         "expiresNote": "Vence {{expiresAt}}"
+      }
+    }
+  },
+  "access": {
+    "title": "Acceso",
+    "kicker": "OxSteed",
+    "lead": "Iniciaste sesión como cliente. Abre un área que ya está lista, o solicita una que necesita algunos datos más.",
+    "leadGuest": "Inicia sesión para ver las áreas que puedes usar y las invitaciones vinculadas a tu correo.",
+    "signIn": "Iniciar sesión",
+    "createAccount": "Crear una cuenta",
+    "invitedKicker": "Tienes una invitación",
+    "invitedLead": "Esta invitación está vinculada a {{email}}. Puedes empezar a usar esta área ahora mismo.",
+    "invitedLeadPlain": "Puedes empezar a usar esta área ahora mismo.",
+    "readyTitle": "Listo para usar",
+    "applyTitle": "Solicitar acceso",
+    "badge": {
+      "ready": "Listo para usar",
+      "approved": "Listo",
+      "inReview": "En revisión",
+      "draft": "Sin terminar",
+      "needsInfo": "Faltan datos"
+    },
+    "reviewNote": "Te escribiremos cuando esté listo.",
+    "action": {
+      "open": "Abrir",
+      "apply": "Solicitar",
+      "continue": "Continuar",
+      "view": "Ver",
+      "upgrade": "Mejorar plan",
+      "signIn": "Iniciar sesión"
+    },
+    "emptyApply": "No hay nada más que solicitar por ahora.",
+    "emptyReady": "Nada por aquí por ahora.",
+    "unavailable": "No pudimos cargar tu acceso en este momento. Vuelve a intentarlo en un momento.",
+    "retry": "Intentar de nuevo",
+    "loading": "Cargando tu acceso…",
+    "welcome": {
+      "kicker": "Tienes una invitación",
+      "title": "{{name}} está listo para ti",
+      "lead": "Bienvenido, {{firstName}}. Puedes entrar directamente a esta área, sin solicitud.",
+      "leadPlain": "Bienvenido. Puedes entrar directamente a esta área, sin solicitud.",
+      "enter": "Entrar a {{name}}",
+      "back": "Acceso"
+    },
+    "areas": {
+      "helper": {
+        "title": "Ayudante",
+        "body": "Ofrece tus habilidades, toma trabajos cercanos y cobra por lo que ya sabes hacer.",
+        "short": "Ayudante"
+      },
+      "product_marketplace": {
+        "title": "Mercado de productos",
+        "body": "Piezas, kits y suministros para los trabajos que contratas o haces.",
+        "short": "Mercado"
+      },
+      "media": {
+        "title": "Medios y creadores",
+        "body": "Comparte y descubre historias y creadores locales.",
+        "short": "Medios"
+      },
+      "learn": {
+        "title": "Aprender",
+        "body": "Cursos, mentores y programas de formación laboral.",
+        "short": "Aprender"
+      },
+      "careers": {
+        "title": "Empleos",
+        "body": "Encuentra un turno o un puesto de tiempo completo cerca de ti.",
+        "short": "Empleos"
+      },
+      "translator": {
+        "title": "Traductor",
+        "body": "Traduce conversaciones en tiempo real.",
+        "short": "Traductor"
+      },
+      "business_owner": {
+        "title": "Dueño de negocio",
+        "body": "Publica tu negocio, gestiona clientes y lleva el día a día.",
+        "short": "Negocio"
+      },
+      "restaurant_owner": {
+        "title": "Dueño de restaurante",
+        "body": "Menús, horarios, locales, personal e informes de tu restaurante.",
+        "short": "Restaurante"
+      },
+      "local_delivery": {
+        "title": "Entregas locales",
+        "body": "Entrega pedidos en tu zona y cobra por cada entrega completada.",
+        "short": "Entregas"
+      },
+      "consultant": {
+        "title": "Consultor",
+        "body": "Comparte tu experiencia con negocios locales y clientes aceptados.",
+        "short": "Consultoría"
+      },
+      "tool_rental": {
+        "title": "Alquilar equipo",
+        "body": "Publica tus herramientas y equipos para que la gente cercana los alquile.",
+        "short": "Equipo"
+      },
+      "logistics": {
+        "title": "Logística",
+        "body": "Planifica envíos, compra en grupo y rastrea carga.",
+        "short": "Logística"
+      },
+      "franchise": {
+        "title": "Franquicia",
+        "body": "Conoce y opera una franquicia.",
+        "short": "Franquicia"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Ofrece OxSteed Credit a tus clientes.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Socio",
+        "body": "Recomienda personas, gana recompensas y abastece la red.",
+        "short": "Socio"
+      },
+      "investor": {
+        "title": "Inversionista",
+        "body": "Apoya negocios locales y sigue tus compromisos.",
+        "short": "Inversionista"
+      },
+      "vortex_network": {
+        "title": "Red de equipo",
+        "body": "Trabaja en todos los negocios a los que perteneces.",
+        "short": "Red"
+      },
+      "restaurant_team": {
+        "title": "Equipo del restaurante",
+        "body": "Punto de venta, cocina, reloj de entrada y recibos de pago.",
+        "short": "Equipo del restaurante"
       }
     }
   }

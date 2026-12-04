@@ -5,7 +5,15 @@
 // "not configured" answer (HTTP 503 at the API) and nothing is sent.
 // docs/careers/README.md lists what each flag needs (accounts, legal sign-off).
 
-const flag = (name) => String(process.env[name] || '').trim().toLowerCase() === 'true';
+const envFlag = (name) => String(process.env[name] || '').trim().toLowerCase() === 'true';
+// Access control center: a vendor flag also needs its registry feature to
+// be on (not Off). The env flag stays the hard switch.
+const REGISTRY_KEY = {
+  CAREERS_CHECKR_ENABLED: 'careersBackgroundChecks',
+  CAREERS_EOR_ENABLED: 'careersEor',
+};
+const flag = (name) => envFlag(name)
+  && (!REGISTRY_KEY[name] || require('../../access/featureRegistry').isLevelOn(REGISTRY_KEY[name]));
 const value = (name) => String(process.env[name] || '').trim();
 
 function checkrConfig() {

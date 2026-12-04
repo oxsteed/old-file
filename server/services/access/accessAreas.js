@@ -1,0 +1,315 @@
+'use strict';
+
+/**
+ * Person-facing Access page (/access).
+ *
+ * Every account starts as a customer. This service sorts the other areas of
+ * OxSteed into three groups for one person:
+ *   - invited: sectors this person holds a sector grant for (from an invite
+ *     tied to their verified email or their account), shown first;
+ *   - ready:   public areas they can start using now;
+ *   - apply:   areas that need their own details or a review first.
+ *
+ * Rules:
+ *   - Off sectors are hidden. A sector whose features are all Off is hidden.
+ *   - Invite-only sectors are hidden unless this person was invited.
+ *   - Pro sectors the person cannot use yet go to "apply" with an upgrade
+ *     action.
+ *   - Status comes from the existing application systems (progressive
+ *     access requests and grants, franchise applications, Credit
+ *     participants, partner requests). Nothing here grants access by itself
+ *     except claiming an invite addressed to this person's verified email.
+ *   - Everything fails closed: an unreadable sector level hides the area,
+ *     an unreadable status shows no status.
+ */
+
+const pool = require('../../db');
+const logger = require('../../utils/logger');
+const registry = require('./featureRegistry');
+const { getSectorDefinition, stricterLevel } = require('./sectorCatalog');
+
+const APPLY = (capability) => `/settings/applications?apply=${encodeURIComponent(capability)}`;
+
+/**
+ * The areas the Access page can show, in display order. `group` is where a
+ * public area lands for a person with no invite. Apply and open routes go
+ * into the existing onboarding flows; nothing here is a new form.
+ */
+const AREAS = Object.freeze([
+  { sector: 'helper', group: 'ready', capability: 'helper.offer_services', readyRoute: '/jobs' },
+  { sector: 'product_marketplace', group: 'ready', feature: 'productMarketplace', openRoute: '/products' },
+  { sector: 'media', group: 'ready', feature: 'oxsteedMedia', openRoute: '/media' },
+  { sector: 'learn', group: 'ready', openRoute: '/learn' },
+  { sector: 'careers', group: 'ready', openRoute: '/careers' },
+  { sector: 'translator', group: 'ready', openRoute: '/translator' },
+  { sector: 'business_owner', group: 'apply', capability: 'business.own', readyRoute: '/business-hub' },
+  { sector: 'restaurant_owner', group: 'apply', capability: 'restaurant.own', readyRoute: '/food/merchant' },
+  { sector: 'local_delivery', group: 'apply', openRoute: '/delivery' },
+  { sector: 'consultant', group: 'apply', feature: 'consulting', capability: 'consultant.accept_paying_clients', readyRoute: '/consulting/contractor-dashboard' },
+  { sector: 'tool_rental', group: 'apply', feature: 'toolRentals', capability: 'tool_owner.list_equipment', readyRoute: '/profile/tool-rentals' },
+  { sector: 'logistics', group: 'apply', capability: 'logistics.ship', readyRoute: '/logistics' },
+  { sector: 'franchise', group: 'apply', feature: 'franchise', source: 'franchise', openRoute: '/franchise/apply', reviewRoute: '/franchise/status', readyRoute: '/franchise/territory' },
+  { sector: 'oxsteed_credit', group: 'apply', feature: 'creditWallet', source: 'credit', openRoute: '/credit/apply', reviewRoute: '/credit/apply', readyRoute: '/credit/apply' },
+  { sector: 'partner_affiliate', group: 'apply', feature: 'affiliateRewards', source: 'partner', openRoute: '/affiliate', reviewRoute: '/settings/applications', readyRoute: '/affiliate' },
+]);
+
+// Invite-only areas that only ever appear in the invited group.
+const INVITED_ONLY_ROUTES = Object.freeze({
+  investor: '/investor/dashboard',
+  vortex_network: '/vortex',
+  restaurant_team: '/restaurants/pos',
+});
+
+const areaFor = (sectorKey) => AREAS.find((a) => a.sector === sectorKey) || null;
+
+function usableRoute(area, sectorKey) {
+  if (area) return area.readyRoute || area.openRoute || null;
+  if (INVITED_ONLY_ROUTES[sectorKey]) return INVITED_ONLY_ROUTES[sectorKey];
+  const def = getSectorDefinition(sectorKey);
+  const route = (def?.clientRoutes || []).find((r) => !r.includes(':'));
+  return route || null;
+}
+
+/**
+ * The level an area is shown at: the stricter of its sector level and its
+ * core feature level (when the area has one). Staff and unknown sectors are
+ * Off. Anything unreadable fails closed to Off.
+ */
+function areaLevel(registrySnapshot, sectorKey, featureKey) {
+  const def = getSectorDefinition(sectorKey);
+  if (!def || def.staffOnly) return 'off';
+  const level = registry.sectorLevelOf(sectorKey);
+  if (level === 'off' || !featureKey) return level;
+  try {
+    return stricterLevel(level, registry.featureLevelFrom(registrySnapshot, featureKey));
+  } catch {
+    return 'off';
+  }
+}
+
+async function safeRows(sql, params, label) {
+  try {
+    const { rows } = await pool.query(sql, params);
+    return rows || [];
+  } catch (err) {
+    // Fail closed: an unreadable status source shows no status.
+    logger.warn?.('accessAreas: status source failed', { source: label, error: err.message });
+    return [];
+  }
+}
+
+/**
+ * Claim pending sector invites tied to this person: addressed to their
+ * account, or to their email once that email is verified. The emailed OTP
+ * already proved they own the address, so no code is needed. Grants exactly
+ * what redeeming the code would grant.
+ */
+async function claimInvites(userId) {
+  if (!userId) return [];
+  const users = await safeRows(
+    'SELECT id, email, email_verified FROM users WHERE id = $1',
+    [userId],
+    'user',
+  );
+  const user = users[0];
+  if (!user) return [];
+  const email = user.email_verified ? String(user.email || '').trim().toLowerCase() : '';
+  const pending = await safeRows(
+    `SELECT id FROM platform_sector_invites
+      WHERE status = 'sent' AND expires_at > NOW()
+        AND (user_id = $1 OR ($2 <> '' AND email IS NOT NULL AND LOWER(email) = $2))`,
+    [userId, email],
+    'invites',
+  );
+  if (!pending.length) return [];
+  // Lazy require: sectorAccessService pulls in email and audit services.
+  // eslint-disable-next-line global-require
+  const sectors = require('./sectorAccessService');
+  const claimed = [];
+  for (const row of pending) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const result = await sectors.claimSectorInvite({ inviteId: row.id, userId, email });
+      if (result?.sectors?.length) claimed.push(...result.sectors);
+    } catch (err) {
+      logger.warn?.('accessAreas: invite claim failed', { error: err.message });
+    }
+  }
+  return [...new Set(claimed)];
+}
+
+async function loadStatuses(userId) {
+  const [requests, grants, franchise, credit, partner] = await Promise.all([
+    safeRows(
+      `SELECT DISTINCT ON (capability) id, capability, status
+         FROM access_requests
+        WHERE applicant_id = $1 AND status NOT IN ('withdrawn')
+        ORDER BY capability, updated_at DESC NULLS LAST, id DESC`,
+      [userId],
+      'access_requests',
+    ),
+    safeRows(
+      `SELECT DISTINCT capability FROM access_grants WHERE user_id = $1 AND status = 'active'`,
+      [userId],
+      'access_grants',
+    ),
+    safeRows(
+      `SELECT status FROM franchise_applications
+        WHERE applicant_user_id = $1 OR owner_user_id = $1
+        ORDER BY updated_at DESC NULLS LAST LIMIT 20`,
+      [userId],
+      'franchise_applications',
+    ),
+    safeRows(
+      `SELECT status FROM credit_participants
+        WHERE user_id = $1 OR business_id IN (SELECT id FROM businesses WHERE user_id = $1)`,
+      [userId],
+      'credit_participants',
+    ),
+    safeRows(
+      `SELECT status FROM signup_provisioning_requests
+        WHERE user_id = $1 AND kind = 'partner_application'
+        ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+      'signup_provisioning_requests',
+    ),
+  ]);
+  return {
+    requests: new Map(requests.map((r) => [r.capability, r])),
+    grants: new Set(grants.map((g) => g.capability)),
+    franchise: franchise.map((r) => r.status),
+    credit: credit.map((r) => r.status),
+    partner: partner[0]?.status || null,
+  };
+}
+
+const IN_REVIEW_REQUEST = new Set(['submitted', 'in_review']);
+const CONTINUE_REQUEST = new Set(['draft', 'needs_information']);
+const FRANCHISE_READY = new Set(['approved', 'launched']);
+const FRANCHISE_CLOSED = new Set(['rejected', 'archived']);
+
+/** Status and next step for one area from the existing application states. */
+function areaStatus(area, statuses) {
+  if (!statuses) return { status: 'none' };
+  if (area.capability) {
+    if (statuses.grants.has(area.capability)) return { status: 'ready', href: area.readyRoute };
+    const request = statuses.requests.get(area.capability);
+    if (request && IN_REVIEW_REQUEST.has(request.status)) {
+      return { status: 'in_review', href: `/settings/applications?request=${encodeURIComponent(request.id)}` };
+    }
+    if (request && CONTINUE_REQUEST.has(request.status)) {
+      return {
+        status: request.status === 'needs_information' ? 'needs_info' : 'draft',
+        href: `/settings/applications?request=${encodeURIComponent(request.id)}`,
+      };
+    }
+    return { status: 'none' };
+  }
+  if (area.source === 'franchise') {
+    if (statuses.franchise.some((s) => FRANCHISE_READY.has(s))) return { status: 'ready', href: area.readyRoute };
+    if (statuses.franchise.some((s) => !FRANCHISE_CLOSED.has(s))) return { status: 'in_review', href: area.reviewRoute };
+    return { status: 'none' };
+  }
+  if (area.source === 'credit') {
+    if (statuses.credit.includes('active')) return { status: 'ready', href: area.readyRoute };
+    if (statuses.credit.includes('pending')) return { status: 'in_review', href: area.reviewRoute };
+    return { status: 'none' };
+  }
+  if (area.source === 'partner') {
+    if (statuses.partner === 'approved') return { status: 'ready', href: area.readyRoute };
+    if (statuses.partner === 'pending') return { status: 'in_review', href: area.reviewRoute };
+    return { status: 'none' };
+  }
+  return { status: 'none' };
+}
+
+function startHref(area) {
+  if (area.capability) return APPLY(area.capability);
+  return area.openRoute;
+}
+
+/**
+ * Build the Access page groups for one person (or a guest).
+ * Returns { signedIn, invited, ready, apply, claimed }.
+ */
+async function listAccessAreas(user) {
+  const signedIn = Boolean(user?.id);
+  const snapshot = await registry.getRegistry();
+  const claimed = signedIn ? await claimInvites(user.id) : [];
+  if (claimed.length) registry.invalidateUser(user.id);
+
+  let sectorGrants = new Set();
+  let pro = false;
+  if (signedIn) {
+    // userContext already fails closed (no grants, not pro) when it cannot
+    // read the account.
+    const ctx = await registry.userContext(user.id);
+    sectorGrants = ctx?.sectorGrants || new Set();
+    pro = Boolean(ctx?.pro);
+  }
+  const statuses = signedIn ? await loadStatuses(user.id) : null;
+
+  const invited = [];
+  const ready = [];
+  const apply = [];
+
+  // Invited first: every on, non-staff sector this person holds a grant for.
+  for (const sectorKey of sectorGrants) {
+    const area = areaFor(sectorKey);
+    // An invite opens the sector, never a core feature that is itself Off.
+    if (areaLevel(snapshot, sectorKey, area?.feature) === 'off') continue;
+    const href = usableRoute(area, sectorKey);
+    if (!href) continue;
+    invited.push({
+      sector: sectorKey,
+      group: 'invited',
+      status: 'ready',
+      action: 'open',
+      href,
+      welcome: `/access/welcome/${sectorKey}`,
+      justClaimed: claimed.includes(sectorKey),
+    });
+  }
+
+  for (const area of AREAS) {
+    if (sectorGrants.has(area.sector)) continue;
+    const level = areaLevel(snapshot, area.sector, area.feature);
+    if (level === 'off') continue;
+    if (level === 'invite_only') {
+      // Hidden without an invite, except for people already in that
+      // program (an open application or live access), who keep seeing it.
+      const existing = areaStatus(area, statuses);
+      if (existing.status === 'none') continue;
+    }
+    const signIn = `/login?next=${encodeURIComponent('/access')}`;
+    if (level === 'pro' && !pro && areaStatus(area, statuses).status === 'none') {
+      apply.push({ sector: area.sector, group: 'apply', status: 'none', action: signedIn ? 'upgrade' : 'sign_in', href: signedIn ? '/upgrade' : signIn });
+      continue;
+    }
+    const { status, href } = areaStatus(area, statuses);
+    let action;
+    let target;
+    if (!signedIn) {
+      action = 'sign_in';
+      target = signIn;
+    } else if (status === 'ready') {
+      action = 'open';
+      target = href || area.readyRoute || area.openRoute;
+    } else if (status === 'in_review') {
+      action = 'view';
+      target = href;
+    } else if (status === 'draft' || status === 'needs_info') {
+      action = 'continue';
+      target = href;
+    } else {
+      action = area.group === 'ready' ? 'open' : 'apply';
+      target = startHref(area);
+    }
+    const entry = { sector: area.sector, group: area.group, status, action, href: target };
+    (area.group === 'ready' ? ready : apply).push(entry);
+  }
+
+  return { signedIn, invited, ready, apply, claimed };
+}
+
+module.exports = { AREAS, listAccessAreas, claimInvites, _internals: { areaStatus, areaLevel, usableRoute } };

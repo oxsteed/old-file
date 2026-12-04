@@ -440,6 +440,12 @@ app.use(parseAuthIdentity);
 app.use(attachCsrfToken);
 app.use(validateCsrfToken);
 
+// Access control center (Public / Pro / Invite only / Off per feature). Runs
+// after identity so it can resolve the level for this person; fails closed.
+const { featureAccessGate } = require('./middleware/featureAccessGate');
+require('./services/access/featureRegistry').startRegistry();
+app.use(featureAccessGate());
+
 // ── API VERSIONING ───────────────────────────────────────────
 // Detects version from ?v=v2 or API-Version header, defaults to v1
 // Enables soft versioning for gradual migration to explicit /api/v1/, /api/v2/ URLs
@@ -536,13 +542,18 @@ app.get('/health', (req, res) => {
 // so the client rendered Media UI against 404 APIs. The server is the single
 // source of truth; the client fetches this at boot and overrides its
 // build-time defaults. Public and cheap (env reads only).
-app.get('/api/launch-visibility', (req, res) => {
+app.get('/api/launch-visibility', async (req, res) => {
   const { envFlagEnabled } = require('./middleware/featureFlags');
   const { getServerLaunchVisibility } = require('./middleware/launchGate');
+  const { resolveLaunchVisibilityFor } = require('./services/access/launchVisibility');
   res.set('Cache-Control', 'no-store');
+  // Access control center: each launch key also honors its registry level
+  // for this person (Off hides it; Pro/Invite only show it to those allowed).
+  const launches = await resolveLaunchVisibilityFor(getServerLaunchVisibility(), req.user || null, req)
+    .catch(() => getServerLaunchVisibility());
   res.json({
-    media: envFlagEnabled('OXSTEED_MEDIA_LAUNCHED', true),
-    launches: getServerLaunchVisibility(),
+    media: envFlagEnabled('OXSTEED_MEDIA_LAUNCHED', true) && launches.oxsteedMedia !== false,
+    launches,
   });
 });
 
@@ -587,6 +598,8 @@ app.post('/api/consent/tracking', require('./middleware/rateLimiter').strictLimi
   authenticate, require('./routes/activity').sameOrigin, require('./routes/activity').trackingConsent);
 app.use('/api/admin/growth', require('./routes/growthInsights'));
 app.use('/api/admin/operational-notices', require('./routes/adminOperationalNotices'));
+app.use('/api/admin/access-control', require('./routes/adminAccessControl'));
+app.use('/api/feature-access', require('./routes/featureAccess'));
 app.use('/api/privacy', privacyRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/price-guidance', priceGuidanceRoutes);

@@ -5,7 +5,7 @@ import { footerNavigation } from '../src/utils/footerNavigation.js';
 import { LAUNCH_VISIBILITY } from '../src/utils/launchScope.js';
 
 const paths = groups => groups.map(group => group.links.map(item => item.to));
-const expected = [['/helpers', '/restaurants'],
+const expected = [['/helpers', '/restaurants', '/access'],
   ['/how-it-works', '/tool-rentals', '/learn'],
   ['/direct', '/delivery', '/media', '/products'],
   ['/about', '/careers', '/support'], ['/login', '/join']];

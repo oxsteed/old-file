@@ -18,7 +18,7 @@ import AdminOperationalNotices from '../components/AdminOperationalNotices';
 import { useTranslation } from 'react-i18next';
 import {
   LayoutDashboard, Users, Briefcase,
-  Flag, Shield, DollarSign, Settings,
+  Flag, Shield, DollarSign, Settings, ToggleRight,
   FileText, BarChart2, LogOut, TrendingUp,
   ScrollText, Wrench, Trash2, UserCog,
   Menu, X, Sun, Moon, HeadphonesIcon,
@@ -203,6 +203,7 @@ export const SUPER_NAV = [
   { group: 'growth', tabKey: 'queryBuilder', to: routePath('queryBuilder'), icon: TrendingUp, labelKey: 'queryBuilder.title', grant: adminRoute('queryBuilder').grant },
   { group: 'operations', tabKey: 'serviceOps', to: routePath('serviceOps'),          icon: Activity,      labelKey: 'adminNav.serviceOps',    grant: adminRoute('serviceOps').grant },
   { group: 'operations', tabKey: 'reliability', to: routePath('reliability'),          icon: Activity,      labelKey: 'adminNav.reliability',    grant: adminRoute('reliability').grant },
+  { group: 'platform', tabKey: 'accessControl', to: routePath('accessControl'), icon: ToggleRight, labelKey: 'adminNav.accessControl', grant: adminRoute('accessControl').grant },
   { group: 'platform', tabKey: 'settings', to: routePath('settings'),       icon: Settings,      labelKey: 'adminNav.settings',         grant: adminRoute('settings').grant },
   { group: 'platform', tabKey: 'auditLog', to: routePath('auditLog'),      icon: ScrollText,    labelKey: 'adminNav.auditLog',        grant: adminRoute('auditLog').grant },
   { group: 'platform', tabKey: 'userActionLog', to: routePath('userActionLog'), icon: ScrollText,    labelKey: 'adminNav.userActionLog', grant: adminRoute('userActionLog').grant },
@@ -237,6 +238,7 @@ const SIMPLE_SUPER_NAV = [
   routePath('oxsteedCredit'),
   routePath('conversations'),
   routePath('careers'),
+  routePath('accessControl'),
   routePath('settings'),
   routePath('auditLog'),
 ];

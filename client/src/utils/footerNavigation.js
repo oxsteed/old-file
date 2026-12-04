@@ -13,6 +13,8 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
   const explore = [
     link('/helpers', 'nav.findHelp'),
     link('/restaurants', 'nav.orderFood'),
+    // Everyone starts as a customer; the Access page opens every other area.
+    link('/access', 'footer.access'),
   ];
   const resources = [
     link('/how-it-works', 'footer.howOxsteedWorks'),

@@ -280,6 +280,11 @@ const ENTRIES = [
     rationale: 'Cost audit 2026-11-04 item 7: per-process Postgres NOTIFY subscriber registry (channel to callbacks) for outbox wakeups. Subscriptions die with the process; correctness never depends on them because the interval safety sweeps keep running.',
   },
   {
+    file: 'services/access/featureRegistry.js', name: 'userCache',
+    classification: 'cache', shared: 'none',
+    rationale: 'Access control center per-person decision inputs (active grants, Pro status, bridge results): 30s TTL, 5000-entry cap, dropped on grant/revoke by the writing instance. Backing truth is PostgreSQL; other instances converge within the TTL.',
+  },
+  {
     file: 'utils/lenderEmailI18n.js', name: 'catalogCache',
     classification: 'cache', shared: 'none',
     rationale: 'Lender lifecycle email copy: parses client locale JSON lender.email once per language per process. Immutable on disk except deploys; clearLenderEmailCatalogCache exists for tests.',

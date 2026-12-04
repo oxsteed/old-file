@@ -17,6 +17,8 @@ import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import { openCommandPalette } from './CommandPalette';
 import '../styles/BusinessSwitcher.css';
 import { OxSteedIcon } from './OxSteedIcon';
+import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
+import { filterNavItems } from '../utils/featureAccess';
 import './Navbar.css';
 
 export { OxSteedIcon };
@@ -37,7 +39,15 @@ export default function Navbar() {
   // WP-104: navigation is projection-only; every account lands in the
   // customer workspace and the dashboard is always /dashboard.
   const dashboardPath = '/dashboard';
-  const navigation = navbarNavigation(user, { dashboardPath, showSupportWorkspace: showSupportWorkspaceNav, projection: accessProjection });
+  const featureAccess = useFeatureAccess();
+  const rawNavigation = navbarNavigation(user, { dashboardPath, showSupportWorkspace: showSupportWorkspaceNav, projection: accessProjection });
+  // Access control center: links into sectors that are off or closed to
+  // this person are hidden, and new accounts see only the starter set.
+  const navigation = {
+    ...rawNavigation,
+    primary: filterNavItems(rawNavigation.primary, featureAccess),
+    account: filterNavItems(rawNavigation.account, featureAccess),
+  };
   const currentMode = navigation.mode;
   const authorizedOrganizations = accessProjection?.access?.organizations || [];
   const { open: mobileOpen, setOpen: setMobileOpen, containerRef: mobileRef, triggerRef: mobileTriggerRef, panelId: mobilePanelId } = useNavDisclosure(currentMode);
@@ -50,9 +60,10 @@ export default function Navbar() {
   // Explore and first Resources links do, taken from one source so they cannot drift.
   const guestPrimaryLinks = (() => {
     const groups = footerNavigation(null);
-    const explore = groups.find((group) => group.id === 'explore')?.links || [];
+    // The footer-only Access entry stays out of the guest bar.
+    const explore = (groups.find((group) => group.id === 'explore')?.links || []).filter((item) => item.to !== '/access');
     const resources = (groups.find((group) => group.id === 'resources')?.links || []).slice(0, 2);
-    return [...explore, ...resources];
+    return filterNavItems([...explore, ...resources], featureAccess);
   })();
 
   // N-11: the expanded mobile menu is a modal dialog. Focus moves into it on
