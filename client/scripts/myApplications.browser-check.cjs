@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { build } = require('esbuild');
 const { chromium } = require('playwright-core');
@@ -12,7 +13,7 @@ const catalogs = Object.fromEntries(['en', 'fr', 'ar'].map(language => {
   return [language, { translation: Object.fromEntries(['nav', 'statementCenter', 'businessHub', 'common', 'applications'].map(key => [key, legacy[key]])),
     common: JSON.parse(fs.readFileSync(path.join(root, `src/i18n/locales/${language}/common.json`))) }];
 }));
-const shotDir = process.env.MYAPPS_SCREENSHOT_DIR || '/home/hatch/workspace/navbar-account-applications/screenshots';
+const shotDir = process.env.MYAPPS_SCREENSHOT_DIR || path.join(os.tmpdir(), 'oxsteed-myapplications-screenshots');
 const longBusiness = 'Second Business';
 const now = '2026-12-01T12:00:00.000Z';
 
