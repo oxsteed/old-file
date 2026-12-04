@@ -4,6 +4,7 @@ import PageLoadingState from './components/PageLoadingState';
 import { FeatureAccessProvider } from './components/featureAccess/FeatureAccessContext';
 import FeatureAccessRouteGate from './components/featureAccess/FeatureAccessRouteGate';
 import EarlyAccessPage from './pages/EarlyAccessPage';
+import SectorEarlyAccessPage from './pages/SectorEarlyAccessPage';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
@@ -39,6 +40,7 @@ import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
 const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 const HomePage = lazyWithRetry(() => import('./pages/HomePage'));
+const StarterHome = lazyWithRetry(() => import('./components/featureAccess/StarterHome'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
 const InvestorInvitePage = lazyWithRetry(() => import('./pages/InvestorInvitePage'));
 const JoinPage = lazyWithRetry(() => import('./pages/JoinPage'));
@@ -91,6 +93,8 @@ const TwoFactorSetup = lazyWithRetry(() => import('./pages/Settings/TwoFactorSet
 const PasskeysSetup = lazyWithRetry(() => import('./pages/Settings/PasskeysSetup'));
 const SessionsSetup = lazyWithRetry(() => import('./pages/Settings/SessionsSetup'));
 const ApplicationsPage = lazyWithRetry(() => import('./pages/Settings/ApplicationsPage'));
+const AccessPage = lazyWithRetry(() => import('./pages/AccessPage'));
+const AccessWelcomePage = lazyWithRetry(() => import('./pages/AccessPage').then((m) => ({ default: m.AccessWelcomePage })));
 const YourData = lazyWithRetry(() => import('./pages/Settings/YourData'));
 const NotificationSettings = lazyWithRetry(() => import('./pages/Settings/Notifications'));
 const SavedLocations = lazyWithRetry(() => import('./pages/Settings/SavedLocations'));
@@ -553,9 +557,14 @@ export default function App() {
                     {/* ── Impersonation landing (super-admin only, new tab) ── */}
                     <Route path="/impersonate"             element={<ImpersonatePage />} />
                     {/* ── Access control center: early access / private invite ── */}
+                    <Route path="/early-access/sectors" element={<SectorEarlyAccessPage />} />
+                    <Route path="/early-access/sector/:sectorKey" element={<SectorEarlyAccessPage />} />
                     <Route path="/early-access/:featureKey" element={<EarlyAccessPage />} />
+                    {/* Access: every account starts as a customer; other areas open here. */}
+                    <Route path="/access" element={<Guarded><RouteErrorBoundary><AccessPage /></RouteErrorBoundary></Guarded>} />
+                    <Route path="/access/welcome/:sectorKey" element={<Guarded><ProtectedRoute><RouteErrorBoundary><AccessWelcomePage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* ── Public routes ────────────────────────────────────── */}
-                    <Route path="/"                        element={<Guarded>{isStatusHost ? <StatusPage /> : <ModeHomeRoute DiscoveryPage={HomePage} DashboardPage={SmartDashboard} LoadingState={RouteLoadingFallback} />}</Guarded>} />
+                    <Route path="/"                        element={<Guarded>{isStatusHost ? <StatusPage /> : <ModeHomeRoute DiscoveryPage={HomePage} StarterPage={StarterHome} DashboardPage={SmartDashboard} LoadingState={RouteLoadingFallback} />}</Guarded>} />
                     <Route path="/status"                  element={<Guarded><StatusPage /></Guarded>} />
                     <Route path="/login"                   element={<Guarded><Login /></Guarded>} />
                     <Route path="/investor/login"          element={<Navigate to="/login" replace />} />

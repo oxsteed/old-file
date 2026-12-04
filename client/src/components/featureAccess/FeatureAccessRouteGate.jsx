@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useFeatureAccess } from './FeatureAccessContext';
 import { decideRoute, PREVIEW_AUDIENCES } from '../../utils/featureAccess';
 import EarlyAccessPage from '../../pages/EarlyAccessPage';
+import SectorEarlyAccessPage from '../../pages/SectorEarlyAccessPage';
 import PageShell from '../PageShell';
 import PageLoadingState from '../PageLoadingState';
 
@@ -27,8 +28,14 @@ export default function FeatureAccessRouteGate({ children }) {
   const decision = decideRoute(pathname, access);
   let content = children;
   if (decision.action === 'loading') content = <PageShell><PageLoadingState /></PageShell>;
-  else if (decision.action === 'early_access') content = <EarlyAccessPage featureKey={decision.featureKey} embedded />;
-  else if (decision.action === 'upgrade') content = <Navigate to={`/upgrade?feature=${encodeURIComponent(decision.featureKey)}`} replace />;
+  else if (decision.action === 'early_access') {
+    content = decision.sectorKey
+      ? <SectorEarlyAccessPage sectorKey={decision.sectorKey} embedded />
+      : <EarlyAccessPage featureKey={decision.featureKey} embedded />;
+  } else if (decision.action === 'upgrade') {
+    const target = decision.sectorKey ? `sector=${encodeURIComponent(decision.sectorKey)}` : `feature=${encodeURIComponent(decision.featureKey)}`;
+    content = <Navigate to={`/upgrade?${target}`} replace />;
+  }
   else if (decision.action === 'home') content = <Navigate to="/" replace />;
 
   return (

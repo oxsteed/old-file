@@ -9,8 +9,15 @@
  *   1. Legacy env flag kill switch (see featureCatalog envMode) -> off.
  *   2. The database level. A licensed feature set to public or pro without a
  *      valid, unexpired license record is treated as invite_only.
- *   3. Per person: off -> nobody; public -> everyone; pro -> Pro access or a
- *      grant; invite_only -> an active grant or a bridged legacy admission.
+ *   3. The sector level (platform_sectors). The effective level is the
+ *      STRICTER of the feature level and its sector level, so a sector switch
+ *      can close a feature but never opens one: a licensed feature without a
+ *      valid license stays invite_only whatever its sector says.
+ *   4. Per person, both parts must pass. Feature part: off -> nobody;
+ *      public -> everyone; pro -> Pro access or a feature admission;
+ *      invite_only -> a feature admission (grant, parent grant, bridged
+ *      legacy admission, restaurant scope). Sector part: the same, where a
+ *      sector grant or an explicit admission to this feature both count.
  *      Admins pass pro and invite_only (so they can operate the feature) but
  *      never off.
  *
@@ -26,6 +33,15 @@ const logger = require('../../utils/logger');
 const { envFlagEnabled } = require('../../middleware/featureFlags');
 const { hasProAccess } = require('../../utils/trial');
 const { FEATURES, LEVELS, getFeatureDefinition } = require('./featureCatalog');
+const {
+  SECTORS,
+  RECOMMENDED_STARTER,
+  NEW_USER_DAYS_DEFAULT,
+  NEW_USER_DAYS_MAX,
+  getSectorDefinition,
+  sectorKeyForFeature,
+  stricterLevel,
+} = require('./sectorCatalog');
 
 const CACHE_TTL_MS = 10_000;
 const USER_CACHE_TTL_MS = 30_000;
@@ -38,7 +54,55 @@ let snapshotAt = 0;
 let loading = null;
 let seeded = false;
 let started = false;
-const userCache = new Map(); // `${userId}` -> { at, grants:Set, pro:boolean, bridges:Map }
+let sectorSnapshot = null; // Map sectorKey -> { level, updatedAt, updatedBy }
+let starterConfig = null; // { enabled, sectorKeys:string[], newUserDays, updatedAt, updatedBy }
+const userCache = new Map(); // `${userId}` -> { at, grants:Set, sectorGrants:Set, pro, createdAt, role, bridges:Map }
+
+function defaultSectorSnapshot() {
+  return new Map(SECTORS.map((s) => [s.key, { level: s.defaultLevel, updatedAt: null, updatedBy: null }]));
+}
+
+function defaultStarter() {
+  return { enabled: true, sectorKeys: [...RECOMMENDED_STARTER], newUserDays: NEW_USER_DAYS_DEFAULT, updatedAt: null, updatedBy: null };
+}
+
+async function loadSectors() {
+  const nextSectors = defaultSectorSnapshot();
+  let nextStarter = defaultStarter();
+  try {
+    const [sectorRes, starterRes] = await Promise.all([
+      pool.query('SELECT key, access_level, updated_at, updated_by FROM platform_sectors'),
+      pool.query('SELECT enabled, sector_keys, new_user_days, updated_at, updated_by FROM platform_starter_set WHERE id = 1'),
+    ]);
+    for (const row of sectorRes?.rows || []) {
+      const def = getSectorDefinition(row.key);
+      if (!def) continue;
+      nextSectors.set(row.key, {
+        // Staff-only sectors keep their fixed level; unknown values fail closed.
+        level: def.staffOnly ? def.defaultLevel : (LEVELS.includes(row.access_level) ? row.access_level : 'off'),
+        updatedAt: row.updated_at || null,
+        updatedBy: row.updated_by || null,
+      });
+    }
+    const st = starterRes?.rows?.[0];
+    if (st && Array.isArray(st.sector_keys)) {
+      const days = Number.parseInt(st.new_user_days, 10);
+      nextStarter = {
+        enabled: st.enabled !== false,
+        sectorKeys: st.sector_keys.filter((k) => getSectorDefinition(k) && !getSectorDefinition(k).staffOnly),
+        newUserDays: Number.isFinite(days) && days > 0 ? Math.min(days, NEW_USER_DAYS_MAX) : NEW_USER_DAYS_DEFAULT,
+        updatedAt: st.updated_at || null,
+        updatedBy: st.updated_by || null,
+      };
+    }
+  } catch (err) {
+    // Keep the last good sector levels; with none, the catalog defaults.
+    logger.warn?.('featureRegistry: sector load failed', { error: err.message });
+    if (sectorSnapshot) return;
+  }
+  sectorSnapshot = nextSectors;
+  starterConfig = nextStarter;
+}
 
 function defaultRow(def) {
   return { level: def.defaultLevel, requiresLicense: def.requiresLicense, license: null, updatedAt: null, updatedBy: null };
@@ -65,6 +129,7 @@ async function seedMissing() {
 
 async function loadSnapshot() {
   const next = defaultSnapshot();
+  await loadSectors();
   try {
     await seedMissing();
     const { rows } = await pool.query(
@@ -156,11 +221,33 @@ function licenseValid(license, now = new Date()) {
   return endOfDay >= now;
 }
 
+/** Current sector levels (last loaded, or catalog defaults). */
+function getSectorsSync() {
+  return sectorSnapshot || defaultSectorSnapshot();
+}
+
+function getStarterSync() {
+  return starterConfig || defaultStarter();
+}
+
+async function getSectors() {
+  await getRegistry();
+  return getSectorsSync();
+}
+
+/** A sector's own level. Unknown sectors fail closed. */
+function sectorLevelOf(sectorKey) {
+  const def = getSectorDefinition(sectorKey);
+  if (!def) return 'off';
+  const row = getSectorsSync().get(sectorKey);
+  const level = row?.level || def.defaultLevel;
+  return LEVELS.includes(level) ? level : 'off';
+}
+
 /**
- * Effective level for one feature (env + license lock + parent), before any
- * person is considered.
+ * Feature-only level (env + license lock + parent), ignoring its sector.
  */
-function effectiveLevelFrom(registry, key, seen = new Set()) {
+function featureLevelFrom(registry, key, seen = new Set()) {
   const def = getFeatureDefinition(key);
   if (!def) return 'off';
   if (!envAllows(def)) return 'off';
@@ -175,6 +262,17 @@ function effectiveLevelFrom(registry, key, seen = new Set()) {
     if (parentLevel === 'off') return 'off';
   }
   return level;
+}
+
+/**
+ * Effective level for one feature before any person is considered: the
+ * stricter of the feature level and its sector level.
+ */
+function effectiveLevelFrom(registry, key, seen = new Set()) {
+  const featureLevel = featureLevelFrom(registry, key, seen);
+  const sectorKey = sectorKeyForFeature(key);
+  if (!sectorKey) return featureLevel;
+  return stricterLevel(featureLevel, sectorLevelOf(sectorKey));
 }
 
 function effectiveLevelSync(key) {
@@ -269,25 +367,37 @@ async function userContext(userId) {
   const hit = userCache.get(cacheKey);
   if (hit && Date.now() - hit.at < USER_CACHE_TTL_MS) return hit;
   let grants = new Set();
+  let sectorGrants = new Set();
   let pro = false;
+  let createdAt = null;
   try {
-    const [grantRes, userRes] = await Promise.all([
+    const [grantRes, userRes, sectorRes] = await Promise.all([
       pool.query(
         'SELECT feature_key FROM platform_feature_grants WHERE user_id = $1 AND revoked_at IS NULL',
         [userId],
       ),
       pool.query(
-        `SELECT role, tier, membership_tier, subscription_status, trial_ends_at
+        `SELECT role, tier, membership_tier, subscription_status, trial_ends_at, created_at
            FROM users WHERE id = $1`,
         [userId],
       ),
+      pool.query(
+        'SELECT sector_key FROM platform_sector_grants WHERE user_id = $1 AND revoked_at IS NULL',
+        [userId],
+      ).catch((err) => {
+        // Missing sector grants only ever close access (fail closed).
+        logger.warn?.('featureRegistry: sector grants failed', { error: err.message });
+        return { rows: [] };
+      }),
     ]);
     grants = new Set((grantRes.rows || []).map((r) => r.feature_key));
+    sectorGrants = new Set((sectorRes?.rows || []).map((r) => r.sector_key).filter(Boolean));
     pro = hasProAccess(userRes.rows?.[0] || null);
+    createdAt = userRes.rows?.[0]?.created_at || null;
   } catch (err) {
     logger.warn?.('featureRegistry: user context failed', { error: err.message });
   }
-  const ctx = { at: Date.now(), grants, pro, bridges: new Map() };
+  const ctx = { at: Date.now(), grants, sectorGrants, pro, createdAt, bridges: new Map() };
   if (userCache.size >= USER_CACHE_MAX) userCache.delete(userCache.keys().next().value);
   userCache.set(cacheKey, ctx);
   return ctx;
@@ -329,48 +439,148 @@ function normalizePreview(value) {
   return PREVIEW_AS.includes(v) ? v : null;
 }
 
+const passes = (level, admitted, pro) => (
+  level === 'public' || (level === 'pro' && (pro || admitted)) || (level === 'invite_only' && admitted)
+);
+const denyReason = (level) => (level === 'pro' ? 'pro_required' : 'invite_only');
+
 /**
  * Decide access for one person.
  * @param {string} key feature key
  * @param {object|null} user req.user (null/undefined = guest)
  * @param {object} [opts] { params, previewAs } previewAs is honored only for
  *   admins (it lets an admin see the product exactly as that audience does).
- * @returns {Promise<{key, level, allowed, reason, audience}>}
+ * @returns {Promise<{key, level, sector, sectorLevel, allowed, reason, audience}>}
  *   reason: ok | off | pro_required | invite_only | sign_in
  */
 async function resolveAccess(key, user, opts = {}) {
   const def = getFeatureDefinition(key);
   const registry = await getRegistry();
-  const level = def ? effectiveLevelFrom(registry, key) : 'off';
+  const sector = def ? sectorKeyForFeature(key) : null;
+  const sectorLevel = sector ? sectorLevelOf(sector) : 'public';
+  const featureLevel = def ? featureLevelFrom(registry, key) : 'off';
+  const level = def ? stricterLevel(featureLevel, sectorLevel) : 'off';
   const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
   const preview = isAdmin ? normalizePreview(opts.previewAs) : null;
-  const result = (allowed, reason, audience) => ({ key, level, allowed, reason, audience });
+  const result = (allowed, reason, audience) => ({ key, level, sector, sectorLevel, allowed, reason, audience });
 
-  if (def && level === 'off' && !preview && def.pilotEnv && user?.id
+  if (def && featureLevel === 'off' && sectorLevel !== 'off' && !preview && def.pilotEnv && user?.id
       && pilotIds(def.pilotEnv).has(String(user.id))
       && (registry.get(key) || defaultRow(def)).level !== 'off') {
-    // Legacy pilot users keep their env kill-switch bypass (an Off level in
-    // the registry still wins).
-    return result(true, 'ok', 'invited');
+    // Legacy pilot users keep their env kill-switch bypass. An Off level in
+    // the registry still wins, and the sector must still let them in.
+    if (sectorLevel === 'public' || isAdmin) return result(true, 'ok', 'invited');
+    const ctx = await userContext(user.id);
+    const ok = passes(sectorLevel, ctx.sectorGrants.has(sector) || ctx.grants.has(key), ctx.pro);
+    return result(ok, ok ? 'ok' : denyReason(sectorLevel), ok ? 'invited' : (ctx.pro ? 'pro' : 'free'));
   }
   if (!def || level === 'off') return result(false, 'off', preview || (user ? 'member' : 'guest'));
   if (level === 'public') return result(true, 'ok', preview || (user ? 'member' : 'guest'));
 
   if (preview) {
-    if (preview === 'guest') return result(false, level === 'pro' ? 'pro_required' : 'invite_only', 'guest');
+    if (preview === 'guest') return result(false, denyReason(level), 'guest');
     if (preview === 'invited') return result(true, 'ok', 'invited');
     if (preview === 'pro') return result(level === 'pro', level === 'pro' ? 'ok' : 'invite_only', 'pro');
-    return result(false, level === 'pro' ? 'pro_required' : 'invite_only', 'free');
+    return result(false, denyReason(level), 'free');
   }
 
-  if (!user || !user.id) return result(false, level === 'pro' ? 'pro_required' : 'invite_only', 'guest');
+  if (!user || !user.id) return result(false, denyReason(level), 'guest');
   if (isAdmin) return result(true, 'ok', 'admin');
 
-  const invited = await hasInvite(key, def, user.id, opts.params);
-  if (invited) return result(true, 'ok', 'invited');
   const ctx = await userContext(user.id);
-  if (level === 'pro') return result(ctx.pro, ctx.pro ? 'ok' : 'pro_required', ctx.pro ? 'pro' : 'free');
-  return result(false, 'invite_only', ctx.pro ? 'pro' : 'free');
+  const featureAdmitted = featureLevel === 'public' && sectorLevel === 'public'
+    ? true
+    : await hasInvite(key, def, user.id, opts.params);
+  const sectorAdmitted = featureAdmitted || ctx.sectorGrants.has(sector);
+  const featureOk = passes(featureLevel, featureAdmitted, ctx.pro);
+  const sectorOk = passes(sectorLevel, sectorAdmitted, ctx.pro);
+  if (featureOk && sectorOk) {
+    const viaInvite = (featureLevel !== 'public' && !(featureLevel === 'pro' && ctx.pro))
+      || (sectorLevel !== 'public' && !(sectorLevel === 'pro' && ctx.pro));
+    return result(true, 'ok', viaInvite ? 'invited' : (ctx.pro ? 'pro' : 'free'));
+  }
+  const failing = !featureOk ? featureLevel : sectorLevel;
+  return result(false, denyReason(failing), ctx.pro ? 'pro' : 'free');
+}
+
+/**
+ * Decide access to a sector's own surfaces (its API prefixes, client routes,
+ * nav entries and search results) for one person.
+ * @returns {Promise<{sector, level, allowed, reason, audience}>}
+ */
+async function resolveSectorAccess(sectorKey, user, opts = {}) {
+  await getRegistry();
+  const def = getSectorDefinition(sectorKey);
+  const level = def ? sectorLevelOf(sectorKey) : 'off';
+  const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
+  const preview = isAdmin ? normalizePreview(opts.previewAs) : null;
+  const result = (allowed, reason, audience) => ({ sector: sectorKey, level, allowed, reason, audience });
+  if (!def || level === 'off') return result(false, 'off', preview || (user ? 'member' : 'guest'));
+  if (level === 'public') return result(true, 'ok', preview || (user ? 'member' : 'guest'));
+  if (preview) {
+    if (preview === 'invited') return result(true, 'ok', 'invited');
+    if (preview === 'pro') return result(level === 'pro', level === 'pro' ? 'ok' : 'invite_only', 'pro');
+    return result(false, denyReason(level), preview);
+  }
+  if (!user || !user.id) return result(false, denyReason(level), 'guest');
+  if (isAdmin) return result(true, 'ok', 'admin');
+  const ctx = await userContext(user.id);
+  if (ctx.sectorGrants.has(sectorKey)) return result(true, 'ok', 'invited');
+  if (level === 'pro' && ctx.pro) return result(true, 'ok', 'pro');
+  return result(false, denyReason(level), ctx.pro ? 'pro' : 'free');
+}
+
+/**
+ * Starter set state for one person: new accounts (younger than
+ * newUserDays) and guests see only the starter sectors in navigation, plus
+ * any sector they were invited to. Admins and established accounts see
+ * everything they can use. Search is never narrowed by the starter set.
+ */
+async function starterState(user, opts = {}) {
+  await getRegistry();
+  const cfg = getStarterSync();
+  const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
+  const preview = isAdmin ? normalizePreview(opts.previewAs) : null;
+  let active = false;
+  let newUser = false;
+  if (cfg.enabled && cfg.sectorKeys.length) {
+    if (preview) {
+      active = preview === 'guest' || preview === 'free';
+    } else if (!user || !user.id) {
+      active = true;
+    } else if (!isAdmin) {
+      const ctx = await userContext(user.id);
+      const created = ctx.createdAt ? new Date(ctx.createdAt) : null;
+      newUser = Boolean(created && !Number.isNaN(created.getTime())
+        && Date.now() - created.getTime() < cfg.newUserDays * 86_400_000);
+      active = newUser;
+    }
+  }
+  return { active, newUser, sectorKeys: cfg.sectorKeys, newUserDays: cfg.newUserDays };
+}
+
+/** Resolved map for every sector plus the starter set (for /api/feature-access). */
+async function resolveSectors(user, opts = {}) {
+  const starter = await starterState(user, opts);
+  const extra = new Set();
+  if (user?.id && !ADMIN_ROLES.has(user.role)) {
+    const ctx = await userContext(user.id);
+    for (const k of ctx.sectorGrants) extra.add(k);
+  }
+  const sectors = {};
+  for (const def of SECTORS) {
+    if (def.staffOnly) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const r = await resolveSectorAccess(def.key, user, opts);
+    const inStarter = starter.sectorKeys.includes(def.key) || extra.has(def.key);
+    sectors[def.key] = {
+      level: r.level,
+      allowed: r.allowed,
+      reason: r.reason,
+      visible: r.allowed && (!starter.active || inStarter),
+    };
+  }
+  return { sectors, starter: { active: starter.active, sectorKeys: starter.sectorKeys } };
 }
 
 /** Resolved map for every feature (used by /api/feature-access). */
@@ -407,6 +617,8 @@ function _resetForTests() {
   loading = null;
   seeded = false;
   started = false;
+  sectorSnapshot = null;
+  starterConfig = null;
   userCache.clear();
 }
 
@@ -424,6 +636,15 @@ module.exports = {
   effectiveLevelSync,
   resolveAccess,
   resolveAll,
+  resolveSectorAccess,
+  resolveSectors,
+  userContext,
+  starterState,
+  getSectors,
+  getSectorsSync,
+  getStarterSync,
+  sectorLevelOf,
+  featureLevelFrom,
   isFeatureOn,
   isLevelOn,
   normalizePreview,

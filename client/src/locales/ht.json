@@ -102,7 +102,11 @@
       "requestFailed": "Nou pa t ka voye demann ou. Tanpri eseye ankò.",
       "youreIn": "Ou gen aksè a {{name}}",
       "continue": "Kontinye",
-      "footnote": "Envitasyon yo pèsonèl epi yo mache sèlman ak adrès imèl yo te voye yo a."
+      "footnote": "Envitasyon yo pèsonèl epi yo mache sèlman ak adrès imèl yo te voye yo a.",
+      "sectorLead": "{{name}} louvri sou envitasyon sèlman pou kounye a. Si ou resevwa yon kòd envitasyon, tape l anba a.",
+      "sectorCodeTitle": "Tape kòd envitasyon ou",
+      "sectorCodeLead": "Sèvi ak kòd ki nan imèl ou a pou louvri espas OxSteed yo envite w ladan yo.",
+      "sectorYoureIn": "Ou antre"
     },
     "admin": {
       "title": "Sant kontwòl aksè",
@@ -119,7 +123,9 @@
         "invites": "Envitasyon",
         "requests": "Demann",
         "audit": "Jounal odit",
-        "licenses": "Lisans"
+        "licenses": "Lisans",
+        "sectors": "Sektè",
+        "starter": "Seri depa"
       },
       "search": "Chèche fonksyon",
       "filterLevel": "Filtre pa nivo",
@@ -144,7 +150,8 @@
         "waiting": "N ap tann yon lòt administratè",
         "cancel": "Anile demann nan",
         "approve": "Apwouve",
-        "reject": "Refize"
+        "reject": "Refize",
+        "sectorBanner": "Sektè {{name}}: {{from}} → {{to}} ap tann yon dezyèm admin (mande pa {{admin}})."
       },
       "confirm": {
         "levelTitle": "Chanje aksè pou {{name}}?",
@@ -283,8 +290,401 @@
         "reason_required": "Tanpri ajoute yon rezon (omwen 5 karaktè).",
         "invite_email_invalid": "Youn oswa plizyè adrès imèl pa valab.",
         "license_expired": "Lisans sa a deja ekspire.",
-        "already_requires_license": "Fonksyon sa a deja bezwen lisans."
-      }
+        "already_requires_license": "Fonksyon sa a deja bezwen lisans.",
+        "sector_not_found": "Nou pa jwenn sektè sa a.",
+        "invalid_level": "Nivo aksè sa a pa konnen.",
+        "bulk_too_large": "Twòp eleman an menm tan. Chwazi mwens epi eseye ankò.",
+        "sector_required": "Chwazi omwen yon sektè.",
+        "feature_required": "Chwazi omwen yon fonksyon.",
+        "starter_empty": "Chwazi omwen yon sektè pou moun ki nouvo.",
+        "starter_staff_sector": "Sektè anplwaye pa ka nan seri depa a.",
+        "starter_days_invalid": "Peryòd nouvo itilizatè a dwe ant 1 ak 365 jou.",
+        "starter_sector_not_public": "Se sèlman sektè ki louvri pou tout moun ki ka nan seri depa a.",
+        "starter_too_large": "Twòp sektè.",
+        "sector_invite_off": "Ou pa ka pataje yon sektè ki fèmen pa envitasyon. Limen l anvan.",
+        "sector_invite_staff": "Ou pa ka pataje sektè anplwaye pa envitasyon.",
+        "batch_not_found": "Anyen p ap tann nan lo sa a.",
+        "change_not_pending": "Chanjman sa a pa p tann ankò.",
+        "invite_expiry_invalid": "Chwazi yon ekspirasyon ant 1 ak 90 jou.",
+        "invite_target_required": "Ajoute omwen yon imèl.",
+        "invite_batch_too_large": "200 envitasyon maksimòm an menm tan.",
+        "invite_user_not_found": "Nou pa jwenn youn oswa plizyè moun."
+      },
+      "kicker": "Admin · Platfòm",
+      "new": "Nouvo",
+      "sectorTiles": {
+        "label": {
+          "public": "Piblik",
+          "pro": "Abònman Pro",
+          "invite_only": "Sou envitasyon",
+          "off": "Fèmen"
+        },
+        "hint": {
+          "public": "sou {{total}} sektè · {{starter}} nan seri depa a",
+          "pro": "Manm Pro ak moun ki envite",
+          "invite_only": "{{invited}} moun envite nan sektè sa yo",
+          "off": "{{staff}} se pou anplwaye sèlman"
+        }
+      },
+      "sectors": {
+        "search": "Chèche sektè…",
+        "filterAccess": "Filtre pa aksè",
+        "accessAny": "Aksè: tout",
+        "staffOnly": "Anplwaye sèlman",
+        "filterStarter": "Filtre pa seri depa",
+        "starterAny": "Seri depa: tout",
+        "starterYes": "Nan seri depa a",
+        "starterNo": "Pa nan seri depa a",
+        "filterLicensed": "Filtre pa fonksyon ki gen lisans",
+        "licensedAny": "Fonksyon ki gen lisans: tout",
+        "licensedYes": "Ki gen fonksyon ak lisans",
+        "licensedNo": "Ki pa gen fonksyon ak lisans",
+        "count": "{{count}} sektè",
+        "starterNote": "Nouvo itilizatè yo wè sèlman seri depa a ({{count}} sektè). Envite yon moun nan yon sektè epi l ap jwenn tout fonksyon ki deja louvri nan sektè sa a.",
+        "selectAll": "Chwazi tout",
+        "selectGroup": "Chwazi tout nan {{group}}",
+        "col": {
+          "sector": "Sektè",
+          "access": "Aksè",
+          "features": "Fonksyon pa nivo",
+          "invited": "Envite",
+          "starter": "Depa"
+        },
+        "groups": {
+          "starter": "Chak jou · seri depa",
+          "public_other": "Louvri, pa nan meni depa a",
+          "pro": "Abònman Pro",
+          "invite_only": "Sou envitasyon",
+          "off": "Fèmen"
+        },
+        "starterTag": "Depa",
+        "staffTag": "Anplwaye",
+        "accessFor": "Aksè pou {{name}}",
+        "pendingTo": "Ap tann yon dezyèm admin → {{level}}",
+        "noFeatures": "Pa gen fonksyon ki kontwole",
+        "featureCount": {
+          "public": "{{count}} piblik",
+          "pro": "{{count}} pro",
+          "invite_only": "{{count}} sou envitasyon",
+          "off": "{{count}} fèmen"
+        },
+        "lockedHint": "Fonksyon ki gen lisans yo rete bloke sou envitasyon jiskaske yo anrejistre yon lisans",
+        "yes": "Wi",
+        "footnote": "35 sektè ki soti nan kat sektè 2 desanm nan. Yon sektè Piblik kenbe fonksyon ki gen lisans yo sou envitasyon jiskaske yo anrejistre yon lisans epi yon dezyèm admin apwouve. Espas pou anplwaye sèlman yo rete kache pou kliyan menm lè yo limen."
+      },
+      "bulk": {
+        "label": "Aksyon an gwo",
+        "selected": "{{count}} chwazi",
+        "sectorHint": "Mete aksè pou tout sektè ou chwazi yo an menm tan.",
+        "featureHint": "Mete aksè pou tout fonksyon ou chwazi yo an menm tan.",
+        "set": {
+          "public": "Mete Piblik",
+          "pro": "Mete Pro",
+          "invite_only": "Mete sou envitasyon",
+          "off": "Fèmen"
+        },
+        "invite": "Envite moun",
+        "clear": "Efase",
+        "confirmKicker": "Konfime chanjman an gwo",
+        "confirmTitle": {
+          "sectors": "Mete {{count}} sektè sou {{level}}?",
+          "features": "Mete {{count}} fonksyon sou {{level}}?"
+        },
+        "confirmLead": {
+          "sectors": "Sektè ou chwazi yo ap pase sou {{level}}. Fonksyon ki deja louvri yo ap swiv. Fonksyon ki gen lisans yo rete kote yo ye.",
+          "features": "Fonksyon ou chwazi yo ap pase sou {{level}}. Fonksyon ki gen lisans yo rete kote yo ye oswa yo tann yon dezyèm admin."
+        },
+        "mixed": "Melanje",
+        "rows": {
+          "apply": {
+            "sectors": "Sektè ki chanje kounye a",
+            "features": "Fonksyon ki chanje kounye a"
+          },
+          "featuresChanged": "Fonksyon aksè yo chanje",
+          "skipped": "Sote",
+          "skippedHint": "Deja nan nivo sa a, ap tann apwobasyon oswa pou anplwaye sèlman",
+          "heldBack": "Eleman ki gen lisans ki rete kote yo ye",
+          "pending": "Bezwen yon dezyèm admin",
+          "pendingCount": "{{count}} ap tann"
+        },
+        "heldBackTitle": "{{count}} eleman ki gen lisans rete sou envitasyon.",
+        "heldBackBody": "Yon chanjman pa janm louvri yo; fòk gen yon lisans anrejistre ak yon dezyèm admin anvan.",
+        "pendingBody": "bezwen yon dezyèm admin paske yo ta louvri fonksyon ki gen lisans. Rès la aplike touswit.",
+        "reason": "Rezon (obligatwa, ale nan jounal odit la)",
+        "reasonPlaceholder": "Poukisa w ap fè chanjman sa a?",
+        "ack": "Mwen konprann {{heldBack}} eleman ki gen lisans pa chanje epi {{pending}} chanjman ap tann yon dezyèm admin.",
+        "ctaApply": "Aplike sou {{count}}",
+        "ctaPending": "Mande apwobasyon yon dezyèm admin",
+        "footnote": "{{count}} chanje depi ou konfime. {{pending}} ki bezwen apwobasyon yo pa chanje jiskaske yon lòt admin apwouve.",
+        "done": "Fini: {{applied}} aplike, {{pending}} ap tann yon dezyèm admin, {{held}} rete kote yo ye."
+      },
+      "detail": {
+        "crumb": "Admin · Platfòm",
+        "kicker": "Sektè",
+        "lead": "Sektè a sou {{level}}. Fonksyon ki gen lisans li yo ({{count}}) kenbe pwòp seri pa yo.",
+        "back": "Retounen nan sektè yo",
+        "sectorAccess": "Aksè sektè",
+        "inStarter": "Nan seri depa a",
+        "notInStarter": "Pa nan seri depa a",
+        "features": "Fonksyon",
+        "invited": "Moun envite",
+        "invitedHint": "Yo deja gen tout fonksyon ki louvri nan sektè sa a",
+        "pending": "Apwobasyon ap tann",
+        "pendingHint": "{{from}} → {{to}}, ap tann yon dezyèm admin",
+        "nonePending": "Anyen p ap tann",
+        "featuresIn": "Fonksyon nan sektè sa a",
+        "featuresHint": "Chwazi plizyè epi regle yo ansanm. Liy ki gen lisans yo montre yon seri sou Piblik.",
+        "selectOpen": "Chwazi sa ki louvri",
+        "col": {
+          "feature": "Fonksyon",
+          "license": "Lisans",
+          "lastChange": "Dènye chanjman"
+        },
+        "lockedLine": "Piblik bloke jiskaske yo anrejistre yon lisans. Yon chanjman sektè p ap louvri l.",
+        "systemDefault": "Valè pa defo",
+        "notRequired": "Pa obligatwa",
+        "selectedSector": "Sektè ou chwazi",
+        "licensedNote": "Sektè sa a gen {{count}} fonksyon ki gen lisans. Lè w louvri sektè a, li parèt nan meni an, men fonksyon sa yo rete sou envitasyon oswa fèmen jiskaske yo anrejistre yon lisans.",
+        "invites": "Envitasyon",
+        "inviteUsers": "Envite itilizatè",
+        "noInvites": "Poko gen envitasyon sektè.",
+        "inviteNote": "Yon envitasyon sektè bay tout fonksyon ki deja louvri isit la. Fonksyon ki fèmen yo pa ladan.",
+        "history": "Istwa chanjman",
+        "historyLine": "{{from}} → {{to}}",
+        "noHistory": "Poko gen chanjman.",
+        "status": {
+          "applied": "aplike",
+          "pending_second_approval": "ap tann yon dezyèm admin",
+          "rejected": "refize",
+          "cancelled": "anile",
+          "expired": "ekspire"
+        }
+      },
+      "starter": {
+        "lead": "Chwazi sektè Piblik yon nouvo itilizatè wè an premye. Rès yo pa parèt nan meni l ni sou paj akèy li, konsa aplikasyon an pi senp. Yo ka envite l nan plis sektè pita.",
+        "reset": "Retounen sou rekòmandasyon yo",
+        "save": "Anrejistre seri depa a",
+        "onlyPublic": "Se sèlman sektè Piblik ki ka nan seri depa a. Sektè sou envitasyon, Pro oswa fèmen parèt anba a, dezaktive, jiskaske yo louvri. Fonksyon ki gen lisans nan yon sektè depa kenbe pwòp seri pa yo.",
+        "inSet": "Nan seri depa a · {{count}} sektè",
+        "inSetHint": "Se sa yon kont tou nèf wè.",
+        "enabled": "Senplifye pou nouvo itilizatè",
+        "emptySet": "Poko gen sektè nan seri depa a.",
+        "publicOther": "Piblik, pa nan meni an",
+        "publicOtherHint": "Yo toujou disponib nan rechèch, men yo pa pran plas nan meni ak paj akèy senplifye a.",
+        "hidden": "Kache nan meni nouvo yo",
+        "notEligible": "Poko kalifye",
+        "notEligibleHint": "Louvri sektè a sou Piblik anvan, epi ajoute l nan seri depa a.",
+        "why": {
+          "pro": "Abònman Pro — ajoute l lè li Piblik",
+          "invite_only": "Sou envitasyon — louvri sektè a anvan",
+          "off": "Fèmen — louvri sektè a anvan"
+        },
+        "staffNever": "Espas pou anplwaye sèlman pa janm ka nan seri depa a.",
+        "previewTitle": "Gade tankou yon nouvo itilizatè",
+        "previewBadge": "Vizitè · seri depa",
+        "previewLead": "Sa yon moun tou nèf ta wè premye jou a ak seri depa sa a.",
+        "days": "Peryòd nouvo itilizatè (jou)",
+        "daysHint": "Kont ki pi jèn yo wè seri depa a. Vizitè yo toujou wè l.",
+        "saveTitle": "Anrejistre seri depa a?",
+        "saveBody": "{{count}} sektè pou kont ki gen mwens pase {{days}} jou.",
+        "saved": "Seri depa a anrejistre.",
+        "showMore": "Montre {{count}} lòt sektè sou envitasyon, Pro oswa fèmen",
+        "showFewer": "Montre mwens"
+      },
+      "sectorInvite": {
+        "title": "Nouvo envitasyon sektè",
+        "multi": "Plizyè sektè",
+        "sendTo": "Voye bay",
+        "emailPlaceholder": "Tape yon lòt adrès…",
+        "remove": "Retire {{email}}",
+        "people": "Moun: {{count}}",
+        "sectors": "Sektè yo ka jwenn",
+        "open": "{{count}} fonksyon louvri",
+        "openWithOff": "{{count}} louvri · {{off}} fèmen, pa ladan",
+        "selected": "Chwazi: {{count}}. Yon envitasyon sektè bay tout fonksyon ki deja louvri nan sektè sa a.",
+        "expires": "Ekspire",
+        "inDays": "Nan {{count}} jou",
+        "type": "Kalite envitasyon",
+        "typeValue": "Imèl + kòd pou itilize",
+        "note": "Nòt pou moun k ap resevwa l (si w vle)",
+        "send": "Voye envitasyon ({{count}})",
+        "sent": "Envitasyon sektè yo voye.",
+        "getTitle": "Sa yo pral jwenn",
+        "getLead": "Se ou sèlman ki wè sa. Imèl yo ak paj kòd la dekri pwodwi a yon fason senp.",
+        "getSummary": "{{people}} moun · {{sectors}} sektè · {{features}} fonksyon louvri",
+        "noneOpen": "Poko gen fonksyon louvri.",
+        "leftOut": "Pa ladan ({{count}}):",
+        "later": "Si pita ou louvri plis fonksyon nan sektè sa yo, ou ka elaji aksè a depi paj sektè a. Envitasyon sa a pa bay otomatikman fonksyon yo limen apre yo aksepte l.",
+        "recent": "Dènye envitasyon sektè",
+        "colWhen": "Dat",
+        "colEmail": "Imèl",
+        "colSectors": "Sektè",
+        "colStatus": "Estati",
+        "featureInvites": "Envitasyon fonksyon"
+      },
+      "subtitleSectors": "Deside, pou chak sektè ak fonksyon ki ladan l, kiyès ki ka sèvi avè l. Lè w fèmen yon sektè, li disparèt nan meni an, nan rechèch ak nan lyen yo. Fonksyon ki gen lisans yo kenbe pwòp seri pa yo — yon chanjman sektè pa janm louvri yo."
+    },
+    "sectors": {
+      "customer_jobs": "Travay ak sèvis",
+      "food": "Manje",
+      "helper": "Èd",
+      "business_owner": "Mèt biznis",
+      "business_team": "Ekip biznis",
+      "restaurant_owner": "Mèt restoran / biwo santral",
+      "restaurant_team": "Ekip restoran / kès / pewòl",
+      "local_delivery": "Livrezon lokal",
+      "logistics": "Lojistik / machandiz",
+      "consultant": "Konsiltan",
+      "tool_rental": "Lokasyon zouti / ekipman",
+      "franchise": "Franchiz",
+      "investor": "Envestisè",
+      "fundraiser": "Kolèk lajan",
+      "household_life": "Kay ak lavi chak jou",
+      "household_delegate": "Delege kay",
+      "recipient_sponsor": "Benefisyè ak parenn",
+      "property_manager": "Jeran pwopriyete / enstalasyon",
+      "careers": "Karyè",
+      "media": "Medya / kreyatè",
+      "direct_booking": "Rezèvasyon dirèk",
+      "product_marketplace": "Mache pwodwi",
+      "partner_affiliate": "Patnè / afilye / founisè",
+      "learn": "Aprann / mantò / travay",
+      "oxsteed_credit": "OxSteed Credit",
+      "restaurant_credit": "Kredi restoran",
+      "bookkeeper": "Kontab / relve / oditè",
+      "support_agent": "Ajan sipò",
+      "reviewer": "Revizè / jesyon aksè",
+      "admin_ops": "Admin / ekip operasyon",
+      "discover": "Dekouvri / chèche",
+      "calendar": "Kalandriye / randevou",
+      "translator": "Tradiktè",
+      "device_kiosk": "Kont aparèy / kyòs",
+      "vortex_network": "Vortex ak rezo"
+    },
+    "sectorSub": {
+      "customer_jobs": "Kliyan — travay ak sèvis",
+      "food": "Kliyan / moun k ap manje",
+      "helper": "Moun ki bay sèvis",
+      "business_owner": "Espas mèt biznis",
+      "business_team": "Anplwaye ak wòl nan ekip la",
+      "restaurant_owner": "Mèt restoran ak biwo santral",
+      "restaurant_team": "Manadjè, anplwaye, kesye ak aparèy",
+      "local_delivery": "Chofè livrezon ak kòmand lokal",
+      "logistics": "Anbakman, machandiz ak depo",
+      "consultant": "Konsiltan ak konseye",
+      "tool_rental": "Lokasyon zouti ak ekipman",
+      "franchise": "Mèt franchiz ak kandida",
+      "investor": "Envestisman ak prè",
+      "fundraiser": "Òganizatè ak donatè",
+      "household_life": "Kay ak lavi chak jou, ansanm ak swen machin",
+      "household_delegate": "Moun ki ede jere yon kay",
+      "recipient_sponsor": "Parenn ak moun yo sipòte",
+      "property_manager": "Jeran pwopriyete ak enstalasyon",
+      "careers": "Karyè — moun k ap chèche travay ak patwon",
+      "media": "Medya ak kreyatè",
+      "direct_booking": "Rezèvasyon dirèk ak biznis",
+      "product_marketplace": "Mache pwodwi ak twous",
+      "partner_affiliate": "Patnè, afilye ak founisè",
+      "learn": "Elèv, mantò ak pwogram travay",
+      "oxsteed_credit": "OxSteed Credit — bous kliyan",
+      "restaurant_credit": "Kredi restoran, règleman ak kyòs kès",
+      "bookkeeper": "Kontab, relve ak oditè",
+      "support_agent": "Ekip sipò",
+      "reviewer": "Revizè ak jesyon aksè",
+      "admin_ops": "Admin, super-admin ak ekip operasyon",
+      "discover": "Dekouvèt ak rechèch pataje",
+      "calendar": "Kalandriye pataje ak randevou",
+      "translator": "Tradiksyon an dirèk",
+      "device_kiosk": "Kont aparèy, kyòs ak entegrasyon",
+      "vortex_network": "Espas Vortex ak rezo biznis"
+    },
+    "sectorNav": {
+      "customer_jobs": "Travay",
+      "food": "Manje",
+      "helper": "Èd",
+      "business_owner": "Biznis",
+      "business_team": "Ekip",
+      "restaurant_owner": "Restoran",
+      "restaurant_team": "Ekip restoran",
+      "local_delivery": "Livrezon",
+      "logistics": "Lojistik",
+      "consultant": "Konsiltasyon",
+      "tool_rental": "Lokasyon zouti",
+      "franchise": "Franchiz",
+      "investor": "Envesti",
+      "fundraiser": "Kolèk",
+      "household_life": "Kay",
+      "household_delegate": "Èd pou kay",
+      "recipient_sponsor": "Parennaj",
+      "property_manager": "Pwopriyete",
+      "careers": "Karyè",
+      "media": "Medya",
+      "direct_booking": "Rezève",
+      "product_marketplace": "Mache",
+      "partner_affiliate": "Patnè",
+      "learn": "Aprann",
+      "oxsteed_credit": "Kredi",
+      "restaurant_credit": "Kredi restoran",
+      "bookkeeper": "Relve",
+      "support_agent": "Sipò",
+      "reviewer": "Revizyon",
+      "admin_ops": "Admin",
+      "discover": "Dekouvri",
+      "calendar": "Kalandriye",
+      "translator": "Tradiktè",
+      "device_kiosk": "Aparèy",
+      "vortex_network": "Rezo"
+    },
+    "sectorCard": {
+      "customer_jobs": "Jwenn moun toupre w pou demenaje, reparasyon, netwayaj ak plis ankò.",
+      "food": "Kòmande nan restoran toupre w pou pran, pou livre oswa pou manje sou plas.",
+      "helper": "Ofri konpetans ou, pran travay epi touche pou travay toupre w.",
+      "business_owner": "Jere pwofil biznis ou, sèvis ou ak zouti pou grandi.",
+      "business_team": "Zouti pou moun ki travay ak yon biznis.",
+      "restaurant_owner": "Meni, lè louvri, lokal, anplwaye ak rapò.",
+      "restaurant_team": "Kès, kizin, pwentaj ak fich peman.",
+      "local_delivery": "Voye ak livre bagay nan vil la.",
+      "logistics": "Planifye anbakman epi swiv machandiz.",
+      "consultant": "Rezève oswa ofri konsèy ekspè.",
+      "tool_rental": "Lwe zouti ak ekipman toupre w.",
+      "franchise": "Dekouvri epi jere yon franchiz.",
+      "investor": "Sipòte biznis lokal epi swiv angajman ou.",
+      "fundraiser": "Ranmase lajan pou yon kòz oswa yon pwojè.",
+      "household_life": "Kay, machin ak èd chak jou — pou kay la mache byen.",
+      "household_delegate": "Ede jere yon kay yo te ajoute w ladan.",
+      "recipient_sponsor": "Sipòte yon moun oswa resevwa sipò.",
+      "property_manager": "Jere pwopriyete, inite ak antretyen.",
+      "careers": "Jwenn yon tan travay oswa yon djob plen tan toupre w.",
+      "media": "Pataje epi dekouvri istwa ak kreyatè lokal.",
+      "direct_booking": "Rezève sèvis dirèkteman ak yon biznis.",
+      "product_marketplace": "Pyès, twous ak founiti pou travay w ap bay oswa w ap fè.",
+      "partner_affiliate": "Touche rekonpans epi founi rezo a.",
+      "learn": "Kou, mantò ak pwogram travay.",
+      "oxsteed_credit": "Bous OxSteed Credit ou.",
+      "restaurant_credit": "Kredi ak règleman pou restoran.",
+      "bookkeeper": "Relve ak demann odit.",
+      "support_agent": "Zouti sipò pou anplwaye.",
+      "reviewer": "Zouti revizyon pou anplwaye.",
+      "admin_ops": "Administrasyon anplwaye.",
+      "discover": "Chèche tout sa ki toupre w.",
+      "calendar": "Tout randevou ou nan yon sèl kote.",
+      "translator": "Tradui konvèsasyon an tan reyèl.",
+      "device_kiosk": "Kont aparèy anplwaye.",
+      "vortex_network": "Travay nan tout rezo biznis ou."
+    },
+    "home": {
+      "welcome": "Byenvini",
+      "welcomeName": "Bon retou, {{name}}",
+      "title": "Kisa ou bezwen jodi a?",
+      "lead": "Chèche travay, manje, anons ak djob toupre w.",
+      "searchLabel": "Chèche sou OxSteed",
+      "searchPlaceholder": "Eseye « manje aswè », « èd pou demenaje » oswa « kizinye »…",
+      "search": "Chèche",
+      "explore": "Eksplore",
+      "navHome": "Akèy",
+      "moreTitle": "Plis ap vini",
+      "moreBody": "Nouvo fason pou itilize OxSteed ap parèt isit la lè yo pare. Ou pa bezwen fè anyen.",
+      "browseAll": "Gade tout"
     }
   },
   "reservationRequest": {
@@ -2292,7 +2692,7 @@
     "resumeSubmit": "Kontinye enskripsyon",
     "resumeTitle": "Kontinye yon enskripsyon ou te kòmanse",
     "title": "Kreye kont ou",
-    "subtitle": "Yon kont. Se ou ki chwazi.",
+    "subtitle": "Yon sèl kont. Kòmanse kòm kliyan.",
     "headline": "Pwochen opòtinite ou",
     "headlineAccent": "kòmanse isit la.",
     "intro": "Jwenn èd lokal, pataje konpetans ou oswa devlope biznis ou.",
@@ -2303,87 +2703,9 @@
     "benefitSkillsText": "Fè eksperyans ou tounen opòtinite.",
     "benefitBusiness": "Devlope biznis ou",
     "benefitBusinessText": "Jwenn talan epi rive jwenn plis moun toupre ou.",
-    "modePrompt": "Kijan ou pral sèvi ak OxSteed?",
     "setupNote": "Lòt fason pou itilize OxSteed",
-    "intentNote": "Tout moun kòmanse ak aksè kliyan. Chwazi chemen ki pi byen dekri bezwen ou; pwosesis admisyon an kòmanse apre verifikasyon.",
-    "moreWays": "Plis fason pou itilize OxSteed",
-    "changeGoal": "Chanje objektif",
     "invitedGoal": "Antre nan ekip ki envite ou a",
     "invitedGoalHelp": "Kreye kont kliyan ou epi verifye imèl ou. Apre sa, li envitasyon ou epi reponn li.",
-    "personas": {
-      "customer": {
-        "title": "Jwenn èd lokal",
-        "description": "Pibliye yon travay, jwenn èd epi kòmande manje."
-      },
-      "helper": {
-        "title": "Ofri sèvis",
-        "description": "Kreye pwofil sèvis, reponn opòtinite epi touche."
-      },
-      "businessOwner": {
-        "title": "Dirije yon biznis",
-        "description": "Kreye prezans biznis ou epi jere travay li."
-      },
-      "businessTeam": {
-        "title": "Antre nan yon ekip biznis",
-        "description": "Travay pou yon biznis ki envite w ak zouti limite."
-      },
-      "restaurantOwner": {
-        "title": "Dirije yon restoran",
-        "description": "Mete restoran an kanpe epi jere operasyon li."
-      },
-      "restaurantTeam": {
-        "title": "Travay nan yon restoran",
-        "description": "Sèvi sèlman ak zouti kote yo ba w aksè."
-      },
-      "logistics": {
-        "title": "Transpò ak livrezon",
-        "description": "Kowòdone anbake, livrezon oswa dispatch."
-      },
-      "consultant": {
-        "title": "Konsilte kliyan",
-        "description": "Pataje konesans ou nan travay ki apwouve."
-      },
-      "equipmentOwner": {
-        "title": "Lis ekipman",
-        "description": "Ofri zouti ak ekipman pou itilizasyon lokal."
-      },
-      "franchise": {
-        "title": "Dirije yon franchiz",
-        "description": "Swiv enskripsyon teritwa ak preparasyon."
-      },
-      "investorReporting": {
-        "title": "Wè rapò envestisè",
-        "description": "Mande rapò pou antite ki elijib; sa pa pèmèt envestisman."
-      },
-      "creditParticipant": {
-        "title": "Patisipe nan OxSteed Credit",
-        "description": "Swiv enskripsyon ak elijiblite pwogram Credit."
-      },
-      "partnerAffiliate": {
-        "title": "Patnè oswa afilye",
-        "description": "Antre nan yon pwogram patnè ki apwouve."
-      },
-      "workforceLearning": {
-        "title": "Aprann oswa anseye",
-        "description": "Antre nan pwogram travay oswa aprantisaj."
-      },
-      "reviewer": {
-        "title": "Revize aplikasyon",
-        "description": "Mande aksè entèn pou travay otorize."
-      },
-      "supportAgent": {
-        "title": "Ede kliyan",
-        "description": "Mande aksè entèn kòm ajan sipò."
-      },
-      "operationsStaff": {
-        "title": "Jere operasyon",
-        "description": "Mande aksè operasyon entèn ki otorize."
-      },
-      "deviceServiceAccount": {
-        "title": "Konekte yon aparèy oswa sèvis",
-        "description": "Sèvi ak kredansyèl ki pa moun yo bay pa administratè."
-      }
-    },
     "admission": {
       "baseline": "Aksè kliyan disponib touswit.",
       "platform_review": "Apre verifikasyon imèl, fini revizyon platfòm lan. Zouti pwoteje yo mande apwobasyon ak aktivasyon.",
@@ -4110,7 +4432,8 @@
     "vortexCodeError": "Tanpri antre yon kòd aksè ki valab.",
     "vortexCodeRedeemed": "Ou rantre nan {{name}}.",
     "vortexCodePending": "Demann voye. Yo avèti pwopriyetè a pou apwouve aksè ou.",
-    "creditTerms": "Kondisyon OxSteed Credit"
+    "creditTerms": "Kondisyon OxSteed Credit",
+    "access": "Aksè"
   },
   "accountTermination": {
     "pageTitle": "Règleman Fèmti Kont",
@@ -51430,6 +51753,140 @@
         "bodyHtml": "<p>Antre kòd sa a sou paj envitasyon an apre ou louvri lyen anba a.</p>",
         "ctaLabel": "Louv envitasyon ou",
         "expiresNote": "Ekspire {{expiresAt}}"
+      }
+    }
+  },
+  "access": {
+    "title": "Aksè",
+    "kicker": "OxSteed",
+    "lead": "Ou konekte kòm kliyan. Louvri yon espas ki pare, oswa fè yon demann pou yon espas ki bezwen kèk lòt detay.",
+    "leadGuest": "Konekte pou w wè espas ou ka itilize ak envitasyon ki mache ak imel ou.",
+    "signIn": "Konekte",
+    "createAccount": "Kreye yon kont",
+    "invitedKicker": "Ou resevwa yon envitasyon",
+    "invitedLead": "Envitasyon sa a mache ak {{email}}. Ou ka kòmanse itilize espas sa a touswit.",
+    "invitedLeadPlain": "Ou ka kòmanse itilize espas sa a touswit.",
+    "readyTitle": "Pare pou itilize",
+    "applyTitle": "Mande aksè",
+    "badge": {
+      "ready": "Pare pou itilize",
+      "approved": "Pare",
+      "inReview": "Nan revizyon",
+      "draft": "Pa fini",
+      "needsInfo": "Bezwen detay"
+    },
+    "reviewNote": "N ap voye yon imel ba ou lè li pare.",
+    "action": {
+      "open": "Louvri",
+      "apply": "Fè demann",
+      "continue": "Kontinye",
+      "view": "Gade",
+      "upgrade": "Pase Pro",
+      "signIn": "Konekte"
+    },
+    "emptyApply": "Pa gen lòt bagay pou w mande kounye a.",
+    "emptyReady": "Pa gen anyen la a kounye a.",
+    "unavailable": "Nou pa t kapab chaje aksè ou kounye a. Tanpri eseye ankò nan yon ti moman.",
+    "retry": "Eseye ankò",
+    "loading": "N ap chaje aksè ou…",
+    "welcome": {
+      "kicker": "Ou resevwa yon envitasyon",
+      "title": "{{name}} pare pou ou",
+      "lead": "Byenveni, {{firstName}}. Ou ka antre dirèkteman nan espas sa a, san demann.",
+      "leadPlain": "Byenveni. Ou ka antre dirèkteman nan espas sa a, san demann.",
+      "enter": "Antre nan {{name}}",
+      "back": "Aksè"
+    },
+    "areas": {
+      "helper": {
+        "title": "Èd",
+        "body": "Ofri konpetans ou, pran travay toupre ou, epi touche lajan pou travay ou deja konn fè.",
+        "short": "Èd"
+      },
+      "product_marketplace": {
+        "title": "Mache pwodwi",
+        "body": "Pyès, kit ak materyèl pou travay w ap bay oswa w ap fè.",
+        "short": "Mache"
+      },
+      "media": {
+        "title": "Medya ak kreyatè",
+        "body": "Pataje epi dekouvri istwa ak kreyatè lokal.",
+        "short": "Medya"
+      },
+      "learn": {
+        "title": "Aprann",
+        "body": "Kou, mantò ak pwogram fòmasyon pou travay.",
+        "short": "Aprann"
+      },
+      "careers": {
+        "title": "Travay",
+        "body": "Jwenn yon shift oswa yon travay aplentan toupre ou.",
+        "short": "Travay"
+      },
+      "translator": {
+        "title": "Tradiktè",
+        "body": "Tradui konvèsasyon an tan reyèl.",
+        "short": "Tradiktè"
+      },
+      "business_owner": {
+        "title": "Pwopriyetè biznis",
+        "body": "Mete biznis ou, jere kliyan ou, epi mennen operasyon chak jou.",
+        "short": "Biznis"
+      },
+      "restaurant_owner": {
+        "title": "Pwopriyetè restoran",
+        "body": "Meni, lè, kote, anplwaye ak rapò pou restoran ou.",
+        "short": "Restoran"
+      },
+      "local_delivery": {
+        "title": "Livrezon lokal",
+        "body": "Livre kòmand nan zòn ou epi touche pou chak livrezon ou fini.",
+        "short": "Livrezon"
+      },
+      "consultant": {
+        "title": "Konsiltan",
+        "body": "Pataje ekspètiz ou ak biznis lokal ak kliyan ki aksepte.",
+        "short": "Konsiltasyon"
+      },
+      "tool_rental": {
+        "title": "Lwe ekipman",
+        "body": "Mete zouti ak ekipman ou pou moun toupre ou lwe.",
+        "short": "Ekipman"
+      },
+      "logistics": {
+        "title": "Lojistik",
+        "body": "Planifye anvwa, achte ansanm, epi swiv machandiz.",
+        "short": "Lojistik"
+      },
+      "franchise": {
+        "title": "Franchiz",
+        "body": "Dekouvri epi mennen yon franchiz.",
+        "short": "Franchiz"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Ofri OxSteed Credit bay kliyan ou.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Patnè",
+        "body": "Refere moun, touche rekonpans, epi bay rezo a pwovizyon.",
+        "short": "Patnè"
+      },
+      "investor": {
+        "title": "Envestisè",
+        "body": "Sipòte biznis lokal epi swiv angajman ou.",
+        "short": "Envestisè"
+      },
+      "vortex_network": {
+        "title": "Rezo ekip",
+        "body": "Travay nan tout biznis ou fè pati.",
+        "short": "Rezo"
+      },
+      "restaurant_team": {
+        "title": "Ekip restoran",
+        "body": "Kès, kizin, revèy pou travay ak fich peman.",
+        "short": "Ekip restoran"
       }
     }
   }

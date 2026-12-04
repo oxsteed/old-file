@@ -64,7 +64,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);
     // The public footer stays customer-first. Signed-in accounts get their
     // personal entry points, while team/staff workspaces remain access-gated.
-    const expected=[['/helpers','/restaurants'],['/how-it-works','/tool-rentals','/learn'],['/direct','/delivery','/media','/products'],['/about','/careers','/support'],['/login','/join']];
+    const expected=[['/helpers','/restaurants','/access'],['/how-it-works','/tool-rentals','/learn'],['/direct','/delivery','/media','/products'],['/about','/careers','/support'],['/login','/join']];
     for(const language of ['en','fr','ar'])for(const theme of ['dark','light'])for(const mode of ['guest','customer','helper','business_owner']){
       await page.evaluate(options=>window.configure(options),{mode,language,theme});
       for(const width of [320,390,768,1360,1600]){

@@ -102,7 +102,11 @@
       "requestFailed": "We could not send your request. Please try again.",
       "youreIn": "You have access to {{name}}",
       "continue": "Continue",
-      "footnote": "Invites are personal and tied to the email address they were sent to."
+      "footnote": "Invites are personal and tied to the email address they were sent to.",
+      "sectorLead": "{{name}} is open by invitation right now. If you received an invite code, enter it below.",
+      "sectorCodeTitle": "Enter your invite code",
+      "sectorCodeLead": "Use the code from your invite email to open the parts of OxSteed you were invited to.",
+      "sectorYoureIn": "You're in"
     },
     "admin": {
       "title": "Access control center",
@@ -119,7 +123,9 @@
         "invites": "Invites",
         "requests": "Requests",
         "audit": "Audit log",
-        "licenses": "Licenses"
+        "licenses": "Licenses",
+        "sectors": "Sectors",
+        "starter": "Starter set"
       },
       "search": "Search features",
       "filterLevel": "Filter by level",
@@ -144,7 +150,8 @@
         "waiting": "Waiting for another admin",
         "cancel": "Cancel request",
         "approve": "Approve",
-        "reject": "Reject"
+        "reject": "Reject",
+        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} is waiting for a second admin (requested by {{admin}})."
       },
       "confirm": {
         "levelTitle": "Change access for {{name}}?",
@@ -283,8 +290,401 @@
         "reason_required": "Please add a reason (at least 5 characters).",
         "invite_email_invalid": "One or more email addresses are not valid.",
         "license_expired": "That license has already expired.",
-        "already_requires_license": "This feature already needs a license."
-      }
+        "already_requires_license": "This feature already needs a license.",
+        "sector_not_found": "That sector was not found.",
+        "invalid_level": "Unknown access level.",
+        "bulk_too_large": "Too many items at once. Select fewer and try again.",
+        "sector_required": "Select at least one sector.",
+        "feature_required": "Select at least one feature.",
+        "starter_empty": "Pick at least one sector for new people.",
+        "starter_staff_sector": "Staff sectors cannot be in the starter set.",
+        "starter_days_invalid": "The new-user window must be 1 to 365 days.",
+        "starter_sector_not_public": "Only sectors open to everyone can be in the starter set.",
+        "starter_too_large": "Too many sectors.",
+        "sector_invite_off": "A sector that is off cannot be shared by invite. Turn it on first.",
+        "sector_invite_staff": "Staff sectors cannot be shared by invite.",
+        "batch_not_found": "Nothing in this batch is waiting.",
+        "change_not_pending": "This change is no longer pending.",
+        "invite_expiry_invalid": "Pick an expiry between 1 and 90 days.",
+        "invite_target_required": "Add at least one email.",
+        "invite_batch_too_large": "Up to 200 invites at a time.",
+        "invite_user_not_found": "One or more people were not found."
+      },
+      "kicker": "Admin · Platform",
+      "new": "New",
+      "sectorTiles": {
+        "label": {
+          "public": "Public",
+          "pro": "Pro membership",
+          "invite_only": "Invite only",
+          "off": "Off"
+        },
+        "hint": {
+          "public": "of {{total}} sectors · {{starter}} in the starter set",
+          "pro": "Pro members and invited people",
+          "invite_only": "{{invited}} people invited across these sectors",
+          "off": "{{staff}} are staff-only surfaces"
+        }
+      },
+      "sectors": {
+        "search": "Search sectors…",
+        "filterAccess": "Filter by access",
+        "accessAny": "Access: any",
+        "staffOnly": "Staff only",
+        "filterStarter": "Filter by starter set",
+        "starterAny": "Starter set: any",
+        "starterYes": "In the starter set",
+        "starterNo": "Not in the starter set",
+        "filterLicensed": "Filter by licensed features",
+        "licensedAny": "Licensed features: any",
+        "licensedYes": "Has licensed features",
+        "licensedNo": "No licensed features",
+        "count": "{{count}} sectors",
+        "starterNote": "New users see only the starter set ({{count}} sectors). Invite someone to a sector and they get every already-open feature in it.",
+        "selectAll": "Select all",
+        "selectGroup": "Select all in {{group}}",
+        "col": {
+          "sector": "Sector",
+          "access": "Access",
+          "features": "Features by level",
+          "invited": "Invited",
+          "starter": "Starter"
+        },
+        "groups": {
+          "starter": "Everyday · starter set",
+          "public_other": "Open, not in the starter nav",
+          "pro": "Pro membership",
+          "invite_only": "Invite only",
+          "off": "Off"
+        },
+        "starterTag": "Starter",
+        "staffTag": "Staff only",
+        "accessFor": "Access for {{name}}",
+        "pendingTo": "Waiting for a second admin → {{level}}",
+        "noFeatures": "No gated features",
+        "featureCount": {
+          "public": "{{count}} public",
+          "pro": "{{count}} pro",
+          "invite_only": "{{count}} invite",
+          "off": "{{count}} off"
+        },
+        "lockedHint": "Licensed features locked to Invite only until a license is on file",
+        "yes": "Yes",
+        "footnote": "35 sectors from the December 2 sector map. A sector set to Public still leaves licensed features on Invite only until a license is on file and a second admin approves. Staff-only surfaces stay hidden from customers even if switched on."
+      },
+      "bulk": {
+        "label": "Bulk actions",
+        "selected": "{{count}} selected",
+        "sectorHint": "Set access for every selected sector at once.",
+        "featureHint": "Set access for every selected feature at once.",
+        "set": {
+          "public": "Set Public",
+          "pro": "Set Pro",
+          "invite_only": "Set Invite only",
+          "off": "Set Off"
+        },
+        "invite": "Invite people",
+        "clear": "Clear",
+        "confirmKicker": "Confirm bulk change",
+        "confirmTitle": {
+          "sectors": "Set {{count}} sectors to {{level}}?",
+          "features": "Set {{count}} features to {{level}}?"
+        },
+        "confirmLead": {
+          "sectors": "The selected sectors become {{level}}. Features that are already open in them follow. Licensed features are held back.",
+          "features": "The selected features become {{level}}. Licensed features are held back or wait for a second admin."
+        },
+        "mixed": "Mixed",
+        "rows": {
+          "apply": {
+            "sectors": "Sectors that change now",
+            "features": "Features that change now"
+          },
+          "featuresChanged": "Features whose access changes",
+          "skipped": "Skipped",
+          "skippedHint": "Already at that level, waiting for approval, or staff only",
+          "heldBack": "Licensed items held back",
+          "pending": "Needs a second admin",
+          "pendingCount": "{{count}} waiting"
+        },
+        "heldBackTitle": "{{count}} licensed items stay Invite only.",
+        "heldBackBody": "A switch never opens them; a license on file and a second admin are needed first.",
+        "pendingBody": "need a second admin because they would open licensed features. Everything else applies right away.",
+        "reason": "Reason (required, goes in the audit log)",
+        "reasonPlaceholder": "Why are you making this change?",
+        "ack": "I understand that {{heldBack}} licensed items stay as they are, and {{pending}} changes wait for a second admin.",
+        "ctaApply": "Apply to {{count}}",
+        "ctaPending": "Request second-admin approval",
+        "footnote": "{{count}} change as soon as you confirm. The {{pending}} that need approval stay as they are until another admin signs off.",
+        "done": "Done: {{applied}} applied, {{pending}} waiting for a second admin, {{held}} held back."
+      },
+      "detail": {
+        "crumb": "Admin · Platform",
+        "kicker": "Sector",
+        "lead": "The sector is {{level}}. Licensed features in it ({{count}}) keep their own lock.",
+        "back": "Back to all sectors",
+        "sectorAccess": "Sector access",
+        "inStarter": "In the starter set",
+        "notInStarter": "Not in the starter set",
+        "features": "Features",
+        "invited": "Invited people",
+        "invitedHint": "They already have every open feature in this sector",
+        "pending": "Pending approval",
+        "pendingHint": "{{from}} → {{to}}, waiting for a second admin",
+        "nonePending": "Nothing waiting",
+        "featuresIn": "Features in this sector",
+        "featuresHint": "Select several and set them together. Licensed rows show a lock on Public.",
+        "selectOpen": "Select all open",
+        "col": {
+          "feature": "Feature",
+          "license": "License",
+          "lastChange": "Last change"
+        },
+        "lockedLine": "Public is locked until a license is on file. A sector switch will not open this.",
+        "systemDefault": "System default",
+        "notRequired": "Not required",
+        "selectedSector": "Selected sector",
+        "licensedNote": "This sector has {{count}} licensed features. Opening the sector shows it in nav, but those features stay Invite only or Off until a license is on file.",
+        "invites": "Invites",
+        "inviteUsers": "Invite users",
+        "noInvites": "No sector invites yet.",
+        "inviteNote": "A sector invite grants every already-open feature here. Off features are not included.",
+        "history": "Change history",
+        "historyLine": "{{from}} → {{to}}",
+        "noHistory": "No changes yet.",
+        "status": {
+          "applied": "applied",
+          "pending_second_approval": "waiting for a second admin",
+          "rejected": "rejected",
+          "cancelled": "cancelled",
+          "expired": "expired"
+        }
+      },
+      "starter": {
+        "lead": "Choose which Public sectors a new user sees first. Everything else stays out of their nav and home, so the app feels smaller. They can still be invited into more sectors later.",
+        "reset": "Reset to recommended",
+        "save": "Save starter set",
+        "onlyPublic": "Only Public sectors can be in the starter set. Invite-only, Pro and Off sectors appear below, turned off, until you open them. Licensed features inside a starter sector keep their own lock.",
+        "inSet": "In the starter set · {{count}} sectors",
+        "inSetHint": "This is what a brand-new account sees.",
+        "enabled": "Simplify for new users",
+        "emptySet": "No sectors in the starter set yet.",
+        "publicOther": "Public, not in the nav",
+        "publicOtherHint": "These stay available in search, but they don't take a slot in the simplified nav or home.",
+        "hidden": "Hidden from new-user nav",
+        "notEligible": "Not eligible yet",
+        "notEligibleHint": "Open the sector to Public first, then you can add it to the starter set.",
+        "why": {
+          "pro": "Pro membership — add it after it is Public",
+          "invite_only": "Invite only — open the sector first",
+          "off": "Off — open the sector first"
+        },
+        "staffNever": "Staff-only surfaces can never join the starter set.",
+        "previewTitle": "Preview as a new user",
+        "previewBadge": "Guest · starter set",
+        "previewLead": "What a new person would see on day one with this starter set.",
+        "days": "New-user window (days)",
+        "daysHint": "Accounts younger than this see the starter set. Guests always do.",
+        "saveTitle": "Save the starter set?",
+        "saveBody": "{{count}} sectors for accounts younger than {{days}} days.",
+        "saved": "Starter set saved.",
+        "showMore": "Show {{count}} more Invite-only, Pro or Off sectors",
+        "showFewer": "Show fewer"
+      },
+      "sectorInvite": {
+        "title": "New sector invite",
+        "multi": "Multi-sector",
+        "sendTo": "Send to",
+        "emailPlaceholder": "Type another email…",
+        "remove": "Remove {{email}}",
+        "people": "People: {{count}}",
+        "sectors": "Sectors they can use",
+        "open": "{{count}} open features",
+        "openWithOff": "{{count}} open · {{off}} off, not included",
+        "selected": "Selected: {{count}}. A sector invite grants every already-open feature in that sector.",
+        "expires": "Expires",
+        "inDays": "In {{count}} days",
+        "type": "Invite type",
+        "typeValue": "Email + redeemable code",
+        "note": "Note to recipients (optional)",
+        "send": "Send invites ({{count}})",
+        "sent": "Sector invites sent.",
+        "getTitle": "What they'll get",
+        "getLead": "Shown to you only. Their email and the redeem page describe the product normally.",
+        "getSummary": "{{people}} people · {{sectors}} sectors · {{features}} open features",
+        "noneOpen": "No open features right now.",
+        "leftOut": "Not included ({{count}}):",
+        "later": "If you later open more features in these sectors, you can extend access from the sector page. This invite does not auto-grant features you turn on after it's accepted.",
+        "recent": "Recent sector invites",
+        "colWhen": "When",
+        "colEmail": "Email",
+        "colSectors": "Sectors",
+        "colStatus": "Status",
+        "featureInvites": "Feature invites"
+      },
+      "subtitleSectors": "Decide, for every sector and the features inside it, who can use it. Turning a sector off hides it from nav, search and links. Licensed features keep their own lock — a sector switch never opens them."
+    },
+    "sectors": {
+      "customer_jobs": "Jobs and services",
+      "food": "Food",
+      "helper": "Helpers",
+      "business_owner": "Business owner",
+      "business_team": "Business team",
+      "restaurant_owner": "Restaurant owner / HQ",
+      "restaurant_team": "Restaurant team / POS / payroll",
+      "local_delivery": "Local delivery",
+      "logistics": "Logistics / freight",
+      "consultant": "Consultant",
+      "tool_rental": "Tool / equipment rental",
+      "franchise": "Franchise",
+      "investor": "Investor",
+      "fundraiser": "Fundraiser",
+      "household_life": "Household and Life",
+      "household_delegate": "Household delegate",
+      "recipient_sponsor": "Recipient and sponsor",
+      "property_manager": "Property / facilities manager",
+      "careers": "Careers",
+      "media": "Media / creators",
+      "direct_booking": "Direct booking",
+      "product_marketplace": "Product marketplace",
+      "partner_affiliate": "Partner / affiliate / supplier",
+      "learn": "Learn / mentor / workforce",
+      "oxsteed_credit": "OxSteed Credit",
+      "restaurant_credit": "Restaurant Credit",
+      "bookkeeper": "Bookkeeper / statements / auditor",
+      "support_agent": "Support agent",
+      "reviewer": "Reviewer / access provisioning",
+      "admin_ops": "Admin / operations staff",
+      "discover": "Discover / search",
+      "calendar": "Calendar / appointments",
+      "translator": "Translator",
+      "device_kiosk": "Device / kiosk accounts",
+      "vortex_network": "Vortex and Network"
+    },
+    "sectorSub": {
+      "customer_jobs": "Customer — jobs and services",
+      "food": "Food customer / diner",
+      "helper": "Helper / provider",
+      "business_owner": "Business owner workspace",
+      "business_team": "Business staff and team roles",
+      "restaurant_owner": "Restaurant owner and headquarters",
+      "restaurant_team": "Managers, staff, cashiers and devices",
+      "local_delivery": "Local delivery drivers and orders",
+      "logistics": "Shipments, freight and warehousing",
+      "consultant": "Consultants and advisors",
+      "tool_rental": "Tool and equipment rental",
+      "franchise": "Franchise owners and applicants",
+      "investor": "Investing and lending",
+      "fundraiser": "Fundraisers and donors",
+      "household_life": "Household and Life, including car care",
+      "household_delegate": "People who help run a household",
+      "recipient_sponsor": "Sponsors and the people they support",
+      "property_manager": "Property and facilities managers",
+      "careers": "Careers — job seekers and employers",
+      "media": "Media and creators",
+      "direct_booking": "Direct booking with businesses",
+      "product_marketplace": "Product marketplace and kits",
+      "partner_affiliate": "Partners, affiliates and suppliers",
+      "learn": "Learners, mentors and workforce programs",
+      "oxsteed_credit": "OxSteed Credit — customer wallet",
+      "restaurant_credit": "Restaurant Credit, settlement and cashier kiosk",
+      "bookkeeper": "Bookkeepers, statements and auditors",
+      "support_agent": "Support staff",
+      "reviewer": "Reviewers and access provisioning",
+      "admin_ops": "Admin, super-admin and operations staff",
+      "discover": "Discover and shared search",
+      "calendar": "Shared calendar and appointments",
+      "translator": "Live translation",
+      "device_kiosk": "Device, kiosk and integration accounts",
+      "vortex_network": "Vortex workspace and business network"
+    },
+    "sectorNav": {
+      "customer_jobs": "Jobs",
+      "food": "Food",
+      "helper": "Helpers",
+      "business_owner": "Business",
+      "business_team": "Team",
+      "restaurant_owner": "Restaurants",
+      "restaurant_team": "Restaurant team",
+      "local_delivery": "Delivery",
+      "logistics": "Logistics",
+      "consultant": "Consulting",
+      "tool_rental": "Tool rental",
+      "franchise": "Franchise",
+      "investor": "Investing",
+      "fundraiser": "Fundraising",
+      "household_life": "Household",
+      "household_delegate": "Household help",
+      "recipient_sponsor": "Sponsorship",
+      "property_manager": "Properties",
+      "careers": "Careers",
+      "media": "Media",
+      "direct_booking": "Book",
+      "product_marketplace": "Marketplace",
+      "partner_affiliate": "Partners",
+      "learn": "Learn",
+      "oxsteed_credit": "Credit",
+      "restaurant_credit": "Restaurant Credit",
+      "bookkeeper": "Statements",
+      "support_agent": "Support",
+      "reviewer": "Reviews",
+      "admin_ops": "Admin",
+      "discover": "Discover",
+      "calendar": "Calendar",
+      "translator": "Translator",
+      "device_kiosk": "Devices",
+      "vortex_network": "Network"
+    },
+    "sectorCard": {
+      "customer_jobs": "Hire local help for moving, repairs, cleaning and more.",
+      "food": "Order from restaurants around you for pickup, delivery or dining in.",
+      "helper": "Offer your skills, pick up jobs and get paid for work nearby.",
+      "business_owner": "Run your business profile, services and growth tools.",
+      "business_team": "Tools for the people who work with a business.",
+      "restaurant_owner": "Menus, hours, locations, staff and reports.",
+      "restaurant_team": "Point of sale, kitchen, time clock and pay stubs.",
+      "local_delivery": "Send and deliver things around town.",
+      "logistics": "Plan shipments and track freight.",
+      "consultant": "Book or offer expert advice.",
+      "tool_rental": "Rent tools and equipment near you.",
+      "franchise": "Explore and run a franchise.",
+      "investor": "Back local businesses and track your commitments.",
+      "fundraiser": "Raise money for a cause or a project.",
+      "household_life": "Home, car and everyday help — keep the household running.",
+      "household_delegate": "Help manage a household you were added to.",
+      "recipient_sponsor": "Support someone or receive support.",
+      "property_manager": "Manage properties, units and maintenance.",
+      "careers": "Find a shift or a full-time role near you.",
+      "media": "Share and discover local stories and creators.",
+      "direct_booking": "Book services directly with a business.",
+      "product_marketplace": "Parts, kits and supplies for the jobs you're hiring or doing.",
+      "partner_affiliate": "Earn rewards and supply the network.",
+      "learn": "Courses, mentors and workforce programs.",
+      "oxsteed_credit": "Your OxSteed Credit wallet.",
+      "restaurant_credit": "Credit and settlement for restaurants.",
+      "bookkeeper": "Statements and audit requests.",
+      "support_agent": "Staff support tools.",
+      "reviewer": "Staff review tools.",
+      "admin_ops": "Staff administration.",
+      "discover": "Search everything near you.",
+      "calendar": "Your appointments in one place.",
+      "translator": "Translate conversations in real time.",
+      "device_kiosk": "Staff device accounts.",
+      "vortex_network": "Work across your business network."
+    },
+    "home": {
+      "welcome": "Welcome",
+      "welcomeName": "Welcome back, {{name}}",
+      "title": "What do you need today?",
+      "lead": "Search jobs, food, marketplace listings and open roles near you.",
+      "searchLabel": "Search OxSteed",
+      "searchPlaceholder": "Try “weeknight dinner”, “moving help” or “line cook”…",
+      "search": "Search",
+      "explore": "Explore",
+      "navHome": "Home",
+      "moreTitle": "More coming",
+      "moreBody": "New ways to use OxSteed will show up here when they're ready. Nothing you need to do.",
+      "browseAll": "Browse everything"
     }
   },
   "reservationRequest": {
@@ -2292,7 +2692,7 @@
     "resumeSubmit": "Continue signup",
     "resumeTitle": "Continue a signup you started",
     "title": "Create your account",
-    "subtitle": "One account. Your choice.",
+    "subtitle": "One account. Start as a customer.",
     "headline": "Your next opportunity",
     "headlineAccent": "starts here.",
     "intro": "Hire local help, share your skills, or grow your business.",
@@ -2303,87 +2703,9 @@
     "benefitSkillsText": "Turn your experience into opportunities.",
     "benefitBusiness": "Grow your business",
     "benefitBusinessText": "Find talent and reach more people locally.",
-    "modePrompt": "How will you use OxSteed?",
     "setupNote": "Additional paths",
-    "intentNote": "Everyone starts with customer access. Choose the future path that best describes your needs; the owning admission process comes after verification.",
-    "moreWays": "More ways to use OxSteed",
-    "changeGoal": "Change goal",
     "invitedGoal": "Join your invited team",
     "invitedGoalHelp": "Create your customer account and verify your email. Then review and respond to your invitation.",
-    "personas": {
-      "customer": {
-        "title": "Hire local help",
-        "description": "Post a job, find trusted help, and order food."
-      },
-      "helper": {
-        "title": "Offer services",
-        "description": "Build a service profile, respond to opportunities, and get paid."
-      },
-      "businessOwner": {
-        "title": "Run a business",
-        "description": "Create a business presence and manage its work."
-      },
-      "businessTeam": {
-        "title": "Join a business team",
-        "description": "Work for an invited business with scoped tools."
-      },
-      "restaurantOwner": {
-        "title": "Run a restaurant",
-        "description": "Set up a restaurant and manage its operations."
-      },
-      "restaurantTeam": {
-        "title": "Work at a restaurant",
-        "description": "Use only the tools assigned to your restaurant location."
-      },
-      "logistics": {
-        "title": "Move goods and deliveries",
-        "description": "Coordinate shipping, delivery, or dispatch work."
-      },
-      "consultant": {
-        "title": "Consult for clients",
-        "description": "Share expertise and accept approved paying engagements."
-      },
-      "equipmentOwner": {
-        "title": "List equipment",
-        "description": "Offer tools and equipment for approved local use."
-      },
-      "franchise": {
-        "title": "Operate a franchise",
-        "description": "Track franchise territory enrollment and operating setup."
-      },
-      "investorReporting": {
-        "title": "View investor reporting",
-        "description": "Request reporting access for eligible entities. This never enables investing."
-      },
-      "creditParticipant": {
-        "title": "Participate in OxSteed Credit",
-        "description": "Follow the Credit program enrollment and eligibility path."
-      },
-      "partnerAffiliate": {
-        "title": "Partner or refer",
-        "description": "Join an approved partner or affiliate program."
-      },
-      "workforceLearning": {
-        "title": "Learn or teach",
-        "description": "Join workforce, learning, or instructor programs."
-      },
-      "reviewer": {
-        "title": "Review applications",
-        "description": "Request internal reviewer provisioning for authorized work."
-      },
-      "supportAgent": {
-        "title": "Support customers",
-        "description": "Request internal support-agent provisioning."
-      },
-      "operationsStaff": {
-        "title": "Run operations",
-        "description": "Request authorized internal operations access."
-      },
-      "deviceServiceAccount": {
-        "title": "Connect a device or service",
-        "description": "Use administrator-provisioned nonhuman credentials, not a personal account."
-      }
-    },
     "admission": {
       "baseline": "Customer access is available immediately.",
       "platform_review": "After email verification, complete the platform review for this path. Protected tools remain locked until approval and activation.",
@@ -3809,7 +4131,8 @@
     "howOxsteedWorks": "How OxSteed Works",
     "careers": "Careers",
     "callOxSteed": "Call OxSteed at {{phone}}",
-    "creditTerms": "OxSteed Credit terms"
+    "creditTerms": "OxSteed Credit terms",
+    "access": "Access"
   },
   "accountTermination": {
     "pageTitle": "Account Termination Policy",
@@ -51430,6 +51753,140 @@
         "bodyHtml": "<p>Enter this code on the invitation page after you open the link below.</p>",
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
+      }
+    }
+  },
+  "access": {
+    "title": "Access",
+    "kicker": "OxSteed",
+    "lead": "You're signed in as a customer. Open an area that's ready, or apply for one that needs a few more details.",
+    "leadGuest": "Sign in to see the areas you can use and any invites tied to your email.",
+    "signIn": "Sign in",
+    "createAccount": "Create an account",
+    "invitedKicker": "You're invited",
+    "invitedLead": "This invite is tied to {{email}}. You can start using this area right away.",
+    "invitedLeadPlain": "You can start using this area right away.",
+    "readyTitle": "Ready to use",
+    "applyTitle": "Apply for access",
+    "badge": {
+      "ready": "Ready to use",
+      "approved": "Ready",
+      "inReview": "In review",
+      "draft": "Not finished",
+      "needsInfo": "Needs details"
+    },
+    "reviewNote": "We'll email you when it's ready.",
+    "action": {
+      "open": "Open",
+      "apply": "Apply",
+      "continue": "Continue",
+      "view": "View",
+      "upgrade": "Upgrade",
+      "signIn": "Sign in"
+    },
+    "emptyApply": "Nothing else to apply for right now.",
+    "emptyReady": "Nothing here right now.",
+    "unavailable": "We couldn't load your access right now. Please try again in a moment.",
+    "retry": "Try again",
+    "loading": "Loading your access…",
+    "welcome": {
+      "kicker": "You're invited",
+      "title": "{{name}} is ready for you",
+      "lead": "Welcome in, {{firstName}}. You can go straight to this area — no application needed.",
+      "leadPlain": "Welcome in. You can go straight to this area — no application needed.",
+      "enter": "Enter {{name}}",
+      "back": "Access"
+    },
+    "areas": {
+      "helper": {
+        "title": "Helper",
+        "body": "Offer your skills, pick up nearby jobs, and get paid for work you already know how to do.",
+        "short": "Helper"
+      },
+      "product_marketplace": {
+        "title": "Product marketplace",
+        "body": "Parts, kits, and supplies for the jobs you are hiring for or doing.",
+        "short": "Marketplace"
+      },
+      "media": {
+        "title": "Media and creators",
+        "body": "Share and discover local stories and creators.",
+        "short": "Media"
+      },
+      "learn": {
+        "title": "Learn",
+        "body": "Courses, mentors, and workforce programs.",
+        "short": "Learn"
+      },
+      "careers": {
+        "title": "Careers",
+        "body": "Find a shift or a full-time role near you.",
+        "short": "Careers"
+      },
+      "translator": {
+        "title": "Translator",
+        "body": "Translate conversations in real time.",
+        "short": "Translator"
+      },
+      "business_owner": {
+        "title": "Business owner",
+        "body": "List your business, manage customers, and run day-to-day operations.",
+        "short": "Business"
+      },
+      "restaurant_owner": {
+        "title": "Restaurant owner",
+        "body": "Menus, hours, locations, staff, and reports for your restaurant.",
+        "short": "Restaurant"
+      },
+      "local_delivery": {
+        "title": "Local delivery",
+        "body": "Deliver orders in your area and get paid for completed drops.",
+        "short": "Delivery"
+      },
+      "consultant": {
+        "title": "Consultant",
+        "body": "Share your expertise with local businesses and accepted clients.",
+        "short": "Consulting"
+      },
+      "tool_rental": {
+        "title": "Rent out equipment",
+        "body": "List your tools and equipment for people nearby to rent.",
+        "short": "Equipment"
+      },
+      "logistics": {
+        "title": "Logistics",
+        "body": "Plan shipments, buy together, and track freight.",
+        "short": "Logistics"
+      },
+      "franchise": {
+        "title": "Franchise",
+        "body": "Explore and run a franchise.",
+        "short": "Franchise"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Offer OxSteed Credit to your customers.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Partner",
+        "body": "Refer people, earn rewards, and supply the network.",
+        "short": "Partner"
+      },
+      "investor": {
+        "title": "Investor",
+        "body": "Back local businesses and track your commitments.",
+        "short": "Investor"
+      },
+      "vortex_network": {
+        "title": "Team network",
+        "body": "Work across the businesses you belong to.",
+        "short": "Network"
+      },
+      "restaurant_team": {
+        "title": "Restaurant team",
+        "body": "Point of sale, kitchen, time clock, and pay stubs.",
+        "short": "Restaurant team"
       }
     }
   }

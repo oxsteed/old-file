@@ -6,6 +6,9 @@
  */
 
 const service = require('../services/access/featureAccessService');
+const sectors = require('../services/access/sectorAccessService');
+const accessAreas = require('../services/access/accessAreas');
+const { SECTORS, getSectorDefinition } = require('../services/access/sectorCatalog');
 const registry = require('../services/access/featureRegistry');
 const { getFeatureDefinition, FEATURES } = require('../services/access/featureCatalog');
 const logger = require('../utils/logger');
@@ -101,6 +104,79 @@ exports.listAudit = wrap(async (req, res) => res.json({
   entries: await service.listAudit({ featureKey: req.query.feature || null, limit: req.query.limit }),
 }));
 
+// ── Sectors, bulk switching, starter set, sector invites ───────────────
+
+exports.listSectors = wrap(async (req, res) => res.json(await sectors.listSectors()));
+exports.getSector = wrap(async (req, res) => res.json(await sectors.getSector(req.params.key)));
+
+exports.previewSectorBulk = wrap(async (req, res) => res.json(await sectors.previewSectorBulk({
+  keys: req.body?.keys, level: req.body?.level,
+})));
+exports.applySectorBulk = wrap(async (req, res) => {
+  const result = await sectors.applySectorBulk({
+    keys: req.body?.keys, level: req.body?.level, reason: req.body?.reason, adminId: req.user.id, req,
+  });
+  return res.status(result.summary.pending_second_approval ? 202 : 200).json(result);
+});
+exports.previewFeatureBulk = wrap(async (req, res) => res.json(await sectors.previewFeatureBulk({
+  keys: req.body?.keys, level: req.body?.level,
+})));
+exports.applyFeatureBulk = wrap(async (req, res) => {
+  const result = await sectors.applyFeatureBulk({
+    keys: req.body?.keys, level: req.body?.level, reason: req.body?.reason, adminId: req.user.id, req,
+  });
+  return res.status(result.summary.pending_second_approval ? 202 : 200).json(result);
+});
+
+exports.approveSectorChange = wrap(async (req, res) => res.json(await sectors.approveSectorChange({
+  changeId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.rejectSectorChange = wrap(async (req, res) => res.json(await sectors.rejectSectorChange({
+  changeId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.cancelSectorChange = wrap(async (req, res) => res.json(await sectors.cancelSectorChange({
+  changeId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.approveBatch = wrap(async (req, res) => res.json(await sectors.approveBatch({
+  batchId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+
+exports.getStarter = wrap(async (req, res) => res.json(await sectors.getStarter()));
+exports.saveStarter = wrap(async (req, res) => res.json(await sectors.saveStarter({
+  enabled: req.body?.enabled,
+  sectorKeys: req.body?.sectorKeys,
+  newUserDays: req.body?.newUserDays,
+  reason: req.body?.reason,
+  adminId: req.user.id,
+  req,
+})));
+
+exports.previewSectorInvite = wrap(async (req, res) => res.json(await sectors.previewSectorInvite({
+  sectorKeys: req.body?.sectorKeys,
+})));
+exports.createSectorInvites = wrap(async (req, res) => {
+  const result = await sectors.createSectorInvites({
+    sectorKeys: req.body?.sectorKeys,
+    emails: req.body?.emails || [],
+    userIds: req.body?.userIds || [],
+    expiresInDays: req.body?.expiresInDays,
+    note: req.body?.note,
+    adminId: req.user.id,
+    req,
+  });
+  res.set('Cache-Control', 'no-store');
+  return res.status(201).json(result);
+});
+exports.listSectorInvites = wrap(async (req, res) => res.json({
+  invites: await sectors.listSectorInvites({ sectorKey: req.query.sector || null, status: req.query.status || null }),
+}));
+exports.revokeSectorInvite = wrap(async (req, res) => res.json(await sectors.revokeSectorInvite({
+  inviteId: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
+})));
+exports.revokeSectorGrant = wrap(async (req, res) => res.json(await sectors.revokeSectorGrant({
+  grantId: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
+})));
+
 // ── Person-facing ───────────────────────────────────────────────────────
 // Never exposes license data, the kill-switch name or bridge details: only
 // the level and whether this person can use the feature.
@@ -115,11 +191,66 @@ function clientRouteMap() {
   }));
 }
 
+function sectorRouteMap() {
+  return SECTORS.filter((s) => !s.staffOnly && s.clientRoutes.length).map((s) => ({
+    key: s.key, routes: s.clientRoutes, allow: s.clientAllow || [],
+  }));
+}
+
 exports.myAccess = wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const features = await registry.resolveAll(req.user || null, { previewAs: previewAs(req) });
-  return res.json({ features, routes: clientRouteMap(), previewAs: req.isAdmin ? registry.normalizePreview(previewAs(req)) : null });
+  const opts = { previewAs: previewAs(req) };
+  const [features, sectorState] = await Promise.all([
+    registry.resolveAll(req.user || null, opts),
+    registry.resolveSectors(req.user || null, opts),
+  ]);
+  return res.json({
+    features,
+    routes: clientRouteMap(),
+    sectors: sectorState.sectors,
+    sectorRoutes: sectorRouteMap(),
+    starter: sectorState.starter,
+    previewAs: req.isAdmin ? registry.normalizePreview(previewAs(req)) : null,
+  });
 });
+
+
+/**
+ * GET /api/feature-access/areas — the Access page groups for this person
+ * (invited, ready to use, apply). Guests get the public groups with sign-in
+ * actions. Any failure answers with empty groups (fail closed), never with
+ * an area the person may not see.
+ */
+exports.accessAreas = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    return res.json(await accessAreas.listAccessAreas(req.user || null));
+  } catch (err) {
+    logger.warn?.('accessAreas: failed closed', { error: err.message });
+    return res.status(503).json({
+      signedIn: Boolean(req.user?.id), invited: [], ready: [], apply: [], claimed: [], unavailable: true,
+    });
+  }
+};
+
+exports.sectorStatus = wrap(async (req, res) => {
+  const def = getSectorDefinition(req.params.key);
+  if (!def || def.staffOnly) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
+  const decision = await registry.resolveSectorAccess(def.key, req.user || null, { previewAs: previewAs(req) });
+  if (decision.reason === 'off') return res.status(404).json({ error: 'Not found' });
+  return res.json({
+    sector: def.key,
+    level: decision.level,
+    allowed: decision.allowed,
+    reason: decision.reason,
+    signedIn: Boolean(req.user?.id),
+  });
+});
+
+exports.redeemSector = wrap(async (req, res) => res.json(await sectors.redeemSectorInvite({
+  code: req.body?.code, user: req.user,
+})));
 
 exports.featureStatus = wrap(async (req, res) => {
   if (!getFeatureDefinition(req.params.key)) return res.status(404).json({ error: 'Not found' });

@@ -12,6 +12,33 @@ const { loadDigestRecipient, decideEmailDelivery, deliverDigestEmail } = require
 const { hashIP } = require('../utils/encryption');
 const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const { publicHelperStandingPredicate } = require('./helpersController');
+const accessRegistry = require('../services/access/featureRegistry');
+const { sectorForResultType } = require('../services/access/sectorCatalog');
+
+/**
+ * Access control center: drop results whose owning sector this person may
+ * not use (a sector set to Off disappears from search for everyone; an
+ * invite-only sector only for people without an invite). Fails closed: an
+ * error resolving a sector drops that sector's results.
+ */
+async function filterBySectorAccess(results, user, previewAs) {
+  const types = [...new Set((results || []).map((r) => r.type))];
+  const allowed = new Map();
+  await Promise.all(types.map(async (type) => {
+    const sector = sectorForResultType(type);
+    if (!sector) { allowed.set(type, true); return; }
+    try {
+      const decision = await accessRegistry.resolveSectorAccess(sector, user || null, { previewAs });
+      allowed.set(type, decision.allowed);
+    } catch (err) {
+      logger.warn?.('[discover] sector access failed', { sector, err: err.message });
+      allowed.set(type, false);
+    }
+  }));
+  return (results || []).filter((r) => allowed.get(r.type) !== false);
+}
+
+const previewAsOf = (req) => (req.get ? req.get('X-OxSteed-Preview-As') : null);
 
 const DEFAULT_RADIUS = 60;
 const MAX_RADIUS = 150;
@@ -607,7 +634,7 @@ exports.discoverSearch = async (req, res) => {
       });
     }
     const resultType = ['helper', 'job', 'tool', 'business', 'product'].includes(req.query.type) ? req.query.type : null;
-    const { results: ranked, contentSignature } = await runDiscoverSearch({
+    const { results: unfiltered, contentSignature } = await runDiscoverSearch({
       query: q,
       lat,
       lng,
@@ -615,6 +642,7 @@ exports.discoverSearch = async (req, res) => {
       resultType,
       locality,
     });
+    const ranked = await filterBySectorAccess(unfiltered, req.user, previewAsOf(req));
     const page = ranked.slice(offset, offset + limit);
     await logDiscoverQuery({
       req,
@@ -838,7 +866,8 @@ exports.discoverPopular = async (req, res) => {
     });
 
     const resultType = ['helper', 'job', 'tool', 'business', 'product'].includes(req.query.type) ? req.query.type : null;
-    return res.json({ results: (resultType ? out.filter(result => result.type === resultType) : out).slice(0, 16), radiusMiles: radius });
+    const visible = await filterBySectorAccess(out, req.user, previewAsOf(req));
+    return res.json({ results: (resultType ? visible.filter(result => result.type === resultType) : visible).slice(0, 16), radiusMiles: radius });
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });
     logger.error('[discover] popular', { err: err.message });
@@ -950,13 +979,16 @@ exports.runDiscoverDigestTick = async ({ fence, limit = 100 } = {}) => {
       // first signature store, unchanged signature, or successful send.
       // A failed send (or a thrown search) stamps nothing, so the row
       // stays due and the next tick retries it.
-      const { results, contentSignature } = await runDiscoverSearch({
+      const { results: allResults } = await runDiscoverSearch({
         query: a.query,
         lat: a.lat,
         lng: a.lng,
         radiusMiles: a.radius_miles,
       });
-      if (!contentSignature) continue;
+      // Digest emails never list results from sectors this person cannot
+      // use, and the change signature covers only what they can see.
+      const results = await filterBySectorAccess(allResults, a.user_id ? { id: a.user_id, role: 'customer' } : null);
+      const contentSignature = fingerprintForResults(results.slice(0, 60));
       if (!a.last_signature) {
         await digestDb.query(
           `UPDATE discover_search_alerts SET last_signature = $2, last_checked_at = NOW() WHERE id = $1`,
