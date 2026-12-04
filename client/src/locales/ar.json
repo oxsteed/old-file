@@ -37145,7 +37145,24 @@
     "autoSaveHint": "تُحفظ التغييرات في هذا القسم عند إضافة العناصر أو تعديلها أو حذفها.",
     "savingStatus": "جارٍ الحفظ…",
     "saveError": "تعذّر الحفظ. حاول مرة أخرى.",
-    "sectionMedia": "الوسائط"
+    "sectionMedia": "الوسائط",
+    "completenessCount": "{{done}} من {{total}} مكتمل",
+    "nextMissing": "التالي: أضف {{check}}",
+    "completeAll": "الملف الشخصي مكتمل. عمل رائع.",
+    "showPreview": "معاينة",
+    "backToEditing": "العودة إلى التحرير",
+    "completenessStrip": "اكتمال الملف الشخصي",
+    "checkBio": "نبذة",
+    "checkHeadline": "عنوان",
+    "checkMinRate": "الحد الأدنى للسعر",
+    "checkService": "خدمة",
+    "checkFaq": "سؤال شائع",
+    "checkPolicy": "سياسة",
+    "checkPhoto": "صورة",
+    "checkSchedule": "جدول",
+    "groupYourProfile": "ملفك الشخصي",
+    "groupWhatYouOffer": "ما تقدمه",
+    "groupTrustDetails": "الثقة والتفاصيل"
   },
   "chatLiveStatus": {
     "sending": "جارٍ الإرسال…",
@@ -47354,6 +47371,9 @@
     "done": "تم",
     "todo": "مطلوب",
     "failed": "حدث خطأ. يرجى المحاولة مرة أخرى."
+  },
+  "helperProfileEdit": {
+    "title": "تعديل الملف الشخصي"
   },
   "helperPayouts": {
     "title": "المدفوعات",

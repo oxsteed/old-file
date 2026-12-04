@@ -37034,7 +37034,24 @@
     "autoSaveHint": "Los cambios de esta sección se guardan al agregar, editar o eliminar elementos.",
     "savingStatus": "Guardando…",
     "saveError": "No se pudo guardar. Inténtalo de nuevo.",
-    "sectionMedia": "Medios"
+    "sectionMedia": "Medios",
+    "completenessCount": "{{done}} de {{total}} completos",
+    "nextMissing": "Siguiente: agrega tu {{check}}",
+    "completeAll": "Perfil completo. Buen trabajo.",
+    "showPreview": "Vista previa",
+    "backToEditing": "Volver a editar",
+    "completenessStrip": "Integridad del perfil",
+    "checkBio": "Biografía",
+    "checkHeadline": "Titular",
+    "checkMinRate": "Tarifa mín.",
+    "checkService": "Servicio",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Política",
+    "checkPhoto": "Foto",
+    "checkSchedule": "Horario",
+    "groupYourProfile": "Tu perfil",
+    "groupWhatYouOffer": "Lo que ofreces",
+    "groupTrustDetails": "Confianza y detalles"
   },
   "chatLiveStatus": {
     "sending": "Enviando…",
@@ -47240,6 +47257,9 @@
     "done": "Listo",
     "todo": "Pendiente",
     "failed": "Algo salió mal. Inténtalo de nuevo."
+  },
+  "helperProfileEdit": {
+    "title": "Editar perfil"
   },
   "helperPayouts": {
     "title": "Pagos",

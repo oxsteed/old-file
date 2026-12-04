@@ -261,6 +261,7 @@ const InventoryHelpCenterPage = lazyWithRetry(() => import('./pages/InventoryHel
 const MyJobsPage = lazyWithRetry(() => import('./pages/MyJobsPage'));
 const MyBidsPage = lazyWithRetry(() => import('./pages/MyBidsPage'));
 const HelperPayoutsPage = lazyWithRetry(() => import('./pages/helper/HelperPayoutsPage'));
+const HelperProfileEditPage = lazyWithRetry(() => import('./pages/helper/HelperProfileEditPage'));
 const EnforcementPolicyPage = lazyWithRetry(() => import('./pages/EnforcementPolicyPage'));
 const FeatureGuidePage = lazyWithRetry(() => import('./pages/FeatureGuidePage'));
 const ExperienceGuidePage = lazyWithRetry(() => import('./pages/ExperienceGuidePage'));
@@ -810,6 +811,7 @@ export default function App() {
                     <Route path="/my-jobs"        element={<Guarded><ProtectedRoute><MyJobsPage /></ProtectedRoute></Guarded>} />
                     <Route path="/my-bids"        element={<Guarded><ProtectedRoute><MyBidsPage /></ProtectedRoute></Guarded>} />
                     <Route path="/helper/payouts" element={<Guarded><ProtectedRoute requireOnboarded><RouteErrorBoundary><HelperPayoutsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/helper/profile/edit" element={<Guarded><ProtectedRoute requireOnboarded><RouteErrorBoundary><HelperProfileEditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/invoices"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><InvoicesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/consultant-availability" element={<Guarded><ProtectedRoute><RouteErrorBoundary><ConsultantAvailabilityPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/consultants/:userId" element={<Guarded><RouteErrorBoundary><ConsultantPublicProfilePage /></RouteErrorBoundary></Guarded>} />

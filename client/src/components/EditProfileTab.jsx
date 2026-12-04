@@ -17,6 +17,7 @@ import ProfilePreviewCard from './profileStudio/ProfilePreviewCard';
 import HelperAvailabilityEditor from './HelperAvailabilityEditor';
 import {
   applySectionCompleteness,
+  buildCompletenessStrip,
   buildHelperSectionCompleteness,
   formatHelperPlace,
   formatHelperPreviewMeta,
@@ -525,18 +526,31 @@ export default function EditProfileTab() {
   }), [coverImageUrl, core, services.length, skills.length, faqs.length, policies.length, gallery.length, hasSchedule]);
 
   const SECTIONS = useMemo(() => applySectionCompleteness([
-    { id: 'cover',      label: t('profileStudio.sectionCover') },
-    { id: 'basics',     label: t('helperDashboard.sectionBasicInfo') },
-    { id: 'qualifications', label: t('profileStudio.sectionQualifications') },
-    { id: 'hours',      label: t('helperDashboard.sectionAvailability') },
-    { id: 'services',   label: t('helperDashboard.sectionServices') },
-    { id: 'skills',     label: t('profileStudio.sectionSkills') },
-    { id: 'faqs',       label: t('helperDashboard.sectionFaqs') },
-    { id: 'policies',   label: t('helperDashboard.sectionPolicies') },
-    { id: 'gallery',    label: t('helperDashboard.sectionPhotos') },
-    { id: 'media',      label: t('profileStudio.sectionMedia') },
-    { id: 'visibility', label: t('helperDashboard.sectionVisibility') },
-  ], sectionFlags), [t, sectionFlags]);
+    { id: 'cover',      label: t('profileStudio.sectionCover'), group: t('profileStudio.groupYourProfile') },
+    { id: 'basics',     label: t('helperDashboard.sectionBasicInfo'), group: t('profileStudio.groupYourProfile') },
+    { id: 'qualifications', label: t('profileStudio.sectionQualifications'), group: t('profileStudio.groupYourProfile') },
+    { id: 'hours',      label: t('helperDashboard.sectionAvailability'), group: t('profileStudio.groupWhatYouOffer') },
+    { id: 'services',   label: t('helperDashboard.sectionServices'), group: t('profileStudio.groupWhatYouOffer'), count: services.length },
+    { id: 'skills',     label: t('profileStudio.sectionSkills'), group: t('profileStudio.groupWhatYouOffer'), count: skills.length },
+    { id: 'faqs',       label: t('helperDashboard.sectionFaqs'), group: t('profileStudio.groupTrustDetails') },
+    { id: 'policies',   label: t('helperDashboard.sectionPolicies'), group: t('profileStudio.groupTrustDetails') },
+    { id: 'gallery',    label: t('helperDashboard.sectionPhotos'), group: t('profileStudio.groupTrustDetails') },
+    { id: 'media',      label: t('profileStudio.sectionMedia'), group: t('profileStudio.groupTrustDetails') },
+    { id: 'visibility', label: t('helperDashboard.sectionVisibility'), group: t('profileStudio.groupTrustDetails') },
+  ], sectionFlags), [t, sectionFlags, services.length, skills.length]);
+
+  // Completeness strip: the same 8 checks as the readiness pill, labeled
+  // with their jump targets. Next jumps via handleSectionChange.
+  const completenessStrip = useMemo(() => buildCompletenessStrip([
+    { label: t('profileStudio.checkBio'), done: !!core.bio_long, target: 'basics' },
+    { label: t('profileStudio.checkHeadline'), done: !!core.profile_headline, target: 'basics' },
+    { label: t('profileStudio.checkMinRate'), done: !!core.hourly_rate_min, target: 'basics' },
+    { label: t('profileStudio.checkService'), done: services.length > 0, target: 'services' },
+    { label: t('profileStudio.checkFaq'), done: faqs.length > 0, target: 'faqs' },
+    { label: t('profileStudio.checkPolicy'), done: policies.length > 0, target: 'policies' },
+    { label: t('profileStudio.checkPhoto'), done: gallery.length > 0, target: 'gallery' },
+    { label: t('profileStudio.checkSchedule'), done: hasSchedule, target: 'hours' },
+  ]), [t, core.bio_long, core.profile_headline, core.hourly_rate_min, services.length, faqs.length, policies.length, gallery.length, hasSchedule]);
 
   const panelHints = {
     cover: t('helperDashboard.profileCoverHint'),
@@ -1140,6 +1154,7 @@ export default function EditProfileTab() {
         label: t('helperDashboard.profileCompleteness') + ` · ${pct}%`,
         ready: pct === 100,
       }}
+      completenessStrip={{ ...completenessStrip, onNext: handleSectionChange }}
       panelHint={panelHints[section]}
     >
       {sectionBody}

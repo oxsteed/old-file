@@ -37034,7 +37034,24 @@
     "autoSaveHint": "Changes in this section save when you add, edit, or remove items.",
     "savingStatus": "Saving…",
     "saveError": "Couldn’t save. Try again.",
-    "sectionMedia": "Media"
+    "sectionMedia": "Media",
+    "completenessCount": "{{done}} of {{total}} complete",
+    "nextMissing": "Next: add your {{check}}",
+    "completeAll": "Profile complete. Nice work.",
+    "showPreview": "Preview",
+    "backToEditing": "Back to editing",
+    "completenessStrip": "Profile completeness",
+    "checkBio": "Bio",
+    "checkHeadline": "Headline",
+    "checkMinRate": "Min. rate",
+    "checkService": "Service",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Policy",
+    "checkPhoto": "Photo",
+    "checkSchedule": "Schedule",
+    "groupYourProfile": "Your profile",
+    "groupWhatYouOffer": "What you offer",
+    "groupTrustDetails": "Trust & details"
   },
   "chatLiveStatus": {
     "sending": "Sending…",
@@ -47240,6 +47257,9 @@
     "done": "Done",
     "todo": "To do",
     "failed": "Something went wrong. Please try again."
+  },
+  "helperProfileEdit": {
+    "title": "Edit profile"
   },
   "helperPayouts": {
     "title": "Payouts",

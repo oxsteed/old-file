@@ -80,6 +80,52 @@ export function applySectionCompleteness(sections, flags) {
   }));
 }
 
+/**
+ * Group shell sections under first-seen `group` headings (helper profile
+ * edit redesign). Sections without a group land in a heading-less group
+ * that keeps first-seen order. When no section carries a group, `grouped`
+ * is false and the shell renders the flat list exactly as before, so the
+ * Business studio (whose sections carry no group) is unchanged.
+ * @returns {{ grouped: boolean, groups: { group: string|null, sections: object[] }[] }}
+ */
+export function groupProfileStudioSections(sections = []) {
+  const list = Array.isArray(sections) ? sections : [];
+  const groups = [];
+  const byGroup = new Map();
+  for (const s of list) {
+    const key = typeof s?.group === 'string' && s.group ? s.group : null;
+    if (!byGroup.has(key)) {
+      const group = { group: key, sections: [] };
+      byGroup.set(key, group);
+      groups.push(group);
+    }
+    byGroup.get(key).sections.push(s);
+  }
+  return { grouped: groups.some((g) => g.group !== null), groups };
+}
+
+/**
+ * Completeness strip model from labeled checks [{ label, done, target }].
+ * `pct` is the share done; `nextTarget` / `nextLabel` describe the first
+ * missing check (both null when every check passes).
+ * @returns {{ pct: number, doneCount: number, total: number, checks: object[], nextTarget: string|null, nextLabel: string|null }}
+ */
+export function buildCompletenessStrip(checks = []) {
+  const list = Array.isArray(checks) ? checks : [];
+  const doneCount = list.filter((c) => c && c.done).length;
+  const total = list.length;
+  const pct = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+  const next = list.find((c) => c && !c.done) || null;
+  return {
+    pct,
+    doneCount,
+    total,
+    checks: list,
+    nextTarget: next?.target ?? null,
+    nextLabel: next?.label ?? null,
+  };
+}
+
 export function formatHelperPlace(core = {}) {
   const city = String(core.service_city || '').trim();
   const region = String(core.service_state || '').trim();

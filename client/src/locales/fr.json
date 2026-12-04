@@ -37034,7 +37034,24 @@
     "autoSaveHint": "Les modifications de cette section sont enregistrées lorsque vous ajoutez, modifiez ou supprimez des éléments.",
     "savingStatus": "Enregistrement…",
     "saveError": "Échec de l’enregistrement. Réessayez.",
-    "sectionMedia": "Médias"
+    "sectionMedia": "Médias",
+    "completenessCount": "{{done}} sur {{total}} terminés",
+    "nextMissing": "Suivant : ajoutez votre {{check}}",
+    "completeAll": "Profil complet. Beau travail.",
+    "showPreview": "Aperçu",
+    "backToEditing": "Retour à la modification",
+    "completenessStrip": "Complétude du profil",
+    "checkBio": "Bio",
+    "checkHeadline": "Titre",
+    "checkMinRate": "Tarif min.",
+    "checkService": "Service",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Politique",
+    "checkPhoto": "Photo",
+    "checkSchedule": "Horaires",
+    "groupYourProfile": "Votre profil",
+    "groupWhatYouOffer": "Ce que vous proposez",
+    "groupTrustDetails": "Confiance et détails"
   },
   "chatLiveStatus": {
     "sending": "Envoi…",
@@ -47240,6 +47257,9 @@
     "done": "Terminé",
     "todo": "À faire",
     "failed": "Une erreur s'est produite. Veuillez réessayer."
+  },
+  "helperProfileEdit": {
+    "title": "Modifier le profil"
   },
   "helperPayouts": {
     "title": "Versements",

@@ -37034,7 +37034,24 @@
     "autoSaveHint": "Chanjman nan seksyon sa a sove lè ou ajoute, modifye, oswa retire atik.",
     "savingStatus": "Ap sove…",
     "saveError": "Pa t kapab sove. Eseye ankò.",
-    "sectionMedia": "Medya"
+    "sectionMedia": "Medya",
+    "completenessCount": "{{done}} sou {{total}} konplè",
+    "nextMissing": "Swivan: ajoute {{check}} ou",
+    "completeAll": "Pwofil konplè. Bon travay.",
+    "showPreview": "Apèsi",
+    "backToEditing": "Retounen nan edisyon",
+    "completenessStrip": "Konplè pwofil la",
+    "checkBio": "Bio",
+    "checkHeadline": "Tit",
+    "checkMinRate": "Pri minimòm",
+    "checkService": "Sèvis",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Règleman",
+    "checkPhoto": "Foto",
+    "checkSchedule": "Orè",
+    "groupYourProfile": "Pwofil ou",
+    "groupWhatYouOffer": "Sa ou ofri",
+    "groupTrustDetails": "Konfyans ak detay"
   },
   "chatLiveStatus": {
     "sending": "Ap voye…",
@@ -47240,6 +47257,9 @@
     "done": "Fini",
     "todo": "Pou fè",
     "failed": "Yon bagay pa mache. Tanpri eseye ankò."
+  },
+  "helperProfileEdit": {
+    "title": "Modifye pwofil"
   },
   "helperPayouts": {
     "title": "Peman",

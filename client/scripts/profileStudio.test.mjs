@@ -6,6 +6,7 @@ import {
   HELPER_AUTO_SAVE_SECTIONS,
   PUBLIC_PROFILE_SUMMARY_MODEL_KEYS,
   applySectionCompleteness,
+  buildCompletenessStrip,
   buildFullProfileHeaderSummaryModel,
   buildHelperSectionCompleteness,
   buildBusinessStudioSummaryModel,
@@ -15,6 +16,7 @@ import {
   formatHelperPlace,
   formatHelperPreviewMeta,
   formatHelperRateBits,
+  groupProfileStudioSections,
   isHelperCoreDirty,
   publicProfileSummaryCardClassName,
   resolveHelperSaveBar,
@@ -581,4 +583,87 @@ test('helperProfile chat locale keys exist with en/es/fr/ht/ar parity (no defaul
       );
     }
   }
+});
+
+test('groupProfileStudioSections groups the 11 helper sections in first-seen order', () => {
+  const sections = [
+    { id: 'cover', label: 'Cover', group: 'Your profile' },
+    { id: 'basics', label: 'Basic info', group: 'Your profile' },
+    { id: 'qualifications', label: 'Licenses & insurance', group: 'Your profile' },
+    { id: 'hours', label: 'Availability', group: 'What you offer' },
+    { id: 'services', label: 'Services', group: 'What you offer', count: 3 },
+    { id: 'skills', label: 'Skills', group: 'What you offer', count: 4 },
+    { id: 'faqs', label: 'FAQs', group: 'Trust & details' },
+    { id: 'policies', label: 'Policies', group: 'Trust & details' },
+    { id: 'gallery', label: 'Photos', group: 'Trust & details' },
+    { id: 'media', label: 'Media', group: 'Trust & details' },
+    { id: 'visibility', label: 'Visibility', group: 'Trust & details' },
+  ];
+  const { grouped, groups } = groupProfileStudioSections(sections);
+  assert.equal(grouped, true);
+  assert.deepEqual(groups.map((g) => g.group), ['Your profile', 'What you offer', 'Trust & details']);
+  assert.deepEqual(groups.map((g) => g.sections.map((s) => s.id)), [
+    ['cover', 'basics', 'qualifications'],
+    ['hours', 'services', 'skills'],
+    ['faqs', 'policies', 'gallery', 'media', 'visibility'],
+  ]);
+  // Every section id survives grouping exactly once, in original order.
+  assert.deepEqual(
+    groups.flatMap((g) => g.sections.map((s) => s.id)),
+    sections.map((s) => s.id),
+  );
+  // Count badges ride along untouched.
+  assert.equal(groups[1].sections[1].count, 3);
+  assert.equal(groups[1].sections[2].count, 4);
+});
+
+test('groupProfileStudioSections returns flat when no group is set', () => {
+  const sections = [
+    { id: 'cover', label: 'Cover' },
+    { id: 'basics', label: 'Basics' },
+    { id: 'services', label: 'Services', count: 2 },
+  ];
+  const { grouped, groups } = groupProfileStudioSections(sections);
+  assert.equal(grouped, false);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].group, null);
+  assert.deepEqual(groups[0].sections.map((s) => s.id), ['cover', 'basics', 'services']);
+  assert.equal(groups[0].sections[2].count, 2);
+
+  // Empty / non-array input stays flat and empty.
+  assert.deepEqual(groupProfileStudioSections([]), { grouped: false, groups: [] });
+  assert.deepEqual(groupProfileStudioSections(null), { grouped: false, groups: [] });
+});
+
+test('buildCompletenessStrip computes pct and first-missing target', () => {
+  const strip = buildCompletenessStrip([
+    { label: 'Bio', done: true, target: 'basics' },
+    { label: 'Headline', done: true, target: 'basics' },
+    { label: 'Min. rate', done: false, target: 'basics' },
+    { label: 'Service', done: true, target: 'services' },
+    { label: 'FAQ', done: false, target: 'faqs' },
+    { label: 'Policy', done: true, target: 'policies' },
+    { label: 'Photo', done: true, target: 'gallery' },
+    { label: 'Schedule', done: true, target: 'hours' },
+  ]);
+  assert.equal(strip.pct, 75);
+  assert.equal(strip.doneCount, 6);
+  assert.equal(strip.total, 8);
+  assert.equal(strip.nextTarget, 'basics');
+  assert.equal(strip.nextLabel, 'Min. rate');
+  assert.equal(strip.checks.length, 8);
+
+  const complete = buildCompletenessStrip([
+    { label: 'Bio', done: true, target: 'basics' },
+    { label: 'Service', done: true, target: 'services' },
+  ]);
+  assert.equal(complete.pct, 100);
+  assert.equal(complete.nextTarget, null);
+  assert.equal(complete.nextLabel, null);
+
+  const empty = buildCompletenessStrip([]);
+  assert.equal(empty.pct, 0);
+  assert.equal(empty.doneCount, 0);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.nextTarget, null);
 });
