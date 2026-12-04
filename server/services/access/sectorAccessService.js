@@ -725,16 +725,16 @@ function newSectorCode() {
 }
 
 const SECTOR_INVITE_EMAIL = {
-  en: { subject: 'You’re invited to more of OxSteed', body: (c, l) => `You’ve been invited to use more of OxSteed.\n\nYour invite code: ${c}\n\nOpen ${l}, sign in and enter the code.` },
-  fr: { subject: 'Vous êtes invité à découvrir plus d’OxSteed', body: (c, l) => `Vous êtes invité à utiliser davantage d’espaces OxSteed.\n\nVotre code d’invitation : ${c}\n\nOuvrez ${l}, connectez-vous et saisissez le code.` },
-  es: { subject: 'Te invitamos a usar más de OxSteed', body: (c, l) => `Te invitamos a usar más secciones de OxSteed.\n\nTu código de invitación: ${c}\n\nAbre ${l}, inicia sesión e ingresa el código.` },
-  ht: { subject: 'Nou envite w itilize plis OxSteed', body: (c, l) => `Nou envite w itilize plis espas sou OxSteed.\n\nKòd envitasyon ou: ${c}\n\nOuvri ${l}, konekte epi antre kòd la.` },
-  ar: { subject: 'أنت مدعو لاستخدام المزيد من OxSteed', body: (c, l) => `أنت مدعو لاستخدام المزيد من أقسام OxSteed.\n\nرمز الدعوة الخاص بك: ${c}\n\nافتح ${l} وسجّل الدخول وأدخل الرمز.` },
+  en: { subject: 'You’re invited to more of OxSteed', body: (c, l) => `You’ve been invited to use more of OxSteed.\n\nOpen ${l} and sign in, or create your account, with this email address. Your invite opens on its own.\n\nUsing a different email? Enter this invite code instead: ${c}` },
+  fr: { subject: 'Vous êtes invité à découvrir plus d’OxSteed', body: (c, l) => `Vous êtes invité à utiliser davantage d’espaces OxSteed.\n\nOuvrez ${l} et connectez-vous, ou créez votre compte, avec cette adresse e-mail. Votre invitation s’ouvre toute seule.\n\nVous utilisez une autre adresse ? Saisissez plutôt ce code d’invitation : ${c}` },
+  es: { subject: 'Te invitamos a usar más de OxSteed', body: (c, l) => `Te invitamos a usar más secciones de OxSteed.\n\nAbre ${l} e inicia sesión, o crea tu cuenta, con este correo. Tu invitación se abre sola.\n\n¿Usas otro correo? Ingresa este código de invitación: ${c}` },
+  ht: { subject: 'Nou envite w itilize plis OxSteed', body: (c, l) => `Nou envite w itilize plis espas sou OxSteed.\n\nOuvri ${l} epi konekte, oswa kreye kont ou, ak adrès imel sa a. Envitasyon ou ap louvri pou kont li.\n\nW ap itilize yon lòt imel? Antre kòd envitasyon sa a pito: ${c}` },
+  ar: { subject: 'أنت مدعو لاستخدام المزيد من OxSteed', body: (c, l) => `أنت مدعو لاستخدام المزيد من أقسام OxSteed.\n\nافتح ${l} وسجّل الدخول أو أنشئ حسابك باستخدام هذا البريد الإلكتروني. ستُفتح دعوتك تلقائيًا.\n\nتستخدم بريدًا مختلفًا؟ أدخل رمز الدعوة هذا بدلًا من ذلك: ${c}` },
 };
 
 async function sendSectorInviteEmail({ email, code, language }) {
   const copy = SECTOR_INVITE_EMAIL[String(language || '').slice(0, 2)] || SECTOR_INVITE_EMAIL.en;
-  const link = `${appUrl()}/early-access/sectors`;
+  const link = `${appUrl()}/access`;
   try {
     const sent = await sendEmail({ to: email, subject: copy.subject, text: copy.body(code, link) });
     return !(sent && sent.success === false);
@@ -954,6 +954,65 @@ async function revokeSectorGrant({ grantId, adminId, reason, req }) {
 }
 
 /**
+ * Grant what one sector invite carries, inside the caller's transaction:
+ * the invite is marked redeemed, each sector that is still on is granted,
+ * and every feature in those sectors that is open right now is granted.
+ */
+async function applySectorInvite(client, reg, invite, userId) {
+  // Sectors turned Off since the invite was sent are not granted.
+  const sectorKeys = (invite.sector_keys || []).filter((k) => {
+    const def = getSectorDefinition(k);
+    return def && !def.staffOnly && registry.sectorLevelOf(k) !== 'off';
+  });
+  await client.query(
+    `UPDATE platform_sector_invites SET status = 'redeemed', redeemed_by = $2, redeemed_at = NOW(), user_id = COALESCE(user_id, $2)
+      WHERE id = $1`,
+    [invite.id, userId],
+  );
+  for (const sectorKey of sectorKeys) {
+    // eslint-disable-next-line no-await-in-loop
+    await client.query(
+      `INSERT INTO platform_sector_grants (sector_key, user_id, source, source_id)
+       VALUES ($1, $2, 'invite', $3)
+       ON CONFLICT (sector_key, user_id) WHERE revoked_at IS NULL DO NOTHING`,
+      [sectorKey, userId, invite.id],
+    );
+  }
+  const { grants } = grantableFeatures(reg, sectorKeys);
+  for (const featureKey of grants) {
+    // eslint-disable-next-line no-await-in-loop
+    await grantAccess(client, { key: featureKey, userId, source: 'sector_invite', sourceId: invite.id });
+  }
+  return { sectorKeys, features: grants };
+}
+
+/**
+ * Claim one sector invite without a code. Used by the Access page: an
+ * invite addressed to this account, or to the account's verified email,
+ * unlocks on its own because the verified email already proves who the
+ * invite was for. The caller passes the verified email (or '' when the
+ * email is not verified); the row is re-checked under lock here.
+ */
+async function claimSectorInvite({ inviteId, userId, email }) {
+  if (!inviteId || !userId) return { sectors: [] };
+  const verifiedEmail = String(email || '').trim().toLowerCase();
+  const reg = await registry.getRegistry();
+  const outcome = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `SELECT id, sector_keys FROM platform_sector_invites
+        WHERE id = $1 AND status = 'sent' AND expires_at > NOW()
+          AND (user_id = $2 OR ($3 <> '' AND email IS NOT NULL AND LOWER(email) = $3))
+        FOR UPDATE`,
+      [inviteId, userId, verifiedEmail],
+    );
+    if (!rows.length) return { sectorKeys: [] };
+    return applySectorInvite(client, reg, rows[0], userId);
+  }, 'access_control.claim_sector_invite');
+  if (outcome.sectorKeys.length) registry.invalidateUser(userId);
+  return { sectors: outcome.sectorKeys };
+}
+
+/**
  * Redeem a sector invite code. Personal like feature invites: the code must
  * belong to an invite addressed to this account. Grants the sectors plus
  * every feature in them that is open right now (never Off, never a licensed
@@ -989,31 +1048,7 @@ async function redeemSectorInvite({ code, user }) {
       );
       return { ok: false };
     }
-    // Sectors turned Off since the invite was sent are not granted.
-    const sectorKeys = (match.sector_keys || []).filter((k) => {
-      const def = getSectorDefinition(k);
-      return def && !def.staffOnly && registry.sectorLevelOf(k) !== 'off';
-    });
-    await client.query(
-      `UPDATE platform_sector_invites SET status = 'redeemed', redeemed_by = $2, redeemed_at = NOW(), user_id = COALESCE(user_id, $2)
-        WHERE id = $1`,
-      [match.id, user.id],
-    );
-    for (const sectorKey of sectorKeys) {
-      // eslint-disable-next-line no-await-in-loop
-      await client.query(
-        `INSERT INTO platform_sector_grants (sector_key, user_id, source, source_id)
-         VALUES ($1, $2, 'invite', $3)
-         ON CONFLICT (sector_key, user_id) WHERE revoked_at IS NULL DO NOTHING`,
-        [sectorKey, user.id, match.id],
-      );
-    }
-    const { grants } = grantableFeatures(reg, sectorKeys);
-    for (const featureKey of grants) {
-      // eslint-disable-next-line no-await-in-loop
-      await grantAccess(client, { key: featureKey, userId: user.id, source: 'sector_invite', sourceId: match.id });
-    }
-    return { ok: true, sectorKeys, features: grants };
+    return { ok: true, ...(await applySectorInvite(client, reg, match, user.id)) };
   }, 'access_control.redeem_sector_invite');
   if (!outcome.ok) throw generic();
   registry.invalidateUser(user.id);
@@ -1042,5 +1077,6 @@ module.exports = {
   revokeSectorInvite,
   revokeSectorGrant,
   redeemSectorInvite,
+  claimSectorInvite,
   _plan: { planSectors, planFeatures, grantableFeatures },
 };

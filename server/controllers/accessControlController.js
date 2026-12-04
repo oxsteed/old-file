@@ -7,6 +7,7 @@
 
 const service = require('../services/access/featureAccessService');
 const sectors = require('../services/access/sectorAccessService');
+const accessAreas = require('../services/access/accessAreas');
 const { SECTORS, getSectorDefinition } = require('../services/access/sectorCatalog');
 const registry = require('../services/access/featureRegistry');
 const { getFeatureDefinition, FEATURES } = require('../services/access/featureCatalog');
@@ -212,6 +213,25 @@ exports.myAccess = wrap(async (req, res) => {
     previewAs: req.isAdmin ? registry.normalizePreview(previewAs(req)) : null,
   });
 });
+
+
+/**
+ * GET /api/feature-access/areas — the Access page groups for this person
+ * (invited, ready to use, apply). Guests get the public groups with sign-in
+ * actions. Any failure answers with empty groups (fail closed), never with
+ * an area the person may not see.
+ */
+exports.accessAreas = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    return res.json(await accessAreas.listAccessAreas(req.user || null));
+  } catch (err) {
+    logger.warn?.('accessAreas: failed closed', { error: err.message });
+    return res.status(503).json({
+      signedIn: Boolean(req.user?.id), invited: [], ready: [], apply: [], claimed: [], unavailable: true,
+    });
+  }
+};
 
 exports.sectorStatus = wrap(async (req, res) => {
   const def = getSectorDefinition(req.params.key);

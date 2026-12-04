@@ -638,6 +638,7 @@ module.exports = {
   resolveAll,
   resolveSectorAccess,
   resolveSectors,
+  userContext,
   starterState,
   getSectors,
   getSectorsSync,
