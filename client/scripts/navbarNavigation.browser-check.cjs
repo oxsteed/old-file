@@ -16,7 +16,7 @@ const longName = 'Springfield Neighborhood Restaurant and Home Service Company W
 const businesses = [{ business_id: 1, business_name: longName, role: 'owner', is_owner: true, status: 'active' },
   { business_id: 2, business_name: 'Second Business', role: 'owner', is_owner: true, status: 'active' }];
 
-const fixtureApi = `export default {get: async path => ({data: path==='/notifications' ? [] : path==='/messages/conversations' ? [{unread_count:window.unreadCount}] : path==='/messages/guest-inquiries' ? [{unread_count:window.unreadCount}] : path==='/me/businesses' ? {data:{items:window.fixtureBusinesses}} : {data:window.fixtureSupport?[{}]:[]}}), put: async () => ({data:{}}), delete: async () => ({data:{}})};`;
+const fixtureApi = `export default {get: async path => ({data: path==='/notifications' ? [] : path==='/messages/conversations' ? [{unread_count:window.unreadCount}] : path==='/messages/guest-inquiries' ? [{unread_count:window.unreadCount}] : path==='/me/businesses' ? {data:{items:window.fixtureBusinesses}} : path==='/me/applications' ? {badgeCount:2,items:[],counts:{all:0,action:2,in_review:0,approved:0,closed:0}} : {data:window.fixtureSupport?[{}]:[]}}), put: async () => ({data:{}}), delete: async () => ({data:{}})};`;
 
 // WP-104: navigation is projection-only. The navbar no longer branches on a
 // mode: every account renders the same customer-baseline primary links, and
@@ -65,7 +65,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
       import {createInstance} from 'i18next'; import {I18nextProvider} from 'react-i18next';
       import Navbar from './src/components/Navbar.jsx';
       import {AuthContext} from '../context/AuthContext'; import {LanguageContext} from '../context/LanguageContext'; import {ThemeContext} from '../context/ThemeContext';
-      const queryClient=new QueryClient(); const i18n=createInstance(); await i18n.init({lng:'en',fallbackLng:'en',resources:${JSON.stringify(catalogs)},interpolation:{escapeValue:false}});
+      const queryClient=new QueryClient(); const i18n=createInstance(); await i18n.init({lng:'en',fallbackLng:'en',fallbackNS:['common'],resources:${JSON.stringify(catalogs)},interpolation:{escapeValue:false}});
       window.fixtureBusinesses=${JSON.stringify(businesses)}; window.unreadCount=1; window.fixtureProjection=null;
       const events=new Map(); window.fixtureSocket={on:(name,fn)=>{if(!events.has(name))events.set(name,new Set());events.get(name).add(fn);},off:(name,fn)=>events.get(name)?.delete(fn)};
       window.emitUnread=()=>events.get('messages:read')?.forEach(fn=>fn());
@@ -110,28 +110,33 @@ test('projection navbar renders responsive priorities, accessible disclosures an
         const menu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
         if (mobile) { await menu.click(); await waitExpanded(menu, 'true'); }
         const container = page.locator(mobile ? '.ox-nav-mobile-menu' : '.ox-nav-desktop');
+        const accountTrigger = page.locator((mobile ? '.ox-nav-mobile-controls' : '.ox-nav-desktop') + ' .ox-nav-avatar-btn');
         const primary = container.locator(':scope > a');
         assert.deepEqual(await primary.evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), primaryLinks, `${scenario} ${language} ${theme} ${width}`);
         assert.equal(await container.locator(':scope > a.ox-nav-primary').count(), 1);
         assert.equal(await container.locator('.ox-nav-unread').textContent(), '2');
-        assert.equal(await container.locator('.ox-biz-switcher').count(), scenarios[scenario].switcher, `${scenario} switcher ${language} ${theme} ${width}`);
+        if (!mobile && await accountTrigger.count()) {
+          await accountTrigger.click();
+          await page.locator('.ox-nav-account-panel').waitFor();
+          assert.equal(await page.locator('.ox-nav-account-panel .ox-biz-switcher').count(), scenarios[scenario].switcher, `${scenario} switcher ${language} ${theme} ${width}`);
+          if (scenario === 'business') {
+            const businessToggle = page.locator('.ox-nav-account-panel .ox-biz-switcher__btn');
+            await businessToggle.click();
+            await page.locator('.ox-biz-switcher__menu').waitFor();
+            const bounds = await page.locator('.ox-biz-switcher__menu').boundingBox();
+            assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, `business menu fits ${language} ${width}`);
+            await page.keyboard.press('Escape');
+          }
+          await page.keyboard.press('Escape');
+        } else {
+          assert.equal(await container.locator('.ox-biz-switcher').count(), 0, 'hamburger is primary navigation only');
+        }
         assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim()), theme === 'dark' ? '#0a0f1a' : '#f8fafc');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no overflow: ${scenario} ${language} ${theme} ${width}`);
         const sizes = await primary.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
         assert.ok(sizes.every(height => height >= 44), 'navigation targets are at least 44px');
         const duplicateIds = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(node => node.id); return ids.filter((id, index) => ids.indexOf(id) !== index); });
         assert.deepEqual(duplicateIds, []);
-        if (scenario === 'business') {
-          const businessToggle = container.locator('.ox-biz-switcher__btn');
-          await businessToggle.click();
-          await container.locator('.ox-biz-switcher__menu').waitFor();
-          const bounds = await container.locator('.ox-biz-switcher__menu').boundingBox();
-          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, `business menu fits ${language} ${width}`);
-          await page.keyboard.press('Escape');
-          await waitExpanded(businessToggle, 'false');
-          assert.equal(await businessToggle.getAttribute('aria-expanded'), 'false');
-          if (mobile) assert.equal(await menu.getAttribute('aria-expanded'), 'true');
-        }
         if (process.env.NAVBAR_SCREENSHOT_DIR && language === 'en' && theme === 'dark' && [390, 1600].includes(width)) {
           fs.mkdirSync(process.env.NAVBAR_SCREENSHOT_DIR, { recursive: true });
           await page.locator('nav').screenshot({ path: path.join(process.env.NAVBAR_SCREENSHOT_DIR, `${scenario}-${width}.png`) });
@@ -161,17 +166,19 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'dark' }), projections.customer);
     const account = page.getByRole('button', { name: 'Account', exact: true });
     await account.focus(); await page.keyboard.press('Enter'); await page.locator('.ox-nav-account-panel').waitFor(); await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), '/dashboard');
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), '/dashboard?tab=editprofile');
     await page.keyboard.press('Escape'); await waitExpanded(account, 'false'); assert.equal(await account.getAttribute('aria-expanded'), 'false');
     assert.equal(await account.evaluate(node => node === document.activeElement), true);
     await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'dark' }), {
       flags: { accessProjection: true },
-      access: { personal: ['customer'], organizations: [], openRequestCount: 2 },
+      access: { personal: ['customer'], organizations: [] },
     });
-    const applications = page.getByRole('button', { name: 'My applications', exact: true });
-    await applications.click(); await page.locator('.ox-nav-account-panel').waitFor();
-    assert.equal(await page.locator('.ox-nav-account-panel .ox-nav-unread').textContent(), '2');
-    await page.keyboard.press('Escape'); await waitExpanded(applications, 'false');
+    await account.click(); await page.locator('.ox-nav-account-panel').waitFor();
+    assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings/applications"]').count(), 1);
+    // Spec 7.3: the needs-action badge comes from the /me/applications
+    // aggregator (badgeCount), not from the projection's openRequestCount.
+    assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings/applications"] .ox-acct-badge').textContent(), '2');
+    await page.keyboard.press('Escape'); await waitExpanded(account, 'false');
     await account.click(); await page.locator('#outside').click(); await waitExpanded(account, 'false'); assert.equal(await account.getAttribute('aria-expanded'), 'false');
     await account.click(); await page.locator('.ox-nav-account-panel a[href="/settings"]').click();
     await waitExpanded(account, 'false');
@@ -185,7 +192,9 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     assert.equal(await page.locator('.ox-nav-desktop > a[href="/messages"]').getAttribute('aria-current'), 'page');
     await page.evaluate(() => window.fixtureNavigate('/'));
     await page.evaluate(projection => window.configure({ scenario: 'business', projection, language: 'en', theme: 'light', userId: 2 }), projections.business);
-    const businessButton = page.locator('.ox-nav-desktop .ox-biz-switcher__btn');
+    await account.click();
+    await page.locator('.ox-nav-account-panel').waitFor();
+    const businessButton = page.locator('.ox-nav-account-panel .ox-biz-switcher__btn');
     assert.ok((await businessButton.getAttribute('aria-label')).includes(longName));
     await businessButton.click(); await page.keyboard.press('Tab'); await page.keyboard.press('Escape');
     assert.equal(await businessButton.evaluate(node => node === document.activeElement), true);
@@ -193,24 +202,38 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.waitForURL('**/business/2/workspace');
     // WP-104: the workspace is no longer a primary nav link (primary is
     // always the customer baseline); the switcher button tracks the active
-    // business instead.
+    // business instead. Switching navigates, which closes the account menu,
+    // and the switcher lives inside the menu now, so reopen it to read the
+    // active label.
+    await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
+    await account.click();
+    await page.locator('.ox-nav-account-panel').waitFor();
     assert.ok((await businessButton.getAttribute('aria-label')).includes('Second Business'));
     await page.evaluate(() => window.fixtureNavigate('/business/1/workspace/calendar'));
-    await page.waitForFunction(() => document.querySelector('.ox-biz-switcher__btn')?.getAttribute('aria-label')?.includes('Springfield'));
+    await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
+    await account.click();
+    await page.locator('.ox-nav-account-panel').waitFor();
+    await page.waitForFunction(() => document.querySelector('.ox-nav-account-panel .ox-biz-switcher__btn')?.getAttribute('aria-label')?.includes('Springfield'));
     assert.ok((await businessButton.getAttribute('aria-label')).includes(longName), 'workspace URL controls the business selector too');
     await page.evaluate(() => { localStorage.removeItem('oxs:bh:lastBusinessId'); window.fixtureNavigate('/'); });
     await page.evaluate(() => window.configure({ scenario: 'business', projection: { flags: { accessProjection: true }, access: { personal: ['business.own'], organizations: [] } }, language: 'en', theme: 'dark', userId: 3, businesses: [] }));
     await page.waitForFunction(() => !document.querySelector('.ox-biz-switcher'));
     assert.equal(await page.locator('.ox-nav-desktop > a.ox-nav-primary').getAttribute('href'), '/post-job');
     await page.evaluate(options => window.configure(options), { scenario: 'business', projection: projections.business, language: 'en', theme: 'dark', userId: 4, businesses: [businesses[0]] });
-    const single = page.locator('.ox-nav-desktop .ox-biz-switcher--single'); await single.waitFor();
+    await account.click();
+    await page.locator('.ox-nav-account-panel').waitFor();
+    const single = page.locator('.ox-nav-account-panel .ox-biz-switcher--single'); await single.waitFor();
     assert.equal(await single.getAttribute('aria-label'), longName);
     await page.evaluate(options => window.configure(options), {
       scenario: 'business',
       projection: { flags: { accessProjection: true }, access: { personal: ['business.own'], organizations: [{ id: 1, role: 'owner', name: longName }] } },
       language: 'en', theme: 'dark', userId: 5, businesses,
     });
-    const projectedSingle = page.locator('.ox-nav-desktop .ox-biz-switcher--single'); await projectedSingle.waitFor();
+    // The userId change remounts the navbar, so the menu starts closed;
+    // reopen it before reading the projected single-business chip.
+    await account.click();
+    await page.locator('.ox-nav-account-panel').waitFor();
+    const projectedSingle = page.locator('.ox-nav-account-panel .ox-biz-switcher--single'); await projectedSingle.waitFor();
     assert.equal(await projectedSingle.getAttribute('aria-label'), longName, 'workspace list is filtered by the access projection');
     await page.evaluate(options => window.configure(options), {
       scenario: 'business', language: 'en', theme: 'dark', userId: 6, businesses: [businesses[1]],
@@ -223,12 +246,14 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await account.click();
     const scopedAccount = page.locator('.ox-nav-account-panel');
     assert.equal(await scopedAccount.locator('a[href="/business/1/workspace"]').count(), 0);
-    await scopedAccount.getByRole('link', { name: 'Second Business', exact: true }).click();
+    // The business grid also links "Second Business" to the same workspace,
+    // so target the switcher chip explicitly.
+    await scopedAccount.locator('.ox-biz-switcher--single').click();
     await page.waitForURL('**/business/2/workspace');
     await page.setViewportSize({ width: 390, height: 850 });
     const mobileToggle = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
-    await mobileToggle.click();
-    await waitExpanded(mobileToggle, 'true');
+    await page.locator('.ox-nav-mobile-controls .ox-nav-avatar-btn').click();
+    await page.locator('.ox-acct-panel--drawer').waitFor();
     await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
     assert.equal(await page.locator('.ox-nav-mobile-mode').count(), 0);
     await waitExpanded(mobileToggle, 'false');

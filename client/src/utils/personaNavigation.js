@@ -276,8 +276,11 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
   ];
   const account = [
     link('dashboard', '/dashboard', 'nav.dashboard', { section: 'lead' }),
+    // Account menu: Profile opens the dashboard profile editor tab.
+    link('profile', '/dashboard?tab=editprofile', 'nav.profile', { section: 'lead' }),
     link('foodOrders', '/orders', 'nav.foodOrders', { section: 'ordersWork' }),
-    link('applications', '/settings/applications', 'nav.myApplications', { count: isProjectionReady(projection) ? Number(projection.access.openRequestCount || 0) : 0 }),
+    link('applications', '/settings/applications', 'nav.myApplications'),
+    link('access', '/access', 'nav.access', { section: 'lead' }),
     // G-9: these pages have no grant behind them, so they live in the
     // customer baseline, not behind a persona capability. They are reachable
     // for every signed-in account and promise no access.

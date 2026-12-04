@@ -3189,7 +3189,17 @@
     "sectionLearnEarn": "Aprende y gana",
     "sectionAccount": "Cuenta",
     "household": "Hogar",
-    "lender": "Prestamista"
+    "lender": "Prestamista",
+    "profile": "Perfil",
+    "access": "Acceso",
+    "accessHint": "Desbloquear más sectores",
+    "appsHint": "requieren tu atención",
+    "identityVerified": "Identidad verificada",
+    "changePhoto": "Cambiar foto",
+    "personalAccount": "Cuenta personal",
+    "personalHint": "Tu cuenta de cliente",
+    "switchWorkspace": "Cambiar de espacio",
+    "switch": "Cambiar"
   },
   "superModeApprovals": {
     "allModes": "Todos los modos",
@@ -38967,8 +38977,19 @@
   "adminPermissionGrantsTemplateLabel": "Plantilla de rol (opcional)",
   "adminPermissionGrantsTemplateNone": "Permisos personalizados",
   "adminPermissionGrantsTemplateHint": "Una plantilla completa los permisos y una caducidad corta por defecto. Puede editar ambos antes de conceder.",
-  "adminHome": {"support": "Inicio de soporte", "trust": "Inicio de confianza y seguridad", "finance": "Inicio de finanzas", "operations": "Inicio de operaciones", "subtitle": "Las páginas que tus permisos permiten en esta área.", "empty": "Ninguna página de esta área está disponible para tu cuenta."},
-  "helperWorkNotice": {"title": "Termina la configuración de ayudante para usar esta página", "body": "Las ofertas, facturas y clientes se desbloquean cuando tu configuración está completa: correo verificado, términos aceptados, perfil terminado y verificación de identidad con Didit. Hasta entonces, las solicitudes de esta página pueden ser rechazadas.", "cta": "Continuar la configuración"},
+  "adminHome": {
+    "support": "Inicio de soporte",
+    "trust": "Inicio de confianza y seguridad",
+    "finance": "Inicio de finanzas",
+    "operations": "Inicio de operaciones",
+    "subtitle": "Las páginas que tus permisos permiten en esta área.",
+    "empty": "Ninguna página de esta área está disponible para tu cuenta."
+  },
+  "helperWorkNotice": {
+    "title": "Termina la configuración de ayudante para usar esta página",
+    "body": "Las ofertas, facturas y clientes se desbloquean cuando tu configuración está completa: correo verificado, términos aceptados, perfil terminado y verificación de identidad con Didit. Hasta entonces, las solicitudes de esta página pueden ser rechazadas.",
+    "cta": "Continuar la configuración"
+  },
   "adminPermissionGrantsTemplateDays": "(por defecto {{count}} días)",
   "adminPermissionGrantsTemplate_support_agent": "Agente de soporte",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "Revisor de confianza y seguridad",
@@ -39291,9 +39312,9 @@
     "internalAccess": "Acceso interno",
     "jobs": "Trabajos",
     "learnAiSuggestions": "Sugerencias de IA de Learn",
-    "learnAssessments": "Evaluaciones de Learn",
-    "learnCohorts": "Cohortes de Learn",
-    "learnCorrections": "Correcciones de Learn",
+    "learnAssessments": "Evaluaciones de habilidades",
+    "learnCohorts": "Cohortes de aprendizaje",
+    "learnCorrections": "Correcciones de registros de formación",
     "learnProductLinks": "Enlaces de productos Learn",
     "learnSubmissions": "Envíos de Learn",
     "legal": "Legal",
@@ -39411,11 +39432,6 @@
     "franchiseStatus": "Estado de la solicitud",
     "customer360Ops": "Operaciones de Customer 360",
     "lenderOversight": "Supervisión de prestamistas",
-    "disputes": "Disputas",
-    "learnAssessments": "Evaluaciones de habilidades",
-    "learnCohorts": "Cohortes de aprendizaje",
-    "learnCorrections": "Correcciones de registros de formación",
-    "franchiseRoyaltyFailures": "Fallos de regalías de franquicia",
     "superTag": "SÚPER",
     "collapseGroup": "Contraer {{group}}",
     "expandGroup": "Expandir {{group}}",
@@ -48404,7 +48420,7 @@
     "next": "Siguiente",
     "closeBooking": "Cerrar detalles de la reserva"
   },
-  "businessPermissionLabels":   {
+  "businessPermissionLabels": {
     "agreements": {
       "view": "Ver acuerdos"
     },
@@ -51950,5 +51966,58 @@
         "short": "Equipo del restaurante"
       }
     }
+  },
+  "applications": {
+    "lead": "Sigue tus invitaciones y solicitudes para usar OxSteed de más formas.",
+    "filter": {
+      "all": "Todas",
+      "action": "Requieren acción",
+      "inReview": "En revisión",
+      "approved": "Aprobadas",
+      "closed": "Cerradas"
+    },
+    "group": {
+      "action": "Requieren tu atención",
+      "inReview": "En revisión",
+      "ready": "Listo para usar",
+      "closed": "Cerradas"
+    },
+    "status": {
+      "invited": "Invitación"
+    },
+    "steps": {
+      "start": "Iniciada",
+      "submit": "Enviada",
+      "review": "En revisión",
+      "decision": "Decisión",
+      "needs": "Falta info"
+    },
+    "whatNeeded": "Lo que falta:",
+    "cta": {
+      "upload": "Subir documento",
+      "details": "Ver detalles",
+      "openSector": "Abrir sector"
+    },
+    "emptyTitle": "Aún no tienes solicitudes.",
+    "emptyLead": "Explora las áreas que ya puedes abrir, o solicita acceso a una que necesite algunos datos más.",
+    "emptyCta": "Ir a Acceso",
+    "emptyFilter": "No hay nada en este filtro.",
+    "reapplyAfter": "Vuelve a solicitar después del {{date}}",
+    "proofTitle": "Comprobante de identidad.",
+    "proofBody": "Proporciona un comprobante de identidad que coincida con el nombre de esta solicitud.",
+    "responseDue": "Respuesta pedida para el {{date}}",
+    "noFiles": "Aún no hay archivos. PDF, imágenes o fotos de tu identificación, hasta 10 MB.",
+    "afterSend": "Después de enviar el documento",
+    "waitingOnYou": "Pendiente de tu parte",
+    "toast": {
+      "uploaded": "Documento añadido. Tu solicitud ahora está en revisión.",
+      "accepted": "Invitación aceptada. {{name}} ya está listo para usar.",
+      "declined": "Invitación rechazada.",
+      "open": "Abriendo {{name}}…"
+    },
+    "loadError": "No pudimos cargar tus solicitudes. Inténtalo de nuevo.",
+    "partialError": "No se pudieron cargar algunas solicitudes.",
+    "photoUpdated": "Foto de perfil actualizada.",
+    "photoError": "No pudimos actualizar tu foto. Inténtalo de nuevo."
   }
 }
