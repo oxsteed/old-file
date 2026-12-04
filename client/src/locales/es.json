@@ -29958,6 +29958,20 @@
       "addAnotherVideo": "Agregar otro video",
       "videoDuplicate": "Este video ya está en esta guía.",
       "stepsHeading": "Pasos",
+      "progressTitle": "Tu progreso",
+      "progressHint": "Sigue así. Cada guía suma XP para tu próxima insignia.",
+      "upNext": "A continuación: {{title}}",
+      "incomeCardTitle": "Convierte tus habilidades en ingresos",
+      "incomeCardHint": "Completa suficientes guías en una categoría y podrás ofrecerte como Helper.",
+      "incomeCardCta": "Ver cómo funciona",
+      "shareCardTitle": "Comparte lo que sabes",
+      "shareCardHint": "Los Helpers y consultores pueden enviar una guía. Las propuestas se revisan antes de publicarse.",
+      "myLearning": "Mi aprendizaje",
+      "myLearningSubtitle": "Tu objetivo, tu formación, tus mentores y tus registros, en un solo espacio en lugar de una lista interminable",
+      "startHereSubtitle": "Las más completadas por los alumnos",
+      "needHelpTitle": "¿Aún necesitas ayuda?",
+      "needHelpText": "Entrega el trabajo a un Helper local.",
+      "continueLabel": "Continúa donde lo dejaste:",
       "stillNeedHelp": "¿Todavía necesitas ayuda?",
       "askAi": "Preguntar a la IA",
       "askAiTitle": "Preguntar a la IA sobre este paso",
@@ -30046,7 +30060,8 @@
         "eyebrow": "Modo Aprendizaje",
         "guest": {
           "title": "Aprende. Hazlo. Gana.",
-          "sub": "Guías paso a paso para reparaciones del hogar y cuidado del auto. Cada habilidad que construyes te conecta con las herramientas, kits y ayudantes que necesitas."
+          "sub": "Guías paso a paso para reparaciones del hogar y cuidado del auto. Cada habilidad que construyes te conecta con las herramientas, kits y ayudantes que necesitas.",
+          "cta": "Explorar guías"
         },
         "customer": {
           "title": "Aprende. Hazlo. Gana.",

@@ -29958,6 +29958,20 @@
       "addAnotherVideo": "Add another video",
       "videoDuplicate": "This video is already on this guide.",
       "stepsHeading": "Steps",
+      "progressTitle": "Your progress",
+      "progressHint": "Keep going. Every guide earns XP toward your next badge.",
+      "upNext": "Up next: {{title}}",
+      "incomeCardTitle": "Turn skills into income",
+      "incomeCardHint": "Complete enough guides in a category and you can list yourself as a Helper.",
+      "incomeCardCta": "See how it works",
+      "shareCardTitle": "Share what you know",
+      "shareCardHint": "Helpers and consultants can submit a guide. Submissions are reviewed before they go live.",
+      "myLearning": "My learning",
+      "myLearningSubtitle": "Your goal, training, mentors, and records, in one workspace instead of one long scroll",
+      "startHereSubtitle": "Most completed by learners",
+      "needHelpTitle": "Still need help?",
+      "needHelpText": "Hand the job to a local Helper.",
+      "continueLabel": "Continue where you left off:",
       "stillNeedHelp": "Still need help?",
       "askAi": "Ask AI",
       "askAiTitle": "Ask AI about this step",
@@ -30046,7 +30060,8 @@
         "eyebrow": "Learn Mode",
         "guest": {
           "title": "Learn. Do. Earn.",
-          "sub": "Step-by-step guides for home repair and car care. Every skill you build connects to the tools, kits, and Helpers you need to finish the job."
+          "sub": "Step-by-step guides for home repair and car care. Every skill you build connects to the tools, kits, and Helpers you need to finish the job.",
+          "cta": "Browse guides"
         },
         "customer": {
           "title": "Learn. Do. Earn.",

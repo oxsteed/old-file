@@ -29958,6 +29958,20 @@
       "addAnotherVideo": "Ajoute yon lòt videyo",
       "videoDuplicate": "Videyo sa a deja sou gid sa a.",
       "stepsHeading": "Etap",
+      "progressTitle": "Pwogrè ou",
+      "progressHint": "Kontinye. Chak gid ba ou XP pou pwochen badj ou.",
+      "upNext": "Apre: {{title}}",
+      "incomeCardTitle": "Pran konpetans ou fè lajan",
+      "incomeCardHint": "Fini ase gid nan yon kategori epi ou ka enskri kòm Helper.",
+      "incomeCardCta": "Wè kijan li mache",
+      "shareCardTitle": "Pataje sa ou konnen",
+      "shareCardHint": "Helper ak konsiltan ka soumèt yon gid. Yo revize soumisyon yo anvan yo pibliye.",
+      "myLearning": "Aprantisaj mwen",
+      "myLearningSubtitle": "Objektif ou, fòmasyon ou, mantò ou, ak dosye ou, nan yon sèl espas olye yon lis ki pa janm fini",
+      "startHereSubtitle": "Sa aprenan yo fini pi plis",
+      "needHelpTitle": "Ou bezwen èd toujou?",
+      "needHelpText": "Bay travay la bay yon Helper nan zòn ou.",
+      "continueLabel": "Kontinye kote ou te rete a:",
       "stillNeedHelp": "Ou toujou bezwen èd?",
       "askAi": "Mande IA a",
       "askAiTitle": "Mande IA a sou etap sa a",
@@ -30046,7 +30060,8 @@
         "eyebrow": "Mod Aprantisaj",
         "guest": {
           "title": "Aprann. Fè. Genyen.",
-          "sub": "Gid etap pa etap pou reparasyon kay ak swen machin, chak konpetans ou devlope konekte w ak zouti, kits, ak asistan ou bezwen."
+          "sub": "Gid etap pa etap pou reparasyon kay ak swen machin, chak konpetans ou devlope konekte w ak zouti, kits, ak asistan ou bezwen.",
+          "cta": "Gade gid yo"
         },
         "customer": {
           "title": "Aprann. Fè. Genyen.",
