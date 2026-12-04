@@ -6388,7 +6388,7 @@ export default function LearnModePage() {
                   <button
                     type="button"
                     className="lrn-hero-cta"
-                    onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} data-track="ui.97d473d449.157"
                   >
                     {t(hero.ctaKey)} →
                   </button>
@@ -7291,7 +7291,7 @@ export default function LearnModePage() {
                   role="tab"
                   aria-selected={workspaceTab === tab.id}
                   className={`lrn-work-tab${workspaceTab === tab.id ? ' is-active' : ''}`}
-                  onClick={() => setWorkspaceTab(tab.id)}
+                  onClick={() => setWorkspaceTab(tab.id)} data-track="ui.97d473d449.158"
                 >
                   {t(tab.titleKey)}
                 </button>
@@ -10183,7 +10183,7 @@ export default function LearnModePage() {
                 setActiveCategory(upNextGuide.category || 'all');
                 setExpandedId(upNextGuide.id);
                 setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-              }}
+              }} data-track="ui.97d473d449.159"
             >
               <span className="lrn-up-next-thumb" aria-hidden="true">
                 {(() => { const c = categoryMap[upNextGuide.category]; return c ? <c.Icon size={18} aria-hidden="true" /> : <BookOpen size={18} aria-hidden="true" />; })()}
@@ -10209,7 +10209,7 @@ export default function LearnModePage() {
             <button
               type="button"
               className="lrn-hero-submit-btn lrn-side-submit"
-              onClick={() => { setSubmitForm(EMPTY_SUBMISSION); setSubmitSuccess(false); setShowSubmitModal(true); }}
+              onClick={() => { setSubmitForm(EMPTY_SUBMISSION); setSubmitSuccess(false); setShowSubmitModal(true); }} data-track="ui.97d473d449.160"
             >
               + {t('learn.page.modal.title')}
             </button>
