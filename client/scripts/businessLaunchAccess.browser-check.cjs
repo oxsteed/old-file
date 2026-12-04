@@ -63,6 +63,22 @@ test('an Owner application can open linked Business Launch intake and show its i
         }
         return route.fulfill({ json: { requests: hasApplication ? [application] : [] } });
       }
+      if (pathname === '/api/me/applications') {
+        // The inbox row follows the same application object, including the
+        // Business Launch status the intake writes after it is submitted.
+        const items = hasApplication ? [{
+          id: 'app-321', source: 'access_request', sourceId: '321', capability: 'business.own',
+          sector: 'business_owner', titleKey: 'access.areas.business_owner.title', status: application.status,
+          sourceStatus: application.status, group: 'action', needsAction: true,
+          createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+          submittedAt: null, decidedAt: null, reapplyAfter: null, canReapply: false,
+          reviewerPrompt: null, responseDueAt: null, href: '/settings/applications?request=321',
+          openHref: null, businessLaunch: application.businessLaunch || null,
+          subjectType: 'business_proposal', timeline: [],
+        }] : [];
+        const counts = { all: items.length, action: items.length, in_review: 0, approved: 0, closed: 0 };
+        return route.fulfill({ json: { items, counts, badgeCount: items.length } });
+      }
       if (pathname === `/api/me/access-requests/${application.id}`) return route.fulfill({ json: { request: application } });
       if (pathname === '/api/consulting/business-launch/submit') {
         submissions.push(route.request().postDataJSON());
@@ -72,8 +88,11 @@ test('an Owner application can open linked Business Launch intake and show its i
       return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><script defer src="/fixture.js"></script>' });
     });
 
-    await page.goto('http://business-launch.test/settings/applications');
-    await page.locator('[data-track="ui.access.applications.apply"]').click();
+    // The applyable list no longer has a visible Apply button on this page;
+    // a new capability is started through the ?apply hand-off, which creates
+    // the draft, opens the editor, and refreshes the inbox row that carries
+    // the Business Launch link.
+    await page.goto('http://business-launch.test/settings/applications?apply=business.own');
     await page.getByRole('link', { name: 'OxSteed Business Launch' }).click();
     await page.waitForURL('**/consulting-intake');
     assert.deepEqual(submissions[0].subject, { type: 'business_proposal' });
@@ -100,10 +119,12 @@ test('an Owner application can open linked Business Launch intake and show its i
     const submit = require('../src/locales/en.json').consulting.intake.buttons.submit;
     await page.getByRole('button', { name: submit, exact: true }).click();
     await page.waitForURL('**/settings/applications');
-    await page.getByText('Business launch request · Pending', { exact: true }).waitFor();
-    await page.getByText('Draft', { exact: true }).waitFor();
+    // The Business Launch status and the draft badge live in the inbox row;
+    // scope to it so the hidden legacy request row cannot double-match.
+    await page.locator('.ox-apps').getByText('Business launch request · Pending', { exact: true }).waitFor();
+    await page.locator('.ox-apps').getByText('Draft', { exact: true }).waitFor();
     assert.equal(submissions[1].access_request_id, application.id);
-    assert.equal(await page.getByRole('link', { name: 'OxSteed Business Launch' }).count(), 0);
+    assert.equal(await page.locator('.ox-apps').getByRole('link', { name: 'OxSteed Business Launch' }).count(), 0);
   } finally {
     await browser.close();
   }

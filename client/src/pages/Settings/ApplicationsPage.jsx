@@ -478,15 +478,20 @@ function AccountApplications({ accountId, epoch }) {
         ...(resumingSignup ? { returnTo: access.signupResume.returnTo } : {}),
       }, resumingSignup ? `signup-${accountId}` : undefined);
       await load();
+      // A new draft belongs in the inbox too; without the bump the inbox
+      // keeps the empty state it loaded with until the next editor change.
+      setInboxRefresh((n) => n + 1);
       openRequest(result.request.id);
     } catch (err) {
       const code = errorCode(err);
       if (code === 'request_already_open') {
         toast(t('progressiveAccess.errors.alreadyOpen', { ns: NS }));
         await load();
+        setInboxRefresh((n) => n + 1);
       } else if (code === 'access_already_granted') {
         toast(t('progressiveAccess.errors.alreadyGranted', { ns: NS }));
         await load();
+        setInboxRefresh((n) => n + 1);
       } else {
         toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
       }
@@ -607,6 +612,7 @@ function AccountApplications({ accountId, epoch }) {
               <div className="space-y-8">
                 <ApplicationsInbox
                   refreshKey={inboxRefresh}
+                  accountId={accountId}
                   onContinue={(item) => {
                     if (item.source === 'access_request') openRequest(item.sourceId);
                     else if (item.href) window.location.assign(item.href);
