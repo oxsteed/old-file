@@ -151,9 +151,13 @@ export default function AccessPage() {
         ) : null}
         {data ? (
           <>
-            {(data.invited || []).map((area) => (
-              <InvitedBanner key={area.sector} area={area} email={user?.email_verified ? user?.email : null} />
-            ))}
+            {(data.invited || []).length ? (
+              <div className="access-invited">
+                {data.invited.map((area) => (
+                  <InvitedBanner key={area.sector} area={area} email={user?.email_verified ? user?.email : null} />
+                ))}
+              </div>
+            ) : null}
             <section className="access-section" aria-labelledby="access-ready-title">
               <h2 id="access-ready-title">{t('access.readyTitle')}</h2>
               {(data.ready || []).length ? (
