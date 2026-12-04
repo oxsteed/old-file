@@ -575,7 +575,10 @@ function AccountApplications({ accountId, epoch }) {
   // Silent reload: a non-silent load swaps the whole list for a loading
   // indicator and unmounts the open editor, which would wipe the typed
   // answers on exactly the version-conflict path AC-021 must preserve.
-  const onChanged = async () => { await load(true); notifyAccessChanged(); if (openId) setDetail(await accessAPI.getRequest(openId).catch(() => null)); };
+  // An upload or editor save can move the request (needs_information ->
+  // in_review, draft -> submitted), so reload the inbox too: its rows come
+  // from /me/applications, not from this page's own request list.
+  const onChanged = async () => { setInboxRefresh((n) => n + 1); await load(true); notifyAccessChanged(); if (openId) setDetail(await accessAPI.getRequest(openId).catch(() => null)); };
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-bg)] text-content">
