@@ -31,8 +31,10 @@ test('editor submit/resubmit/save notifies through onChanged after success', asy
 test('Applications page dispatches on editor change and on held-access change', async () => {
   const page = await src('pages/Settings/ApplicationsPage.jsx');
   assert.match(page, /import \{ notifyAccessChanged, ACCESS_CHANGED_EVENT \} from '\.\.\/\.\.\/hooks\/useAccessProjection'/);
-  // Editor success: onChanged reloads silently and dispatches.
-  assert.match(page, /const onChanged = async \(\) => \{ await load\(true\); notifyAccessChanged\(\);/);
+  // Editor success: onChanged reloads silently and dispatches. It also
+  // bumps the inbox refresh key (an upload or save can move the row), so
+  // the assertion allows statements before the load/dispatch pair.
+  assert.match(page, /const onChanged = async \(\) => \{[^}]*await load\(true\); notifyAccessChanged\(\);/);
   // Approval/revocation detected on any reload dispatches too.
   assert.match(page, /notifyAccessChanged\(\);\n      \}\n      heldBeforeRef/);
   // The page also listens for the event (reviewer change while open).

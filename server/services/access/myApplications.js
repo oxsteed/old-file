@@ -135,6 +135,7 @@ async function loadAccessRequests(userId) {
   const { rows } = await pool.query(
     `SELECT ar.id, ar.capability, ar.status, ar.public_reason_code, ar.information_request,
             ar.submitted_at, ar.decided_at, ar.created_at, ar.updated_at, ar.reapply_after,
+            ar.subject_type, launch.status AS business_launch_status,
             (SELECT ir.due_at FROM access_information_requests ir
               WHERE ir.request_id = ar.id AND ir.status = 'open'
               ORDER BY ir.round DESC LIMIT 1) AS response_due_at,
@@ -142,6 +143,11 @@ async function loadAccessRequests(userId) {
               WHERE ir.request_id = ar.id AND ir.status = 'open'
               ORDER BY ir.round DESC LIMIT 1) AS reviewer_question
        FROM access_requests ar
+       LEFT JOIN LATERAL (
+         SELECT cr.status FROM consulting_requests cr
+          WHERE cr.access_request_id = ar.id AND cr.user_id = ar.applicant_id AND cr.status <> 'archived'
+          ORDER BY cr.created_at DESC, cr.id DESC LIMIT 1
+       ) launch ON TRUE
       WHERE ar.applicant_id = $1
       ORDER BY ar.updated_at DESC NULLS LAST, ar.id DESC
       LIMIT 100`,
@@ -253,6 +259,10 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       responseDueAt: iso(r.response_due_at),
       href: requestHref(r.id),
       openHref: status === 'approved' ? (USE_NOW_ROUTES[r.capability] || null) : null,
+      // A linked Business Launch intake keeps its independent status, and a
+      // new-business owner without one can still start it from the row.
+      businessLaunch: r.business_launch_status ? { status: r.business_launch_status } : null,
+      subjectType: r.subject_type || null,
       timeline: timelineFor({
         createdAt: r.created_at,
         submittedAt: r.submitted_at,

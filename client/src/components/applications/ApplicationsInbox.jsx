@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
+import { LAUNCH_VISIBILITY } from '../../utils/launchScope';
 import '../../styles/ApplicationsInbox.css';
 
 const FILTERS = ['all', 'action', 'in_review', 'approved', 'closed'];
@@ -46,6 +47,7 @@ function itemTitle(t, item) {
 
 export default function ApplicationsInbox({
   refreshKey = 0,
+  accountId = null,
   onContinue,
   onDetails,
   onAccept,
@@ -61,6 +63,7 @@ export default function ApplicationsInbox({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [localDetail, setLocalDetail] = useState(null);
+  const returnFocusRef = useRef(null);
   const selected = detailItem || localDetail;
 
   const load = () => {
@@ -84,12 +87,17 @@ export default function ApplicationsInbox({
   }, [items, filter]);
 
   const openDetail = (item) => {
+    returnFocusRef.current = document.activeElement;
     setLocalDetail(item);
     onDetails?.(item);
   };
   const closeDetail = () => {
+    const trigger = returnFocusRef.current;
+    returnFocusRef.current = null;
     setLocalDetail(null);
     onCloseDetail?.();
+    // A modal drawer gives focus back to the row that opened it.
+    if (trigger && document.contains(trigger)) trigger.focus();
   };
 
   const groups = filter === 'all'
@@ -150,6 +158,7 @@ export default function ApplicationsInbox({
                     item={item}
                     t={t}
                     language={language}
+                    accountId={accountId}
                     onContinue={onContinue}
                     onDetails={() => openDetail(item)}
                     onAccept={onAccept}
@@ -170,10 +179,19 @@ export default function ApplicationsInbox({
   );
 }
 
-function ApplicationRow({ item, t, language, onContinue, onDetails, onAccept, onDecline, onApplyAgain }) {
+function ApplicationRow({ item, t, language, accountId, onContinue, onDetails, onAccept, onDecline, onApplyAgain }) {
   const title = itemTitle(t, item);
   const showNeeded = item.needsAction && (item.status === 'draft' || item.status === 'needs_information' || item.status === 'invited');
   const reapplyBlocked = item.status === 'declined' && item.reapplyAfter && new Date(item.reapplyAfter).getTime() > Date.now();
+  // A new-business owner application can start the linked Business Launch
+  // intake from the row; once started, the intake keeps its own status.
+  const canStartBusinessLaunch = item.source === 'access_request'
+    && item.capability === 'business.own'
+    && ['draft', 'submitted', 'in_review', 'needs_information'].includes(item.status)
+    && !item.businessLaunch
+    && item.subjectType === 'business_proposal'
+    && LAUNCH_VISIBILITY.consulting
+    && accountId != null;
   return (
     <li className="ox-apps-row">
       <div className="ox-apps-row-main">
@@ -188,18 +206,33 @@ function ApplicationRow({ item, t, language, onContinue, onDetails, onAccept, on
           </p>
         )}
         <p className="ox-apps-meta">{formatWhen(item.updatedAt || item.createdAt, language)}</p>
+        {item.businessLaunch && (
+          <p className="ox-apps-meta">
+            {t('businessLaunchStatus.businessLaunchRequest')} · {t(`businessLaunchStatus.status_${item.businessLaunch.status}`)}
+          </p>
+        )}
         {reapplyBlocked && (
           <p className="ox-apps-meta">{t('applications.reapplyAfter', { date: formatWhen(item.reapplyAfter, language) })}</p>
         )}
       </div>
       <div className="ox-apps-actions">
+        {canStartBusinessLaunch && (
+          <Link
+            to="/consulting-intake"
+            state={{ accessRequestId: item.sourceId, accessAccountId: String(accountId) }}
+            className="ox-apps-btn"
+            data-track="ui.access.applications.business-launch"
+          >
+            {t('network.businessLaunch.title')}
+          </Link>
+        )}
         {(item.status === 'draft') && (
-          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={() => onContinue?.(item)}>
+          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={(event) => onContinue?.(item, event)}>
             {t('progressiveAccess.actions.continue', { ns: 'common' })}
           </button>
         )}
         {item.status === 'needs_information' && (
-          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={() => onContinue?.(item)}>
+          <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={(event) => onContinue?.(item, event)}>
             {t('applications.cta.upload')}
           </button>
         )}
@@ -257,7 +290,7 @@ function DetailDrawer({ item, t, language, onClose, onContinue }) {
             <p>{item.reviewerPrompt ? '' : t('applications.proofBody')}</p>
             {item.responseDueAt && <p>{t('applications.responseDue', { date: formatWhen(item.responseDueAt, language) })}</p>}
             <p className="ox-apps-drop">{t('applications.noFiles')}</p>
-            <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={() => onContinue?.(item)}>
+            <button type="button" className="ox-apps-btn ox-apps-btn--primary" onClick={(event) => onContinue?.(item, event)}>
               {t('applications.cta.upload')}
             </button>
           </div>
