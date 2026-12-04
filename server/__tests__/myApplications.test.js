@@ -1,6 +1,8 @@
 'use strict';
 
-const test = require('node:test');
+// Jest suite (not node:test): the server suite runs under Jest, and
+// node:test's test() does not register a Jest test, so the suite failed
+// with "must contain at least one test". Jest provides the test global.
 const assert = require('node:assert/strict');
 const apps = require('../services/access/myApplications');
 
