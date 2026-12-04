@@ -17471,7 +17471,10 @@
     "allDay": "Toute la journée",
     "travelAdded": "Temps de trajet bloqué.",
     "blockTravel": "Bloquer le temps de trajet",
-    "travelBlock": "Trajet"
+    "travelBlock": "Trajet",
+    "closed": "Fermé",
+    "copyWeekdays": "Copier lun-ven au samedi",
+    "copiedToSaturday": "Le samedi correspond désormais au lundi."
   },
   "cancellationModal": {
     "cancelJob": "Annuler la Mission",
@@ -29968,6 +29971,20 @@
       "addAnotherVideo": "Ajouter une autre vidéo",
       "videoDuplicate": "Cette vidéo est déjà sur ce guide.",
       "stepsHeading": "Étapes",
+      "progressTitle": "Votre progression",
+      "progressHint": "Continuez. Chaque guide rapporte des XP pour votre prochain badge.",
+      "upNext": "Ensuite : {{title}}",
+      "incomeCardTitle": "Transformez vos compétences en revenus",
+      "incomeCardHint": "Terminez suffisamment de guides dans une catégorie pour vous inscrire comme Helper.",
+      "incomeCardCta": "Voir comment ça marche",
+      "shareCardTitle": "Partagez ce que vous savez",
+      "shareCardHint": "Les Helpers et consultants peuvent proposer un guide. Les propositions sont relues avant publication.",
+      "myLearning": "Mon apprentissage",
+      "myLearningSubtitle": "Votre objectif, votre formation, vos mentors et vos dossiers, dans un seul espace au lieu d’un long défilement",
+      "startHereSubtitle": "Les plus terminées par les apprenants",
+      "needHelpTitle": "Besoin d’aide ?",
+      "needHelpText": "Confiez le travail à un Helper local.",
+      "continueLabel": "Reprenez là où vous étiez :",
       "stillNeedHelp": "Encore besoin d'aide ?",
       "askAi": "Demander à l'IA",
       "askAiTitle": "Demander à l'IA sur cette étape",
@@ -30056,7 +30073,8 @@
         "eyebrow": "Mode Apprentissage",
         "guest": {
           "title": "Apprendre. Faire. Gagner.",
-          "sub": "Guides étape par étape pour la réparation domicile et l'entretien auto, chaque compétence acquise vous connecte aux outils, kits et intervenants dont vous avez besoin."
+          "sub": "Guides étape par étape pour la réparation domicile et l'entretien auto, chaque compétence acquise vous connecte aux outils, kits et intervenants dont vous avez besoin.",
+          "cta": "Parcourir les guides"
         },
         "customer": {
           "title": "Apprendre. Faire. Gagner.",
@@ -37029,7 +37047,46 @@
     "autoSaveHint": "Les modifications de cette section sont enregistrées lorsque vous ajoutez, modifiez ou supprimez des éléments.",
     "savingStatus": "Enregistrement…",
     "saveError": "Échec de l’enregistrement. Réessayez.",
-    "sectionMedia": "Médias"
+    "sectionMedia": "Médias",
+    "completenessCount": "{{done}} sur {{total}} terminés",
+    "nextMissing": "Suivant : ajoutez votre {{check}}",
+    "completeAll": "Profil complet. Beau travail.",
+    "showPreview": "Aperçu",
+    "backToEditing": "Retour à la modification",
+    "completenessStrip": "Complétude du profil",
+    "checkBio": "Bio",
+    "checkHeadline": "Titre",
+    "checkMinRate": "Tarif min.",
+    "checkService": "Service",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Politique",
+    "checkPhoto": "Photo",
+    "checkSchedule": "Horaires",
+    "groupYourProfile": "Votre profil",
+    "groupWhatYouOffer": "Ce que vous proposez",
+    "groupTrustDetails": "Confiance et détails",
+    "charCount": "{{count}} sur {{max}} caractères",
+    "radiusMiles": "{{miles}} miles",
+    "trustTitle": "Vérifications de confiance",
+    "trustIdVerified": "Identité vérifiée",
+    "trustIdNotVerified": "Identité non vérifiée",
+    "trustBgPending": "Vérification des antécédents en attente",
+    "trustBgChecked": "Vérification des antécédents terminée",
+    "verifiedIdLine": "Votre identité est vérifiée.",
+    "bgPendingLine": "La vérification des antécédents est toujours en attente. Les clients voient l'identité vérifiée, mais pas le badge de vérification des antécédents tant qu'elle n'est pas terminée.",
+    "bgCheckedLine": "La vérification des antécédents est terminée.",
+    "idNotVerifiedLine": "Votre identité n'est pas encore vérifiée. Vérifiez votre identité pour afficher le badge vérifié et publier votre profil.",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "linkCopyFailed": "Impossible de copier le lien.",
+    "perItemSaveLabel": "Enregistrement par élément :",
+    "perItemSaveServices": "ajouter, modifier ou supprimer un service l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveSkills": "ajouter ou supprimer une compétence l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveFaqs": "ajouter, modifier ou supprimer une question l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSavePolicies": "ajouter, modifier ou supprimer une politique l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSavePhotos": "ajouter ou supprimer une photo l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveMedia": "publier, modifier ou supprimer une publication l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "endorsementsNote": "Les recommandations proviennent uniquement des missions terminées, une par client et par compétence. Vous ne pouvez pas les ajouter vous-même."
   },
   "chatLiveStatus": {
     "sending": "Envoi…",
@@ -45727,7 +45784,8 @@
   "priceGuide": {
     "similarJobs": "Les offres similaires prévoient ${{lo}}-${{hi}}/h",
     "helperRange": "Les aides comme vous facturent ${{lo}}-${{hi}}/h",
-    "sampleNote": "Basé sur {{n}} tarifs récents"
+    "sampleNote": "Basé sur {{n}} tarifs récents",
+    "label": "Guide des prix :"
   },
   "savedSearch": {
     "saveThisSearch": "Enregistrer cette recherche",
@@ -47241,6 +47299,9 @@
     "done": "Terminé",
     "todo": "À faire",
     "failed": "Une erreur s'est produite. Veuillez réessayer."
+  },
+  "helperProfileEdit": {
+    "title": "Modifier le profil"
   },
   "helperPayouts": {
     "title": "Versements",

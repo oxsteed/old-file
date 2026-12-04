@@ -5,6 +5,9 @@
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
 }
 
 .ps-header {
@@ -64,6 +67,111 @@
   color: #6ee7b7;
 }
 
+/* Completeness strip (helper profile edit redesign). Dark surface like the
+ * panels it sits between; the shell keeps its dark surface in both themes. */
+.ps-complete-strip {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 1rem;
+  padding: 0.9rem 1rem;
+}
+
+.ps-complete-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ps-complete-pct {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.ps-complete-bar {
+  flex: 1;
+  min-width: 10rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #1f2937;
+  overflow: hidden;
+}
+
+.ps-complete-bar > i {
+  display: block;
+  height: 100%;
+  background: #f97316;
+  border-radius: 999px;
+}
+
+.ps-complete-bar > i.full {
+  background: #059669;
+}
+
+/* Fill steps 0-8 (see ProfileStudioShell: 8 checks map exactly). */
+.ps-complete-fill-0 { width: 0%; }
+.ps-complete-fill-1 { width: 13%; }
+.ps-complete-fill-2 { width: 25%; }
+.ps-complete-fill-3 { width: 38%; }
+.ps-complete-fill-4 { width: 50%; }
+.ps-complete-fill-5 { width: 63%; }
+.ps-complete-fill-6 { width: 75%; }
+.ps-complete-fill-7 { width: 88%; }
+.ps-complete-fill-8 { width: 100%; }
+
+.ps-complete-count {
+  font-size: 0.82rem;
+  color: #9ca3af;
+}
+
+.ps-complete-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  margin-top: 0.65rem;
+  font-size: 0.82rem;
+  color: #9ca3af;
+}
+
+.ps-complete-checks span.done {
+  color: #6ee7b7;
+}
+
+.ps-complete-checks span.miss {
+  color: #9ca3af;
+}
+
+.ps-complete-next {
+  margin-top: 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ps-complete-next-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #fdba74;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-align: start;
+}
+
+.ps-complete-next-link:hover {
+  text-decoration: underline;
+}
+
+.ps-complete-done {
+  color: #6ee7b7;
+}
+
+/* Mobile Preview toggle: CSS-gated, desktop never sees it. */
+.ps-preview-toggle {
+  display: none;
+}
+
 .ps-body {
   display: grid;
   gap: 1rem;
@@ -73,6 +181,38 @@
 
 .ps-nav {
   display: none;
+}
+
+/* Grouped nav headings (helper profile edit redesign). Only rendered when
+ * a section carries a group; the Business studio has none and stays flat. */
+.ps-nav-group {
+  margin: 0.9rem 0.25rem 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.ps-nav > div:first-child .ps-nav-group {
+  margin-top: 0;
+}
+
+.ps-nav-label {
+  min-width: 0;
+}
+
+.ps-nav-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.ps-nav-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #6b7280;
 }
 
 .ps-nav-list {
@@ -310,12 +450,12 @@
 
   .ps-nav {
     display: block;
-    width: 220px;
+    width: 230px;
     flex-shrink: 0;
   }
 
   .ps-body {
-    grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 340px);
+    grid-template-columns: 230px minmax(0, 1fr) 320px;
   }
 
   .ps-preview-sticky {
@@ -504,6 +644,31 @@
 
 @media (max-width: 479px) {
   .ps-mobile-nav .ps-chips {
+    display: none;
+  }
+}
+
+/* Mobile Preview toggle: when on, the preview column replaces the nav and
+ * the editor. Desktop is unchanged (the toggle never renders there). */
+@media (max-width: 1023px) {
+  .ps-preview-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    border: 1px solid #374151;
+    background: #1f2937;
+    color: #e5e7eb;
+    border-radius: 0.7rem;
+    padding: 0.55rem 1rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .ps-show-preview .ps-mobile-nav,
+  .ps-show-preview .ps-nav,
+  .ps-show-preview .ps-main {
     display: none;
   }
 }

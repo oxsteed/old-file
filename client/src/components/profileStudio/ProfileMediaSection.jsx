@@ -8,6 +8,7 @@ import { Plus, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { LAUNCH_VISIBILITY } from '../../utils/launchScope';
+import { perItemSaveKeyForSection } from '../../utils/profileStudio';
 import MediaPostCard from '../../pages/media/MediaPostCard';
 import '../../pages/media/MediaStyles.css';
 
@@ -73,6 +74,12 @@ export default function ProfileMediaSection({ userId }) {
 
   return (
     <div className="profile-media-section">
+      {/* Slice C: the mockup's "Per-item save" callout, same orange callout
+          styling as the other auto-save sections in EditProfileTab. */}
+      <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-gray-300 mb-4" role="note">
+        <span className="font-bold text-white">{t('profileStudio.perItemSaveLabel')}</span>{' '}
+        {t(perItemSaveKeyForSection('media'))}
+      </div>
       <div className="business-media-composer">
         <textarea
           value={draft}

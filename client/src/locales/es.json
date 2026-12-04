@@ -17471,7 +17471,10 @@
     "allDay": "Todo el día",
     "travelAdded": "Tiempo de viaje bloqueado.",
     "blockTravel": "Bloquear tiempo de viaje",
-    "travelBlock": "Viaje"
+    "travelBlock": "Viaje",
+    "closed": "Cerrado",
+    "copyWeekdays": "Copiar lun-vie al sábado",
+    "copiedToSaturday": "El sábado ahora coincide con el lunes."
   },
   "cancellationModal": {
     "cancelJob": "Cancelar Trabajo",
@@ -29968,6 +29971,20 @@
       "addAnotherVideo": "Agregar otro video",
       "videoDuplicate": "Este video ya está en esta guía.",
       "stepsHeading": "Pasos",
+      "progressTitle": "Tu progreso",
+      "progressHint": "Sigue así. Cada guía suma XP para tu próxima insignia.",
+      "upNext": "A continuación: {{title}}",
+      "incomeCardTitle": "Convierte tus habilidades en ingresos",
+      "incomeCardHint": "Completa suficientes guías en una categoría y podrás ofrecerte como Helper.",
+      "incomeCardCta": "Ver cómo funciona",
+      "shareCardTitle": "Comparte lo que sabes",
+      "shareCardHint": "Los Helpers y consultores pueden enviar una guía. Las propuestas se revisan antes de publicarse.",
+      "myLearning": "Mi aprendizaje",
+      "myLearningSubtitle": "Tu objetivo, tu formación, tus mentores y tus registros, en un solo espacio en lugar de una lista interminable",
+      "startHereSubtitle": "Las más completadas por los alumnos",
+      "needHelpTitle": "¿Aún necesitas ayuda?",
+      "needHelpText": "Entrega el trabajo a un Helper local.",
+      "continueLabel": "Continúa donde lo dejaste:",
       "stillNeedHelp": "¿Todavía necesitas ayuda?",
       "askAi": "Preguntar a la IA",
       "askAiTitle": "Preguntar a la IA sobre este paso",
@@ -30056,7 +30073,8 @@
         "eyebrow": "Modo Aprendizaje",
         "guest": {
           "title": "Aprende. Hazlo. Gana.",
-          "sub": "Guías paso a paso para reparaciones del hogar y cuidado del auto. Cada habilidad que construyes te conecta con las herramientas, kits y ayudantes que necesitas."
+          "sub": "Guías paso a paso para reparaciones del hogar y cuidado del auto. Cada habilidad que construyes te conecta con las herramientas, kits y ayudantes que necesitas.",
+          "cta": "Explorar guías"
         },
         "customer": {
           "title": "Aprende. Hazlo. Gana.",
@@ -37029,7 +37047,46 @@
     "autoSaveHint": "Los cambios de esta sección se guardan al agregar, editar o eliminar elementos.",
     "savingStatus": "Guardando…",
     "saveError": "No se pudo guardar. Inténtalo de nuevo.",
-    "sectionMedia": "Medios"
+    "sectionMedia": "Medios",
+    "completenessCount": "{{done}} de {{total}} completos",
+    "nextMissing": "Siguiente: agrega tu {{check}}",
+    "completeAll": "Perfil completo. Buen trabajo.",
+    "showPreview": "Vista previa",
+    "backToEditing": "Volver a editar",
+    "completenessStrip": "Integridad del perfil",
+    "checkBio": "Biografía",
+    "checkHeadline": "Titular",
+    "checkMinRate": "Tarifa mín.",
+    "checkService": "Servicio",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Política",
+    "checkPhoto": "Foto",
+    "checkSchedule": "Horario",
+    "groupYourProfile": "Tu perfil",
+    "groupWhatYouOffer": "Lo que ofreces",
+    "groupTrustDetails": "Confianza y detalles",
+    "charCount": "{{count}} de {{max}} caracteres",
+    "radiusMiles": "{{miles}} millas",
+    "trustTitle": "Verificaciones de confianza",
+    "trustIdVerified": "Identidad verificada",
+    "trustIdNotVerified": "Identidad no verificada",
+    "trustBgPending": "Verificación de antecedentes pendiente",
+    "trustBgChecked": "Verificación de antecedentes completa",
+    "verifiedIdLine": "Tu identidad está verificada.",
+    "bgPendingLine": "La verificación de antecedentes sigue pendiente. Los clientes ven la identidad verificada, pero no la insignia de verificación de antecedentes hasta que se complete.",
+    "bgCheckedLine": "La verificación de antecedentes está completa.",
+    "idNotVerifiedLine": "Tu identidad aún no está verificada. Verifica tu identidad para mostrar la insignia de verificación y publicar tu perfil.",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "Enlace copiado",
+    "linkCopyFailed": "No se pudo copiar el enlace.",
+    "perItemSaveLabel": "Guardado por elemento:",
+    "perItemSaveServices": "agregar, editar o eliminar un servicio lo guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSaveSkills": "agregar o eliminar una habilidad la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSaveFaqs": "agregar, editar o eliminar una pregunta la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSavePolicies": "agregar, editar o eliminar una política la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSavePhotos": "agregar o eliminar una foto la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSaveMedia": "publicar, editar o eliminar una publicación la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "endorsementsNote": "Las recomendaciones solo provienen de trabajos completados, una por cliente por habilidad. No puedes agregarlas tú mismo."
   },
   "chatLiveStatus": {
     "sending": "Enviando…",
@@ -45727,7 +45784,8 @@
   "priceGuide": {
     "similarJobs": "Trabajos similares presupuestan ${{lo}}-${{hi}}/hr",
     "helperRange": "Ayudantes como tú cobran ${{lo}}-${{hi}}/hr",
-    "sampleNote": "Basado en {{n}} tarifas recientes"
+    "sampleNote": "Basado en {{n}} tarifas recientes",
+    "label": "Guía de precios:"
   },
   "savedSearch": {
     "saveThisSearch": "Guardar esta búsqueda",
@@ -47241,6 +47299,9 @@
     "done": "Listo",
     "todo": "Pendiente",
     "failed": "Algo salió mal. Inténtalo de nuevo."
+  },
+  "helperProfileEdit": {
+    "title": "Editar perfil"
   },
   "helperPayouts": {
     "title": "Pagos",

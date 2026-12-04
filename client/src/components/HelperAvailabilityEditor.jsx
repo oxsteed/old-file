@@ -17,10 +17,13 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import HelperCapacitySettings from './HelperCapacitySettings';
+import { copyWeekdaySlotsToSaturday } from '../utils/profileStudio';
 import { toast } from 'sonner';
 import '../styles/HelperAvailabilityEditor.css';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// Slice B (mockup): the week grid reads Monday first, Sunday last.
+const RENDER_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const COMMON_TIMES = [
   '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
   '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00',
@@ -100,6 +103,13 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
 
   function updateSlot(i, field, value) {
     setSlots(prev => prev.map((s, idx) => idx === i ? { ...s, [field]: value } : s));
+  }
+
+  // Slice B (mockup): copy Monday's slot onto Saturday. The day indices
+  // stay 0=Sunday..6=Saturday; only the copy target changes.
+  function copyWeekdaysToSaturday() {
+    setSlots(prev => copyWeekdaySlotsToSaturday(prev));
+    toast.success(t('availability.copiedToSaturday'));
   }
 
   async function handleSave() {
@@ -211,7 +221,8 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
 
       {/* Weekly template */}
       <div className="hae-week-grid">
-        {slots.map((slot, i) => {
+        {RENDER_ORDER.map((i) => {
+          const slot = slots[i];
           const hasError = slot.active && (!slot.start || !slot.end || slot.end <= slot.start);
           return (
             <div key={i} className={`hae-day-row ${slot.active ? 'hae-day-active' : 'hae-day-off'} ${hasError ? 'hae-day-error' : ''}`}>
@@ -258,7 +269,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
                 </div>
               ) : (
                 <span className="hae-unavailable-label">
-                  {t('availability.unavailable', { defaultValue: 'Unavailable' })}
+                  {t('availability.closed')}
                 </span>
               )}
             </div>
@@ -266,7 +277,22 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
         })}
       </div>
 
+      <div className="hae-copy-row">
+        <button
+          type="button"
+          className="hae-copy-btn"
+          onClick={copyWeekdaysToSaturday}
+          data-track="ui.008c76b67b.7"
+        >
+          {t('availability.copyWeekdays')}
+        </button>
+      </div>
+
       {/* Date overrides */}
+      {/* Slice B: kept, not replaced with a calendar link (see D-1206).
+          HelperDashboard has no calendar tab that manages availability
+          blocks; this editor's overrides are the only place to block a
+          date, so removing them would silently drop functionality. */}
       <div className="hae-overrides-section">
         <div className="hae-overrides-header">
           <h3>{t('availability.blockDates', { defaultValue: 'Block Specific Dates' })}</h3>

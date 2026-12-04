@@ -23,11 +23,56 @@ export const HELPER_STICKY_SECTIONS = new Set(['basics', 'hours']);
 export const HELPER_AUTO_SAVE_SECTIONS = new Set([
   'cover',
   'services',
+  'skills',
   'faqs',
   'policies',
   'gallery',
+  'media',
   'visibility',
 ]);
+
+/**
+ * Slice C: the six per-item CRUD sections that carry the mockup's
+ * "Per-item save" callout at the top of the panel. Cover (upload) and
+ * Visibility (toggles) are auto-save too but have no item list, so they
+ * keep the save bar's "Saved automatically" status with no panel callout.
+ * Returns the profileStudio i18n key for the section's callout body, or
+ * null when the section has no callout.
+ */
+export const PER_ITEM_SAVE_SECTIONS = [
+  'services',
+  'skills',
+  'faqs',
+  'policies',
+  'gallery',
+  'media',
+];
+
+const PER_ITEM_SAVE_KEYS = {
+  services: 'profileStudio.perItemSaveServices',
+  skills: 'profileStudio.perItemSaveSkills',
+  faqs: 'profileStudio.perItemSaveFaqs',
+  policies: 'profileStudio.perItemSavePolicies',
+  gallery: 'profileStudio.perItemSavePhotos',
+  media: 'profileStudio.perItemSaveMedia',
+};
+
+export function perItemSaveKeyForSection(section) {
+  return PER_ITEM_SAVE_KEYS[section] || null;
+}
+
+/**
+ * Slice C: label for one skill chip (mockup: name, years, endorsement
+ * stars). GET /helper-profile/skills returns no endorsement count, so the
+ * label is name + years only and no count is ever rendered (D-1212).
+ * `yearsUnit` is the localized unit (helperDashboard.skillYearsUnit).
+ */
+export function formatSkillChipLabel(skill = {}, yearsUnit = 'yrs') {
+  const name = String(skill?.skill_name || '').trim();
+  const years = skill?.years_exp;
+  const yearsBit = years == null || years === '' ? '' : `${years} ${yearsUnit}`;
+  return [name, yearsBit].filter(Boolean).join(' · ');
+}
 
 /**
  * Completeness flags for Helper Edit Profile nav / chips.
@@ -78,6 +123,52 @@ export function applySectionCompleteness(sections, flags) {
     ...s,
     complete: Object.prototype.hasOwnProperty.call(map, s.id) ? !!map[s.id] : s.complete,
   }));
+}
+
+/**
+ * Group shell sections under first-seen `group` headings (helper profile
+ * edit redesign). Sections without a group land in a heading-less group
+ * that keeps first-seen order. When no section carries a group, `grouped`
+ * is false and the shell renders the flat list exactly as before, so the
+ * Business studio (whose sections carry no group) is unchanged.
+ * @returns {{ grouped: boolean, groups: { group: string|null, sections: object[] }[] }}
+ */
+export function groupProfileStudioSections(sections = []) {
+  const list = Array.isArray(sections) ? sections : [];
+  const groups = [];
+  const byGroup = new Map();
+  for (const s of list) {
+    const key = typeof s?.group === 'string' && s.group ? s.group : null;
+    if (!byGroup.has(key)) {
+      const group = { group: key, sections: [] };
+      byGroup.set(key, group);
+      groups.push(group);
+    }
+    byGroup.get(key).sections.push(s);
+  }
+  return { grouped: groups.some((g) => g.group !== null), groups };
+}
+
+/**
+ * Completeness strip model from labeled checks [{ label, done, target }].
+ * `pct` is the share done; `nextTarget` / `nextLabel` describe the first
+ * missing check (both null when every check passes).
+ * @returns {{ pct: number, doneCount: number, total: number, checks: object[], nextTarget: string|null, nextLabel: string|null }}
+ */
+export function buildCompletenessStrip(checks = []) {
+  const list = Array.isArray(checks) ? checks : [];
+  const doneCount = list.filter((c) => c && c.done).length;
+  const total = list.length;
+  const pct = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+  const next = list.find((c) => c && !c.done) || null;
+  return {
+    pct,
+    doneCount,
+    total,
+    checks: list,
+    nextTarget: next?.target ?? null,
+    nextLabel: next?.label ?? null,
+  };
 }
 
 export function formatHelperPlace(core = {}) {
@@ -411,4 +502,33 @@ export function buildFullProfileHeaderSummaryModel({
     availableNow,
     ratingLabel,
   });
+}
+
+/**
+ * Slice B: trust-check states for the Qualifications verified callout and
+ * the Visibility trust card. Both render from the real /me flags
+ * (is_identity_verified / is_background_checked); nothing is inferred.
+ * id is 'verified' or 'missing'; background is 'verified' or 'pending'.
+ */
+export function resolveTrustCheckStates({ isIdentityVerified = false, isBackgroundChecked = false } = {}) {
+  return {
+    id: isIdentityVerified ? 'verified' : 'missing',
+    background: isBackgroundChecked ? 'verified' : 'pending',
+  };
+}
+
+/**
+ * Slice B: "Copy Mon-Fri to Saturday" for the week grid. Copies Monday's
+ * slot (active, start, end) verbatim onto Saturday; every other day is
+ * untouched. A Monday that is off turns Saturday off too. Pure: the
+ * editor calls this inside setSlots.
+ */
+export function copyWeekdaySlotsToSaturday(slots = []) {
+  const monday = slots.find((s) => s.day === 1);
+  if (!monday) return slots;
+  return slots.map((s) =>
+    s.day === 6
+      ? { ...s, active: monday.active, start: monday.start, end: monday.end }
+      : s,
+  );
 }
