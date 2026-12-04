@@ -3843,7 +3843,7 @@ function getPersona(user) {
 
 // HERO uses translation keys; labels resolved with t() at render time.
 const HERO = {
-  guest:         { titleKey: 'learn.page.hero.guest.title',         subKey: 'learn.page.hero.guest.sub',         ctaKey: null,                              href: null },
+  guest:         { titleKey: 'learn.page.hero.guest.title',         subKey: 'learn.page.hero.guest.sub',         ctaKey: 'learn.page.hero.guest.cta',      href: null, scrollToGuides: true },
   customer:      { titleKey: 'learn.page.hero.customer.title',      subKey: 'learn.page.hero.customer.sub',      ctaKey: 'learn.page.hero.customer.cta',      href: '/join?mode=helper' },
   helper:        { titleKey: 'learn.page.hero.helper.title',        subKey: 'learn.page.hero.helper.sub',        ctaKey: 'learn.page.hero.helper.cta',        href: '/dashboard?tab=skills' },
   consultant:    { titleKey: 'learn.page.hero.consultant.title',    subKey: 'learn.page.hero.consultant.sub',    ctaKey: 'learn.page.hero.consultant.cta',    href: null },
@@ -3852,6 +3852,20 @@ const HERO = {
   manager:       { titleKey: 'learn.page.hero.manager.title',       subKey: 'learn.page.hero.manager.sub',       ctaKey: 'learn.page.hero.manager.cta',       href: '/post-job' },
   support_agent: { titleKey: 'learn.page.hero.support_agent.title', subKey: 'learn.page.hero.support_agent.sub', ctaKey: 'learn.page.hero.support_agent.cta', href: '/learn' },
 };
+
+// ── My learning workspace tabs (one per Group 16 slice 8a-8j, same order) ─────
+const WORKSPACE_TABS = [
+  { id: 'start',      titleKey: 'learn.startLearning.title' },
+  { id: 'training',   titleKey: 'learn.completeTraining.title' },
+  { id: 'mentoring',  titleKey: 'learn.getMentoring.title' },
+  { id: 'assess',     titleKey: 'learn.assessSkills.title' },
+  { id: 'record',     titleKey: 'learn.recordExperience.title' },
+  { id: 'opps',       titleKey: 'learn.findOpportunities.title' },
+  { id: 'growth',     titleKey: 'learn.planGrowth.title' },
+  { id: 'transition', titleKey: 'learn.transitionToWork.title' },
+  { id: 'cohorts',    titleKey: 'learn.runCohorts.title' },
+  { id: 'close',      titleKey: 'learn.closeAccess.title' },
+];
 
 function buildHowToLd(guides) {
   return (guides || []).map((g) => ({
@@ -3892,6 +3906,7 @@ export default function LearnModePage() {
   // back to the URL whenever it changes (L2).
   const [expandedId, setExpandedId]       = useState(() => searchParams.get('guide'));
   const [viewMode, setViewMode]           = useState('list');
+  const [workspaceTab, setWorkspaceTab] = useState('start'); // My learning tab: start|training|mentoring|assess|record|opps|growth|transition|cohorts|close
   const [completions, setCompletions]     = useState({});
   const [completing, setCompleting]       = useState(null);
   const [remoteCatalog, setRemoteCatalog] = useState(null); // { guides: [...] } from /api/learn/guides
@@ -5940,6 +5955,26 @@ export default function LearnModePage() {
   const completedCount = Object.keys(completions).length;
   const totalGuides    = activeGuides.length;
 
+  // ── Up next (sidebar progress card, D-1198): first ready item on the
+  // learner path, else the first uncompleted guide in the library.
+  const upNextGuide = useMemo(() => {
+    const pathItem = learnerState?.path?.items?.find((item) => item.state === 'ready');
+    if (pathItem) {
+      const g = activeGuides.find((x) => x.id === pathItem.guideId);
+      return {
+        id: pathItem.guideId, title: pathItem.title, category: g?.category ?? null,
+        difficulty: pathItem.difficulty, minutes: pathItem.minutes,
+        xp: DIFFICULTY_XP[pathItem.difficulty] ?? 10,
+      };
+    }
+    const next = activeGuides.find((g) => !completions[g.id]);
+    return next ? {
+      id: next.id, title: next.title, category: next.category,
+      difficulty: next.difficulty, minutes: next.minutes,
+      xp: DIFFICULTY_XP[next.difficulty] ?? 10,
+    } : null;
+  }, [learnerState, activeGuides, completions]);
+
   // ── Typeahead suggestions: top matches as the user types ───────────────────
   // Title prefix matches rank first, then title substring, then category/skill.
   const suggestions = useMemo(() => {
@@ -6349,6 +6384,14 @@ export default function LearnModePage() {
               {hero.ctaKey && (
                 hero.href ? (
                   <Link to={hero.href} className="lrn-hero-cta">{t(hero.ctaKey)} →</Link>
+                ) : hero.scrollToGuides ? (
+                  <button
+                    type="button"
+                    className="lrn-hero-cta"
+                    onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  >
+                    {t(hero.ctaKey)} →
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -6371,53 +6414,17 @@ export default function LearnModePage() {
               )}
             </div>
           </div>
-          <div className="lrn-ladder">
-            {[t('learn.step.1'), t('learn.step.2'), t('learn.step.3'), t('learn.step.4')].map((label, i) => (
-              <span key={`lrn-ladder-${i + 1}`} className="lrn-ladder-step">
-                <span className="lrn-ladder-num">{i + 1}</span>
-                {label}
-              </span>
-            ))}
-          </div>
         </div>
 
-        {/* ── Progress strip ────────────────────────────────────────────────── */}
-        {completedCount > 0 && (
-          <div className="lrn-progress-strip">
-            <div className="lrn-progress-left">
-              <CheckCircle size={16} aria-hidden="true" />
-              <span>{t('learn.page.progressCompleted', { done: completedCount, total: totalGuides })}</span>
-            </div>
-            <div className="lrn-progress-bar-wrap" role="progressbar" aria-valuenow={completedCount} aria-valuemax={totalGuides}>
-              <div className="lrn-progress-bar" style={{ width: `${(completedCount / totalGuides) * 100}%` }} />
-            </div>
-            <span className="lrn-progress-xp">
-              {t('learn.page.progressXp', {
-                xp: Object.keys(completions).reduce((sum, id) => {
-                  const g = activeGuides.find((g) => g.id === id);
-                  return sum + (g ? DIFFICULTY_XP[g.difficulty] ?? 0 : 0);
-                }, 0),
-              })}
+        {/* ── Ladder strip (below the hero) ─────────────────────────────────── */}
+        <div className="lrn-ladder" aria-label="How learning works">
+          {[t('learn.step.1'), t('learn.step.2'), t('learn.step.3'), t('learn.step.4')].map((label, i) => (
+            <span key={`lrn-ladder-${i + 1}`} className={`lrn-ladder-step${i === 0 ? ' is-done' : ''}`}>
+              <span className="lrn-ladder-num">{i === 0 ? <CheckCircle size={13} aria-hidden="true" /> : i + 1}</span>
+              {label}
             </span>
-          </div>
-        )}
-
-        {/* ── Earned badges ─────────────────────────────────────────────────── */}
-        {badges.length > 0 && (
-          <div className="lrn-badges-row" aria-label="Earned skill badges">
-            <Award size={14} className="lrn-badges-icon" aria-hidden="true" />
-            <span className="lrn-badges-label">Badges:</span>
-            {badges.map((cat) => {
-              const c = CATEGORIES.find((x) => x.id === cat);
-              return (
-                <span key={cat} className="lrn-badge-chip" style={{ '--badge-color': c?.color ?? '#f97316' }}>
-                  {c && <c.Icon size={11} aria-hidden="true" />}
-                  {c ? t(c.tKey) : cat}
-                </span>
-              );
-            })}
-          </div>
-        )}
+          ))}
+        </div>
 
         {/* ── Helper post-completion prompt ──────────────────────────────────── */}
         {helperPrompt && (
@@ -6439,6 +6446,9 @@ export default function LearnModePage() {
           </div>
         )}
 
+        {/* ── Two-column layout: library + progress sidebar ────────────── */}
+        <div className="lrn-layout">
+          <main className="lrn-main">
         {/* ── Search ────────────────────────────────────────────────────────── */}
         <form className="lrn-search" onSubmit={handleSearch} data-track="ui.97d473d449.6">
           <Search size={18} className="lrn-search-icon" aria-hidden="true" />
@@ -6504,1687 +6514,6 @@ export default function LearnModePage() {
           )}
         </form>
 
-        {/* ── Start learning (Group 16 Slice 8a, 801-805) ─────────────────── */}
-        {user && (
-          <section className="lrn-section" aria-labelledby="lrn-start-title">
-            <h2 id="lrn-start-title" className="lrn-section-label">
-              <BookOpen size={14} aria-hidden="true" />
-              {t('learn.startLearning.title')}
-            </h2>
-            <p className="lrn-program-intro">{t('learn.startLearning.subtitle')}</p>
-            {learnerError && <p role="alert" className="lrn-program-error">{learnerError}</p>}
-            {pathError && <p role="alert" className="lrn-program-error">{pathError}</p>}
-            {learnerState?.language && !learnerState.language.translationAvailable && (
-              <p className="lrn-learn-lang">
-                {t('learn.startLearning.onlyEnglish')}
-                <label className="lrn-learn-lang-label">
-                  {t('learn.startLearning.languageLabel')}
-                  <select
-                    value={preferredLanguage}
-                    onChange={(e) => setPreferredLanguage(e.target.value)}
-                    aria-label={t('learn.startLearning.languageLabel')}
-                  >
-                    {availableLanguages
-                      .filter((l) => ['en', 'es', 'fr', 'ht', 'ar'].includes(l.code))
-                      .map((l) => (
-                        <option key={l.code} value={l.code}>{l.nativeName}</option>
-                      ))}
-                  </select>
-                </label>
-              </p>
-            )}
-            <div className="lrn-learn-goal">
-              <label htmlFor="lrn-goal-kind">{t('learn.startLearning.goalLabel')}</label>
-              <select
-                id="lrn-goal-kind"
-                value={goalKind}
-                onChange={(e) => { setGoalKind(e.target.value); setGoalValue(''); }}
-              >
-                <option value="category">{t('learn.startLearning.goalKindCategory')}</option>
-                <option value="program">{t('learn.startLearning.goalKindProgram')}</option>
-              </select>
-              <select
-                value={goalValue}
-                onChange={(e) => setGoalValue(e.target.value)}
-                aria-label={t('learn.startLearning.goalLabel')}
-              >
-                <option value="">{t('learn.startLearning.goalPlaceholder')}</option>
-                {goalKind === 'program'
-                  ? (learnerState?.programs || []).map((p) => (
-                    <option key={p.slug} value={p.slug}>
-                      {t(`learnPrograms.${p.slug}.title`, { defaultValue: p.slug })}
-                    </option>
-                  ))
-                  : (learnerState?.categories || []).map((c) => (
-                    <option key={c} value={c}>
-                      {categoryMap[c] ? t(categoryMap[c].tKey) : c}
-                    </option>
-                  ))}
-              </select>
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={!goalValue || goalBusy}
-                onClick={handleSetGoal} data-track="ui.97d473d449.42"
-              >
-                {t('learn.startLearning.setGoal')}
-              </button>
-            </div>
-            {learnerState?.goal && (
-              <p className="lrn-learn-current">
-                {t('learn.startLearning.currentGoal', { title: learnerState.goal.title })}
-                <button
-                  type="button"
-                  className="lrn-learn-archive"
-                  onClick={handleArchiveGoal}
-                  disabled={goalBusy} data-track="ui.97d473d449.43"
-                >
-                  {t('learn.startLearning.archiveGoal')}
-                </button>
-              </p>
-            )}
-            {learnerLoading && <p>{t('learn.startLearning.loading')}</p>}
-            {learnerState?.goal && learnerState.path && (
-              <div className="lrn-learn-path">
-                <p className="lrn-learn-progress">
-                  {t('learn.startLearning.progress', {
-                    completed: learnerState.path.completed,
-                    known: learnerState.path.known,
-                    total: learnerState.path.total,
-                  })}
-                </p>
-                {learnerState.path.total === 0 ? (
-                  <p>{t('learn.startLearning.emptyPath')}</p>
-                ) : (
-                  <ul className="lrn-learn-list">
-                    {learnerState.path.items.map((item) => (
-                      <li key={item.guideId} className={`lrn-learn-item is-${item.state}`}>
-                        <span className="lrn-learn-item-title">{item.title}</span>
-                        <span className="lrn-learn-item-meta">
-                          {t(`learn.page.difficulty.${item.difficulty}`, { defaultValue: item.difficulty })}
-                          {' · '}
-                          {item.minutes} min
-                        </span>
-                        <span className="lrn-learn-item-state">
-                          {t(`learn.startLearning.state.${item.state}`)}
-                        </span>
-                        {item.unmetPrerequisites.length > 0 && (
-                          <span className="lrn-learn-item-prereq">
-                            {t('learn.startLearning.requires', {
-                              names: item.unmetPrerequisites.map((p) => p.title).join(', '),
-                            })}
-                          </span>
-                        )}
-                        {item.state === 'ready' && (
-                          <button
-                            type="button"
-                            className="lrn-complete-btn"
-                            disabled={completing === item.guideId}
-                            onClick={() => handlePathComplete(item.guideId)} data-track="ui.97d473d449.44"
-                          >
-                            {t('learn.startLearning.markComplete')}
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            <div className="lrn-learn-baseline">
-              <h3 className="lrn-learn-subhead">{t('learn.startLearning.baselineTitle')}</h3>
-              <p className="lrn-program-intro">{t('learn.startLearning.baselineSubtitle')}</p>
-              <input
-                type="search"
-                value={baselineQuery}
-                onChange={(e) => setBaselineQuery(e.target.value)}
-                placeholder={t('learn.startLearning.baselineSearch')}
-                aria-label={t('learn.startLearning.baselineSearch')}
-                className="lrn-learn-search"
-              />
-              <ul className="lrn-learn-list">
-                {visibleBaselineSkills.map((skill) => (
-                  <li key={skill.name} className="lrn-learn-item">
-                    <span className="lrn-learn-item-title">{skill.name}</span>
-                    <button
-                      type="button"
-                      className={`lrn-learn-level${skill.level === 'know' ? ' is-active' : ''}`}
-                      aria-pressed={skill.level === 'know'}
-                      disabled={baselineBusy === skill.name}
-                      onClick={() => handleBaselineSet(skill.name, 'know')} data-track="ui.97d473d449.45"
-                    >
-                      {t('learn.startLearning.know')}
-                    </button>
-                    <button
-                      type="button"
-                      className={`lrn-learn-level${skill.level === 'learning' ? ' is-active' : ''}`}
-                      aria-pressed={skill.level === 'learning'}
-                      disabled={baselineBusy === skill.name}
-                      onClick={() => handleBaselineSet(skill.name, 'learning')} data-track="ui.97d473d449.46"
-                    >
-                      {t('learn.startLearning.learning')}
-                    </button>
-                    {skill.level && (
-                      <button
-                        type="button"
-                        className="lrn-learn-clear"
-                        disabled={baselineBusy === skill.name}
-                        onClick={() => handleBaselineClear(skill.name)} data-track="ui.97d473d449.47"
-                      >
-                        {t('learn.startLearning.clear')}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )}
-
-        {/* ── 8b: Complete training (806-810) ────────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.completeTraining.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.completeTraining.title')}</p>
-          <p className="lrn-program-intro">{t('learn.completeTraining.subtitle')}</p>
-          {trainingLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {trainingError && <p className="lrn-program-error">{trainingError}</p>}
-
-          {/* 806: Lesson progress — derived live from learnerState.path */}
-          {learnerState?.path?.items?.length > 0 && (
-            <div className="lrn-learn-block">
-              <p className="lrn-learn-subhead">{t('learn.completeTraining.progressTitle')}</p>
-              <p className="lrn-program-intro">{t('learn.completeTraining.progressSummary', {
-                started: learnerState.path.started || 0,
-                completed: learnerState.path.completed || 0,
-                total: learnerState.path.total || learnerState.path.items.length,
-              })}</p>
-              <ul className="lrn-learn-list">
-                {learnerState.path.items.map((item) => (
-                  <li key={item.guideId} className="lrn-learn-item">
-                    <div className="lrn-learn-item-title">{item.title}</div>
-                    <span className="lrn-learn-item-state">
-                      {t(`learn.completeTraining.progress.${item.progress?.status || 'not_started'}`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* 807/808: Practice work + revision requests */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.completeTraining.practiceTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.completeTraining.practiceSubtitle')}</p>
-            {practiceError && <p className="lrn-program-error">{practiceError}</p>}
-            <form onSubmit={handlePracticeSubmit} data-track="ui.97d473d449.57">
-              <label className="lrn-label" htmlFor="lrn-practice-guide">{t('learn.completeTraining.practiceLesson')}</label>
-              <select
-                id="lrn-practice-guide"
-                className="lrn-learn-search"
-                value={practiceGuide}
-                onChange={(e) => setPracticeGuide(e.target.value)}
-              >
-                <option value="">{t('learn.completeTraining.practiceLessonPlaceholder')}</option>
-                {(learnerState?.path?.items || []).map((item) => (
-                  <option key={item.guideId} value={item.guideId}>{item.title}</option>
-                ))}
-              </select>
-              <label className="lrn-label" htmlFor="lrn-practice-body">{t('learn.completeTraining.practiceBody')}</label>
-              <textarea
-                id="lrn-practice-body"
-                className="lrn-learn-search lrn-train-textarea"
-                rows={4}
-                maxLength={5000}
-                value={practiceBody}
-                onChange={(e) => setPracticeBody(e.target.value)}
-                placeholder={t('learn.completeTraining.practiceBodyPlaceholder')}
-              />
-              <label className="lrn-label" htmlFor="lrn-practice-link">{t('learn.completeTraining.practiceLink')}</label>
-              <input
-                id="lrn-practice-link"
-                type="url"
-                className="lrn-learn-search"
-                value={practiceLink}
-                onChange={(e) => setPracticeLink(e.target.value)}
-                placeholder={t('learn.completeTraining.practiceLinkPlaceholder')}
-              />
-              <button
-                type="submit"
-                className="lrn-complete-btn"
-                data-track="ui.97d473d449.48"
-                disabled={practiceBusy || !practiceGuide || !practiceBody.trim()}
-              >
-                {t('learn.completeTraining.practiceSubmit')}
-              </button>
-            </form>
-            {training?.practice?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.completeTraining.practiceEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(training?.practice || []).map((submission) => {
-                const detail = practiceDetail[submission.id];
-                const openRequest = detail?.revisionRequests?.find((r) => r.state === 'open');
-                const isOpen = practiceOpenId === submission.id;
-                return (
-                  <li key={submission.id} className="lrn-learn-item">
-                    <button
-                      type="button"
-                      className="lrn-learn-item-title lrn-train-toggle"
-                      onClick={() => {
-                        if (!isOpen) loadPracticeDetail(submission.id);
-                        setPracticeOpenId(isOpen ? null : submission.id);
-                      }} data-track="ui.97d473d449.58"
-                    >
-                      {submission.guideTitle || submission.guideId} — {t('learn.completeTraining.practiceVersion', { version: submission.version })}
-                    </button>
-                    <span className="lrn-learn-item-state">
-                      {t('learn.completeTraining.practiceSubmitted', { date: new Date(submission.submittedAt).toLocaleDateString() })}
-                    </span>
-                    {isOpen && detail && (
-                      <div className="lrn-train-detail">
-                        {detail.versions?.map((version) => (
-                          <p key={version.id} className="lrn-program-intro">
-                            {t('learn.completeTraining.practiceVersion', { version: version.version })} — {version.body}
-                            {version.linkUrl ? (<>{' '}<a href={version.linkUrl} target="_blank" rel="noreferrer" data-track="ui.97d473d449.59">{version.linkUrl}</a></>) : null}
-                          </p>
-                        ))}
-                        {openRequest ? (
-                          <p className="lrn-program-intro">{t('learn.completeTraining.revisionOpen')}: {openRequest.reason}</p>
-                        ) : (
-                          <div>
-                            <label className="lrn-label" htmlFor={`lrn-revision-reason-${submission.id}`}>{t('learn.completeTraining.revisionReason')}</label>
-                            <input
-                              id={`lrn-revision-reason-${submission.id}`}
-                              className="lrn-learn-search"
-                              value={revisionReason[submission.id] || ''}
-                              onChange={(e) => setRevisionReason((prev) => ({ ...prev, [submission.id]: e.target.value }))}
-                              placeholder={t('learn.completeTraining.revisionReasonPlaceholder')}
-                            />
-                            <button
-                              type="button"
-                              className="lrn-complete-btn"
-                              data-track="ui.97d473d449.49"
-                              disabled={revisionBusy === `request-${submission.id}` || !(revisionReason[submission.id] || '').trim()}
-                              onClick={() => handleRevisionRequest(submission.id)}
-                            >
-                              {t('learn.completeTraining.requestRevision')}
-                            </button>
-                          </div>
-                        )}
-                        {openRequest && (
-                          <div>
-                            <label className="lrn-label" htmlFor={`lrn-revision-body-${submission.id}`}>{t('learn.completeTraining.revisionReason')}</label>
-                            <textarea
-                              id={`lrn-revision-body-${submission.id}`}
-                              className="lrn-learn-search lrn-train-textarea"
-                              rows={3}
-                              maxLength={5000}
-                              value={revisionBody[submission.id] || ''}
-                              onChange={(e) => setRevisionBody((prev) => ({ ...prev, [submission.id]: e.target.value }))}
-                              placeholder={t('learn.completeTraining.practiceBodyPlaceholder')}
-                            />
-                            <input
-                              className="lrn-learn-search"
-                              type="url"
-                              value={revisionLink[submission.id] || ''}
-                              onChange={(e) => setRevisionLink((prev) => ({ ...prev, [submission.id]: e.target.value }))}
-                              placeholder={t('learn.completeTraining.practiceLinkPlaceholder')}
-                            />
-                            <button
-                              type="button"
-                              className="lrn-complete-btn"
-                              data-track="ui.97d473d449.50"
-                              disabled={revisionBusy === `version-${submission.id}` || !(revisionBody[submission.id] || '').trim()}
-                              onClick={() => handleRevisionSubmit(submission.id, openRequest.id)}
-                            >
-                              {t('learn.completeTraining.revisionSubmit')}
-                            </button>
-                            <button
-                              type="button"
-                              className="lrn-complete-btn"
-                              data-track="ui.97d473d449.51"
-                              disabled={revisionBusy === `withdraw-${openRequest.id}`}
-                              onClick={() => handleRevisionWithdraw(openRequest.id, submission.id)}
-                            >
-                              {t('learn.completeTraining.revisionWithdraw')}
-                            </button>
-                          </div>
-                        )}
-                        {revisionError && <p className="lrn-program-error">{revisionError}</p>}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          {/* 809: Completion receipts */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.completeTraining.receiptsTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.completeTraining.receiptsSubtitle')}</p>
-            {receiptError && <p className="lrn-program-error">{receiptError}</p>}
-            {training?.receipts?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.completeTraining.receiptsEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(training?.receipts || []).map((receipt) => {
-                const open = receiptOpenId === receipt.guideId;
-                const detail = receiptDetail[receipt.guideId];
-                return (
-                  <li key={receipt.guideId} className="lrn-learn-item">
-                    <button
-                      type="button"
-                      className="lrn-learn-item-title lrn-train-toggle"
-                      data-track="ui.97d473d449.52"
-                      onClick={() => handleReceiptView(receipt.guideId)}
-                    >
-                      {receipt.title || receipt.guideId} — {t('learn.completeTraining.receiptView')}
-                    </button>
-                    <span className="lrn-learn-item-state">
-                      {t('learn.completeTraining.receiptCompleted', { date: new Date(receipt.completedAt).toLocaleDateString() })}
-                    </span>
-                    {open && detail && (
-                      <div className="lrn-train-detail">
-                        <p className="lrn-program-intro">
-                          {detail.xpAwarded != null
-                            ? t('learn.completeTraining.receiptXp', { xp: detail.xpAwarded })
-                            : t('learn.completeTraining.receiptNoXp')}
-                        </p>
-                        {detail.badge && (
-                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptBadge', { category: detail.badge.category })}</p>
-                        )}
-                        {detail.countsToward?.goal && (
-                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptCountsToward', { title: detail.countsToward.goal.title })}</p>
-                        )}
-                        {detail.countsToward?.enrollment && (
-                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptCountsToward', { title: detail.countsToward.enrollment.programSlug })}</p>
-                        )}
-                        {detail.prerequisites?.length > 0 && (
-                          <p className="lrn-program-intro">
-                            {t('learn.completeTraining.receiptPrerequisites')}: {detail.prerequisites.map((p) => `${p.title} (${p.met ? t('learn.completeTraining.receiptPrerequisiteMet') : t('learn.completeTraining.progress.not_started')})`).join(' · ')}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          {/* 810: Learning reminder settings */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.completeTraining.remindersTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.completeTraining.remindersSubtitle')}</p>
-            {remindersError && <p className="lrn-program-error">{remindersError}</p>}
-            {remindersSaved && <p className="lrn-program-intro">{t('learn.completeTraining.remindersSaved')}</p>}
-            {training?.reminders && (
-              <div className="lrn-learn-list">
-                <label className="lrn-learn-item">
-                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersEnabled')}</span>
-                  <input
-                    type="checkbox"
-                    data-track="ui.97d473d449.53"
-                    checked={training.reminders.enabled}
-                    disabled={remindersBusy}
-                    onChange={(e) => handleReminderChange({ enabled: e.target.checked })}
-                  />
-                </label>
-                <label className="lrn-learn-item">
-                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersCadence')}</span>
-                  <select
-                    className="lrn-learn-search"
-                    data-track="ui.97d473d449.54"
-                    value={training.reminders.cadence}
-                    disabled={remindersBusy}
-                    onChange={(e) => handleReminderChange({ cadence: e.target.value })}
-                  >
-                    <option value="daily">{t('learn.completeTraining.remindersDaily')}</option>
-                    <option value="weekly">{t('learn.completeTraining.remindersWeekly')}</option>
-                  </select>
-                </label>
-                <label className="lrn-learn-item">
-                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersContinue')}</span>
-                  <input
-                    type="checkbox"
-                    data-track="ui.97d473d449.55"
-                    checked={training.reminders.continueNudges}
-                    disabled={remindersBusy}
-                    onChange={(e) => handleReminderChange({ continue_nudges: e.target.checked })}
-                  />
-                </label>
-                <label className="lrn-learn-item">
-                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersMilestones')}</span>
-                  <input
-                    type="checkbox"
-                    data-track="ui.97d473d449.56"
-                    checked={training.reminders.milestoneReminders}
-                    disabled={remindersBusy}
-                    onChange={(e) => handleReminderChange({ milestone_reminders: e.target.checked })}
-                  />
-                </label>
-              </div>
-            )}
-          </div>
-        </section>
-        )}
-
-        {/* ── 8c: Get mentoring (811-815) ────────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.getMentoring.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.getMentoring.title')}</p>
-          <p className="lrn-program-intro">{t('learn.getMentoring.subtitle')}</p>
-          {mentoringLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {mentoringError && <p className="lrn-program-error">{mentoringError}</p>}
-          {consentError && <p className="lrn-program-error">{consentError}</p>}
-          {sessionError && <p className="lrn-program-error">{sessionError}</p>}
-          {feedbackError && <p className="lrn-program-error">{feedbackError}</p>}
-          {reassignError && <p className="lrn-program-error">{reassignError}</p>}
-
-          {/* 811: Suggested mentors — derived from stored facts */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.getMentoring.suggestedTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.getMentoring.suggestedSubtitle')}</p>
-            {mentoring?.suggested?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.getMentoring.suggestedEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(mentoring?.suggested || []).map((mentor) => (
-                <li key={mentor.mentorId} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{mentor.displayName}</div>
-                  <span className="lrn-learn-item-state">
-                    {t('learn.getMentoring.sharedSkills', { count: mentor.sharedSkillCount })}
-                    {' · '}
-                    {t('learn.getMentoring.sharedCategories', { count: mentor.sharedCategoryCount })}
-                  </span>
-                  <p className="lrn-program-intro">{mentor.bio || ''}</p>
-                  <button type="button" className="lrn-complete-btn" onClick={() => handleConsentPreview(mentor.mentorId)} data-track="ui.97d473d449.60">
-                    {t('learn.getMentoring.previewConsent')}
-                  </button>
-                  {consentPreview[mentor.mentorId] && (
-                    <div className="lrn-train-detail">
-                      <p className="lrn-program-intro">
-                        {t('learn.getMentoring.previewSummary', {
-                          baseline: consentPreview[mentor.mentorId].wouldShare?.baseline?.length || 0,
-                          submissions: consentPreview[mentor.mentorId].wouldShare?.submissions?.length || 0,
-                          completed: consentPreview[mentor.mentorId].wouldShare?.progress?.pathSummary?.completed || 0,
-                          total: consentPreview[mentor.mentorId].wouldShare?.progress?.pathSummary?.total || 0,
-                        })}
-                      </p>
-                      {['goals', 'baseline', 'submissions', 'progress', 'receipts'].map((scope) => (
-                        <label key={scope} className="lrn-learn-item">
-                          <span className="lrn-learn-item-title">{t(`learn.getMentoring.scope.${scope}`)}</span>
-                          <input
-                            type="checkbox"
-                            checked={(consentScope[mentor.mentorId] || ['goals', 'baseline', 'submissions', 'progress', 'receipts']).includes(scope)}
-                            onChange={() => toggleConsentScope(mentor.mentorId, scope)} data-track="ui.97d473d449.61"
-                          />
-                        </label>
-                      ))}
-                      <label className="lrn-learn-item">
-                        <span className="lrn-learn-item-title">{t('learn.getMentoring.consentDurationLabel')}</span>
-                        <select
-                          value={consentDuration[mentor.mentorId] || 90}
-                          onChange={(e) => setConsentDuration((prev) => ({ ...prev, [mentor.mentorId]: Number(e.target.value) }))}
-                          data-track="ui.97d473d449.144"
-                        >
-                          {[30, 90, 180].map((days) => (
-                            <option key={days} value={days}>{t('learn.getMentoring.consentDurationDays', { count: days })}</option>
-                          ))}
-                        </select>
-                      </label>
-                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
-                        <p className="lrn-program-intro">
-                          {consentPreview[mentor.mentorId].consent.expired
-                            ? t('learn.getMentoring.consentExpired', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
-                            : consentPreview[mentor.mentorId].consent.expiresAt
-                              ? t('learn.getMentoring.consentExpires', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
-                              : t('learn.getMentoring.consentNeverExpires')}
-                        </p>
-                      )}
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={consentBusy === `grant-${mentor.mentorId}`}
-                        onClick={() => handleConsentGrant(mentor.mentorId)} data-track="ui.97d473d449.62"
-                      >
-                        {t('learn.getMentoring.grantConsent')}
-                      </button>
-                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
-                        <button
-                          type="button"
-                          className="lrn-complete-btn"
-                          disabled={consentBusy === `revoke-${mentor.mentorId}`}
-                          onClick={() => handleConsentRevoke(mentor.mentorId)} data-track="ui.97d473d449.63"
-                        >
-                          {t('learn.getMentoring.revokeConsent')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={consentBusy === `match-${mentor.mentorId}`}
-                        onClick={() => handleMatch(mentor.mentorId)} data-track="ui.97d473d449.64"
-                      >
-                        {t('learn.getMentoring.match')}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 811: Mentor directory */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.getMentoring.directoryTitle')}</p>
-            {mentoring?.directory?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.getMentoring.directoryEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(mentoring?.directory || []).map((mentor) => (
-                <li key={mentor.mentorId} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{mentor.displayName}</div>
-                  <span className="lrn-learn-item-state">{(mentor.categories || []).join(', ')}</span>
-                  <p className="lrn-program-intro">{mentor.bio || ''}</p>
-                  <button type="button" className="lrn-complete-btn" onClick={() => handleConsentPreview(mentor.mentorId)} data-track="ui.97d473d449.65">
-                    {t('learn.getMentoring.previewConsent')}
-                  </button>
-                  {consentPreview[mentor.mentorId] && (
-                    <div className="lrn-train-detail">
-                      <label className="lrn-learn-item">
-                        <span className="lrn-learn-item-title">{t('learn.getMentoring.consentDurationLabel')}</span>
-                        <select
-                          value={consentDuration[mentor.mentorId] || 90}
-                          onChange={(e) => setConsentDuration((prev) => ({ ...prev, [mentor.mentorId]: Number(e.target.value) }))}
-                          data-track="ui.97d473d449.145"
-                        >
-                          {[30, 90, 180].map((days) => (
-                            <option key={days} value={days}>{t('learn.getMentoring.consentDurationDays', { count: days })}</option>
-                          ))}
-                        </select>
-                      </label>
-                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
-                        <p className="lrn-program-intro">
-                          {consentPreview[mentor.mentorId].consent.expired
-                            ? t('learn.getMentoring.consentExpired', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
-                            : consentPreview[mentor.mentorId].consent.expiresAt
-                              ? t('learn.getMentoring.consentExpires', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
-                              : t('learn.getMentoring.consentNeverExpires')}
-                        </p>
-                      )}
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={consentBusy === `grant-${mentor.mentorId}`}
-                        onClick={() => handleConsentGrant(mentor.mentorId)} data-track="ui.97d473d449.66"
-                      >
-                        {t('learn.getMentoring.grantConsent')}
-                      </button>
-                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
-                        <button
-                          type="button"
-                          className="lrn-complete-btn"
-                          disabled={consentBusy === `revoke-${mentor.mentorId}`}
-                          onClick={() => handleConsentRevoke(mentor.mentorId)} data-track="ui.97d473d449.67"
-                        >
-                          {t('learn.getMentoring.revokeConsent')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={consentBusy === `match-${mentor.mentorId}`}
-                        onClick={() => handleMatch(mentor.mentorId)} data-track="ui.97d473d449.68"
-                      >
-                        {t('learn.getMentoring.match')}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 811: My mentor profile */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.getMentoring.profileTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.getMentoring.profileSubtitle')}</p>
-            {profileError && <p className="lrn-program-error">{profileError}</p>}
-            {profileSaved && <p className="lrn-program-intro">{t('learn.getMentoring.profileSaved')}</p>}
-            <form onSubmit={handleProfileSave} data-track="ui.97d473d449.69">
-              <label className="lrn-label" htmlFor="lrn-mentor-bio">{t('learn.getMentoring.profileBio')}</label>
-              <textarea
-                id="lrn-mentor-bio"
-                className="lrn-learn-search lrn-train-textarea"
-                rows={3}
-                maxLength={1000}
-                value={profileBio}
-                onChange={(e) => setProfileBio(e.target.value)}
-                placeholder={t('learn.getMentoring.profileBioPlaceholder')}
-              />
-              <label className="lrn-label" htmlFor="lrn-mentor-skills">{t('learn.getMentoring.profileSkills')}</label>
-              <input
-                id="lrn-mentor-skills"
-                className="lrn-learn-search"
-                value={profileSkills}
-                onChange={(e) => setProfileSkills(e.target.value)}
-                placeholder={t('learn.getMentoring.profileSkillsPlaceholder')}
-              />
-              <label className="lrn-label" htmlFor="lrn-mentor-categories">{t('learn.getMentoring.profileCategories')}</label>
-              <input
-                id="lrn-mentor-categories"
-                className="lrn-learn-search"
-                value={profileCategories}
-                onChange={(e) => setProfileCategories(e.target.value)}
-                placeholder={t('learn.getMentoring.profileCategoriesPlaceholder')}
-              />
-              <label className="lrn-learn-item">
-                <span className="lrn-learn-item-title">{t('learn.getMentoring.profileActive')}</span>
-                <input type="checkbox" checked={profileActive} onChange={(e) => setProfileActive(e.target.checked)} data-track="ui.97d473d449.70" />
-              </label>
-              <button type="submit" className="lrn-complete-btn" disabled={profileBusy} data-track="ui.97d473d449.71">
-                {t('learn.getMentoring.profileSave')}
-              </button>
-            </form>
-          </div>
-
-          {/* 813/815: My matches, sessions, reassignment */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.getMentoring.matchesTitle')}</p>
-            {mentoring?.matches?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.getMentoring.matchesEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(mentoring?.matches || []).map((match) => (
-                <li key={match.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{match.mentorDisplayName}</div>
-                  <span className="lrn-learn-item-state">{t(`learn.getMentoring.matchStatus.${match.status}`)}</span>
-                  {match.status === 'active' && (
-                    <div className="lrn-train-detail">
-                      <label className="lrn-label" htmlFor={`lrn-session-${match.id}`}>{t('learn.getMentoring.sessionBook')}</label>
-                      <input
-                        id={`lrn-session-${match.id}`}
-                        type="datetime-local"
-                        className="lrn-learn-search"
-                        value={sessionDate[match.id] || ''}
-                        onChange={(e) => setSessionDate((prev) => ({ ...prev, [match.id]: e.target.value }))}
-                      />
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={sessionBusy === `book-${match.id}` || !sessionDate[match.id]}
-                        onClick={() => handleSessionBook(match.id)} data-track="ui.97d473d449.72"
-                      >
-                        {t('learn.getMentoring.sessionBookButton')}
-                      </button>
-                      <button type="button" className="lrn-complete-btn" onClick={() => handleMatchSessions(match.id)} data-track="ui.97d473d449.73">
-                        {t('learn.getMentoring.viewSessions')}
-                      </button>
-                      {(matchSessions[match.id] || []).map((session) => (
-                        <p key={session.id} className="lrn-program-intro">
-                          {new Date(session.scheduledAt).toLocaleString()}
-                          {' — '}
-                          {t(`learn.getMentoring.sessionStatus.${session.status}`)}
-                          {session.status === 'scheduled' && (
-                            <>
-                              {' '}
-                              <button type="button" className="lrn-complete-btn" onClick={() => handleSessionComplete(session.id)} data-track="ui.97d473d449.74">
-                                {t('learn.getMentoring.sessionComplete')}
-                              </button>
-                              {' '}
-                              <button type="button" className="lrn-complete-btn" onClick={() => handleSessionCancel(session.id)} data-track="ui.97d473d449.75">
-                                {t('learn.getMentoring.sessionCancel')}
-                              </button>
-                            </>
-                          )}
-                        </p>
-                      ))}
-                      <label className="lrn-label" htmlFor={`lrn-reassign-${match.id}`}>{t('learn.getMentoring.reassignTitle')}</label>
-                      <select
-                        id={`lrn-reassign-${match.id}`}
-                        className="lrn-learn-search"
-                        value={reassignTo[match.id] || ''}
-                        onChange={(e) => setReassignTo((prev) => ({ ...prev, [match.id]: e.target.value }))}
-                      >
-                        <option value="">{t('learn.getMentoring.reassignPlaceholder')}</option>
-                        {(mentoring?.directory || []).filter((m) => m.mentorId !== match.mentorId).map((m) => (
-                          <option key={m.mentorId} value={m.mentorId}>{m.displayName}</option>
-                        ))}
-                      </select>
-                      <input
-                        className="lrn-learn-search"
-                        value={reassignReason[match.id] || ''}
-                        onChange={(e) => setReassignReason((prev) => ({ ...prev, [match.id]: e.target.value }))}
-                        placeholder={t('learn.getMentoring.reassignReasonPlaceholder')}
-                      />
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={reassignBusy === match.id || !reassignTo[match.id] || !(reassignReason[match.id] || '').trim()}
-                        onClick={() => handleReassign(match.id)} data-track="ui.97d473d449.76"
-                      >
-                        {t('learn.getMentoring.reassignButton')}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 814: Feedback inbox */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.getMentoring.inboxTitle')}</p>
-            {mentoring?.inbox?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.getMentoring.inboxEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(mentoring?.inbox || []).map((item) => (
-                <li key={item.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{item.mentorDisplayName}{item.guideTitle ? ` — ${item.guideTitle}` : ''}</div>
-                  <p className="lrn-program-intro">{item.body}</p>
-                  {item.openRevisionRequestId && (
-                    <p className="lrn-program-intro">{t('learn.getMentoring.revisionRequested')}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 814: As a mentor — my learners, their shared work, my sent feedback */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.getMentoring.asMentorTitle')}</p>
-            {mentoring?.asMentor?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.getMentoring.asMentorEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(mentoring?.asMentor || []).map((match) => (
-                <li key={match.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{match.learnerDisplayName}</div>
-                  <span className="lrn-learn-item-state">{t(`learn.getMentoring.matchStatus.${match.status}`)}</span>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={sharedLoading === match.learnerId}
-                    onClick={() => handleSharedLoad(match.learnerId)} data-track="ui.97d473d449.77"
-                  >
-                    {t('learn.getMentoring.viewShared')}
-                  </button>
-                  {sharedLearner[match.learnerId] && (
-                    <div className="lrn-train-detail">
-                      {(sharedLearner[match.learnerId].data?.submissions || []).map((submission) => (
-                        <div key={submission.id}>
-                          <p className="lrn-program-intro">{submission.guideTitle || submission.guideId} — {submission.body}</p>
-                          <label className="lrn-label" htmlFor={`lrn-feedback-${submission.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
-                          <textarea
-                            id={`lrn-feedback-${submission.id}`}
-                            className="lrn-learn-search lrn-train-textarea"
-                            rows={3}
-                            maxLength={2000}
-                            value={feedbackBody[`sub-${submission.id}`] || ''}
-                            onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sub-${submission.id}`]: e.target.value }))}
-                            placeholder={t('learn.getMentoring.feedbackPlaceholder')}
-                          />
-                          <label className="lrn-label" htmlFor={`lrn-feedback-revision-${submission.id}`}>{t('learn.getMentoring.feedbackRevisionLabel')}</label>
-                          <input
-                            id={`lrn-feedback-revision-${submission.id}`}
-                            className="lrn-learn-search"
-                            value={feedbackRevision[`sub-${submission.id}`] || ''}
-                            onChange={(e) => setFeedbackRevision((prev) => ({ ...prev, [`sub-${submission.id}`]: e.target.value }))}
-                            placeholder={t('learn.getMentoring.feedbackRevisionPlaceholder')}
-                          />
-                          <button
-                            type="button"
-                            className="lrn-complete-btn"
-                            disabled={feedbackBusy === `sub-${submission.id}` || !(feedbackBody[`sub-${submission.id}`] || '').trim()}
-                            onClick={() => handleFeedbackGive(`sub-${submission.id}`, { submission_id: submission.id })} data-track="ui.97d473d449.78"
-                          >
-                            {t('learn.getMentoring.feedbackSend')}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <button type="button" className="lrn-complete-btn" onClick={() => handleMatchSessions(match.id)} data-track="ui.97d473d449.79">
-                    {t('learn.getMentoring.viewSessions')}
-                  </button>
-                  {(matchSessions[match.id] || []).map((session) => (
-                    <div key={session.id} className="lrn-train-detail">
-                      <p className="lrn-program-intro">
-                        {new Date(session.scheduledAt).toLocaleString()}
-                        {' — '}
-                        {t(`learn.getMentoring.sessionStatus.${session.status}`)}
-                      </p>
-                      {session.status === 'scheduled' && (
-                        <>
-                          <button type="button" className="lrn-complete-btn" onClick={() => handleSessionComplete(session.id)} data-track="ui.97d473d449.80">
-                            {t('learn.getMentoring.sessionComplete')}
-                          </button>
-                          {' '}
-                          <button type="button" className="lrn-complete-btn" onClick={() => handleSessionCancel(session.id)} data-track="ui.97d473d449.81">
-                            {t('learn.getMentoring.sessionCancel')}
-                          </button>
-                        </>
-                      )}
-                      <label className="lrn-label" htmlFor={`lrn-feedback-session-${session.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
-                      <textarea
-                        id={`lrn-feedback-session-${session.id}`}
-                        className="lrn-learn-search lrn-train-textarea"
-                        rows={2}
-                        maxLength={2000}
-                        value={feedbackBody[`sess-${session.id}`] || ''}
-                        onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sess-${session.id}`]: e.target.value }))}
-                        placeholder={t('learn.getMentoring.feedbackPlaceholder')}
-                      />
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={feedbackBusy === `sess-${session.id}` || !(feedbackBody[`sess-${session.id}`] || '').trim()}
-                        onClick={() => handleFeedbackGive(`sess-${session.id}`, { session_id: session.id })} data-track="ui.97d473d449.82"
-                      >
-                        {t('learn.getMentoring.feedbackSend')}
-                      </button>
-                    </div>
-                  ))}
-                </li>
-              ))}
-            </ul>
-            {mentoring?.sent?.length > 0 && (
-              <>
-                <p className="lrn-learn-subhead">{t('learn.getMentoring.sentTitle')}</p>
-                <ul className="lrn-learn-list">
-                  {mentoring.sent.map((item) => (
-                    <li key={item.id} className="lrn-learn-item">
-                      <div className="lrn-learn-item-title">{item.learnerDisplayName}{item.guideTitle ? ` — ${item.guideTitle}` : ''}</div>
-                      <p className="lrn-program-intro">{item.body}</p>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        </section>
-        )}
-
-        {/* ── 8d: Assess skills (816-820) ────────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.assessSkills.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.assessSkills.title')}</p>
-          <p className="lrn-program-intro">{t('learn.assessSkills.subtitle')}</p>
-          {assessmentsLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {assessmentsError && <p className="lrn-program-error">{assessmentsError}</p>}
-          {requestError && <p className="lrn-program-error">{requestError}</p>}
-          {decisionError && <p className="lrn-program-error">{decisionError}</p>}
-          {appealError && <p className="lrn-program-error">{appealError}</p>}
-
-          {/* 816: Request an assessment */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.assessSkills.requestTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.assessSkills.requestSubtitle')}</p>
-            <div className="lrn-learn-goal">
-              <label htmlFor="lrn-assess-skill">{t('learn.assessSkills.skillLabel')}</label>
-              <select
-                id="lrn-assess-skill"
-                value={requestSkill}
-                onChange={(e) => setRequestSkill(e.target.value)}
-              >
-                <option value="">{t('learn.assessSkills.skillPlaceholder')}</option>
-                {rubrics.map((rubric) => (
-                  <option key={rubric.id} value={rubric.skillName}>{rubric.skillName}</option>
-                ))}
-              </select>
-              <label htmlFor="lrn-assess-mentor">{t('learn.assessSkills.assessorLabel')}</label>
-              <select
-                id="lrn-assess-mentor"
-                value={requestAssessor}
-                onChange={(e) => setRequestAssessor(e.target.value)}
-              >
-                <option value="">{t('learn.assessSkills.assessorPlaceholder')}</option>
-                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
-                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={!requestSkill || !requestAssessor || requestBusy}
-                onClick={handleAssessmentRequest} data-track="ui.97d473d449.83"
-              >
-                {t('learn.assessSkills.request')}
-              </button>
-            </div>
-          </div>
-
-          {/* 820: My assessments and their history */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.assessSkills.myTitle')}</p>
-            {assessments?.mine?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.assessSkills.myEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(assessments?.mine || []).map((a) => (
-                <li key={a.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{a.skillName} — {a.assessorDisplayName}</div>
-                  <span className="lrn-learn-item-state">
-                    {t(`learn.assessSkills.status.${a.status}`)}
-                    {a.latestDecision ? ` · ${t(`learn.assessSkills.outcome.${a.latestDecision.outcome}`)}` : ''}
-                  </span>
-                  {a.latestDecision && a.latestDecision.note && (
-                    <p className="lrn-program-intro">{a.latestDecision.note}</p>
-                  )}
-                  {a.openAppealId && (
-                    <p className="lrn-program-intro">{t('learn.assessSkills.appealPending')}</p>
-                  )}
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={evidenceLoading === a.id}
-                    onClick={() => handleEvidenceLoad(a.id)} data-track="ui.97d473d449.84"
-                  >
-                    {evidence[a.id] ? t('learn.assessSkills.hideEvidence') : t('learn.assessSkills.reviewEvidence')}
-                  </button>
-                  {evidence[a.id] && (
-                    <div className="lrn-train-detail">
-                      <p className="lrn-learn-subhead">{t('learn.assessSkills.evidenceTitle')}</p>
-                      {(evidence[a.id].evidence?.submissions?.length || 0) === 0
-                        && (evidence[a.id].evidence?.receipts?.length || 0) === 0
-                        && (evidence[a.id].evidence?.feedback?.length || 0) === 0
-                        && (evidence[a.id].evidence?.sessions?.length || 0) === 0 && (
-                        <p className="lrn-program-intro">{t('learn.assessSkills.evidenceEmpty')}</p>
-                      )}
-                      {(evidence[a.id].evidence?.submissions || []).map((s) => (
-                        <p key={`sub-${s.id}`} className="lrn-program-intro">{s.guideTitle || s.guideId} — {s.body}</p>
-                      ))}
-                      {(evidence[a.id].evidence?.receipts || []).map((r) => (
-                        <p key={`rec-${r.guideId}`} className="lrn-program-intro">{r.guideTitle || r.guideId}</p>
-                      ))}
-                      {(evidence[a.id].evidence?.feedback || []).map((f) => (
-                        <p key={`fb-${f.id}`} className="lrn-program-intro">{f.body}</p>
-                      ))}
-                      {(evidence[a.id].evidence?.sessions || []).map((s) => (
-                        <p key={`sess-${s.id}`} className="lrn-program-intro">
-                          {new Date(s.scheduledAt).toLocaleString()} — {t(`learn.getMentoring.sessionStatus.${s.status}`)}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  {a.status === 'requested' && (
-                    <button
-                      type="button"
-                      className="lrn-complete-btn"
-                      disabled={assessActionBusy === a.id}
-                      onClick={() => handleWithdraw(a.id)} data-track="ui.97d473d449.85"
-                    >
-                      {t('learn.assessSkills.withdraw')}
-                    </button>
-                  )}
-                  {a.status === 'decided' && !a.openAppealId && (
-                    <div className="lrn-train-detail">
-                      <p className="lrn-learn-subhead">{t('learn.assessSkills.appealTitle')}</p>
-                      <label className="lrn-label" htmlFor={`lrn-appeal-${a.id}`}>{t('learn.assessSkills.appealLabel')}</label>
-                      <textarea
-                        id={`lrn-appeal-${a.id}`}
-                        className="lrn-learn-search lrn-train-textarea"
-                        rows={2}
-                        maxLength={1000}
-                        value={appealReason[a.id] || ''}
-                        onChange={(e) => setAppealReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                        placeholder={t('learn.assessSkills.appealPlaceholder')}
-                      />
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={appealBusy === a.id || !(appealReason[a.id] || '').trim()}
-                        onClick={() => handleAppeal(a.id)} data-track="ui.97d473d449.86"
-                      >
-                        {t('learn.assessSkills.appeal')}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 817/818: Assessments I decide, with the evidence I may read */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.assessSkills.asAssessorTitle')}</p>
-            {assessments?.asAssessor?.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.assessSkills.asAssessorEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(assessments?.asAssessor || []).map((a) => (
-                <li key={a.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{a.learnerDisplayName} — {a.skillName}</div>
-                  <span className="lrn-learn-item-state">
-                    {t(`learn.assessSkills.status.${a.status}`)}
-                    {a.latestDecision ? ` · ${t(`learn.assessSkills.outcome.${a.latestDecision.outcome}`)}` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={evidenceLoading === a.id}
-                    onClick={() => handleEvidenceLoad(a.id)} data-track="ui.97d473d449.87"
-                  >
-                    {evidence[a.id] ? t('learn.assessSkills.hideEvidence') : t('learn.assessSkills.reviewEvidence')}
-                  </button>
-                  {evidence[a.id] && (
-                    <div className="lrn-train-detail">
-                      <p className="lrn-learn-subhead">{t('learn.assessSkills.evidenceTitle')}</p>
-                      {(evidence[a.id].evidence?.submissions?.length || 0) === 0
-                        && (evidence[a.id].evidence?.receipts?.length || 0) === 0
-                        && (evidence[a.id].evidence?.feedback?.length || 0) === 0
-                        && (evidence[a.id].evidence?.sessions?.length || 0) === 0 && (
-                        <p className="lrn-program-intro">{t('learn.assessSkills.evidenceEmpty')}</p>
-                      )}
-                      {(evidence[a.id].evidence?.submissions || []).map((s) => (
-                        <p key={`sub-${s.id}`} className="lrn-program-intro">{s.guideTitle || s.guideId} — {s.body}</p>
-                      ))}
-                      {(evidence[a.id].evidence?.receipts || []).map((r) => (
-                        <p key={`rec-${r.guideId}`} className="lrn-program-intro">{r.guideTitle || r.guideId}</p>
-                      ))}
-                      {(evidence[a.id].evidence?.feedback || []).map((f) => (
-                        <p key={`fb-${f.id}`} className="lrn-program-intro">{f.body}</p>
-                      ))}
-                      {(evidence[a.id].evidence?.sessions || []).map((s) => (
-                        <p key={`sess-${s.id}`} className="lrn-program-intro">
-                          {new Date(s.scheduledAt).toLocaleString()} — {t(`learn.getMentoring.sessionStatus.${s.status}`)}
-                        </p>
-                      ))}
-                      {a.status === 'requested' && (
-                        <>
-                          <p className="lrn-learn-subhead">{t('learn.assessSkills.decisionTitle')}</p>
-                          {(evidence[a.id].rubric?.criteria || []).map((c) => (
-                            <div key={c.id} className="lrn-learn-goal">
-                              <label htmlFor={`lrn-decide-${a.id}-${c.id}`}>{c.name}</label>
-                              <select
-                                id={`lrn-decide-${a.id}-${c.id}`}
-                                value={(decisionLevels[a.id] || {})[c.id] || ''}
-                                onChange={(e) => setDecisionLevels((prev) => ({
-                                  ...prev,
-                                  [a.id]: { ...(prev[a.id] || {}), [c.id]: e.target.value },
-                                }))}
-                              >
-                                <option value="">{t('learn.assessSkills.levelLabel')}</option>
-                                {(c.levels || []).map((level) => (
-                                  <option key={level.label} value={level.label}>{level.label}</option>
-                                ))}
-                              </select>
-                            </div>
-                          ))}
-                          <div className="lrn-learn-goal">
-                            <label htmlFor={`lrn-outcome-${a.id}`}>{t('learn.assessSkills.outcomeLabel')}</label>
-                            <select
-                              id={`lrn-outcome-${a.id}`}
-                              value={decisionOutcome[a.id] || ''}
-                              onChange={(e) => setDecisionOutcome((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                            >
-                              <option value="">{t('learn.assessSkills.outcomeLabel')}</option>
-                              {['not_yet', 'developing', 'proficient', 'exemplary'].map((o) => (
-                                <option key={o} value={o}>{t(`learn.assessSkills.outcome.${o}`)}</option>
-                              ))}
-                            </select>
-                            <label htmlFor={`lrn-note-${a.id}`}>{t('learn.assessSkills.noteLabel')}</label>
-                            <textarea
-                              id={`lrn-note-${a.id}`}
-                              className="lrn-learn-search lrn-train-textarea"
-                              rows={2}
-                              maxLength={1000}
-                              value={decisionNote[a.id] || ''}
-                              onChange={(e) => setDecisionNote((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                              placeholder={t('learn.assessSkills.notePlaceholder')}
-                            />
-                            <button
-                              type="button"
-                              className="lrn-complete-btn"
-                              disabled={
-                                decisionBusy === a.id
-                                || !decisionOutcome[a.id]
-                                || !(decisionNote[a.id] || '').trim()
-                                || (evidence[a.id].rubric?.criteria || []).some((c) => !((decisionLevels[a.id] || {})[c.id]))
-                              }
-                              onClick={() => handleDecision(a.id)} data-track="ui.97d473d449.88"
-                            >
-                              {t('learn.assessSkills.decide')}
-                            </button>
-                          </div>
-                          <div className="lrn-learn-goal">
-                            <label htmlFor={`lrn-decline-${a.id}`}>{t('learn.assessSkills.declineLabel')}</label>
-                            <input
-                              id={`lrn-decline-${a.id}`}
-                              className="lrn-learn-search"
-                              value={declineReason[a.id] || ''}
-                              onChange={(e) => setDeclineReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                              placeholder={t('learn.assessSkills.declinePlaceholder')}
-                            />
-                            <button
-                              type="button"
-                              className="lrn-complete-btn"
-                              disabled={assessActionBusy === a.id || !(declineReason[a.id] || '').trim()}
-                              onClick={() => handleDecline(a.id)} data-track="ui.97d473d449.89"
-                            >
-                              {t('learn.assessSkills.decline')}
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-        )}
-
-        {/* ── 8e: Record experience (821-825) ───────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.recordExperience.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.recordExperience.title')}</p>
-          <p className="lrn-program-intro">{t('learn.recordExperience.subtitle')}</p>
-          {recordLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {recordError && <p className="lrn-program-error">{recordError}</p>}
-
-          {/* 821: Verified skill record */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.recordExperience.verifiedTitle')}</p>
-            {(record?.verified?.length || 0) === 0 && (
-              <p className="lrn-program-intro">{t('learn.recordExperience.verifiedEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(record?.verified || []).map((skill) => (
-                <li key={skill.skillName} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{skill.skillName}</div>
-                  <span className="lrn-learn-item-state">
-                    {t(`learn.assessSkills.outcome.${skill.outcome}`)}
-                    {skill.verified ? ` · ${t('learn.recordExperience.verifiedBadge')}` : ''}
-                    {` · ${skill.assessorDisplayName}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 822: Work sample library */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.recordExperience.samplesTitle')}</p>
-            {(record?.samples?.length || 0) === 0 && (
-              <p className="lrn-program-intro">{t('learn.recordExperience.samplesEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(record?.samples || []).map((sample) => (
-                <li key={sample.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{sample.title}</div>
-                  {sample.caption && <p className="lrn-program-intro">{sample.caption}</p>}
-                  {sample.submission && (
-                    <p className="lrn-program-intro">{sample.submission.guideTitle || sample.submission.guideId} — {sample.submission.body}</p>
-                  )}
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={sampleRemoveBusy === sample.id}
-                    onClick={() => handleSampleRemove(sample.id)} data-track="ui.97d473d449.91"
-                  >
-                    {t('learn.recordExperience.sampleRemove')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="lrn-learn-goal">
-              <label htmlFor="lrn-sample-submission">{t('learn.recordExperience.sampleSubmissionLabel')}</label>
-              <select
-                id="lrn-sample-submission"
-                value={sampleSubmission}
-                onChange={(e) => setSampleSubmission(e.target.value)}
-              >
-                <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
-                {(training?.practice || []).map((s) => (
-                  <option key={s.id} value={s.id}>{s.guideTitle || s.guideId} — {s.body?.slice(0, 60)}</option>
-                ))}
-              </select>
-              <label htmlFor="lrn-sample-title">{t('learn.recordExperience.sampleTitleLabel')}</label>
-              <input
-                id="lrn-sample-title"
-                className="lrn-learn-search"
-                value={sampleTitle}
-                onChange={(e) => setSampleTitle(e.target.value)}
-                placeholder={t('learn.recordExperience.sampleTitlePlaceholder')}
-                maxLength={100}
-              />
-              <label htmlFor="lrn-sample-caption">{t('learn.recordExperience.sampleCaptionLabel')}</label>
-              <input
-                id="lrn-sample-caption"
-                className="lrn-learn-search"
-                value={sampleCaption}
-                onChange={(e) => setSampleCaption(e.target.value)}
-                placeholder={t('learn.recordExperience.sampleCaptionPlaceholder')}
-                maxLength={500}
-              />
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={!sampleSubmission || !sampleTitle.trim() || sampleBusy}
-                onClick={handleSampleAdd} data-track="ui.97d473d449.90"
-              >
-                {t('learn.recordExperience.sampleAdd')}
-              </button>
-            </div>
-          </div>
-
-          {/* 823: Private draft portfolio */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.recordExperience.portfolioTitle')}</p>
-            {!record?.portfolio && (
-              <>
-                <p className="lrn-program-intro">{t('learn.recordExperience.portfolioEmpty')}</p>
-                <div className="lrn-learn-goal">
-                  <label htmlFor="lrn-portfolio-title">{t('learn.recordExperience.portfolioTitleLabel')}</label>
-                  <input
-                    id="lrn-portfolio-title"
-                    className="lrn-learn-search"
-                    value={portfolioTitle}
-                    onChange={(e) => setPortfolioTitle(e.target.value)}
-                    placeholder={t('learn.recordExperience.portfolioTitlePlaceholder')}
-                    maxLength={200}
-                  />
-                  <label htmlFor="lrn-portfolio-summary">{t('learn.recordExperience.portfolioSummaryLabel')}</label>
-                  <input
-                    id="lrn-portfolio-summary"
-                    className="lrn-learn-search"
-                    value={portfolioSummary}
-                    onChange={(e) => setPortfolioSummary(e.target.value)}
-                    placeholder={t('learn.recordExperience.portfolioSummaryPlaceholder')}
-                    maxLength={2000}
-                  />
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={!portfolioTitle.trim() || portfolioBusy}
-                    onClick={handlePortfolioCreate} data-track="ui.97d473d449.92"
-                  >
-                    {t('learn.recordExperience.portfolioCreate')}
-                  </button>
-                </div>
-              </>
-            )}
-            {record?.portfolio && (
-              <>
-                <p className="lrn-program-intro">
-                  {record.portfolio.title}
-                  {record.portfolio.summary ? ` — ${record.portfolio.summary}` : ''}
-                  {` · ${record.portfolio.status === 'published'
-                    ? t('learn.recordExperience.portfolioPublished')
-                    : t('learn.recordExperience.portfolioDraft')}`}
-                </p>
-                {record.portfolio.status === 'draft' ? (
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={portfolioBusy}
-                    onClick={() => handlePortfolioStatus('published')} data-track="ui.97d473d449.93"
-                  >
-                    {t('learn.recordExperience.portfolioPublish')}
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="lrn-complete-btn"
-                      disabled={portfolioBusy}
-                      onClick={() => handlePortfolioStatus('draft')} data-track="ui.97d473d449.94"
-                    >
-                      {t('learn.recordExperience.portfolioUnpublish')}
-                    </button>
-                    <button
-                      type="button"
-                      className="lrn-complete-btn"
-                      disabled={portfolioBusy}
-                      onClick={handlePortfolioWithdraw} data-track="ui.97d473d449.146"
-                    >
-                      {t('learn.recordExperience.portfolioWithdraw')}
-                    </button>
-                  </>
-                )}
-                {withdrawResult && (
-                  <p className="lrn-program-intro">
-                    {t('learn.recordExperience.portfolioWithdrawn', {
-                      shares: withdrawResult.sharesRevoked,
-                      links: withdrawResult.linksRevoked,
-                    })}
-                  </p>
-                )}
-                <p className="lrn-learn-subhead">{t('learn.recordExperience.itemsTitle')}</p>
-                {(record.portfolio.items?.length || 0) === 0 && (
-                  <p className="lrn-program-intro">{t('learn.recordExperience.itemsEmpty')}</p>
-                )}
-                <ul className="lrn-learn-list">
-                  {(record.portfolio.items || []).map((item) => (
-                    <li key={item.id} className="lrn-learn-item">
-                      <div className="lrn-learn-item-title">
-                        {item.kind === 'work_sample' ? item.title : item.skillName}
-                      </div>
-                      <span className="lrn-learn-item-state">
-                        {item.kind === 'verified_skill' && (
-                          item.verified
-                            ? `${t(`learn.assessSkills.outcome.${item.outcome}`)} · ${t('learn.recordExperience.verifiedBadge')}`
-                            : t('learn.recordExperience.itemNotVerified')
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={itemRemoveBusy === item.id}
-                        onClick={() => handleItemRemove(item.id)} data-track="ui.97d473d449.97"
-                      >
-                        {t('learn.recordExperience.itemRemove')}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <div className="lrn-learn-goal">
-                  <label htmlFor="lrn-item-sample">{t('learn.recordExperience.itemAddSampleLabel')}</label>
-                  <select
-                    id="lrn-item-sample"
-                    value={itemSample}
-                    onChange={(e) => setItemSample(e.target.value)}
-                  >
-                    <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
-                    {(record?.samples || []).map((s) => (
-                      <option key={s.id} value={s.id}>{s.title}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={!itemSample || itemBusy}
-                    onClick={() => handleItemAdd('work_sample')} data-track="ui.97d473d449.95"
-                  >
-                    {t('learn.recordExperience.itemAdd')}
-                  </button>
-                  <label htmlFor="lrn-item-skill">{t('learn.recordExperience.itemAddSkillLabel')}</label>
-                  <select
-                    id="lrn-item-skill"
-                    value={itemSkill}
-                    onChange={(e) => setItemSkill(e.target.value)}
-                  >
-                    <option value="">{t('learn.assessSkills.skillPlaceholder')}</option>
-                    {(record?.verified || []).filter((s) => s.verified).map((s) => (
-                      <option key={s.skillName} value={s.skillName}>{s.skillName}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={!itemSkill || itemBusy}
-                    onClick={() => handleItemAdd('verified_skill')} data-track="ui.97d473d449.96"
-                  >
-                    {t('learn.recordExperience.itemAdd')}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* 824: Selective sharing */}
-          {record?.portfolio?.status === 'published' && (
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharesTitle')}</p>
-            {(record?.shares?.length || 0) === 0 && (
-              <p className="lrn-program-intro">{t('learn.recordExperience.sharesEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(record?.shares || []).filter((s) => !s.revokedAt).map((share) => (
-                <li key={share.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{share.viewerDisplayName}</div>
-                  <span className="lrn-learn-item-state">
-                    {`${share.items.workSampleIds.length + share.items.skillNames.length} · ${new Date(share.createdAt).toLocaleDateString()}`}
-                  </span>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={shareRevokeBusy === share.id}
-                    onClick={() => handleShareRevoke(share.id)} data-track="ui.97d473d449.99"
-                  >
-                    {t('learn.recordExperience.shareRevoke')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="lrn-learn-goal">
-              <label htmlFor="lrn-share-viewer">{t('learn.recordExperience.shareViewerLabel')}</label>
-              <select
-                id="lrn-share-viewer"
-                value={shareViewer}
-                onChange={(e) => setShareViewer(e.target.value)}
-              >
-                <option value="">{t('learn.recordExperience.shareViewerPlaceholder')}</option>
-                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
-                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
-                ))}
-              </select>
-              <p className="lrn-learn-subhead">{t('learn.recordExperience.shareItemsLabel')}</p>
-              {(record.portfolio.items || []).map((item) => {
-                const checked = item.kind === 'work_sample'
-                  ? shareSamples.includes(item.workSampleId)
-                  : shareSkills.includes(item.skillName);
-                return (
-                  <label key={item.id} className="lrn-label">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => (item.kind === 'work_sample'
-                        ? toggleSelection(shareSamples, setShareSamples, item.workSampleId)
-                        : toggleSelection(shareSkills, setShareSkills, item.skillName))} data-track="ui.97d473d449.103"
-                    />
-                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
-                  </label>
-                );
-              })}
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={!shareViewer || shareBusy}
-                onClick={handleShareCreate} data-track="ui.97d473d449.98"
-              >
-                {t('learn.recordExperience.shareCreate')}
-              </button>
-            </div>
-          </div>
-          )}
-
-          {/* 825: Expiring portfolio link */}
-          {record?.portfolio?.status === 'published' && (
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.recordExperience.linksTitle')}</p>
-            {(record?.links?.length || 0) === 0 && (
-              <p className="lrn-program-intro">{t('learn.recordExperience.linksEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(record?.links || []).map((link) => (
-                <li key={link.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{t('learn.recordExperience.linkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}</div>
-                  <span className="lrn-learn-item-state">
-                    {`${link.items.workSampleIds.length + link.items.skillNames.length} · ${link.revokedAt ? t('learn.recordExperience.linkRevoked') : ''}`}
-                  </span>
-                  {!link.revokedAt && (
-                    <>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        onClick={() => handleLinkCopy(link.token)} data-track="ui.97d473d449.101"
-                      >
-                        {copiedLink === link.token ? t('learn.recordExperience.linkCopied') : t('learn.recordExperience.linkCopy')}
-                      </button>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={linkRevokeBusy === link.id}
-                        onClick={() => handleLinkRevoke(link.id)} data-track="ui.97d473d449.102"
-                      >
-                        {t('learn.recordExperience.linkRevoke')}
-                      </button>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <div className="lrn-learn-goal">
-              <p className="lrn-learn-subhead">{t('learn.recordExperience.linkItemsLabel')}</p>
-              {(record.portfolio.items || []).map((item) => {
-                const checked = item.kind === 'work_sample'
-                  ? linkSamples.includes(item.workSampleId)
-                  : linkSkills.includes(item.skillName);
-                return (
-                  <label key={item.id} className="lrn-label">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => (item.kind === 'work_sample'
-                        ? toggleSelection(linkSamples, setLinkSamples, item.workSampleId)
-                        : toggleSelection(linkSkills, setLinkSkills, item.skillName))} data-track="ui.97d473d449.104"
-                    />
-                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
-                  </label>
-                );
-              })}
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={linkBusy}
-                onClick={handleLinkCreate} data-track="ui.97d473d449.100"
-              >
-                {t('learn.recordExperience.linkCreate')}
-              </button>
-            </div>
-          </div>
-          )}
-
-          {/* Portfolios shared with me */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharedWithMeTitle')}</p>
-            {(record?.sharedWithMe?.length || 0) === 0 && (
-              <p className="lrn-program-intro">{t('learn.recordExperience.sharedWithMeEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(record?.sharedWithMe || []).map((p) => (
-                <li key={p.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{p.title} — {p.learnerDisplayName}</div>
-                  {(p.items || []).map((item) => (
-                    <p key={item.id} className="lrn-program-intro">
-                      {item.kind === 'work_sample' ? item.title : item.skillName}
-                    </p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-        )}
-
-        {/* ── Workforce programs (G-24) ─────────────────────────────────────── */}
-        {programs.length > 0 && (
-          <section className="lrn-section" aria-labelledby="lrn-programs-title">
-            <h2 id="lrn-programs-title" className="lrn-section-label">
-              {t('learnPrograms.title')}
-            </h2>
-            <p className="lrn-program-intro">{t('learnPrograms.subtitle')}</p>
-            {enrollError && <p role="alert" className="lrn-program-error">{enrollError}</p>}
-            {exitError && <p role="alert" className="lrn-program-error">{exitError}</p>}
-            <div className="lrn-featured-grid">
-              {programs.map((program) => {
-                const enrollment = enrollments.find((e) => e.programSlug === program.slug);
-                const completed = enrollment?.status === 'completed';
-                const exited = enrollment?.status === 'exited';
-                return (
-                  <article key={program.slug} className={`lrn-featured-card${completed ? ' is-done' : ''}`}>
-                    <h3 className="lrn-featured-name">{t(`learnPrograms.${program.slug}.title`)}</h3>
-                    <p className="lrn-program-desc">{t(`learnPrograms.${program.slug}.description`)}</p>
-                    {user && (
-                      <p className="lrn-program-progress">
-                        {t('learnPrograms.progress', { completed: program.completedGuides, total: program.totalGuides })}
-                      </p>
-                    )}
-                    {completed ? (
-                      <span className="lrn-completed-badge">{t('learnPrograms.completed')}</span>
-                    ) : exited ? (
-                      <>
-                        <span className="lrn-done-chip">{t('learnPrograms.exited')}</span>
-                        {user && (
-                          <button
-                            type="button"
-                            className="lrn-complete-btn"
-                            disabled={enrollBusy === program.slug}
-                            onClick={() => enrollInProgram(program.slug)}
-                            data-track="ui.97d473d449.148"
-                          >
-                            {t('learnPrograms.reEnroll')}
-                          </button>
-                        )}
-                      </>
-                    ) : enrollment ? (
-                      <>
-                        <span className="lrn-done-chip">{t('learnPrograms.enrolled')}</span>
-                        {user && exitArmed === program.slug ? (
-                          <div className="lrn-train-detail">
-                            <input
-                              className="lrn-learn-search"
-                              value={exitReason}
-                              onChange={(e) => setExitReason(e.target.value)}
-                              placeholder={t('learnPrograms.exitReasonPlaceholder')}
-                              maxLength={500}
-                            />
-                            <button
-                              type="button"
-                              className="lrn-complete-btn"
-                              disabled={!exitReason.trim() || exitBusy === program.slug}
-                              onClick={() => handleProgramExit(program.slug)}
-                              data-track="ui.97d473d449.149"
-                            >
-                              {t('learnPrograms.exitConfirm')}
-                            </button>
-                            <button
-                              type="button"
-                              className="lrn-complete-btn"
-                              onClick={() => { setExitArmed(''); setExitReason(''); }} data-track="ui.97d473d449.155"
-                            >
-                              {t('common.cancel')}
-                            </button>
-                          </div>
-                        ) : user ? (
-                          <button
-                            type="button"
-                            className="lrn-complete-btn"
-                            onClick={() => { setExitArmed(program.slug); setExitReason(''); }}
-                            data-track="ui.97d473d449.147"
-                          >
-                            {t('learnPrograms.exit')}
-                          </button>
-                        ) : null}
-                      </>
-                    ) : user ? (
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={enrollBusy === program.slug}
-                        onClick={() => enrollInProgram(program.slug)}
-                        data-track="ui.learn.programs.enroll"
-                      >
-                        {t('learnPrograms.enroll')}
-                      </button>
-                    ) : (
-                      <Link to="/join" className="lrn-complete-btn" data-track="ui.learn.programs.enroll_signin">
-                        {t('learnPrograms.enroll')}
-                      </Link>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
         {/* ── Featured guides ───────────────────────────────────────────────── */}
         {showFeatured && (
           <section className="lrn-section">
@@ -8192,7 +6521,8 @@ export default function LearnModePage() {
               <TrendingUp size={14} aria-hidden="true" />
               {t('learn.page.startHere')}
             </h2>
-            <div className="lrn-featured-grid">
+            <p className="lrn-program-intro">{t('learn.page.startHereSubtitle')}</p>
+            <div className="lrn-featured-row">
               {featuredGuides.map((guide) => {
                 const cat  = categoryMap[guide.category];
                 const done = Boolean(completions[guide.id]);
@@ -8201,7 +6531,6 @@ export default function LearnModePage() {
                     key={guide.id}
                     type="button"
                     className={`lrn-featured-card${done ? ' is-done' : ''}`}
-                    style={{ background: guide.gradient }}
                     onClick={() => {
                       setActiveCategory(guide.category);
                       setExpandedId(guide.id);
@@ -8209,6 +6538,10 @@ export default function LearnModePage() {
                     }} data-track="ui.97d473d449.9"
                   >
                     {done && <CheckCircle size={18} className="lrn-featured-check" aria-label="Completed" />}
+                    <span className="lrn-featured-thumb" style={{ background: guide.gradient }} aria-hidden="true">
+                      {cat && <cat.Icon size={28} aria-hidden="true" />}
+                    </span>
+                    <span className="lrn-featured-body">
                     <span className="lrn-featured-cat" style={{ color: cat?.color }}>
                       {cat && <cat.Icon size={14} aria-hidden="true" />}
                       {cat ? t(cat.tKey) : null}
@@ -8228,6 +6561,7 @@ export default function LearnModePage() {
                         </>
                       )}
                     </span>
+                    </span>
                   </button>
                 );
               })}
@@ -8235,1300 +6569,22 @@ export default function LearnModePage() {
           </section>
         )}
 
-        {/* ── 8f: Find opportunities (826-830) ───────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.findOpportunities.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.findOpportunities.title')}</p>
-          <p className="lrn-program-intro">{t('learn.findOpportunities.subtitle')}</p>
-          {oppsLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {oppsError && <p className="lrn-program-error">{oppsError}</p>}
-
-          {/* 826: Readiness */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.findOpportunities.readinessTitle')}</p>
-            <p className="lrn-program-intro">
-              {t(`learn.findOpportunities.${{ starting: 'bandStarting', building: 'bandBuilding', ready: 'bandReady' }[opps?.readiness?.band || 'starting']}`)}
-            </p>
-            <p className="lrn-program-intro">
-              {t('learn.findOpportunities.readinessSummary', {
-                verified: (opps?.readiness?.verifiedSkills || []).length,
-                completed: opps?.readiness?.completedGuides || 0,
-              })}
-            </p>
-            <p className="lrn-program-intro">
-              {opps?.readiness?.goalCategory
-                ? t('learn.findOpportunities.goalCategory', { category: opps.readiness.goalCategory })
-                : t('learn.findOpportunities.noGoal')}
-            </p>
-          </div>
-
-          {/* 827: Location filters */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.findOpportunities.filtersTitle')}</p>
-            <div className="lrn-learn-goal">
-              <label htmlFor="lrn-opp-country">{t('learn.findOpportunities.countryLabel')}</label>
-              <input
-                id="lrn-opp-country"
-                className="lrn-learn-search"
-                value={oppFilters.countryCode}
-                maxLength={2}
-                onChange={(e) => setOppFilters((p) => ({ ...p, countryCode: e.target.value }))}
-                placeholder="US"
-              />
-              <label htmlFor="lrn-opp-region">{t('learn.findOpportunities.regionLabel')}</label>
-              <input
-                id="lrn-opp-region"
-                className="lrn-learn-search"
-                value={oppFilters.region}
-                onChange={(e) => setOppFilters((p) => ({ ...p, region: e.target.value }))}
-              />
-              <label htmlFor="lrn-opp-city">{t('learn.findOpportunities.cityLabel')}</label>
-              <input
-                id="lrn-opp-city"
-                className="lrn-learn-search"
-                value={oppFilters.city}
-                onChange={(e) => setOppFilters((p) => ({ ...p, city: e.target.value }))}
-              />
-              <p className="lrn-learn-subhead">{t('learn.findOpportunities.workplaceLabel')}</p>
-              {['onsite', 'hybrid', 'remote'].map((w) => (
-                <label key={w} className="lrn-opp-check">
-                  <input
-                    type="checkbox"
-                    checked={oppFilters.workplaceTypes.includes(w)}
-                    onChange={() => toggleSelection(
-                      oppFilters.workplaceTypes,
-                      (v) => setOppFilters((p) => ({ ...p, workplaceTypes: v })),
-                      w,
-                    )} data-track="ui.97d473d449.108"
-                  />
-                  {' '}
-                  {t(`learn.findOpportunities.workplace${w === 'onsite' ? 'Onsite' : w === 'hybrid' ? 'Hybrid' : 'Remote'}`)}
-                </label>
-              ))}
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={oppFiltersBusy}
-                onClick={handleOppFiltersSave} data-track="ui.97d473d449.109"
-              >
-                {t('learn.findOpportunities.filtersSave')}
-              </button>
-            </div>
-          </div>
-
-          {/* 826/828: Matched openings with gaps */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.findOpportunities.matchedTitle')}</p>
-            {(opps?.openings?.length || 0) === 0 && !oppsLoading && (
-              <p className="lrn-program-intro">{t('learn.findOpportunities.matchedEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(opps?.openings || []).map(({ opening, match }) => {
-                const saved = shortlist.some((s) => Number(s.opening.id) === Number(opening.id));
-                const detailOpen = oppDetail?.opening?.id === String(opening.id);
-                return (
-                  <li key={opening.id} className="lrn-learn-item">
-                    <div className="lrn-learn-item-title">{opening.title}</div>
-                    <span className="lrn-learn-item-state">
-                      {opening.employerName}
-                      {opening.city ? ` · ${opening.city}` : opening.countryCode ? ` · ${opening.countryCode}` : ''}
-                      {` · ${t('learn.findOpportunities.scoreLabel', { score: match.score })}`}
-                    </span>
-                    {(match.reasons || []).length > 0 && (
-                      <p className="lrn-program-intro">
-                        {match.reasons.map((r) => t(`learn.findOpportunities.reason.${r}`)).join(' · ')}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className="lrn-complete-btn"
-                      disabled={oppDetailBusy === Number(opening.id)}
-                      onClick={() => handleOppDetail(opening.id)} data-track="ui.97d473d449.110"
-                    >
-                      {detailOpen ? t('learn.findOpportunities.hideGaps') : t('learn.findOpportunities.viewGaps')}
-                    </button>
-                    <button
-                      type="button"
-                      className="lrn-complete-btn"
-                      disabled={shortlistBusy === Number(opening.id)}
-                      onClick={() => handleShortlistToggle(opening.id)} data-track="ui.97d473d449.111"
-                    >
-                      {saved ? t('learn.findOpportunities.shortlistSaved') : t('learn.findOpportunities.shortlistSave')}
-                    </button>
-                    <button
-                      type="button"
-                      className="lrn-complete-btn"
-                      onClick={() => { setRemindOpening(Number(opening.id)); setRemindDate(''); setRemindNote(''); }} data-track="ui.97d473d449.112"
-                    >
-                      {t('learn.findOpportunities.remindMe')}
-                    </button>
-                    {detailOpen && oppDetail.gaps && (
-                      <div>
-                        <p className="lrn-learn-subhead">{t('learn.findOpportunities.gapsTitle')}</p>
-                        <ul className="lrn-learn-list">
-                          {oppDetail.gaps.map((gap, i) => (
-                            <li key={i} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">
-                                {gap.kind === 'guides' ? t('learn.findOpportunities.gapsTitle') : gap.code}
-                              </div>
-                              <span className="lrn-learn-item-state">
-                                {t(`learn.findOpportunities.gap${gap.status.split('_').map((s) => s[0].toUpperCase() + s.slice(1)).join('')}`)}
-                                {gap.kind === 'guides' && gap.status !== 'no_mapped_guides' && gap.remaining > 0
-                                  ? ` · ${t('learn.findOpportunities.gapGuidesRemaining', { count: gap.remaining })}`
-                                  : ''}
-                              </span>
-                              {gap.kind === 'guides' && (gap.guides || []).length > 0 && (
-                                <p className="lrn-program-intro">{gap.guides.map((g) => g.title).join(' · ')}</p>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {remindOpening === Number(opening.id) && (
-                      <div className="lrn-learn-goal">
-                        <label htmlFor="lrn-remind-date">{t('learn.findOpportunities.remindDateLabel')}</label>
-                        <input
-                          id="lrn-remind-date"
-                          type="date"
-                          className="lrn-learn-search"
-                          min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
-                          value={remindDate}
-                          onChange={(e) => setRemindDate(e.target.value)}
-                        />
-                        <label htmlFor="lrn-remind-note">{t('learn.findOpportunities.remindNoteLabel')}</label>
-                        <input
-                          id="lrn-remind-note"
-                          className="lrn-learn-search"
-                          value={remindNote}
-                          maxLength={500}
-                          onChange={(e) => setRemindNote(e.target.value)}
-                          placeholder={t('learn.findOpportunities.remindNotePlaceholder')}
-                        />
-                        <button
-                          type="button"
-                          className="lrn-complete-btn"
-                          disabled={remindBusy || !remindDate}
-                          onClick={handleReminderCreate} data-track="ui.97d473d449.113"
-                        >
-                          {t('learn.findOpportunities.remindCreate')}
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          {/* 829: Shortlist */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.findOpportunities.shortlistTitle')}</p>
-            {shortlist.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.findOpportunities.shortlistEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {shortlist.map((s) => (
-                <li key={s.opening.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{s.opening.title}</div>
-                  <span className="lrn-learn-item-state">
-                    {s.opening.isOpen ? '' : t('learn.findOpportunities.shortlistClosed')}
-                  </span>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={shortlistBusy === Number(s.opening.id)}
-                    onClick={() => handleShortlistToggle(s.opening.id)} data-track="ui.97d473d449.116"
-                  >
-                    {t('learn.findOpportunities.shortlistRemove')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 830: Apply-later reminders */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.findOpportunities.remindersTitle')}</p>
-            {reminders.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.findOpportunities.remindersEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {reminders.map((r) => (
-                <li key={r.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{r.opening.title}</div>
-                  <span className="lrn-learn-item-state">
-                    {new Date(r.remindAt).toLocaleDateString()}
-                    {` · ${t(`learn.findOpportunities.remind${{ due: 'Due', pending: 'Pending', done: 'DoneLabel', dismissed: 'Dismissed', opening_closed: 'OpeningClosed' }[r.status]}`)}`}
-                  </span>
-                  {r.note && <p className="lrn-program-intro">{r.note}</p>}
-                  {r.storedStatus === 'pending' && (
-                    <>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={reminderBusy === r.id}
-                        onClick={() => handleReminderClose(r.id, 'done')} data-track="ui.97d473d449.114"
-                      >
-                        {t('learn.findOpportunities.remindDone')}
-                      </button>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={reminderBusy === r.id}
-                        onClick={() => handleReminderClose(r.id, 'dismiss')} data-track="ui.97d473d449.115"
-                      >
-                        {t('learn.findOpportunities.remindDismiss')}
-                      </button>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-        )}
-
-        {/* ── 8g: Plan growth (831-835) ─────────────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.planGrowth.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.planGrowth.title')}</p>
-          <p className="lrn-program-intro">{t('learn.planGrowth.subtitle')}</p>
-          {growthLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {growthError && <p className="lrn-program-error">{growthError}</p>}
-
-          {/* 831: Growth goals */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.planGrowth.goalsTitle')}</p>
-            <div className="lrn-learn-goal">
-              <label htmlFor="lrn-goal-kind">{t('learn.planGrowth.goalKindLabel')}</label>
-              <select
-                id="lrn-goal-kind"
-                className="lrn-learn-search"
-                value={growthGoalKind}
-                onChange={(e) => setGrowthGoalKind(e.target.value)}
-              >
-                <option value="complete_guides">{t('learn.planGrowth.goalKindGuides')}</option>
-                <option value="earn_verified_skill">{t('learn.planGrowth.goalKindSkill')}</option>
-                <option value="complete_program">{t('learn.planGrowth.goalKindProgram')}</option>
-              </select>
-              {growthGoalKind === 'complete_guides' && (
-                <>
-                  <label htmlFor="lrn-goal-category">{t('learn.planGrowth.goalCategoryLabel')}</label>
-                  <input
-                    id="lrn-goal-category"
-                    className="lrn-learn-search"
-                    value={goalCategory}
-                    maxLength={100}
-                    onChange={(e) => setGoalCategory(e.target.value)}
-                    placeholder={t('learn.planGrowth.goalCategoryPlaceholder')}
-                  />
-                  <label htmlFor="lrn-goal-target">{t('learn.planGrowth.goalTargetLabel')}</label>
-                  <input
-                    id="lrn-goal-target"
-                    type="number"
-                    min="1"
-                    max="100"
-                    className="lrn-learn-search"
-                    value={goalTarget}
-                    onChange={(e) => setGoalTarget(e.target.value)}
-                  />
-                </>
-              )}
-              {growthGoalKind === 'earn_verified_skill' && (
-                <>
-                  <label htmlFor="lrn-goal-skill">{t('learn.planGrowth.goalSkillLabel')}</label>
-                  <input
-                    id="lrn-goal-skill"
-                    className="lrn-learn-search"
-                    value={goalSkill}
-                    maxLength={200}
-                    onChange={(e) => setGoalSkill(e.target.value)}
-                    placeholder={t('learn.planGrowth.goalSkillPlaceholder')}
-                  />
-                </>
-              )}
-              {growthGoalKind === 'complete_program' && (
-                <>
-                  <label htmlFor="lrn-goal-program">{t('learn.planGrowth.goalProgramLabel')}</label>
-                  <select
-                    id="lrn-goal-program"
-                    className="lrn-learn-search"
-                    value={goalProgram}
-                    onChange={(e) => setGoalProgram(e.target.value)}
-                  >
-                    <option value="">{t('learn.planGrowth.goalProgramPlaceholder')}</option>
-                    {programs.map((p) => (
-                      <option key={p.id} value={p.id}>{p.slug}</option>
-                    ))}
-                  </select>
-                </>
-              )}
-              <label htmlFor="lrn-goal-date">{t('learn.planGrowth.goalDateLabel')}</label>
-              <input
-                id="lrn-goal-date"
-                type="date"
-                className="lrn-learn-search"
-                min={new Date().toISOString().slice(0, 10)}
-                value={goalDate}
-                onChange={(e) => setGoalDate(e.target.value)}
-              />
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={growthGoalBusy}
-                onClick={handleGoalCreate} data-track="ui.97d473d449.117"
-              >
-                {t('learn.planGrowth.goalCreate')}
-              </button>
-            </div>
-            {(growth.goals || []).length === 0 && !growthLoading && (
-              <p className="lrn-program-intro">{t('learn.planGrowth.goalsEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(growth.goals || []).map((goal) => (
-                <li key={goal.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">
-                    {goal.kind === 'complete_guides'
-                      ? t('learn.planGrowth.goalKindGuides')
-                      : goal.kind === 'earn_verified_skill'
-                        ? t('learn.planGrowth.goalKindSkill')
-                        : t('learn.planGrowth.goalKindProgram')}
-                    {goal.category ? ` · ${goal.category}` : ''}
-                    {goal.skillName ? ` · ${goal.skillName}` : ''}
-                    {goal.programSlug ? ` · ${goal.programSlug}` : ''}
-                  </div>
-                  <span className="lrn-learn-item-state">
-                    {t('learn.planGrowth.goalProgress', { current: goal.current, target: goal.target })}
-                    {goal.reached ? ` · ${t('learn.planGrowth.goalReached')}` : ''}
-                    {goal.reachedAt ? ` · ${new Date(goal.reachedAt).toLocaleDateString()}` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={goalBusyId === goal.id}
-                    onClick={() => handleGoalArchive(goal.id)} data-track="ui.97d473d449.118"
-                  >
-                    {t('learn.planGrowth.goalArchive')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 832: Pulse Score explanation */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.planGrowth.pulseTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.planGrowth.pulseFormula')}</p>
-            <p className="lrn-program-intro">{t('learn.planGrowth.pulseNoData')}</p>
-            <p className="lrn-program-intro">{t('learn.planGrowth.pulseXpNotCounted')}</p>
-            <p className="lrn-program-intro">
-              {t('learn.planGrowth.pulseComponents', {
-                components: (growth.pulse?.components || []).map((c) => t(`learn.planGrowth.pulseComponent.${c}`)).join(' · '),
-              })}
-            </p>
-            <p className="lrn-program-intro">
-              {t('learn.planGrowth.pulseXpTotal', { total: growth.pulse?.xp?.total || 0 })}
-            </p>
-            {(growth.pulse?.xp?.events || []).length === 0 && !growthLoading && (
-              <p className="lrn-program-intro">{t('learn.planGrowth.pulseEventsEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(growth.pulse?.xp?.events || []).slice(0, 10).map((event, i) => (
-                <li key={i} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">
-                    {event.eventType === 'learn_guide_completion'
-                      ? t('learn.planGrowth.pulseEvent.learn_guide_completion')
-                      : event.eventType}
-                  </div>
-                  <span className="lrn-learn-item-state">
-                    {t('learn.planGrowth.pulseXpAwarded', { xp: event.xpAwarded })}
-                    {` · ${new Date(event.createdAt).toLocaleDateString()}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 833: Learning milestone dashboard */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.planGrowth.milestonesTitle')}</p>
-            {growth.milestones?.summary && (
-              <p className="lrn-program-intro">
-                {t('learn.planGrowth.milestoneSummary', {
-                  guides: growth.milestones.summary.completedGuides,
-                  verified: growth.milestones.summary.verifiedSkills,
-                  badges: growth.milestones.summary.badges,
-                  sessions: growth.milestones.summary.completedSessions,
-                  xp: growth.milestones.summary.totalXp,
-                })}
-              </p>
-            )}
-            <ul className="lrn-learn-list">
-              {(growth.milestones?.milestones || []).map((milestone) => (
-                <li key={milestone.key} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{t(`learn.planGrowth.milestone.${milestone.key}`)}</div>
-                  <span className="lrn-learn-item-state">
-                    {t('learn.planGrowth.milestoneProgress', { current: milestone.current, target: milestone.target })}
-                    {milestone.achieved ? ` · ${t('learn.planGrowth.milestoneAchieved')}` : ''}
-                    {milestone.achievedAt ? ` · ${new Date(milestone.achievedAt).toLocaleDateString()}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 834: Equipment goal tracker */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.planGrowth.equipTitle')}</p>
-            <div className="lrn-learn-goal">
-              <label htmlFor="lrn-equip-title">{t('learn.planGrowth.equipTitleLabel')}</label>
-              <input
-                id="lrn-equip-title"
-                className="lrn-learn-search"
-                value={equipTitle}
-                maxLength={200}
-                onChange={(e) => setEquipTitle(e.target.value)}
-                placeholder={t('learn.planGrowth.equipTitlePlaceholder')}
-              />
-              <label htmlFor="lrn-equip-cost">{t('learn.planGrowth.equipCostLabel')}</label>
-              <input
-                id="lrn-equip-cost"
-                type="number"
-                min="0"
-                step="0.01"
-                className="lrn-learn-search"
-                value={equipCost}
-                onChange={(e) => setEquipCost(e.target.value)}
-              />
-              <label htmlFor="lrn-equip-saved">{t('learn.planGrowth.equipSavedLabel')}</label>
-              <input
-                id="lrn-equip-saved"
-                type="number"
-                min="0"
-                step="0.01"
-                className="lrn-learn-search"
-                value={equipSaved}
-                onChange={(e) => setEquipSaved(e.target.value)}
-              />
-              <label htmlFor="lrn-equip-date">{t('learn.planGrowth.equipDateLabel')}</label>
-              <input
-                id="lrn-equip-date"
-                type="date"
-                className="lrn-learn-search"
-                min={new Date().toISOString().slice(0, 10)}
-                value={equipDate}
-                onChange={(e) => setEquipDate(e.target.value)}
-              />
-              <label htmlFor="lrn-equip-note">{t('learn.planGrowth.equipNoteLabel')}</label>
-              <input
-                id="lrn-equip-note"
-                className="lrn-learn-search"
-                value={equipNote}
-                maxLength={500}
-                onChange={(e) => setEquipNote(e.target.value)}
-              />
-              <button
-                type="button"
-                className="lrn-complete-btn"
-                disabled={equipBusy || !equipTitle.trim() || !equipCost}
-                onClick={handleEquipCreate} data-track="ui.97d473d449.119"
-              >
-                {t('learn.planGrowth.equipCreate')}
-              </button>
-            </div>
-            {(growth.equipment || []).length === 0 && !growthLoading && (
-              <p className="lrn-program-intro">{t('learn.planGrowth.equipEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(growth.equipment || []).map((item) => (
-                <li key={item.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{item.title}</div>
-                  <span className="lrn-learn-item-state">
-                    {t('learn.planGrowth.equipProgress', { saved: item.savedAmount, cost: item.estimatedCost, pct: item.progressPct })}
-                    {item.funded ? ` · ${t('learn.planGrowth.equipFunded')}` : ''}
-                  </span>
-                  {item.note && <p className="lrn-program-intro">{item.note}</p>}
-                  {equipEdit === item.id ? (
-                    <div className="lrn-learn-goal">
-                      <label htmlFor={`lrn-equip-edit-${item.id}`}>{t('learn.planGrowth.equipSavedLabel')}</label>
-                      <input
-                        id={`lrn-equip-edit-${item.id}`}
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="lrn-learn-search"
-                        value={equipEditSaved}
-                        onChange={(e) => setEquipEditSaved(e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={equipBusyId === item.id}
-                        onClick={() => handleEquipSave(item.id)} data-track="ui.97d473d449.120"
-                      >
-                        {t('learn.planGrowth.equipSave')}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="lrn-complete-btn"
-                      onClick={() => { setEquipEdit(item.id); setEquipEditSaved(String(item.savedAmount)); }} data-track="ui.97d473d449.120"
-                    >
-                      {t('learn.planGrowth.equipEditSaved')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={equipBusyId === item.id}
-                    onClick={() => handleEquipArchive(item.id)} data-track="ui.97d473d449.121"
-                  >
-                    {t('learn.planGrowth.equipArchive')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 835: Business readiness plan */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.planGrowth.planTitle')}</p>
-            {!growth.plan?.plan && !growthLoading && (
-              <>
-                <p className="lrn-program-intro">{t('learn.planGrowth.planEmpty')}</p>
-                <div className="lrn-learn-goal">
-                  <label htmlFor="lrn-plan-name">{t('learn.planGrowth.planNameLabel')}</label>
-                  <input
-                    id="lrn-plan-name"
-                    className="lrn-learn-search"
-                    value={planName}
-                    maxLength={200}
-                    onChange={(e) => setPlanName(e.target.value)}
-                    placeholder={t('learn.planGrowth.planNamePlaceholder')}
-                  />
-                  <label htmlFor="lrn-plan-date">{t('learn.planGrowth.planDateLabel')}</label>
-                  <input
-                    id="lrn-plan-date"
-                    type="date"
-                    className="lrn-learn-search"
-                    min={new Date().toISOString().slice(0, 10)}
-                    value={planDate}
-                    onChange={(e) => setPlanDate(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={planBusy}
-                    onClick={handlePlanCreate} data-track="ui.97d473d449.122"
-                  >
-                    {t('learn.planGrowth.planCreate')}
-                  </button>
-                </div>
-              </>
-            )}
-            {growth.plan?.plan && (
-              <>
-                <p className="lrn-program-intro">
-                  {growth.plan.plan.businessName || t('learn.planGrowth.planUnnamed')}
-                  {` · ${growth.plan.ready ? t('learn.planGrowth.planReady') : t('learn.planGrowth.planNotReady')}`}
-                </p>
-                <p className="lrn-learn-subhead">{t('learn.planGrowth.planChecksTitle')}</p>
-                <ul className="lrn-learn-list">
-                  {(growth.plan.derivedChecks || []).map((check) => (
-                    <li key={check.key} className="lrn-learn-item">
-                      <div className="lrn-learn-item-title">{t(`learn.planGrowth.check.${check.key}`)}</div>
-                      <span className="lrn-learn-item-state">
-                        {check.met ? t('learn.planGrowth.checkMet') : t('learn.planGrowth.checkNotMet')}
-                        {` · ${check.current}/${check.threshold}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="lrn-learn-subhead">{t('learn.planGrowth.planStepsTitle')}</p>
-                <div className="lrn-learn-goal">
-                  <label htmlFor="lrn-plan-step">{t('learn.planGrowth.planStepLabel')}</label>
-                  <input
-                    id="lrn-plan-step"
-                    className="lrn-learn-search"
-                    value={stepLabel}
-                    maxLength={200}
-                    onChange={(e) => setStepLabel(e.target.value)}
-                    placeholder={t('learn.planGrowth.planStepPlaceholder')}
-                  />
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    disabled={stepBusy || !stepLabel.trim()}
-                    onClick={handleStepCreate} data-track="ui.97d473d449.123"
-                  >
-                    {t('learn.planGrowth.planStepCreate')}
-                  </button>
-                </div>
-                <ul className="lrn-learn-list">
-                  {(growth.plan.steps || []).map((step) => (
-                    <li key={step.id} className="lrn-learn-item">
-                      <div className="lrn-learn-item-title">{step.label}</div>
-                      <span className="lrn-learn-item-state">
-                        {step.done ? t('learn.planGrowth.planStepDone') : t('learn.planGrowth.planStepOpen')}
-                      </span>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={stepBusyId === step.id}
-                        onClick={() => handleStepToggle(step.id, step.done)} data-track="ui.97d473d449.124"
-                      >
-                        {step.done ? t('learn.planGrowth.planStepReopen') : t('learn.planGrowth.planStepDoneButton')}
-                      </button>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={stepBusyId === step.id}
-                        onClick={() => handleStepDelete(step.id)} data-track="ui.97d473d449.125"
-                      >
-                        {t('learn.planGrowth.planStepDelete')}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className="lrn-complete-btn"
-                  disabled={planBusy}
-                  onClick={handlePlanArchive} data-track="ui.97d473d449.126"
-                >
-                  {t('learn.planGrowth.planArchive')}
-                </button>
-              </>
-            )}
-          </div>
-        </section>
-        )}
-
-        {/* ── 8h: Transition to work (836-840) ───────────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.transitionToWork.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.transitionToWork.title')}</p>
-          <p className="lrn-program-intro">{t('learn.transitionToWork.subtitle')}</p>
-          {transitionLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {transitionError && <p className="lrn-program-error">{transitionError}</p>}
-
-          {/* 836: Application handoff */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.transitionToWork.handoffTitle')}</p>
-            <label htmlFor="lrn-handoff-opening">{t('learn.transitionToWork.handoffOpeningLabel')}</label>
-            <select
-              id="lrn-handoff-opening"
-              className="lrn-learn-search"
-              value={handoffOpening}
-              onChange={(e) => setHandoffOpening(e.target.value)}
-            >
-              <option value="">{t('learn.transitionToWork.handoffOpeningPlaceholder')}</option>
-              {(opps?.openings || []).map((o) => (
-                <option key={o.opening.id} value={o.opening.id}>
-                  {o.opening.title} — {o.opening.employerName || ''}
-                </option>
-              ))}
-            </select>
-            <label className="lrn-opp-check">
-              <input
-                type="checkbox"
-                checked={handoffAuthorized}
-                onChange={(e) => setHandoffAuthorized(e.target.checked)} data-track="ui.97d473d449.137"
-              />
-              {t('learn.transitionToWork.authorizedLabel')}
-            </label>
-            <label className="lrn-opp-check">
-              <input
-                type="checkbox"
-                checked={handoffSponsorship}
-                onChange={(e) => setHandoffSponsorship(e.target.checked)} data-track="ui.97d473d449.138"
-              />
-              {t('learn.transitionToWork.sponsorshipLabel')}
-            </label>
-            <label htmlFor="lrn-handoff-cover">{t('learn.transitionToWork.coverLabel')}</label>
-            <textarea
-              id="lrn-handoff-cover"
-              className="lrn-learn-search"
-              value={handoffCover}
-              maxLength={5000}
-              onChange={(e) => setHandoffCover(e.target.value)}
-              placeholder={t('learn.transitionToWork.coverPlaceholder')}
-            />
-            {record?.portfolio?.status === 'published' && (
-              <label className="lrn-opp-check">
-                <input
-                  type="checkbox"
-                  checked={handoffAttachPortfolio}
-                  onChange={(e) => setHandoffAttachPortfolio(e.target.checked)} data-track="ui.97d473d449.139"
-                />
-                {t('learn.transitionToWork.attachPortfolioLabel')}
-              </label>
-            )}
-            <button
-              type="button"
-              className="lrn-learn-cta"
-              disabled={!handoffOpening || handoffBusy}
-              onClick={handleHandoffCreate} data-track="ui.97d473d449.127"
-            >
-              {t('learn.transitionToWork.handoffSubmit')}
-            </button>
-            {handoffs.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.transitionToWork.noHandoffs')}</p>
-            )}
-            {handoffs.map((h) => (
-              <div key={h.id} className="lrn-learn-item">
-                <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
-                <div className="lrn-learn-item-meta">
-                  {t('learn.transitionToWork.stageLabel', { stage: h.application?.stage || '' })}
-                  {` · ${t('learn.transitionToWork.missingLabel', { count: h.missingRequiredCount })}`}
-                </div>
-                <div className="lrn-learn-item-meta">
-                  {t('learn.transitionToWork.snapshotLabel', {
-                    skills: (h.verifiedSnapshot?.verifiedSkills || []).map((s) => s.skillName).join(', ') || t('learn.transitionToWork.snapshotNone'),
-                    guides: (h.verifiedSnapshot?.completedGuides || []).length,
-                  })}
-                </div>
-                <button
-                  type="button"
-                  className="lrn-learn-link"
-                  disabled={retransferBusy === h.id}
-                  onClick={() => handleRetransfer(h.id)} data-track="ui.97d473d449.128"
-                >
-                  {t('learn.transitionToWork.retransfer')}
-                </button>
-                {' '}
-                <button
-                  type="button"
-                  className="lrn-learn-link"
-                  disabled={resultLinkBusy === h.applicationId}
-                  onClick={() => handleResultLinkCreate(h.applicationId)} data-track="ui.97d473d449.129"
-                >
-                  {t('learn.transitionToWork.resultLinkCreate')}
-                </button>
-                {copiedResultLink && (
-                  <div className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinkCopied')}</div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* 838: Missing evidence checklist */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.transitionToWork.evidenceTitle')}</p>
-            <label htmlFor="lrn-evidence-opening">{t('learn.transitionToWork.evidenceOpeningLabel')}</label>
-            <select
-              id="lrn-evidence-opening"
-              className="lrn-learn-search"
-              value={transitionEvidenceOpening}
-              onChange={(e) => handleTransitionEvidenceLoad(e.target.value)}
-            >
-              <option value="">{t('learn.transitionToWork.evidenceOpeningPlaceholder')}</option>
-              {(opps?.openings || []).map((o) => (
-                <option key={o.opening.id} value={o.opening.id}>
-                  {o.opening.title} — {o.opening.employerName || ''}
-                </option>
-              ))}
-            </select>
-            {transitionEvidenceBusy && <p className="lrn-program-intro">{t('common.loading')}</p>}
-            {transitionEvidence && (
-              <>
-                <p className="lrn-learn-item-meta">
-                  {t('learn.transitionToWork.evidenceMissing', { count: transitionEvidence.missingRequired })}
-                </p>
-                {(transitionEvidence.items || []).map((item, idx) => (
-                  <div key={`${item.kind}-${item.code || 'guides'}-${idx}`} className="lrn-learn-item">
-                    <div className="lrn-learn-item-title">
-                      {item.kind === 'credential' && t('learn.transitionToWork.gapCredential', { code: item.code })}
-                      {item.kind === 'language' && t('learn.transitionToWork.gapLanguage', { code: item.code })}
-                      {item.kind === 'experience' && t('learn.transitionToWork.gapExperience', { code: item.code })}
-                      {item.kind === 'guides' && t('learn.transitionToWork.gapGuides')}
-                    </div>
-                    <div className="lrn-learn-item-meta">
-                      {t(`learn.transitionToWork.gapStatus_${item.status}`)}
-                      {item.required ? ` · ${t('learn.transitionToWork.gapRequired')}` : ''}
-                    </div>
-                    <div className="lrn-learn-item-meta">
-                      {item.nextStep?.type === 'complete_guide' && t('learn.transitionToWork.stepCompleteGuide', { title: item.nextStep.title })}
-                      {item.nextStep?.type === 'request_assessment' && t('learn.transitionToWork.stepRequestAssessment', { skill: item.nextStep.skillName })}
-                      {item.nextStep?.type === 'update_language' && t('learn.transitionToWork.stepUpdateLanguage')}
-                      {item.nextStep?.type === 'gain_experience' && t('learn.transitionToWork.stepGainExperience', { band: item.nextStep.neededBand })}
-                      {item.nextStep?.type === 'complete_guides' && t('learn.transitionToWork.stepCompleteGuides', { count: item.nextStep.remaining })}
-                      {item.nextStep?.type === 'already_shown' && t('learn.transitionToWork.stepAlreadyShown')}
-                      {item.nextStep?.type === 'no_mapped_step' && t('learn.transitionToWork.stepNoMappedStep')}
-                    </div>
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-
-          {/* 840: First assignment support */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.transitionToWork.assignmentTitle')}</p>
-            {handoffs.filter((h) => h.application?.stage === 'hired').length === 0 && (
-              <p className="lrn-program-intro">{t('learn.transitionToWork.assignmentNone')}</p>
-            )}
-            {handoffs.filter((h) => h.application?.stage === 'hired').map((h) => {
-              const assignment = assignments[h.applicationId];
-              return (
-                <div key={h.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
-                  {assignment === undefined && (
-                    <button
-                      type="button"
-                      className="lrn-learn-link"
-                      onClick={() => loadAssignment(h.applicationId)} data-track="ui.97d473d449.131"
-                    >
-                      {t('learn.transitionToWork.assignmentShow')}
-                    </button>
-                  )}
-                  {assignment === null && (
-                    <button
-                      type="button"
-                      className="lrn-learn-cta"
-                      disabled={assignmentBusy === h.applicationId}
-                      onClick={() => handleAssignmentOpen(h.applicationId)} data-track="ui.97d473d449.130"
-                    >
-                      {t('learn.transitionToWork.assignmentOpen')}
-                    </button>
-                  )}
-                  {assignment && (
-                    <>
-                      <div className="lrn-learn-item-meta">
-                        {t('learn.transitionToWork.assignmentStatus', { status: assignment.status })}
-                      </div>
-                      {(assignment.items || []).map((item) => (
-                        <div key={item.id} className="lrn-learn-item">
-                          <label className="lrn-opp-check">
-                            <input
-                              type="checkbox"
-                              checked={item.done}
-                              disabled={assignment.status !== 'active' || assignmentItemBusyId === item.id}
-                              onChange={() => handleAssignmentItemToggle(assignment.id, item.id, !item.done, h.applicationId)} data-track="ui.97d473d449.140"
-                            />
-                            {item.label}
-                          </label>
-                          {!item.isStarter && assignment.status === 'active' && (
-                            <button
-                              type="button"
-                              className="lrn-learn-link"
-                              disabled={assignmentItemBusyId === item.id}
-                              onClick={() => handleAssignmentItemDelete(assignment.id, item.id, h.applicationId)} data-track="ui.97d473d449.132"
-                            >
-                              {t('learn.transitionToWork.assignmentItemRemove')}
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                      {assignment.status === 'active' && (
-                        <>
-                          <input
-                            className="lrn-learn-search"
-                            value={assignmentItemLabel}
-                            maxLength={200}
-                            onChange={(e) => setAssignmentItemLabel(e.target.value)}
-                            placeholder={t('learn.transitionToWork.assignmentItemPlaceholder')}
-                          />
-                          <button
-                            type="button"
-                            className="lrn-learn-link"
-                            disabled={!assignmentItemLabel.trim() || assignmentItemBusy}
-                            onClick={() => handleAssignmentItemAdd(assignment.id, h.applicationId)} data-track="ui.97d473d449.133"
-                          >
-                            {t('learn.transitionToWork.assignmentItemAdd')}
-                          </button>
-                          <div>
-                            <label htmlFor="lrn-checkin-mentor">{t('learn.transitionToWork.checkinMentorLabel')}</label>
-                            <select
-                              id="lrn-checkin-mentor"
-                              className="lrn-learn-search"
-                              value={checkinMentor}
-                              onChange={(e) => setCheckinMentor(e.target.value)}
-                            >
-                              <option value="">{t('learn.transitionToWork.checkinMentorPlaceholder')}</option>
-                              {(mentoring?.matches || []).map((m) => (
-                                <option key={m.mentorId} value={m.mentorId}>{m.mentorDisplayName}</option>
-                              ))}
-                            </select>
-                            <input
-                              className="lrn-learn-search"
-                              value={checkinNote}
-                              maxLength={500}
-                              onChange={(e) => setCheckinNote(e.target.value)}
-                              placeholder={t('learn.transitionToWork.checkinNotePlaceholder')}
-                            />
-                            <button
-                              type="button"
-                              className="lrn-learn-link"
-                              disabled={!checkinMentor || checkinBusy}
-                              onClick={() => handleCheckinRequest(assignment.id, h.applicationId)} data-track="ui.97d473d449.134"
-                            >
-                              {t('learn.transitionToWork.checkinRequest')}
-                            </button>
-                            {assignment.mentorCheckinRequestedAt && !assignment.mentorCheckinCompletedAt && (
-                              <button
-                                type="button"
-                                className="lrn-learn-link"
-                                disabled={checkinBusy}
-                                onClick={() => handleCheckinComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.135"
-                              >
-                                {t('learn.transitionToWork.checkinComplete')}
-                              </button>
-                            )}
-                            {assignment.mentorCheckinCompletedAt && (
-                              <div className="lrn-learn-item-meta">{t('learn.transitionToWork.checkinDone')}</div>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            className="lrn-learn-cta"
-                            disabled={assignmentBusy === assignment.id}
-                            onClick={() => handleAssignmentComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.136"
-                          >
-                            {t('learn.transitionToWork.assignmentComplete')}
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-        )}
-
-        {/* ── 8i: Run cohorts (841-845) ─────────────────────────────────── */}
-        <section aria-label={t('learn.runCohorts.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.runCohorts.title')}</p>
-          <p className="lrn-program-intro">{t('learn.runCohorts.subtitle')}</p>
-          {cohortLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {cohortError && <p className="lrn-program-error">{cohortError}</p>}
-
-          {/* 841: Cohort enrollment */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.runCohorts.cohortsTitle')}</p>
-            {cohorts.length === 0 && (
-              <p className="lrn-program-intro">{t('learn.runCohorts.noCohorts')}</p>
-            )}
-            {cohorts.map((cohort) => {
-              const enrolled = cohort.myStatus === 'enrolled';
-              const full = (cohort.seatsLeft ?? 1) <= 0;
-              return (
-                <div key={cohort.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{cohort.name}</div>
-                  <div className="lrn-learn-item-meta">
-                    {t('learn.runCohorts.programLabel', { program: cohort.programSlug || '' })}
-                    {` · ${t('learn.runCohorts.datesLabel', { starts: cohort.startsOn, ends: cohort.endsOn })}`}
-                  </div>
-                  <div className="lrn-learn-item-meta">
-                    {full
-                      ? t('learn.runCohorts.fullLabel')
-                      : t('learn.runCohorts.seatsLabel', { count: cohort.seatsLeft })}
-                    {cohort.status === 'closed' ? ` · ${t('learn.runCohorts.closedLabel')}` : ''}
-                  </div>
-                  <div className="lrn-learn-actions">
-                    {enrolled ? (
-                      <button
-                        type="button"
-                        className="lrn-learn-cta"
-                        disabled={cohortBusy === cohort.id}
-                        onClick={() => handleCohortWithdraw(cohort.id)} data-track="ui.97d473d449.142"
-                      >
-                        {t('learn.runCohorts.withdraw')}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="lrn-learn-cta"
-                        disabled={full || cohortBusy === cohort.id}
-                        onClick={() => handleCohortEnroll(cohort.id)} data-track="ui.97d473d449.141"
-                      >
-                        {t('learn.runCohorts.enroll')}
-                      </button>
-                    )}
-                    {enrolled && (
-                      <button
-                        type="button"
-                        className="lrn-cta-secondary"
-                        onClick={() => handleCohortDetail(cohort.id)} data-track="ui.97d473d449.143"
-                      >
-                        {cohortDetailId === cohort.id ? t('learn.runCohorts.hideDetails') : t('learn.runCohorts.viewDetails')}
-                      </button>
-                    )}
-                  </div>
-                  {enrolled && cohortDetailId === cohort.id && (
-                    <div className="lrn-learn-block">
-                      {cohortDetailLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-                      {cohortDetail && (
-                        <>
-                          {/* 843: Group schedule */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.sessionsTitle')}</p>
-                          {cohortDetail.sessions.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noSessions')}</p>
-                          )}
-                          {cohortDetail.sessions.map((session) => (
-                            <div key={session.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{session.title}</div>
-                              <div className="lrn-learn-item-meta">
-                                {new Date(session.scheduledAt).toLocaleString()}
-                                {` · ${session.durationMinutes} min · ${t(`learn.runCohorts.sessionMode_${session.mode}`)} · ${t(`learn.runCohorts.sessionStatus_${session.status}`)}`}
-                              </div>
-                              {session.location && (
-                                <div className="lrn-learn-item-meta">{session.location}</div>
-                              )}
-                              {session.facilitatorName && (
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.sessionFacilitator', { name: session.facilitatorName })}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                          {/* 844: Cohort announcement feed */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.announcementsTitle')}</p>
-                          {cohortDetail.announcements.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noAnnouncements')}</p>
-                          )}
-                          {cohortDetail.announcements.map((announcement) => (
-                            <div key={announcement.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{announcement.title}</div>
-                              <div className="lrn-learn-item-meta">{announcement.body}</div>
-                              <div className="lrn-learn-item-meta">
-                                {announcement.authorName || ''} · {new Date(announcement.createdAt).toLocaleDateString()}
-                              </div>
-                            </div>
-                          ))}
-                          {/* 842: Attendance tracker */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.attendanceTitle')}</p>
-                          {cohortDetail.attendance.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noAttendance')}</p>
-                          )}
-                          {cohortDetail.attendance.map((row) => (
-                            <div key={row.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{row.sessionTitle}</div>
-                              <div className="lrn-learn-item-meta">
-                                {t(`learn.runCohorts.attendanceStatus_${row.status}`)}
-                                {row.note ? ` · ${row.note}` : ''}
-                              </div>
-                            </div>
-                          ))}
-                          {/* 845: Completion roster (my row) */}
-                          {cohortDetail.rosterRow && (
-                            <>
-                              <p className="lrn-learn-subhead">{t('learn.runCohorts.rosterTitle')}</p>
-                              <div className="lrn-learn-item">
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.rosterGuides', { done: cohortDetail.rosterRow.guidesCompleted, total: cohortDetail.rosterRow.guidesTotal })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.rosterSkills', { count: cohortDetail.rosterRow.verifiedSkills })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {cohortDetail.rosterRow.attendance.rate === null
-                                    ? t('learn.runCohorts.rosterAttendanceNone')
-                                    : t('learn.runCohorts.rosterAttendance', { rate: cohortDetail.rosterRow.attendance.rate, sessions: cohortDetail.rosterRow.attendance.sessionsTaken })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {cohortDetail.rosterRow.completed
-                                    ? t('learn.runCohorts.rosterCompleted')
-                                    : t('learn.runCohorts.rosterInProgress')}
-                                </div>
-                              </div>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {myCohorts.length === 0 && !cohortLoading && (
-            <p className="lrn-program-intro">{t('learn.runCohorts.noMyCohorts')}</p>
-          )}
-        </section>
-
-        {/* ── 8j: Close access (846-850) ─────────────────────────────── */}
-        {user && (
-        <section aria-label={t('learn.closeAccess.title')} className="lrn-section">
-          <p className="lrn-section-label">{t('learn.closeAccess.title')}</p>
-          <p className="lrn-program-intro">{t('learn.closeAccess.subtitle')}</p>
-          {closeAccessLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {closeAccessError && <p className="lrn-program-error">{closeAccessError}</p>}
-          {downloadError && <p className="lrn-program-error">{downloadError}</p>}
-          {correctionError && <p className="lrn-program-error">{correctionError}</p>}
-
-          {/* 847: Learner data download */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.closeAccess.downloadTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.closeAccess.downloadSubtitle')}</p>
-            <button
-              type="button"
-              className="lrn-complete-btn"
-              disabled={downloadBusy}
-              onClick={handleDataDownload}
-              data-track="ui.97d473d449.150"
-            >
-              {t('learn.closeAccess.downloadButton')}
-            </button>
-            {downloadSaved && <p className="lrn-program-intro">{t('learn.closeAccess.downloadSaved')}</p>}
-          </div>
-
-          {/* 849: Training record correction */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.closeAccess.correctionsTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.closeAccess.correctionsSubtitle')}</p>
-            {(training?.receipts?.length || 0) === 0 && (
-              <p className="lrn-program-intro">{t('learn.closeAccess.correctionsEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(training?.receipts || []).map((receipt) => {
-                const openCorrection = (closeAccess.corrections || []).find(
-                  (c) => c.guideId === receipt.guideId && c.status === 'open',
-                );
-                return (
-                  <li key={receipt.guideId} className="lrn-learn-item">
-                    <div className="lrn-learn-item-title">{receipt.title || receipt.guideId}</div>
-                    <span className="lrn-learn-item-state">
-                      {t('learn.completeTraining.receiptCompleted', { date: new Date(receipt.completedAt).toLocaleDateString() })}
-                    </span>
-                    {openCorrection ? (
-                      <span className="lrn-learn-item-state">{t('learn.closeAccess.correctionOpen')}</span>
-                    ) : correctionArmed === receipt.guideId ? (
-                      <div className="lrn-train-detail">
-                        <input
-                          className="lrn-learn-search"
-                          value={correctionReason[receipt.guideId] || ''}
-                          onChange={(e) => setCorrectionReason((prev) => ({ ...prev, [receipt.guideId]: e.target.value }))}
-                          placeholder={t('learn.closeAccess.correctionReasonPlaceholder')}
-                          maxLength={500}
-                        />
-                        <button
-                          type="button"
-                          className="lrn-complete-btn"
-                          disabled={!(correctionReason[receipt.guideId] || '').trim() || correctionBusy === receipt.guideId}
-                          onClick={() => handleCorrectionRequest(receipt.guideId)}
-                          data-track="ui.97d473d449.151"
-                        >
-                          {t('learn.closeAccess.correctionSubmit')}
-                        </button>
-                        <button
-                          type="button"
-                          className="lrn-complete-btn"
-                          onClick={() => setCorrectionArmed('')} data-track="ui.97d473d449.156"
-                        >
-                          {t('common.cancel')}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        onClick={() => setCorrectionArmed(receipt.guideId)}
-                        data-track="ui.97d473d449.152"
-                      >
-                        {t('learn.closeAccess.correctionRequest')}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {(closeAccess.corrections || []).length > 0 && (
-              <ul className="lrn-learn-list">
-                {closeAccess.corrections.map((correction) => (
-                  <li key={correction.id} className="lrn-learn-item">
-                    <div className="lrn-learn-item-title">{correction.guideTitle}</div>
-                    <span className="lrn-learn-item-state">
-                      {t(`learn.closeAccess.correctionStatus.${correction.status}`)}
-                      {correction.decisionNote ? ` — ${correction.decisionNote}` : ''}
-                    </span>
-                    <p className="lrn-program-intro">{correction.reason}</p>
-                    {correction.status === 'open' && (
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={correctionBusy === correction.id}
-                        onClick={() => handleCorrectionWithdraw(correction.id)}
-                        data-track="ui.97d473d449.153"
-                      >
-                        {t('learn.closeAccess.correctionWithdraw')}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {/* 850: Program exit plans */}
-          <div className="lrn-learn-block">
-            <p className="lrn-learn-subhead">{t('learn.closeAccess.exitsTitle')}</p>
-            <p className="lrn-program-intro">{t('learn.closeAccess.exitsSubtitle')}</p>
-            {(closeAccess.exits || []).length === 0 && (
-              <p className="lrn-program-intro">{t('learn.closeAccess.exitsEmpty')}</p>
-            )}
-            <ul className="lrn-learn-list">
-              {(closeAccess.exits || []).map((exit) => (
-                <li key={exit.id} className="lrn-learn-item">
-                  <div className="lrn-learn-item-title">{exit.programSlug}</div>
-                  <span className="lrn-learn-item-state">
-                    {t('learn.closeAccess.exitOn', { date: new Date(exit.exitedAt).toLocaleDateString() })}
-                  </span>
-                  <p className="lrn-program-intro">{exit.reason}</p>
-                  <button
-                    type="button"
-                    className="lrn-complete-btn"
-                    onClick={() => setExitDetailId((prev) => (prev === exit.id ? '' : exit.id))}
-                    data-track="ui.97d473d449.154"
-                  >
-                    {t('learn.closeAccess.exitPlan')}
-                  </button>
-                  {exitDetailId === exit.id && (
-                    <div className="lrn-train-detail">
-                      <p className="lrn-program-intro">
-                        {t('learn.closeAccess.exitPlanCohorts', { count: (exit.plan?.cohortsClosed || []).length })}
-                      </p>
-                      <p className="lrn-program-intro">
-                        {exit.plan?.goalArchived
-                          ? t('learn.closeAccess.exitPlanGoalArchived')
-                          : t('learn.closeAccess.exitPlanGoalKept')}
-                      </p>
-                      <p className="lrn-program-intro">
-                        {t('learn.closeAccess.exitPlanOpen', {
-                          assessments: exit.plan?.openAssessments || 0,
-                          sessions: exit.plan?.scheduledMentorSessions || 0,
-                          completions: exit.plan?.completionsKept || 0,
-                        })}
-                      </p>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-        )}
-
         {/* ── Category grid ─────────────────────────────────────────────────── */}
         <section className="lrn-section">
           <h2 className="lrn-section-label">{t('learn.page.browseByCategory')}</h2>
           <div className="lrn-categories">
-            {CATEGORIES.map(({ id, tKey, Icon, color }) => {
+            {CATEGORIES.map(({ id, tKey, color }) => {
               const isActive = activeCategory === id;
               return (
                 <button
                   key={id}
                   type="button"
                   className={`lrn-cat-btn${isActive ? ' is-active' : ''}`}
-                  style={isActive ? { background: color, borderColor: color, color: '#fff' } : { '--cat-color': color }}
+                  style={{ '--cat-color': color }}
                   onClick={() => handleCategoryClick(id)}
                   aria-pressed={isActive} data-track="ui.97d473d449.10"
                 >
-                  <Icon size={20} aria-hidden="true" />
+                  <span className="lrn-cat-dot" aria-hidden="true" />
                   <span>{t(tKey)}</span>
                 </button>
               );
@@ -9539,7 +6595,7 @@ export default function LearnModePage() {
         {/* ── Guide list ────────────────────────────────────────────────────── */}
         <section className="lrn-section" ref={listRef}>
           {/* Recently viewed guides (continue where you left off) */}
-          <RecentlyViewedStrip kind="guides" className="mb-6" />
+          <RecentlyViewedStrip kind="guides" variant="chips" label={t('learn.page.continueLabel')} className="lrn-recent" />
           <div className="lrn-list-header">
             <h2 className="lrn-section-label">
               {t('learn.page.guidesCount', { label: activeCategoryLabel })}
@@ -10097,6 +7153,12 @@ export default function LearnModePage() {
                             </Link>
                           </div>
                         )}
+                        {/* Still need help? Find a Helper only (D-1197) */}
+                        <div className="lrn-need-help">
+                          <h3 className="lrn-need-help-title">{t('learn.page.needHelpTitle')}</h3>
+                          <p className="lrn-need-help-text">{t('learn.page.needHelpText')}</p>
+                          <Link to={guide.hireHref} className="lrn-cta-primary" onClick={() => trackLearnClick(guide.id, 'helper', guide.hireHref)}>{t('learn.page.findHelper')}</Link>
+                        </div>
                       </div>
                     )}
                   </li>
@@ -10106,8 +7168,3057 @@ export default function LearnModePage() {
           )}
         </section>
 
-      </div>
+        {/* ── Workforce programs (G-24) ─────────────────────────────────────── */}
+        {programs.length > 0 && (
+          <section className="lrn-section" aria-labelledby="lrn-programs-title">
+            <h2 id="lrn-programs-title" className="lrn-section-label">
+              {t('learnPrograms.title')}
+            </h2>
+            <p className="lrn-program-intro">{t('learnPrograms.subtitle')}</p>
+            {enrollError && <p role="alert" className="lrn-program-error">{enrollError}</p>}
+            {exitError && <p role="alert" className="lrn-program-error">{exitError}</p>}
+            <div className="lrn-programs-grid">
+              {programs.map((program) => {
+                const enrollment = enrollments.find((e) => e.programSlug === program.slug);
+                const completed = enrollment?.status === 'completed';
+                const exited = enrollment?.status === 'exited';
+                return (
+                  <article key={program.slug} className={`lrn-featured-card${completed ? ' is-done' : ''}`}>
+                    <h3 className="lrn-featured-name">{t(`learnPrograms.${program.slug}.title`)}</h3>
+                    <p className="lrn-program-desc">{t(`learnPrograms.${program.slug}.description`)}</p>
+                    {user && (
+                      <p className="lrn-program-progress">
+                        {t('learnPrograms.progress', { completed: program.completedGuides, total: program.totalGuides })}
+                      </p>
+                    )}
+                    {program.totalGuides > 0 && (
+                      <progress
+                        className="lrn-program-bar"
+                        value={program.completedGuides}
+                        max={program.totalGuides}
+                        aria-label={t('learnPrograms.progress', { completed: program.completedGuides, total: program.totalGuides })}
+                      />
+                    )}
+                    {completed ? (
+                      <span className="lrn-completed-badge">{t('learnPrograms.completed')}</span>
+                    ) : exited ? (
+                      <>
+                        <span className="lrn-done-chip">{t('learnPrograms.exited')}</span>
+                        {user && (
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            disabled={enrollBusy === program.slug}
+                            onClick={() => enrollInProgram(program.slug)}
+                            data-track="ui.97d473d449.148"
+                          >
+                            {t('learnPrograms.reEnroll')}
+                          </button>
+                        )}
+                      </>
+                    ) : enrollment ? (
+                      <>
+                        <span className="lrn-done-chip">{t('learnPrograms.enrolled')}</span>
+                        {user && exitArmed === program.slug ? (
+                          <div className="lrn-train-detail">
+                            <input
+                              className="lrn-learn-search"
+                              value={exitReason}
+                              onChange={(e) => setExitReason(e.target.value)}
+                              placeholder={t('learnPrograms.exitReasonPlaceholder')}
+                              maxLength={500}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              disabled={!exitReason.trim() || exitBusy === program.slug}
+                              onClick={() => handleProgramExit(program.slug)}
+                              data-track="ui.97d473d449.149"
+                            >
+                              {t('learnPrograms.exitConfirm')}
+                            </button>
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              onClick={() => { setExitArmed(''); setExitReason(''); }} data-track="ui.97d473d449.155"
+                            >
+                              {t('common.cancel')}
+                            </button>
+                          </div>
+                        ) : user ? (
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            onClick={() => { setExitArmed(program.slug); setExitReason(''); }}
+                            data-track="ui.97d473d449.147"
+                          >
+                            {t('learnPrograms.exit')}
+                          </button>
+                        ) : null}
+                      </>
+                    ) : user ? (
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={enrollBusy === program.slug}
+                        onClick={() => enrollInProgram(program.slug)}
+                        data-track="ui.learn.programs.enroll"
+                      >
+                        {t('learnPrograms.enroll')}
+                      </button>
+                    ) : (
+                      <Link to="/join" className="lrn-complete-btn" data-track="ui.learn.programs.enroll_signin">
+                        {t('learnPrograms.enroll')}
+                      </Link>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
+        {/* ── My learning workspace (Group 16 slices 8a-8j, tabbed) ─────── */}
+        {user && (
+          <section className="lrn-section lrn-workspace" aria-labelledby="lrn-workspace-title">
+            <h2 id="lrn-workspace-title" className="lrn-section-label">{t('learn.page.myLearning')}</h2>
+            <p className="lrn-program-intro">{t('learn.page.myLearningSubtitle')}</p>
+            <div className="lrn-work-tabs" role="tablist" aria-label={t('learn.page.myLearning')}>
+              {WORKSPACE_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceTab === tab.id}
+                  className={`lrn-work-tab${workspaceTab === tab.id ? ' is-active' : ''}`}
+                  onClick={() => setWorkspaceTab(tab.id)}
+                >
+                  {t(tab.titleKey)}
+                </button>
+              ))}
+            </div>
+            <div className="lrn-work-panel">
+        {workspaceTab === 'start' && (
+          <section className="lrn-section" aria-labelledby="lrn-start-title">
+            <h2 id="lrn-start-title" className="lrn-section-label">
+              <BookOpen size={14} aria-hidden="true" />
+              {t('learn.startLearning.title')}
+            </h2>
+            <p className="lrn-program-intro">{t('learn.startLearning.subtitle')}</p>
+            {learnerError && <p role="alert" className="lrn-program-error">{learnerError}</p>}
+            {pathError && <p role="alert" className="lrn-program-error">{pathError}</p>}
+            {learnerState?.language && !learnerState.language.translationAvailable && (
+              <p className="lrn-learn-lang">
+                {t('learn.startLearning.onlyEnglish')}
+                <label className="lrn-learn-lang-label">
+                  {t('learn.startLearning.languageLabel')}
+                  <select
+                    value={preferredLanguage}
+                    onChange={(e) => setPreferredLanguage(e.target.value)}
+                    aria-label={t('learn.startLearning.languageLabel')}
+                  >
+                    {availableLanguages
+                      .filter((l) => ['en', 'es', 'fr', 'ht', 'ar'].includes(l.code))
+                      .map((l) => (
+                        <option key={l.code} value={l.code}>{l.nativeName}</option>
+                      ))}
+                  </select>
+                </label>
+              </p>
+            )}
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-goal-kind">{t('learn.startLearning.goalLabel')}</label>
+              <select
+                id="lrn-goal-kind"
+                value={goalKind}
+                onChange={(e) => { setGoalKind(e.target.value); setGoalValue(''); }}
+              >
+                <option value="category">{t('learn.startLearning.goalKindCategory')}</option>
+                <option value="program">{t('learn.startLearning.goalKindProgram')}</option>
+              </select>
+              <select
+                value={goalValue}
+                onChange={(e) => setGoalValue(e.target.value)}
+                aria-label={t('learn.startLearning.goalLabel')}
+              >
+                <option value="">{t('learn.startLearning.goalPlaceholder')}</option>
+                {goalKind === 'program'
+                  ? (learnerState?.programs || []).map((p) => (
+                    <option key={p.slug} value={p.slug}>
+                      {t(`learnPrograms.${p.slug}.title`, { defaultValue: p.slug })}
+                    </option>
+                  ))
+                  : (learnerState?.categories || []).map((c) => (
+                    <option key={c} value={c}>
+                      {categoryMap[c] ? t(categoryMap[c].tKey) : c}
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!goalValue || goalBusy}
+                onClick={handleSetGoal} data-track="ui.97d473d449.42"
+              >
+                {t('learn.startLearning.setGoal')}
+              </button>
+            </div>
+            {learnerState?.goal && (
+              <p className="lrn-learn-current">
+                {t('learn.startLearning.currentGoal', { title: learnerState.goal.title })}
+                <button
+                  type="button"
+                  className="lrn-learn-archive"
+                  onClick={handleArchiveGoal}
+                  disabled={goalBusy} data-track="ui.97d473d449.43"
+                >
+                  {t('learn.startLearning.archiveGoal')}
+                </button>
+              </p>
+            )}
+            {learnerLoading && <p>{t('learn.startLearning.loading')}</p>}
+            {learnerState?.goal && learnerState.path && (
+              <div className="lrn-learn-path">
+                <p className="lrn-learn-progress">
+                  {t('learn.startLearning.progress', {
+                    completed: learnerState.path.completed,
+                    known: learnerState.path.known,
+                    total: learnerState.path.total,
+                  })}
+                </p>
+                {learnerState.path.total === 0 ? (
+                  <p>{t('learn.startLearning.emptyPath')}</p>
+                ) : (
+                  <ul className="lrn-learn-list">
+                    {learnerState.path.items.map((item) => (
+                      <li key={item.guideId} className={`lrn-learn-item is-${item.state}`}>
+                        <span className="lrn-learn-item-title">{item.title}</span>
+                        <span className="lrn-learn-item-meta">
+                          {t(`learn.page.difficulty.${item.difficulty}`, { defaultValue: item.difficulty })}
+                          {' · '}
+                          {item.minutes} min
+                        </span>
+                        <span className="lrn-learn-item-state">
+                          {t(`learn.startLearning.state.${item.state}`)}
+                        </span>
+                        {item.unmetPrerequisites.length > 0 && (
+                          <span className="lrn-learn-item-prereq">
+                            {t('learn.startLearning.requires', {
+                              names: item.unmetPrerequisites.map((p) => p.title).join(', '),
+                            })}
+                          </span>
+                        )}
+                        {item.state === 'ready' && (
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            disabled={completing === item.guideId}
+                            onClick={() => handlePathComplete(item.guideId)} data-track="ui.97d473d449.44"
+                          >
+                            {t('learn.startLearning.markComplete')}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <div className="lrn-learn-baseline">
+              <h3 className="lrn-learn-subhead">{t('learn.startLearning.baselineTitle')}</h3>
+              <p className="lrn-program-intro">{t('learn.startLearning.baselineSubtitle')}</p>
+              <input
+                type="search"
+                value={baselineQuery}
+                onChange={(e) => setBaselineQuery(e.target.value)}
+                placeholder={t('learn.startLearning.baselineSearch')}
+                aria-label={t('learn.startLearning.baselineSearch')}
+                className="lrn-learn-search"
+              />
+              <ul className="lrn-learn-list">
+                {visibleBaselineSkills.map((skill) => (
+                  <li key={skill.name} className="lrn-learn-item">
+                    <span className="lrn-learn-item-title">{skill.name}</span>
+                    <button
+                      type="button"
+                      className={`lrn-learn-level${skill.level === 'know' ? ' is-active' : ''}`}
+                      aria-pressed={skill.level === 'know'}
+                      disabled={baselineBusy === skill.name}
+                      onClick={() => handleBaselineSet(skill.name, 'know')} data-track="ui.97d473d449.45"
+                    >
+                      {t('learn.startLearning.know')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`lrn-learn-level${skill.level === 'learning' ? ' is-active' : ''}`}
+                      aria-pressed={skill.level === 'learning'}
+                      disabled={baselineBusy === skill.name}
+                      onClick={() => handleBaselineSet(skill.name, 'learning')} data-track="ui.97d473d449.46"
+                    >
+                      {t('learn.startLearning.learning')}
+                    </button>
+                    {skill.level && (
+                      <button
+                        type="button"
+                        className="lrn-learn-clear"
+                        disabled={baselineBusy === skill.name}
+                        onClick={() => handleBaselineClear(skill.name)} data-track="ui.97d473d449.47"
+                      >
+                        {t('learn.startLearning.clear')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+        {workspaceTab === 'training' && (
+        <section aria-label={t('learn.completeTraining.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.completeTraining.title')}</p>
+          <p className="lrn-program-intro">{t('learn.completeTraining.subtitle')}</p>
+          {trainingLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {trainingError && <p className="lrn-program-error">{trainingError}</p>}
+
+          {/* 806: Lesson progress — derived live from learnerState.path */}
+          {learnerState?.path?.items?.length > 0 && (
+            <div className="lrn-learn-block">
+              <p className="lrn-learn-subhead">{t('learn.completeTraining.progressTitle')}</p>
+              <p className="lrn-program-intro">{t('learn.completeTraining.progressSummary', {
+                started: learnerState.path.started || 0,
+                completed: learnerState.path.completed || 0,
+                total: learnerState.path.total || learnerState.path.items.length,
+              })}</p>
+              <ul className="lrn-learn-list">
+                {learnerState.path.items.map((item) => (
+                  <li key={item.guideId} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{item.title}</div>
+                    <span className="lrn-learn-item-state">
+                      {t(`learn.completeTraining.progress.${item.progress?.status || 'not_started'}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* 807/808: Practice work + revision requests */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.completeTraining.practiceTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.completeTraining.practiceSubtitle')}</p>
+            {practiceError && <p className="lrn-program-error">{practiceError}</p>}
+            <form onSubmit={handlePracticeSubmit} data-track="ui.97d473d449.57">
+              <label className="lrn-label" htmlFor="lrn-practice-guide">{t('learn.completeTraining.practiceLesson')}</label>
+              <select
+                id="lrn-practice-guide"
+                className="lrn-learn-search"
+                value={practiceGuide}
+                onChange={(e) => setPracticeGuide(e.target.value)}
+              >
+                <option value="">{t('learn.completeTraining.practiceLessonPlaceholder')}</option>
+                {(learnerState?.path?.items || []).map((item) => (
+                  <option key={item.guideId} value={item.guideId}>{item.title}</option>
+                ))}
+              </select>
+              <label className="lrn-label" htmlFor="lrn-practice-body">{t('learn.completeTraining.practiceBody')}</label>
+              <textarea
+                id="lrn-practice-body"
+                className="lrn-learn-search lrn-train-textarea"
+                rows={4}
+                maxLength={5000}
+                value={practiceBody}
+                onChange={(e) => setPracticeBody(e.target.value)}
+                placeholder={t('learn.completeTraining.practiceBodyPlaceholder')}
+              />
+              <label className="lrn-label" htmlFor="lrn-practice-link">{t('learn.completeTraining.practiceLink')}</label>
+              <input
+                id="lrn-practice-link"
+                type="url"
+                className="lrn-learn-search"
+                value={practiceLink}
+                onChange={(e) => setPracticeLink(e.target.value)}
+                placeholder={t('learn.completeTraining.practiceLinkPlaceholder')}
+              />
+              <button
+                type="submit"
+                className="lrn-complete-btn"
+                data-track="ui.97d473d449.48"
+                disabled={practiceBusy || !practiceGuide || !practiceBody.trim()}
+              >
+                {t('learn.completeTraining.practiceSubmit')}
+              </button>
+            </form>
+            {training?.practice?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.completeTraining.practiceEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(training?.practice || []).map((submission) => {
+                const detail = practiceDetail[submission.id];
+                const openRequest = detail?.revisionRequests?.find((r) => r.state === 'open');
+                const isOpen = practiceOpenId === submission.id;
+                return (
+                  <li key={submission.id} className="lrn-learn-item">
+                    <button
+                      type="button"
+                      className="lrn-learn-item-title lrn-train-toggle"
+                      onClick={() => {
+                        if (!isOpen) loadPracticeDetail(submission.id);
+                        setPracticeOpenId(isOpen ? null : submission.id);
+                      }} data-track="ui.97d473d449.58"
+                    >
+                      {submission.guideTitle || submission.guideId} — {t('learn.completeTraining.practiceVersion', { version: submission.version })}
+                    </button>
+                    <span className="lrn-learn-item-state">
+                      {t('learn.completeTraining.practiceSubmitted', { date: new Date(submission.submittedAt).toLocaleDateString() })}
+                    </span>
+                    {isOpen && detail && (
+                      <div className="lrn-train-detail">
+                        {detail.versions?.map((version) => (
+                          <p key={version.id} className="lrn-program-intro">
+                            {t('learn.completeTraining.practiceVersion', { version: version.version })} — {version.body}
+                            {version.linkUrl ? (<>{' '}<a href={version.linkUrl} target="_blank" rel="noreferrer" data-track="ui.97d473d449.59">{version.linkUrl}</a></>) : null}
+                          </p>
+                        ))}
+                        {openRequest ? (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.revisionOpen')}: {openRequest.reason}</p>
+                        ) : (
+                          <div>
+                            <label className="lrn-label" htmlFor={`lrn-revision-reason-${submission.id}`}>{t('learn.completeTraining.revisionReason')}</label>
+                            <input
+                              id={`lrn-revision-reason-${submission.id}`}
+                              className="lrn-learn-search"
+                              value={revisionReason[submission.id] || ''}
+                              onChange={(e) => setRevisionReason((prev) => ({ ...prev, [submission.id]: e.target.value }))}
+                              placeholder={t('learn.completeTraining.revisionReasonPlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              data-track="ui.97d473d449.49"
+                              disabled={revisionBusy === `request-${submission.id}` || !(revisionReason[submission.id] || '').trim()}
+                              onClick={() => handleRevisionRequest(submission.id)}
+                            >
+                              {t('learn.completeTraining.requestRevision')}
+                            </button>
+                          </div>
+                        )}
+                        {openRequest && (
+                          <div>
+                            <label className="lrn-label" htmlFor={`lrn-revision-body-${submission.id}`}>{t('learn.completeTraining.revisionReason')}</label>
+                            <textarea
+                              id={`lrn-revision-body-${submission.id}`}
+                              className="lrn-learn-search lrn-train-textarea"
+                              rows={3}
+                              maxLength={5000}
+                              value={revisionBody[submission.id] || ''}
+                              onChange={(e) => setRevisionBody((prev) => ({ ...prev, [submission.id]: e.target.value }))}
+                              placeholder={t('learn.completeTraining.practiceBodyPlaceholder')}
+                            />
+                            <input
+                              className="lrn-learn-search"
+                              type="url"
+                              value={revisionLink[submission.id] || ''}
+                              onChange={(e) => setRevisionLink((prev) => ({ ...prev, [submission.id]: e.target.value }))}
+                              placeholder={t('learn.completeTraining.practiceLinkPlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              data-track="ui.97d473d449.50"
+                              disabled={revisionBusy === `version-${submission.id}` || !(revisionBody[submission.id] || '').trim()}
+                              onClick={() => handleRevisionSubmit(submission.id, openRequest.id)}
+                            >
+                              {t('learn.completeTraining.revisionSubmit')}
+                            </button>
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              data-track="ui.97d473d449.51"
+                              disabled={revisionBusy === `withdraw-${openRequest.id}`}
+                              onClick={() => handleRevisionWithdraw(openRequest.id, submission.id)}
+                            >
+                              {t('learn.completeTraining.revisionWithdraw')}
+                            </button>
+                          </div>
+                        )}
+                        {revisionError && <p className="lrn-program-error">{revisionError}</p>}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* 809: Completion receipts */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.completeTraining.receiptsTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.completeTraining.receiptsSubtitle')}</p>
+            {receiptError && <p className="lrn-program-error">{receiptError}</p>}
+            {training?.receipts?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.completeTraining.receiptsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(training?.receipts || []).map((receipt) => {
+                const open = receiptOpenId === receipt.guideId;
+                const detail = receiptDetail[receipt.guideId];
+                return (
+                  <li key={receipt.guideId} className="lrn-learn-item">
+                    <button
+                      type="button"
+                      className="lrn-learn-item-title lrn-train-toggle"
+                      data-track="ui.97d473d449.52"
+                      onClick={() => handleReceiptView(receipt.guideId)}
+                    >
+                      {receipt.title || receipt.guideId} — {t('learn.completeTraining.receiptView')}
+                    </button>
+                    <span className="lrn-learn-item-state">
+                      {t('learn.completeTraining.receiptCompleted', { date: new Date(receipt.completedAt).toLocaleDateString() })}
+                    </span>
+                    {open && detail && (
+                      <div className="lrn-train-detail">
+                        <p className="lrn-program-intro">
+                          {detail.xpAwarded != null
+                            ? t('learn.completeTraining.receiptXp', { xp: detail.xpAwarded })
+                            : t('learn.completeTraining.receiptNoXp')}
+                        </p>
+                        {detail.badge && (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptBadge', { category: detail.badge.category })}</p>
+                        )}
+                        {detail.countsToward?.goal && (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptCountsToward', { title: detail.countsToward.goal.title })}</p>
+                        )}
+                        {detail.countsToward?.enrollment && (
+                          <p className="lrn-program-intro">{t('learn.completeTraining.receiptCountsToward', { title: detail.countsToward.enrollment.programSlug })}</p>
+                        )}
+                        {detail.prerequisites?.length > 0 && (
+                          <p className="lrn-program-intro">
+                            {t('learn.completeTraining.receiptPrerequisites')}: {detail.prerequisites.map((p) => `${p.title} (${p.met ? t('learn.completeTraining.receiptPrerequisiteMet') : t('learn.completeTraining.progress.not_started')})`).join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* 810: Learning reminder settings */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.completeTraining.remindersTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.completeTraining.remindersSubtitle')}</p>
+            {remindersError && <p className="lrn-program-error">{remindersError}</p>}
+            {remindersSaved && <p className="lrn-program-intro">{t('learn.completeTraining.remindersSaved')}</p>}
+            {training?.reminders && (
+              <div className="lrn-learn-list">
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersEnabled')}</span>
+                  <input
+                    type="checkbox"
+                    data-track="ui.97d473d449.53"
+                    checked={training.reminders.enabled}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ enabled: e.target.checked })}
+                  />
+                </label>
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersCadence')}</span>
+                  <select
+                    className="lrn-learn-search"
+                    data-track="ui.97d473d449.54"
+                    value={training.reminders.cadence}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ cadence: e.target.value })}
+                  >
+                    <option value="daily">{t('learn.completeTraining.remindersDaily')}</option>
+                    <option value="weekly">{t('learn.completeTraining.remindersWeekly')}</option>
+                  </select>
+                </label>
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersContinue')}</span>
+                  <input
+                    type="checkbox"
+                    data-track="ui.97d473d449.55"
+                    checked={training.reminders.continueNudges}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ continue_nudges: e.target.checked })}
+                  />
+                </label>
+                <label className="lrn-learn-item">
+                  <span className="lrn-learn-item-title">{t('learn.completeTraining.remindersMilestones')}</span>
+                  <input
+                    type="checkbox"
+                    data-track="ui.97d473d449.56"
+                    checked={training.reminders.milestoneReminders}
+                    disabled={remindersBusy}
+                    onChange={(e) => handleReminderChange({ milestone_reminders: e.target.checked })}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+        </section>
+        )}
+        {workspaceTab === 'mentoring' && (
+        <section aria-label={t('learn.getMentoring.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.getMentoring.title')}</p>
+          <p className="lrn-program-intro">{t('learn.getMentoring.subtitle')}</p>
+          {mentoringLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {mentoringError && <p className="lrn-program-error">{mentoringError}</p>}
+          {consentError && <p className="lrn-program-error">{consentError}</p>}
+          {sessionError && <p className="lrn-program-error">{sessionError}</p>}
+          {feedbackError && <p className="lrn-program-error">{feedbackError}</p>}
+          {reassignError && <p className="lrn-program-error">{reassignError}</p>}
+
+          {/* 811: Suggested mentors — derived from stored facts */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.suggestedTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.getMentoring.suggestedSubtitle')}</p>
+            {mentoring?.suggested?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.suggestedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.suggested || []).map((mentor) => (
+                <li key={mentor.mentorId} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{mentor.displayName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.getMentoring.sharedSkills', { count: mentor.sharedSkillCount })}
+                    {' · '}
+                    {t('learn.getMentoring.sharedCategories', { count: mentor.sharedCategoryCount })}
+                  </span>
+                  <p className="lrn-program-intro">{mentor.bio || ''}</p>
+                  <button type="button" className="lrn-complete-btn" onClick={() => handleConsentPreview(mentor.mentorId)} data-track="ui.97d473d449.60">
+                    {t('learn.getMentoring.previewConsent')}
+                  </button>
+                  {consentPreview[mentor.mentorId] && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-program-intro">
+                        {t('learn.getMentoring.previewSummary', {
+                          baseline: consentPreview[mentor.mentorId].wouldShare?.baseline?.length || 0,
+                          submissions: consentPreview[mentor.mentorId].wouldShare?.submissions?.length || 0,
+                          completed: consentPreview[mentor.mentorId].wouldShare?.progress?.pathSummary?.completed || 0,
+                          total: consentPreview[mentor.mentorId].wouldShare?.progress?.pathSummary?.total || 0,
+                        })}
+                      </p>
+                      {['goals', 'baseline', 'submissions', 'progress', 'receipts'].map((scope) => (
+                        <label key={scope} className="lrn-learn-item">
+                          <span className="lrn-learn-item-title">{t(`learn.getMentoring.scope.${scope}`)}</span>
+                          <input
+                            type="checkbox"
+                            checked={(consentScope[mentor.mentorId] || ['goals', 'baseline', 'submissions', 'progress', 'receipts']).includes(scope)}
+                            onChange={() => toggleConsentScope(mentor.mentorId, scope)} data-track="ui.97d473d449.61"
+                          />
+                        </label>
+                      ))}
+                      <label className="lrn-learn-item">
+                        <span className="lrn-learn-item-title">{t('learn.getMentoring.consentDurationLabel')}</span>
+                        <select
+                          value={consentDuration[mentor.mentorId] || 90}
+                          onChange={(e) => setConsentDuration((prev) => ({ ...prev, [mentor.mentorId]: Number(e.target.value) }))}
+                          data-track="ui.97d473d449.144"
+                        >
+                          {[30, 90, 180].map((days) => (
+                            <option key={days} value={days}>{t('learn.getMentoring.consentDurationDays', { count: days })}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <p className="lrn-program-intro">
+                          {consentPreview[mentor.mentorId].consent.expired
+                            ? t('learn.getMentoring.consentExpired', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                            : consentPreview[mentor.mentorId].consent.expiresAt
+                              ? t('learn.getMentoring.consentExpires', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                              : t('learn.getMentoring.consentNeverExpires')}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `grant-${mentor.mentorId}`}
+                        onClick={() => handleConsentGrant(mentor.mentorId)} data-track="ui.97d473d449.62"
+                      >
+                        {t('learn.getMentoring.grantConsent')}
+                      </button>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={consentBusy === `revoke-${mentor.mentorId}`}
+                          onClick={() => handleConsentRevoke(mentor.mentorId)} data-track="ui.97d473d449.63"
+                        >
+                          {t('learn.getMentoring.revokeConsent')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `match-${mentor.mentorId}`}
+                        onClick={() => handleMatch(mentor.mentorId)} data-track="ui.97d473d449.64"
+                      >
+                        {t('learn.getMentoring.match')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 811: Mentor directory */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.directoryTitle')}</p>
+            {mentoring?.directory?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.directoryEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.directory || []).map((mentor) => (
+                <li key={mentor.mentorId} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{mentor.displayName}</div>
+                  <span className="lrn-learn-item-state">{(mentor.categories || []).join(', ')}</span>
+                  <p className="lrn-program-intro">{mentor.bio || ''}</p>
+                  <button type="button" className="lrn-complete-btn" onClick={() => handleConsentPreview(mentor.mentorId)} data-track="ui.97d473d449.65">
+                    {t('learn.getMentoring.previewConsent')}
+                  </button>
+                  {consentPreview[mentor.mentorId] && (
+                    <div className="lrn-train-detail">
+                      <label className="lrn-learn-item">
+                        <span className="lrn-learn-item-title">{t('learn.getMentoring.consentDurationLabel')}</span>
+                        <select
+                          value={consentDuration[mentor.mentorId] || 90}
+                          onChange={(e) => setConsentDuration((prev) => ({ ...prev, [mentor.mentorId]: Number(e.target.value) }))}
+                          data-track="ui.97d473d449.145"
+                        >
+                          {[30, 90, 180].map((days) => (
+                            <option key={days} value={days}>{t('learn.getMentoring.consentDurationDays', { count: days })}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <p className="lrn-program-intro">
+                          {consentPreview[mentor.mentorId].consent.expired
+                            ? t('learn.getMentoring.consentExpired', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                            : consentPreview[mentor.mentorId].consent.expiresAt
+                              ? t('learn.getMentoring.consentExpires', { date: new Date(consentPreview[mentor.mentorId].consent.expiresAt).toLocaleDateString() })
+                              : t('learn.getMentoring.consentNeverExpires')}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `grant-${mentor.mentorId}`}
+                        onClick={() => handleConsentGrant(mentor.mentorId)} data-track="ui.97d473d449.66"
+                      >
+                        {t('learn.getMentoring.grantConsent')}
+                      </button>
+                      {consentPreview[mentor.mentorId].consent?.status === 'granted' && (
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={consentBusy === `revoke-${mentor.mentorId}`}
+                          onClick={() => handleConsentRevoke(mentor.mentorId)} data-track="ui.97d473d449.67"
+                        >
+                          {t('learn.getMentoring.revokeConsent')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={consentBusy === `match-${mentor.mentorId}`}
+                        onClick={() => handleMatch(mentor.mentorId)} data-track="ui.97d473d449.68"
+                      >
+                        {t('learn.getMentoring.match')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 811: My mentor profile */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.profileTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.getMentoring.profileSubtitle')}</p>
+            {profileError && <p className="lrn-program-error">{profileError}</p>}
+            {profileSaved && <p className="lrn-program-intro">{t('learn.getMentoring.profileSaved')}</p>}
+            <form onSubmit={handleProfileSave} data-track="ui.97d473d449.69">
+              <label className="lrn-label" htmlFor="lrn-mentor-bio">{t('learn.getMentoring.profileBio')}</label>
+              <textarea
+                id="lrn-mentor-bio"
+                className="lrn-learn-search lrn-train-textarea"
+                rows={3}
+                maxLength={1000}
+                value={profileBio}
+                onChange={(e) => setProfileBio(e.target.value)}
+                placeholder={t('learn.getMentoring.profileBioPlaceholder')}
+              />
+              <label className="lrn-label" htmlFor="lrn-mentor-skills">{t('learn.getMentoring.profileSkills')}</label>
+              <input
+                id="lrn-mentor-skills"
+                className="lrn-learn-search"
+                value={profileSkills}
+                onChange={(e) => setProfileSkills(e.target.value)}
+                placeholder={t('learn.getMentoring.profileSkillsPlaceholder')}
+              />
+              <label className="lrn-label" htmlFor="lrn-mentor-categories">{t('learn.getMentoring.profileCategories')}</label>
+              <input
+                id="lrn-mentor-categories"
+                className="lrn-learn-search"
+                value={profileCategories}
+                onChange={(e) => setProfileCategories(e.target.value)}
+                placeholder={t('learn.getMentoring.profileCategoriesPlaceholder')}
+              />
+              <label className="lrn-learn-item">
+                <span className="lrn-learn-item-title">{t('learn.getMentoring.profileActive')}</span>
+                <input type="checkbox" checked={profileActive} onChange={(e) => setProfileActive(e.target.checked)} data-track="ui.97d473d449.70" />
+              </label>
+              <button type="submit" className="lrn-complete-btn" disabled={profileBusy} data-track="ui.97d473d449.71">
+                {t('learn.getMentoring.profileSave')}
+              </button>
+            </form>
+          </div>
+
+          {/* 813/815: My matches, sessions, reassignment */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.matchesTitle')}</p>
+            {mentoring?.matches?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.matchesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.matches || []).map((match) => (
+                <li key={match.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{match.mentorDisplayName}</div>
+                  <span className="lrn-learn-item-state">{t(`learn.getMentoring.matchStatus.${match.status}`)}</span>
+                  {match.status === 'active' && (
+                    <div className="lrn-train-detail">
+                      <label className="lrn-label" htmlFor={`lrn-session-${match.id}`}>{t('learn.getMentoring.sessionBook')}</label>
+                      <input
+                        id={`lrn-session-${match.id}`}
+                        type="datetime-local"
+                        className="lrn-learn-search"
+                        value={sessionDate[match.id] || ''}
+                        onChange={(e) => setSessionDate((prev) => ({ ...prev, [match.id]: e.target.value }))}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={sessionBusy === `book-${match.id}` || !sessionDate[match.id]}
+                        onClick={() => handleSessionBook(match.id)} data-track="ui.97d473d449.72"
+                      >
+                        {t('learn.getMentoring.sessionBookButton')}
+                      </button>
+                      <button type="button" className="lrn-complete-btn" onClick={() => handleMatchSessions(match.id)} data-track="ui.97d473d449.73">
+                        {t('learn.getMentoring.viewSessions')}
+                      </button>
+                      {(matchSessions[match.id] || []).map((session) => (
+                        <p key={session.id} className="lrn-program-intro">
+                          {new Date(session.scheduledAt).toLocaleString()}
+                          {' — '}
+                          {t(`learn.getMentoring.sessionStatus.${session.status}`)}
+                          {session.status === 'scheduled' && (
+                            <>
+                              {' '}
+                              <button type="button" className="lrn-complete-btn" onClick={() => handleSessionComplete(session.id)} data-track="ui.97d473d449.74">
+                                {t('learn.getMentoring.sessionComplete')}
+                              </button>
+                              {' '}
+                              <button type="button" className="lrn-complete-btn" onClick={() => handleSessionCancel(session.id)} data-track="ui.97d473d449.75">
+                                {t('learn.getMentoring.sessionCancel')}
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      ))}
+                      <label className="lrn-label" htmlFor={`lrn-reassign-${match.id}`}>{t('learn.getMentoring.reassignTitle')}</label>
+                      <select
+                        id={`lrn-reassign-${match.id}`}
+                        className="lrn-learn-search"
+                        value={reassignTo[match.id] || ''}
+                        onChange={(e) => setReassignTo((prev) => ({ ...prev, [match.id]: e.target.value }))}
+                      >
+                        <option value="">{t('learn.getMentoring.reassignPlaceholder')}</option>
+                        {(mentoring?.directory || []).filter((m) => m.mentorId !== match.mentorId).map((m) => (
+                          <option key={m.mentorId} value={m.mentorId}>{m.displayName}</option>
+                        ))}
+                      </select>
+                      <input
+                        className="lrn-learn-search"
+                        value={reassignReason[match.id] || ''}
+                        onChange={(e) => setReassignReason((prev) => ({ ...prev, [match.id]: e.target.value }))}
+                        placeholder={t('learn.getMentoring.reassignReasonPlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reassignBusy === match.id || !reassignTo[match.id] || !(reassignReason[match.id] || '').trim()}
+                        onClick={() => handleReassign(match.id)} data-track="ui.97d473d449.76"
+                      >
+                        {t('learn.getMentoring.reassignButton')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 814: Feedback inbox */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.inboxTitle')}</p>
+            {mentoring?.inbox?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.inboxEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.inbox || []).map((item) => (
+                <li key={item.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{item.mentorDisplayName}{item.guideTitle ? ` — ${item.guideTitle}` : ''}</div>
+                  <p className="lrn-program-intro">{item.body}</p>
+                  {item.openRevisionRequestId && (
+                    <p className="lrn-program-intro">{t('learn.getMentoring.revisionRequested')}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 814: As a mentor — my learners, their shared work, my sent feedback */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.getMentoring.asMentorTitle')}</p>
+            {mentoring?.asMentor?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.asMentorEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(mentoring?.asMentor || []).map((match) => (
+                <li key={match.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{match.learnerDisplayName}</div>
+                  <span className="lrn-learn-item-state">{t(`learn.getMentoring.matchStatus.${match.status}`)}</span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={sharedLoading === match.learnerId}
+                    onClick={() => handleSharedLoad(match.learnerId)} data-track="ui.97d473d449.77"
+                  >
+                    {t('learn.getMentoring.viewShared')}
+                  </button>
+                  {sharedLearner[match.learnerId] && (
+                    <div className="lrn-train-detail">
+                      {(sharedLearner[match.learnerId].data?.submissions || []).map((submission) => (
+                        <div key={submission.id}>
+                          <p className="lrn-program-intro">{submission.guideTitle || submission.guideId} — {submission.body}</p>
+                          <label className="lrn-label" htmlFor={`lrn-feedback-${submission.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
+                          <textarea
+                            id={`lrn-feedback-${submission.id}`}
+                            className="lrn-learn-search lrn-train-textarea"
+                            rows={3}
+                            maxLength={2000}
+                            value={feedbackBody[`sub-${submission.id}`] || ''}
+                            onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sub-${submission.id}`]: e.target.value }))}
+                            placeholder={t('learn.getMentoring.feedbackPlaceholder')}
+                          />
+                          <label className="lrn-label" htmlFor={`lrn-feedback-revision-${submission.id}`}>{t('learn.getMentoring.feedbackRevisionLabel')}</label>
+                          <input
+                            id={`lrn-feedback-revision-${submission.id}`}
+                            className="lrn-learn-search"
+                            value={feedbackRevision[`sub-${submission.id}`] || ''}
+                            onChange={(e) => setFeedbackRevision((prev) => ({ ...prev, [`sub-${submission.id}`]: e.target.value }))}
+                            placeholder={t('learn.getMentoring.feedbackRevisionPlaceholder')}
+                          />
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            disabled={feedbackBusy === `sub-${submission.id}` || !(feedbackBody[`sub-${submission.id}`] || '').trim()}
+                            onClick={() => handleFeedbackGive(`sub-${submission.id}`, { submission_id: submission.id })} data-track="ui.97d473d449.78"
+                          >
+                            {t('learn.getMentoring.feedbackSend')}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <button type="button" className="lrn-complete-btn" onClick={() => handleMatchSessions(match.id)} data-track="ui.97d473d449.79">
+                    {t('learn.getMentoring.viewSessions')}
+                  </button>
+                  {(matchSessions[match.id] || []).map((session) => (
+                    <div key={session.id} className="lrn-train-detail">
+                      <p className="lrn-program-intro">
+                        {new Date(session.scheduledAt).toLocaleString()}
+                        {' — '}
+                        {t(`learn.getMentoring.sessionStatus.${session.status}`)}
+                      </p>
+                      {session.status === 'scheduled' && (
+                        <>
+                          <button type="button" className="lrn-complete-btn" onClick={() => handleSessionComplete(session.id)} data-track="ui.97d473d449.80">
+                            {t('learn.getMentoring.sessionComplete')}
+                          </button>
+                          {' '}
+                          <button type="button" className="lrn-complete-btn" onClick={() => handleSessionCancel(session.id)} data-track="ui.97d473d449.81">
+                            {t('learn.getMentoring.sessionCancel')}
+                          </button>
+                        </>
+                      )}
+                      <label className="lrn-label" htmlFor={`lrn-feedback-session-${session.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
+                      <textarea
+                        id={`lrn-feedback-session-${session.id}`}
+                        className="lrn-learn-search lrn-train-textarea"
+                        rows={2}
+                        maxLength={2000}
+                        value={feedbackBody[`sess-${session.id}`] || ''}
+                        onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sess-${session.id}`]: e.target.value }))}
+                        placeholder={t('learn.getMentoring.feedbackPlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={feedbackBusy === `sess-${session.id}` || !(feedbackBody[`sess-${session.id}`] || '').trim()}
+                        onClick={() => handleFeedbackGive(`sess-${session.id}`, { session_id: session.id })} data-track="ui.97d473d449.82"
+                      >
+                        {t('learn.getMentoring.feedbackSend')}
+                      </button>
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ul>
+            {mentoring?.sent?.length > 0 && (
+              <>
+                <p className="lrn-learn-subhead">{t('learn.getMentoring.sentTitle')}</p>
+                <ul className="lrn-learn-list">
+                  {mentoring.sent.map((item) => (
+                    <li key={item.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{item.learnerDisplayName}{item.guideTitle ? ` — ${item.guideTitle}` : ''}</div>
+                      <p className="lrn-program-intro">{item.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
+        )}
+        {workspaceTab === 'assess' && (
+        <section aria-label={t('learn.assessSkills.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.assessSkills.title')}</p>
+          <p className="lrn-program-intro">{t('learn.assessSkills.subtitle')}</p>
+          {assessmentsLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {assessmentsError && <p className="lrn-program-error">{assessmentsError}</p>}
+          {requestError && <p className="lrn-program-error">{requestError}</p>}
+          {decisionError && <p className="lrn-program-error">{decisionError}</p>}
+          {appealError && <p className="lrn-program-error">{appealError}</p>}
+
+          {/* 816: Request an assessment */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.assessSkills.requestTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.assessSkills.requestSubtitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-assess-skill">{t('learn.assessSkills.skillLabel')}</label>
+              <select
+                id="lrn-assess-skill"
+                value={requestSkill}
+                onChange={(e) => setRequestSkill(e.target.value)}
+              >
+                <option value="">{t('learn.assessSkills.skillPlaceholder')}</option>
+                {rubrics.map((rubric) => (
+                  <option key={rubric.id} value={rubric.skillName}>{rubric.skillName}</option>
+                ))}
+              </select>
+              <label htmlFor="lrn-assess-mentor">{t('learn.assessSkills.assessorLabel')}</label>
+              <select
+                id="lrn-assess-mentor"
+                value={requestAssessor}
+                onChange={(e) => setRequestAssessor(e.target.value)}
+              >
+                <option value="">{t('learn.assessSkills.assessorPlaceholder')}</option>
+                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
+                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!requestSkill || !requestAssessor || requestBusy}
+                onClick={handleAssessmentRequest} data-track="ui.97d473d449.83"
+              >
+                {t('learn.assessSkills.request')}
+              </button>
+            </div>
+          </div>
+
+          {/* 820: My assessments and their history */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.assessSkills.myTitle')}</p>
+            {assessments?.mine?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.assessSkills.myEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(assessments?.mine || []).map((a) => (
+                <li key={a.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{a.skillName} — {a.assessorDisplayName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t(`learn.assessSkills.status.${a.status}`)}
+                    {a.latestDecision ? ` · ${t(`learn.assessSkills.outcome.${a.latestDecision.outcome}`)}` : ''}
+                  </span>
+                  {a.latestDecision && a.latestDecision.note && (
+                    <p className="lrn-program-intro">{a.latestDecision.note}</p>
+                  )}
+                  {a.openAppealId && (
+                    <p className="lrn-program-intro">{t('learn.assessSkills.appealPending')}</p>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={evidenceLoading === a.id}
+                    onClick={() => handleEvidenceLoad(a.id)} data-track="ui.97d473d449.84"
+                  >
+                    {evidence[a.id] ? t('learn.assessSkills.hideEvidence') : t('learn.assessSkills.reviewEvidence')}
+                  </button>
+                  {evidence[a.id] && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-learn-subhead">{t('learn.assessSkills.evidenceTitle')}</p>
+                      {(evidence[a.id].evidence?.submissions?.length || 0) === 0
+                        && (evidence[a.id].evidence?.receipts?.length || 0) === 0
+                        && (evidence[a.id].evidence?.feedback?.length || 0) === 0
+                        && (evidence[a.id].evidence?.sessions?.length || 0) === 0 && (
+                        <p className="lrn-program-intro">{t('learn.assessSkills.evidenceEmpty')}</p>
+                      )}
+                      {(evidence[a.id].evidence?.submissions || []).map((s) => (
+                        <p key={`sub-${s.id}`} className="lrn-program-intro">{s.guideTitle || s.guideId} — {s.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.receipts || []).map((r) => (
+                        <p key={`rec-${r.guideId}`} className="lrn-program-intro">{r.guideTitle || r.guideId}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.feedback || []).map((f) => (
+                        <p key={`fb-${f.id}`} className="lrn-program-intro">{f.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.sessions || []).map((s) => (
+                        <p key={`sess-${s.id}`} className="lrn-program-intro">
+                          {new Date(s.scheduledAt).toLocaleString()} — {t(`learn.getMentoring.sessionStatus.${s.status}`)}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {a.status === 'requested' && (
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={assessActionBusy === a.id}
+                      onClick={() => handleWithdraw(a.id)} data-track="ui.97d473d449.85"
+                    >
+                      {t('learn.assessSkills.withdraw')}
+                    </button>
+                  )}
+                  {a.status === 'decided' && !a.openAppealId && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-learn-subhead">{t('learn.assessSkills.appealTitle')}</p>
+                      <label className="lrn-label" htmlFor={`lrn-appeal-${a.id}`}>{t('learn.assessSkills.appealLabel')}</label>
+                      <textarea
+                        id={`lrn-appeal-${a.id}`}
+                        className="lrn-learn-search lrn-train-textarea"
+                        rows={2}
+                        maxLength={1000}
+                        value={appealReason[a.id] || ''}
+                        onChange={(e) => setAppealReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                        placeholder={t('learn.assessSkills.appealPlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={appealBusy === a.id || !(appealReason[a.id] || '').trim()}
+                        onClick={() => handleAppeal(a.id)} data-track="ui.97d473d449.86"
+                      >
+                        {t('learn.assessSkills.appeal')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 817/818: Assessments I decide, with the evidence I may read */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.assessSkills.asAssessorTitle')}</p>
+            {assessments?.asAssessor?.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.assessSkills.asAssessorEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(assessments?.asAssessor || []).map((a) => (
+                <li key={a.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{a.learnerDisplayName} — {a.skillName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t(`learn.assessSkills.status.${a.status}`)}
+                    {a.latestDecision ? ` · ${t(`learn.assessSkills.outcome.${a.latestDecision.outcome}`)}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={evidenceLoading === a.id}
+                    onClick={() => handleEvidenceLoad(a.id)} data-track="ui.97d473d449.87"
+                  >
+                    {evidence[a.id] ? t('learn.assessSkills.hideEvidence') : t('learn.assessSkills.reviewEvidence')}
+                  </button>
+                  {evidence[a.id] && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-learn-subhead">{t('learn.assessSkills.evidenceTitle')}</p>
+                      {(evidence[a.id].evidence?.submissions?.length || 0) === 0
+                        && (evidence[a.id].evidence?.receipts?.length || 0) === 0
+                        && (evidence[a.id].evidence?.feedback?.length || 0) === 0
+                        && (evidence[a.id].evidence?.sessions?.length || 0) === 0 && (
+                        <p className="lrn-program-intro">{t('learn.assessSkills.evidenceEmpty')}</p>
+                      )}
+                      {(evidence[a.id].evidence?.submissions || []).map((s) => (
+                        <p key={`sub-${s.id}`} className="lrn-program-intro">{s.guideTitle || s.guideId} — {s.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.receipts || []).map((r) => (
+                        <p key={`rec-${r.guideId}`} className="lrn-program-intro">{r.guideTitle || r.guideId}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.feedback || []).map((f) => (
+                        <p key={`fb-${f.id}`} className="lrn-program-intro">{f.body}</p>
+                      ))}
+                      {(evidence[a.id].evidence?.sessions || []).map((s) => (
+                        <p key={`sess-${s.id}`} className="lrn-program-intro">
+                          {new Date(s.scheduledAt).toLocaleString()} — {t(`learn.getMentoring.sessionStatus.${s.status}`)}
+                        </p>
+                      ))}
+                      {a.status === 'requested' && (
+                        <>
+                          <p className="lrn-learn-subhead">{t('learn.assessSkills.decisionTitle')}</p>
+                          {(evidence[a.id].rubric?.criteria || []).map((c) => (
+                            <div key={c.id} className="lrn-learn-goal">
+                              <label htmlFor={`lrn-decide-${a.id}-${c.id}`}>{c.name}</label>
+                              <select
+                                id={`lrn-decide-${a.id}-${c.id}`}
+                                value={(decisionLevels[a.id] || {})[c.id] || ''}
+                                onChange={(e) => setDecisionLevels((prev) => ({
+                                  ...prev,
+                                  [a.id]: { ...(prev[a.id] || {}), [c.id]: e.target.value },
+                                }))}
+                              >
+                                <option value="">{t('learn.assessSkills.levelLabel')}</option>
+                                {(c.levels || []).map((level) => (
+                                  <option key={level.label} value={level.label}>{level.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                          ))}
+                          <div className="lrn-learn-goal">
+                            <label htmlFor={`lrn-outcome-${a.id}`}>{t('learn.assessSkills.outcomeLabel')}</label>
+                            <select
+                              id={`lrn-outcome-${a.id}`}
+                              value={decisionOutcome[a.id] || ''}
+                              onChange={(e) => setDecisionOutcome((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                            >
+                              <option value="">{t('learn.assessSkills.outcomeLabel')}</option>
+                              {['not_yet', 'developing', 'proficient', 'exemplary'].map((o) => (
+                                <option key={o} value={o}>{t(`learn.assessSkills.outcome.${o}`)}</option>
+                              ))}
+                            </select>
+                            <label htmlFor={`lrn-note-${a.id}`}>{t('learn.assessSkills.noteLabel')}</label>
+                            <textarea
+                              id={`lrn-note-${a.id}`}
+                              className="lrn-learn-search lrn-train-textarea"
+                              rows={2}
+                              maxLength={1000}
+                              value={decisionNote[a.id] || ''}
+                              onChange={(e) => setDecisionNote((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                              placeholder={t('learn.assessSkills.notePlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              disabled={
+                                decisionBusy === a.id
+                                || !decisionOutcome[a.id]
+                                || !(decisionNote[a.id] || '').trim()
+                                || (evidence[a.id].rubric?.criteria || []).some((c) => !((decisionLevels[a.id] || {})[c.id]))
+                              }
+                              onClick={() => handleDecision(a.id)} data-track="ui.97d473d449.88"
+                            >
+                              {t('learn.assessSkills.decide')}
+                            </button>
+                          </div>
+                          <div className="lrn-learn-goal">
+                            <label htmlFor={`lrn-decline-${a.id}`}>{t('learn.assessSkills.declineLabel')}</label>
+                            <input
+                              id={`lrn-decline-${a.id}`}
+                              className="lrn-learn-search"
+                              value={declineReason[a.id] || ''}
+                              onChange={(e) => setDeclineReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                              placeholder={t('learn.assessSkills.declinePlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-complete-btn"
+                              disabled={assessActionBusy === a.id || !(declineReason[a.id] || '').trim()}
+                              onClick={() => handleDecline(a.id)} data-track="ui.97d473d449.89"
+                            >
+                              {t('learn.assessSkills.decline')}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
+        {workspaceTab === 'record' && (
+        <section aria-label={t('learn.recordExperience.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.recordExperience.title')}</p>
+          <p className="lrn-program-intro">{t('learn.recordExperience.subtitle')}</p>
+          {recordLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {recordError && <p className="lrn-program-error">{recordError}</p>}
+
+          {/* 821: Verified skill record */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.verifiedTitle')}</p>
+            {(record?.verified?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.verifiedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.verified || []).map((skill) => (
+                <li key={skill.skillName} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{skill.skillName}</div>
+                  <span className="lrn-learn-item-state">
+                    {t(`learn.assessSkills.outcome.${skill.outcome}`)}
+                    {skill.verified ? ` · ${t('learn.recordExperience.verifiedBadge')}` : ''}
+                    {` · ${skill.assessorDisplayName}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 822: Work sample library */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.samplesTitle')}</p>
+            {(record?.samples?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.samplesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.samples || []).map((sample) => (
+                <li key={sample.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{sample.title}</div>
+                  {sample.caption && <p className="lrn-program-intro">{sample.caption}</p>}
+                  {sample.submission && (
+                    <p className="lrn-program-intro">{sample.submission.guideTitle || sample.submission.guideId} — {sample.submission.body}</p>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={sampleRemoveBusy === sample.id}
+                    onClick={() => handleSampleRemove(sample.id)} data-track="ui.97d473d449.91"
+                  >
+                    {t('learn.recordExperience.sampleRemove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-sample-submission">{t('learn.recordExperience.sampleSubmissionLabel')}</label>
+              <select
+                id="lrn-sample-submission"
+                value={sampleSubmission}
+                onChange={(e) => setSampleSubmission(e.target.value)}
+              >
+                <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
+                {(training?.practice || []).map((s) => (
+                  <option key={s.id} value={s.id}>{s.guideTitle || s.guideId} — {s.body?.slice(0, 60)}</option>
+                ))}
+              </select>
+              <label htmlFor="lrn-sample-title">{t('learn.recordExperience.sampleTitleLabel')}</label>
+              <input
+                id="lrn-sample-title"
+                className="lrn-learn-search"
+                value={sampleTitle}
+                onChange={(e) => setSampleTitle(e.target.value)}
+                placeholder={t('learn.recordExperience.sampleTitlePlaceholder')}
+                maxLength={100}
+              />
+              <label htmlFor="lrn-sample-caption">{t('learn.recordExperience.sampleCaptionLabel')}</label>
+              <input
+                id="lrn-sample-caption"
+                className="lrn-learn-search"
+                value={sampleCaption}
+                onChange={(e) => setSampleCaption(e.target.value)}
+                placeholder={t('learn.recordExperience.sampleCaptionPlaceholder')}
+                maxLength={500}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!sampleSubmission || !sampleTitle.trim() || sampleBusy}
+                onClick={handleSampleAdd} data-track="ui.97d473d449.90"
+              >
+                {t('learn.recordExperience.sampleAdd')}
+              </button>
+            </div>
+          </div>
+
+          {/* 823: Private draft portfolio */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.portfolioTitle')}</p>
+            {!record?.portfolio && (
+              <>
+                <p className="lrn-program-intro">{t('learn.recordExperience.portfolioEmpty')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-portfolio-title">{t('learn.recordExperience.portfolioTitleLabel')}</label>
+                  <input
+                    id="lrn-portfolio-title"
+                    className="lrn-learn-search"
+                    value={portfolioTitle}
+                    onChange={(e) => setPortfolioTitle(e.target.value)}
+                    placeholder={t('learn.recordExperience.portfolioTitlePlaceholder')}
+                    maxLength={200}
+                  />
+                  <label htmlFor="lrn-portfolio-summary">{t('learn.recordExperience.portfolioSummaryLabel')}</label>
+                  <input
+                    id="lrn-portfolio-summary"
+                    className="lrn-learn-search"
+                    value={portfolioSummary}
+                    onChange={(e) => setPortfolioSummary(e.target.value)}
+                    placeholder={t('learn.recordExperience.portfolioSummaryPlaceholder')}
+                    maxLength={2000}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!portfolioTitle.trim() || portfolioBusy}
+                    onClick={handlePortfolioCreate} data-track="ui.97d473d449.92"
+                  >
+                    {t('learn.recordExperience.portfolioCreate')}
+                  </button>
+                </div>
+              </>
+            )}
+            {record?.portfolio && (
+              <>
+                <p className="lrn-program-intro">
+                  {record.portfolio.title}
+                  {record.portfolio.summary ? ` — ${record.portfolio.summary}` : ''}
+                  {` · ${record.portfolio.status === 'published'
+                    ? t('learn.recordExperience.portfolioPublished')
+                    : t('learn.recordExperience.portfolioDraft')}`}
+                </p>
+                {record.portfolio.status === 'draft' ? (
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={portfolioBusy}
+                    onClick={() => handlePortfolioStatus('published')} data-track="ui.97d473d449.93"
+                  >
+                    {t('learn.recordExperience.portfolioPublish')}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={portfolioBusy}
+                      onClick={() => handlePortfolioStatus('draft')} data-track="ui.97d473d449.94"
+                    >
+                      {t('learn.recordExperience.portfolioUnpublish')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={portfolioBusy}
+                      onClick={handlePortfolioWithdraw} data-track="ui.97d473d449.146"
+                    >
+                      {t('learn.recordExperience.portfolioWithdraw')}
+                    </button>
+                  </>
+                )}
+                {withdrawResult && (
+                  <p className="lrn-program-intro">
+                    {t('learn.recordExperience.portfolioWithdrawn', {
+                      shares: withdrawResult.sharesRevoked,
+                      links: withdrawResult.linksRevoked,
+                    })}
+                  </p>
+                )}
+                <p className="lrn-learn-subhead">{t('learn.recordExperience.itemsTitle')}</p>
+                {(record.portfolio.items?.length || 0) === 0 && (
+                  <p className="lrn-program-intro">{t('learn.recordExperience.itemsEmpty')}</p>
+                )}
+                <ul className="lrn-learn-list">
+                  {(record.portfolio.items || []).map((item) => (
+                    <li key={item.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">
+                        {item.kind === 'work_sample' ? item.title : item.skillName}
+                      </div>
+                      <span className="lrn-learn-item-state">
+                        {item.kind === 'verified_skill' && (
+                          item.verified
+                            ? `${t(`learn.assessSkills.outcome.${item.outcome}`)} · ${t('learn.recordExperience.verifiedBadge')}`
+                            : t('learn.recordExperience.itemNotVerified')
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={itemRemoveBusy === item.id}
+                        onClick={() => handleItemRemove(item.id)} data-track="ui.97d473d449.97"
+                      >
+                        {t('learn.recordExperience.itemRemove')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-item-sample">{t('learn.recordExperience.itemAddSampleLabel')}</label>
+                  <select
+                    id="lrn-item-sample"
+                    value={itemSample}
+                    onChange={(e) => setItemSample(e.target.value)}
+                  >
+                    <option value="">{t('learn.recordExperience.sampleSubmissionPlaceholder')}</option>
+                    {(record?.samples || []).map((s) => (
+                      <option key={s.id} value={s.id}>{s.title}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!itemSample || itemBusy}
+                    onClick={() => handleItemAdd('work_sample')} data-track="ui.97d473d449.95"
+                  >
+                    {t('learn.recordExperience.itemAdd')}
+                  </button>
+                  <label htmlFor="lrn-item-skill">{t('learn.recordExperience.itemAddSkillLabel')}</label>
+                  <select
+                    id="lrn-item-skill"
+                    value={itemSkill}
+                    onChange={(e) => setItemSkill(e.target.value)}
+                  >
+                    <option value="">{t('learn.assessSkills.skillPlaceholder')}</option>
+                    {(record?.verified || []).filter((s) => s.verified).map((s) => (
+                      <option key={s.skillName} value={s.skillName}>{s.skillName}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={!itemSkill || itemBusy}
+                    onClick={() => handleItemAdd('verified_skill')} data-track="ui.97d473d449.96"
+                  >
+                    {t('learn.recordExperience.itemAdd')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 824: Selective sharing */}
+          {record?.portfolio?.status === 'published' && (
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharesTitle')}</p>
+            {(record?.shares?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.sharesEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.shares || []).filter((s) => !s.revokedAt).map((share) => (
+                <li key={share.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{share.viewerDisplayName}</div>
+                  <span className="lrn-learn-item-state">
+                    {`${share.items.workSampleIds.length + share.items.skillNames.length} · ${new Date(share.createdAt).toLocaleDateString()}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={shareRevokeBusy === share.id}
+                    onClick={() => handleShareRevoke(share.id)} data-track="ui.97d473d449.99"
+                  >
+                    {t('learn.recordExperience.shareRevoke')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-share-viewer">{t('learn.recordExperience.shareViewerLabel')}</label>
+              <select
+                id="lrn-share-viewer"
+                value={shareViewer}
+                onChange={(e) => setShareViewer(e.target.value)}
+              >
+                <option value="">{t('learn.recordExperience.shareViewerPlaceholder')}</option>
+                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
+                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                ))}
+              </select>
+              <p className="lrn-learn-subhead">{t('learn.recordExperience.shareItemsLabel')}</p>
+              {(record.portfolio.items || []).map((item) => {
+                const checked = item.kind === 'work_sample'
+                  ? shareSamples.includes(item.workSampleId)
+                  : shareSkills.includes(item.skillName);
+                return (
+                  <label key={item.id} className="lrn-label">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => (item.kind === 'work_sample'
+                        ? toggleSelection(shareSamples, setShareSamples, item.workSampleId)
+                        : toggleSelection(shareSkills, setShareSkills, item.skillName))} data-track="ui.97d473d449.103"
+                    />
+                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={!shareViewer || shareBusy}
+                onClick={handleShareCreate} data-track="ui.97d473d449.98"
+              >
+                {t('learn.recordExperience.shareCreate')}
+              </button>
+            </div>
+          </div>
+          )}
+
+          {/* 825: Expiring portfolio link */}
+          {record?.portfolio?.status === 'published' && (
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.linksTitle')}</p>
+            {(record?.links?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.linksEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.links || []).map((link) => (
+                <li key={link.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{t('learn.recordExperience.linkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}</div>
+                  <span className="lrn-learn-item-state">
+                    {`${link.items.workSampleIds.length + link.items.skillNames.length} · ${link.revokedAt ? t('learn.recordExperience.linkRevoked') : ''}`}
+                  </span>
+                  {!link.revokedAt && (
+                    <>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        onClick={() => handleLinkCopy(link.token)} data-track="ui.97d473d449.101"
+                      >
+                        {copiedLink === link.token ? t('learn.recordExperience.linkCopied') : t('learn.recordExperience.linkCopy')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={linkRevokeBusy === link.id}
+                        onClick={() => handleLinkRevoke(link.id)} data-track="ui.97d473d449.102"
+                      >
+                        {t('learn.recordExperience.linkRevoke')}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="lrn-learn-goal">
+              <p className="lrn-learn-subhead">{t('learn.recordExperience.linkItemsLabel')}</p>
+              {(record.portfolio.items || []).map((item) => {
+                const checked = item.kind === 'work_sample'
+                  ? linkSamples.includes(item.workSampleId)
+                  : linkSkills.includes(item.skillName);
+                return (
+                  <label key={item.id} className="lrn-label">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => (item.kind === 'work_sample'
+                        ? toggleSelection(linkSamples, setLinkSamples, item.workSampleId)
+                        : toggleSelection(linkSkills, setLinkSkills, item.skillName))} data-track="ui.97d473d449.104"
+                    />
+                    {` ${item.kind === 'work_sample' ? item.title : item.skillName}`}
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={linkBusy}
+                onClick={handleLinkCreate} data-track="ui.97d473d449.100"
+              >
+                {t('learn.recordExperience.linkCreate')}
+              </button>
+            </div>
+          </div>
+          )}
+
+          {/* Portfolios shared with me */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.recordExperience.sharedWithMeTitle')}</p>
+            {(record?.sharedWithMe?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.recordExperience.sharedWithMeEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(record?.sharedWithMe || []).map((p) => (
+                <li key={p.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{p.title} — {p.learnerDisplayName}</div>
+                  {(p.items || []).map((item) => (
+                    <p key={item.id} className="lrn-program-intro">
+                      {item.kind === 'work_sample' ? item.title : item.skillName}
+                    </p>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
+        {workspaceTab === 'opps' && (
+        <section aria-label={t('learn.findOpportunities.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.findOpportunities.title')}</p>
+          <p className="lrn-program-intro">{t('learn.findOpportunities.subtitle')}</p>
+          {oppsLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {oppsError && <p className="lrn-program-error">{oppsError}</p>}
+
+          {/* 826: Readiness */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.readinessTitle')}</p>
+            <p className="lrn-program-intro">
+              {t(`learn.findOpportunities.${{ starting: 'bandStarting', building: 'bandBuilding', ready: 'bandReady' }[opps?.readiness?.band || 'starting']}`)}
+            </p>
+            <p className="lrn-program-intro">
+              {t('learn.findOpportunities.readinessSummary', {
+                verified: (opps?.readiness?.verifiedSkills || []).length,
+                completed: opps?.readiness?.completedGuides || 0,
+              })}
+            </p>
+            <p className="lrn-program-intro">
+              {opps?.readiness?.goalCategory
+                ? t('learn.findOpportunities.goalCategory', { category: opps.readiness.goalCategory })
+                : t('learn.findOpportunities.noGoal')}
+            </p>
+          </div>
+
+          {/* 827: Location filters */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.filtersTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-opp-country">{t('learn.findOpportunities.countryLabel')}</label>
+              <input
+                id="lrn-opp-country"
+                className="lrn-learn-search"
+                value={oppFilters.countryCode}
+                maxLength={2}
+                onChange={(e) => setOppFilters((p) => ({ ...p, countryCode: e.target.value }))}
+                placeholder="US"
+              />
+              <label htmlFor="lrn-opp-region">{t('learn.findOpportunities.regionLabel')}</label>
+              <input
+                id="lrn-opp-region"
+                className="lrn-learn-search"
+                value={oppFilters.region}
+                onChange={(e) => setOppFilters((p) => ({ ...p, region: e.target.value }))}
+              />
+              <label htmlFor="lrn-opp-city">{t('learn.findOpportunities.cityLabel')}</label>
+              <input
+                id="lrn-opp-city"
+                className="lrn-learn-search"
+                value={oppFilters.city}
+                onChange={(e) => setOppFilters((p) => ({ ...p, city: e.target.value }))}
+              />
+              <p className="lrn-learn-subhead">{t('learn.findOpportunities.workplaceLabel')}</p>
+              {['onsite', 'hybrid', 'remote'].map((w) => (
+                <label key={w} className="lrn-opp-check">
+                  <input
+                    type="checkbox"
+                    checked={oppFilters.workplaceTypes.includes(w)}
+                    onChange={() => toggleSelection(
+                      oppFilters.workplaceTypes,
+                      (v) => setOppFilters((p) => ({ ...p, workplaceTypes: v })),
+                      w,
+                    )} data-track="ui.97d473d449.108"
+                  />
+                  {' '}
+                  {t(`learn.findOpportunities.workplace${w === 'onsite' ? 'Onsite' : w === 'hybrid' ? 'Hybrid' : 'Remote'}`)}
+                </label>
+              ))}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={oppFiltersBusy}
+                onClick={handleOppFiltersSave} data-track="ui.97d473d449.109"
+              >
+                {t('learn.findOpportunities.filtersSave')}
+              </button>
+            </div>
+          </div>
+
+          {/* 826/828: Matched openings with gaps */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.matchedTitle')}</p>
+            {(opps?.openings?.length || 0) === 0 && !oppsLoading && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.matchedEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(opps?.openings || []).map(({ opening, match }) => {
+                const saved = shortlist.some((s) => Number(s.opening.id) === Number(opening.id));
+                const detailOpen = oppDetail?.opening?.id === String(opening.id);
+                return (
+                  <li key={opening.id} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{opening.title}</div>
+                    <span className="lrn-learn-item-state">
+                      {opening.employerName}
+                      {opening.city ? ` · ${opening.city}` : opening.countryCode ? ` · ${opening.countryCode}` : ''}
+                      {` · ${t('learn.findOpportunities.scoreLabel', { score: match.score })}`}
+                    </span>
+                    {(match.reasons || []).length > 0 && (
+                      <p className="lrn-program-intro">
+                        {match.reasons.map((r) => t(`learn.findOpportunities.reason.${r}`)).join(' · ')}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={oppDetailBusy === Number(opening.id)}
+                      onClick={() => handleOppDetail(opening.id)} data-track="ui.97d473d449.110"
+                    >
+                      {detailOpen ? t('learn.findOpportunities.hideGaps') : t('learn.findOpportunities.viewGaps')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      disabled={shortlistBusy === Number(opening.id)}
+                      onClick={() => handleShortlistToggle(opening.id)} data-track="ui.97d473d449.111"
+                    >
+                      {saved ? t('learn.findOpportunities.shortlistSaved') : t('learn.findOpportunities.shortlistSave')}
+                    </button>
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      onClick={() => { setRemindOpening(Number(opening.id)); setRemindDate(''); setRemindNote(''); }} data-track="ui.97d473d449.112"
+                    >
+                      {t('learn.findOpportunities.remindMe')}
+                    </button>
+                    {detailOpen && oppDetail.gaps && (
+                      <div>
+                        <p className="lrn-learn-subhead">{t('learn.findOpportunities.gapsTitle')}</p>
+                        <ul className="lrn-learn-list">
+                          {oppDetail.gaps.map((gap, i) => (
+                            <li key={i} className="lrn-learn-item">
+                              <div className="lrn-learn-item-title">
+                                {gap.kind === 'guides' ? t('learn.findOpportunities.gapsTitle') : gap.code}
+                              </div>
+                              <span className="lrn-learn-item-state">
+                                {t(`learn.findOpportunities.gap${gap.status.split('_').map((s) => s[0].toUpperCase() + s.slice(1)).join('')}`)}
+                                {gap.kind === 'guides' && gap.status !== 'no_mapped_guides' && gap.remaining > 0
+                                  ? ` · ${t('learn.findOpportunities.gapGuidesRemaining', { count: gap.remaining })}`
+                                  : ''}
+                              </span>
+                              {gap.kind === 'guides' && (gap.guides || []).length > 0 && (
+                                <p className="lrn-program-intro">{gap.guides.map((g) => g.title).join(' · ')}</p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {remindOpening === Number(opening.id) && (
+                      <div className="lrn-learn-goal">
+                        <label htmlFor="lrn-remind-date">{t('learn.findOpportunities.remindDateLabel')}</label>
+                        <input
+                          id="lrn-remind-date"
+                          type="date"
+                          className="lrn-learn-search"
+                          min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+                          value={remindDate}
+                          onChange={(e) => setRemindDate(e.target.value)}
+                        />
+                        <label htmlFor="lrn-remind-note">{t('learn.findOpportunities.remindNoteLabel')}</label>
+                        <input
+                          id="lrn-remind-note"
+                          className="lrn-learn-search"
+                          value={remindNote}
+                          maxLength={500}
+                          onChange={(e) => setRemindNote(e.target.value)}
+                          placeholder={t('learn.findOpportunities.remindNotePlaceholder')}
+                        />
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={remindBusy || !remindDate}
+                          onClick={handleReminderCreate} data-track="ui.97d473d449.113"
+                        >
+                          {t('learn.findOpportunities.remindCreate')}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* 829: Shortlist */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.shortlistTitle')}</p>
+            {shortlist.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.shortlistEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {shortlist.map((s) => (
+                <li key={s.opening.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{s.opening.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {s.opening.isOpen ? '' : t('learn.findOpportunities.shortlistClosed')}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={shortlistBusy === Number(s.opening.id)}
+                    onClick={() => handleShortlistToggle(s.opening.id)} data-track="ui.97d473d449.116"
+                  >
+                    {t('learn.findOpportunities.shortlistRemove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 830: Apply-later reminders */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.findOpportunities.remindersTitle')}</p>
+            {reminders.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.findOpportunities.remindersEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {reminders.map((r) => (
+                <li key={r.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{r.opening.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {new Date(r.remindAt).toLocaleDateString()}
+                    {` · ${t(`learn.findOpportunities.remind${{ due: 'Due', pending: 'Pending', done: 'DoneLabel', dismissed: 'Dismissed', opening_closed: 'OpeningClosed' }[r.status]}`)}`}
+                  </span>
+                  {r.note && <p className="lrn-program-intro">{r.note}</p>}
+                  {r.storedStatus === 'pending' && (
+                    <>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reminderBusy === r.id}
+                        onClick={() => handleReminderClose(r.id, 'done')} data-track="ui.97d473d449.114"
+                      >
+                        {t('learn.findOpportunities.remindDone')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reminderBusy === r.id}
+                        onClick={() => handleReminderClose(r.id, 'dismiss')} data-track="ui.97d473d449.115"
+                      >
+                        {t('learn.findOpportunities.remindDismiss')}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
+        {workspaceTab === 'growth' && (
+        <section aria-label={t('learn.planGrowth.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.planGrowth.title')}</p>
+          <p className="lrn-program-intro">{t('learn.planGrowth.subtitle')}</p>
+          {growthLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {growthError && <p className="lrn-program-error">{growthError}</p>}
+
+          {/* 831: Growth goals */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.goalsTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-goal-kind">{t('learn.planGrowth.goalKindLabel')}</label>
+              <select
+                id="lrn-goal-kind"
+                className="lrn-learn-search"
+                value={growthGoalKind}
+                onChange={(e) => setGrowthGoalKind(e.target.value)}
+              >
+                <option value="complete_guides">{t('learn.planGrowth.goalKindGuides')}</option>
+                <option value="earn_verified_skill">{t('learn.planGrowth.goalKindSkill')}</option>
+                <option value="complete_program">{t('learn.planGrowth.goalKindProgram')}</option>
+              </select>
+              {growthGoalKind === 'complete_guides' && (
+                <>
+                  <label htmlFor="lrn-goal-category">{t('learn.planGrowth.goalCategoryLabel')}</label>
+                  <input
+                    id="lrn-goal-category"
+                    className="lrn-learn-search"
+                    value={goalCategory}
+                    maxLength={100}
+                    onChange={(e) => setGoalCategory(e.target.value)}
+                    placeholder={t('learn.planGrowth.goalCategoryPlaceholder')}
+                  />
+                  <label htmlFor="lrn-goal-target">{t('learn.planGrowth.goalTargetLabel')}</label>
+                  <input
+                    id="lrn-goal-target"
+                    type="number"
+                    min="1"
+                    max="100"
+                    className="lrn-learn-search"
+                    value={goalTarget}
+                    onChange={(e) => setGoalTarget(e.target.value)}
+                  />
+                </>
+              )}
+              {growthGoalKind === 'earn_verified_skill' && (
+                <>
+                  <label htmlFor="lrn-goal-skill">{t('learn.planGrowth.goalSkillLabel')}</label>
+                  <input
+                    id="lrn-goal-skill"
+                    className="lrn-learn-search"
+                    value={goalSkill}
+                    maxLength={200}
+                    onChange={(e) => setGoalSkill(e.target.value)}
+                    placeholder={t('learn.planGrowth.goalSkillPlaceholder')}
+                  />
+                </>
+              )}
+              {growthGoalKind === 'complete_program' && (
+                <>
+                  <label htmlFor="lrn-goal-program">{t('learn.planGrowth.goalProgramLabel')}</label>
+                  <select
+                    id="lrn-goal-program"
+                    className="lrn-learn-search"
+                    value={goalProgram}
+                    onChange={(e) => setGoalProgram(e.target.value)}
+                  >
+                    <option value="">{t('learn.planGrowth.goalProgramPlaceholder')}</option>
+                    {programs.map((p) => (
+                      <option key={p.id} value={p.id}>{p.slug}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+              <label htmlFor="lrn-goal-date">{t('learn.planGrowth.goalDateLabel')}</label>
+              <input
+                id="lrn-goal-date"
+                type="date"
+                className="lrn-learn-search"
+                min={new Date().toISOString().slice(0, 10)}
+                value={goalDate}
+                onChange={(e) => setGoalDate(e.target.value)}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={growthGoalBusy}
+                onClick={handleGoalCreate} data-track="ui.97d473d449.117"
+              >
+                {t('learn.planGrowth.goalCreate')}
+              </button>
+            </div>
+            {(growth.goals || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.goalsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.goals || []).map((goal) => (
+                <li key={goal.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">
+                    {goal.kind === 'complete_guides'
+                      ? t('learn.planGrowth.goalKindGuides')
+                      : goal.kind === 'earn_verified_skill'
+                        ? t('learn.planGrowth.goalKindSkill')
+                        : t('learn.planGrowth.goalKindProgram')}
+                    {goal.category ? ` · ${goal.category}` : ''}
+                    {goal.skillName ? ` · ${goal.skillName}` : ''}
+                    {goal.programSlug ? ` · ${goal.programSlug}` : ''}
+                  </div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.goalProgress', { current: goal.current, target: goal.target })}
+                    {goal.reached ? ` · ${t('learn.planGrowth.goalReached')}` : ''}
+                    {goal.reachedAt ? ` · ${new Date(goal.reachedAt).toLocaleDateString()}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={goalBusyId === goal.id}
+                    onClick={() => handleGoalArchive(goal.id)} data-track="ui.97d473d449.118"
+                  >
+                    {t('learn.planGrowth.goalArchive')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 832: Pulse Score explanation */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.pulseTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseFormula')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseNoData')}</p>
+            <p className="lrn-program-intro">{t('learn.planGrowth.pulseXpNotCounted')}</p>
+            <p className="lrn-program-intro">
+              {t('learn.planGrowth.pulseComponents', {
+                components: (growth.pulse?.components || []).map((c) => t(`learn.planGrowth.pulseComponent.${c}`)).join(' · '),
+              })}
+            </p>
+            <p className="lrn-program-intro">
+              {t('learn.planGrowth.pulseXpTotal', { total: growth.pulse?.xp?.total || 0 })}
+            </p>
+            {(growth.pulse?.xp?.events || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.pulseEventsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.pulse?.xp?.events || []).slice(0, 10).map((event, i) => (
+                <li key={i} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">
+                    {event.eventType === 'learn_guide_completion'
+                      ? t('learn.planGrowth.pulseEvent.learn_guide_completion')
+                      : event.eventType}
+                  </div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.pulseXpAwarded', { xp: event.xpAwarded })}
+                    {` · ${new Date(event.createdAt).toLocaleDateString()}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 833: Learning milestone dashboard */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.milestonesTitle')}</p>
+            {growth.milestones?.summary && (
+              <p className="lrn-program-intro">
+                {t('learn.planGrowth.milestoneSummary', {
+                  guides: growth.milestones.summary.completedGuides,
+                  verified: growth.milestones.summary.verifiedSkills,
+                  badges: growth.milestones.summary.badges,
+                  sessions: growth.milestones.summary.completedSessions,
+                  xp: growth.milestones.summary.totalXp,
+                })}
+              </p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.milestones?.milestones || []).map((milestone) => (
+                <li key={milestone.key} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{t(`learn.planGrowth.milestone.${milestone.key}`)}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.milestoneProgress', { current: milestone.current, target: milestone.target })}
+                    {milestone.achieved ? ` · ${t('learn.planGrowth.milestoneAchieved')}` : ''}
+                    {milestone.achievedAt ? ` · ${new Date(milestone.achievedAt).toLocaleDateString()}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 834: Equipment goal tracker */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.equipTitle')}</p>
+            <div className="lrn-learn-goal">
+              <label htmlFor="lrn-equip-title">{t('learn.planGrowth.equipTitleLabel')}</label>
+              <input
+                id="lrn-equip-title"
+                className="lrn-learn-search"
+                value={equipTitle}
+                maxLength={200}
+                onChange={(e) => setEquipTitle(e.target.value)}
+                placeholder={t('learn.planGrowth.equipTitlePlaceholder')}
+              />
+              <label htmlFor="lrn-equip-cost">{t('learn.planGrowth.equipCostLabel')}</label>
+              <input
+                id="lrn-equip-cost"
+                type="number"
+                min="0"
+                step="0.01"
+                className="lrn-learn-search"
+                value={equipCost}
+                onChange={(e) => setEquipCost(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-saved">{t('learn.planGrowth.equipSavedLabel')}</label>
+              <input
+                id="lrn-equip-saved"
+                type="number"
+                min="0"
+                step="0.01"
+                className="lrn-learn-search"
+                value={equipSaved}
+                onChange={(e) => setEquipSaved(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-date">{t('learn.planGrowth.equipDateLabel')}</label>
+              <input
+                id="lrn-equip-date"
+                type="date"
+                className="lrn-learn-search"
+                min={new Date().toISOString().slice(0, 10)}
+                value={equipDate}
+                onChange={(e) => setEquipDate(e.target.value)}
+              />
+              <label htmlFor="lrn-equip-note">{t('learn.planGrowth.equipNoteLabel')}</label>
+              <input
+                id="lrn-equip-note"
+                className="lrn-learn-search"
+                value={equipNote}
+                maxLength={500}
+                onChange={(e) => setEquipNote(e.target.value)}
+              />
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={equipBusy || !equipTitle.trim() || !equipCost}
+                onClick={handleEquipCreate} data-track="ui.97d473d449.119"
+              >
+                {t('learn.planGrowth.equipCreate')}
+              </button>
+            </div>
+            {(growth.equipment || []).length === 0 && !growthLoading && (
+              <p className="lrn-program-intro">{t('learn.planGrowth.equipEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(growth.equipment || []).map((item) => (
+                <li key={item.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{item.title}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.planGrowth.equipProgress', { saved: item.savedAmount, cost: item.estimatedCost, pct: item.progressPct })}
+                    {item.funded ? ` · ${t('learn.planGrowth.equipFunded')}` : ''}
+                  </span>
+                  {item.note && <p className="lrn-program-intro">{item.note}</p>}
+                  {equipEdit === item.id ? (
+                    <div className="lrn-learn-goal">
+                      <label htmlFor={`lrn-equip-edit-${item.id}`}>{t('learn.planGrowth.equipSavedLabel')}</label>
+                      <input
+                        id={`lrn-equip-edit-${item.id}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="lrn-learn-search"
+                        value={equipEditSaved}
+                        onChange={(e) => setEquipEditSaved(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={equipBusyId === item.id}
+                        onClick={() => handleEquipSave(item.id)} data-track="ui.97d473d449.120"
+                      >
+                        {t('learn.planGrowth.equipSave')}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="lrn-complete-btn"
+                      onClick={() => { setEquipEdit(item.id); setEquipEditSaved(String(item.savedAmount)); }} data-track="ui.97d473d449.120"
+                    >
+                      {t('learn.planGrowth.equipEditSaved')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={equipBusyId === item.id}
+                    onClick={() => handleEquipArchive(item.id)} data-track="ui.97d473d449.121"
+                  >
+                    {t('learn.planGrowth.equipArchive')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 835: Business readiness plan */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.planGrowth.planTitle')}</p>
+            {!growth.plan?.plan && !growthLoading && (
+              <>
+                <p className="lrn-program-intro">{t('learn.planGrowth.planEmpty')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-plan-name">{t('learn.planGrowth.planNameLabel')}</label>
+                  <input
+                    id="lrn-plan-name"
+                    className="lrn-learn-search"
+                    value={planName}
+                    maxLength={200}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    placeholder={t('learn.planGrowth.planNamePlaceholder')}
+                  />
+                  <label htmlFor="lrn-plan-date">{t('learn.planGrowth.planDateLabel')}</label>
+                  <input
+                    id="lrn-plan-date"
+                    type="date"
+                    className="lrn-learn-search"
+                    min={new Date().toISOString().slice(0, 10)}
+                    value={planDate}
+                    onChange={(e) => setPlanDate(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={planBusy}
+                    onClick={handlePlanCreate} data-track="ui.97d473d449.122"
+                  >
+                    {t('learn.planGrowth.planCreate')}
+                  </button>
+                </div>
+              </>
+            )}
+            {growth.plan?.plan && (
+              <>
+                <p className="lrn-program-intro">
+                  {growth.plan.plan.businessName || t('learn.planGrowth.planUnnamed')}
+                  {` · ${growth.plan.ready ? t('learn.planGrowth.planReady') : t('learn.planGrowth.planNotReady')}`}
+                </p>
+                <p className="lrn-learn-subhead">{t('learn.planGrowth.planChecksTitle')}</p>
+                <ul className="lrn-learn-list">
+                  {(growth.plan.derivedChecks || []).map((check) => (
+                    <li key={check.key} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{t(`learn.planGrowth.check.${check.key}`)}</div>
+                      <span className="lrn-learn-item-state">
+                        {check.met ? t('learn.planGrowth.checkMet') : t('learn.planGrowth.checkNotMet')}
+                        {` · ${check.current}/${check.threshold}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="lrn-learn-subhead">{t('learn.planGrowth.planStepsTitle')}</p>
+                <div className="lrn-learn-goal">
+                  <label htmlFor="lrn-plan-step">{t('learn.planGrowth.planStepLabel')}</label>
+                  <input
+                    id="lrn-plan-step"
+                    className="lrn-learn-search"
+                    value={stepLabel}
+                    maxLength={200}
+                    onChange={(e) => setStepLabel(e.target.value)}
+                    placeholder={t('learn.planGrowth.planStepPlaceholder')}
+                  />
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    disabled={stepBusy || !stepLabel.trim()}
+                    onClick={handleStepCreate} data-track="ui.97d473d449.123"
+                  >
+                    {t('learn.planGrowth.planStepCreate')}
+                  </button>
+                </div>
+                <ul className="lrn-learn-list">
+                  {(growth.plan.steps || []).map((step) => (
+                    <li key={step.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{step.label}</div>
+                      <span className="lrn-learn-item-state">
+                        {step.done ? t('learn.planGrowth.planStepDone') : t('learn.planGrowth.planStepOpen')}
+                      </span>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={stepBusyId === step.id}
+                        onClick={() => handleStepToggle(step.id, step.done)} data-track="ui.97d473d449.124"
+                      >
+                        {step.done ? t('learn.planGrowth.planStepReopen') : t('learn.planGrowth.planStepDoneButton')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={stepBusyId === step.id}
+                        onClick={() => handleStepDelete(step.id)} data-track="ui.97d473d449.125"
+                      >
+                        {t('learn.planGrowth.planStepDelete')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="lrn-complete-btn"
+                  disabled={planBusy}
+                  onClick={handlePlanArchive} data-track="ui.97d473d449.126"
+                >
+                  {t('learn.planGrowth.planArchive')}
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+        )}
+        {workspaceTab === 'transition' && (
+        <section aria-label={t('learn.transitionToWork.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.transitionToWork.title')}</p>
+          <p className="lrn-program-intro">{t('learn.transitionToWork.subtitle')}</p>
+          {transitionLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {transitionError && <p className="lrn-program-error">{transitionError}</p>}
+
+          {/* 836: Application handoff */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.handoffTitle')}</p>
+            <label htmlFor="lrn-handoff-opening">{t('learn.transitionToWork.handoffOpeningLabel')}</label>
+            <select
+              id="lrn-handoff-opening"
+              className="lrn-learn-search"
+              value={handoffOpening}
+              onChange={(e) => setHandoffOpening(e.target.value)}
+            >
+              <option value="">{t('learn.transitionToWork.handoffOpeningPlaceholder')}</option>
+              {(opps?.openings || []).map((o) => (
+                <option key={o.opening.id} value={o.opening.id}>
+                  {o.opening.title} — {o.opening.employerName || ''}
+                </option>
+              ))}
+            </select>
+            <label className="lrn-opp-check">
+              <input
+                type="checkbox"
+                checked={handoffAuthorized}
+                onChange={(e) => setHandoffAuthorized(e.target.checked)} data-track="ui.97d473d449.137"
+              />
+              {t('learn.transitionToWork.authorizedLabel')}
+            </label>
+            <label className="lrn-opp-check">
+              <input
+                type="checkbox"
+                checked={handoffSponsorship}
+                onChange={(e) => setHandoffSponsorship(e.target.checked)} data-track="ui.97d473d449.138"
+              />
+              {t('learn.transitionToWork.sponsorshipLabel')}
+            </label>
+            <label htmlFor="lrn-handoff-cover">{t('learn.transitionToWork.coverLabel')}</label>
+            <textarea
+              id="lrn-handoff-cover"
+              className="lrn-learn-search"
+              value={handoffCover}
+              maxLength={5000}
+              onChange={(e) => setHandoffCover(e.target.value)}
+              placeholder={t('learn.transitionToWork.coverPlaceholder')}
+            />
+            {record?.portfolio?.status === 'published' && (
+              <label className="lrn-opp-check">
+                <input
+                  type="checkbox"
+                  checked={handoffAttachPortfolio}
+                  onChange={(e) => setHandoffAttachPortfolio(e.target.checked)} data-track="ui.97d473d449.139"
+                />
+                {t('learn.transitionToWork.attachPortfolioLabel')}
+              </label>
+            )}
+            <button
+              type="button"
+              className="lrn-learn-cta"
+              disabled={!handoffOpening || handoffBusy}
+              onClick={handleHandoffCreate} data-track="ui.97d473d449.127"
+            >
+              {t('learn.transitionToWork.handoffSubmit')}
+            </button>
+            {handoffs.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.transitionToWork.noHandoffs')}</p>
+            )}
+            {handoffs.map((h) => (
+              <div key={h.id} className="lrn-learn-item">
+                <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
+                <div className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.stageLabel', { stage: h.application?.stage || '' })}
+                  {` · ${t('learn.transitionToWork.missingLabel', { count: h.missingRequiredCount })}`}
+                </div>
+                <div className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.snapshotLabel', {
+                    skills: (h.verifiedSnapshot?.verifiedSkills || []).map((s) => s.skillName).join(', ') || t('learn.transitionToWork.snapshotNone'),
+                    guides: (h.verifiedSnapshot?.completedGuides || []).length,
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="lrn-learn-link"
+                  disabled={retransferBusy === h.id}
+                  onClick={() => handleRetransfer(h.id)} data-track="ui.97d473d449.128"
+                >
+                  {t('learn.transitionToWork.retransfer')}
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  className="lrn-learn-link"
+                  disabled={resultLinkBusy === h.applicationId}
+                  onClick={() => handleResultLinkCreate(h.applicationId)} data-track="ui.97d473d449.129"
+                >
+                  {t('learn.transitionToWork.resultLinkCreate')}
+                </button>
+                {copiedResultLink && (
+                  <div className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinkCopied')}</div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* 838: Missing evidence checklist */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.evidenceTitle')}</p>
+            <label htmlFor="lrn-evidence-opening">{t('learn.transitionToWork.evidenceOpeningLabel')}</label>
+            <select
+              id="lrn-evidence-opening"
+              className="lrn-learn-search"
+              value={transitionEvidenceOpening}
+              onChange={(e) => handleTransitionEvidenceLoad(e.target.value)}
+            >
+              <option value="">{t('learn.transitionToWork.evidenceOpeningPlaceholder')}</option>
+              {(opps?.openings || []).map((o) => (
+                <option key={o.opening.id} value={o.opening.id}>
+                  {o.opening.title} — {o.opening.employerName || ''}
+                </option>
+              ))}
+            </select>
+            {transitionEvidenceBusy && <p className="lrn-program-intro">{t('common.loading')}</p>}
+            {transitionEvidence && (
+              <>
+                <p className="lrn-learn-item-meta">
+                  {t('learn.transitionToWork.evidenceMissing', { count: transitionEvidence.missingRequired })}
+                </p>
+                {(transitionEvidence.items || []).map((item, idx) => (
+                  <div key={`${item.kind}-${item.code || 'guides'}-${idx}`} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">
+                      {item.kind === 'credential' && t('learn.transitionToWork.gapCredential', { code: item.code })}
+                      {item.kind === 'language' && t('learn.transitionToWork.gapLanguage', { code: item.code })}
+                      {item.kind === 'experience' && t('learn.transitionToWork.gapExperience', { code: item.code })}
+                      {item.kind === 'guides' && t('learn.transitionToWork.gapGuides')}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {t(`learn.transitionToWork.gapStatus_${item.status}`)}
+                      {item.required ? ` · ${t('learn.transitionToWork.gapRequired')}` : ''}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {item.nextStep?.type === 'complete_guide' && t('learn.transitionToWork.stepCompleteGuide', { title: item.nextStep.title })}
+                      {item.nextStep?.type === 'request_assessment' && t('learn.transitionToWork.stepRequestAssessment', { skill: item.nextStep.skillName })}
+                      {item.nextStep?.type === 'update_language' && t('learn.transitionToWork.stepUpdateLanguage')}
+                      {item.nextStep?.type === 'gain_experience' && t('learn.transitionToWork.stepGainExperience', { band: item.nextStep.neededBand })}
+                      {item.nextStep?.type === 'complete_guides' && t('learn.transitionToWork.stepCompleteGuides', { count: item.nextStep.remaining })}
+                      {item.nextStep?.type === 'already_shown' && t('learn.transitionToWork.stepAlreadyShown')}
+                      {item.nextStep?.type === 'no_mapped_step' && t('learn.transitionToWork.stepNoMappedStep')}
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+          {/* 840: First assignment support */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.transitionToWork.assignmentTitle')}</p>
+            {handoffs.filter((h) => h.application?.stage === 'hired').length === 0 && (
+              <p className="lrn-program-intro">{t('learn.transitionToWork.assignmentNone')}</p>
+            )}
+            {handoffs.filter((h) => h.application?.stage === 'hired').map((h) => {
+              const assignment = assignments[h.applicationId];
+              return (
+                <div key={h.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
+                  {assignment === undefined && (
+                    <button
+                      type="button"
+                      className="lrn-learn-link"
+                      onClick={() => loadAssignment(h.applicationId)} data-track="ui.97d473d449.131"
+                    >
+                      {t('learn.transitionToWork.assignmentShow')}
+                    </button>
+                  )}
+                  {assignment === null && (
+                    <button
+                      type="button"
+                      className="lrn-learn-cta"
+                      disabled={assignmentBusy === h.applicationId}
+                      onClick={() => handleAssignmentOpen(h.applicationId)} data-track="ui.97d473d449.130"
+                    >
+                      {t('learn.transitionToWork.assignmentOpen')}
+                    </button>
+                  )}
+                  {assignment && (
+                    <>
+                      <div className="lrn-learn-item-meta">
+                        {t('learn.transitionToWork.assignmentStatus', { status: assignment.status })}
+                      </div>
+                      {(assignment.items || []).map((item) => (
+                        <div key={item.id} className="lrn-learn-item">
+                          <label className="lrn-opp-check">
+                            <input
+                              type="checkbox"
+                              checked={item.done}
+                              disabled={assignment.status !== 'active' || assignmentItemBusyId === item.id}
+                              onChange={() => handleAssignmentItemToggle(assignment.id, item.id, !item.done, h.applicationId)} data-track="ui.97d473d449.140"
+                            />
+                            {item.label}
+                          </label>
+                          {!item.isStarter && assignment.status === 'active' && (
+                            <button
+                              type="button"
+                              className="lrn-learn-link"
+                              disabled={assignmentItemBusyId === item.id}
+                              onClick={() => handleAssignmentItemDelete(assignment.id, item.id, h.applicationId)} data-track="ui.97d473d449.132"
+                            >
+                              {t('learn.transitionToWork.assignmentItemRemove')}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {assignment.status === 'active' && (
+                        <>
+                          <input
+                            className="lrn-learn-search"
+                            value={assignmentItemLabel}
+                            maxLength={200}
+                            onChange={(e) => setAssignmentItemLabel(e.target.value)}
+                            placeholder={t('learn.transitionToWork.assignmentItemPlaceholder')}
+                          />
+                          <button
+                            type="button"
+                            className="lrn-learn-link"
+                            disabled={!assignmentItemLabel.trim() || assignmentItemBusy}
+                            onClick={() => handleAssignmentItemAdd(assignment.id, h.applicationId)} data-track="ui.97d473d449.133"
+                          >
+                            {t('learn.transitionToWork.assignmentItemAdd')}
+                          </button>
+                          <div>
+                            <label htmlFor="lrn-checkin-mentor">{t('learn.transitionToWork.checkinMentorLabel')}</label>
+                            <select
+                              id="lrn-checkin-mentor"
+                              className="lrn-learn-search"
+                              value={checkinMentor}
+                              onChange={(e) => setCheckinMentor(e.target.value)}
+                            >
+                              <option value="">{t('learn.transitionToWork.checkinMentorPlaceholder')}</option>
+                              {(mentoring?.matches || []).map((m) => (
+                                <option key={m.mentorId} value={m.mentorId}>{m.mentorDisplayName}</option>
+                              ))}
+                            </select>
+                            <input
+                              className="lrn-learn-search"
+                              value={checkinNote}
+                              maxLength={500}
+                              onChange={(e) => setCheckinNote(e.target.value)}
+                              placeholder={t('learn.transitionToWork.checkinNotePlaceholder')}
+                            />
+                            <button
+                              type="button"
+                              className="lrn-learn-link"
+                              disabled={!checkinMentor || checkinBusy}
+                              onClick={() => handleCheckinRequest(assignment.id, h.applicationId)} data-track="ui.97d473d449.134"
+                            >
+                              {t('learn.transitionToWork.checkinRequest')}
+                            </button>
+                            {assignment.mentorCheckinRequestedAt && !assignment.mentorCheckinCompletedAt && (
+                              <button
+                                type="button"
+                                className="lrn-learn-link"
+                                disabled={checkinBusy}
+                                onClick={() => handleCheckinComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.135"
+                              >
+                                {t('learn.transitionToWork.checkinComplete')}
+                              </button>
+                            )}
+                            {assignment.mentorCheckinCompletedAt && (
+                              <div className="lrn-learn-item-meta">{t('learn.transitionToWork.checkinDone')}</div>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="lrn-learn-cta"
+                            disabled={assignmentBusy === assignment.id}
+                            onClick={() => handleAssignmentComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.136"
+                          >
+                            {t('learn.transitionToWork.assignmentComplete')}
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        )}
+        {workspaceTab === 'cohorts' && (
+        <section aria-label={t('learn.runCohorts.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.runCohorts.title')}</p>
+          <p className="lrn-program-intro">{t('learn.runCohorts.subtitle')}</p>
+          {cohortLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {cohortError && <p className="lrn-program-error">{cohortError}</p>}
+
+          {/* 841: Cohort enrollment */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.runCohorts.cohortsTitle')}</p>
+            {cohorts.length === 0 && (
+              <p className="lrn-program-intro">{t('learn.runCohorts.noCohorts')}</p>
+            )}
+            {cohorts.map((cohort) => {
+              const enrolled = cohort.myStatus === 'enrolled';
+              const full = (cohort.seatsLeft ?? 1) <= 0;
+              return (
+                <div key={cohort.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{cohort.name}</div>
+                  <div className="lrn-learn-item-meta">
+                    {t('learn.runCohorts.programLabel', { program: cohort.programSlug || '' })}
+                    {` · ${t('learn.runCohorts.datesLabel', { starts: cohort.startsOn, ends: cohort.endsOn })}`}
+                  </div>
+                  <div className="lrn-learn-item-meta">
+                    {full
+                      ? t('learn.runCohorts.fullLabel')
+                      : t('learn.runCohorts.seatsLabel', { count: cohort.seatsLeft })}
+                    {cohort.status === 'closed' ? ` · ${t('learn.runCohorts.closedLabel')}` : ''}
+                  </div>
+                  <div className="lrn-learn-actions">
+                    {enrolled ? (
+                      <button
+                        type="button"
+                        className="lrn-learn-cta"
+                        disabled={cohortBusy === cohort.id}
+                        onClick={() => handleCohortWithdraw(cohort.id)} data-track="ui.97d473d449.142"
+                      >
+                        {t('learn.runCohorts.withdraw')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="lrn-learn-cta"
+                        disabled={full || cohortBusy === cohort.id}
+                        onClick={() => handleCohortEnroll(cohort.id)} data-track="ui.97d473d449.141"
+                      >
+                        {t('learn.runCohorts.enroll')}
+                      </button>
+                    )}
+                    {enrolled && (
+                      <button
+                        type="button"
+                        className="lrn-cta-secondary"
+                        onClick={() => handleCohortDetail(cohort.id)} data-track="ui.97d473d449.143"
+                      >
+                        {cohortDetailId === cohort.id ? t('learn.runCohorts.hideDetails') : t('learn.runCohorts.viewDetails')}
+                      </button>
+                    )}
+                  </div>
+                  {enrolled && cohortDetailId === cohort.id && (
+                    <div className="lrn-learn-block">
+                      {cohortDetailLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+                      {cohortDetail && (
+                        <>
+                          {/* 843: Group schedule */}
+                          <p className="lrn-learn-subhead">{t('learn.runCohorts.sessionsTitle')}</p>
+                          {cohortDetail.sessions.length === 0 && (
+                            <p className="lrn-program-intro">{t('learn.runCohorts.noSessions')}</p>
+                          )}
+                          {cohortDetail.sessions.map((session) => (
+                            <div key={session.id} className="lrn-learn-item">
+                              <div className="lrn-learn-item-title">{session.title}</div>
+                              <div className="lrn-learn-item-meta">
+                                {new Date(session.scheduledAt).toLocaleString()}
+                                {` · ${session.durationMinutes} min · ${t(`learn.runCohorts.sessionMode_${session.mode}`)} · ${t(`learn.runCohorts.sessionStatus_${session.status}`)}`}
+                              </div>
+                              {session.location && (
+                                <div className="lrn-learn-item-meta">{session.location}</div>
+                              )}
+                              {session.facilitatorName && (
+                                <div className="lrn-learn-item-meta">
+                                  {t('learn.runCohorts.sessionFacilitator', { name: session.facilitatorName })}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                          {/* 844: Cohort announcement feed */}
+                          <p className="lrn-learn-subhead">{t('learn.runCohorts.announcementsTitle')}</p>
+                          {cohortDetail.announcements.length === 0 && (
+                            <p className="lrn-program-intro">{t('learn.runCohorts.noAnnouncements')}</p>
+                          )}
+                          {cohortDetail.announcements.map((announcement) => (
+                            <div key={announcement.id} className="lrn-learn-item">
+                              <div className="lrn-learn-item-title">{announcement.title}</div>
+                              <div className="lrn-learn-item-meta">{announcement.body}</div>
+                              <div className="lrn-learn-item-meta">
+                                {announcement.authorName || ''} · {new Date(announcement.createdAt).toLocaleDateString()}
+                              </div>
+                            </div>
+                          ))}
+                          {/* 842: Attendance tracker */}
+                          <p className="lrn-learn-subhead">{t('learn.runCohorts.attendanceTitle')}</p>
+                          {cohortDetail.attendance.length === 0 && (
+                            <p className="lrn-program-intro">{t('learn.runCohorts.noAttendance')}</p>
+                          )}
+                          {cohortDetail.attendance.map((row) => (
+                            <div key={row.id} className="lrn-learn-item">
+                              <div className="lrn-learn-item-title">{row.sessionTitle}</div>
+                              <div className="lrn-learn-item-meta">
+                                {t(`learn.runCohorts.attendanceStatus_${row.status}`)}
+                                {row.note ? ` · ${row.note}` : ''}
+                              </div>
+                            </div>
+                          ))}
+                          {/* 845: Completion roster (my row) */}
+                          {cohortDetail.rosterRow && (
+                            <>
+                              <p className="lrn-learn-subhead">{t('learn.runCohorts.rosterTitle')}</p>
+                              <div className="lrn-learn-item">
+                                <div className="lrn-learn-item-meta">
+                                  {t('learn.runCohorts.rosterGuides', { done: cohortDetail.rosterRow.guidesCompleted, total: cohortDetail.rosterRow.guidesTotal })}
+                                </div>
+                                <div className="lrn-learn-item-meta">
+                                  {t('learn.runCohorts.rosterSkills', { count: cohortDetail.rosterRow.verifiedSkills })}
+                                </div>
+                                <div className="lrn-learn-item-meta">
+                                  {cohortDetail.rosterRow.attendance.rate === null
+                                    ? t('learn.runCohorts.rosterAttendanceNone')
+                                    : t('learn.runCohorts.rosterAttendance', { rate: cohortDetail.rosterRow.attendance.rate, sessions: cohortDetail.rosterRow.attendance.sessionsTaken })}
+                                </div>
+                                <div className="lrn-learn-item-meta">
+                                  {cohortDetail.rosterRow.completed
+                                    ? t('learn.runCohorts.rosterCompleted')
+                                    : t('learn.runCohorts.rosterInProgress')}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {myCohorts.length === 0 && !cohortLoading && (
+            <p className="lrn-program-intro">{t('learn.runCohorts.noMyCohorts')}</p>
+          )}
+        </section>
+        )}
+        {workspaceTab === 'close' && (
+        <section aria-label={t('learn.closeAccess.title')} className="lrn-section">
+          <p className="lrn-section-label">{t('learn.closeAccess.title')}</p>
+          <p className="lrn-program-intro">{t('learn.closeAccess.subtitle')}</p>
+          {closeAccessLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {closeAccessError && <p className="lrn-program-error">{closeAccessError}</p>}
+          {downloadError && <p className="lrn-program-error">{downloadError}</p>}
+          {correctionError && <p className="lrn-program-error">{correctionError}</p>}
+
+          {/* 847: Learner data download */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.closeAccess.downloadTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.closeAccess.downloadSubtitle')}</p>
+            <button
+              type="button"
+              className="lrn-complete-btn"
+              disabled={downloadBusy}
+              onClick={handleDataDownload}
+              data-track="ui.97d473d449.150"
+            >
+              {t('learn.closeAccess.downloadButton')}
+            </button>
+            {downloadSaved && <p className="lrn-program-intro">{t('learn.closeAccess.downloadSaved')}</p>}
+          </div>
+
+          {/* 849: Training record correction */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.closeAccess.correctionsTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.closeAccess.correctionsSubtitle')}</p>
+            {(training?.receipts?.length || 0) === 0 && (
+              <p className="lrn-program-intro">{t('learn.closeAccess.correctionsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(training?.receipts || []).map((receipt) => {
+                const openCorrection = (closeAccess.corrections || []).find(
+                  (c) => c.guideId === receipt.guideId && c.status === 'open',
+                );
+                return (
+                  <li key={receipt.guideId} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{receipt.title || receipt.guideId}</div>
+                    <span className="lrn-learn-item-state">
+                      {t('learn.completeTraining.receiptCompleted', { date: new Date(receipt.completedAt).toLocaleDateString() })}
+                    </span>
+                    {openCorrection ? (
+                      <span className="lrn-learn-item-state">{t('learn.closeAccess.correctionOpen')}</span>
+                    ) : correctionArmed === receipt.guideId ? (
+                      <div className="lrn-train-detail">
+                        <input
+                          className="lrn-learn-search"
+                          value={correctionReason[receipt.guideId] || ''}
+                          onChange={(e) => setCorrectionReason((prev) => ({ ...prev, [receipt.guideId]: e.target.value }))}
+                          placeholder={t('learn.closeAccess.correctionReasonPlaceholder')}
+                          maxLength={500}
+                        />
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          disabled={!(correctionReason[receipt.guideId] || '').trim() || correctionBusy === receipt.guideId}
+                          onClick={() => handleCorrectionRequest(receipt.guideId)}
+                          data-track="ui.97d473d449.151"
+                        >
+                          {t('learn.closeAccess.correctionSubmit')}
+                        </button>
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          onClick={() => setCorrectionArmed('')} data-track="ui.97d473d449.156"
+                        >
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        onClick={() => setCorrectionArmed(receipt.guideId)}
+                        data-track="ui.97d473d449.152"
+                      >
+                        {t('learn.closeAccess.correctionRequest')}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {(closeAccess.corrections || []).length > 0 && (
+              <ul className="lrn-learn-list">
+                {closeAccess.corrections.map((correction) => (
+                  <li key={correction.id} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{correction.guideTitle}</div>
+                    <span className="lrn-learn-item-state">
+                      {t(`learn.closeAccess.correctionStatus.${correction.status}`)}
+                      {correction.decisionNote ? ` — ${correction.decisionNote}` : ''}
+                    </span>
+                    <p className="lrn-program-intro">{correction.reason}</p>
+                    {correction.status === 'open' && (
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={correctionBusy === correction.id}
+                        onClick={() => handleCorrectionWithdraw(correction.id)}
+                        data-track="ui.97d473d449.153"
+                      >
+                        {t('learn.closeAccess.correctionWithdraw')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* 850: Program exit plans */}
+          <div className="lrn-learn-block">
+            <p className="lrn-learn-subhead">{t('learn.closeAccess.exitsTitle')}</p>
+            <p className="lrn-program-intro">{t('learn.closeAccess.exitsSubtitle')}</p>
+            {(closeAccess.exits || []).length === 0 && (
+              <p className="lrn-program-intro">{t('learn.closeAccess.exitsEmpty')}</p>
+            )}
+            <ul className="lrn-learn-list">
+              {(closeAccess.exits || []).map((exit) => (
+                <li key={exit.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{exit.programSlug}</div>
+                  <span className="lrn-learn-item-state">
+                    {t('learn.closeAccess.exitOn', { date: new Date(exit.exitedAt).toLocaleDateString() })}
+                  </span>
+                  <p className="lrn-program-intro">{exit.reason}</p>
+                  <button
+                    type="button"
+                    className="lrn-complete-btn"
+                    onClick={() => setExitDetailId((prev) => (prev === exit.id ? '' : exit.id))}
+                    data-track="ui.97d473d449.154"
+                  >
+                    {t('learn.closeAccess.exitPlan')}
+                  </button>
+                  {exitDetailId === exit.id && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-program-intro">
+                        {t('learn.closeAccess.exitPlanCohorts', { count: (exit.plan?.cohortsClosed || []).length })}
+                      </p>
+                      <p className="lrn-program-intro">
+                        {exit.plan?.goalArchived
+                          ? t('learn.closeAccess.exitPlanGoalArchived')
+                          : t('learn.closeAccess.exitPlanGoalKept')}
+                      </p>
+                      <p className="lrn-program-intro">
+                        {t('learn.closeAccess.exitPlanOpen', {
+                          assessments: exit.plan?.openAssessments || 0,
+                          sessions: exit.plan?.scheduledMentorSessions || 0,
+                          completions: exit.plan?.completionsKept || 0,
+                        })}
+                      </p>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )}
+            </div>
+          </section>
+        )}
+          </main>
+
+      <aside className="lrn-sidebar">
+        {/* ── Your progress card ──────────────────────────────────────── */}
+        <div className="lrn-side-card lrn-progress-card">
+          <h3 className="lrn-side-title">{t('learn.page.progressTitle')}</h3>
+          <p className="lrn-side-hint">{t('learn.page.progressHint')}</p>
+          <div className="lrn-progress-top">
+            <CheckCircle size={16} aria-hidden="true" />
+            <b>{t('learn.page.progressCompleted', { done: completedCount, total: totalGuides })}</b>
+          </div>
+          <div className="lrn-progress-bar-wrap" role="progressbar" aria-valuenow={completedCount} aria-valuemax={totalGuides} aria-valuemin={0}>
+            <div className="lrn-progress-bar" style={{ width: `${totalGuides ? (completedCount / totalGuides) * 100 : 0}%` }} />
+          </div>
+          <span className="lrn-progress-xp">
+            {t('learn.page.progressXp', {
+                xp: Object.keys(completions).reduce((sum, id) => {
+                  const g = activeGuides.find((g) => g.id === id);
+                  return sum + (g ? DIFFICULTY_XP[g.difficulty] ?? 0 : 0);
+                }, 0),
+              })}
+          </span>
+          <div className="lrn-badges-row" aria-label="Earned skill badges">
+            <Award size={14} className="lrn-badges-icon" aria-hidden="true" />
+            <span className="lrn-badges-label">Badges:</span>
+            {badges.map((cat) => {
+              const c = CATEGORIES.find((x) => x.id === cat);
+              return (
+                <span key={cat} className="lrn-badge-chip" style={{ '--badge-color': c?.color ?? '#f97316' }}>
+                  {c && <c.Icon size={11} aria-hidden="true" />}
+                  {c ? t(c.tKey) : cat}
+                </span>
+              );
+            })}
+          </div>
+          {upNextGuide && (
+            <button
+              type="button"
+              className="lrn-up-next"
+              onClick={() => {
+                setActiveCategory(upNextGuide.category || 'all');
+                setExpandedId(upNextGuide.id);
+                setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+              }}
+            >
+              <span className="lrn-up-next-thumb" aria-hidden="true">
+                {(() => { const c = categoryMap[upNextGuide.category]; return c ? <c.Icon size={18} aria-hidden="true" /> : <BookOpen size={18} aria-hidden="true" />; })()}
+              </span>
+              <span className="lrn-up-next-text">
+                <b>{t('learn.page.upNext', { title: upNextGuide.title })}</b>
+                <span>{t(`learn.page.difficulty.${upNextGuide.difficulty}`, { defaultValue: upNextGuide.difficulty })} · {upNextGuide.minutes} min · {upNextGuide.xp} XP</span>
+              </span>
+            </button>
+          )}
+        </div>
+        {/* ── Turn skills into income ─────────────────────────────────── */}
+        <div className="lrn-side-card">
+          <h3 className="lrn-side-title">{t('learn.page.incomeCardTitle')}</h3>
+          <p className="lrn-side-hint">{t('learn.page.incomeCardHint')}</p>
+          <Link to={persona === 'helper' ? '/dashboard?tab=skills' : '/join?mode=helper'} className="lrn-hero-cta lrn-side-cta">{t('learn.page.incomeCardCta')}</Link>
+        </div>
+        {/* ── Share what you know ─────────────────────────────────────── */}
+        <div className="lrn-side-card">
+          <h3 className="lrn-side-title">{t('learn.page.shareCardTitle')}</h3>
+          <p className="lrn-side-hint">{t('learn.page.shareCardHint')}</p>
+          {canSubmitGuide && (
+            <button
+              type="button"
+              className="lrn-hero-submit-btn lrn-side-submit"
+              onClick={() => { setSubmitForm(EMPTY_SUBMISSION); setSubmitSuccess(false); setShowSubmitModal(true); }}
+            >
+              + {t('learn.page.modal.title')}
+            </button>
+          )}
+        </div>
+      </aside>
+        </div>
+
+      </div>
       {/* ── XP toast ──────────────────────────────────────────────────────── */}
       {voteError && (
         <div className="lrn-xp-toast is-error" role="alert">
