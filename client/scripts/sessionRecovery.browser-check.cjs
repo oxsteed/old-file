@@ -91,7 +91,9 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     const logoutTab = await context.newPage();
     await logoutTab.goto(fixture.origin + '/post-job');
     await logoutTab.getByRole('textbox', { name: /Job Title/i }).waitFor();
-    await logoutTab.getByRole('button', { name: /Open menu/i }).click();
+    // Sign out lives in the account drawer now, not in the hamburger menu
+    // (which opens primary navigation only). Open it from the avatar.
+    await logoutTab.getByRole('button', { name: 'Account', exact: true }).click();
     await logoutTab.getByRole('button', { name: /Sign out/i, exact: true }).click();
     await page.waitForURL('**/login');
     assert.equal(await title.count(), 0);
