@@ -93,6 +93,7 @@
   "/helper-dashboard",
   "/helper/clients",
   "/helper/payouts",
+  "/helper/profile/edit",
   "/helpers",
   "/helpers/:id",
   "/helpers/public/:helperId",

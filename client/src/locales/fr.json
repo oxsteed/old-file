@@ -17461,7 +17461,10 @@
     "allDay": "Toute la journée",
     "travelAdded": "Temps de trajet bloqué.",
     "blockTravel": "Bloquer le temps de trajet",
-    "travelBlock": "Trajet"
+    "travelBlock": "Trajet",
+    "closed": "Fermé",
+    "copyWeekdays": "Copier lun-ven au samedi",
+    "copiedToSaturday": "Le samedi correspond désormais au lundi."
   },
   "cancellationModal": {
     "cancelJob": "Annuler la Mission",
@@ -37034,7 +37037,46 @@
     "autoSaveHint": "Les modifications de cette section sont enregistrées lorsque vous ajoutez, modifiez ou supprimez des éléments.",
     "savingStatus": "Enregistrement…",
     "saveError": "Échec de l’enregistrement. Réessayez.",
-    "sectionMedia": "Médias"
+    "sectionMedia": "Médias",
+    "completenessCount": "{{done}} sur {{total}} terminés",
+    "nextMissing": "Suivant : ajoutez votre {{check}}",
+    "completeAll": "Profil complet. Beau travail.",
+    "showPreview": "Aperçu",
+    "backToEditing": "Retour à la modification",
+    "completenessStrip": "Complétude du profil",
+    "checkBio": "Bio",
+    "checkHeadline": "Titre",
+    "checkMinRate": "Tarif min.",
+    "checkService": "Service",
+    "checkFaq": "FAQ",
+    "checkPolicy": "Politique",
+    "checkPhoto": "Photo",
+    "checkSchedule": "Horaires",
+    "groupYourProfile": "Votre profil",
+    "groupWhatYouOffer": "Ce que vous proposez",
+    "groupTrustDetails": "Confiance et détails",
+    "charCount": "{{count}} sur {{max}} caractères",
+    "radiusMiles": "{{miles}} miles",
+    "trustTitle": "Vérifications de confiance",
+    "trustIdVerified": "Identité vérifiée",
+    "trustIdNotVerified": "Identité non vérifiée",
+    "trustBgPending": "Vérification des antécédents en attente",
+    "trustBgChecked": "Vérification des antécédents terminée",
+    "verifiedIdLine": "Votre identité est vérifiée.",
+    "bgPendingLine": "La vérification des antécédents est toujours en attente. Les clients voient l'identité vérifiée, mais pas le badge de vérification des antécédents tant qu'elle n'est pas terminée.",
+    "bgCheckedLine": "La vérification des antécédents est terminée.",
+    "idNotVerifiedLine": "Votre identité n'est pas encore vérifiée. Vérifiez votre identité pour afficher le badge vérifié et publier votre profil.",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "linkCopyFailed": "Impossible de copier le lien.",
+    "perItemSaveLabel": "Enregistrement par élément :",
+    "perItemSaveServices": "ajouter, modifier ou supprimer un service l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveSkills": "ajouter ou supprimer une compétence l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveFaqs": "ajouter, modifier ou supprimer une question l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSavePolicies": "ajouter, modifier ou supprimer une politique l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSavePhotos": "ajouter ou supprimer une photo l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveMedia": "publier, modifier ou supprimer une publication l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "endorsementsNote": "Les recommandations proviennent uniquement des missions terminées, une par client et par compétence. Vous ne pouvez pas les ajouter vous-même."
   },
   "chatLiveStatus": {
     "sending": "Envoi…",
@@ -45726,7 +45768,8 @@
   "priceGuide": {
     "similarJobs": "Les offres similaires prévoient ${{lo}}-${{hi}}/h",
     "helperRange": "Les aides comme vous facturent ${{lo}}-${{hi}}/h",
-    "sampleNote": "Basé sur {{n}} tarifs récents"
+    "sampleNote": "Basé sur {{n}} tarifs récents",
+    "label": "Guide des prix :"
   },
   "savedSearch": {
     "saveThisSearch": "Enregistrer cette recherche",
@@ -47240,6 +47283,9 @@
     "done": "Terminé",
     "todo": "À faire",
     "failed": "Une erreur s'est produite. Veuillez réessayer."
+  },
+  "helperProfileEdit": {
+    "title": "Modifier le profil"
   },
   "helperPayouts": {
     "title": "Versements",

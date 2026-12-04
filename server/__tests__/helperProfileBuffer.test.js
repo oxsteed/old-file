@@ -156,4 +156,32 @@ describe('helper profile booking buffer setting', () => {
     expect(res.body.profile_headline).toBe('Fixer');
     expect(res.body.code).toBeUndefined();
   });
+
+  // Slice B (helper profile edit redesign): the Qualifications verified
+  // callout and the Visibility trust card render from the real flags, so
+  // /me must carry them. The columns already exist on helper_profiles
+  // (the recommendation engine reads them server-side); this pins the
+  // response surface, not the columns.
+  test('GET /me returns identity and background check flags', async () => {
+    mockGrantFacts();
+    mockQuery
+      .mockResolvedValueOnce({
+        rows: [{
+          profile_headline: 'Local helper',
+          booking_buffer_minutes: 30,
+          is_identity_verified: true,
+          is_background_checked: false,
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp()).get('/api/helper-profile/me');
+
+    expect(res.status).toBe(200);
+    expect(res.body.is_identity_verified).toBe(true);
+    expect(res.body.is_background_checked).toBe(false);
+  });
 });

@@ -369,3 +369,25 @@
     flex-direction: column;
   }
 }
+
+/* ── Copy weekdays ── */
+.hae-copy-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.hae-copy-btn {
+  padding: 0.5rem 0.875rem;
+  background: var(--card-bg);
+  color: var(--app-text);
+  border: 1.5px solid var(--border-color);
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.hae-copy-btn:hover {
+  border-color: var(--primary-color);
+}

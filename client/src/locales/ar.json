@@ -18347,7 +18347,10 @@
     "allDay": "طوال اليوم",
     "travelAdded": "تم حظر وقت السفر.",
     "blockTravel": "حظر وقت السفر",
-    "travelBlock": "سفر"
+    "travelBlock": "سفر",
+    "closed": "مغلق",
+    "copyWeekdays": "نسخ الاثنين-الجمعة إلى السبت",
+    "copiedToSaturday": "أصبح يوم السبت مطابقًا ليوم الاثنين."
   },
   "cancellationSettings": {
     "pageTitle": "سياسات الدفع والإلغاء",
@@ -37145,7 +37148,46 @@
     "autoSaveHint": "تُحفظ التغييرات في هذا القسم عند إضافة العناصر أو تعديلها أو حذفها.",
     "savingStatus": "جارٍ الحفظ…",
     "saveError": "تعذّر الحفظ. حاول مرة أخرى.",
-    "sectionMedia": "الوسائط"
+    "sectionMedia": "الوسائط",
+    "completenessCount": "{{done}} من {{total}} مكتمل",
+    "nextMissing": "التالي: أضف {{check}}",
+    "completeAll": "الملف الشخصي مكتمل. عمل رائع.",
+    "showPreview": "معاينة",
+    "backToEditing": "العودة إلى التحرير",
+    "completenessStrip": "اكتمال الملف الشخصي",
+    "checkBio": "نبذة",
+    "checkHeadline": "عنوان",
+    "checkMinRate": "الحد الأدنى للسعر",
+    "checkService": "خدمة",
+    "checkFaq": "سؤال شائع",
+    "checkPolicy": "سياسة",
+    "checkPhoto": "صورة",
+    "checkSchedule": "جدول",
+    "groupYourProfile": "ملفك الشخصي",
+    "groupWhatYouOffer": "ما تقدمه",
+    "groupTrustDetails": "الثقة والتفاصيل",
+    "charCount": "{{count}} من {{max}} حرفًا",
+    "radiusMiles": "{{miles}} ميل",
+    "trustTitle": "فحوصات الثقة",
+    "trustIdVerified": "تم التحقق من الهوية",
+    "trustIdNotVerified": "لم يتم التحقق من الهوية",
+    "trustBgPending": "فحص الخلفية قيد الانتظار",
+    "trustBgChecked": "اكتمل فحص الخلفية",
+    "verifiedIdLine": "تم التحقق من هويتك.",
+    "bgPendingLine": "لا يزال فحص الخلفية قيد الانتظار. يرى العملاء أن الهوية موثقة، لكنهم لن يروا شارة فحص الخلفية حتى يكتمل.",
+    "bgCheckedLine": "اكتمل فحص الخلفية.",
+    "idNotVerifiedLine": "لم يتم التحقق من هويتك بعد. تحقق من هويتك لعرض شارة التوثيق وإدراج ملفك الشخصي.",
+    "copyLink": "نسخ الرابط",
+    "linkCopied": "تم نسخ الرابط",
+    "linkCopyFailed": "تعذّر نسخ الرابط.",
+    "perItemSaveLabel": "حفظ لكل عنصر:",
+    "perItemSaveServices": "إضافة خدمة أو تعديلها أو إزالتها يحفظها فورًا. لا حاجة لاستخدام شريط الحفظ أدناه.",
+    "perItemSaveSkills": "إضافة مهارة أو إزالتها يحفظها فورًا. لا حاجة لاستخدام شريط الحفظ أدناه.",
+    "perItemSaveFaqs": "إضافة سؤال أو تعديله أو إزالته يحفظه فورًا. لا حاجة لاستخدام شريط الحفظ أدناه.",
+    "perItemSavePolicies": "إضافة سياسة أو تعديلها أو إزالتها يحفظها فورًا. لا حاجة لاستخدام شريط الحفظ أدناه.",
+    "perItemSavePhotos": "إضافة صورة أو إزالتها يحفظها فورًا. لا حاجة لاستخدام شريط الحفظ أدناه.",
+    "perItemSaveMedia": "نشر منشور أو تعديله أو إزالته يحفظه فورًا. لا حاجة لاستخدام شريط الحفظ أدناه.",
+    "endorsementsNote": "التوصيات تأتي من الأعمال المكتملة فقط، توصية واحدة لكل عميل لكل مهارة. لا يمكنك إضافتها بنفسك."
   },
   "chatLiveStatus": {
     "sending": "جارٍ الإرسال…",
@@ -45840,7 +45882,8 @@
   "priceGuide": {
     "similarJobs": "الوظائف المشابهة بميزانية ${{lo}}-${{hi}} / ساعة",
     "helperRange": "المساعدون مثلك يتقاضون ${{lo}}-${{hi}} / ساعة",
-    "sampleNote": "استناداً إلى {{n}} من الأسعار الأخيرة"
+    "sampleNote": "استناداً إلى {{n}} من الأسعار الأخيرة",
+    "label": "إرشادات الأسعار:"
   },
   "savedSearch": {
     "saveThisSearch": "حفظ هذا البحث",
@@ -47354,6 +47397,9 @@
     "done": "تم",
     "todo": "مطلوب",
     "failed": "حدث خطأ. يرجى المحاولة مرة أخرى."
+  },
+  "helperProfileEdit": {
+    "title": "تعديل الملف الشخصي"
   },
   "helperPayouts": {
     "title": "المدفوعات",
