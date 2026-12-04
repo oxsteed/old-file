@@ -485,6 +485,18 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
     onNavigate?.();
   };
 
+  // Spec 6.1: focus the first item when the menu opens. The camera control
+  // is the first focusable element in the panel, so one Tab from here lands
+  // on Profile in the customer menu (the workspace row is not focusable
+  // without organizations). Escape still returns focus to the avatar via
+  // useNavDisclosure.
+  useEffect(() => {
+    if (!open) return undefined;
+    const panel = containerRef.current?.querySelector('.ox-nav-account-panel');
+    panel?.querySelector('button:not([disabled]), a[href]')?.focus();
+    return undefined;
+  }, [open, containerRef]);
+
   const onPhoto = async (event) => {
     const file = event.target.files && event.target.files[0];
     event.target.value = '';
@@ -634,10 +646,10 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
 
             <div className="ox-acct-pair">
               {settings && (
-                <PrefetchLink to={settings.to} className="ox-acct-row" onClick={close}>{t(settings.labelKey)}</PrefetchLink>
+                <PrefetchLink to={settings.to} className="ox-acct-row" aria-current={navbarLinkActive(settings, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(settings.labelKey)}</PrefetchLink>
               )}
               {help && (
-                <PrefetchLink to={help.to} className="ox-acct-row" onClick={close}>{t(help.labelKey)}</PrefetchLink>
+                <PrefetchLink to={help.to} className="ox-acct-row" aria-current={navbarLinkActive(help, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(help.labelKey)}</PrefetchLink>
               )}
             </div>
             <button type="button" className="ox-nav-signout" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>
