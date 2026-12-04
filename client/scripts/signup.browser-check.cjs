@@ -24,6 +24,7 @@ async function fixture() {
     '../context/LanguageContext': `export const useLanguage=()=>({language:window.language,setLanguage:()=>{},availableLanguages:[{code:window.language,name:window.language,nativeName:window.language}]});`,
     '../context/ThemeContext': `export const useTheme=()=>({isDark:document.documentElement.classList.contains('dark'),toggleTheme:()=>document.documentElement.classList.toggle('dark')});`,
     '../api/geo': `export const suggestLocation=async()=>[];`,
+    '../api/accessControl': `export const fetchAccessAreas=async()=>{window.calls.push({url:'access-areas'});return {invited:(window.invitedSectors||[]).map((sector,i)=>({sector,justClaimed:i===0}))};};`,
     '../api/axios': `export default {
     get: async () => ({ data: { capabilities: { customerFirstSignup: { available: window.customerFirst } } } }),
     post:async(url,payload)=>{
@@ -106,7 +107,7 @@ async function fixture() {
       nav>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:16px;gap:10px}nav a{display:inline-flex;align-items:center;gap:8px;color:var(--color-text);text-decoration:none}nav>div>div{display:flex;gap:10px;align-items:center}nav button{min-height:44px}
       [data-footer]{padding:24px;text-align:center;color:var(--color-text-muted)}
     </style></head><body><div id="root"></div><script>
-      window.signedIn=${params.has('signedIn')};window.missingInvite=${params.has('missingInvite')};window.embedded=${params.has('embedded')};window.customerFirst=${params.has('customerFirst')};window.missingApplication=${params.has('missingApplication')};window.calls=[];window.language=${JSON.stringify(lang)};window.failure='';
+      window.signedIn=${params.has('signedIn')};window.missingInvite=${params.has('missingInvite')};window.embedded=${params.has('embedded')};window.customerFirst=${params.has('customerFirst')};window.missingApplication=${params.has('missingApplication')};window.invitedSectors=${JSON.stringify((params.get('invitedSectors')||'').split(',').filter(Boolean))};window.calls=[];window.language=${JSON.stringify(lang)};window.failure='';
       window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.common=${JSON.stringify(common).replace(/</g,'\\u003c')};
       window.translate=(key,options={})=>{const read=c=>key.split('.').reduce((v,k)=>v?.[k],c);const value=read(window.catalog)??read(window.common);return(typeof value==='string'?value:options.defaultValue||key).replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(options[k]??''));};
     </script><script src="/app.js"></script></body></html>`);
@@ -118,24 +119,20 @@ async function fill(page){for(const [id,value] of Object.entries({firstName:'Syn
   await page.locator('#country').selectOption('US');await page.locator('#state').selectOption('OH');await page.locator('#zipCode').fill('45502');await page.locator('#ageConfirmed').check();await page.locator('#termsAccepted').check();}
 async function submit(page){await page.locator('button[type="submit"]').click();await page.locator('[autocomplete="one-time-code"]').waitFor();}
 
-test('customer-first signup presents goals and gathers approval details in the same flow', { timeout: 90_000 }, async () => {
+test('customer-first signup has no goal picker; a deep-linked goal still gathers approval details', { timeout: 90_000 }, async () => {
   const app = await fixture();
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     for (const [goal, intent] of [['customer', 'find_help'], ['helper', 'offer_services'], ['business_owner', 'run_business']]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       const owner = goal === 'business_owner';
-      await open(page, `${app.url}/join?customerFirst${owner ? '&missingApplication' : ''}`);
-      const choices = page.locator('.signup-mode-section');
-      await choices.getByText('Offer services', { exact: true }).waitFor();
-      assert.ok(await choices.getByText('Run a business', { exact: true }).isVisible());
-      assert.match(await choices.innerText(), /Everyone starts with customer access/);
-      assert.doesNotMatch(await choices.innerText(), /mode|switcher/i);
-      // WP-104: no ?mode= preset. The intent cards are the choice; the
-      // customer intent is selected by default and the other cards are
-      // picked on the page.
-      if (goal !== 'customer') await choices.getByText(goal === 'helper' ? 'Offer services' : 'Run a business', { exact: true }).click();
-      assert.equal(await choices.locator(`input[value="${intent}"]`).isChecked(), true);
+      const link = { customer: '', helper: '&goal=helper', business_owner: '&goal=business-owner' }[goal];
+      await open(page, `${app.url}/join?customerFirst${link}${owner ? '&missingApplication' : ''}`);
+      // Everyone is created as a customer: no goal cards, no "more ways", no
+      // admission note. A goal from a deep link rides along unseen.
+      assert.equal(await page.locator('.signup-mode-section, .signup-more-goals, .signup-admission-help, input[type=radio]').count(), 0);
+      assert.match(await page.locator('.signup-card-header').innerText(), /One account\. Start as a customer\./);
+      assert.equal(await page.locator('input[type=hidden][name="signupIntent"]').inputValue(), intent);
       await fill(page);
       await submit(page);
       await page.evaluate((unavailable) => { window.failure = 'success'; window.failApplication = unavailable; }, owner);
@@ -186,15 +183,13 @@ test('non-application personas receive a safe admission handoff after verificati
   const app = await fixture();
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
-    for (const [choice, destination, admission] of [
-      ['Join a business team', '/vortex', /invitation|membership/i],
-      ['Work at a restaurant', '/vortex', /invitation|membership/i],
-      ['Participate in OxSteed Credit', '/credit/apply', /owning program/i],
+    for (const [goal, destination, admission] of [
+      ['business-team', '/vortex', /invitation|membership/i],
+      ['restaurant-team', '/vortex', /invitation|membership/i],
+      ['credit-participant', '/credit/apply', /owning program/i],
     ]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-      await open(page, `${app.url}/join?customerFirst`);
-      await page.getByText('More ways to use OxSteed', { exact: true }).click();
-      await page.getByText(choice, { exact: true }).click();
+      await open(page, `${app.url}/join?customerFirst&goal=${goal}`);
       await fill(page); await submit(page);
       await page.evaluate(() => { window.failure = 'success'; });
       await page.locator('[autocomplete="one-time-code"]').fill('123456');
@@ -219,12 +214,9 @@ test('standalone and native modal layouts, light/dark, RTL, zoom and focus',asyn
       assert.equal(await page.locator('#ageConfirmed').isChecked(),false);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`overflow ${embedded}/${width}/${dark}`);
       assert.equal(await page.locator('label[for="password"]').count(),1);
-      // Investor reporting is private and invite-only, so the public picker
-      // contains the remaining 17 catalog paths only.
-      assert.equal(await page.locator('input[type="radio"]').count(),17);
-      assert.equal(await page.locator('.signup-common-goals input').count(),3);
-      assert.equal(await page.locator('.signup-more-goals').getAttribute('open'),null);
-      assert.equal(await page.locator('input[type=radio]:visible').count(),3);
+      // No goal picker: every account starts as a customer.
+      assert.equal(await page.locator('input[type="radio"]').count(),0);
+      assert.equal(await page.locator('input[name="signupIntent"]').inputValue(),'find_help');
       const font=await page.locator('#email').evaluate(el=>getComputedStyle(el).fontSize);assert.equal(font,'16px');
       if(width===390||width===1366)await page.screenshot({path:path.join(screenshots,`${embedded?'modal':'standalone'}-${width}-${dark?'dark':'light'}.png`),fullPage:true,animations:'disabled'});
       if(embedded){await page.locator('#firstName').focus();await page.keyboard.press('Escape');await page.locator('[role="dialog"]').waitFor({state:'hidden'});assert.equal(await page.locator('#trigger').evaluate(el=>el===document.activeElement),true);}
@@ -244,11 +236,10 @@ test('age, drafts, errors, intents, referrals, OTP paste, routing and edit/resta
   const app=await fixture();const browser=await chromium.launch({channel: 'chrome',headless:true});
   try{
     for(const mode of ['customer','helper','business_owner']){
-      const page=await browser.newPage();await open(page,`${app.url}/join?customerFirst&ref=REFTEST`);
+      const goal={customer:'',helper:'&goal=helper',business_owner:'&goal=business-owner'}[mode];
+      const page=await browser.newPage();await open(page,`${app.url}/join?customerFirst&ref=REFTEST${goal}`);
       const intent={customer:'find_help',helper:'offer_services',business_owner:'run_business'}[mode];
-      // WP-104: no ?mode= preset; the intent is picked on the cards.
-      if(mode!=='customer')await page.getByText(mode==='helper'?'Offer services':'Run a business',{exact:true}).click();
-      assert.equal(await page.locator(`input[value="${intent}"]`).isChecked(),true);
+      assert.equal(await page.locator('input[name="signupIntent"]').inputValue(),intent);
       await fill(page);await page.locator('#ageConfirmed').uncheck();await page.locator('button[type="submit"]').click();
       assert.equal(await page.locator('#ageConfirmed').evaluate(el=>el===document.activeElement),true);
       assert.equal(await page.evaluate(()=>window.calls.length),0);
@@ -304,19 +295,9 @@ test('legacy drafts restore without passwords/implicit age and resend stays sing
   }finally{await browser.close();await app.close();}
 });
 
-test('goal-first discovery keeps every catalog path and direct links skip discovery', {timeout:90_000}, async()=>{
+test('deep links still carry every public goal without a picker', {timeout:90_000}, async()=>{
   const app=await fixture();const browser=await chromium.launch({channel:'chrome',headless:true});
   try {
-    const page=await browser.newPage({viewport:{width:390,height:844}});
-    await open(page, app.url+'/join');
-    const more=page.getByText('More ways to use OxSteed',{exact:true});
-    await more.focus();await page.keyboard.press('Enter');
-    assert.equal(await page.locator('input[type=radio]:visible').count(),17);
-    await page.getByText('Consult for clients',{exact:true}).click();
-    await page.reload();await page.locator('#email').waitFor();
-    assert.equal(await page.locator('input[value=consult]').isVisible(),true,'specialized draft stays discoverable');
-    assert.equal(await page.locator('input[value=consult]').isChecked(),true);
-    await page.close();
     const drafted=await browser.newPage();
     await drafted.addInitScript(()=>sessionStorage.setItem('oxsteed:join-draft:v1',JSON.stringify({
       form:{signupIntent:'offer_services',email:'draft@example.test'},registrationToken:'old-pending',otpSent:true,
@@ -326,23 +307,39 @@ test('goal-first discovery keeps every catalog path and direct links skip discov
     assert.equal(await drafted.locator('#email').inputValue(),'draft@example.test');
     await drafted.close();
     const {SIGNUP_PERSONAS}=await import('../src/utils/signupPersonas.js');
+    const direct=await browser.newPage({viewport:{width:390,height:844}});
     for(const persona of SIGNUP_PERSONAS){
-      const direct=await browser.newPage({viewport:{width:390,height:844}});
+      await direct.evaluate(()=>sessionStorage.clear()).catch(()=>{});
       await open(direct, app.url+'/join?goal='+encodeURIComponent(persona.id));
-      assert.equal(await direct.locator('.signup-selected-goal').count(),1,persona.id);
-      assert.equal(await direct.locator('input[type=radio]:visible').count(),0,persona.id);
-      await direct.getByRole('button',{name:'Change goal',exact:true}).click();
-      assert.equal(await direct.locator(`input[value="${persona.intent}"]`).isChecked(),true,persona.id);
-      assert.equal(await direct.locator(`input[value="${persona.intent}"]`).isVisible(),true,persona.id);
-      assert.equal(await direct.locator(`input[value="${persona.intent}"]`).evaluate(el=>el===document.activeElement),true);
-      await direct.close();
+      assert.equal(await direct.locator('input[type=radio]').count(),0,persona.id);
+      assert.equal(await direct.locator('input[name="signupIntent"]').inputValue(),persona.intent,persona.id);
     }
+    await direct.close();
     for(const query of ['mode=driver','intent=consult']){
-      const direct=await browser.newPage();await open(direct,app.url+'/join?'+query);
-      assert.equal(await direct.locator('.signup-selected-goal').count(),1);
-      await fill(direct);await submit(direct);
-      assert.equal(await direct.evaluate(()=>window.calls.find(c=>c.url.endsWith('/start')).payload.signupIntent),query.includes('driver')?'ship_goods':'consult');
-      await direct.close();
+      const page=await browser.newPage();await open(page,app.url+'/join?'+query);
+      await fill(page);await submit(page);
+      assert.equal(await page.evaluate(()=>window.calls.find(c=>c.url.endsWith('/start')).payload.signupIntent),query.includes('driver')?'ship_goods':'consult');
+      await page.close();
+    }
+  }finally{await browser.close();await app.close();}
+});
+
+test('an invite tied to the verified email opens its welcome screen after sign-up', async()=>{
+  const app=await fixture();const browser=await chromium.launch({channel:'chrome',headless:true});
+  try{
+    for(const [query,route] of [
+      ['invitedSectors=restaurant_owner','/access/welcome/restaurant_owner'],
+      ['invitedSectors=restaurant_owner,investor&sector=investor','/access/welcome/investor'],
+      ['sector=investor','/dashboard'],
+    ]){
+      const page=await browser.newPage();await open(page,`${app.url}/join?customerFirst&${query}`);
+      await fill(page);await submit(page);
+      assert.equal(await page.evaluate(()=>window.calls.find(c=>c.url.endsWith('/start')).payload.signupIntent),'find_help');
+      await page.evaluate(()=>{window.failure='success';});await page.locator('[autocomplete="one-time-code"]').fill('123456');
+      await page.waitForFunction(expected=>document.querySelector('[data-route]').textContent===expected,route);
+      assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.url==='access-areas').length),1);
+      assert.equal(await page.evaluate(()=>window.registeredUser.role),'customer');
+      await page.close();
     }
   }finally{await browser.close();await app.close();}
 });

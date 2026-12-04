@@ -40,7 +40,9 @@ const COPY = {
   ],
 };
 const enabled = () =>
-  process.env.RESTAURANT_GIFT_CARD_DELIVERY_ENABLED === 'true';
+  process.env.RESTAURANT_GIFT_CARD_DELIVERY_ENABLED === 'true'
+  // Access control center: registry level Off also stops delivery.
+  && require('./access/featureRegistry').isLevelOn('restaurantGiftCards');
 function integer(value, field) {
   const n = strictInteger(value, { min: 0 });
   if (!Number.isSafeInteger(n) || n < 0)

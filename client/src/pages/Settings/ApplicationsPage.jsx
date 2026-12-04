@@ -490,6 +490,28 @@ function AccountApplications({ accountId, epoch }) {
     }
   };
 
+  // Access page hand-off (/settings/applications?apply=<capability>): start
+  // (or reopen) that application in the same editor, once, after the page
+  // has loaded. An unknown or no-longer-applyable capability is ignored.
+  const applyHandled = useRef(false);
+  const applyParam = params.get('apply');
+  useEffect(() => {
+    if (applyHandled.current || loading || !applyParam || busy) return;
+    applyHandled.current = true;
+    const next = new URLSearchParams(params);
+    next.delete('apply');
+    const open = requests.find((r) => r.capability === applyParam && OPEN.includes(r.status));
+    if (open) {
+      next.set('request', open.id);
+      setParams(next, { replace: true });
+      setOpenId(String(open.id));
+      return;
+    }
+    setParams(next, { replace: true });
+    if (applyable.some((p) => p.capability === applyParam)) startApplication(applyParam);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, applyParam, busy]);
+
   // G-3: pending team invitations are decided here, not only in
   // BusinessHub. Accepting changes membership, so the projection is
   // refreshed for the nav and switcher.

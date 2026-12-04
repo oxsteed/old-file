@@ -10,6 +10,7 @@ import { initMobileBridge } from './utils/mobileBridge';
 import { i18nReady } from './i18n';
 import { installGlobalChunkReload } from './utils/lazyWithRetry';
 import { applyServerLaunchVisibility } from './utils/launchScope';
+import { readPreviewAs, writePreviewAs } from './utils/featureAccess';
 import {
   clearBootstrapRecoveryMarker,
   recoverFromBootstrapFailure,
@@ -97,7 +98,16 @@ warmServiceWorkerAssets();
 // and the server-side launch gates stay fail-closed regardless.
 async function fetchServerLaunchVisibility() {
   try {
-    const res = await fetch('/api/launch-visibility', { credentials: 'same-origin', cache: 'no-store' });
+    // Access control center: an admin's "Preview as" audience also applies
+    // to launch visibility (the server ignores it for everyone else).
+    const fromUrl = new URLSearchParams(window.location.search).get('previewAs');
+    if (fromUrl) writePreviewAs(fromUrl === 'off' ? null : fromUrl);
+    const previewAs = readPreviewAs();
+    const res = await fetch('/api/launch-visibility', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: previewAs ? { 'X-OxSteed-Preview-As': previewAs } : undefined,
+    });
     if (!res.ok) return;
     applyServerLaunchVisibility(await res.json());
   } catch {

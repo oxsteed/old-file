@@ -274,18 +274,29 @@ test('Track 4: review queue covers all four queues with stale-version and self-a
 });
 
 test('Track 4: admin invest review route is in the manifest, AdminApp, nav, and server allowlist', async () => {
+  const investGrants = [
+    'review_invest_participation',
+    'review_invest_opportunity_publish',
+    'review_invest_close',
+    'review_invest_release_proceeds',
+  ];
   const manifest = await read('src/admin/adminRouteManifest.js');
-  assert.match(manifest, /investReviewQueue: defineRoute\('\/admin\/invest\/review-queue'\)/);
+  assert.match(manifest, /investReviewQueue: defineRoute\('\/admin\/invest\/review-queue'/);
+  for (const grant of investGrants) {
+    assert.match(manifest, new RegExp(`investReviewQueue:[^\\n]*${grant}`), `${grant} must be in the investReviewQueue manifest grants`);
+  }
   const app = await read('src/admin/AdminApp.jsx');
   assert.match(app, /adminRoute\('investReviewQueue'\)\.relative/);
-  assert.match(app, /review_invest_participation/);
-  assert.match(app, /review_invest_opportunity_publish/);
-  assert.match(app, /review_invest_close/);
-  assert.match(app, /review_invest_release_proceeds/);
+  assert.match(
+    app,
+    /GrantGuard grants=\{adminRoute\('investReviewQueue'\)\.grants\}/,
+    'invest review route must guard with the manifest grants array',
+  );
   assert.match(app, /import\('\.\/pages\/InvestReviewQueue'\)/);
   const layout = await read('src/admin/layouts/AdminLayout.jsx');
   assert.match(layout, /routePath\('investReviewQueue'\)/);
   assert.match(layout, /adminNav\.investReviewQueue/);
+  assert.match(layout, /grants: INVEST_REVIEW_GRANTS/);
   const allowlist = await read('../server/utils/adminSpaRoutes.js');
   assert.ok(allowlist.includes("'/admin/invest/review-queue'"), 'allowlist entry');
 });
