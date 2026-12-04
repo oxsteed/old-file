@@ -6,9 +6,10 @@ import { useUndo } from '../hooks/useUndo';
 import UndoToast from './UndoToast';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
-import { ProgressBar, Btn, Input, Textarea, Select } from './dashboardUI';
+import { Btn, Input, Textarea, Select } from './dashboardUI';
 import CoverImageUpload from './profile/CoverImageUpload';
 import ProfileSlugField from './profile/ProfileSlugField';
+import TrustChecksCard from './profileStudio/TrustChecksCard';
 import { helperProfilePath } from '../utils/profileUrls';
 import ProfileStudioShell from './profileStudio/ProfileStudioShell';
 import ProfileMediaSection from './profileStudio/ProfileMediaSection';
@@ -24,6 +25,7 @@ import {
   formatHelperRateBits,
   isHelperCoreDirty,
   resolveHelperSaveBar,
+  resolveTrustCheckStates,
   serializeHelperCore,
   shouldPromptLeaveStickySection,
 } from '../utils/profileStudio';
@@ -106,6 +108,10 @@ export default function EditProfileTab() {
   const [coverImageUrl, setCoverImageUrl] = useState(null);
   const [profileSlug, setProfileSlug] = useState(null);
   const [profileSlugUpdatedAt, setProfileSlugUpdatedAt] = useState(null);
+  // Slice B: real verification flags from GET /helper-profile/me (D-1210).
+  // They drive the Qualifications verified callout and the Visibility
+  // trust card; they are never inferred from anything else.
+  const [verification, setVerification] = useState({ idVerified: false, bgChecked: false });
 
   const coreBaselineRef = useRef('');
   const coreSnapRef = useRef(null);
@@ -151,6 +157,10 @@ export default function EditProfileTab() {
         setCoverImageUrl(d.cover_image_url || d.cover_photo_url || null);
         setProfileSlug(d.profile_slug || null);
         setProfileSlugUpdatedAt(d.profile_slug_updated_at || null);
+        setVerification({
+          idVerified: !!d.is_identity_verified,
+          bgChecked: !!d.is_background_checked,
+        });
       })
       .catch(() => toast.error(t('helperDashboard.failedLoadProfile')))
       .finally(() => setLoading(false));
@@ -500,6 +510,20 @@ export default function EditProfileTab() {
     }
   };
 
+  // Slice B (mockup Cover panel): copy the public profile link. The URL
+  // uses the current host, exactly like the link ProfileSlugField displays,
+  // rather than a hardcoded oxsteed.com (see D-1211).
+  const copyProfileLink = async () => {
+    if (!profileSlug) return;
+    const url = `${window.location.origin}/h/${profileSlug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(t('profileStudio.linkCopied'));
+    } catch {
+      toast.error(t('profileStudio.linkCopyFailed'));
+    }
+  };
+
   // ── Profile completeness ─────────────────────────────────────────────────────
   const checks = [
     !!core.bio_long,
@@ -651,16 +675,38 @@ export default function EditProfileTab() {
   const removeDetailItem = (field, index) => setCore((c) => ({ ...c, [field]: (c[field] || []).filter((_, i) => i !== index) }));
 
   if (section === 'cover') {
+    // Slice B (mockup): the profile link lives here now, below the cover
+    // upload, not in Visibility. Same ProfileSlugField, same save behavior.
     sectionBody = (
-      <CoverImageUpload
-        embedded
-        currentCoverUrl={coverImageUrl}
-        onUploadSuccess={(url) => { setCoverImageUrl(url || null); markSaved(); }}
-        onError={(msg) => {
-          const s = typeof msg === 'string' ? msg : String(msg ?? '');
-          if (s) toast.error(s);
-        }}
-      />
+      <>
+        <CoverImageUpload
+          embedded
+          currentCoverUrl={coverImageUrl}
+          onUploadSuccess={(url) => { setCoverImageUrl(url || null); markSaved(); }}
+          onError={(msg) => {
+            const s = typeof msg === 'string' ? msg : String(msg ?? '');
+            if (s) toast.error(s);
+          }}
+        />
+        <div className="mt-5 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
+          <ProfileSlugField
+            type="helper"
+            initialSlug={profileSlug}
+            slugUpdatedAt={profileSlugUpdatedAt}
+            onChanged={(s) => { setProfileSlug(s); setProfileSlugUpdatedAt(new Date().toISOString()); toast.success(t('profileSlug.saved', { defaultValue: 'Profile link saved!' })); }}
+          />
+          {profileSlug && (
+            <button
+              type="button"
+              onClick={copyProfileLink}
+              className="mt-3 text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition"
+              data-track="ui.c78adb519b.16"
+            >
+              {t('profileStudio.copyLink')}
+            </button>
+          )}
+        </div>
+      </>
     );
   } else if (section === 'basics') {
     sectionBody = (
@@ -678,9 +724,15 @@ export default function EditProfileTab() {
         <Input label={t('helperDashboard.tagline')} value={core.profile_headline}
           onChange={e => setCore({ ...core, profile_headline: e.target.value })}
           placeholder={t('helperDashboard.taglinePlaceholder')} maxLength={280} />
+        <p className="text-right text-xs text-gray-500 -mt-2">
+          {t('profileStudio.charCount', { count: (core.profile_headline || '').length, max: 280 })}
+        </p>
         <Textarea label={t('helperDashboard.bio')} rows={5} value={core.bio_long}
           onChange={e => setCore({ ...core, bio_long: e.target.value })}
           placeholder={t('helperDashboard.bioPlaceholder')} maxLength={1500} />
+        <p className="text-right text-xs text-gray-500 -mt-2">
+          {t('profileStudio.charCount', { count: (core.bio_long || '').length, max: 1500 })}
+        </p>
         <div className="grid grid-cols-2 gap-3">
           <Input label={t('helperDashboard.minRate')} type="number" min="0" value={core.hourly_rate_min}
             onChange={e => setCore({ ...core, hourly_rate_min: e.target.value })} placeholder="45" />
@@ -691,6 +743,7 @@ export default function EditProfileTab() {
           source="helpers"
           category={services && services[0] ? services[0].category : ''}
           state={core.service_state}
+          callout
         />
         <div className="grid grid-cols-2 gap-3">
           <Input label={t('helperDashboard.city')} value={core.service_city}
@@ -698,9 +751,22 @@ export default function EditProfileTab() {
           <Input label={t('helperDashboard.state')} value={core.service_state}
             onChange={e => setCore({ ...core, service_state: e.target.value })} placeholder="TX" maxLength={2} />
         </div>
-        <Input label={t('helperDashboard.serviceRadius')} type="number" min="1" max="100"
-          value={core.service_radius_miles}
-          onChange={e => setCore({ ...core, service_radius_miles: e.target.value })} />
+        <div>
+          <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">
+            {t('helperDashboard.serviceRadius')}
+            {' · '}
+            {t('profileStudio.radiusMiles', { miles: Number(core.service_radius_miles) || 10 })}
+          </label>
+          <input
+            type="range"
+            min="1"
+            max="100"
+            value={Number(core.service_radius_miles) || 10}
+            onChange={e => setCore({ ...core, service_radius_miles: Number(e.target.value) })}
+            className="w-full accent-orange-500"
+            aria-label={t('helperDashboard.serviceRadius')}
+          />
+        </div>
         <div className="flex items-center gap-2">
           <input type="checkbox" id="avail-now" checked={!!core.is_available_now}
             onChange={e => setCore({ ...core, is_available_now: e.target.checked })}
@@ -745,7 +811,7 @@ export default function EditProfileTab() {
         id="ps-helper-qualifications"
         onSubmit={saveCore}
         className="space-y-5"
-        data-track="ui.c78adb519b.8"
+        data-track="ui.c78adb519b.8" data-track-private
       >
         <div className="space-y-2">
           <div className="flex items-center gap-2">
@@ -763,6 +829,40 @@ export default function EditProfileTab() {
         </div>
         {renderDetailList('license_details', 'helperDashboard.licensesTitle', 'helperDashboard.noLicenses', 'helperDashboard.addLicenseBtn')}
         {renderDetailList('insurance_details', 'helperDashboard.insuranceTitle', 'helperDashboard.noInsurance', 'helperDashboard.addInsuranceBtn')}
+        {(() => {
+          // Slice B (mockup): Verified callout from the real /me flags.
+          const checks = resolveTrustCheckStates({
+            isIdentityVerified: verification.idVerified,
+            isBackgroundChecked: verification.bgChecked,
+          });
+          const verified = checks.id === 'verified';
+          return (
+            <div
+              className={`rounded-xl border p-3 text-sm ${
+                verified
+                  ? 'border-emerald-700/50 bg-emerald-950/30 text-gray-300'
+                  : 'border-amber-700/50 bg-amber-950/30 text-gray-300'
+              }`}
+              role="note"
+            >
+              {verified ? (
+                <p>
+                  <span className="font-bold text-white">{t('profileStudio.verifiedIdLine')}</span>{' '}
+                  {checks.background === 'verified'
+                    ? t('profileStudio.bgCheckedLine')
+                    : t('profileStudio.bgPendingLine')}
+                </p>
+              ) : (
+                <p>
+                  {t('profileStudio.idNotVerifiedLine')}{' '}
+                  <Link to="/verify-identity" className="font-semibold text-orange-400 underline hover:text-orange-300">
+                    {t('helperDashboard.verifyId')}
+                  </Link>
+                </p>
+              )}
+            </div>
+          );
+        })()}
       </form>
     );
   } else if (section === 'hours') {
@@ -1087,21 +1187,7 @@ export default function EditProfileTab() {
             </button>
           </div>
         </div>
-        <div className="mb-5 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
-          <ProfileSlugField
-            type="helper"
-            initialSlug={profileSlug}
-            slugUpdatedAt={profileSlugUpdatedAt}
-            onChanged={(s) => { setProfileSlug(s); setProfileSlugUpdatedAt(new Date().toISOString()); toast.success(t('profileSlug.saved', { defaultValue: 'Profile link saved!' })); }}
-          />
-        </div>
-        <div className="mb-5 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-semibold text-white">{t('helperDashboard.profileCompleteness')}</span>
-            <span className={`text-sm font-bold ${pct === 100 ? 'text-emerald-400' : pct >= 60 ? 'text-orange-400' : 'text-red-400'}`}>{pct}%</span>
-          </div>
-          <ProgressBar pct={pct} color={pct === 100 ? 'bg-emerald-500' : pct >= 60 ? 'bg-orange-500' : 'bg-red-500'} />
-        </div>
+        <TrustChecksCard idVerified={verification.idVerified} bgChecked={verification.bgChecked} />
         <div className="space-y-2">
           {[
             { key: 'show_services', label: t('helperDashboard.sectionServices') },

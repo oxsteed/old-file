@@ -17461,7 +17461,10 @@
     "allDay": "Tout jounen an",
     "travelAdded": "Tan vwayaj la bloke.",
     "blockTravel": "Bloke tan vwayaj",
-    "travelBlock": "Vwayaj"
+    "travelBlock": "Vwayaj",
+    "closed": "Fèmen",
+    "copyWeekdays": "Kopye Len-Van nan Samdi",
+    "copiedToSaturday": "Samdi a kounye a menm jan ak Lendi."
   },
   "cancellationModal": {
     "cancelJob": "Anile Travay",
@@ -37051,7 +37054,21 @@
     "checkSchedule": "Orè",
     "groupYourProfile": "Pwofil ou",
     "groupWhatYouOffer": "Sa ou ofri",
-    "groupTrustDetails": "Konfyans ak detay"
+    "groupTrustDetails": "Konfyans ak detay",
+    "charCount": "{{count}} sou {{max}} karaktè",
+    "radiusMiles": "{{miles}} mil",
+    "trustTitle": "Verifikasyon konfyans",
+    "trustIdVerified": "ID verifye",
+    "trustIdNotVerified": "ID pa verifye",
+    "trustBgPending": "Verifikasyon background annatant",
+    "trustBgChecked": "Verifikasyon background fini",
+    "verifiedIdLine": "ID ou verifye.",
+    "bgPendingLine": "Verifikasyon background la poko fini. Kliyan yo wè ID verifye, men yo pap wè badj verifikasyon background la jiskaske li fini.",
+    "bgCheckedLine": "Verifikasyon background la fini.",
+    "idNotVerifiedLine": "ID ou poko verifye. Verifye ID ou pou montre badj verifye a epi mete pwofil ou an liy.",
+    "copyLink": "Kopye lyen an",
+    "linkCopied": "Lyen an kopye",
+    "linkCopyFailed": "Pa t kapab kopye lyen an."
   },
   "chatLiveStatus": {
     "sending": "Ap voye…",
@@ -45743,7 +45760,8 @@
   "priceGuide": {
     "similarJobs": "Travay ki sanble yo gen bidjè ${{lo}}-${{hi}}/è",
     "helperRange": "Ede tankou ou yo chaje ${{lo}}-${{hi}}/è",
-    "sampleNote": "Dapre {{n}} tarif resan"
+    "sampleNote": "Dapre {{n}} tarif resan",
+    "label": "Gid pri:"
   },
   "savedSearch": {
     "saveThisSearch": "Sove rechèch sa a",

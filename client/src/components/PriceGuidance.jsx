@@ -8,7 +8,7 @@ import api from '../api/axios';
  * source: 'helpers' -> "Helpers like you charge $X-$Y/hr" (from helper rates)
  * Renders nothing until the server returns usable stats; any failure stays silent.
  */
-export default function PriceGuidance({ source, category, state }) {
+export default function PriceGuidance({ source, category, state, callout = false }) {
   const { t } = useTranslation();
   const [guide, setGuide] = useState(null);
 
@@ -50,6 +50,23 @@ export default function PriceGuidance({ source, category, state }) {
     n: guide.n,
     defaultValue: `Based on ${guide.n} recent rates`,
   });
+
+  // Slice B: beside the rate fields in the helper editor the guidance
+  // renders as a labelled callout (mockup pattern). Same server-provided
+  // p25-p75 line, same sample note; only the frame changes.
+  if (callout) {
+    return (
+      <div
+        className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-gray-300"
+        role="note"
+        aria-label={line}
+      >
+        <span className="font-bold text-white">{t('priceGuide.label')}</span>{' '}
+        <span>{line}</span>
+        <span className="opacity-75"> · {note}</span>
+      </div>
+    );
+  }
 
   return (
     <p

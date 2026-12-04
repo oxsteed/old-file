@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import {
   HELPER_SECTION_IDS,
   HELPER_STICKY_SECTIONS,
@@ -12,6 +17,7 @@ import {
   buildBusinessStudioSummaryModel,
   buildHelperStudioSummaryModel,
   buildPublicProfileSummaryModel,
+  copyWeekdaySlotsToSaturday,
   createHelperSaveStatus,
   formatHelperPlace,
   formatHelperPreviewMeta,
@@ -21,9 +27,13 @@ import {
   publicProfileSummaryCardClassName,
   resolveHelperSaveBar,
   resolvePreviewField,
+  resolveTrustCheckStates,
   serializeHelperCore,
   shouldPromptLeaveStickySection,
 } from '../src/utils/profileStudio.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
 test('helper section completeness flags cover all section ids', () => {
   const empty = buildHelperSectionCompleteness({});
@@ -666,4 +676,301 @@ test('buildCompletenessStrip computes pct and first-missing target', () => {
   assert.equal(empty.doneCount, 0);
   assert.equal(empty.total, 0);
   assert.equal(empty.nextTarget, null);
+});
+
+// ── Slice B: helper profile edit redesign panels ────────────────────────────
+
+test('slice B: copyWeekdaySlotsToSaturday copies Monday onto Saturday only', () => {
+  const slots = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+    day,
+    active: day >= 1 && day <= 5,
+    start: '09:00',
+    end: '17:00',
+  }));
+  const out = copyWeekdaySlotsToSaturday(slots);
+  assert.notEqual(out, slots);
+  assert.equal(out[6].active, true);
+  assert.equal(out[6].start, '09:00');
+  assert.equal(out[6].end, '17:00');
+  // Monday-Friday and Sunday are untouched.
+  assert.equal(out[0].active, false);
+  assert.equal(out[1].active, true);
+  assert.equal(out[5].active, true);
+  // Input is not mutated.
+  assert.equal(slots[6].active, false);
+
+  // A Monday that is off turns Saturday off too, copying Monday's times
+  // verbatim (D-1209).
+  const satOn = slots.map((s) => (s.day === 6 ? { ...s, active: true, start: '10:00', end: '14:00' } : s));
+  const off = copyWeekdaySlotsToSaturday(
+    satOn.map((s) => (s.day === 1 ? { ...s, active: false } : s)),
+  );
+  assert.equal(off[6].active, false);
+  assert.equal(off[6].start, '09:00');
+  assert.equal(off[6].end, '17:00');
+  assert.equal(off[5].active, true);
+
+  // No Monday row: nothing changes.
+  const noMonday = slots.filter((s) => s.day !== 1);
+  assert.deepEqual(copyWeekdaySlotsToSaturday(noMonday), noMonday);
+});
+
+test('slice B: resolveTrustCheckStates maps real flags to card states', () => {
+  assert.deepEqual(
+    resolveTrustCheckStates({ isIdentityVerified: true, isBackgroundChecked: false }),
+    { id: 'verified', background: 'pending' },
+  );
+  assert.deepEqual(
+    resolveTrustCheckStates({ isIdentityVerified: false, isBackgroundChecked: false }),
+    { id: 'missing', background: 'pending' },
+  );
+  assert.deepEqual(
+    resolveTrustCheckStates({ isIdentityVerified: true, isBackgroundChecked: true }),
+    { id: 'verified', background: 'verified' },
+  );
+  assert.deepEqual(resolveTrustCheckStates({}), { id: 'missing', background: 'pending' });
+  assert.deepEqual(resolveTrustCheckStates(), { id: 'missing', background: 'pending' });
+});
+
+test('slice B: profile slug lives in Cover, not Visibility', () => {
+  const src = read('src/components/EditProfileTab.jsx');
+  const cover = src.slice(
+    src.indexOf("if (section === 'cover')"),
+    src.indexOf("} else if (section === 'basics')"),
+  );
+  assert.match(cover, /<ProfileSlugField/);
+  assert.match(cover, /profileStudio\.copyLink/);
+  assert.match(cover, /data-track="ui\.c78adb519b\.16"/);
+  // The Copy link handler builds the URL from the current host (D-1211).
+  assert.match(src, /\$\{window\.location\.origin\}\/h\/\$\{profileSlug\}/);
+
+  const visibility = src.slice(src.indexOf("} else if (section === 'visibility')"));
+  assert.doesNotMatch(visibility, /<ProfileSlugField/);
+  assert.doesNotMatch(visibility, /<ProgressBar/);
+  assert.match(visibility, /<TrustChecksCard/);
+
+  // Exactly one slug field in the whole editor: no duplication.
+  assert.equal((src.match(/<ProfileSlugField/g) || []).length, 1);
+});
+
+test('slice B: basics radius slider, character counters, price guidance callout', () => {
+  const src = read('src/components/EditProfileTab.jsx');
+  const basics = src.slice(
+    src.indexOf("} else if (section === 'basics')"),
+    src.indexOf("} else if (section === 'qualifications')"),
+  );
+  assert.match(basics, /type="range"/);
+  assert.match(basics, /min="1"/);
+  assert.match(basics, /max="100"/);
+  assert.match(basics, /service_radius_miles: Number\(e\.target\.value\)/);
+  assert.doesNotMatch(basics, /type="number" min="1" max="100"/);
+  assert.match(basics, /profileStudio\.charCount/);
+  assert.match(basics, /max: 280/);
+  assert.match(basics, /max: 1500/);
+  assert.match(basics, /profileStudio\.radiusMiles/);
+  assert.match(basics, /<PriceGuidance[\s\S]*?callout/);
+
+  // The callout restyles the guidance; the server copy is unchanged and
+  // the mockup's sample range is never hardcoded (D-1208).
+  const guidance = read('src/components/PriceGuidance.jsx');
+  assert.match(guidance, /callout = false/);
+  assert.match(guidance, /priceGuide\.label/);
+  assert.match(guidance, /Helpers like you charge/);
+  assert.doesNotMatch(guidance, /\$40-\$95/);
+  assert.doesNotMatch(guidance, /40–95/);
+});
+
+test('slice B: qualifications verified callout renders from real flags', () => {
+  const src = read('src/components/EditProfileTab.jsx');
+  const qualifications = src.slice(
+    src.indexOf("} else if (section === 'qualifications')"),
+    src.indexOf("} else if (section === 'hours')"),
+  );
+  assert.match(qualifications, /resolveTrustCheckStates/);
+  assert.match(qualifications, /profileStudio\.verifiedIdLine/);
+  assert.match(qualifications, /profileStudio\.bgPendingLine/);
+  assert.match(qualifications, /profileStudio\.bgCheckedLine/);
+  assert.match(qualifications, /profileStudio\.idNotVerifiedLine/);
+  assert.match(qualifications, /to="\/verify-identity"/);
+
+  // The flags arrive on /me (D-1210): additive select columns, no migration.
+  const route = read('../server/routes/helperProfile.js');
+  assert.match(route, /is_identity_verified, is_background_checked,/);
+  assert.match(src, /is_identity_verified/);
+  assert.match(src, /is_background_checked/);
+});
+
+test('slice B: hours week grid Mon-first with Closed and Copy control, overrides kept', () => {
+  const src = read('src/components/HelperAvailabilityEditor.jsx');
+  assert.match(src, /RENDER_ORDER = \[1, 2, 3, 4, 5, 6, 0\]/);
+  assert.match(src, /availability\.closed/);
+  assert.doesNotMatch(src, /availability\.unavailable/);
+  assert.match(src, /availability\.copyWeekdays/);
+  assert.match(src, /availability\.copiedToSaturday/);
+  assert.match(src, /data-track="ui\.008c76b67b\.7"/);
+  assert.match(src, /copyWeekdaySlotsToSaturday/);
+  // Overrides stay in the editor (D-1206): no helper calendar surface
+  // manages availability blocks.
+  assert.match(src, /hae-overrides-section/);
+  assert.match(src, /availability\.blockDates/);
+  assert.match(src, /availability\.blockHint/);
+});
+
+test('slice B: visibility trust card has no member-since and no pct bar', () => {
+  const card = read('src/components/profileStudio/TrustChecksCard.jsx');
+  assert.match(card, /profileStudio\.trustTitle/);
+  assert.match(card, /profileStudio\.trustIdVerified/);
+  assert.match(card, /profileStudio\.trustIdNotVerified/);
+  assert.match(card, /profileStudio\.trustBgPending/);
+  assert.match(card, /profileStudio\.trustBgChecked/);
+  assert.match(card, /to="\/verify-identity"/);
+  assert.doesNotMatch(card, /created_at/);
+  assert.doesNotMatch(card, /member since/i);
+
+  const tab = read('src/components/EditProfileTab.jsx');
+  const visibility = tab.slice(
+    tab.indexOf("} else if (section === 'visibility')"),
+    tab.indexOf('  return (\n    <ProfileStudioShell'),
+  );
+  assert.doesNotMatch(visibility, /profileCompleteness/);
+  // The pct logic itself stays for the header strip and pill.
+  assert.match(tab, /const pct = Math\.round/);
+});
+
+async function renderTrustCard(props) {
+  const mocks = {
+    'react-i18next': `export const useTranslation = () => ({ t: (key) => key });`,
+    'react-router-dom': `import React from 'react'; export const Link = ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>;`,
+  };
+  const result = await build({
+    stdin: {
+      contents: `import React from 'react';
+        import { renderToString } from 'react-dom/server';
+        import TrustChecksCard from './src/components/profileStudio/TrustChecksCard.jsx';
+        export const render = (props) => renderToString(<TrustChecksCard {...props} />);`,
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+      loader: 'jsx',
+    },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'cjs',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react-dom/*'],
+    loader: { '.css': 'empty' },
+    define: { 'import.meta.env': '{}' },
+    plugins: [{ name: 'trust-card-test', setup(plugin) {
+      plugin.onResolve({ filter: /.*/ }, ({ path: p }) => mocks[p]
+        ? { path: p, namespace: 'trust-card-test' } : undefined);
+      plugin.onLoad({ filter: /.*/, namespace: 'trust-card-test' }, ({ path: p }) => ({
+        contents: mocks[p], loader: 'jsx',
+      }));
+    }}],
+  });
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', result.outputFiles[0].text)(
+    createRequire(import.meta.url), module, module.exports);
+  return module.exports.render(props);
+}
+
+test('slice B: trust checks card renders verified and unverified states', async () => {
+  const verified = await renderTrustCard({ idVerified: true, bgChecked: true });
+  assert.match(verified, /profileStudio\.trustTitle/);
+  assert.match(verified, /profileStudio\.trustIdVerified/);
+  assert.match(verified, /profileStudio\.trustBgChecked/);
+  assert.doesNotMatch(verified, /profileStudio\.trustIdNotVerified/);
+  assert.doesNotMatch(verified, /profileStudio\.trustBgPending/);
+  assert.doesNotMatch(verified, /\/verify-identity/);
+
+  const pending = await renderTrustCard({ idVerified: false, bgChecked: false });
+  assert.match(pending, /profileStudio\.trustIdNotVerified/);
+  assert.match(pending, /profileStudio\.trustBgPending/);
+  assert.match(pending, /\/verify-identity/);
+  assert.match(pending, /helperDashboard\.verifyId/);
+  assert.doesNotMatch(pending, /profileStudio\.trustIdVerified/);
+  assert.doesNotMatch(pending, /profileStudio\.trustBgChecked/);
+});
+
+test('slice B: new profile edit strings exist in every shipped locale with matching placeholders', () => {
+  const languages = ['en', 'es', 'fr', 'ht', 'ar'];
+  const catalog = (lang) => JSON.parse(read(`src/locales/${lang}.json`));
+  const required = {
+    profileStudio: [
+      'charCount', 'radiusMiles', 'trustTitle', 'trustIdVerified', 'trustIdNotVerified',
+      'trustBgPending', 'trustBgChecked', 'verifiedIdLine', 'bgPendingLine', 'bgCheckedLine',
+      'idNotVerifiedLine', 'copyLink', 'linkCopied', 'linkCopyFailed',
+    ],
+    availability: ['closed', 'copyWeekdays', 'copiedToSaturday'],
+    priceGuide: ['label'],
+  };
+  const placeholders = (value) => [...value.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+  for (const lang of languages) {
+    const cat = catalog(lang);
+    for (const [ns, keys] of Object.entries(required)) {
+      for (const key of keys) {
+        const value = cat[ns]?.[key];
+        assert.equal(typeof value, 'string', `${lang}: ${ns}.${key} missing`);
+        assert.ok(value.trim().length > 0, `${lang}: ${ns}.${key} is empty`);
+        assert.ok(!value.includes('—'), `${lang}: ${ns}.${key} contains an em dash`);
+        assert.deepEqual(
+          placeholders(value),
+          placeholders(catalog('en')[ns][key]),
+          `${lang}: ${ns}.${key} placeholders differ from en`,
+        );
+      }
+    }
+  }
+  for (const ns of Object.keys(required)) {
+    const enKeys = Object.keys(catalog('en')[ns]).sort();
+    for (const lang of languages.slice(1)) {
+      assert.deepEqual(
+        Object.keys(catalog(lang)[ns]).sort(),
+        enKeys,
+        `${lang} ${ns} key parity drift`,
+      );
+    }
+  }
+});
+
+test('slice B: new strings use t() with no defaultValue fallback', () => {
+  const files = [
+    'src/components/EditProfileTab.jsx',
+    'src/components/HelperAvailabilityEditor.jsx',
+    'src/components/PriceGuidance.jsx',
+    'src/components/profileStudio/TrustChecksCard.jsx',
+  ];
+  const keys = [
+    'profileStudio.charCount', 'profileStudio.radiusMiles', 'profileStudio.trustTitle',
+    'profileStudio.trustIdVerified', 'profileStudio.trustIdNotVerified',
+    'profileStudio.trustBgPending', 'profileStudio.trustBgChecked',
+    'profileStudio.verifiedIdLine', 'profileStudio.bgPendingLine', 'profileStudio.bgCheckedLine',
+    'profileStudio.idNotVerifiedLine', 'profileStudio.copyLink', 'profileStudio.linkCopied',
+    'profileStudio.linkCopyFailed',
+    'availability.closed', 'availability.copyWeekdays', 'availability.copiedToSaturday',
+    'priceGuide.label',
+  ];
+  for (const file of files) {
+    const src = read(file);
+    for (const key of keys) {
+      let idx = src.indexOf(`t('${key}'`);
+      while (idx !== -1) {
+        assert.doesNotMatch(
+          src.slice(idx, idx + 220),
+          /defaultValue/,
+          `${file}: t('${key}') uses a defaultValue fallback`,
+        );
+        idx = src.indexOf(`t('${key}'`, idx + 1);
+      }
+    }
+  }
+});
+
+test('slice B decisions D-1206 to D-1211 are recorded', () => {
+  const decisions = fs.readFileSync(path.join(root, '..', 'persona-roadmap-decisions.md'), 'utf8');
+  assert.match(decisions, /D-1206\. Helper profile edit Hours date overrides kept in the editor/);
+  assert.match(decisions, /D-1207\. Helper profile edit Trust checks card omits member since/);
+  assert.match(decisions, /D-1208\. Helper profile edit price guidance keeps the server copy/);
+  assert.match(decisions, /D-1209\. Helper profile edit Copy Mon-Fri to Saturday copies Monday verbatim/);
+  assert.match(decisions, /D-1210\. Helper profile edit verification flags on GET \/helper-profile\/me/);
+  assert.match(decisions, /D-1211\. Helper profile edit Copy link uses the current host/);
 });

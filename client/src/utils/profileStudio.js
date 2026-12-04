@@ -458,3 +458,32 @@ export function buildFullProfileHeaderSummaryModel({
     ratingLabel,
   });
 }
+
+/**
+ * Slice B: trust-check states for the Qualifications verified callout and
+ * the Visibility trust card. Both render from the real /me flags
+ * (is_identity_verified / is_background_checked); nothing is inferred.
+ * id is 'verified' or 'missing'; background is 'verified' or 'pending'.
+ */
+export function resolveTrustCheckStates({ isIdentityVerified = false, isBackgroundChecked = false } = {}) {
+  return {
+    id: isIdentityVerified ? 'verified' : 'missing',
+    background: isBackgroundChecked ? 'verified' : 'pending',
+  };
+}
+
+/**
+ * Slice B: "Copy Mon-Fri to Saturday" for the week grid. Copies Monday's
+ * slot (active, start, end) verbatim onto Saturday; every other day is
+ * untouched. A Monday that is off turns Saturday off too. Pure: the
+ * editor calls this inside setSlots.
+ */
+export function copyWeekdaySlotsToSaturday(slots = []) {
+  const monday = slots.find((s) => s.day === 1);
+  if (!monday) return slots;
+  return slots.map((s) =>
+    s.day === 6
+      ? { ...s, active: monday.active, start: monday.start, end: monday.end }
+      : s,
+  );
+}

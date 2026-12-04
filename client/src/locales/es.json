@@ -17461,7 +17461,10 @@
     "allDay": "Todo el día",
     "travelAdded": "Tiempo de viaje bloqueado.",
     "blockTravel": "Bloquear tiempo de viaje",
-    "travelBlock": "Viaje"
+    "travelBlock": "Viaje",
+    "closed": "Cerrado",
+    "copyWeekdays": "Copiar lun-vie al sábado",
+    "copiedToSaturday": "El sábado ahora coincide con el lunes."
   },
   "cancellationModal": {
     "cancelJob": "Cancelar Trabajo",
@@ -37051,7 +37054,21 @@
     "checkSchedule": "Horario",
     "groupYourProfile": "Tu perfil",
     "groupWhatYouOffer": "Lo que ofreces",
-    "groupTrustDetails": "Confianza y detalles"
+    "groupTrustDetails": "Confianza y detalles",
+    "charCount": "{{count}} de {{max}} caracteres",
+    "radiusMiles": "{{miles}} millas",
+    "trustTitle": "Verificaciones de confianza",
+    "trustIdVerified": "Identidad verificada",
+    "trustIdNotVerified": "Identidad no verificada",
+    "trustBgPending": "Verificación de antecedentes pendiente",
+    "trustBgChecked": "Verificación de antecedentes completa",
+    "verifiedIdLine": "Tu identidad está verificada.",
+    "bgPendingLine": "La verificación de antecedentes sigue pendiente. Los clientes ven la identidad verificada, pero no la insignia de verificación de antecedentes hasta que se complete.",
+    "bgCheckedLine": "La verificación de antecedentes está completa.",
+    "idNotVerifiedLine": "Tu identidad aún no está verificada. Verifica tu identidad para mostrar la insignia de verificación y publicar tu perfil.",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "Enlace copiado",
+    "linkCopyFailed": "No se pudo copiar el enlace."
   },
   "chatLiveStatus": {
     "sending": "Enviando…",
@@ -45743,7 +45760,8 @@
   "priceGuide": {
     "similarJobs": "Trabajos similares presupuestan ${{lo}}-${{hi}}/hr",
     "helperRange": "Ayudantes como tú cobran ${{lo}}-${{hi}}/hr",
-    "sampleNote": "Basado en {{n}} tarifas recientes"
+    "sampleNote": "Basado en {{n}} tarifas recientes",
+    "label": "Guía de precios:"
   },
   "savedSearch": {
     "saveThisSearch": "Guardar esta búsqueda",

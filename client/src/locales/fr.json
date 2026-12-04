@@ -17461,7 +17461,10 @@
     "allDay": "Toute la journée",
     "travelAdded": "Temps de trajet bloqué.",
     "blockTravel": "Bloquer le temps de trajet",
-    "travelBlock": "Trajet"
+    "travelBlock": "Trajet",
+    "closed": "Fermé",
+    "copyWeekdays": "Copier lun-ven au samedi",
+    "copiedToSaturday": "Le samedi correspond désormais au lundi."
   },
   "cancellationModal": {
     "cancelJob": "Annuler la Mission",
@@ -37051,7 +37054,21 @@
     "checkSchedule": "Horaires",
     "groupYourProfile": "Votre profil",
     "groupWhatYouOffer": "Ce que vous proposez",
-    "groupTrustDetails": "Confiance et détails"
+    "groupTrustDetails": "Confiance et détails",
+    "charCount": "{{count}} sur {{max}} caractères",
+    "radiusMiles": "{{miles}} miles",
+    "trustTitle": "Vérifications de confiance",
+    "trustIdVerified": "Identité vérifiée",
+    "trustIdNotVerified": "Identité non vérifiée",
+    "trustBgPending": "Vérification des antécédents en attente",
+    "trustBgChecked": "Vérification des antécédents terminée",
+    "verifiedIdLine": "Votre identité est vérifiée.",
+    "bgPendingLine": "La vérification des antécédents est toujours en attente. Les clients voient l'identité vérifiée, mais pas le badge de vérification des antécédents tant qu'elle n'est pas terminée.",
+    "bgCheckedLine": "La vérification des antécédents est terminée.",
+    "idNotVerifiedLine": "Votre identité n'est pas encore vérifiée. Vérifiez votre identité pour afficher le badge vérifié et publier votre profil.",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "linkCopyFailed": "Impossible de copier le lien."
   },
   "chatLiveStatus": {
     "sending": "Envoi…",
@@ -45743,7 +45760,8 @@
   "priceGuide": {
     "similarJobs": "Les offres similaires prévoient ${{lo}}-${{hi}}/h",
     "helperRange": "Les aides comme vous facturent ${{lo}}-${{hi}}/h",
-    "sampleNote": "Basé sur {{n}} tarifs récents"
+    "sampleNote": "Basé sur {{n}} tarifs récents",
+    "label": "Guide des prix :"
   },
   "savedSearch": {
     "saveThisSearch": "Enregistrer cette recherche",

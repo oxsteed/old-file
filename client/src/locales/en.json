@@ -18344,7 +18344,10 @@
     "allDay": "All day",
     "travelAdded": "Travel time blocked.",
     "blockTravel": "Block travel time",
-    "travelBlock": "Travel"
+    "travelBlock": "Travel",
+    "closed": "Closed",
+    "copyWeekdays": "Copy Mon-Fri to Saturday",
+    "copiedToSaturday": "Saturday now matches Monday."
   },
   "cancellationSettings": {
     "pageTitle": "Payment & Cancellation Policies",
@@ -37051,7 +37054,21 @@
     "checkSchedule": "Schedule",
     "groupYourProfile": "Your profile",
     "groupWhatYouOffer": "What you offer",
-    "groupTrustDetails": "Trust & details"
+    "groupTrustDetails": "Trust & details",
+    "charCount": "{{count}} of {{max}} characters",
+    "radiusMiles": "{{miles}} miles",
+    "trustTitle": "Trust checks",
+    "trustIdVerified": "ID verified",
+    "trustIdNotVerified": "ID not verified",
+    "trustBgPending": "Background check pending",
+    "trustBgChecked": "Background check complete",
+    "verifiedIdLine": "Your ID is verified.",
+    "bgPendingLine": "Background check is still pending. Customers see ID verified but not the background-check badge until it clears.",
+    "bgCheckedLine": "Background check is complete.",
+    "idNotVerifiedLine": "Your ID is not verified yet. Verify your ID to show the verified badge and list your profile.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "linkCopyFailed": "Could not copy the link."
   },
   "chatLiveStatus": {
     "sending": "Sending…",
@@ -45743,7 +45760,8 @@
   "priceGuide": {
     "similarJobs": "Similar jobs budget ${{lo}}-${{hi}}/hr",
     "helperRange": "Helpers like you charge ${{lo}}-${{hi}}/hr",
-    "sampleNote": "Based on {{n}} recent rates"
+    "sampleNote": "Based on {{n}} recent rates",
+    "label": "Price guidance:"
   },
   "savedSearch": {
     "saveThisSearch": "Save this search",
