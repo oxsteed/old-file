@@ -23,11 +23,56 @@ export const HELPER_STICKY_SECTIONS = new Set(['basics', 'hours']);
 export const HELPER_AUTO_SAVE_SECTIONS = new Set([
   'cover',
   'services',
+  'skills',
   'faqs',
   'policies',
   'gallery',
+  'media',
   'visibility',
 ]);
+
+/**
+ * Slice C: the six per-item CRUD sections that carry the mockup's
+ * "Per-item save" callout at the top of the panel. Cover (upload) and
+ * Visibility (toggles) are auto-save too but have no item list, so they
+ * keep the save bar's "Saved automatically" status with no panel callout.
+ * Returns the profileStudio i18n key for the section's callout body, or
+ * null when the section has no callout.
+ */
+export const PER_ITEM_SAVE_SECTIONS = [
+  'services',
+  'skills',
+  'faqs',
+  'policies',
+  'gallery',
+  'media',
+];
+
+const PER_ITEM_SAVE_KEYS = {
+  services: 'profileStudio.perItemSaveServices',
+  skills: 'profileStudio.perItemSaveSkills',
+  faqs: 'profileStudio.perItemSaveFaqs',
+  policies: 'profileStudio.perItemSavePolicies',
+  gallery: 'profileStudio.perItemSavePhotos',
+  media: 'profileStudio.perItemSaveMedia',
+};
+
+export function perItemSaveKeyForSection(section) {
+  return PER_ITEM_SAVE_KEYS[section] || null;
+}
+
+/**
+ * Slice C: label for one skill chip (mockup: name, years, endorsement
+ * stars). GET /helper-profile/skills returns no endorsement count, so the
+ * label is name + years only and no count is ever rendered (D-1212).
+ * `yearsUnit` is the localized unit (helperDashboard.skillYearsUnit).
+ */
+export function formatSkillChipLabel(skill = {}, yearsUnit = 'yrs') {
+  const name = String(skill?.skill_name || '').trim();
+  const years = skill?.years_exp;
+  const yearsBit = years == null || years === '' ? '' : `${years} ${yearsUnit}`;
+  return [name, yearsBit].filter(Boolean).join(' · ');
+}
 
 /**
  * Completeness flags for Helper Edit Profile nav / chips.

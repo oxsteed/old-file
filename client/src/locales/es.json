@@ -37068,7 +37068,15 @@
     "idNotVerifiedLine": "Tu identidad aún no está verificada. Verifica tu identidad para mostrar la insignia de verificación y publicar tu perfil.",
     "copyLink": "Copiar enlace",
     "linkCopied": "Enlace copiado",
-    "linkCopyFailed": "No se pudo copiar el enlace."
+    "linkCopyFailed": "No se pudo copiar el enlace.",
+    "perItemSaveLabel": "Guardado por elemento:",
+    "perItemSaveServices": "agregar, editar o eliminar un servicio lo guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSaveSkills": "agregar o eliminar una habilidad la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSaveFaqs": "agregar, editar o eliminar una pregunta la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSavePolicies": "agregar, editar o eliminar una política la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSavePhotos": "agregar o eliminar una foto la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "perItemSaveMedia": "publicar, editar o eliminar una publicación la guarda de inmediato. No necesitas usar la barra de Guardar de abajo.",
+    "endorsementsNote": "Las recomendaciones solo provienen de trabajos completados, una por cliente por habilidad. No puedes agregarlas tú mismo."
   },
   "chatLiveStatus": {
     "sending": "Enviando…",

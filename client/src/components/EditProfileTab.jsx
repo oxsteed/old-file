@@ -10,6 +10,7 @@ import { Btn, Input, Textarea, Select } from './dashboardUI';
 import CoverImageUpload from './profile/CoverImageUpload';
 import ProfileSlugField from './profile/ProfileSlugField';
 import TrustChecksCard from './profileStudio/TrustChecksCard';
+import SkillChipList from './profileStudio/SkillChipList';
 import { helperProfilePath } from '../utils/profileUrls';
 import ProfileStudioShell from './profileStudio/ProfileStudioShell';
 import ProfileMediaSection from './profileStudio/ProfileMediaSection';
@@ -24,11 +25,28 @@ import {
   formatHelperPreviewMeta,
   formatHelperRateBits,
   isHelperCoreDirty,
+  perItemSaveKeyForSection,
   resolveHelperSaveBar,
   resolveTrustCheckStates,
   serializeHelperCore,
   shouldPromptLeaveStickySection,
 } from '../utils/profileStudio';
+
+
+// Slice C: the mockup's "Per-item save" callout, at the top of each
+// auto-save CRUD section. Same orange callout styling as the Slice B
+// PriceGuidance callout. Sections without a callout key render nothing.
+function PerItemSaveCallout({ section }) {
+  const { t } = useTranslation();
+  const key = perItemSaveKeyForSection(section);
+  if (!key) return null;
+  return (
+    <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-gray-300 mb-4" role="note">
+      <span className="font-bold text-white">{t('profileStudio.perItemSaveLabel')}</span>{' '}
+      {t(key)}
+    </div>
+  );
+}
 
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -878,6 +896,7 @@ export default function EditProfileTab() {
   } else if (section === 'services') {
     sectionBody = (
       <>
+        <PerItemSaveCallout section="services" />
         {services.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noServices')}</p>}
         <div className="space-y-2 mb-5">
           {services.map(s => (
@@ -971,25 +990,18 @@ export default function EditProfileTab() {
       </>
     );
   } else if (section === 'skills') {
-    // Item 156: the skill builder. Categories come from the shared
-    // categories table; a saved skill shows on the public profile and feeds
-    // discovery matching, which previously read skills nobody could set.
+    // Item 156: the skill builder, as chips (mockup). The category select
+    // and years field stay in the add form; delete keeps the 5s undo toast.
+    // Chips show name + years only: GET /helper-profile/skills returns no
+    // endorsement count, and none is fabricated (D-1212).
     sectionBody = (
       <>
+        <PerItemSaveCallout section="skills" />
         {skills.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noSkills')}</p>}
-        <div className="space-y-2 mb-5">
-          {skills.map(s => (
-            <div key={s.id} className="p-3 bg-gray-800 rounded-xl border border-gray-700">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-white">{s.skill_name}</p>
-                  <p className="text-xs text-gray-500">{s.category_name}{s.years_exp != null ? ` · ${s.years_exp} ${t('helperDashboard.skillYearsUnit')}` : ''}</p>
-                </div>
-                <Btn variant="danger" type="button" onClick={() => deleteSkill(s.id)}>{t('helperDashboard.delete')}</Btn>
-              </div>
-            </div>
-          ))}
-        </div>
+        <SkillChipList skills={skills} onRemove={deleteSkill} />
+        {skills.length > 0 && (
+          <p className="text-xs text-gray-500 mb-4">{t('profileStudio.endorsementsNote')}</p>
+        )}
         <form onSubmit={addSkill} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.11">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('helperDashboard.addSkillHeader')}</p>
           <Select label={t('helperDashboard.skillCategory')} value={newSkill.category_id}
@@ -1011,6 +1023,7 @@ export default function EditProfileTab() {
   } else if (section === 'faqs') {
     sectionBody = (
       <>
+        <PerItemSaveCallout section="faqs" />
         {faqs.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noFaqs')}</p>}
         <div className="space-y-2 mb-5">
           {faqs.map(f => (
@@ -1059,6 +1072,7 @@ export default function EditProfileTab() {
   } else if (section === 'policies') {
     sectionBody = (
       <>
+        <PerItemSaveCallout section="policies" />
         {policies.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noPolicies')}</p>}
         <div className="space-y-2 mb-5">
           {policies.map(p => (
@@ -1123,6 +1137,7 @@ export default function EditProfileTab() {
   } else if (section === 'gallery') {
     sectionBody = (
       <>
+        <PerItemSaveCallout section="gallery" />
         {gallery.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noPhotos')}</p>}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
           {gallery.map(g => (

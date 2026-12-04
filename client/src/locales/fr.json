@@ -37068,7 +37068,15 @@
     "idNotVerifiedLine": "Votre identité n'est pas encore vérifiée. Vérifiez votre identité pour afficher le badge vérifié et publier votre profil.",
     "copyLink": "Copier le lien",
     "linkCopied": "Lien copié",
-    "linkCopyFailed": "Impossible de copier le lien."
+    "linkCopyFailed": "Impossible de copier le lien.",
+    "perItemSaveLabel": "Enregistrement par élément :",
+    "perItemSaveServices": "ajouter, modifier ou supprimer un service l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveSkills": "ajouter ou supprimer une compétence l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveFaqs": "ajouter, modifier ou supprimer une question l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSavePolicies": "ajouter, modifier ou supprimer une politique l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSavePhotos": "ajouter ou supprimer une photo l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "perItemSaveMedia": "publier, modifier ou supprimer une publication l'enregistre immédiatement. Inutile d'utiliser la barre Enregistrer ci-dessous.",
+    "endorsementsNote": "Les recommandations proviennent uniquement des missions terminées, une par client et par compétence. Vous ne pouvez pas les ajouter vous-même."
   },
   "chatLiveStatus": {
     "sending": "Envoi…",

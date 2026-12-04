@@ -37068,7 +37068,15 @@
     "idNotVerifiedLine": "Your ID is not verified yet. Verify your ID to show the verified badge and list your profile.",
     "copyLink": "Copy link",
     "linkCopied": "Link copied",
-    "linkCopyFailed": "Could not copy the link."
+    "linkCopyFailed": "Could not copy the link.",
+    "perItemSaveLabel": "Per-item save:",
+    "perItemSaveServices": "adding, editing, or removing a service saves it right away. No need to use the Save bar below.",
+    "perItemSaveSkills": "adding or removing a skill saves it right away. No need to use the Save bar below.",
+    "perItemSaveFaqs": "adding, editing, or removing a question saves it right away. No need to use the Save bar below.",
+    "perItemSavePolicies": "adding, editing, or removing a policy saves it right away. No need to use the Save bar below.",
+    "perItemSavePhotos": "adding or removing a photo saves it right away. No need to use the Save bar below.",
+    "perItemSaveMedia": "posting, editing, or removing a post saves it right away. No need to use the Save bar below.",
+    "endorsementsNote": "Endorsements come from completed jobs only, one per customer per skill. You cannot add them yourself."
   },
   "chatLiveStatus": {
     "sending": "Sending…",

@@ -9,6 +9,7 @@ import {
   HELPER_SECTION_IDS,
   HELPER_STICKY_SECTIONS,
   HELPER_AUTO_SAVE_SECTIONS,
+  PER_ITEM_SAVE_SECTIONS,
   PUBLIC_PROFILE_SUMMARY_MODEL_KEYS,
   applySectionCompleteness,
   buildCompletenessStrip,
@@ -22,8 +23,10 @@ import {
   formatHelperPlace,
   formatHelperPreviewMeta,
   formatHelperRateBits,
+  formatSkillChipLabel,
   groupProfileStudioSections,
   isHelperCoreDirty,
+  perItemSaveKeyForSection,
   publicProfileSummaryCardClassName,
   resolveHelperSaveBar,
   resolvePreviewField,
@@ -973,4 +976,127 @@ test('slice B decisions D-1206 to D-1211 are recorded', () => {
   assert.match(decisions, /D-1209\. Helper profile edit Copy Mon-Fri to Saturday copies Monday verbatim/);
   assert.match(decisions, /D-1210\. Helper profile edit verification flags on GET \/helper-profile\/me/);
   assert.match(decisions, /D-1211\. Helper profile edit Copy link uses the current host/);
+});
+
+// ── Slice C: per-item save callouts + skills chips ──────────────────────────
+
+test('slice C: perItemSaveKeyForSection maps the six auto-save CRUD sections', () => {
+  assert.deepEqual([...PER_ITEM_SAVE_SECTIONS], ['services', 'skills', 'faqs', 'policies', 'gallery', 'media']);
+  assert.equal(perItemSaveKeyForSection('services'), 'profileStudio.perItemSaveServices');
+  assert.equal(perItemSaveKeyForSection('skills'), 'profileStudio.perItemSaveSkills');
+  assert.equal(perItemSaveKeyForSection('faqs'), 'profileStudio.perItemSaveFaqs');
+  assert.equal(perItemSaveKeyForSection('policies'), 'profileStudio.perItemSavePolicies');
+  assert.equal(perItemSaveKeyForSection('gallery'), 'profileStudio.perItemSavePhotos');
+  assert.equal(perItemSaveKeyForSection('media'), 'profileStudio.perItemSaveMedia');
+  // Cover (upload) and Visibility (toggles) are auto-save but carry no
+  // item list, so they keep the save bar status with no panel callout (D-1213).
+  assert.equal(perItemSaveKeyForSection('cover'), null);
+  assert.equal(perItemSaveKeyForSection('visibility'), null);
+  assert.equal(perItemSaveKeyForSection('basics'), null);
+  assert.equal(perItemSaveKeyForSection('hours'), null);
+  assert.equal(perItemSaveKeyForSection('qualifications'), null);
+  assert.equal(perItemSaveKeyForSection('mystery'), null);
+  assert.equal(perItemSaveKeyForSection(), null);
+  // Every mapped section is an auto-save section.
+  for (const section of PER_ITEM_SAVE_SECTIONS) {
+    assert.equal(HELPER_AUTO_SAVE_SECTIONS.has(section), true, `${section} is not auto-save`);
+  }
+  assert.equal(HELPER_AUTO_SAVE_SECTIONS.has('basics'), false);
+  assert.equal(HELPER_AUTO_SAVE_SECTIONS.has('hours'), false);
+});
+
+test('slice C: formatSkillChipLabel is name + years, never a count', () => {
+  assert.equal(formatSkillChipLabel({ skill_name: 'Plumbing', years_exp: 8 }, 'yrs'), 'Plumbing · 8 yrs');
+  assert.equal(formatSkillChipLabel({ skill_name: 'Plumbing', years_exp: 8 }, 'años'), 'Plumbing · 8 años');
+  assert.equal(formatSkillChipLabel({ skill_name: 'Drain cleaning', years_exp: null }), 'Drain cleaning');
+  assert.equal(formatSkillChipLabel({ skill_name: 'Leak detection', years_exp: '' }), 'Leak detection');
+  assert.equal(formatSkillChipLabel({ skill_name: '  ', years_exp: 3 }), '3 yrs');
+  assert.equal(formatSkillChipLabel({}), '');
+  assert.equal(formatSkillChipLabel(), '');
+  // A count field on the row is never rendered, even if one arrives (D-1212).
+  assert.equal(
+    formatSkillChipLabel({ skill_name: 'Plumbing', years_exp: 8, endorsement_count: 34 }),
+    'Plumbing · 8 yrs',
+  );
+});
+
+test('slice C: SkillChipList renders chips from the label helper with no count', () => {
+  const src = read('src/components/profileStudio/SkillChipList.jsx');
+  assert.match(src, /formatSkillChipLabel/);
+  assert.match(src, /onRemove\?\.\(s\.id\)/);
+  assert.match(src, /title=\{s\.category_name/);
+  assert.match(src, /helperDashboard\.skillYearsUnit/);
+  assert.match(src, /helperDashboard\.delete/);
+  assert.doesNotMatch(src, /★/);
+  assert.doesNotMatch(src, /endorsement_count/);
+  assert.doesNotMatch(src, /endorsementCount/);
+});
+
+test('slice C: new profile edit strings exist in every shipped locale with matching placeholders', () => {
+  const languages = ['en', 'es', 'fr', 'ht', 'ar'];
+  const catalog = (lang) => JSON.parse(read(`src/locales/${lang}.json`));
+  const required = [
+    'perItemSaveLabel', 'perItemSaveServices', 'perItemSaveSkills', 'perItemSaveFaqs',
+    'perItemSavePolicies', 'perItemSavePhotos', 'perItemSaveMedia', 'endorsementsNote',
+  ];
+  const placeholders = (value) => [...value.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+  for (const lang of languages) {
+    const cat = catalog(lang);
+    for (const key of required) {
+      const value = cat.profileStudio?.[key];
+      assert.equal(typeof value, 'string', `${lang}: profileStudio.${key} missing`);
+      assert.ok(value.trim().length > 0, `${lang}: profileStudio.${key} is empty`);
+      assert.ok(!value.includes('—'), `${lang}: profileStudio.${key} contains an em dash`);
+      assert.deepEqual(
+        placeholders(value),
+        placeholders(catalog('en').profileStudio[key]),
+        `${lang}: profileStudio.${key} placeholders differ from en`,
+      );
+    }
+  }
+  // Mockup wording for the Services pattern, verbatim.
+  assert.equal(
+    catalog('en').profileStudio.perItemSaveServices,
+    'adding, editing, or removing a service saves it right away. No need to use the Save bar below.',
+  );
+  assert.equal(catalog('en').profileStudio.perItemSaveLabel, 'Per-item save:');
+});
+
+test('slice C: new strings use t() with no defaultValue fallback', () => {
+  const files = [
+    'src/components/EditProfileTab.jsx',
+    'src/components/profileStudio/ProfileMediaSection.jsx',
+    'src/components/profileStudio/SkillChipList.jsx',
+  ];
+  const keys = [
+    'profileStudio.perItemSaveLabel', 'profileStudio.endorsementsNote',
+    'profileStudio.perItemSaveServices', 'profileStudio.perItemSaveSkills',
+    'profileStudio.perItemSaveFaqs', 'profileStudio.perItemSavePolicies',
+    'profileStudio.perItemSavePhotos', 'profileStudio.perItemSaveMedia',
+  ];
+  for (const file of files) {
+    const src = read(file);
+    for (const key of keys) {
+      let idx = src.indexOf(`t('${key}'`);
+      while (idx !== -1) {
+        assert.doesNotMatch(
+          src.slice(idx, idx + 220),
+          /defaultValue/,
+          `${file}: t('${key}') uses a defaultValue fallback`,
+        );
+        idx = src.indexOf(`t('${key}'`, idx + 1);
+      }
+    }
+  }
+  // The Media callout resolves its key through the section map, not a literal.
+  const media = read('src/components/profileStudio/ProfileMediaSection.jsx');
+  assert.match(media, /perItemSaveKeyForSection\('media'\)/);
+  assert.doesNotMatch(media, /defaultValue/);
+});
+
+test('slice C decisions D-1212 to D-1214 are recorded', () => {
+  const decisions = fs.readFileSync(path.join(root, '..', 'persona-roadmap-decisions.md'), 'utf8');
+  assert.match(decisions, /D-1212\. Helper profile edit skills chips carry no endorsement count/);
+  assert.match(decisions, /D-1213\. Helper profile edit per-item save callout on the six CRUD sections/);
+  assert.match(decisions, /D-1214\. Helper profile edit route registered for growth analytics/);
 });
