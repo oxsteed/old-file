@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { UserRound, Users, Briefcase, Check, ArrowRight, MapPin, Store, Truck, GraduationCap, ShieldCheck, Wrench, Utensils, Factory, Smartphone } from 'lucide-react';
+import { UserRound, Users, Briefcase, ArrowRight, MapPin } from 'lucide-react';
 import api from '../api/axios';
 import { persistSessionPayload } from '../api/auth';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
@@ -19,7 +19,9 @@ import AddressAutocomplete from '../components/AddressAutocomplete';
 import { detectCountryFromLocale, hasPostalCode, requiresPostalCode, hasRegions, getRegionLabel } from '../lib/countries';
 import { listMyInvitations, acceptInvitation, declineInvitation } from '../api/businesses';
 import { normalizeSignupRegion, validateSignup, SIGNUP_FIELD_KEYS } from '../utils/signupValidation';
-import { COMMON_SIGNUP_PERSONAS, MORE_SIGNUP_PERSONAS, SIGNUP_INTENT_VALUES, signupPersonaForIntent, signupEntryForParams } from '../utils/signupPersonas';
+import { SIGNUP_INTENT_VALUES, signupEntryForParams } from '../utils/signupPersonas';
+import { fetchAccessAreas } from '../api/accessControl';
+import { isSectorKey, welcomeSector } from '../utils/accessAreas';
 import './JoinPage.css';
 
 const DRAFT_KEY = 'oxsteed:join-draft:v1';
@@ -99,14 +101,8 @@ function InvitationAcceptPanel({ inviteId }) {
     </section>
   );
 }
-const ICONS = {
-  customer: UserRound, helper: Users, business: Briefcase, team: Users, restaurant: Utensils,
-  restaurantTeam: Store, logistics: Truck, consultant: GraduationCap, equipment: Wrench,
-  franchise: Factory, credit: Users, partner: Users,
-  learning: GraduationCap, staff: ShieldCheck, device: Smartphone,
-};
-// Goals describe intent; every account is created as a customer. Supported
-// deep links bypass discovery, while admission and access remain server-owned.
+// Every account is created as a customer. A supported deep link can still
+// carry a goal; admission and access remain server-owned.
 const SignupApplication = lazy(() => import('../components/registration/SignupApplication'));
 const EMPTY = { firstName: '', lastName: '', email: '', phone: '', country: '', addressLine1: '',
   city: '', state: '', zipCode: '', signupIntent: 'find_help', ageConfirmed: false, termsAccepted: false, password: '' };
@@ -153,11 +149,13 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   // carried; it grants nothing until the signed-in accept call matches it
   // to this account by member id or invite email.
   const { inviteId, intent: presetIntent } = signupEntryForParams(params);
+  // Sector invite links (/join?sector=<key>) only pick which invited area to
+  // welcome the person into. The invite itself unlocks on the server, and only
+  // for the verified email it was sent to; the URL never grants anything.
+  const invitedSector = isSectorKey(params.get('sector')) ? params.get('sector') : null;
   const [draft] = useState(loadDraft);
   const initialIntent = presetIntent || (SIGNUP_INTENT_VALUES.includes(draft?.form?.signupIntent) ? draft.form.signupIntent : 'find_help');
   const [form, setForm] = useState(() => ({ ...EMPTY, country: detectCountryFromLocale(), ...draft?.form, password: '', signupIntent: initialIntent }));
-  const [choosingGoal, setChoosingGoal] = useState(!presetIntent);
-  const [moreGoalsOpen, setMoreGoalsOpen] = useState(() => MORE_SIGNUP_PERSONAS.some(({ intent }) => intent === initialIntent));
   const [errors, setErrors] = useState({});
   const draftMatchesGoal = !presetIntent || draft?.form?.signupIntent === presetIntent;
   const [registrationToken, setRegistrationToken] = useState(draftMatchesGoal ? draft?.registrationToken || '' : '');
@@ -375,7 +373,19 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
         setContinuation({ step: nextStep, accountId: data.user.id, epoch: currentAuthEpoch() });
         return;
       }
-      navigate('/dashboard', { replace: true });
+      // Every account starts as a customer. An invite tied to this verified
+      // email opens its area straight away: welcome them into it. Anything
+      // else lands on the customer home. A slow or failed check never blocks
+      // the account; it just skips the welcome.
+      let welcome = null;
+      try {
+        const areas = await Promise.race([
+          fetchAccessAreas(),
+          new Promise((resolve) => { window.setTimeout(() => resolve(null), 4000); }),
+        ]);
+        welcome = welcomeSector(areas, invitedSector);
+      } catch { welcome = null; }
+      navigate(welcome ? `/access/welcome/${welcome}` : '/dashboard', { replace: true });
     } catch (error) { setOtpError(recoveryMessage(error)); setOtpDigits(Array(6).fill('')); }
     finally { operation.current = false; setBusy(''); }
   };
@@ -435,17 +445,6 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
       onChange={event => set(field, event.target.value)} maxLength={maxLength} autoComplete={autoComplete}
       className="signup-input" required {...aria(field)} />{fieldError(field)}
   </div>;
-  const personaCard = (persona) => {
-    const Icon = ICONS[persona.icon] || UserRound;
-    return <label className={'signup-mode-card' + (form.signupIntent === persona.intent ? ' selected' : '')} key={persona.intent}>
-      <input type="radio" id={persona.intent === 'find_help' ? 'signupIntent' : 'intent-' + persona.intent} name="signupIntent" value={persona.intent}
-        checked={form.signupIntent === persona.intent} onChange={() => set('signupIntent', persona.intent)}
-        aria-describedby="signup-mode-help" aria-invalid={Boolean(errors.signupIntent) || undefined} data-track="ui.663f47c956.4" />
-      <Icon size={27} aria-hidden="true" /><strong>{msg(`personas.${persona.copy}.title`)}</strong>
-      <span className="signup-mode-description">{msg(`personas.${persona.copy}.description`)}</span>
-      {form.signupIntent === persona.intent && <Check className="signup-mode-check" size={16} aria-hidden="true" />}
-    </label>;
-  };
   const entries = Object.entries(errors).filter(([, value]) => value);
   return <div className={'signup-page' + (embedded ? ' signup-embedded media-auth-content' : '')}>
     {!embedded && <><PageMeta title={msg('title')} description={msg('intro')} url="https://oxsteed.com/join" />
@@ -496,24 +495,14 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
             {field === 'general' ? value : <button type="button" onClick={() => focusField(field)} data-track="ui.663f47c956.2">{value}</button>}
           </li>)}</ul>{errors.email === msg('emailTaken') && <Link to="/login">{t('nav.signIn')}</Link>}</div>}
           {registrationExpired && <button type="button" className="signup-secondary" onClick={editDetails} data-track="ui.663f47c956.3">{msg('restart')}</button>}
-          {!capabilitiesLoading && <fieldset disabled={Boolean(busy)} className="signup-section signup-mode-section"><legend>{msg('modePrompt')}</legend>
-            <p className="signup-help">{msg('intentNote')}</p>
-            {(!choosingGoal || inviteId) ? <div className="signup-selected-goal">
-              <strong>{msg(inviteId ? 'invitedGoal' : `personas.${signupPersonaForIntent(form.signupIntent).copy}.title`)}</strong>
-              <p className="signup-help">{msg(inviteId ? 'invitedGoalHelp' : `personas.${signupPersonaForIntent(form.signupIntent).copy}.description`)}</p>
-              {!inviteId && <button type="button" id="signupIntent" className="signup-text-button"
-                onClick={() => { setMoreGoalsOpen(MORE_SIGNUP_PERSONAS.some(({ intent }) => intent === form.signupIntent)); setChoosingGoal(true);
-                  requestAnimationFrame(() => formRef.current?.querySelector(`input[value="${form.signupIntent}"]`)?.focus()); }}>{msg('changeGoal')}</button>}
-            </div> : <div id="signup-goal-choices">
-              <div className="signup-mode-grid signup-common-goals">{COMMON_SIGNUP_PERSONAS.map(personaCard)}</div>
-              <details className="signup-more-goals" open={moreGoalsOpen} onToggle={event => setMoreGoalsOpen(event.currentTarget.open)}>
-                <summary>{msg('moreWays')}</summary>
-                <div className="signup-mode-grid">{MORE_SIGNUP_PERSONAS.map(personaCard)}</div>
-              </details>
-            </div>}
-            {(() => { const selected = signupPersonaForIntent(form.signupIntent); return <p id="signup-mode-help" aria-live="polite" className="signup-help signup-admission-help">{msg(`admission.${selected.admission}`)}</p>; })()}
-            {fieldError('signupIntent')}
-          </fieldset>}
+          {/* No goal picker: every account is created as a customer. A goal
+              from a deep link still rides along as signupIntent so the server
+              can open that application after sign-up. */}
+          <input type="hidden" id="signupIntent" name="signupIntent" value={form.signupIntent} />
+          {inviteId && <div className="signup-invited-note" role="note">
+            <strong>{msg('invitedGoal')}</strong>
+            <p className="signup-help">{msg('invitedGoalHelp')}</p>
+          </div>}
           <fieldset disabled={Boolean(busy)} className="signup-section"><legend>{msg('personalTitle')}</legend>
             <p className="signup-help">{msg('contactHelp')} <Link to="/privacy" target="_blank" rel="noopener noreferrer">{t('footer.privacy')}</Link></p>
             <div className="signup-pair">{input('firstName', t('register.firstName'), 'text', 100, 'given-name')}{input('lastName', t('register.lastName'), 'text', 100, 'family-name')}</div>

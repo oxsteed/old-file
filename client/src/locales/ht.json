@@ -2692,7 +2692,7 @@
     "resumeSubmit": "Kontinye enskripsyon",
     "resumeTitle": "Kontinye yon enskripsyon ou te kòmanse",
     "title": "Kreye kont ou",
-    "subtitle": "Yon kont. Se ou ki chwazi.",
+    "subtitle": "Yon sèl kont. Kòmanse kòm kliyan.",
     "headline": "Pwochen opòtinite ou",
     "headlineAccent": "kòmanse isit la.",
     "intro": "Jwenn èd lokal, pataje konpetans ou oswa devlope biznis ou.",
@@ -2703,87 +2703,9 @@
     "benefitSkillsText": "Fè eksperyans ou tounen opòtinite.",
     "benefitBusiness": "Devlope biznis ou",
     "benefitBusinessText": "Jwenn talan epi rive jwenn plis moun toupre ou.",
-    "modePrompt": "Kijan ou pral sèvi ak OxSteed?",
     "setupNote": "Lòt fason pou itilize OxSteed",
-    "intentNote": "Tout moun kòmanse ak aksè kliyan. Chwazi chemen ki pi byen dekri bezwen ou; pwosesis admisyon an kòmanse apre verifikasyon.",
-    "moreWays": "Plis fason pou itilize OxSteed",
-    "changeGoal": "Chanje objektif",
     "invitedGoal": "Antre nan ekip ki envite ou a",
     "invitedGoalHelp": "Kreye kont kliyan ou epi verifye imèl ou. Apre sa, li envitasyon ou epi reponn li.",
-    "personas": {
-      "customer": {
-        "title": "Jwenn èd lokal",
-        "description": "Pibliye yon travay, jwenn èd epi kòmande manje."
-      },
-      "helper": {
-        "title": "Ofri sèvis",
-        "description": "Kreye pwofil sèvis, reponn opòtinite epi touche."
-      },
-      "businessOwner": {
-        "title": "Dirije yon biznis",
-        "description": "Kreye prezans biznis ou epi jere travay li."
-      },
-      "businessTeam": {
-        "title": "Antre nan yon ekip biznis",
-        "description": "Travay pou yon biznis ki envite w ak zouti limite."
-      },
-      "restaurantOwner": {
-        "title": "Dirije yon restoran",
-        "description": "Mete restoran an kanpe epi jere operasyon li."
-      },
-      "restaurantTeam": {
-        "title": "Travay nan yon restoran",
-        "description": "Sèvi sèlman ak zouti kote yo ba w aksè."
-      },
-      "logistics": {
-        "title": "Transpò ak livrezon",
-        "description": "Kowòdone anbake, livrezon oswa dispatch."
-      },
-      "consultant": {
-        "title": "Konsilte kliyan",
-        "description": "Pataje konesans ou nan travay ki apwouve."
-      },
-      "equipmentOwner": {
-        "title": "Lis ekipman",
-        "description": "Ofri zouti ak ekipman pou itilizasyon lokal."
-      },
-      "franchise": {
-        "title": "Dirije yon franchiz",
-        "description": "Swiv enskripsyon teritwa ak preparasyon."
-      },
-      "investorReporting": {
-        "title": "Wè rapò envestisè",
-        "description": "Mande rapò pou antite ki elijib; sa pa pèmèt envestisman."
-      },
-      "creditParticipant": {
-        "title": "Patisipe nan OxSteed Credit",
-        "description": "Swiv enskripsyon ak elijiblite pwogram Credit."
-      },
-      "partnerAffiliate": {
-        "title": "Patnè oswa afilye",
-        "description": "Antre nan yon pwogram patnè ki apwouve."
-      },
-      "workforceLearning": {
-        "title": "Aprann oswa anseye",
-        "description": "Antre nan pwogram travay oswa aprantisaj."
-      },
-      "reviewer": {
-        "title": "Revize aplikasyon",
-        "description": "Mande aksè entèn pou travay otorize."
-      },
-      "supportAgent": {
-        "title": "Ede kliyan",
-        "description": "Mande aksè entèn kòm ajan sipò."
-      },
-      "operationsStaff": {
-        "title": "Jere operasyon",
-        "description": "Mande aksè operasyon entèn ki otorize."
-      },
-      "deviceServiceAccount": {
-        "title": "Konekte yon aparèy oswa sèvis",
-        "description": "Sèvi ak kredansyèl ki pa moun yo bay pa administratè."
-      }
-    },
     "admission": {
       "baseline": "Aksè kliyan disponib touswit.",
       "platform_review": "Apre verifikasyon imèl, fini revizyon platfòm lan. Zouti pwoteje yo mande apwobasyon ak aktivasyon.",
@@ -4510,7 +4432,8 @@
     "vortexCodeError": "Tanpri antre yon kòd aksè ki valab.",
     "vortexCodeRedeemed": "Ou rantre nan {{name}}.",
     "vortexCodePending": "Demann voye. Yo avèti pwopriyetè a pou apwouve aksè ou.",
-    "creditTerms": "Kondisyon OxSteed Credit"
+    "creditTerms": "Kondisyon OxSteed Credit",
+    "access": "Aksè"
   },
   "accountTermination": {
     "pageTitle": "Règleman Fèmti Kont",
@@ -51830,6 +51753,140 @@
         "bodyHtml": "<p>Antre kòd sa a sou paj envitasyon an apre ou louvri lyen anba a.</p>",
         "ctaLabel": "Louv envitasyon ou",
         "expiresNote": "Ekspire {{expiresAt}}"
+      }
+    }
+  },
+  "access": {
+    "title": "Aksè",
+    "kicker": "OxSteed",
+    "lead": "Ou konekte kòm kliyan. Louvri yon espas ki pare, oswa fè yon demann pou yon espas ki bezwen kèk lòt detay.",
+    "leadGuest": "Konekte pou w wè espas ou ka itilize ak envitasyon ki mache ak imel ou.",
+    "signIn": "Konekte",
+    "createAccount": "Kreye yon kont",
+    "invitedKicker": "Ou resevwa yon envitasyon",
+    "invitedLead": "Envitasyon sa a mache ak {{email}}. Ou ka kòmanse itilize espas sa a touswit.",
+    "invitedLeadPlain": "Ou ka kòmanse itilize espas sa a touswit.",
+    "readyTitle": "Pare pou itilize",
+    "applyTitle": "Mande aksè",
+    "badge": {
+      "ready": "Pare pou itilize",
+      "approved": "Pare",
+      "inReview": "Nan revizyon",
+      "draft": "Pa fini",
+      "needsInfo": "Bezwen detay"
+    },
+    "reviewNote": "N ap voye yon imel ba ou lè li pare.",
+    "action": {
+      "open": "Louvri",
+      "apply": "Fè demann",
+      "continue": "Kontinye",
+      "view": "Gade",
+      "upgrade": "Pase Pro",
+      "signIn": "Konekte"
+    },
+    "emptyApply": "Pa gen lòt bagay pou w mande kounye a.",
+    "emptyReady": "Pa gen anyen la a kounye a.",
+    "unavailable": "Nou pa t kapab chaje aksè ou kounye a. Tanpri eseye ankò nan yon ti moman.",
+    "retry": "Eseye ankò",
+    "loading": "N ap chaje aksè ou…",
+    "welcome": {
+      "kicker": "Ou resevwa yon envitasyon",
+      "title": "{{name}} pare pou ou",
+      "lead": "Byenveni, {{firstName}}. Ou ka antre dirèkteman nan espas sa a, san demann.",
+      "leadPlain": "Byenveni. Ou ka antre dirèkteman nan espas sa a, san demann.",
+      "enter": "Antre nan {{name}}",
+      "back": "Aksè"
+    },
+    "areas": {
+      "helper": {
+        "title": "Èd",
+        "body": "Ofri konpetans ou, pran travay toupre ou, epi touche lajan pou travay ou deja konn fè.",
+        "short": "Èd"
+      },
+      "product_marketplace": {
+        "title": "Mache pwodwi",
+        "body": "Pyès, kit ak materyèl pou travay w ap bay oswa w ap fè.",
+        "short": "Mache"
+      },
+      "media": {
+        "title": "Medya ak kreyatè",
+        "body": "Pataje epi dekouvri istwa ak kreyatè lokal.",
+        "short": "Medya"
+      },
+      "learn": {
+        "title": "Aprann",
+        "body": "Kou, mantò ak pwogram fòmasyon pou travay.",
+        "short": "Aprann"
+      },
+      "careers": {
+        "title": "Travay",
+        "body": "Jwenn yon shift oswa yon travay aplentan toupre ou.",
+        "short": "Travay"
+      },
+      "translator": {
+        "title": "Tradiktè",
+        "body": "Tradui konvèsasyon an tan reyèl.",
+        "short": "Tradiktè"
+      },
+      "business_owner": {
+        "title": "Pwopriyetè biznis",
+        "body": "Mete biznis ou, jere kliyan ou, epi mennen operasyon chak jou.",
+        "short": "Biznis"
+      },
+      "restaurant_owner": {
+        "title": "Pwopriyetè restoran",
+        "body": "Meni, lè, kote, anplwaye ak rapò pou restoran ou.",
+        "short": "Restoran"
+      },
+      "local_delivery": {
+        "title": "Livrezon lokal",
+        "body": "Livre kòmand nan zòn ou epi touche pou chak livrezon ou fini.",
+        "short": "Livrezon"
+      },
+      "consultant": {
+        "title": "Konsiltan",
+        "body": "Pataje ekspètiz ou ak biznis lokal ak kliyan ki aksepte.",
+        "short": "Konsiltasyon"
+      },
+      "tool_rental": {
+        "title": "Lwe ekipman",
+        "body": "Mete zouti ak ekipman ou pou moun toupre ou lwe.",
+        "short": "Ekipman"
+      },
+      "logistics": {
+        "title": "Lojistik",
+        "body": "Planifye anvwa, achte ansanm, epi swiv machandiz.",
+        "short": "Lojistik"
+      },
+      "franchise": {
+        "title": "Franchiz",
+        "body": "Dekouvri epi mennen yon franchiz.",
+        "short": "Franchiz"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Ofri OxSteed Credit bay kliyan ou.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Patnè",
+        "body": "Refere moun, touche rekonpans, epi bay rezo a pwovizyon.",
+        "short": "Patnè"
+      },
+      "investor": {
+        "title": "Envestisè",
+        "body": "Sipòte biznis lokal epi swiv angajman ou.",
+        "short": "Envestisè"
+      },
+      "vortex_network": {
+        "title": "Rezo ekip",
+        "body": "Travay nan tout biznis ou fè pati.",
+        "short": "Rezo"
+      },
+      "restaurant_team": {
+        "title": "Ekip restoran",
+        "body": "Kès, kizin, revèy pou travay ak fich peman.",
+        "short": "Ekip restoran"
       }
     }
   }

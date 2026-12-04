@@ -2692,7 +2692,7 @@
     "resumeSubmit": "Continuar registro",
     "resumeTitle": "Continúa un registro que empezaste",
     "title": "Crea tu cuenta",
-    "subtitle": "Una cuenta. Tú eliges.",
+    "subtitle": "Una sola cuenta. Empieza como cliente.",
     "headline": "Tu próxima oportunidad",
     "headlineAccent": "empieza aquí.",
     "intro": "Busca ayuda local, comparte tus habilidades o haz crecer tu negocio.",
@@ -2703,87 +2703,9 @@
     "benefitSkillsText": "Convierte tu experiencia en oportunidades.",
     "benefitBusiness": "Haz crecer tu negocio",
     "benefitBusinessText": "Encuentra talento y llega a más personas cerca de ti.",
-    "modePrompt": "¿Cómo usarás OxSteed?",
     "setupNote": "Otras formas de usar OxSteed",
-    "intentNote": "Todas las personas comienzan con acceso de cliente. Elige el camino que describe tus necesidades; el proceso de admisión comienza después de verificarte.",
-    "moreWays": "Más formas de usar OxSteed",
-    "changeGoal": "Cambiar objetivo",
     "invitedGoal": "Únete al equipo que te invitó",
     "invitedGoalHelp": "Crea tu cuenta de cliente y verifica tu correo electrónico. Después revisa y responde a tu invitación.",
-    "personas": {
-      "customer": {
-        "title": "Contratar ayuda local",
-        "description": "Publica un trabajo, encuentra ayuda y pide comida."
-      },
-      "helper": {
-        "title": "Ofrecer servicios",
-        "description": "Crea un perfil, responde a oportunidades y recibe pagos."
-      },
-      "businessOwner": {
-        "title": "Administrar un negocio",
-        "description": "Crea una presencia comercial y gestiona su trabajo."
-      },
-      "businessTeam": {
-        "title": "Unirse a un equipo empresarial",
-        "description": "Trabaja para un negocio invitado con herramientas delimitadas."
-      },
-      "restaurantOwner": {
-        "title": "Administrar un restaurante",
-        "description": "Configura un restaurante y gestiona sus operaciones."
-      },
-      "restaurantTeam": {
-        "title": "Trabajar en un restaurante",
-        "description": "Usa solo las herramientas de tu ubicación asignada."
-      },
-      "logistics": {
-        "title": "Mover mercancías y entregas",
-        "description": "Coordina envíos, entregas o despachos."
-      },
-      "consultant": {
-        "title": "Asesorar clientes",
-        "description": "Comparte experiencia y acepta trabajos aprobados."
-      },
-      "equipmentOwner": {
-        "title": "Publicar equipos",
-        "description": "Ofrece herramientas y equipos para uso local aprobado."
-      },
-      "franchise": {
-        "title": "Operar una franquicia",
-        "description": "Sigue la inscripción territorial y la preparación operativa."
-      },
-      "investorReporting": {
-        "title": "Ver informes de inversión",
-        "description": "Solicita informes; no permite invertir."
-      },
-      "creditParticipant": {
-        "title": "Participar en OxSteed Credit",
-        "description": "Sigue la inscripción y elegibilidad del programa."
-      },
-      "partnerAffiliate": {
-        "title": "Ser socio o afiliado",
-        "description": "Únete a un programa aprobado de socios."
-      },
-      "workforceLearning": {
-        "title": "Aprender o enseñar",
-        "description": "Únete a programas de trabajo o aprendizaje."
-      },
-      "reviewer": {
-        "title": "Revisar solicitudes",
-        "description": "Solicita provisión interna para trabajo autorizado."
-      },
-      "supportAgent": {
-        "title": "Ayudar a clientes",
-        "description": "Solicita provisión interna como agente de soporte."
-      },
-      "operationsStaff": {
-        "title": "Gestionar operaciones",
-        "description": "Solicita acceso interno de operaciones."
-      },
-      "deviceServiceAccount": {
-        "title": "Conectar un dispositivo o servicio",
-        "description": "Usa credenciales no humanas provistas por un administrador."
-      }
-    },
     "admission": {
       "baseline": "El acceso de cliente está disponible de inmediato.",
       "platform_review": "Tras verificar tu correo, completa la revisión de la plataforma. Las herramientas requieren aprobación y activación.",
@@ -4209,7 +4131,8 @@
     "vortexCodeError": "Ingresa un código de acceso válido.",
     "vortexCodeRedeemed": "Te uniste a {{name}}.",
     "vortexCodePending": "Solicitud enviada. El propietario ha sido notificado para aprobar tu acceso.",
-    "creditTerms": "Términos de OxSteed Credit"
+    "creditTerms": "Términos de OxSteed Credit",
+    "access": "Acceso"
   },
   "accountTermination": {
     "pageTitle": "Política de Cancelación de Cuenta",
@@ -51830,6 +51753,140 @@
         "bodyHtml": "<p>Ingrese este código en la página de invitación después de abrir el enlace de abajo.</p>",
         "ctaLabel": "Abrir su invitación",
         "expiresNote": "Vence {{expiresAt}}"
+      }
+    }
+  },
+  "access": {
+    "title": "Acceso",
+    "kicker": "OxSteed",
+    "lead": "Iniciaste sesión como cliente. Abre un área que ya está lista, o solicita una que necesita algunos datos más.",
+    "leadGuest": "Inicia sesión para ver las áreas que puedes usar y las invitaciones vinculadas a tu correo.",
+    "signIn": "Iniciar sesión",
+    "createAccount": "Crear una cuenta",
+    "invitedKicker": "Tienes una invitación",
+    "invitedLead": "Esta invitación está vinculada a {{email}}. Puedes empezar a usar esta área ahora mismo.",
+    "invitedLeadPlain": "Puedes empezar a usar esta área ahora mismo.",
+    "readyTitle": "Listo para usar",
+    "applyTitle": "Solicitar acceso",
+    "badge": {
+      "ready": "Listo para usar",
+      "approved": "Listo",
+      "inReview": "En revisión",
+      "draft": "Sin terminar",
+      "needsInfo": "Faltan datos"
+    },
+    "reviewNote": "Te escribiremos cuando esté listo.",
+    "action": {
+      "open": "Abrir",
+      "apply": "Solicitar",
+      "continue": "Continuar",
+      "view": "Ver",
+      "upgrade": "Mejorar plan",
+      "signIn": "Iniciar sesión"
+    },
+    "emptyApply": "No hay nada más que solicitar por ahora.",
+    "emptyReady": "Nada por aquí por ahora.",
+    "unavailable": "No pudimos cargar tu acceso en este momento. Vuelve a intentarlo en un momento.",
+    "retry": "Intentar de nuevo",
+    "loading": "Cargando tu acceso…",
+    "welcome": {
+      "kicker": "Tienes una invitación",
+      "title": "{{name}} está listo para ti",
+      "lead": "Bienvenido, {{firstName}}. Puedes entrar directamente a esta área, sin solicitud.",
+      "leadPlain": "Bienvenido. Puedes entrar directamente a esta área, sin solicitud.",
+      "enter": "Entrar a {{name}}",
+      "back": "Acceso"
+    },
+    "areas": {
+      "helper": {
+        "title": "Ayudante",
+        "body": "Ofrece tus habilidades, toma trabajos cercanos y cobra por lo que ya sabes hacer.",
+        "short": "Ayudante"
+      },
+      "product_marketplace": {
+        "title": "Mercado de productos",
+        "body": "Piezas, kits y suministros para los trabajos que contratas o haces.",
+        "short": "Mercado"
+      },
+      "media": {
+        "title": "Medios y creadores",
+        "body": "Comparte y descubre historias y creadores locales.",
+        "short": "Medios"
+      },
+      "learn": {
+        "title": "Aprender",
+        "body": "Cursos, mentores y programas de formación laboral.",
+        "short": "Aprender"
+      },
+      "careers": {
+        "title": "Empleos",
+        "body": "Encuentra un turno o un puesto de tiempo completo cerca de ti.",
+        "short": "Empleos"
+      },
+      "translator": {
+        "title": "Traductor",
+        "body": "Traduce conversaciones en tiempo real.",
+        "short": "Traductor"
+      },
+      "business_owner": {
+        "title": "Dueño de negocio",
+        "body": "Publica tu negocio, gestiona clientes y lleva el día a día.",
+        "short": "Negocio"
+      },
+      "restaurant_owner": {
+        "title": "Dueño de restaurante",
+        "body": "Menús, horarios, locales, personal e informes de tu restaurante.",
+        "short": "Restaurante"
+      },
+      "local_delivery": {
+        "title": "Entregas locales",
+        "body": "Entrega pedidos en tu zona y cobra por cada entrega completada.",
+        "short": "Entregas"
+      },
+      "consultant": {
+        "title": "Consultor",
+        "body": "Comparte tu experiencia con negocios locales y clientes aceptados.",
+        "short": "Consultoría"
+      },
+      "tool_rental": {
+        "title": "Alquilar equipo",
+        "body": "Publica tus herramientas y equipos para que la gente cercana los alquile.",
+        "short": "Equipo"
+      },
+      "logistics": {
+        "title": "Logística",
+        "body": "Planifica envíos, compra en grupo y rastrea carga.",
+        "short": "Logística"
+      },
+      "franchise": {
+        "title": "Franquicia",
+        "body": "Conoce y opera una franquicia.",
+        "short": "Franquicia"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Ofrece OxSteed Credit a tus clientes.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Socio",
+        "body": "Recomienda personas, gana recompensas y abastece la red.",
+        "short": "Socio"
+      },
+      "investor": {
+        "title": "Inversionista",
+        "body": "Apoya negocios locales y sigue tus compromisos.",
+        "short": "Inversionista"
+      },
+      "vortex_network": {
+        "title": "Red de equipo",
+        "body": "Trabaja en todos los negocios a los que perteneces.",
+        "short": "Red"
+      },
+      "restaurant_team": {
+        "title": "Equipo del restaurante",
+        "body": "Punto de venta, cocina, reloj de entrada y recibos de pago.",
+        "short": "Equipo del restaurante"
       }
     }
   }

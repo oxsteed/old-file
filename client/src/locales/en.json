@@ -2692,7 +2692,7 @@
     "resumeSubmit": "Continue signup",
     "resumeTitle": "Continue a signup you started",
     "title": "Create your account",
-    "subtitle": "One account. Your choice.",
+    "subtitle": "One account. Start as a customer.",
     "headline": "Your next opportunity",
     "headlineAccent": "starts here.",
     "intro": "Hire local help, share your skills, or grow your business.",
@@ -2703,87 +2703,9 @@
     "benefitSkillsText": "Turn your experience into opportunities.",
     "benefitBusiness": "Grow your business",
     "benefitBusinessText": "Find talent and reach more people locally.",
-    "modePrompt": "How will you use OxSteed?",
     "setupNote": "Additional paths",
-    "intentNote": "Everyone starts with customer access. Choose the future path that best describes your needs; the owning admission process comes after verification.",
-    "moreWays": "More ways to use OxSteed",
-    "changeGoal": "Change goal",
     "invitedGoal": "Join your invited team",
     "invitedGoalHelp": "Create your customer account and verify your email. Then review and respond to your invitation.",
-    "personas": {
-      "customer": {
-        "title": "Hire local help",
-        "description": "Post a job, find trusted help, and order food."
-      },
-      "helper": {
-        "title": "Offer services",
-        "description": "Build a service profile, respond to opportunities, and get paid."
-      },
-      "businessOwner": {
-        "title": "Run a business",
-        "description": "Create a business presence and manage its work."
-      },
-      "businessTeam": {
-        "title": "Join a business team",
-        "description": "Work for an invited business with scoped tools."
-      },
-      "restaurantOwner": {
-        "title": "Run a restaurant",
-        "description": "Set up a restaurant and manage its operations."
-      },
-      "restaurantTeam": {
-        "title": "Work at a restaurant",
-        "description": "Use only the tools assigned to your restaurant location."
-      },
-      "logistics": {
-        "title": "Move goods and deliveries",
-        "description": "Coordinate shipping, delivery, or dispatch work."
-      },
-      "consultant": {
-        "title": "Consult for clients",
-        "description": "Share expertise and accept approved paying engagements."
-      },
-      "equipmentOwner": {
-        "title": "List equipment",
-        "description": "Offer tools and equipment for approved local use."
-      },
-      "franchise": {
-        "title": "Operate a franchise",
-        "description": "Track franchise territory enrollment and operating setup."
-      },
-      "investorReporting": {
-        "title": "View investor reporting",
-        "description": "Request reporting access for eligible entities. This never enables investing."
-      },
-      "creditParticipant": {
-        "title": "Participate in OxSteed Credit",
-        "description": "Follow the Credit program enrollment and eligibility path."
-      },
-      "partnerAffiliate": {
-        "title": "Partner or refer",
-        "description": "Join an approved partner or affiliate program."
-      },
-      "workforceLearning": {
-        "title": "Learn or teach",
-        "description": "Join workforce, learning, or instructor programs."
-      },
-      "reviewer": {
-        "title": "Review applications",
-        "description": "Request internal reviewer provisioning for authorized work."
-      },
-      "supportAgent": {
-        "title": "Support customers",
-        "description": "Request internal support-agent provisioning."
-      },
-      "operationsStaff": {
-        "title": "Run operations",
-        "description": "Request authorized internal operations access."
-      },
-      "deviceServiceAccount": {
-        "title": "Connect a device or service",
-        "description": "Use administrator-provisioned nonhuman credentials, not a personal account."
-      }
-    },
     "admission": {
       "baseline": "Customer access is available immediately.",
       "platform_review": "After email verification, complete the platform review for this path. Protected tools remain locked until approval and activation.",
@@ -4209,7 +4131,8 @@
     "howOxsteedWorks": "How OxSteed Works",
     "careers": "Careers",
     "callOxSteed": "Call OxSteed at {{phone}}",
-    "creditTerms": "OxSteed Credit terms"
+    "creditTerms": "OxSteed Credit terms",
+    "access": "Access"
   },
   "accountTermination": {
     "pageTitle": "Account Termination Policy",
@@ -51830,6 +51753,140 @@
         "bodyHtml": "<p>Enter this code on the invitation page after you open the link below.</p>",
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
+      }
+    }
+  },
+  "access": {
+    "title": "Access",
+    "kicker": "OxSteed",
+    "lead": "You're signed in as a customer. Open an area that's ready, or apply for one that needs a few more details.",
+    "leadGuest": "Sign in to see the areas you can use and any invites tied to your email.",
+    "signIn": "Sign in",
+    "createAccount": "Create an account",
+    "invitedKicker": "You're invited",
+    "invitedLead": "This invite is tied to {{email}}. You can start using this area right away.",
+    "invitedLeadPlain": "You can start using this area right away.",
+    "readyTitle": "Ready to use",
+    "applyTitle": "Apply for access",
+    "badge": {
+      "ready": "Ready to use",
+      "approved": "Ready",
+      "inReview": "In review",
+      "draft": "Not finished",
+      "needsInfo": "Needs details"
+    },
+    "reviewNote": "We'll email you when it's ready.",
+    "action": {
+      "open": "Open",
+      "apply": "Apply",
+      "continue": "Continue",
+      "view": "View",
+      "upgrade": "Upgrade",
+      "signIn": "Sign in"
+    },
+    "emptyApply": "Nothing else to apply for right now.",
+    "emptyReady": "Nothing here right now.",
+    "unavailable": "We couldn't load your access right now. Please try again in a moment.",
+    "retry": "Try again",
+    "loading": "Loading your access…",
+    "welcome": {
+      "kicker": "You're invited",
+      "title": "{{name}} is ready for you",
+      "lead": "Welcome in, {{firstName}}. You can go straight to this area — no application needed.",
+      "leadPlain": "Welcome in. You can go straight to this area — no application needed.",
+      "enter": "Enter {{name}}",
+      "back": "Access"
+    },
+    "areas": {
+      "helper": {
+        "title": "Helper",
+        "body": "Offer your skills, pick up nearby jobs, and get paid for work you already know how to do.",
+        "short": "Helper"
+      },
+      "product_marketplace": {
+        "title": "Product marketplace",
+        "body": "Parts, kits, and supplies for the jobs you are hiring for or doing.",
+        "short": "Marketplace"
+      },
+      "media": {
+        "title": "Media and creators",
+        "body": "Share and discover local stories and creators.",
+        "short": "Media"
+      },
+      "learn": {
+        "title": "Learn",
+        "body": "Courses, mentors, and workforce programs.",
+        "short": "Learn"
+      },
+      "careers": {
+        "title": "Careers",
+        "body": "Find a shift or a full-time role near you.",
+        "short": "Careers"
+      },
+      "translator": {
+        "title": "Translator",
+        "body": "Translate conversations in real time.",
+        "short": "Translator"
+      },
+      "business_owner": {
+        "title": "Business owner",
+        "body": "List your business, manage customers, and run day-to-day operations.",
+        "short": "Business"
+      },
+      "restaurant_owner": {
+        "title": "Restaurant owner",
+        "body": "Menus, hours, locations, staff, and reports for your restaurant.",
+        "short": "Restaurant"
+      },
+      "local_delivery": {
+        "title": "Local delivery",
+        "body": "Deliver orders in your area and get paid for completed drops.",
+        "short": "Delivery"
+      },
+      "consultant": {
+        "title": "Consultant",
+        "body": "Share your expertise with local businesses and accepted clients.",
+        "short": "Consulting"
+      },
+      "tool_rental": {
+        "title": "Rent out equipment",
+        "body": "List your tools and equipment for people nearby to rent.",
+        "short": "Equipment"
+      },
+      "logistics": {
+        "title": "Logistics",
+        "body": "Plan shipments, buy together, and track freight.",
+        "short": "Logistics"
+      },
+      "franchise": {
+        "title": "Franchise",
+        "body": "Explore and run a franchise.",
+        "short": "Franchise"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Offer OxSteed Credit to your customers.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Partner",
+        "body": "Refer people, earn rewards, and supply the network.",
+        "short": "Partner"
+      },
+      "investor": {
+        "title": "Investor",
+        "body": "Back local businesses and track your commitments.",
+        "short": "Investor"
+      },
+      "vortex_network": {
+        "title": "Team network",
+        "body": "Work across the businesses you belong to.",
+        "short": "Network"
+      },
+      "restaurant_team": {
+        "title": "Restaurant team",
+        "body": "Point of sale, kitchen, time clock, and pay stubs.",
+        "short": "Restaurant team"
       }
     }
   }

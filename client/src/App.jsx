@@ -93,6 +93,8 @@ const TwoFactorSetup = lazyWithRetry(() => import('./pages/Settings/TwoFactorSet
 const PasskeysSetup = lazyWithRetry(() => import('./pages/Settings/PasskeysSetup'));
 const SessionsSetup = lazyWithRetry(() => import('./pages/Settings/SessionsSetup'));
 const ApplicationsPage = lazyWithRetry(() => import('./pages/Settings/ApplicationsPage'));
+const AccessPage = lazyWithRetry(() => import('./pages/AccessPage'));
+const AccessWelcomePage = lazyWithRetry(() => import('./pages/AccessPage').then((m) => ({ default: m.AccessWelcomePage })));
 const YourData = lazyWithRetry(() => import('./pages/Settings/YourData'));
 const NotificationSettings = lazyWithRetry(() => import('./pages/Settings/Notifications'));
 const SavedLocations = lazyWithRetry(() => import('./pages/Settings/SavedLocations'));
@@ -558,6 +560,9 @@ export default function App() {
                     <Route path="/early-access/sectors" element={<SectorEarlyAccessPage />} />
                     <Route path="/early-access/sector/:sectorKey" element={<SectorEarlyAccessPage />} />
                     <Route path="/early-access/:featureKey" element={<EarlyAccessPage />} />
+                    {/* Access: every account starts as a customer; other areas open here. */}
+                    <Route path="/access" element={<Guarded><RouteErrorBoundary><AccessPage /></RouteErrorBoundary></Guarded>} />
+                    <Route path="/access/welcome/:sectorKey" element={<Guarded><ProtectedRoute><RouteErrorBoundary><AccessWelcomePage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* ── Public routes ────────────────────────────────────── */}
                     <Route path="/"                        element={<Guarded>{isStatusHost ? <StatusPage /> : <ModeHomeRoute DiscoveryPage={HomePage} StarterPage={StarterHome} DashboardPage={SmartDashboard} LoadingState={RouteLoadingFallback} />}</Guarded>} />
                     <Route path="/status"                  element={<Guarded><StatusPage /></Guarded>} />

@@ -48,4 +48,5 @@ export const fetchFeatureStatus = (key) => data(api.get(`/feature-access/${encod
 export const redeemFeatureInvite = (key, code) => data(api.post(`/feature-access/${encodeURIComponent(key)}/redeem`, { code }));
 export const requestFeatureInvite = (key, note) => data(api.post(`/feature-access/${encodeURIComponent(key)}/request`, { note }));
 export const fetchSectorStatus = (key) => data(api.get(`/feature-access/sectors/${encodeURIComponent(key)}`));
+export const fetchAccessAreas = () => data(api.get('/feature-access/areas'));
 export const redeemSectorInvite = (code) => data(api.post('/feature-access/sectors/redeem', { code }));

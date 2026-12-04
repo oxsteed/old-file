@@ -60,7 +60,8 @@ export default function Navbar() {
   // Explore and first Resources links do, taken from one source so they cannot drift.
   const guestPrimaryLinks = (() => {
     const groups = footerNavigation(null);
-    const explore = groups.find((group) => group.id === 'explore')?.links || [];
+    // The footer-only Access entry stays out of the guest bar.
+    const explore = (groups.find((group) => group.id === 'explore')?.links || []).filter((item) => item.to !== '/access');
     const resources = (groups.find((group) => group.id === 'resources')?.links || []).slice(0, 2);
     return filterNavItems([...explore, ...resources], featureAccess);
   })();

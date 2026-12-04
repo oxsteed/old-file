@@ -1,0 +1,169 @@
+/* Access page (/access) and the invited welcome screen. Local tokens follow
+   the sign-up page so both read as one product in light and dark mode. */
+.access-page,
+.access-welcome-wrap {
+  --access-bg: #faf7ef;
+  --access-card: #fff;
+  --access-text: #10182d;
+  --access-muted: #526075;
+  --access-line: #e4dfd6;
+  --access-soft: #fff1e7;
+  --access-action: #c2410c;
+  --access-action-hover: #9a3412;
+  --access-ok: #147a3f;
+  --access-ok-soft: #e7f6ec;
+  --access-review: #8a5a00;
+  --access-review-soft: #fbf3dc;
+  color: var(--access-text);
+}
+.dark .access-page,
+[data-theme="dark"] .access-page,
+.dark .access-welcome-wrap,
+[data-theme="dark"] .access-welcome-wrap {
+  --access-bg: #0a0f1a;
+  --access-card: #131d30;
+  --access-text: #f4f6fa;
+  --access-muted: #b4bed0;
+  --access-line: #2b3a52;
+  --access-soft: #38251d;
+  --access-action: #e35d1c;
+  --access-action-hover: #c2410c;
+  --access-ok: #7ee2a8;
+  --access-ok-soft: #12321f;
+  --access-review: #f5cf6b;
+  --access-review-soft: #3a2f12;
+}
+
+.access-page {
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 36px 0 64px;
+}
+.access-page-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--access-action);
+  margin: 0 0 10px;
+}
+.access-page h1,
+.access-welcome-card h1 {
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+  margin: 0 0 8px;
+  color: var(--access-text);
+}
+.access-lead {
+  margin: 0 0 28px;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--access-muted);
+  max-width: 680px;
+}
+.access-status,
+.access-empty { color: var(--access-muted); font-size: 14px; margin: 0; }
+.access-error {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border: 1px solid var(--access-line); border-radius: 14px; padding: 14px 16px;
+  background: var(--access-card); margin: 0 0 28px;
+}
+.access-error p { margin: 0; flex: 1; min-width: 200px; }
+.access-guest-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: -8px 0 32px; }
+
+/* Buttons */
+.access-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 18px; border-radius: 10px;
+  background: var(--access-action); color: #fff !important;
+  font-size: 14px; font-weight: 700; text-decoration: none; border: 1px solid var(--access-action);
+  white-space: nowrap; cursor: pointer;
+}
+.access-cta:hover { background: var(--access-action-hover); border-color: var(--access-action-hover); }
+.access-cta.ghost { background: var(--access-card); color: var(--access-action) !important; border-color: color-mix(in srgb, var(--access-action) 45%, var(--access-line)); }
+.access-cta.ghost:hover { background: var(--access-soft); }
+.access-cta.big { min-height: 50px; min-width: 220px; font-size: 16px; border-radius: 12px; }
+.access-cta:focus-visible,
+.access-back:focus-visible { outline: 3px solid var(--access-action); outline-offset: 3px; }
+html[dir="rtl"] .access-arrow { transform: scaleX(-1); }
+
+/* Invited */
+.access-invite {
+  display: flex; align-items: center; gap: 20px;
+  background: var(--access-soft);
+  border: 1px solid color-mix(in srgb, var(--access-action) 28%, transparent);
+  border-radius: 18px; padding: 22px 24px; margin: 0 0 20px;
+}
+.access-invite:last-of-type { margin-bottom: 36px; }
+.access-invite .access-ico { width: 52px; height: 52px; border-radius: 14px; background: #fff; }
+.dark .access-invite .access-ico,
+[data-theme="dark"] .access-invite .access-ico { background: color-mix(in srgb, var(--access-card) 80%, #000); }
+.access-kicker {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--access-action); margin: 0 0 4px;
+}
+.access-invite h2 { font-size: 22px; letter-spacing: -0.03em; font-weight: 750; margin: 0 0 6px; color: var(--access-text); }
+.access-invite p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--access-muted); }
+.access-invite b { color: var(--access-text); font-weight: 700; unicode-bidi: isolate; }
+
+/* Groups */
+.access-section { margin: 0 0 32px; }
+.access-section h2 {
+  font-size: 13px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--access-muted); margin: 0 0 14px;
+}
+html[lang="ar"] .access-section h2,
+html[lang="ar"] .access-page-kicker,
+html[lang="ar"] .access-kicker { letter-spacing: 0; }
+.access-cards { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.access-card {
+  display: flex; align-items: center; gap: 16px;
+  background: var(--access-card); border: 1px solid var(--access-line);
+  border-radius: 16px; padding: 18px 20px;
+}
+.access-ico {
+  width: 44px; height: 44px; border-radius: 12px; background: var(--access-soft); color: var(--access-action);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.access-copy { flex: 1; min-width: 0; }
+.access-card h3 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 4px; color: var(--access-text); }
+.access-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--access-muted); }
+.access-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.access-badge {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+}
+.access-badge.ok { background: var(--access-ok-soft); color: var(--access-ok); }
+.access-badge.review { background: var(--access-review-soft); color: var(--access-review); }
+.access-badge.wait { background: color-mix(in srgb, var(--access-line) 55%, transparent); color: var(--access-muted); }
+.access-note { font-size: 12px; color: var(--access-muted); max-width: 160px; text-align: end; line-height: 1.35; }
+
+/* Welcome */
+.access-welcome-wrap {
+  min-height: 100dvh; display: flex; flex-direction: column;
+  background: var(--access-bg);
+}
+.access-welcome-card {
+  width: min(520px, calc(100% - 48px)); margin: 72px auto 48px; text-align: center;
+}
+.access-welcome-card .access-ico { width: 72px; height: 72px; border-radius: 20px; margin: 0 auto 22px; }
+.access-welcome-card .access-lead { margin: 0 auto 28px; }
+.access-back {
+  display: inline-flex; margin-top: 22px; font-size: 14px; font-weight: 600;
+  color: var(--access-muted); text-decoration: none;
+}
+.access-back:hover { color: var(--access-text); text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .access-page { width: calc(100% - 32px); padding-top: 24px; }
+  .access-page h1, .access-welcome-card h1 { font-size: 30px; }
+  .access-invite { flex-wrap: wrap; padding: 18px; gap: 14px; }
+  .access-invite .access-copy { flex-basis: calc(100% - 70px); }
+  .access-invite > .access-cta { width: 100%; }
+  .access-card { flex-wrap: wrap; padding: 16px; gap: 12px; }
+  .access-card .access-copy { flex-basis: calc(100% - 60px); }
+  .access-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .access-note { max-width: none; flex: 1; text-align: start; }
+}
