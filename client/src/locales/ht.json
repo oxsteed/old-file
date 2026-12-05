@@ -429,8 +429,8 @@
           "features": "Mete {{count}} fonksyon sou {{level}}?"
         },
         "confirmLead": {
-          "sectors": "Sektè ou chwazi yo ap pase sou {{level}}. Fonksyon ki deja louvri yo ap swiv. Fonksyon ki gen lisans yo rete kote yo ye.",
-          "features": "Fonksyon ou chwazi yo ap pase sou {{level}}. Fonksyon ki gen lisans yo rete kote yo ye oswa yo tann yon dezyèm admin."
+          "sectors": "Sektè ou chwazi yo ap pase sou {{level}}. Fonksyon ki deja louvri yo ap swiv. Nenpòt bagay ki ta louvri aksè a plis ap tann yon dezyèm admin; fonksyon ki gen lisans men ki pa gen lisans anrejistre rete kote yo ye.",
+          "features": "Fonksyon ou chwazi yo ap pase sou {{level}}. Nenpòt bagay ki ap pase nan yon nivo ki pi louvri ap tann yon dezyèm admin; fonksyon ki gen lisans men ki pa gen lisans anrejistre rete kote yo ye."
         },
         "mixed": "Melanje",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Fonksyon aksè yo chanje",
           "skipped": "Sote",
           "skippedHint": "Deja nan nivo sa a, ap tann apwobasyon oswa pou anplwaye sèlman",
-          "heldBack": "Eleman ki gen lisans ki rete kote yo ye",
+          "heldBack": "Eleman ki rete kote yo ye",
           "pending": "Bezwen yon dezyèm admin",
           "pendingCount": "{{count}} ap tann"
         },
-        "heldBackTitle": "{{count}} eleman ki gen lisans rete sou envitasyon.",
-        "heldBackBody": "Yon chanjman pa janm louvri yo; fòk gen yon lisans anrejistre ak yon dezyèm admin anvan.",
-        "pendingBody": "bezwen yon dezyèm admin paske yo ta louvri fonksyon ki gen lisans. Rès la aplike touswit.",
+        "heldBackTitle": "{{count}} eleman rete sou envitasyon.",
+        "heldBackBody": "Yon chanjman pa janm louvri yo; fòk yo rezoud lisans ki manke a oswa kenbe legal la anvan, apre yon dezyèm admin apwouve ouvèti a.",
+        "pendingBody": "bezwen yon dezyèm admin paske yo ta louvri aksè a plis. Rès la aplike touswit.",
         "reason": "Rezon (obligatwa, ale nan jounal odit la)",
         "reasonPlaceholder": "Poukisa w ap fè chanjman sa a?",
-        "ack": "Mwen konprann {{heldBack}} eleman ki gen lisans pa chanje epi {{pending}} chanjman ap tann yon dezyèm admin.",
+        "ack": "Mwen konprann {{heldBack}} eleman pa chanje epi {{pending}} chanjman ap tann yon dezyèm admin.",
         "ctaApply": "Aplike sou {{count}}",
         "ctaPending": "Mande apwobasyon yon dezyèm admin",
         "footnote": "{{count}} chanje depi ou konfime. {{pending}} ki bezwen apwobasyon yo pa chanje jiskaske yon lòt admin apwouve.",

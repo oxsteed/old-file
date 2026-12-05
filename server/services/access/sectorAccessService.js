@@ -12,6 +12,13 @@
  *   - Any change that would open a licensed feature further (a feature with
  *     a valid license, or a sector whose licensed features would become more
  *     open) waits for a second, different admin (maker-checker).
+ *   - Slice 0 (D-1276): the same maker-checker applies to every graduation,
+ *     licensed or not. A bulk move to a more open tier (a feature level, or
+ *     a sector level that opens a feature's effective level) waits for a
+ *     second, different admin; demotions still apply at once.
+ *   - A feature held for legal clearance never graduates by bulk (D-1277):
+ *     feature bulk holds it back, sector bulk waits and the approval
+ *     re-checks the hold and refuses while it is set.
  *   - Bulk changes need a reason, share a batch id and are written to the
  *     admin audit log one entry per item.
  *   - Staff-only sectors are listed but locked.
@@ -54,6 +61,7 @@ const {
   rowLicense,
   applyLevel,
   grantAccess,
+  assertLegalHoldForGraduation,
 } = featureService._internals;
 
 const PENDING_TTL_MS = featureService.PENDING_TTL_MS;
@@ -257,14 +265,22 @@ function planSectors(reg, keys, level, rowLevels, pendingKeys) {
     hypothetical.set(key, level);
     const impacts = [];
     const heldBack = [];
-    let opensLicensed = false;
+    const heldFeatures = [];
+    // Slice 0 (D-1276/D-1277): a sector open that would open ANY feature's
+    // effective level (licensed or not) waits for a second admin, and a
+    // legal-held feature whose effective level would rise is recorded so
+    // the approval re-checks the hold and refuses while it stands.
+    let opensAny = false;
     for (const featureKey of featureKeysForSector(key)) {
       const row = reg.get(featureKey);
       const was = effectiveWith(reg, featureKey, before);
       const now = effectiveWith(reg, featureKey, hypothetical);
       if (was !== now) {
         impacts.push({ key: featureKey, from: was, to: now, licensed: isLicensed(row) });
-        if (isLicensed(row) && opens(was, now)) opensLicensed = true;
+        if (opens(was, now)) {
+          opensAny = true;
+          if (row?.legalHold) heldFeatures.push(featureKey);
+        }
       } else if (isLicensed(row) && opens(fromLevel, level) && OPEN_LEVELS.has(level) && !licenseOk(row)) {
         // The license lock keeps it invite-only: listed so the admin sees why.
         heldBack.push({ key: featureKey, stays: now });
@@ -275,9 +291,10 @@ function planSectors(reg, keys, level, rowLevels, pendingKeys) {
       key,
       fromLevel,
       toLevel: level,
-      action: opensLicensed ? 'pending_second_approval' : 'apply',
+      action: opensAny ? 'pending_second_approval' : 'apply',
       impacts,
       heldBack,
+      ...(heldFeatures.length ? { heldFeatures } : {}),
     });
   }
   return items;
@@ -408,12 +425,54 @@ async function lockPendingSectorChange(client, changeId) {
   return change;
 }
 
+/**
+ * Slice 0 (D-1277): re-check the legal hold at sector-approval time. A
+ * sector open must not raise a legal-held feature's effective level while
+ * the hold stands, even if the hold was set after the change was proposed.
+ * Evaluated against fresh rows (license lock and parent rules included,
+ * exactly as the planner evaluates them), never against a cached snapshot.
+ */
+async function assertNoHeldFeatureOpens(client, sectorKey, fromLevel, toLevel) {
+  const sectorKeys = featureKeysForSector(sectorKey);
+  if (!sectorKeys.length) return;
+  const parentKeys = sectorKeys
+    .map((k) => getFeatureDefinition(k)?.parent)
+    .filter(Boolean);
+  const { rows } = await client.query(
+    `SELECT f.key, f.access_level, f.requires_license, f.legal_hold,
+            l.license_type, l.license_number, l.region, l.expires_at
+       FROM platform_features f
+       LEFT JOIN platform_feature_licenses l ON l.feature_key = f.key
+      WHERE f.key = ANY($1::text[])`,
+    [[...new Set([...sectorKeys, ...parentKeys])]],
+  );
+  if (!rows.length) return;
+  const snap = new Map((rows || []).map((r) => [r.key, {
+    level: r.access_level,
+    requiresLicense: r.requires_license === true,
+    license: rowLicense(r),
+  }]));
+  for (const row of rows) {
+    if (row.legal_hold !== true) continue;
+    const was = stricterLevel(registry.featureLevelFrom(snap, row.key), fromLevel);
+    const now = stricterLevel(registry.featureLevelFrom(snap, row.key), toLevel);
+    if (opens(was, now)) {
+      throw new AppError(
+        'This sector holds a feature for legal clearance and cannot open it to a more open tier until the hold is cleared by two admins.',
+        409,
+        'legal_hold_blocks_graduation',
+      );
+    }
+  }
+}
+
 async function approveSectorChangeIn(client, change, adminId, note, req) {
   assertDistinctAdmins(change.requested_by, adminId, 'access_control_self_approval_forbidden');
   const { rows } = await client.query('SELECT key, access_level FROM platform_sectors WHERE key = $1 FOR UPDATE', [change.sector_key]);
   if (!rows[0] || rows[0].access_level !== change.from_level) {
     throw new AppError('The sector changed since this was requested. Request it again.', 409, 'change_stale');
   }
+  await assertNoHeldFeatureOpens(client, change.sector_key, change.from_level, change.to_level);
   if (note) {
     await client.query('UPDATE platform_sector_level_changes SET decision_note = $2 WHERE id = $1', [change.id, String(note).slice(0, 1000)]);
   }
@@ -476,6 +535,10 @@ const cancelSectorChange = (args) => decideSectorChange({ ...args, status: 'canc
  * Plan a feature bulk change. Licensed features opened without a valid
  * license are held back; licensed features opened with one wait for a
  * second admin; everything else applies now.
+ * Slice 0 (D-1276/D-1277): ANY graduation to a more open tier waits for a
+ * second admin, licensed or not; a legal-held feature never graduates by
+ * bulk, so it is held back instead of going pending (a pending held item
+ * could never be approved while the hold stands).
  */
 function planFeatures(reg, keys, level, rows, pendingKeys) {
   return keys.map((key) => {
@@ -487,9 +550,15 @@ function planFeatures(reg, keys, level, rows, pendingKeys) {
     if (pendingKeys.has(key)) return { ...base, action: 'skipped', skip: 'pending' };
     if (fromLevel === level) return { ...base, action: 'skipped', skip: 'unchanged' };
     const licensed = def.requiresLicense || row.requires_license;
+    if (row.legal_hold === true && opens(fromLevel, level)) {
+      return { ...base, action: 'held_back', skip: 'legal_hold', licensed: Boolean(licensed) };
+    }
     if (licensed && OPEN_LEVELS.has(level)) {
       if (!registry.licenseValid(rowLicense(row))) return { ...base, action: 'held_back', skip: 'license_required', licensed: true };
       return { ...base, action: 'pending_second_approval', licensed: true };
+    }
+    if (opens(fromLevel, level)) {
+      return { ...base, action: 'pending_second_approval', licensed: Boolean(licensed) };
     }
     // What people would actually get once the sector is applied too.
     const sectorKey = sectorKeyForFeature(key);
@@ -500,7 +569,7 @@ function planFeatures(reg, keys, level, rows, pendingKeys) {
 
 async function featureRowsFor(client, keys, lock) {
   const { rows } = await client.query(
-    `SELECT f.key, f.access_level, f.requires_license,
+    `SELECT f.key, f.access_level, f.requires_license, f.legal_hold,
             l.license_type, l.license_number, l.region, l.expires_at
        FROM platform_features f
        LEFT JOIN platform_feature_licenses l ON l.feature_key = f.key
@@ -571,15 +640,24 @@ async function applyFeatureBulk({ keys, level, reason, adminId, req }) {
         await applyLevel(client, { key: item.key, fromLevel: item.fromLevel, toLevel: level, reason: why, requestedBy: adminId, batchId, req });
       }
     }
-    const heldBack = items.filter((i) => i.action === 'held_back').map((i) => i.key);
-    if (heldBack.length) {
+    // Slice 0 (D-1277): held-back items have two reasons now (a missing
+    // license, or a legal hold). One audit entry per reason so the trail
+    // says which rule held each feature back.
+    const heldBackByReason = [
+      ['license_required', 'licensed feature(s) without a valid license'],
+      ['legal_hold', 'feature(s) held for legal clearance'],
+    ];
+    for (const [skip, label] of heldBackByReason) {
+      const heldBack = items.filter((i) => i.action === 'held_back' && i.skip === skip).map((i) => i.key);
+      if (!heldBack.length) continue;
+      // eslint-disable-next-line no-await-in-loop
       await logAdminAction({
         adminId,
         action: 'access_control.bulk_held_back',
         targetType: 'platform_feature',
         targetKey: heldBack.join(',').slice(0, 160),
-        description: `Held back ${heldBack.length} licensed feature(s) without a valid license: ${why}`,
-        after: { level, batchId, heldBack },
+        description: `Held back ${heldBack.length} ${label}: ${why}`,
+        after: { level, batchId, heldBack, reason: skip },
         req,
         client,
       });
@@ -624,6 +702,11 @@ async function approveBatch({ batchId, adminId, note, req }) {
       if ((def.requiresLicense || row.requires_license) && OPEN_LEVELS.has(change.to_level) && !registry.licenseValid(rowLicense(row))) {
         throw new AppError('Record a valid, unexpired license before opening this feature to the general public.', 409, 'license_required');
       }
+      // Slice 0 (D-1277): re-check the legal hold here too. A bulk-created
+      // pending change can reach approveBatch, which never runs the
+      // single-change approval path that already re-checks it. A hold set
+      // after the proposal must still block the opening.
+      assertLegalHoldForGraduation(row, change.to_level);
       // eslint-disable-next-line no-await-in-loop
       await applyLevel(client, {
         key: change.feature_key,

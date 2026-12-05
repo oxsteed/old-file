@@ -429,8 +429,8 @@
           "features": "Set {{count}} features to {{level}}?"
         },
         "confirmLead": {
-          "sectors": "The selected sectors become {{level}}. Features that are already open in them follow. Licensed features are held back.",
-          "features": "The selected features become {{level}}. Licensed features are held back or wait for a second admin."
+          "sectors": "The selected sectors become {{level}}. Features that are already open in them follow. Anything that would open access further waits for a second admin; licensed features without a license are held back.",
+          "features": "The selected features become {{level}}. Anything moving to a more open tier waits for a second admin; licensed features without a license are held back."
         },
         "mixed": "Mixed",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Features whose access changes",
           "skipped": "Skipped",
           "skippedHint": "Already at that level, waiting for approval, or staff only",
-          "heldBack": "Licensed items held back",
+          "heldBack": "Items held back",
           "pending": "Needs a second admin",
           "pendingCount": "{{count}} waiting"
         },
-        "heldBackTitle": "{{count}} licensed items stay Invite only.",
-        "heldBackBody": "A switch never opens them; a license on file and a second admin are needed first.",
-        "pendingBody": "need a second admin because they would open licensed features. Everything else applies right away.",
+        "heldBackTitle": "{{count}} items stay Invite only.",
+        "heldBackBody": "A switch never opens them; clear the missing license or legal hold first, then a second admin approves the opening.",
+        "pendingBody": "need a second admin because they would open access further. Everything else applies right away.",
         "reason": "Reason (required, goes in the audit log)",
         "reasonPlaceholder": "Why are you making this change?",
-        "ack": "I understand that {{heldBack}} licensed items stay as they are, and {{pending}} changes wait for a second admin.",
+        "ack": "I understand that {{heldBack}} items stay as they are, and {{pending}} changes wait for a second admin.",
         "ctaApply": "Apply to {{count}}",
         "ctaPending": "Request second-admin approval",
         "footnote": "{{count}} change as soon as you confirm. The {{pending}} that need approval stay as they are until another admin signs off.",

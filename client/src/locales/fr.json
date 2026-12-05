@@ -429,8 +429,8 @@
           "features": "Passer {{count}} fonctionnalités en {{level}} ?"
         },
         "confirmLead": {
-          "sectors": "Les secteurs sélectionnés passent en {{level}}. Les fonctionnalités déjà ouvertes suivent. Les fonctionnalités sous licence sont retenues.",
-          "features": "Les fonctionnalités sélectionnées passent en {{level}}. Les fonctionnalités sous licence sont retenues ou attendent un second administrateur."
+          "sectors": "Les secteurs sélectionnés passent en {{level}}. Les fonctionnalités déjà ouvertes suivent. Tout ce qui ouvrirait davantage l’accès attend un second administrateur ; les fonctionnalités sous licence sans licence enregistrée sont retenues.",
+          "features": "Les fonctionnalités sélectionnées passent en {{level}}. Tout passage à un niveau plus ouvert attend un second administrateur ; les fonctionnalités sous licence sans licence enregistrée sont retenues."
         },
         "mixed": "Mixte",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Fonctionnalités dont l’accès change",
           "skipped": "Ignorés",
           "skippedHint": "Déjà à ce niveau, en attente d’approbation ou réservés au personnel",
-          "heldBack": "Éléments sous licence retenus",
+          "heldBack": "Éléments retenus",
           "pending": "Second administrateur requis",
           "pendingCount": "{{count}} en attente"
         },
-        "heldBackTitle": "{{count}} éléments sous licence restent sur invitation.",
-        "heldBackBody": "Un changement ne les ouvre jamais ; il faut d’abord une licence enregistrée et un second administrateur.",
-        "pendingBody": "nécessitent un second administrateur car ils ouvriraient des fonctionnalités sous licence. Le reste s’applique immédiatement.",
+        "heldBackTitle": "{{count}} éléments restent sur invitation.",
+        "heldBackBody": "Un changement ne les ouvre jamais ; il faut d’abord lever la licence manquante ou la retenue juridique, puis un second administrateur approuve l’ouverture.",
+        "pendingBody": "nécessitent un second administrateur car ils ouvriraient davantage l’accès. Le reste s’applique immédiatement.",
         "reason": "Motif (obligatoire, inscrit au journal d’audit)",
         "reasonPlaceholder": "Pourquoi faites-vous ce changement ?",
-        "ack": "Je comprends que {{heldBack}} éléments sous licence restent inchangés et que {{pending}} changements attendent un second administrateur.",
+        "ack": "Je comprends que {{heldBack}} éléments restent inchangés et que {{pending}} changements attendent un second administrateur.",
         "ctaApply": "Appliquer à {{count}}",
         "ctaPending": "Demander l’approbation d’un second administrateur",
         "footnote": "{{count}} changent dès votre confirmation. Les {{pending}} qui nécessitent une approbation restent inchangés jusqu’à la validation d’un autre administrateur.",

@@ -1452,5 +1452,6 @@ module.exports = {
     rowLicense,
     applyLevel,
     grantAccess,
+    assertLegalHoldForGraduation,
   },
 };

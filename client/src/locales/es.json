@@ -429,8 +429,8 @@
           "features": "¿Pasar {{count}} funciones a {{level}}?"
         },
         "confirmLead": {
-          "sectors": "Los sectores seleccionados pasan a {{level}}. Las funciones ya abiertas los siguen. Las funciones con licencia se retienen.",
-          "features": "Las funciones seleccionadas pasan a {{level}}. Las funciones con licencia se retienen o esperan a un segundo administrador."
+          "sectors": "Los sectores seleccionados pasan a {{level}}. Las funciones ya abiertas los siguen. Todo lo que abriría más el acceso espera a un segundo administrador; las funciones con licencia sin licencia registrada se retienen.",
+          "features": "Las funciones seleccionadas pasan a {{level}}. Todo lo que pase a un nivel más abierto espera a un segundo administrador; las funciones con licencia sin licencia registrada se retienen."
         },
         "mixed": "Mixto",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Funciones cuyo acceso cambia",
           "skipped": "Omitidos",
           "skippedHint": "Ya están en ese nivel, esperan aprobación o son solo para personal",
-          "heldBack": "Elementos con licencia retenidos",
+          "heldBack": "Elementos retenidos",
           "pending": "Requiere un segundo administrador",
           "pendingCount": "{{count}} en espera"
         },
-        "heldBackTitle": "{{count}} elementos con licencia siguen en solo con invitación.",
-        "heldBackBody": "Un cambio nunca los abre; primero se necesita una licencia registrada y un segundo administrador.",
-        "pendingBody": "requieren un segundo administrador porque abrirían funciones con licencia. El resto se aplica de inmediato.",
+        "heldBackTitle": "{{count}} elementos siguen en solo con invitación.",
+        "heldBackBody": "Un cambio nunca los abre; primero hay que resolver la licencia que falta o la retención legal, y luego un segundo administrador aprueba la apertura.",
+        "pendingBody": "requieren un segundo administrador porque abrirían más el acceso. El resto se aplica de inmediato.",
         "reason": "Motivo (obligatorio, queda en el registro de auditoría)",
         "reasonPlaceholder": "¿Por qué haces este cambio?",
-        "ack": "Entiendo que {{heldBack}} elementos con licencia no cambian y que {{pending}} cambios esperan a un segundo administrador.",
+        "ack": "Entiendo que {{heldBack}} elementos no cambian y que {{pending}} cambios esperan a un segundo administrador.",
         "ctaApply": "Aplicar a {{count}}",
         "ctaPending": "Solicitar aprobación de un segundo administrador",
         "footnote": "{{count}} cambian en cuanto confirmes. Los {{pending}} que requieren aprobación no cambian hasta que otro administrador los apruebe.",
