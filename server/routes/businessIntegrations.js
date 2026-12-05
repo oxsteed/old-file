@@ -111,6 +111,51 @@ router.patch(
   ctrl.updateIntegration
 );
 
+// GET /:businessId/integrations/:integrationType/config/versions — members with settings.integrations (968)
+router.get(
+  '/:businessId/integrations/:integrationType/config/versions',
+  requireAuth,
+  requireBusinessAccess({ minRole: 'any' }),
+  requirePermission('settings.integrations'),
+  ctrl.listConfigVersions
+);
+
+// GET /:businessId/integrations/:integrationType/config/compare — members with settings.integrations (968)
+router.get(
+  '/:businessId/integrations/:integrationType/config/compare',
+  requireAuth,
+  requireBusinessAccess({ minRole: 'any' }),
+  requirePermission('settings.integrations'),
+  ctrl.compareConfig
+);
+
+// GET /:businessId/integrations/:integrationType/promote/checklist — owner only (969)
+router.get(
+  '/:businessId/integrations/:integrationType/promote/checklist',
+  requireAuth,
+  rejectImpersonated,
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
+  ctrl.getPromotionChecklist
+);
+
+// POST /:businessId/integrations/:integrationType/promote — owner only (969)
+router.post(
+  '/:businessId/integrations/:integrationType/promote',
+  requireAuth,
+  rejectImpersonated,
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
+  ctrl.promoteIntegration
+);
+
+// POST /:businessId/integrations/:integrationType/production-owner — owner only (967)
+router.post(
+  '/:businessId/integrations/:integrationType/production-owner',
+  requireAuth,
+  rejectImpersonated,
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
+  ctrl.setProductionOwner
+);
+
 // POST /:businessId/integrations/stripe/auth — owner only
 router.post(
   '/:businessId/integrations/stripe/auth',

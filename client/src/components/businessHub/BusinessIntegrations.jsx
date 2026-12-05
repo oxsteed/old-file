@@ -82,6 +82,25 @@ export function BusinessIntegrations({ businessId }) {
   const [selectedDelivery, setSelectedDelivery] = useState(null);
   const [loadingReceipt, setLoadingReceipt] = useState(false);
   const [replayingDeliveryId, setReplayingDeliveryId] = useState(null);
+  // Group 19 slice 5: environments (965/966/970), promotion (969),
+  // config versions and compare (968), production owner (967).
+  const [members, setMembers] = useState([]);
+  const [webhookFormEnvironment, setWebhookFormEnvironment] = useState('production');
+  const [versionsType, setVersionsType] = useState('');
+  const [versionsEnvironment, setVersionsEnvironment] = useState('production');
+  const [versions, setVersions] = useState([]);
+  const [versionsTotal, setVersionsTotal] = useState(0);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [compareFrom, setCompareFrom] = useState('');
+  const [compareTo, setCompareTo] = useState('');
+  const [compareResult, setCompareResult] = useState(null);
+  const [comparing, setComparing] = useState(false);
+  const [checklist, setChecklist] = useState(null);
+  const [checklistLoading, setChecklistLoading] = useState(false);
+  const [promotingType, setPromotingType] = useState(null);
+  const [creatingTestType, setCreatingTestType] = useState(null);
+  const [ownerUserId, setOwnerUserId] = useState('');
+  const [settingOwnerType, setSettingOwnerType] = useState(null);
 
   useEffect(() => {
     loadIntegrations();
@@ -96,6 +115,14 @@ export function BusinessIntegrations({ businessId }) {
       ]);
       setIntegrations(intRes.data);
       setWebhooks(webhookRes.data || []);
+      // Best-effort member list for the production-owner picker; a hub
+      // user without team.view simply gets the manual user-id field.
+      try {
+        const memberRes = await api.get(`/businesses/${businessId}/memberships`);
+        setMembers(Array.isArray(memberRes.data?.data) ? memberRes.data.data : []);
+      } catch {
+        setMembers([]);
+      }
     } catch (error) {
       toast.error(t('businessHub.integrations.toastLoadFail'));
     } finally {
@@ -112,7 +139,7 @@ export function BusinessIntegrations({ businessId }) {
     try {
       const response = await api.post(
         `/businesses/${businessId}/webhooks`,
-        webhookForm
+        { ...webhookForm, environment: webhookFormEnvironment }
       );
       // The webhook secret is shown once, like the API key: the server
       // never returns it again, so keep it in state until dismissed.
@@ -376,6 +403,140 @@ export function BusinessIntegrations({ businessId }) {
     }
   };
 
+  // Group 19 slice 5: test workspace, versions, compare, checklist,
+  // promote, production owner.
+  const healthRows = integrations.integrations_health || [];
+  const testRowFor = (type) => healthRows.find((row) => row.integration_type === type && row.environment === 'test');
+  const ownerOptions = [];
+  if (integrations.business_owner_id) {
+    ownerOptions.push({
+      id: integrations.business_owner_id,
+      role: 'owner',
+      label: t('businessHub.integrations.productionOwnerBusinessOwner'),
+    });
+  }
+  for (const member of members) {
+    if (member.status === 'active' && member.member_id) {
+      const name = `${member.first_name || ''} ${member.last_name || ''}`.trim();
+      ownerOptions.push({
+        id: member.member_id,
+        role: member.role,
+        label: name || member.user_email || member.invite_email || member.member_id,
+      });
+    }
+  }
+
+  const handleCreateTestWorkspace = async (type) => {
+    try {
+      setCreatingTestType(type);
+      await api.patch(`/businesses/${businessId}/integrations/${type}`, { enabled: true, environment: 'test', config: {} });
+      toast.success(t('businessHub.integrations.testWorkspaceCreated'));
+      await loadIntegrations();
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.testWorkspaceCreateFailed'));
+    } finally {
+      setCreatingTestType(null);
+    }
+  };
+
+  const handleLoadVersions = async (type, environment) => {
+    try {
+      setVersionsLoading(true);
+      setVersionsType(type);
+      setVersionsEnvironment(environment);
+      setCompareResult(null);
+      setCompareFrom('');
+      setCompareTo('');
+      const res = await api.get(`/businesses/${businessId}/integrations/${type}/config/versions`, { params: { environment, limit: 20 } });
+      setVersions(res.data?.versions || []);
+      setVersionsTotal(res.data?.total || 0);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.versionsLoadFailed'));
+    } finally {
+      setVersionsLoading(false);
+    }
+  };
+
+  const handleCompareVersions = async () => {
+    if (!compareFrom || !compareTo) return;
+    try {
+      setComparing(true);
+      const res = await api.get(`/businesses/${businessId}/integrations/${versionsType}/config/compare`, { params: { environment: versionsEnvironment, from: compareFrom, to: compareTo } });
+      setCompareResult(res.data || null);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.compareFailed'));
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const handleCompareEnvironments = async (type) => {
+    try {
+      setComparing(true);
+      const res = await api.get(`/businesses/${businessId}/integrations/${type}/config/compare`, { params: { mode: 'test-vs-production' } });
+      setCompareResult(res.data || null);
+      setVersionsType(type);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.compareFailed'));
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const handleLoadChecklist = async (type) => {
+    try {
+      setChecklistLoading(true);
+      const res = await api.get(`/businesses/${businessId}/integrations/${type}/promote/checklist`);
+      setChecklist({ type, ...res.data });
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.checklistLoadFailed'));
+    } finally {
+      setChecklistLoading(false);
+    }
+  };
+
+  const handlePromote = async (type) => {
+    if (!window.confirm(t('businessHub.integrations.confirmPromote'))) return;
+    try {
+      setPromotingType(type);
+      await api.post(`/businesses/${businessId}/integrations/${type}/promote`);
+      toast.success(t('businessHub.integrations.promoted'));
+      setChecklist(null);
+      await loadIntegrations();
+    } catch (error) {
+      if (error.response?.data?.code === 'promotion_checklist_failed') {
+        setChecklist({ type, checks: error.response.data.checks || [], promotable: false });
+        toast.error(t('businessHub.integrations.promoteBlocked'));
+      } else {
+        toast.error(error.response?.data?.error || t('businessHub.integrations.promoteFailed'));
+      }
+    } finally {
+      setPromotingType(null);
+    }
+  };
+
+  const handleSetProductionOwner = async (type) => {
+    if (!ownerUserId) {
+      toast.error(t('businessHub.integrations.productionOwnerRequired'));
+      return;
+    }
+    try {
+      setSettingOwnerType(type);
+      await api.post(`/businesses/${businessId}/integrations/${type}/production-owner`, { user_id: ownerUserId });
+      toast.success(t('businessHub.integrations.productionOwnerSet'));
+      setOwnerUserId('');
+      await loadIntegrations();
+    } catch (error) {
+      if (error.response?.data?.code === 'production_owner_already_set') {
+        toast.error(t('businessHub.integrations.productionOwnerAlreadySet'));
+      } else {
+        toast.error(error.response?.data?.error || t('businessHub.integrations.productionOwnerFailed'));
+      }
+    } finally {
+      setSettingOwnerType(null);
+    }
+  };
+
   if (loading) {
     return <div className="bi-loading">{t('businessHub.integrations.loading')}</div>;
   }
@@ -529,6 +690,204 @@ export function BusinessIntegrations({ businessId }) {
         })}
       </div>
 
+      {/* Group 19 slice 5: environments, promotion, versions, production owner. */}
+      <div className="bi-settings-section">
+        <h4>{t('businessHub.integrations.environmentsTitle')}</h4>
+        <p className="bi-status-text">{t('businessHub.integrations.environmentsDescription')}</p>
+        {healthRows.length === 0 ? (
+          <p className="bi-status-text">{t('businessHub.integrations.environmentsEmpty')}</p>
+        ) : (
+          <div className="bi-webhooks-list">
+            {healthRows.map((row) => (
+              <div key={row.id} className="bi-webhook-item">
+                <div className="bi-webhook-info">
+                  <p className="bi-webhook-url">
+                    {row.integration_type}
+                    {' '}
+                    <span className={`bi-status-badge ${row.environment === 'test' ? 'inactive' : 'active'}`}>
+                      {t(`businessHub.integrations.environment${row.environment === 'test' ? 'Test' : 'Production'}`)}
+                    </span>
+                  </p>
+                  <p className="bi-webhook-status">
+                    {row.is_connected ? t('businessHub.integrations.connected') : t('businessHub.integrations.notConnected')}
+                    {row.last_test ? ` - ${t(`businessHub.integrations.${{ passed: 'testStatusPassed', failed: 'testStatusFailed', untestable: 'testStatusUntestable' }[row.last_test.status] || 'testStatusUntestable'}`)}` : ''}
+                  </p>
+                  <p className="bi-webhook-status">
+                    {row.production_owner_id
+                      ? t('businessHub.integrations.productionOwnerLine', { role: row.production_owner_role, id: row.production_owner_id })
+                      : t('businessHub.integrations.productionOwnerNotSet')}
+                  </p>
+                </div>
+                <div className="bi-integration-actions">
+                  {row.environment === 'production' && !testRowFor(row.integration_type) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCreateTestWorkspace(row.integration_type)}
+                      disabled={creatingTestType === row.integration_type}
+                      className="bi-btn-secondary"
+                    >
+                      {creatingTestType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.createTestWorkspace')}
+                    </button>
+                  )}
+                  {row.environment === 'production' && !row.production_owner_id && (
+                    <span className="bi-owner-picker">
+                      {ownerOptions.length > 0 ? (
+                        <select value={ownerUserId} onChange={(e) => setOwnerUserId(e.target.value)} aria-label={t('businessHub.integrations.productionOwnerPick')}>
+                          <option value="">{t('businessHub.integrations.productionOwnerPick')}</option>
+                          {ownerOptions.map((option) => (
+                            <option key={option.id} value={option.id}>{option.label} ({option.role})</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={ownerUserId}
+                          onChange={(e) => setOwnerUserId(e.target.value)}
+                          placeholder={t('businessHub.integrations.productionOwnerIdPlaceholder')}
+                          aria-label={t('businessHub.integrations.productionOwnerPick')}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSetProductionOwner(row.integration_type)}
+                        disabled={settingOwnerType === row.integration_type || !ownerUserId}
+                        className="bi-btn-secondary"
+                      >
+                        {settingOwnerType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.setProductionOwner')}
+                      </button>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleLoadVersions(row.integration_type, row.environment)}
+                    className="bi-btn-secondary"
+                  >
+                    {t('businessHub.integrations.viewVersions')}
+                  </button>
+                  {row.environment === 'test' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleLoadChecklist(row.integration_type)}
+                        disabled={checklistLoading}
+                        className="bi-btn-secondary"
+                      >
+                        {t('businessHub.integrations.viewChecklist')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePromote(row.integration_type)}
+                        disabled={promotingType === row.integration_type}
+                        className="bi-btn-primary"
+                      >
+                        {promotingType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.promote')}
+                      </button>
+                    </>
+                  )}
+                  {row.environment === 'production' && testRowFor(row.integration_type) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCompareEnvironments(row.integration_type)}
+                      disabled={comparing}
+                      className="bi-btn-secondary"
+                    >
+                      {t('businessHub.integrations.compareEnvironments')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {checklist && (
+          <div className="bi-webhook-form-container">
+            <h4>{t('businessHub.integrations.checklistTitle', { type: checklist.type })}</h4>
+            <ul className="bi-delivery-list">
+              {(checklist.checks || []).map((check) => (
+                <li key={check.key} className="bi-delivery-item">
+                  <span>{check.status === 'passed' ? '✓' : check.status === 'failed' ? '✗' : '○'}</span>
+                  <span>{t(`businessHub.integrations.checklist.${check.key}`)}</span>
+                  <span className="bi-delivery-meta">{check.detail}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="bi-status-text">
+              {checklist.promotable ? t('businessHub.integrations.checklistPass') : t('businessHub.integrations.checklistFail')}
+            </p>
+          </div>
+        )}
+        {versionsType && (
+          <div className="bi-webhook-form-container">
+            <h4>{t('businessHub.integrations.versionsTitle', { type: versionsType, environment: versionsEnvironment })}</h4>
+            {versionsLoading ? (
+              <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+            ) : versions.length === 0 ? (
+              <p className="bi-status-text">{t('businessHub.integrations.versionsEmpty')}</p>
+            ) : (
+              <>
+                <p className="bi-status-text">{t('businessHub.integrations.versionsCount', { count: versionsTotal })}</p>
+                <ul className="bi-delivery-list">
+                  {versions.map((version) => (
+                    <li key={version.version} className="bi-delivery-item">
+                      <span>v{version.version}</span>
+                      <span className="bi-delivery-meta">{new Date(version.created_at).toLocaleString()}</span>
+                      <pre className="bi-delivery-pre">{JSON.stringify(version.config)}</pre>
+                    </li>
+                  ))}
+                </ul>
+                <div className="bi-form-group">
+                  <label>{t('businessHub.integrations.compareFrom')}</label>
+                  <select value={compareFrom} onChange={(e) => setCompareFrom(e.target.value)}>
+                    <option value="">{t('businessHub.integrations.comparePick')}</option>
+                    {versions.map((version) => (
+                      <option key={version.version} value={version.version}>v{version.version}</option>
+                    ))}
+                  </select>
+                  <label>{t('businessHub.integrations.compareTo')}</label>
+                  <select value={compareTo} onChange={(e) => setCompareTo(e.target.value)}>
+                    <option value="">{t('businessHub.integrations.comparePick')}</option>
+                    {versions.map((version) => (
+                      <option key={version.version} value={version.version}>v{version.version}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleCompareVersions}
+                    disabled={!compareFrom || !compareTo || comparing}
+                    className="bi-btn-secondary"
+                  >
+                    {t('businessHub.integrations.compare')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {compareResult && (
+          <div className="bi-webhook-form-container">
+            <h4>{t('businessHub.integrations.compareTitle')}</h4>
+            <p className="bi-status-text">
+              {t('businessHub.integrations.compareFromTo', { from: compareResult.from.version, to: compareResult.to.version })}
+            </p>
+            {compareResult.diff.added.length === 0 && compareResult.diff.removed.length === 0 && compareResult.diff.changed.length === 0 ? (
+              <p className="bi-status-text">{t('businessHub.integrations.compareNoChanges')}</p>
+            ) : (
+              <div className="bi-delivery-list">
+                {compareResult.diff.added.map((entry) => (
+                  <p key={`added-${entry.key}`} className="bi-delivery-item">+ {entry.key}: {JSON.stringify(entry.value)}</p>
+                ))}
+                {compareResult.diff.removed.map((entry) => (
+                  <p key={`removed-${entry.key}`} className="bi-delivery-item">- {entry.key}: {JSON.stringify(entry.value)}</p>
+                ))}
+                {compareResult.diff.changed.map((entry) => (
+                  <p key={`changed-${entry.key}`} className="bi-delivery-item">~ {entry.key}: {JSON.stringify(entry.from)} → {JSON.stringify(entry.to)}</p>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {showWebhookForm && (
         <div className="bi-webhook-form-container">
           <h4>{t('businessHub.integrations.addWebhook')}</h4>
@@ -543,6 +902,15 @@ export function BusinessIntegrations({ businessId }) {
               required
             />
             <small>{t('businessHub.integrations.webhookUrlHint')}</small>
+          </div>
+
+          <div className="bi-form-group">
+            <label>{t('businessHub.integrations.webhookEnvironment')}</label>
+            <select value={webhookFormEnvironment} onChange={(e) => setWebhookFormEnvironment(e.target.value)}>
+              <option value="production">{t('businessHub.integrations.environmentProduction')}</option>
+              <option value="test">{t('businessHub.integrations.environmentTest')}</option>
+            </select>
+            <small>{t('businessHub.integrations.webhookEnvironmentHint')}</small>
           </div>
 
           <div className="bi-form-group">
@@ -612,6 +980,9 @@ export function BusinessIntegrations({ businessId }) {
                   >
                     <Copy size={14} />
                   </button>
+                </p>
+                <p className="bi-webhook-status">
+                  {t(`businessHub.integrations.environment${webhook.environment === 'test' ? 'Test' : 'Production'}`)}
                 </p>
                 <p className="bi-webhook-events">
                   <strong>{t('businessHub.integrations.eventsLabel')}:</strong> {t('businessHub.integrations.subscribed', { count: webhook.events.length })}

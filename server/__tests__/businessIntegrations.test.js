@@ -83,24 +83,29 @@ describe('business integrations controls', () => {
             integration_type: 'api_access',
             is_connected: true,
             is_enabled: true,
+            environment: 'production',
             config_json: { api_key: 'oxs_live_existing' },
           },
           {
             integration_type: 'sms_notifications',
             is_connected: true,
             is_enabled: true,
+            environment: 'production',
             config_json: {},
           },
           {
             integration_type: 'google_calendar',
             is_connected: false,
             is_enabled: true,
+            environment: 'production',
             config_json: { setup_status: 'setup_requested' },
           },
         ],
       })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ cnt: '2' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ production_cnt: '2', test_cnt: '0' }] })
+      .mockResolvedValueOnce({ rows: [{ delivered_24h: '0', failed_24h: '0', last_delivery_at: null, last_error: null }] })
       .mockResolvedValueOnce({ rows: [{ delivered_24h: '0', failed_24h: '0', last_delivery_at: null, last_error: null }] });
 
     const res = await request(buildApp()).get('/api/businesses/12/integrations');

@@ -121,7 +121,7 @@ describe('testIntegration', () => {
     expect(stripeInstance.accounts.retrieve).not.toHaveBeenCalled();
   });
 
-  test('stripe check returns capabilities mapping', async () => {
+  test('stripe check returns capabilities mapping and records a passed test run', async () => {
     mockQuery.mockResolvedValue({ rows: [STRIPE_INTEGRATION] });
     stripeInstance.accounts.retrieve.mockResolvedValue({
       id: 'acct_123',
@@ -138,18 +138,25 @@ describe('testIntegration', () => {
     );
 
     expect(stripeInstance.accounts.retrieve).toHaveBeenCalledWith('acct_123');
-    expect(res.json).toHaveBeenCalledWith({
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       ok: true,
       checked: true,
+      status: 'passed',
       integration_type: 'stripe',
       account_id: 'acct_123',
       charges_enabled: true,
       payouts_enabled: false,
       details_submitted: true,
-    });
+    }));
+    // G19-A12: the passed outcome is persisted in the test trace.
+    const traceInsert = mockQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO business_integration_test_runs')
+    );
+    expect(traceInsert).toBeTruthy();
+    expect(traceInsert[1][1]).toBe('passed');
   });
 
-  test('non-stripe provider returns checked:false with reason', async () => {
+  test('non-stripe provider returns untestable, never a pass, and records the outcome', async () => {
     mockQuery.mockResolvedValue({
       rows: [{ ...STRIPE_INTEGRATION, integration_type: 'slack', provider_account_id: null }],
     });
@@ -160,15 +167,47 @@ describe('testIntegration', () => {
       jest.fn()
     );
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ ok: true, checked: false, reason: 'no automated check for this provider' })
+      expect.objectContaining({
+        ok: false,
+        checked: false,
+        testable: false,
+        status: 'untestable',
+        reason: 'no automated check for this provider',
+      })
+    );
+    expect(stripeInstance.accounts.retrieve).not.toHaveBeenCalled();
+    const traceInsert = mockQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO business_integration_test_runs')
+    );
+    expect(traceInsert).toBeTruthy();
+    expect(traceInsert[1][1]).toBe('untestable');
+  });
+
+  test('stripe row with no provider account is untestable', async () => {
+    mockQuery.mockResolvedValue({
+      rows: [{ ...STRIPE_INTEGRATION, provider_account_id: null }],
+    });
+    const res = responseDouble();
+    await controller.testIntegration(
+      reqDouble({ params: { id: STRIPE_INTEGRATION.id } }),
+      res,
+      jest.fn()
+    );
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ok: false,
+        status: 'untestable',
+        reason: 'no provider account linked to this integration',
+      })
     );
     expect(stripeInstance.accounts.retrieve).not.toHaveBeenCalled();
   });
 
-  test('stripe SDK error returns 502 with ok:false and records test metadata', async () => {
+  test('stripe SDK error returns 502 with ok:false and records a failed test run', async () => {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('FROM business_integrations i')) return { rows: [STRIPE_INTEGRATION] };
+      if (text.includes('INSERT INTO business_integration_test_runs')) return { rows: [] };
       if (text.includes('UPDATE business_integrations')) return { rows: [] };
       return { rows: [] };
     });
@@ -183,14 +222,25 @@ describe('testIntegration', () => {
 
     expect(res.status).toHaveBeenCalledWith(502);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ ok: false, error: 'account not found' })
+      expect.objectContaining({ ok: false, error: 'account not found', status: 'failed' })
     );
+    // G19-A12: the failure is persisted as a test run and stamped on the
+    // row's last_error; the old config_json last_test_at/last_test_error
+    // write is gone.
+    const traceInsert = mockQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO business_integration_test_runs')
+    );
+    expect(traceInsert).toBeTruthy();
+    expect(traceInsert[1][1]).toBe('failed');
+    expect(traceInsert[1][2]).toMatch(/account not found/);
     const metaUpdate = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('UPDATE business_integrations') && String(sql).includes('config_json')
+      String(sql).includes('UPDATE business_integrations')
     );
     expect(metaUpdate).toBeTruthy();
-    expect(metaUpdate[1][1]).toMatch(/last_test_at/);
-    expect(metaUpdate[1][1]).toMatch(/account not found/);
+    expect(metaUpdate[0]).toMatch(/last_error = \$2/);
+    expect(
+      mockQuery.mock.calls.some(([sql]) => String(sql).includes('last_test_at'))
+    ).toBe(false);
     // No audit rows for read-only tests
     expect(
       mockQuery.mock.calls.some(([sql]) => String(sql).includes('admin_audit_log'))
@@ -263,7 +313,7 @@ describe('reconnectIntegration', () => {
 });
 
 describe('routes/opsIntegrations', () => {
-  test('registers GET /, POST /:id/test, POST /:id/reconnect with admin guards', () => {
+  test('registers GET /, POST /:id/test, GET /:id/tests, POST /:id/reconnect with admin guards', () => {
     const express = require('express');
     const router = require('../routes/opsIntegrations');
     expect(typeof router).toBe('function');
@@ -280,6 +330,9 @@ describe('routes/opsIntegrations', () => {
     );
     expect(paths).toContainEqual(
       expect.objectContaining({ path: '/:id/test', methods: ['post'], handlers: 3 })
+    );
+    expect(paths).toContainEqual(
+      expect.objectContaining({ path: '/:id/tests', methods: ['get'], handlers: 3 })
     );
     expect(paths).toContainEqual(
       expect.objectContaining({ path: '/:id/reconnect', methods: ['post'], handlers: 3 })

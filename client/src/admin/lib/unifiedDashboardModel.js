@@ -228,6 +228,7 @@ export const GROUP_DETAIL_ROUTES = Object.freeze({
   workforce: 'people',
   operations: 'safety',
   providerHealth: 'safety',
+  opsIntegrations: 'safety',
   serviceOps: 'settings',
   twoFactorSetup: 'settings',
   userSettings: 'settings',

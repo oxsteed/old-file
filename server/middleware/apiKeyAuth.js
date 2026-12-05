@@ -46,10 +46,14 @@ async function authenticateApiKey(req, res, next) {
     if (!presented || !API_KEY_RE.test(presented)) return invalidApiKey(res);
     const presentedHash = hashApiKey(presented);
 
+    // Group 19 slice 5 (D-1386): only a PRODUCTION api_access row can
+    // authenticate. A test workspace key never opens the live surface,
+    // and LIMIT 1 can no longer pick a test row over the production one.
     const { rows } = await pool.query(
       `SELECT business_id, config_json
          FROM business_integrations
         WHERE integration_type = 'api_access'
+          AND environment = 'production'
           AND (config_json->>'api_key_hash' = $1 OR config_json->>'previous_api_key_hash' = $1)
         LIMIT 1`,
       [presentedHash],

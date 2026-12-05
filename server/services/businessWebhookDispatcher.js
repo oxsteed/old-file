@@ -119,6 +119,11 @@ async function enqueueBusinessWebhookEvent({ businessId, eventType, payload, cli
     throw new AppError('businessId is required', 400, 'validation_failed');
   }
   const db = client || pool;
+  // Group 19 slice 5 (970; D-1382): production events enqueue only to
+  // PRODUCTION webhooks. A test webhook never receives a production
+  // event, and a production webhook never receives a test event through
+  // this path (test sends are per-webhook manual actions via
+  // enqueueTestDelivery, which targets the webhook the owner chose).
   const { rows } = await db.query(
     `INSERT INTO webhook_delivery_log
        (webhook_id, event_type, payload, attempt_number, next_retry_at, is_test)
@@ -126,6 +131,7 @@ async function enqueueBusinessWebhookEvent({ businessId, eventType, payload, cli
        FROM business_webhooks w
       WHERE w.business_id::text = $1::text
         AND w.is_active = TRUE
+        AND w.environment = 'production'
         AND $2::text = ANY (w.event_types)
      RETURNING *`,
     [String(businessId), eventType, JSON.stringify(payload || {})]

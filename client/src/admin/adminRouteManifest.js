@@ -51,6 +51,10 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   operations: defineRoute('/admin/operations', { grant: 'manage_operations' }),
   incidents: defineRoute('/admin/operations/incidents', { grant: 'manage_operations' }),
   providerHealth: defineRoute('/admin/operations/providers', { grant: 'manage_operations' }),
+  // Group 19 slice 5 (G19-A7): ops integrations console over the
+  // existing list/test/reconnect endpoints; same grant as the operations
+  // overview and provider health pages.
+  opsIntegrations: defineRoute('/admin/operations/integrations', { grant: 'manage_operations' }),
   serviceOps: defineRoute('/admin/super/service-ops', { grant: 'manage_operations' }),
   users: defineRoute('/admin/users', { grant: 'manage_users' }),
   jobs: defineRoute('/admin/jobs', { grant: 'manage_operations' }),

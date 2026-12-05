@@ -325,16 +325,28 @@ async function revoke({ reviewerId, id, reason = null, db = pool }) {
       }
     }
     if (revoked.credential_type === 'business_api_key' && revoked.business_id != null) {
-      await client.query(
+      // Group 19 slice 5 (D-1386/D-1383): the live key lives on the
+      // PRODUCTION row only, and stripping it is a config change, so it
+      // versions.
+      const { rows: clearedRows } = await client.query(
         `UPDATE business_integrations
             SET config_json = config_json
                 - 'api_key_hash' - 'api_key_last4'
                 - 'previous_api_key_hash' - 'previous_api_key_last4' - 'previous_api_key_expires_at',
                 updated_at = NOW()
-          WHERE business_id = $1 AND integration_type = 'api_access'
-            AND (config_json->>'api_key_hash' = $2 OR config_json->>'previous_api_key_hash' = $2)`,
+          WHERE business_id = $1 AND integration_type = 'api_access' AND environment = 'production'
+            AND (config_json->>'api_key_hash' = $2 OR config_json->>'previous_api_key_hash' = $2)
+          RETURNING id, config_json`,
         [revoked.business_id, revoked.key_hash],
       );
+      if (clearedRows[0]) {
+        const { recordConfigVersion } = require('./businessIntegrationConfigVersions');
+        await recordConfigVersion(client, {
+          integrationId: clearedRows[0].id,
+          config: clearedRows[0].config_json || {},
+          createdById: reviewerId,
+        });
+      }
       await client.query(
         `INSERT INTO business_audit_log
            (business_id, actor_user_id, action, target_type, target_id, after_state)

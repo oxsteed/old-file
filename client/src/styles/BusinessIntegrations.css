@@ -605,3 +605,22 @@
   background: #374151;
   color: #d1d5db;
 }
+
+/* Group 19 slice 5: production-owner picker inside an environment row. */
+.bi-owner-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.bi-owner-picker select,
+.bi-owner-picker input {
+  max-width: 16rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 6px;
+  background: var(--app-bg, #fff);
+  color: inherit;
+  font-size: 0.85rem;
+}

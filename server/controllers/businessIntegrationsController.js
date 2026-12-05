@@ -17,6 +17,17 @@ const { notifyBusinessApiKeyRegenerated } = require('../services/businessApiKeyN
 const { attemptWebhookRedelivery, MAX_WEBHOOK_ATTEMPTS } = require('./opsActionsController');
 const { resolveWebhookSecret, buildDeliveryHeaders } = require('../services/businessWebhookSecrets');
 const { ERROR_CATEGORIES } = require('../services/businessWebhookErrorCategories');
+const {
+  recordConfigVersion,
+  listConfigVersions: listConfigVersionsFromDb,
+  getConfigVersion: getConfigVersionFromDb,
+  diffConfigs,
+  maskConfig,
+  stripPromotableConfig,
+  stripVolatile,
+  isSecretConfigKey,
+} = require('../services/businessIntegrationConfigVersions');
+const { getLatestTestRun } = require('../services/businessIntegrationTestRuns');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -197,6 +208,30 @@ function hashApiKey(key) {
   return crypto.createHash('sha256').update(String(key)).digest('hex');
 }
 
+/**
+ * Shared integration-row loader for the environment-aware endpoints
+ * (Group 19 slice 5). Returns the row or null; never throws for a
+ * missing row (callers map null to 404).
+ */
+async function loadIntegrationRow(db, businessId, integrationType, environment) {
+  const { rows } = await db.query(
+    `SELECT id, business_id, integration_type, integration_name, is_connected,
+            is_enabled, environment, config_json, production_owner_id,
+            production_owner_role, last_sync_at, last_error, created_by_id,
+            created_at, updated_at
+       FROM business_integrations
+      WHERE business_id = $1 AND integration_type = $2 AND environment = $3`,
+    [businessId, integrationType, environment]
+  );
+  return rows[0] || null;
+}
+
+const INTEGRATION_TYPE_CHECK = new Set([
+  'stripe', 'google_calendar', 'outlook_calendar', 'apple_calendar',
+  'square', 'zoom', 'zapier', 'slack', 'custom_webhook',
+  'api_access', 'sms_notifications',
+]);
+
 async function upsertIntegrationConfig({
   businessId,
   type,
@@ -206,27 +241,41 @@ async function upsertIntegrationConfig({
   isEnabled = true,
   config = {},
   dropConfigKeys = [],
+  environment = 'production',
   db = pool,
 }) {
   const droppedKeys = dropConfigKeys.reduce(
     (expression, key) => `${expression} - '${String(key).replace(/[^a-z_]/gi, '')}'`,
     "COALESCE(business_integrations.config_json, '{}'::jsonb)"
   );
+  // Group 19 slice 5 (D-1383): every effective config change writes a
+  // version row in the same transaction/client as the upsert, so the live
+  // config is always the latest version and no update silently overwrites
+  // history. The conflict target is the environment-scoped unique key
+  // (D-1378): a test row and a production row of one type coexist.
   const { rows } = await db.query(
     `INSERT INTO business_integrations
-       (business_id, integration_type, integration_name, is_connected, is_enabled, config_json, created_by_id)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
-     ON CONFLICT (business_id, integration_type)
+       (business_id, integration_type, integration_name, is_connected, is_enabled, config_json, created_by_id, environment)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
+     ON CONFLICT (business_id, integration_type, environment)
      DO UPDATE SET
        integration_name = EXCLUDED.integration_name,
        is_connected = EXCLUDED.is_connected,
        is_enabled = EXCLUDED.is_enabled,
        config_json = (${droppedKeys}) || EXCLUDED.config_json,
        updated_at = NOW()
-     RETURNING integration_type, is_connected, is_enabled, config_json, updated_at`,
-    [businessId, type, name, isConnected, isEnabled, JSON.stringify(config), userId]
+     RETURNING id, integration_type, environment, is_connected, is_enabled, config_json, updated_at`,
+    [businessId, type, name, isConnected, isEnabled, JSON.stringify(config), userId, environment]
   );
-  return rows[0];
+  const row = rows[0];
+  if (row) {
+    await recordConfigVersion(db, {
+      integrationId: row.id,
+      config: row.config_json || {},
+      createdById: userId || null,
+    });
+  }
+  return row;
 }
 
 /**
@@ -238,24 +287,53 @@ async function upsertIntegrationConfig({
 async function getIntegrations(req, res, next) {
   const { businessId } = req.params;
   try {
-    // Fetch all integration rows for this business
+    // Fetch all integration rows for this business (Group 19 slice 5:
+    // a type may now have both a test row and a production row).
     const { rows } = await pool.query(
-      `SELECT integration_type, integration_name, is_connected, is_enabled, config_json,
+      `SELECT id, integration_type, integration_name, is_connected, is_enabled, config_json,
+              environment, production_owner_id, production_owner_role,
               last_sync_at, last_error
        FROM business_integrations
        WHERE business_id = $1`,
       [businessId]
     );
     const { rows: businessRows } = await pool.query(
-      `SELECT stripe_account_id, stripe_charges_enabled, stripe_payouts_enabled, stripe_account_status
+      `SELECT user_id, stripe_account_id, stripe_charges_enabled, stripe_payouts_enabled, stripe_account_status
          FROM businesses
         WHERE id = $1`,
       [businessId]
     );
 
+    // The flat status flags describe the PRODUCTION row (D-1378): a test
+    // row must never leak into stripe_connected / sms_enabled / the API
+    // key mask. Test rows are visible in integrations_health instead.
+    const productionRows = rows.filter((row) => row.environment === 'production');
     const byType = {};
-    for (const row of rows) {
+    for (const row of productionRows) {
       byType[row.integration_type] = row;
+    }
+
+    // Latest ops test run per integration (G19-A12), so the hub can show
+    // the last test outcome next to each row. Missing table on an
+    // unmigrated DB surfaces as 42P01 and is handled by the catch below.
+    let latestTestByIntegration = {};
+    try {
+      const { rows: testRows } = await pool.query(
+        `SELECT DISTINCT ON (t.integration_id) t.integration_id, t.status, t.created_at
+           FROM business_integration_test_runs t
+           JOIN business_integrations i ON i.id = t.integration_id
+          WHERE i.business_id = $1
+          ORDER BY t.integration_id, t.created_at DESC`,
+        [businessId]
+      );
+      for (const testRow of testRows) {
+        latestTestByIntegration[testRow.integration_id] = {
+          status: testRow.status,
+          tested_at: testRow.created_at,
+        };
+      }
+    } catch (testErr) {
+      if (testErr.code !== '42P01') throw testErr;
     }
 
     const stripe     = byType['stripe']          || {};
@@ -263,10 +341,14 @@ async function getIntegrations(req, res, next) {
     const sms        = byType['sms_notifications'] || {};
     const calendar   = byType['google_calendar'] || byType['outlook_calendar'] || {};
 
-    // Check if there are any active webhooks for webhooks_enabled flag
+    // Check if there are any active PRODUCTION webhooks for the
+    // webhooks_enabled flag (D-1388: test webhooks are counted
+    // separately so the live flag never reflects sandbox config).
     const webhookCount = await pool.query(
-      `SELECT COUNT(*) AS cnt FROM business_webhooks
-       WHERE business_id = $1 AND is_active = TRUE`,
+      `SELECT COUNT(*) FILTER (WHERE environment = 'production') AS production_cnt,
+              COUNT(*) FILTER (WHERE environment = 'test') AS test_cnt
+         FROM business_webhooks
+        WHERE business_id = $1 AND is_active = TRUE`,
       [businessId]
     );
 
@@ -299,32 +381,43 @@ async function getIntegrations(req, res, next) {
     // themselves (last_sync_at/last_error are written by the Stripe
     // Connect callback and the ops connectivity test) plus a webhook
     // delivery summary from the delivery log, so the hub shows real
-    // health instead of a static connected flag.
-    const { rows: webhookHealthRows } = await pool.query(
-      `SELECT COUNT(*) FILTER (WHERE d.created_at >= NOW() - INTERVAL '24 hours' AND d.completed_at IS NOT NULL) AS delivered_24h,
-              COUNT(*) FILTER (WHERE d.created_at >= NOW() - INTERVAL '24 hours' AND d.completed_at IS NULL AND d.error_message IS NOT NULL) AS failed_24h,
-              MAX(d.created_at) AS last_delivery_at,
-              (SELECT d2.error_message
-                 FROM webhook_delivery_log d2
-                 JOIN business_webhooks w2 ON w2.id = d2.webhook_id
-                WHERE w2.business_id::text = $1::text
-                  AND d2.error_message IS NOT NULL
-                ORDER BY d2.created_at DESC LIMIT 1) AS last_error
-         FROM webhook_delivery_log d
-         JOIN business_webhooks w ON w.id = d.webhook_id
-        WHERE w.business_id::text = $1::text`,
-      [businessId]
-    );
-    const webhookHealthRow = webhookHealthRows[0] || {};
+    // health instead of a static connected flag. Group 19 slice 5
+    // (D-1388): the summary is production-scoped, with a parallel
+    // test_webhook_health summary, so test deliveries never pollute
+    // the live health signal.
+    async function webhookHealthFor(environment) {
+      const { rows: healthRows } = await pool.query(
+        `SELECT COUNT(*) FILTER (WHERE d.created_at >= NOW() - INTERVAL '24 hours' AND d.completed_at IS NOT NULL) AS delivered_24h,
+                COUNT(*) FILTER (WHERE d.created_at >= NOW() - INTERVAL '24 hours' AND d.completed_at IS NULL AND d.error_message IS NOT NULL) AS failed_24h,
+                MAX(d.created_at) AS last_delivery_at,
+                (SELECT d2.error_message
+                   FROM webhook_delivery_log d2
+                   JOIN business_webhooks w2 ON w2.id = d2.webhook_id
+                  WHERE w2.business_id::text = $1::text
+                    AND w2.environment = $2
+                    AND d2.error_message IS NOT NULL
+                  ORDER BY d2.created_at DESC LIMIT 1) AS last_error
+           FROM webhook_delivery_log d
+           JOIN business_webhooks w ON w.id = d.webhook_id
+          WHERE w.business_id::text = $1::text
+            AND w.environment = $2`,
+        [businessId, environment]
+      );
+      return healthRows[0] || {};
+    }
+    const webhookHealthRow = await webhookHealthFor('production');
+    const testWebhookHealthRow = await webhookHealthFor('test');
 
     res.json({
+      business_owner_id: businessRows[0]?.user_id || null,
       stripe_connected:       stripeConnected,
       stripe_account_id:      stripeAccountId,
       stripe_charges_enabled:  businessStripe.chargesEnabled,
       stripe_payouts_enabled:  businessStripe.payoutsEnabled,
       stripe_account_status:   businessStripe.accountStatus || (stripe.config_json && stripe.config_json.account_status) || null,
       stripe_ready_for_checkout: businessStripe.readyForCheckout,
-      webhooks_enabled:       parseInt(webhookCount.rows[0].cnt, 10) > 0,
+      webhooks_enabled:       parseInt(webhookCount.rows[0].production_cnt, 10) > 0,
+      test_webhooks_count:    parseInt(webhookCount.rows[0].test_cnt, 10) || 0,
       sms_enabled:            !!(sms.is_enabled),
       calendar_sync_enabled:  !!(calendar.is_enabled || calendar.is_connected),
       calendar_setup_status:  (calendar.config_json && calendar.config_json.setup_status) || null,
@@ -332,18 +425,29 @@ async function getIntegrations(req, res, next) {
       previous_api_key_masked: previousApiKeyMasked,
       previous_api_key_expires_at: previousInGrace ? previousExpiresAt : null,
       integrations_health: rows.map((row) => ({
+        id: row.id,
         integration_type: row.integration_type,
         integration_name: row.integration_name,
         is_connected: row.is_connected,
         is_enabled: row.is_enabled,
+        environment: row.environment,
+        production_owner_id: row.production_owner_id,
+        production_owner_role: row.production_owner_role,
         last_sync_at: row.last_sync_at,
         last_error: row.last_error,
+        last_test: latestTestByIntegration[row.id] || null,
       })),
       webhook_health: {
         delivered_24h: parseInt(webhookHealthRow.delivered_24h, 10) || 0,
         failed_24h: parseInt(webhookHealthRow.failed_24h, 10) || 0,
         last_delivery_at: webhookHealthRow.last_delivery_at || null,
         last_error: webhookHealthRow.last_error || null,
+      },
+      test_webhook_health: {
+        delivered_24h: parseInt(testWebhookHealthRow.delivered_24h, 10) || 0,
+        failed_24h: parseInt(testWebhookHealthRow.failed_24h, 10) || 0,
+        last_delivery_at: testWebhookHealthRow.last_delivery_at || null,
+        last_error: testWebhookHealthRow.last_error || null,
       },
     });
   } catch (err) {
@@ -451,14 +555,37 @@ async function regenerateApiKey(req, res, next) {
 /**
  * PATCH /businesses/:businessId/integrations/:integrationType
  * Supports lightweight business-managed integrations that do not require OAuth.
+ *
+ * Group 19 slice 5 (965/966, D-1389): the body accepts environment
+ * ('test' | 'production', default 'production') and, for a test row, an
+ * optional config object merged into the test config. The production
+ * supported-type gate is unchanged; a test row may be created for any
+ * catalogued type because it is sandbox config, and the Stripe test-mode
+ * connection itself stays out of scope (the callback keeps writing the
+ * production row). Every effective change writes a config version
+ * (D-1383) via upsertIntegrationConfig.
  */
 async function updateIntegration(req, res, next) {
   const { businessId, integrationType } = req.params;
-  const { enabled = true, setup_requested = false } = req.body || {};
+  const { enabled = true, setup_requested = false, environment = 'production', config: bodyConfig } = req.body || {};
 
-  const supported = new Set(['sms_notifications', 'google_calendar']);
-  if (!supported.has(integrationType)) {
-    return res.status(400).json({ error: 'Unsupported integration type' });
+  if (!['test', 'production'].includes(environment)) {
+    return res.status(400).json({ error: 'environment must be test or production', code: 'invalid_environment' });
+  }
+  if (environment === 'production') {
+    const supported = new Set(['sms_notifications', 'google_calendar']);
+    if (!supported.has(integrationType)) {
+      return res.status(400).json({ error: 'Unsupported integration type' });
+    }
+  } else if (!INTEGRATION_TYPE_CHECK.has(integrationType)) {
+    return res.status(400).json({ error: 'Unknown integration type', code: 'unknown_integration_type' });
+  }
+  if (bodyConfig !== undefined
+    && (typeof bodyConfig !== 'object' || bodyConfig === null || Array.isArray(bodyConfig))) {
+    return res.status(400).json({ error: 'config must be an object', code: 'invalid_config' });
+  }
+  if (bodyConfig !== undefined && JSON.stringify(bodyConfig).length > 10000) {
+    return res.status(400).json({ error: 'config is too large', code: 'config_too_large' });
   }
 
   try {
@@ -468,15 +595,22 @@ async function updateIntegration(req, res, next) {
       config.setup_requested_at = new Date().toISOString();
       config.setup_requested_by = req.user.id;
     }
+    // A caller-supplied config object is honored only on a test row:
+    // production config for these types is managed by the setup flows,
+    // not by free-form writes.
+    if (environment === 'test' && bodyConfig) {
+      Object.assign(config, bodyConfig);
+    }
 
     const row = await upsertIntegrationConfig({
       businessId,
       type: integrationType,
-      name: TYPE_LABELS[integrationType],
+      name: TYPE_LABELS[integrationType] || integrationType,
       userId: req.user.id,
       isConnected: integrationType === 'sms_notifications' ? !!enabled : false,
       isEnabled: !!enabled,
       config,
+      environment,
     });
 
     await logBusinessAction(req, {
@@ -484,11 +618,13 @@ async function updateIntegration(req, res, next) {
       action: 'business.integration.updated',
       target_type: 'integration',
       target_id: integrationType,
-      after_state: { enabled: !!enabled, setup_requested: !!setup_requested },
+      after_state: { enabled: !!enabled, setup_requested: !!setup_requested, environment },
     });
     res.json({
       success: true,
+      id: row.id,
       integration_type: row.integration_type,
+      environment: row.environment,
       is_enabled: row.is_enabled,
       is_connected: row.is_connected,
       config: row.config_json || {},
@@ -499,13 +635,483 @@ async function updateIntegration(req, res, next) {
 }
 
 /**
+ * Promotion checklist (Group 19 slice 5, items 969/970; D-1380).
+ *
+ * Each check is { key, status, detail } with status passed, failed, or
+ * not_applicable. A check that cannot apply to this integration is
+ * not_applicable, never failed: an untestable type must not be blocked
+ * by a connectivity check that cannot exist, and a business with no test
+ * webhooks must not be blocked by a webhook-delivery check. Promotion is
+ * blocked only by an applicable failed check.
+ *
+ * `db` is a pool or a pg client so the promote endpoint can evaluate the
+ * checklist inside its transaction, on the same snapshot it promotes.
+ */
+const PROMOTION_TESTABLE_TYPES = new Set(['stripe']);
+const PROMOTION_WEBHOOK_TEST_WINDOW_DAYS = 7;
+
+function nonSecretKeySet(config) {
+  return new Set(
+    Object.keys(stripVolatile(config || {})).filter((key) => !isSecretConfigKey(key))
+  );
+}
+
+async function computePromotionChecklist(db, { businessId, integrationType, testRow }) {
+  const checks = [];
+  const productionRow = await loadIntegrationRow(db, businessId, integrationType, 'production');
+
+  // 1. Config parity: the test and production configs carry the same
+  // non-secret, non-volatile keys. Credentials are excluded (they
+  // legitimately differ). With no production row yet the check passes
+  // vacuously: the test config seeds production on promote.
+  if (!productionRow) {
+    checks.push({
+      key: 'config_parity',
+      status: 'passed',
+      detail: 'No production config yet; the test config will seed it.',
+    });
+  } else {
+    const testKeys = nonSecretKeySet(testRow.config_json);
+    const productionKeys = nonSecretKeySet(productionRow.config_json);
+    const onlyInTest = [...testKeys].filter((key) => !productionKeys.has(key)).sort();
+    const onlyInProduction = [...productionKeys].filter((key) => !testKeys.has(key)).sort();
+    if (onlyInTest.length === 0 && onlyInProduction.length === 0) {
+      checks.push({ key: 'config_parity', status: 'passed', detail: 'Test and production configs carry the same settings.' });
+    } else {
+      const parts = [];
+      if (onlyInTest.length) parts.push(`only in test: ${onlyInTest.join(', ')}`);
+      if (onlyInProduction.length) parts.push(`only in production: ${onlyInProduction.join(', ')}`);
+      checks.push({ key: 'config_parity', status: 'failed', detail: `Config keys differ (${parts.join('; ')}).` });
+    }
+  }
+
+  // 2. Connectivity test passed: the latest ops test run on the test row
+  // must be a pass, and it must be newer than the latest test config
+  // version, so a config change after a passing test invalidates it.
+  if (!PROMOTION_TESTABLE_TYPES.has(integrationType)) {
+    checks.push({
+      key: 'connectivity_test_passed',
+      status: 'not_applicable',
+      detail: 'No automated connectivity check exists for this provider.',
+    });
+  } else {
+    const latestRun = await getLatestTestRun(db, testRow.id);
+    const { rows: versionRows } = await db.query(
+      `SELECT created_at FROM business_integration_config_versions
+        WHERE integration_id = $1 ORDER BY version_number DESC LIMIT 1`,
+      [testRow.id]
+    );
+    const latestVersionAt = versionRows[0]?.created_at
+      ? new Date(versionRows[0].created_at).getTime() : 0;
+    if (!latestRun) {
+      checks.push({ key: 'connectivity_test_passed', status: 'failed', detail: 'No connectivity test has been run for this test integration.' });
+    } else if (latestRun.status !== 'passed') {
+      checks.push({ key: 'connectivity_test_passed', status: 'failed', detail: `The latest connectivity test ${latestRun.status}.` });
+    } else if (new Date(latestRun.created_at).getTime() < latestVersionAt) {
+      checks.push({ key: 'connectivity_test_passed', status: 'failed', detail: 'The test config changed after the last passing test; run the connectivity test again.' });
+    } else {
+      checks.push({ key: 'connectivity_test_passed', status: 'passed', detail: 'The latest connectivity test passed.' });
+    }
+  }
+
+  // 3. Webhook test delivery succeeded: a completed test delivery for a
+  // test-environment webhook in the last 7 days. No test webhooks means
+  // the check does not apply.
+  const { rows: testWebhookRows } = await db.query(
+    `SELECT id FROM business_webhooks
+      WHERE business_id::text = $1::text AND environment = 'test' AND is_active = TRUE`,
+    [businessId]
+  );
+  if (testWebhookRows.length === 0) {
+    checks.push({
+      key: 'webhook_test_delivery_succeeded',
+      status: 'not_applicable',
+      detail: 'This business has no test webhooks.',
+    });
+  } else {
+    const { rows: deliveredRows } = await db.query(
+      `SELECT d.id
+         FROM webhook_delivery_log d
+         JOIN business_webhooks w ON w.id = d.webhook_id
+        WHERE w.business_id::text = $1::text
+          AND w.environment = 'test'
+          AND d.is_test = TRUE
+          AND d.completed_at IS NOT NULL
+          AND d.created_at >= NOW() - INTERVAL '${PROMOTION_WEBHOOK_TEST_WINDOW_DAYS} days'
+        LIMIT 1`,
+      [businessId]
+    );
+    if (deliveredRows.length) {
+      checks.push({ key: 'webhook_test_delivery_succeeded', status: 'passed', detail: 'A test delivery completed for a test webhook in the last 7 days.' });
+    } else {
+      checks.push({ key: 'webhook_test_delivery_succeeded', status: 'failed', detail: 'No test delivery completed for a test webhook in the last 7 days.' });
+    }
+  }
+
+  // 4. Secret present: the test integration carries the credential its
+  // type needs. Types with no credential do not apply.
+  const testConfig = testRow.config_json || {};
+  if (integrationType === 'stripe') {
+    if (testConfig.account_id) {
+      checks.push({ key: 'secret_present', status: 'passed', detail: 'A Stripe account is linked in the test config.' });
+    } else {
+      checks.push({ key: 'secret_present', status: 'failed', detail: 'No Stripe account is linked in the test config.' });
+    }
+  } else if (integrationType === 'api_access') {
+    if (testConfig.api_key_hash) {
+      checks.push({ key: 'secret_present', status: 'passed', detail: 'An API key is present in the test config.' });
+    } else {
+      checks.push({ key: 'secret_present', status: 'failed', detail: 'No API key is present in the test config.' });
+    }
+  } else if (integrationType === 'custom_webhook') {
+    const { rows: secretRows } = await db.query(
+      `SELECT id FROM business_webhooks
+        WHERE business_id::text = $1::text AND environment = 'test' AND is_active = TRUE
+          AND (webhook_secret_last4 IS NOT NULL OR webhook_secret_encrypted IS NOT NULL)
+        LIMIT 1`,
+      [businessId]
+    );
+    if (secretRows.length) {
+      checks.push({ key: 'secret_present', status: 'passed', detail: 'A test webhook carries a signing secret.' });
+    } else {
+      checks.push({ key: 'secret_present', status: 'failed', detail: 'No test webhook carries a signing secret.' });
+    }
+  } else {
+    checks.push({
+      key: 'secret_present',
+      status: 'not_applicable',
+      detail: 'This integration type carries no credential.',
+    });
+  }
+
+  return checks;
+}
+
+/**
+ * GET /businesses/:businessId/integrations/:integrationType/promote/checklist
+ * Owner-scoped promotion checklist (969). The test row must exist.
+ */
+async function getPromotionChecklist(req, res, next) {
+  const { businessId, integrationType } = req.params;
+  try {
+    const testRow = await loadIntegrationRow(pool, businessId, integrationType, 'test');
+    if (!testRow) {
+      return res.status(404).json({ error: 'Test integration not found', code: 'test_integration_not_found' });
+    }
+    const productionRow = await loadIntegrationRow(pool, businessId, integrationType, 'production');
+    const checks = await computePromotionChecklist(pool, { businessId, integrationType, testRow });
+    res.json({
+      integration_type: integrationType,
+      test_integration_id: testRow.id,
+      production_integration_id: productionRow?.id || null,
+      checks,
+      promotable: checks.every((check) => check.status !== 'failed'),
+    });
+  } catch (err) {
+    if (err.code === '42P01') return res.status(503).json({ error: 'Integration environment tables are not yet migrated.' });
+    next(err);
+  }
+}
+
+/**
+ * POST /businesses/:businessId/integrations/:integrationType/promote
+ * Owner-scoped test-to-production promotion (969; D-1379/D-1381). The
+ * checklist is re-evaluated inside the transaction on the same snapshot
+ * that is promoted, so a check cannot pass at read time and fail at
+ * promote time. A failing applicable check 409s with the checks. The
+ * promotion copies config only (credentials stripped, production flags
+ * untouched), records the promotion with its checklist snapshot and
+ * approver, and audit-logs it. The approver is the business owner:
+ * this is the business's own integration, so approval is business-
+ * scoped, not platform two-admin.
+ */
+async function promoteIntegration(req, res, next) {
+  const { businessId, integrationType } = req.params;
+  try {
+    const result = await withTransaction(pool, async (client) => {
+      const testRow = await loadIntegrationRow(client, businessId, integrationType, 'test');
+      if (!testRow) {
+        return { missingTestRow: true };
+      }
+      const checks = await computePromotionChecklist(client, { businessId, integrationType, testRow });
+      const failed = checks.filter((check) => check.status === 'failed');
+      if (failed.length) {
+        return { checks, failed };
+      }
+      const promotableConfig = stripPromotableConfig(testRow.config_json || {});
+      const { rows: productionRows } = await client.query(
+        `INSERT INTO business_integrations
+           (business_id, integration_type, integration_name, is_connected, is_enabled,
+            config_json, created_by_id, environment)
+         VALUES ($1, $2, $3, FALSE, TRUE, $4::jsonb, $5, 'production')
+         ON CONFLICT (business_id, integration_type, environment)
+         DO UPDATE SET
+           config_json = COALESCE(business_integrations.config_json, '{}'::jsonb) || EXCLUDED.config_json,
+           updated_at = NOW()
+         RETURNING id, integration_type, environment, is_connected, is_enabled, config_json`,
+        [businessId, integrationType, testRow.integration_name, JSON.stringify(promotableConfig), req.user.id]
+      );
+      const productionRow = productionRows[0];
+      const { version: productionVersion } = await recordConfigVersion(client, {
+        integrationId: productionRow.id,
+        config: productionRow.config_json || {},
+        createdById: req.user.id,
+      });
+      const { rows: testVersionRows } = await client.query(
+        `SELECT MAX(version_number) AS v FROM business_integration_config_versions WHERE integration_id = $1`,
+        [testRow.id]
+      );
+      const { rows: promotionRows } = await client.query(
+        `INSERT INTO business_integration_promotions
+           (business_id, integration_type, test_integration_id, production_integration_id, checklist, approved_by)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+         RETURNING id, approved_at`,
+        [businessId, integrationType, testRow.id, productionRow.id, JSON.stringify(checks), req.user.id]
+      );
+      return {
+        checks,
+        testRow,
+        productionRow,
+        productionVersion,
+        testVersion: Number(testVersionRows[0]?.v) || 0,
+        promotionId: promotionRows[0].id,
+        approvedAt: promotionRows[0].approved_at,
+      };
+    }, 'promote_business_integration');
+
+    if (result.missingTestRow) {
+      return res.status(404).json({ error: 'Test integration not found', code: 'test_integration_not_found' });
+    }
+    if (result.failed) {
+      return res.status(409).json({
+        error: 'Promotion checklist failed',
+        code: 'promotion_checklist_failed',
+        checks: result.checks,
+      });
+    }
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.promoted',
+      target_type: 'integration',
+      target_id: integrationType,
+      after_state: {
+        promotion_id: result.promotionId,
+        production_integration_id: result.productionRow.id,
+        production_config_version: result.productionVersion,
+        test_config_version: result.testVersion,
+        approved_by: req.user.id,
+      },
+    });
+    res.json({
+      success: true,
+      integration_type: integrationType,
+      promotion_id: result.promotionId,
+      test_integration_id: result.testRow.id,
+      production_integration_id: result.productionRow.id,
+      production_config_version: result.productionVersion,
+      test_config_version: result.testVersion,
+      checks: result.checks,
+      approved_by: req.user.id,
+      approved_at: result.approvedAt,
+    });
+  } catch (err) {
+    if (err.code === '42P01') return res.status(503).json({ error: 'Integration environment tables are not yet migrated.' });
+    next(err);
+  }
+}
+
+/**
+ * GET /businesses/:businessId/integrations/:integrationType/config/versions
+ * Owner-scoped config history (968). Configs are masked on read: a
+ * version row may hold a credential, and the diff/list surfaces never
+ * return one unmasked.
+ * Query: environment (default production), page (default 1), limit
+ * (default 20, max 100). Newest first.
+ */
+async function listConfigVersions(req, res, next) {
+  const { businessId, integrationType } = req.params;
+  const { environment = 'production', page: rawPage, limit: rawLimit } = req.query || {};
+  if (!['test', 'production'].includes(environment)) {
+    return res.status(400).json({ error: 'environment must be test or production', code: 'invalid_environment' });
+  }
+  try {
+    const row = await loadIntegrationRow(pool, businessId, integrationType, environment);
+    if (!row) {
+      return res.status(404).json({ error: 'Integration not found', code: 'integration_not_found' });
+    }
+    const page = Math.max(1, Number.parseInt(rawPage, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(rawLimit, 10) || 20));
+    const { versions, total } = await listConfigVersionsFromDb(pool, row.id, {
+      limit,
+      offset: (page - 1) * limit,
+    });
+    res.json({
+      integration_type: integrationType,
+      environment,
+      integration_id: row.id,
+      versions: versions.map((version) => ({
+        version: version.version_number,
+        config: maskConfig(version.config_json || {}),
+        created_by_id: version.created_by_id,
+        created_at: version.created_at,
+      })),
+      total,
+      page,
+      limit,
+    });
+  } catch (err) {
+    if (err.code === '42P01') return res.status(503).json({ error: 'Integration config versions are not yet migrated.' });
+    next(err);
+  }
+}
+
+/**
+ * GET /businesses/:businessId/integrations/:integrationType/config/compare
+ * Owner-scoped config diff (968).
+ * Query: environment (default production) with from and to as version
+ * numbers, or mode=test-vs-production to diff the latest production
+ * config against the latest test config. Secrets are masked in the diff.
+ */
+async function compareConfig(req, res, next) {
+  const { businessId, integrationType } = req.params;
+  const { environment = 'production', from, to, mode } = req.query || {};
+  if (!['test', 'production'].includes(environment)) {
+    return res.status(400).json({ error: 'environment must be test or production', code: 'invalid_environment' });
+  }
+  try {
+    if (mode === 'test-vs-production') {
+      const testRow = await loadIntegrationRow(pool, businessId, integrationType, 'test');
+      const productionRow = await loadIntegrationRow(pool, businessId, integrationType, 'production');
+      if (!testRow || !productionRow) {
+        return res.status(404).json({ error: 'Both a test and a production integration are required to compare environments', code: 'integration_not_found' });
+      }
+      const [testLatest, productionLatest] = await Promise.all([
+        listConfigVersionsFromDb(pool, testRow.id, { limit: 1 }),
+        listConfigVersionsFromDb(pool, productionRow.id, { limit: 1 }),
+      ]);
+      const testVersion = testLatest.versions[0];
+      const productionVersion = productionLatest.versions[0];
+      if (!testVersion || !productionVersion) {
+        return res.status(404).json({ error: 'No config versions recorded for one of the environments', code: 'version_not_found' });
+      }
+      return res.json({
+        integration_type: integrationType,
+        mode: 'test-vs-production',
+        from: { environment: 'production', version: productionVersion.version_number, created_at: productionVersion.created_at },
+        to: { environment: 'test', version: testVersion.version_number, created_at: testVersion.created_at },
+        diff: diffConfigs(productionVersion.config_json, testVersion.config_json),
+      });
+    }
+    const fromVersion = Number.parseInt(from, 10);
+    const toVersion = Number.parseInt(to, 10);
+    if (!Number.isInteger(fromVersion) || !Number.isInteger(toVersion) || fromVersion < 1 || toVersion < 1) {
+      return res.status(400).json({ error: 'from and to must be version numbers', code: 'invalid_version' });
+    }
+    const row = await loadIntegrationRow(pool, businessId, integrationType, environment);
+    if (!row) {
+      return res.status(404).json({ error: 'Integration not found', code: 'integration_not_found' });
+    }
+    const [fromRow, toRow] = await Promise.all([
+      getConfigVersionFromDb(pool, row.id, fromVersion),
+      getConfigVersionFromDb(pool, row.id, toVersion),
+    ]);
+    if (!fromRow || !toRow) {
+      return res.status(404).json({ error: 'Config version not found', code: 'version_not_found' });
+    }
+    res.json({
+      integration_type: integrationType,
+      environment,
+      from: { environment, version: fromRow.version_number, created_at: fromRow.created_at },
+      to: { environment, version: toRow.version_number, created_at: toRow.created_at },
+      diff: diffConfigs(fromRow.config_json, toRow.config_json),
+    });
+  } catch (err) {
+    if (err.code === '42P01') return res.status(503).json({ error: 'Integration config versions are not yet migrated.' });
+    next(err);
+  }
+}
+
+/**
+ * POST /businesses/:businessId/integrations/:integrationType/production-owner
+ * Owner-scoped production ownership record (967; D-1384). Body:
+ * { user_id }. The designated user must be the business owner (role
+ * 'owner') or an active business member (their member role). Setting is
+ * allowed only while no owner is recorded; changing a recorded owner is
+ * an owner transfer (item 980, next slice) and 409s here.
+ */
+async function setProductionOwner(req, res, next) {
+  const { businessId, integrationType } = req.params;
+  const { user_id: userId } = req.body || {};
+  if (!userId || typeof userId !== 'string' || !UUID_RE.test(userId)) {
+    return res.status(400).json({ error: 'user_id must be a valid user id', code: 'invalid_user_id' });
+  }
+  try {
+    const row = await loadIntegrationRow(pool, businessId, integrationType, 'production');
+    if (!row) {
+      return res.status(404).json({ error: 'Integration not found', code: 'integration_not_found' });
+    }
+    if (row.production_owner_id) {
+      return res.status(409).json({
+        error: 'A production owner is already set. Owner changes go through the transfer flow.',
+        code: 'production_owner_already_set',
+      });
+    }
+    const { rows: businessRows } = await pool.query(
+      'SELECT user_id FROM businesses WHERE id = $1',
+      [businessId]
+    );
+    let role = null;
+    if (businessRows[0] && String(businessRows[0].user_id) === String(userId)) {
+      role = 'owner';
+    } else {
+      const { rows: memberRows } = await pool.query(
+        `SELECT role FROM business_members
+          WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
+        [businessId, userId]
+      );
+      if (memberRows[0]) role = memberRows[0].role;
+    }
+    if (!role) {
+      return res.status(400).json({
+        error: 'The user is not the business owner or an active member of this business',
+        code: 'user_not_business_member',
+      });
+    }
+    const { rows: updated } = await pool.query(
+      `UPDATE business_integrations
+          SET production_owner_id = $2, production_owner_role = $3, updated_at = NOW()
+        WHERE id = $1
+        RETURNING id, integration_type, environment, production_owner_id, production_owner_role`,
+      [row.id, userId, role]
+    );
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.production_owner_set',
+      target_type: 'integration',
+      target_id: integrationType,
+      after_state: { production_owner_id: userId, production_owner_role: role },
+    });
+    res.json({ success: true, ...updated[0] });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * GET /businesses/:businessId/webhooks
  * Returns array: [{ id, url, events, last_delivery_at, is_active,
- *   health, failed_count_24h, last_error, last_success_at }]
+ *   environment, health, failed_count_24h, last_error, last_success_at }]
  * Health (962, D-1368) is derived from the delivery log per webhook.
+ * Group 19 slice 5: each webhook carries its environment, and
+ * ?environment=test|production filters the list (a test webhook never
+ * appears in the production list).
  */
 async function listWebhooks(req, res, next) {
   const { businessId } = req.params;
+  const { environment } = req.query || {};
+  if (environment !== undefined && !['test', 'production'].includes(environment)) {
+    return res.status(400).json({ error: 'environment must be test or production', code: 'invalid_environment' });
+  }
   try {
     // business_webhooks.business_id is cast to match — handle gracefully if table missing
     const { rows } = await pool.query(
@@ -513,6 +1119,7 @@ async function listWebhooks(req, res, next) {
               w.webhook_url   AS url,
               w.event_types   AS events,
               w.is_active,
+              w.environment,
               w.webhook_secret_last4 AS secret_last4,
               MAX(d.created_at) AS last_delivery_at,
               MAX(d.completed_at) AS last_success_at,
@@ -531,9 +1138,10 @@ async function listWebhooks(req, res, next) {
        LEFT JOIN webhook_delivery_log d ON d.webhook_id = w.id
        WHERE w.business_id::text = $1::text
          AND w.is_active = TRUE
-       GROUP BY w.id, w.webhook_url, w.event_types, w.is_active, w.webhook_secret_last4
+         AND ($2::text IS NULL OR w.environment = $2::text)
+       GROUP BY w.id, w.webhook_url, w.event_types, w.is_active, w.environment, w.webhook_secret_last4
        ORDER BY w.created_at DESC`,
-      [businessId]
+      [businessId, environment || null]
     );
     res.json(rows.map((row) => ({
       ...row,
@@ -554,14 +1162,23 @@ async function listWebhooks(req, res, next) {
 
 /**
  * POST /businesses/:businessId/webhooks
- * Body: { url, events[] }
+ * Body: { url, events[], environment? }
+ * Group 19 slice 5: environment defaults to 'production'; a test
+ * webhook is created with environment 'test'. The duplicate rule
+ * (D-1359) is scoped to the same environment: a test webhook for the
+ * same URL and events does not double-deliver production events (the
+ * dispatcher only selects production webhooks for production events),
+ * so it does not block the production registration, and vice versa.
  */
 async function createWebhook(req, res, next) {
   const { businessId } = req.params;
-  const { url, events } = req.body;
+  const { url, events, environment = 'production' } = req.body;
 
   if (!url || !Array.isArray(events) || events.length === 0) {
     return res.status(400).json({ error: 'url and events are required' });
+  }
+  if (!['test', 'production'].includes(environment)) {
+    return res.status(400).json({ error: 'environment must be test or production', code: 'invalid_environment' });
   }
 
   // G19-A1: only catalogued event types may be subscribed to. The catalog
@@ -600,19 +1217,22 @@ async function createWebhook(req, res, next) {
   }
   const pinnedIp = safety.ips[0];
 
-  // G19-A13: reject a duplicate active webhook for this business: same
-  // URL with overlapping event types would deliver every matching event
-  // twice. Inactive duplicates do not block (re-registering after a
-  // disable is a legitimate flow) and disjoint event sets on the same
-  // URL are allowed. Exact URL string match (D-1359).
+  // G19-A13: reject a duplicate active webhook for this business in the
+  // SAME environment: same URL with overlapping event types would deliver
+  // every matching event twice. Inactive duplicates do not block
+  // (re-registering after a disable is a legitimate flow) and disjoint
+  // event sets on the same URL are allowed. Exact URL string match
+  // (D-1359). A webhook in the other environment does not block: the
+  // dispatcher never delivers one environment's events to the other.
   const { rows: duplicates } = await pool.query(
     `SELECT id FROM business_webhooks
       WHERE business_id::text = $1::text
         AND is_active = TRUE
+        AND environment = $4
         AND webhook_url = $2
         AND event_types && $3::varchar[]
       LIMIT 1`,
-    [businessId, url, events]
+    [businessId, url, events, environment]
   );
   if (duplicates.length > 0) {
     return res.status(409).json({
@@ -629,22 +1249,26 @@ async function createWebhook(req, res, next) {
     // The NOT EXISTS guard repeats businessId, url and events as $9/$10/$11:
     // a parameter used both in the SELECT list (typed by the INSERT target
     // column) and in the subquery is deduced as two types and Postgres
-    // refuses the statement (42P08).
+    // refuses the statement (42P08). $12 is cast ::text in the SELECT list
+    // for the same reason (environment is varchar, the subquery casts
+    // ::text); $1 gets its cast from the caller instead because
+    // business_id is integer in this schema but UUID in older DBs.
     const insertSql = (cast) => `
       INSERT INTO business_webhooks
         (business_id, webhook_url, webhook_secret_encrypted, webhook_secret_hash,
-         webhook_secret_last4, event_types, created_by_id, pinned_ip)
-      SELECT ${cast}, $2, $3, $4, $5, $6, $7, $8
+         webhook_secret_last4, event_types, created_by_id, pinned_ip, environment)
+      SELECT ${cast}, $2, $3, $4, $5, $6, $7, $8, $12::text
        WHERE NOT EXISTS (
          SELECT 1 FROM business_webhooks d
           WHERE d.business_id::text = $9::text
             AND d.is_active = TRUE
+            AND d.environment = $12::text
             AND d.webhook_url = $10::text
             AND d.event_types && $11::varchar[]
        )
       RETURNING id, webhook_url AS url, event_types AS events, is_active,
-        webhook_secret_last4 AS secret_last4, created_at`;
-    const insertParams = [businessId, url, minted.encrypted, minted.hash, minted.last4, events, req.user.id, pinnedIp, businessId, url, events];
+        environment, webhook_secret_last4 AS secret_last4, created_at`;
+    const insertParams = [businessId, url, minted.encrypted, minted.hash, minted.last4, events, req.user.id, pinnedIp, businessId, url, events, environment];
     let rows;
     try {
       ({ rows } = await pool.query(insertSql('$1::text::integer'), insertParams));
@@ -666,7 +1290,7 @@ async function createWebhook(req, res, next) {
       action: 'business.integration.webhook_created',
       target_type: 'webhook',
       target_id: rows[0]?.id,
-      after_state: { url: new URL(url).origin, events },
+      after_state: { url: new URL(url).origin, events, environment },
     });
     res.status(201).json({ ...rows[0], webhook_secret: minted.secret });
   } catch (err) {
@@ -1061,16 +1685,28 @@ async function stripeAuthUrl(req, res, next) {
     const { state, nonce } = createStripeConnectState(businessId, req.user.id);
     const pending = { fingerprint: stateFingerprint(state), userId: String(req.user.id), expiresAt: Date.now() + STRIPE_STATE_MAX_AGE };
     // Store only a fingerprint; consume it atomically before exchanging a code.
-    await pool.query(
+    // Group 19 slice 5: the pending row is the PRODUCTION stripe row; the
+    // conflict target is the environment-scoped unique key (D-1378). The
+    // pending marker is a volatile key (D-1383), so this write mints no
+    // config version on its own.
+    const { rows: pendingUpsertRows } = await pool.query(
       `INSERT INTO business_integrations
-         (business_id, integration_type, integration_name, is_connected, is_enabled, created_by_id, config_json)
-       VALUES ($1, 'stripe', 'Stripe Connect', FALSE, TRUE, $2, jsonb_build_object('stripe_oauth_pending', $3::jsonb))
-       ON CONFLICT (business_id, integration_type) DO UPDATE SET
+         (business_id, integration_type, integration_name, is_connected, is_enabled, created_by_id, config_json, environment)
+       VALUES ($1, 'stripe', 'Stripe Connect', FALSE, TRUE, $2, jsonb_build_object('stripe_oauth_pending', $3::jsonb), 'production')
+       ON CONFLICT (business_id, integration_type, environment) DO UPDATE SET
          config_json = COALESCE(business_integrations.config_json, '{}'::jsonb)
                        || jsonb_build_object('stripe_oauth_pending', $3::jsonb),
-         updated_at = NOW()`,
+         updated_at = NOW()
+       RETURNING id, config_json`,
       [businessId, req.user.id, JSON.stringify(pending)]
     );
+    if (pendingUpsertRows[0]) {
+      await recordConfigVersion(pool, {
+        integrationId: pendingUpsertRows[0].id,
+        config: pendingUpsertRows[0].config_json || {},
+        createdById: req.user.id,
+      });
+    }
 
     const redirectUri = encodeURIComponent(
       `${process.env.CLIENT_URL || process.env.APP_URL || 'http://localhost:3000'}/api/businesses/integrations/stripe/callback`
@@ -1187,14 +1823,19 @@ async function stripeCallback(req, res, next) {
         [businessId, parsedState.userId]
       );
       if (!ownerRows.length) throw new AppError('Business owner access changed.', 403, 'business_role_required');
-      await client.query(
+      // Group 19 slice 5: the Stripe connection always lands on the
+      // PRODUCTION row (D-1389); the conflict target is the
+      // environment-scoped unique key. The connect writes the account
+      // config, so it versions (D-1383). The test-mode rejection above
+      // stays as the production guard.
+      const { rows: connectedRows } = await client.query(
       `INSERT INTO business_integrations
          (business_id, integration_type, integration_name, is_connected, is_enabled,
           auth_token, auth_refresh_token, auth_expires_at, config_json, created_by_id,
-          last_sync_at, last_error)
+          last_sync_at, last_error, environment)
        VALUES ($1, 'stripe', 'Stripe Connect', TRUE, TRUE, $2, $3, $4, $5::jsonb, NULL,
-          NOW(), NULL)
-       ON CONFLICT (business_id, integration_type)
+          NOW(), NULL, 'production')
+       ON CONFLICT (business_id, integration_type, environment)
        DO UPDATE SET
          integration_name = EXCLUDED.integration_name,
          is_connected = EXCLUDED.is_connected,
@@ -1205,7 +1846,8 @@ async function stripeCallback(req, res, next) {
          config_json = COALESCE(business_integrations.config_json, '{}'::jsonb) || EXCLUDED.config_json,
          last_sync_at = NOW(),
          last_error = NULL,
-         updated_at = NOW()`,
+         updated_at = NOW()
+       RETURNING id, config_json`,
       [
         businessId,
         null,
@@ -1214,6 +1856,13 @@ async function stripeCallback(req, res, next) {
         JSON.stringify(configJson),
       ]
     );
+      if (connectedRows[0]) {
+        await recordConfigVersion(client, {
+          integrationId: connectedRows[0].id,
+          config: connectedRows[0].config_json || {},
+          createdById: parsedState.userId,
+        });
+      }
 
       await client.query(
       `UPDATE businesses
@@ -1313,13 +1962,24 @@ async function disconnectStripe(req, res, next) {
       if ((current[0]?.stripe_account_id || null) !== businessStripeAccountId) {
         throw new AppError('The Stripe connection changed. Reload before retrying.', 409, 'stripe_connect_changed');
       }
-      await client.query(
+      // Group 19 slice 5: disconnect clears the PRODUCTION row only; a
+      // test row's config survives a production disconnect. Clearing the
+      // config is an effective change, so it versions (D-1383).
+      const { rows: disconnectedRows } = await client.query(
       `UPDATE business_integrations
        SET is_connected = FALSE, auth_token = NULL, auth_refresh_token = NULL,
            config_json = NULL, updated_at = NOW()
-       WHERE business_id = $1 AND integration_type = 'stripe'`,
+       WHERE business_id = $1 AND integration_type = 'stripe' AND environment = 'production'
+       RETURNING id`,
       [businessId]
     );
+      if (disconnectedRows[0]) {
+        await recordConfigVersion(client, {
+          integrationId: disconnectedRows[0].id,
+          config: {},
+          createdById: req.user.id,
+        });
+      }
       await client.query(
       `UPDATE businesses
           SET stripe_account_id = NULL,
@@ -1356,6 +2016,11 @@ module.exports = {
   testWebhook,
   regenerateApiKey,
   updateIntegration,
+  getPromotionChecklist,
+  promoteIntegration,
+  listConfigVersions,
+  compareConfig,
+  setProductionOwner,
   stripeAuthUrl,
   stripeCallback,
   stripeContinueSetup,

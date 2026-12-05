@@ -494,7 +494,7 @@ async function syncBusinessStripeAccountState(account) {
   await withTransaction(db, async client => {
   const { rows: businesses } = await client.query(
     `SELECT b.id FROM businesses b
-       LEFT JOIN business_integrations bi ON bi.business_id = b.id AND bi.integration_type = 'stripe'
+       LEFT JOIN business_integrations bi ON bi.business_id = b.id AND bi.integration_type = 'stripe' AND bi.environment = 'production'
       WHERE b.stripe_account_id = $1
          OR (b.stripe_account_id IS NULL AND bi.is_connected = TRUE
              AND bi.config_json->>'account_id' = $1::text)
@@ -515,14 +515,21 @@ async function syncBusinessStripeAccountState(account) {
     [accountId, !!account.charges_enabled, !!account.payouts_enabled, accountStatus, businessId]
   );
 
-  await client.query(
+  // Group 19 slice 5 (D-1386/D-1383): the provider sync writes the
+  // PRODUCTION row only (a test row with no account id would otherwise
+  // match the NULL-account guard and adopt the live account), and the
+  // write versions. The merged config carries last_synced_at, a volatile
+  // key, so a sync that changes nothing else mints no version.
+  const { rows: syncedRows } = await client.query(
     `UPDATE business_integrations
         SET is_connected = TRUE,
             config_json = COALESCE(config_json, '{}'::jsonb) || $2::jsonb,
             updated_at = NOW()
       WHERE business_id = $3
         AND integration_type = 'stripe'
-        AND (config_json->>'account_id' IS NULL OR config_json->>'account_id' = $1::text)`,
+        AND environment = 'production'
+        AND (config_json->>'account_id' IS NULL OR config_json->>'account_id' = $1::text)
+      RETURNING id, config_json`,
     [accountId, JSON.stringify({
       account_id: accountId,
       charges_enabled: !!account.charges_enabled,
@@ -535,6 +542,14 @@ async function syncBusinessStripeAccountState(account) {
       last_synced_at: new Date().toISOString(),
     }), businessId]
   );
+  if (syncedRows[0]) {
+    const { recordConfigVersion } = require('../services/businessIntegrationConfigVersions');
+    await recordConfigVersion(client, {
+      integrationId: syncedRows[0].id,
+      config: syncedRows[0].config_json || {},
+      createdById: null,
+    });
+  }
   await syncBusinessOAuthToRestaurantConnect(client, businessId);
   }
   }, 'sync_business_stripe_account');

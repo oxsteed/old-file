@@ -12,6 +12,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/operations',
   '/admin/operations/incidents',
   '/admin/operations/providers',
+  '/admin/operations/integrations',
   '/admin/users',
   '/admin/jobs',
   '/admin/reports',

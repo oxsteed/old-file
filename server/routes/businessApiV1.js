@@ -61,14 +61,19 @@ router.get('/:businessId/integrations', async (req, res, next) => {
   try {
     const businessId = ownBusiness(req, res);
     if (businessId == null) return;
+    // Group 19 slice 5 (D-1386): the v1 surface is the live surface, so
+    // it reads the PRODUCTION rows only. A test row must never leak its
+    // config into the masked summary, and with two rows per type the
+    // byType map would otherwise pick whichever row the query returned
+    // last.
     const { rows } = await pool.query(
       `SELECT integration_type, is_connected, is_enabled, config_json
-         FROM business_integrations WHERE business_id = $1`,
+         FROM business_integrations WHERE business_id = $1 AND environment = 'production'`,
       [businessId],
     );
     const { rows: webhookRows } = await pool.query(
       `SELECT COUNT(*) AS cnt FROM business_webhooks
-        WHERE business_id = $1 AND is_active = TRUE`,
+        WHERE business_id = $1 AND is_active = TRUE AND environment = 'production'`,
       [businessId],
     );
     const byType = {};
@@ -103,7 +108,7 @@ router.get('/:businessId/webhooks', async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT id, webhook_url AS url, event_types AS events, is_active, created_at
          FROM business_webhooks
-        WHERE business_id = $1 AND is_active = TRUE
+        WHERE business_id = $1 AND is_active = TRUE AND environment = 'production'
         ORDER BY created_at DESC`,
       [businessId],
     );
