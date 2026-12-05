@@ -39,6 +39,23 @@ const WEBHOOK_EVENTS = [
   { id: 'review.received', nameKey: 'reviewReceived', descriptionKey: 'reviewReceivedDesc' }
 ];
 
+// Group 19 slice 3: delivery status / error-category / health label keys.
+const STATUS_LABELS = { pending: 'statusPending', delivered: 'statusDelivered', failed: 'statusFailed' };
+const CATEGORY_LABELS = {
+  auth: 'categoryAuth',
+  provider: 'categoryProvider',
+  payload: 'categoryPayload',
+  timeout: 'categoryTimeout',
+  config: 'categoryConfig',
+};
+const HEALTH_LABELS = {
+  healthy: 'healthHealthy',
+  degraded: 'healthDegraded',
+  failing: 'healthFailing',
+  pending: 'healthPending',
+  never_delivered: 'healthNeverDelivered',
+};
+
 export function BusinessIntegrations({ businessId }) {
   const { t } = useTranslation();
   const [integrations, setIntegrations] = useState({});
@@ -54,6 +71,17 @@ export function BusinessIntegrations({ businessId }) {
   const [newWebhookSecret, setNewWebhookSecret] = useState('');
   const [testingWebhookId, setTestingWebhookId] = useState(null);
   const [rotatingWebhookId, setRotatingWebhookId] = useState(null);
+  // Group 19 slice 3: owner delivery history (971), failed view (972),
+  // receipt (975), owner replay (973).
+  const [showHistory, setShowHistory] = useState(false);
+  const [deliveries, setDeliveries] = useState([]);
+  const [deliveryTotal, setDeliveryTotal] = useState(0);
+  const [deliveryPage, setDeliveryPage] = useState(1);
+  const [deliveryFilters, setDeliveryFilters] = useState({ status: '', category: '', webhookId: '', failedOnly: false });
+  const [deliveryLoading, setDeliveryLoading] = useState(false);
+  const [selectedDelivery, setSelectedDelivery] = useState(null);
+  const [loadingReceipt, setLoadingReceipt] = useState(false);
+  const [replayingDeliveryId, setReplayingDeliveryId] = useState(null);
 
   useEffect(() => {
     loadIntegrations();
@@ -147,6 +175,81 @@ export function BusinessIntegrations({ businessId }) {
     } finally {
       setTestingWebhookId(null);
     }
+  };
+
+  const loadDeliveries = async (page = 1, filters = deliveryFilters) => {
+    try {
+      setDeliveryLoading(true);
+      const params = new URLSearchParams({ page: String(page), limit: '20' });
+      if (filters.failedOnly) params.set('status', 'failed');
+      else if (filters.status) params.set('status', filters.status);
+      if (filters.category) params.set('category', filters.category);
+      if (filters.webhookId) params.set('webhook_id', filters.webhookId);
+      const res = await api.get(`/businesses/${businessId}/webhooks/deliveries?${params.toString()}`);
+      setDeliveries(res.data?.deliveries || []);
+      setDeliveryTotal(res.data?.total || 0);
+      setDeliveryPage(res.data?.page || 1);
+    } catch (error) {
+      toast.error(t('businessHub.integrations.deliveryLoadFail'));
+    } finally {
+      setDeliveryLoading(false);
+    }
+  };
+
+  const toggleHistory = () => {
+    const next = !showHistory;
+    setShowHistory(next);
+    if (next) loadDeliveries(1, deliveryFilters);
+  };
+
+  const applyDeliveryFilter = (patch) => {
+    const nextFilters = { ...deliveryFilters, ...patch };
+    setDeliveryFilters(nextFilters);
+    setSelectedDelivery(null);
+    loadDeliveries(1, nextFilters);
+  };
+
+  const openDeliveryReceipt = async (deliveryId) => {
+    try {
+      setLoadingReceipt(true);
+      const res = await api.get(`/businesses/${businessId}/webhooks/deliveries/${deliveryId}`);
+      setSelectedDelivery(res.data?.delivery || null);
+    } catch (error) {
+      toast.error(t('businessHub.integrations.deliveryLoadFail'));
+    } finally {
+      setLoadingReceipt(false);
+    }
+  };
+
+  const handleReplayDelivery = async (deliveryId) => {
+    try {
+      setReplayingDeliveryId(deliveryId);
+      await api.post(`/businesses/${businessId}/webhooks/deliveries/${deliveryId}/replay`);
+      toast.success(t('businessHub.integrations.deliveryReplayed'));
+      // Re-read the receipt so it shows the fresh attempt, signature
+      // headers, and status instead of the replay response, which
+      // carries no headers.
+      if (selectedDelivery && selectedDelivery.id === deliveryId) {
+        await openDeliveryReceipt(deliveryId);
+      }
+      loadDeliveries(deliveryPage, deliveryFilters);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.deliveryReplayFailed'));
+    } finally {
+      setReplayingDeliveryId(null);
+    }
+  };
+
+  // Last sync / last error for one business_integrations row (963).
+  const syncLineFor = (type) => {
+    const row = (integrations.integrations_health || []).find((item) => item.integration_type === type);
+    if (!row) return null;
+    const synced = row.last_sync_at
+      ? new Date(row.last_sync_at).toLocaleDateString()
+      : t('businessHub.integrations.syncNever');
+    return row.last_error
+      ? `${t('businessHub.integrations.lastSync')}: ${synced} - ${t('businessHub.integrations.lastError')}: ${row.last_error}`
+      : `${t('businessHub.integrations.lastSync')}: ${synced}`;
   };
 
   const handleToggleSms = async () => {
@@ -304,6 +407,9 @@ export function BusinessIntegrations({ businessId }) {
               {t('businessHub.integrations.account')}: {integrations.stripe_account_id}
             </p>
           )}
+          {syncLineFor('stripe') && (
+            <p className="bi-status-text">{syncLineFor('stripe')}</p>
+          )}
           {integrations.stripe_connected && !integrations.stripe_ready_for_checkout && (
             <p className="bi-status-text bi-stripe-warning">
               {t('businessHub.integrations.stripeChargesDisabled', {
@@ -345,6 +451,11 @@ export function BusinessIntegrations({ businessId }) {
       <div className="bi-integrations-grid">
         {INTEGRATIONS.map(integration => {
           const isEnabled = integrations[integration.status_field];
+          const syncLine = integration.id === 'sms'
+            ? syncLineFor('sms_notifications')
+            : integration.id === 'calendar'
+              ? syncLineFor('google_calendar')
+              : null;
           return (
             <div key={integration.id} className={`bi-integration-card ${isEnabled ? 'enabled' : 'disabled'}`}>
               <div className="bi-integration-header">
@@ -356,12 +467,20 @@ export function BusinessIntegrations({ businessId }) {
                 </span>
               </div>
               <p className="bi-integration-desc">{t(`businessHub.integrations.cards.${integration.id}.description`, { defaultValue: integration.description })}</p>
+              {syncLine && (
+                <p className="bi-status-text">{syncLine}</p>
+              )}
 
               {integration.id === 'webhooks' && (
                 <div className="bi-integration-actions">
                   <p className="bi-status-text">
                     {t('businessHub.integrations.webhooksConfigured', { count: webhooks.length })}
                   </p>
+                  {integrations.webhook_health && (
+                    <p className="bi-status-text">
+                      {t('businessHub.integrations.failedLast24h', { count: integrations.webhook_health.failed_24h })}
+                    </p>
+                  )}
                   <button
                     onClick={() => setShowWebhookForm(!showWebhookForm)}
                     className="bi-btn-secondary" data-track="ui.f5d8f073bf.4"
@@ -502,6 +621,20 @@ export function BusinessIntegrations({ businessId }) {
                 <p className="bi-webhook-status">
                   {t('businessHub.integrations.lastDelivery')}: {webhook.last_delivery_at ? new Date(webhook.last_delivery_at).toLocaleDateString() : t('businessHub.integrations.never')}
                 </p>
+                <p className="bi-webhook-status">
+                  {t(`businessHub.integrations.${HEALTH_LABELS[webhook.health] || 'healthNeverDelivered'}`)}
+                  {webhook.failed_count_24h > 0 ? ` - ${t('businessHub.integrations.failedLast24h', { count: webhook.failed_count_24h })}` : ''}
+                </p>
+                {webhook.last_error && (
+                  <p className="bi-webhook-status">
+                    {t('businessHub.integrations.lastError')}: {webhook.last_error}
+                  </p>
+                )}
+                {webhook.last_success_at && (
+                  <p className="bi-webhook-status">
+                    {t('businessHub.integrations.lastSuccess')}: {new Date(webhook.last_success_at).toLocaleDateString()}
+                  </p>
+                )}
               </div>
               <button
                 onClick={() => handleRotateWebhookSecret(webhook.id)}
@@ -528,6 +661,189 @@ export function BusinessIntegrations({ businessId }) {
               </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {webhooks.length > 0 && (
+        <div className="bi-webhooks-list">
+          <h4>{t('businessHub.integrations.deliveryHistory')}</h4>
+          <div className="bi-integration-actions">
+            <button onClick={toggleHistory} className="bi-btn-secondary" data-track="ui.f5d8f073bf.17">
+              {showHistory ? t('businessHub.integrations.hideDeliveryHistory') : t('businessHub.integrations.viewDeliveryHistory')}
+            </button>
+          </div>
+          {showHistory && (
+            <>
+              <div className="bi-delivery-filters">
+                <label>
+                  {t('businessHub.integrations.filterWebhook')}
+                  <select value={deliveryFilters.webhookId} onChange={(e) => applyDeliveryFilter({ webhookId: e.target.value })}>
+                    <option value="">{t('businessHub.integrations.filterAll')}</option>
+                    {webhooks.map((w) => (
+                      <option key={w.id} value={w.id}>{w.url}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t('businessHub.integrations.filterStatus')}
+                  <select
+                    value={deliveryFilters.status}
+                    onChange={(e) => applyDeliveryFilter({ status: e.target.value, failedOnly: false })}
+                    disabled={deliveryFilters.failedOnly}
+                  >
+                    <option value="">{t('businessHub.integrations.filterAll')}</option>
+                    <option value="pending">{t('businessHub.integrations.statusPending')}</option>
+                    <option value="delivered">{t('businessHub.integrations.statusDelivered')}</option>
+                    <option value="failed">{t('businessHub.integrations.statusFailed')}</option>
+                  </select>
+                </label>
+                <label>
+                  {t('businessHub.integrations.filterCategory')}
+                  <select value={deliveryFilters.category} onChange={(e) => applyDeliveryFilter({ category: e.target.value })}>
+                    <option value="">{t('businessHub.integrations.filterAll')}</option>
+                    <option value="auth">{t('businessHub.integrations.categoryAuth')}</option>
+                    <option value="provider">{t('businessHub.integrations.categoryProvider')}</option>
+                    <option value="payload">{t('businessHub.integrations.categoryPayload')}</option>
+                    <option value="timeout">{t('businessHub.integrations.categoryTimeout')}</option>
+                    <option value="config">{t('businessHub.integrations.categoryConfig')}</option>
+                  </select>
+                </label>
+                <label className="bi-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={deliveryFilters.failedOnly}
+                    onChange={(e) => applyDeliveryFilter({ failedOnly: e.target.checked, status: '' })} data-track="ui.f5d8f073bf.18"
+                  />
+                  <span>{t('businessHub.integrations.failedOnly')}</span>
+                </label>
+              </div>
+              {deliveryLoading ? (
+                <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+              ) : deliveries.length === 0 ? (
+                <p className="bi-status-text">{t('businessHub.integrations.deliveryEmpty')}</p>
+              ) : (
+                <div className="bi-delivery-list">
+                  {deliveries.map((delivery) => (
+                    <button
+                      key={delivery.id}
+                      type="button"
+                      className="bi-delivery-item"
+                      onClick={() => openDeliveryReceipt(delivery.id)} data-track="ui.f5d8f073bf.19"
+                    >
+                      <span className="bi-delivery-event">
+                        {delivery.event_type}
+                        {delivery.is_test ? ` (${t('businessHub.integrations.deliveryIsTest')})` : ''}
+                      </span>
+                      <span className="bi-delivery-url">{delivery.webhook_url}</span>
+                      <span className={`bi-status-badge ${delivery.status === 'delivered' ? 'active' : 'inactive'}`}>
+                        {t(`businessHub.integrations.${STATUS_LABELS[delivery.status] || 'statusPending'}`)}
+                      </span>
+                      <span className="bi-delivery-meta">
+                        {t('businessHub.integrations.deliveryAttempts', { count: delivery.attempt_number })} - {new Date(delivery.created_at).toLocaleDateString()}
+                        {delivery.http_status_code ? ` - ${delivery.http_status_code}` : ''}
+                      </span>
+                      {delivery.error_category && (
+                        <span className="bi-delivery-meta">
+                          {t(`businessHub.integrations.${CATEGORY_LABELS[delivery.error_category]}`)}
+                        </span>
+                      )}
+                      {delivery.error_message && (
+                        <span className="bi-delivery-error">{delivery.error_message}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="bi-form-buttons">
+                <span className="bi-status-text">{t('businessHub.integrations.deliveryPage', { page: deliveryPage })}</span>
+                <button
+                  className="bi-btn-secondary"
+                  disabled={deliveryPage <= 1 || deliveryLoading}
+                  onClick={() => loadDeliveries(deliveryPage - 1, deliveryFilters)} data-track="ui.f5d8f073bf.20"
+                >
+                  {t('businessHub.integrations.deliveryPrev')}
+                </button>
+                <button
+                  className="bi-btn-secondary"
+                  disabled={deliveries.length < 20 || deliveryTotal <= deliveryPage * 20 || deliveryLoading}
+                  onClick={() => loadDeliveries(deliveryPage + 1, deliveryFilters)} data-track="ui.f5d8f073bf.21"
+                >
+                  {t('businessHub.integrations.deliveryNext')}
+                </button>
+              </div>
+              {selectedDelivery && (
+                <div className="bi-webhook-form-container">
+                  <h4>{t('businessHub.integrations.deliveryReceipt')}</h4>
+                  {loadingReceipt ? (
+                    <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+                  ) : (
+                    <>
+                      <p className="bi-webhook-status">{t('businessHub.integrations.deliveryEvent')}: {selectedDelivery.event_type}</p>
+                      <p className="bi-webhook-status">{selectedDelivery.webhook_url}</p>
+                      <p className="bi-webhook-status">
+                        {t(`businessHub.integrations.${STATUS_LABELS[selectedDelivery.status] || 'statusPending'}`)} - {t('businessHub.integrations.deliveryAttempts', { count: selectedDelivery.attempt_number })}
+                      </p>
+                      <p className="bi-webhook-status">
+                        {t('businessHub.integrations.deliveryQueued')}: {new Date(selectedDelivery.created_at).toLocaleString()}
+                      </p>
+                      {selectedDelivery.completed_at && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryCompleted')}: {new Date(selectedDelivery.completed_at).toLocaleString()}
+                        </p>
+                      )}
+                      {selectedDelivery.next_retry_at && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryNextRetry')}: {new Date(selectedDelivery.next_retry_at).toLocaleString()}
+                        </p>
+                      )}
+                      {selectedDelivery.http_status_code !== null && selectedDelivery.http_status_code !== undefined && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryResponse')}: {selectedDelivery.http_status_code}
+                        </p>
+                      )}
+                      {selectedDelivery.response_body && (
+                        <pre className="bi-delivery-pre">{selectedDelivery.response_body}</pre>
+                      )}
+                      {selectedDelivery.error_message && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryError')}: {selectedDelivery.error_message}
+                        </p>
+                      )}
+                      {selectedDelivery.error_category && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.filterCategory')}: {t(`businessHub.integrations.${CATEGORY_LABELS[selectedDelivery.error_category]}`)}
+                        </p>
+                      )}
+                      {selectedDelivery.headers_sent ? (
+                        <>
+                          <p className="bi-webhook-status">{t('businessHub.integrations.deliveryHeaders')}:</p>
+                          <pre className="bi-delivery-pre">
+                            {Object.entries(selectedDelivery.headers_sent).map(([key, value]) => `${key}: ${value}`).join('\n')}
+                          </pre>
+                        </>
+                      ) : (
+                        <p className="bi-webhook-status">{t('businessHub.integrations.signatureUnavailable')}</p>
+                      )}
+                      <div className="bi-form-buttons">
+                        <button onClick={() => setSelectedDelivery(null)} className="bi-btn-cancel" data-track="ui.f5d8f073bf.22">
+                          {t('common.close')}
+                        </button>
+                        {selectedDelivery.status !== 'delivered' && (
+                          <button
+                            onClick={() => handleReplayDelivery(selectedDelivery.id)}
+                            className="bi-btn-save"
+                            disabled={replayingDeliveryId === selectedDelivery.id} data-track="ui.f5d8f073bf.23"
+                          >
+                            {t('businessHub.integrations.deliveryReplay')}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 

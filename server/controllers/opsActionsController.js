@@ -17,6 +17,7 @@ const { assertPublicWebhookTarget } = require('../utils/webhookUrlSafety');
 const { QUEUES, listDeadLetterJobs, requeueDeadLetterJob } = require('../services/paymentQueue');
 const { logAdminAction } = require('../services/auditService');
 const { resolveWebhookSecret, buildDeliveryHeaders } = require('../services/businessWebhookSecrets');
+const { classifyDeliveryError } = require('../services/businessWebhookErrorCategories');
 
 const KNOWN_QUEUE_KEYS = new Set(Object.values(QUEUES));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,6 +65,7 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
     const parked = await pool.query(
       `UPDATE webhook_delivery_log
           SET error_message = $2,
+              error_category = 'config',
               next_retry_at = NULL
         WHERE id = $1
         RETURNING *`,
@@ -166,17 +168,25 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
     clearTimeout(timer);
   }
 
+  // G19 slice 3 (973, D-1365): attempt_number counts attempts performed,
+  // successes included, so a replay that delivers is visible as a new
+  // attempt number in the receipt instead of leaving the counter at the
+  // failed-attempt count. The failure branch below reuses this value.
+  const attemptNumber = (Number(deliveryRow.attempt_number) || 0) + 1;
+
   if (status !== null && status >= 200 && status < 300) {
     const result = await pool.query(
       `UPDATE webhook_delivery_log
           SET completed_at = NOW(),
+              attempt_number = $4,
               http_status_code = $2,
               response_body = $3,
               error_message = NULL,
+              error_category = NULL,
               next_retry_at = NULL
         WHERE id = $1
         RETURNING *`,
-      [deliveryRow.id, status, bodyText]
+      [deliveryRow.id, status, bodyText, attemptNumber]
     );
     logger.info('Webhook delivery redelivery succeeded', {
       deliveryId: deliveryRow.id,
@@ -186,23 +196,32 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
     return result.rows[0];
   }
 
-  const attemptNumber = (Number(deliveryRow.attempt_number) || 0) + 1;
   const errorMessage = blockedReason
     ? blockedReason
     : safetyBlockReason
       ? `Webhook target blocked by safety check: ${safetyBlockReason}`
       : (bodyText || (status === null ? 'Redelivery request failed' : `Webhook endpoint returned HTTP ${status}`));
   const backoffMinutes = Math.min(Math.pow(2, attemptNumber), BACKOFF_CAP_MINUTES);
+  // G19-A14: classify the failure at write time so the owner failed view
+  // can filter/group by cause (server/services
+  // /businessWebhookErrorCategories.js, D-1362/D-1363).
+  const errorCategory = classifyDeliveryError({
+    status,
+    errorMessage,
+    blockedReason,
+    safetyBlockReason,
+  });
   const result = await pool.query(
     `UPDATE webhook_delivery_log
         SET attempt_number = $2,
             http_status_code = $3,
             response_body = $4,
             error_message = $5,
+            error_category = $7,
             next_retry_at = NOW() + ($6 * INTERVAL '1 second')
       WHERE id = $1
       RETURNING *`,
-    [deliveryRow.id, attemptNumber, status, bodyText, errorMessage, backoffMinutes * 60]
+    [deliveryRow.id, attemptNumber, status, bodyText, errorMessage, backoffMinutes * 60, errorCategory]
   );
   logger.warn('Webhook delivery redelivery failed', {
     deliveryId: deliveryRow.id,

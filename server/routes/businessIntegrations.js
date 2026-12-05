@@ -30,6 +30,33 @@ router.get(
   ctrl.listWebhooks
 );
 
+// GET /:businessId/webhooks/deliveries — owner delivery history (971) + failed view (972)
+router.get(
+  '/:businessId/webhooks/deliveries',
+  requireAuth,
+  requireBusinessAccess({ minRole: 'any' }),
+  requirePermission('settings.integrations'),
+  ctrl.listDeliveries
+);
+
+// GET /:businessId/webhooks/deliveries/:deliveryId — per-delivery receipt (975)
+router.get(
+  '/:businessId/webhooks/deliveries/:deliveryId',
+  requireAuth,
+  requireBusinessAccess({ minRole: 'any' }),
+  requirePermission('settings.integrations'),
+  ctrl.getDeliveryReceipt
+);
+
+// POST /:businessId/webhooks/deliveries/:deliveryId/replay — owner replay (973)
+router.post(
+  '/:businessId/webhooks/deliveries/:deliveryId/replay',
+  requireAuth,
+  rejectImpersonated,
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
+  ctrl.replayDelivery
+);
+
 // POST /:businessId/webhooks — manager+
 router.post(
   '/:businessId/webhooks',

@@ -186,6 +186,24 @@ async function testIntegration(req, res, next) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     try {
       const account = await stripe.accounts.retrieve(integration.provider_account_id);
+      // G19 slice 3 (963): a successful provider retrieve is a sync:
+      // stamp last_sync_at and clear the last error on the row. The
+      // write is best-effort and never fails the response over it.
+      try {
+        await pool.query(
+          `UPDATE business_integrations
+              SET last_sync_at = NOW(),
+                  last_error = NULL,
+                  updated_at = NOW()
+            WHERE id = $1`,
+          [id]
+        );
+      } catch (metaErr) {
+        logger?.warn?.('opsIntegrations: failed to record successful test sync', {
+          integrationId: id,
+          error: metaErr.message,
+        });
+      }
       return res.json({
         ok: true,
         checked: true,
@@ -197,10 +215,14 @@ async function testIntegration(req, res, next) {
       });
     } catch (stripeErr) {
       // Record the failure on the row for the ops list; never fail the response over it.
+      // G19 slice 3 (963): a failed provider check also stamps the
+      // last_error column (not just config_json) so the owner health
+      // view can show it.
       try {
         await pool.query(
           `UPDATE business_integrations
               SET config_json = COALESCE(config_json, '{}'::jsonb) || $2::jsonb,
+                  last_error = $3,
                   updated_at = NOW()
             WHERE id = $1`,
           [
@@ -209,6 +231,7 @@ async function testIntegration(req, res, next) {
               last_test_at: new Date().toISOString(),
               last_test_error: String(stripeErr?.message || stripeErr).slice(0, 1000),
             }),
+            String(stripeErr?.message || stripeErr).slice(0, 1000),
           ]
         );
       } catch (metaErr) {

@@ -61,6 +61,7 @@ async function runWebhookRetryWorker({ limit = BATCH_SIZE } = {}) {
         await fence.db.query(
           `UPDATE webhook_delivery_log
               SET error_message = $2,
+                  error_category = 'config',
                   next_retry_at = NULL
             WHERE id = $1`,
           [delivery.id, webhook ? 'webhook deactivated' : 'webhook deleted']

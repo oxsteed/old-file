@@ -100,7 +100,8 @@ describe('business integrations controls', () => {
         ],
       })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ cnt: '2' }] });
+      .mockResolvedValueOnce({ rows: [{ cnt: '2' }] })
+      .mockResolvedValueOnce({ rows: [{ delivered_24h: '0', failed_24h: '0', last_delivery_at: null, last_error: null }] });
 
     const res = await request(buildApp()).get('/api/businesses/12/integrations');
 
@@ -112,6 +113,15 @@ describe('business integrations controls', () => {
     expect(res.body.calendar_sync_enabled).toBe(true);
     expect(res.body.calendar_setup_status).toBe('setup_requested');
     expect(res.body.webhooks_enabled).toBe(true);
+    // G19 slice 3 (962/963): per-integration health rows and the webhook
+    // delivery summary ride the same response.
+    expect(res.body.integrations_health).toHaveLength(3);
+    expect(res.body.webhook_health).toEqual({
+      delivered_24h: 0,
+      failed_24h: 0,
+      last_delivery_at: null,
+      last_error: null,
+    });
   });
 
   test('surfaces a business-status database failure instead of reporting disconnected integrations', async () => {

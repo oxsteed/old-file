@@ -505,3 +505,103 @@
   .bi-setting-item { flex-direction: column; align-items: flex-start; }
   .bi-form-buttons { flex-direction: column; }
 }
+
+/* Delivery history, failed view, and receipt (Group 19 slice 3) */
+.bi-delivery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  align-items: flex-end;
+}
+
+.bi-delivery-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--app-text, #111827);
+}
+
+.bi-delivery-filters select {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 6px;
+  background: var(--card-bg, #fff);
+  color: var(--app-text, #111827);
+  font-size: 0.85rem;
+}
+
+.bi-delivery-filters .bi-checkbox-label {
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 0.4rem;
+}
+
+.bi-delivery-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.bi-delivery-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem 0;
+  border: none;
+  border-bottom: 1px solid var(--border-color, #f3f4f6);
+  background: none;
+  cursor: pointer;
+  color: var(--app-text, #111827);
+}
+
+.bi-delivery-item:last-child {
+  border-bottom: none;
+}
+
+.bi-delivery-event {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.bi-delivery-url {
+  font-size: 0.8rem;
+  color: var(--muted-text, #6b7280);
+  word-break: break-all;
+}
+
+.bi-delivery-meta {
+  font-size: 0.75rem;
+  color: var(--muted-text, #6b7280);
+}
+
+.bi-delivery-error {
+  font-size: 0.75rem;
+  color: #b91c1c;
+  word-break: break-word;
+}
+
+.bi-delivery-pre {
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--app-bg, #f3f4f6);
+  border-radius: 6px;
+  padding: 0.5rem;
+  margin: 0.5rem 0;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.dark .bi-delivery-error {
+  color: #fca5a5;
+}
+
+.dark .bi-delivery-pre {
+  background: #374151;
+  color: #d1d5db;
+}
