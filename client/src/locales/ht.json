@@ -18483,6 +18483,8 @@
     "replaceEmailLabel": "Imèl",
     "replaceContact": "Ranplase kontak",
     "contactReplaced": "Kontak la ranplase.",
+    "contactReplacedSilent": "Kontak la ranplase. Moun anvan an pa t resevwa avi: pa t gen okenn imèl mizajou ki te anrejistre pou li.",
+    "replaceSilentHint": "Si moun k ap ranplase a pa gen okenn imèl mizajou ki anrejistre, li p ap resevwa avi sou chanjman an.",
     "contactReplaceFailed": "Pa t ka ranplase kontak la.",
     "renewLink": "Renouvle lyen an",
     "linkRenewed": "Lyen an renouvle.",
@@ -20678,6 +20680,13 @@
       "healthReason_noManager": "Pa gen manadjè",
       "healthReason_openException": "Eksepsyon louvri",
       "healthReason_unavailableService": "Sèvis pa disponib",
+      "myLocationsTitle": "Kote mwen yo",
+      "myLocationsSubtitle": "Kote ou se responsab yo, ak sante yo ak demann sipò ki ouvè yo.",
+      "myLocationsEmpty": "Ou poko responsab okenn kote.",
+      "myLocationsLoading": "N ap chaje kote ou yo…",
+      "myLocationsLoadFailed": "Nou pa t kapab chaje kote ou yo. Tanpri eseye ankò.",
+      "myLocationsTicketsTitle": "Demann sipò ki ouvè",
+      "myLocationsTicketsEmpty": "Pa gen demann sipò ki ouvè pou kote sa a.",
       "ticketsTitle": "Demann sipò louvri",
       "ticketsSubtitle": "Demann sipò ki lye ak teritwa sa a, ak demann lan ak kote chak youn ladan yo ye.",
       "ticketsEmpty": "Okenn demann pa koresponn ak filtè sa a.",
@@ -28497,6 +28506,7 @@
     "noData": "Pa gen done kounye a",
     "scope": {
       "platformWide": "Total pou tout platfòm nan. Chif sa yo kouvri tout platfòm nan, pa sèlman pozisyon ou yo.",
+      "positionPlatformWide": "Total itilizatè ak edan yo rete pou tout platfòm nan: yo pa gen detay pa pozisyon.",
       "position_one": "Limite ak pozisyon ou yo ({{count}} antite).",
       "position_other": "Limite ak pozisyon ou yo ({{count}} antite)."
     },
@@ -28931,6 +28941,7 @@
       "empty": "Pa gen eleman nan pòtfèy la pou kounye a. Ajoute yon egzanp travay anba a.",
       "visiblePublic": "Piblik",
       "hidden": "Kache",
+      "hiddenByDefault": "Nouvo atik yo kòmanse kache. Chwazi Piblik lè ou vle yon atik parèt sou pwofil piblik ou.",
       "edit": "Modifye",
       "remove": "Retire",
       "editTitle": "Modifye eleman pòtfèy la",
@@ -52608,7 +52619,13 @@
         "legalHoldClearRequested": "Yo mande retire blokaj la. Yon dezyèm admin dwe apwouve li.",
         "legalHoldSet": "Blokaj legal la mete."
       },
-      "errorGeneric": "Sa pa t mache. Tanpri eseye ankò."
+      "errorGeneric": "Sa pa t mache. Tanpri eseye ankò.",
+      "provisioning": {
+        "title": "Demann enskripsyon anplwaye ak aparèy",
+        "hint": "Enten enskripsyon pou kont anplwaye ak aparèy ki bezwen yon desizyon pwovizyon. Deside yo sou paj demann aksè yo.",
+        "none": "Pa gen demann enskripsyon anplwaye oswa aparèy ki an atant.",
+        "review": "Revize sou paj demann aksè yo"
+      }
     }
   },
   "adminLearnMentors": {

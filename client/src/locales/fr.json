@@ -18483,6 +18483,8 @@
     "replaceEmailLabel": "E-mail",
     "replaceContact": "Remplacer le contact",
     "contactReplaced": "Contact remplacé.",
+    "contactReplacedSilent": "Contact remplacé. La personne précédente n’a pas été avertie : aucun courriel de mise à jour n’était enregistré pour elle.",
+    "replaceSilentHint": "Si la personne remplacée n’a aucun courriel de mise à jour enregistré, elle ne sera pas avertie du changement.",
     "contactReplaceFailed": "Impossible de remplacer le contact.",
     "renewLink": "Renouveler le lien",
     "linkRenewed": "Lien renouvelé.",
@@ -20678,6 +20680,13 @@
       "healthReason_noManager": "Aucun responsable",
       "healthReason_openException": "Exception ouverte",
       "healthReason_unavailableService": "Service indisponible",
+      "myLocationsTitle": "Mes emplacements",
+      "myLocationsSubtitle": "Les emplacements dont vous êtes le responsable, avec leur état et leurs demandes de support ouvertes.",
+      "myLocationsEmpty": "Vous n’êtes responsable d’aucun emplacement pour le moment.",
+      "myLocationsLoading": "Chargement de vos emplacements…",
+      "myLocationsLoadFailed": "Impossible de charger vos emplacements. Veuillez réessayer.",
+      "myLocationsTicketsTitle": "Demandes de support ouvertes",
+      "myLocationsTicketsEmpty": "Aucune demande de support ouverte pour cet emplacement.",
       "ticketsTitle": "Demandes d'assistance ouvertes",
       "ticketsSubtitle": "Demandes d'assistance liées à ce territoire, avec la demande et l'emplacement auxquels chacune appartient.",
       "ticketsEmpty": "Aucune demande ne correspond à ce filtre.",
@@ -28497,6 +28506,7 @@
     "noData": "Aucune donnée disponible",
     "scope": {
       "platformWide": "Totaux de toute la plateforme. Ces chiffres couvrent toute la plateforme, pas seulement vos positions.",
+      "positionPlatformWide": "Les totaux des utilisateurs et des aides restent à l’échelle de la plateforme : ils n’ont pas de ventilation par position.",
       "position_one": "Limité à vos positions ({{count}} entité).",
       "position_other": "Limité à vos positions ({{count}} entités)."
     },
@@ -28931,6 +28941,7 @@
       "empty": "Aucun élément de portfolio pour le moment. Ajoutez un exemple de travail ci-dessous.",
       "visiblePublic": "Public",
       "hidden": "Masqué",
+      "hiddenByDefault": "Les nouveaux éléments commencent masqués. Choisissez Public quand vous voulez qu’un élément apparaisse sur votre profil public.",
       "edit": "Modifier",
       "remove": "Supprimer",
       "editTitle": "Modifier l'élément du portfolio",
@@ -52608,7 +52619,13 @@
         "legalHoldClearRequested": "Levée demandée. Un deuxième admin doit l’approuver.",
         "legalHoldSet": "Blocage juridique défini."
       },
-      "errorGeneric": "Cela n’a pas fonctionné. Veuillez réessayer."
+      "errorGeneric": "Cela n’a pas fonctionné. Veuillez réessayer.",
+      "provisioning": {
+        "title": "Demandes d’inscription du personnel et des appareils",
+        "hint": "Intentions d’inscription pour les comptes du personnel et des appareils qui nécessitent une décision de provisionnement. Décidez-les sur la page des demandes d’accès.",
+        "none": "Aucune demande d’inscription du personnel ou des appareils en attente.",
+        "review": "Examiner sur la page des demandes d’accès"
+      }
     }
   },
   "adminLearnMentors": {

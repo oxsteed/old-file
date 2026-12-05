@@ -119,24 +119,36 @@ test('home wires each widget to a real existing endpoint', () => {
     '/admin/media/flags',
     '/learn/admin/submissions',
     '/admin/audit-log',
+    '/admin/signup-provisioning-requests',
     '/admin/search',
     '/admin/businesses',
   ]) {
     assert.ok(dashboardSource.includes(`'${endpoint}'`), `home must fetch ${endpoint}`);
   }
-  // Access group consumes the slice 1-4 APIs only.
+  // Access group consumes the slice 1-4 APIs plus the G-4 provisioning queue (D-1340).
   for (const fn of [
     'fetchAccessFeatures', 'fetchInviteRequests', 'fetchFeatureInvites',
     'createFeatureInvites', 'revokeFeatureInvite', 'fetchIdentitySummary',
     'fetchAccessAudit', 'approveInviteRequest', 'denyInviteRequest',
     'setAccessLevel', 'approveAccessChange', 'rejectAccessChange',
     'setLegalHold', 'proposeLegalHoldClear', 'approveLegalHoldClear', 'rejectLegalHoldClear',
+    'adminListProvisioningRequests',
   ]) {
     assert.ok(accessSource.includes(fn), `access group must use ${fn}`);
   }
   // "Not available" is the fallback for metrics with no verified source.
   assert.ok(dashboardSource.includes("t(`${K}.notAvailable`)"), 'home must show Not available, never a fabricated number');
   assert.ok(!dashboardSource.includes('48,210') && !dashboardSource.includes('18,420'), 'no mockup sample figures on the page');
+});
+
+// ── G-4 (D-1340): staff/device signup intents in the Access group ──────
+test('staff and device signup intents surface in the home queue and the Access group', () => {
+  assert.ok(dashboardSource.includes("provisioning-${p.id}"), 'home queue must carry provisioning rows');
+  assert.ok(dashboardSource.includes("'/admin/access-requests'"), 'provisioning rows must link to the access requests page');
+  assert.ok(dashboardSource.includes("status: 'pending'"), 'home must fetch the pending provisioning queue');
+  assert.ok(accessSource.includes('adminListProvisioningRequests'), 'access group must list pending provisioning requests');
+  assert.ok(accessSource.includes('provisioning.title'), 'access group must carry the provisioning section');
+  assert.ok(accessSource.includes('provisioning.review'), 'provisioning section must link to the access requests page');
 });
 
 // ── Same frame: no new-tab links anywhere in the dashboard shell ────────

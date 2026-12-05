@@ -9,7 +9,7 @@ import {
   issueOxsteedCreditTopupStepup,
   retryOxsteedCreditTopup,
 } from '../../api/oxsteedCredit';
-import { createBusinessCreditTopup, getBusinessCreditTopup, retryBusinessCreditTopup } from '../../api/businesses';
+import { createBusinessCreditTopup, getBusinessCreditTopup, listBusinessPaymentMethods, retryBusinessCreditTopup } from '../../api/businesses';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import { formatCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
@@ -81,9 +81,11 @@ function CardStep({ clientSecret, amountCents, currency, onConfirmed }) {
 }
 
 // Group 13 Slice 4b (657): when businessFunding ({ businessId, members }) is passed, the panel
-// funds a named member's Credit from the business payment method: the
-// owner/manager pays with their own card and the member is credited.
-// The self-service flow (no businessFunding) is unchanged.
+// funds a named member's Credit from the business payment method. G-22
+// (D-1317): the funder selects one of the business's registered,
+// enabled Stripe payment methods; a personal card cannot fund a
+// business-funded top-up. The self-service flow (no businessFunding)
+// is unchanged.
 // initialTopupId deep-links to one top-up record (from the Credit page's
 // pending top-ups list): the panel loads that record through the existing
 // GET /topups/:id read path and shows it read-only instead of the amount
@@ -98,6 +100,9 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   const [amountCents, setAmountCents] = useState(0);
   const [memberId, setMemberId] = useState('');
   const [reason, setReason] = useState('');
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [paymentMethodsLoaded, setPaymentMethodsLoaded] = useState(false);
+  const [paymentMethodId, setPaymentMethodId] = useState('');
   const [challengeId, setChallengeId] = useState(null);
   const [code, setCode] = useState('');
   const [intent, setIntent] = useState(null);
@@ -171,6 +176,27 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     loadRecord(initialTopupId);
   }, [initialTopupId, loadRecord]);
 
+  // G-22 (D-1317): load the business's registered payment methods so
+  // the funder picks one. A business with none registered cannot fund:
+  // the form says so instead of letting the funder pay with a personal
+  // card. A failed load leaves the list empty and the submit guard
+  // explains it the same way.
+  useEffect(() => {
+    if (!businessFunding) return;
+    let live = true;
+    setPaymentMethodsLoaded(false);
+    listBusinessPaymentMethods(businessFunding.businessId)
+      .then((methods) => {
+        if (!live) return;
+        const list = Array.isArray(methods) ? methods : [];
+        setPaymentMethods(list);
+        if (list.length === 1) setPaymentMethodId(String(list[0].id));
+        setPaymentMethodsLoaded(true);
+      })
+      .catch(() => { if (live) { setPaymentMethods([]); setPaymentMethodsLoaded(true); } });
+    return () => { live = false; };
+  }, [businessFunding]);
+
   const clearViewing = () => {
     stopPolling();
     setViewedTopup(null);
@@ -232,9 +258,10 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     try {
       const key = keysRef.current.get(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency });
       const payload = { amountCents: cents, currencyCode: currency, ...(stepup || {}) };
-      // G-22: the business-funded create names the member and records the reason.
+      // G-22: the business-funded create names the member, records the reason,
+      // and names the business payment method that funds it.
       const result = businessFunding
-        ? await createBusinessCreditTopup(businessFunding.businessId, { ...payload, memberId, reason: reason.trim() }, key)
+        ? await createBusinessCreditTopup(businessFunding.businessId, { ...payload, memberId, reason: reason.trim(), businessPaymentMethodId: paymentMethodId }, key)
         : await createOxsteedCreditTopup(payload, key);
       const topupId = result?.topup?.id;
       if (!topupId) throw new Error('topup-missing');
@@ -269,6 +296,10 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     if (businessFunding) {
       if (!memberId) { setMessage({ tone: 'error', text: t('walletTopup.businessMemberRequired') }); return; }
       if (!reason.trim()) { setMessage({ tone: 'error', text: t('walletTopup.businessReasonRequired') }); return; }
+      if (!paymentMethodId) {
+        setMessage({ tone: 'error', text: paymentMethodsLoaded && paymentMethods.length === 0 ? t('walletTopup.businessPaymentMethodEmpty') : t('walletTopup.businessPaymentMethodRequired') });
+        return;
+      }
     }
     setMessage(null);
     setAmountCents(cents);
@@ -398,6 +429,20 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
             <label>
               <span>{t('walletTopup.businessReasonLabel')}</span>
               <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('walletTopup.businessReasonPlaceholder')} />
+            </label>
+            <label>
+              <span>{t('walletTopup.businessPaymentMethodLabel')}</span>
+              <select value={paymentMethodId} onChange={(e) => setPaymentMethodId(e.target.value)} disabled={!paymentMethodsLoaded}>
+                <option value="">{t('walletTopup.businessPaymentMethodPlaceholder')}</option>
+                {paymentMethods.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.displayName || t('walletTopup.businessPaymentMethodFallback')}{m.isPrimary ? ` · ${t('walletTopup.businessPaymentMethodPrimary')}` : ''}
+                  </option>
+                ))}
+              </select>
+              {paymentMethodsLoaded && paymentMethods.length === 0 && (
+                <span className="credit-field-error">{t('walletTopup.businessPaymentMethodEmpty')}</span>
+              )}
             </label>
           </>}
           <label>

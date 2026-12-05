@@ -2,9 +2,11 @@
 //
 // The control-state surface from the approved control mockup, now a group
 // inside the unified dashboard instead of a separate dashboard. It consumes
-// the slice 1-4 APIs only: invite requests + two-admin sign-off (slice 3),
-// the minimal Didit summary (slice 2), invites (slice 1), feature tiers
-// and legal-clearance holds (slice 4). No new endpoint, no new data source.
+// the slice 1-4 APIs (invite requests + two-admin sign-off (slice 3), the
+// minimal Didit summary (slice 2), invites (slice 1), feature tiers and
+// legal-clearance holds (slice 4)) plus, since G-4 (D-1340), the pending
+// staff/device signup provisioning queue. No new endpoint, no new data
+// source: the provisioning list is the existing admin queue endpoint.
 //
 // Minimal visibility (D-1230/D-1239): the Didit card shows verdict, name
 // match, document type, verified date + freshness, warnings and the
@@ -35,6 +37,7 @@ import {
   setLegalHold,
 } from '../../api/accessControl';
 import { heldFeatures } from '../lib/unifiedDashboardModel';
+import { adminListProvisioningRequests } from '../../api/signupProvisioning';
 
 const K = 'unifiedDashboard.access';
 
@@ -234,6 +237,8 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
   const { user } = useAuth();
   const [invites, setInvites] = useState(null);
   const [audit, setAudit] = useState(null);
+  // G-4 (D-1340): pending staff/device signup provisioning requests.
+  const [provisioning, setProvisioning] = useState(null);
   const [email, setEmail] = useState('');
   const [inviteFeature, setInviteFeature] = useState('');
   const [inviteDays, setInviteDays] = useState(14);
@@ -247,8 +252,12 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
   const loadAudit = useCallback(() => {
     fetchAccessAudit({ limit: 25 }).then((d) => setAudit(d.entries || [])).catch(() => setAudit([]));
   }, []);
+  const loadProvisioning = useCallback(() => {
+    adminListProvisioningRequests({ status: 'pending' }).then((d) => setProvisioning(d.requests || [])).catch(() => setProvisioning([]));
+  }, []);
   useEffect(() => { loadInvites(); }, [loadInvites]);
   useEffect(() => { loadAudit(); }, [loadAudit]);
+  useEffect(() => { loadProvisioning(); }, [loadProvisioning]);
 
   const featureName = useCallback((key) => t(`accessControl.features.${key}`, { defaultValue: key }), [t]);
   const held = useMemo(() => heldFeatures(features), [features]);
@@ -358,6 +367,32 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
         {(requests || []).map((r) => (
           <InviteRequestRow key={r.id} r={r} t={t} language={language} currentAdminId={user?.id} onDone={onReload} featureName={featureName} />
         ))}
+      </section>
+
+      {/* G-4 (D-1340): staff and device signup intents surface here as
+          pending provisioning requests. Read-only list; the decision
+          (claim, approve, deny) happens on the access requests page,
+          which owns the provisioning review flow. */}
+      <section className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-provisioning-title">
+        <div className="p-4 pb-0">
+          <h2 id="ud-provisioning-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.provisioning.title`)}</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.provisioning.hint`)}</p>
+        </div>
+        {provisioning === null ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p> : null}
+        {provisioning && !provisioning.length ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.provisioning.none`)}</p> : null}
+        {(provisioning || []).map((p) => (
+          <div key={p.id} className="border-t border-gray-200 px-4 py-3 first:border-t-0 dark:border-gray-800">
+            <p className="font-semibold text-gray-900 dark:text-white">{p.applicantName || p.applicantEmail || p.id}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {p.kind} · {p.intent || p.status} · {formatDate(p.createdAt, language)}
+            </p>
+          </div>
+        ))}
+        {(provisioning || []).length ? (
+          <div className="border-t border-gray-200 p-4 dark:border-gray-800">
+            <Link to="/admin/access-requests" className="text-sm font-semibold text-orange-700 underline dark:text-orange-300">{t(`${K}.provisioning.review`)}</Link>
+          </div>
+        ) : null}
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">

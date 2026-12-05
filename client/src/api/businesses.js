@@ -100,6 +100,11 @@ export const createBusinessCreditTopup = (businessId, payload, idempotencyKey) =
 export const getBusinessCreditTopup = (businessId, topupId) =>
   api.get(`/businesses/${businessId}/credit-topups/${encodeURIComponent(topupId)}`).then(r => r.data);
 
+// G-22 (D-1317): the business payment methods a funder can fund from.
+// A personal card cannot fund a business-funded top-up.
+export const listBusinessPaymentMethods = (businessId) =>
+  api.get(`/businesses/${businessId}/payment-methods`).then(r => r.data?.paymentMethods || []);
+
 // Group 13 Slice 4f (680): the funder retries a failed business-funded
 // top-up from its own record, with the same funder/business/reason.
 export const retryBusinessCreditTopup = (businessId, topupId, idempotencyKey) =>

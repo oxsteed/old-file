@@ -11,7 +11,8 @@
 // Every Home widget is wired to a real existing endpoint, verified
 // firsthand (D-1266/D-1267). A widget whose source is missing, forbidden,
 // or failed shows "Not available" instead of a fabricated number:
-//   - priority queue: access-control requests + tier changes, monitoring
+//   - priority queue: access-control requests + tier changes,
+//     staff/device signup provisioning requests (G-4, D-1340), monitoring
 //     incident-summary, disputes/admin/all, admin money-approvals,
 //     admin reconciliation, admin media flags, learn admin submissions,
 //     operations overview SLA breaches
@@ -67,7 +68,7 @@ function formatMoney(cents, currency) {
 // Each source contributes rows built only from fields verified firsthand in
 // the page that already renders that source. Count-only sources (SLA
 // breaches) contribute one row with the count, never fabricated titles.
-function queueFromSources({ requests, features, incidents, disputes, moneyApprovals, recon, mediaFlags, learn, slaBreaches }) {
+function queueFromSources({ requests, features, provisioning, incidents, disputes, moneyApprovals, recon, mediaFlags, learn, slaBreaches }) {
   const items = [];
   for (const r of requests || []) {
     items.push({
@@ -78,6 +79,20 @@ function queueFromSources({ requests, features, incidents, disputes, moneyApprov
       meta: `${r.feature_key} · ${r.status === 'pending_second_approval' ? '1 of 2' : '0 of 2'} approvals`,
       to: '/admin/unified-dashboard/access',
       createdAt: r.created_at,
+    });
+  }
+  // G-4 (D-1340): staff and device signup intents become provisioning
+  // requests (signupIntent.js) that no queue read before this slice.
+  // They surface here as access rows, decided on the access requests page.
+  for (const p of provisioning || []) {
+    items.push({
+      id: `provisioning-${p.id}`,
+      kind: 'access',
+      severity: 'medium',
+      title: `${p.applicantName || p.applicantEmail || p.id}`,
+      meta: `${p.kind} · ${p.intent || p.status}`,
+      to: '/admin/access-requests',
+      createdAt: p.createdAt,
     });
   }
   for (const f of features || []) {
@@ -275,6 +290,7 @@ function HomeView({ t, language, access, home }) {
   const queue = useMemo(() => queueFromSources({
     requests,
     features,
+    provisioning: home.provisioning,
     incidents: home.incidents,
     disputes: home.disputes,
     moneyApprovals: home.moneyApprovals,
@@ -481,7 +497,7 @@ export default function UnifiedDashboard() {
   const [home, setHome] = useState({
     overview: null, health: null, deep: null, heartbeats: null,
     incidents: null, disputes: null, moneyApprovals: null, recon: null,
-    mediaFlags: null, learn: null, auditLog: undefined,
+    mediaFlags: null, learn: null, auditLog: undefined, provisioning: null,
   });
 
   // Each widget fetches its own real endpoint and degrades independently:
@@ -497,6 +513,9 @@ export default function UnifiedDashboard() {
     adminApi.get('/admin/reconciliation', { params: { page: 1, limit: 10 } }).then((r) => setHome((h) => ({ ...h, recon: { exceptions: r.data?.data || [], total: r.data?.pagination?.total || 0 } }))).catch(() => setHome((h) => ({ ...h, recon: null })));
     adminApi.get('/admin/media/flags', { params: { status: 'open' } }).then((r) => setHome((h) => ({ ...h, mediaFlags: r.data?.flags || [] }))).catch(() => setHome((h) => ({ ...h, mediaFlags: null })));
     adminApi.get('/learn/admin/submissions', { params: { status: 'pending', limit: 5 } }).then((r) => setHome((h) => ({ ...h, learn: r.data?.submissions || [] }))).catch(() => setHome((h) => ({ ...h, learn: null })));
+    // G-4 (D-1340): pending staff/device signup provisioning requests.
+    // A 403 (no provisioning review scope) degrades to no rows, like every other widget.
+    adminApi.get('/admin/signup-provisioning-requests', { params: { status: 'pending' } }).then((r) => setHome((h) => ({ ...h, provisioning: r.data?.requests || [] }))).catch(() => setHome((h) => ({ ...h, provisioning: null })));
     adminApi.get('/admin/audit-log', { params: { page: 1, limit: 10 } }).then((r) => setHome((h) => ({ ...h, auditLog: r.data?.log || [] }))).catch(() => setHome((h) => ({ ...h, auditLog: null })));
   }, []);
   useEffect(() => { loadHome(); }, [loadHome]);

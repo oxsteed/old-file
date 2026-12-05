@@ -17731,6 +17731,8 @@
     "replaceEmailLabel": "Email",
     "replaceContact": "Replace contact",
     "contactReplaced": "Contact replaced.",
+    "contactReplacedSilent": "Contact replaced. The previous person was not notified: no update email was registered for them.",
+    "replaceSilentHint": "If the person being replaced has no update email registered, they will not be notified of the change.",
     "contactReplaceFailed": "Could not replace the contact.",
     "renewLink": "Renew link",
     "linkRenewed": "Link renewed.",
@@ -20678,6 +20680,13 @@
       "healthReason_noManager": "No manager",
       "healthReason_openException": "Open exception",
       "healthReason_unavailableService": "Unavailable service",
+      "myLocationsTitle": "My locations",
+      "myLocationsSubtitle": "The locations where you are manager of record, with their health and open support requests.",
+      "myLocationsEmpty": "You are not the manager of any location yet.",
+      "myLocationsLoading": "Loading your locations…",
+      "myLocationsLoadFailed": "Could not load your locations. Please try again.",
+      "myLocationsTicketsTitle": "Open support requests",
+      "myLocationsTicketsEmpty": "No open support requests for this location.",
       "ticketsTitle": "Open support requests",
       "ticketsSubtitle": "Support tickets linked to this territory, with the application and location each one belongs to.",
       "ticketsEmpty": "No support requests match this filter.",
@@ -28497,6 +28506,7 @@
     "noData": "No data available yet",
     "scope": {
       "platformWide": "Platform-wide totals. These figures cover the whole platform, not just your positions.",
+      "positionPlatformWide": "User and helper totals are still platform-wide: they have no per-position breakdown.",
       "position_one": "Scoped to your positions ({{count}} entity).",
       "position_other": "Scoped to your positions ({{count}} entities)."
     },
@@ -28931,6 +28941,7 @@
       "empty": "No portfolio items yet. Add a work sample below.",
       "visiblePublic": "Public",
       "hidden": "Hidden",
+      "hiddenByDefault": "New items start hidden. Choose Public when you want an item on your public profile.",
       "edit": "Edit",
       "remove": "Remove",
       "editTitle": "Edit portfolio item",
@@ -52608,7 +52619,13 @@
         "legalHoldClearRequested": "Clear requested. A second admin must approve.",
         "legalHoldSet": "Legal hold set."
       },
-      "errorGeneric": "That did not work. Please try again."
+      "errorGeneric": "That did not work. Please try again.",
+      "provisioning": {
+        "title": "Staff and device signup requests",
+        "hint": "Signup intents for staff and device accounts that need a provisioning decision. Decide them on the access requests page.",
+        "none": "No pending staff or device signup requests.",
+        "review": "Review on the access requests page"
+      }
     }
   },
   "adminLearnMentors": {
