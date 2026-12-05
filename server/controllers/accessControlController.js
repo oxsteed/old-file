@@ -66,6 +66,26 @@ exports.removeLicense = wrap(async (req, res) => res.json(await service.removeLi
 exports.markRequiresLicense = wrap(async (req, res) => res.json(await service.markRequiresLicense({
   key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
 })));
+// Slice 4 (D-1258): set is one admin, fail closed; clearing the hold
+// needs a second, distinct admin with a reason.
+exports.setLegalHold = wrap(async (req, res) => res.json(await service.setLegalHold({
+  key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
+})));
+exports.proposeLegalHoldClear = wrap(async (req, res) => {
+  const result = await service.proposeLegalHoldClear({
+    key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
+  });
+  return res.status(202).json(result);
+});
+exports.approveLegalHoldClear = wrap(async (req, res) => res.json(await service.approveLegalHoldClear({
+  clearId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.rejectLegalHoldClear = wrap(async (req, res) => res.json(await service.rejectLegalHoldClear({
+  clearId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.cancelLegalHoldClear = wrap(async (req, res) => res.json(await service.cancelLegalHoldClear({
+  clearId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
 exports.listLicenses = wrap(async (req, res) => res.json({ licenses: await service.listLicenses() }));
 
 exports.createInvites = wrap(async (req, res) => {

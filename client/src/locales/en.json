@@ -155,12 +155,13 @@
         "cancel": "Cancel request",
         "approve": "Approve",
         "reject": "Reject",
-        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} is waiting for a second admin (requested by {{admin}})."
+        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} is waiting for a second admin (requested by {{admin}}).",
+        "approvals": "{{count}} of {{total}} approvals recorded"
       },
       "confirm": {
         "levelTitle": "Change access for {{name}}?",
         "levelBody": "From {{from}} to {{to}}.",
-        "secondAdminNote": "Opening a licensed feature needs a second admin. This creates a request another admin must approve within 72 hours.",
+        "secondAdminNote": "Every tier change needs a second admin. This creates a request another admin must approve within 72 hours.",
         "requestCta": "Request approval",
         "applyCta": "Apply change",
         "reason": "Reason (required)",
@@ -306,7 +307,10 @@
         "requestDenied": "Request denied.",
         "markedLicensed": "Marked as needing a license.",
         "requestFirstApproved": "First approval recorded. Waiting for a second admin.",
-        "requestIdentityBlocked": "Approved by two admins, but identity verification is needed before activation."
+        "requestIdentityBlocked": "Approved by two admins, but identity verification is needed before activation.",
+        "legalHoldSet": "Legal hold set.",
+        "legalHoldClearRequested": "Clear requested. A second admin must approve.",
+        "legalHoldCleared": "Legal hold cleared."
       },
       "errors": {
         "generic": "Something went wrong. Please try again.",
@@ -337,7 +341,12 @@
         "invite_expiry_invalid": "Pick an expiry between 1 and 90 days.",
         "invite_target_required": "Add at least one email.",
         "invite_batch_too_large": "Up to 200 invites at a time.",
-        "invite_user_not_found": "One or more people were not found."
+        "invite_user_not_found": "One or more people were not found.",
+        "legal_hold_blocks_graduation": "This feature is held for legal clearance and cannot graduate until the hold is cleared.",
+        "legal_hold_requires_invite_only": "Move the feature to invite-only before setting a legal hold.",
+        "legal_hold_already_set": "This feature already has a legal hold.",
+        "legal_hold_not_set": "This feature has no legal hold to clear.",
+        "legal_hold_clear_pending": "A legal hold clear for this feature is waiting for approval."
       },
       "kicker": "Admin · Platform",
       "new": "New",
@@ -551,7 +560,24 @@
         "colStatus": "Status",
         "featureInvites": "Feature invites"
       },
-      "subtitleSectors": "Decide, for every sector and the features inside it, who can use it. Turning a sector off hides it from nav, search and links. Licensed features keep their own lock — a sector switch never opens them."
+      "subtitleSectors": "Decide, for every sector and the features inside it, who can use it. Turning a sector off hides it from nav, search and links. Licensed features keep their own lock — a sector switch never opens them.",
+      "legalHold": {
+        "title": "Legal clearance hold",
+        "chip": "Legal hold",
+        "held": "Held for legal clearance: {{reason}}",
+        "setBody": "Hold this feature at invite-only until legal clearance arrives. The hold blocks graduation to a more open tier.",
+        "setRequiresInviteOnly": "Move this feature to invite-only before setting a legal hold.",
+        "set": "Set legal hold",
+        "setTitle": "Set a legal hold on {{name}}?",
+        "requestClear": "Request clear",
+        "clearTitle": "Clear the legal hold on {{name}}?",
+        "clearBody": "Clearing the hold needs a second admin. Once cleared, the feature can graduate again.",
+        "pendingClear": "Clear requested: {{count}} of {{total}} approvals recorded.",
+        "approve": "Approve clear",
+        "reject": "Reject clear",
+        "cancel": "Cancel request",
+        "lockedTooltip": "Held for legal clearance"
+      }
     },
     "sectors": {
       "customer_jobs": "Jobs and services",

@@ -13,6 +13,13 @@ export const cancelAccessChange = (id, note) => data(api.post(`${A}/changes/${id
 export const saveFeatureLicense = (key, body) => data(api.put(`${A}/features/${encodeURIComponent(key)}/license`, body));
 export const removeFeatureLicense = (key, reason) => data(api.delete(`${A}/features/${encodeURIComponent(key)}/license`, { data: { reason } }));
 export const markFeatureRequiresLicense = (key, reason) => data(api.post(`${A}/features/${encodeURIComponent(key)}/requires-license`, { reason }));
+// Slice 4: legal-clearance hold. Setting is one admin; clearing needs a
+// second, distinct admin with a reason (two-admin decision).
+export const setLegalHold = (key, reason) => data(api.post(`${A}/features/${encodeURIComponent(key)}/legal-hold`, { reason }));
+export const proposeLegalHoldClear = (key, reason) => data(api.post(`${A}/features/${encodeURIComponent(key)}/legal-hold/clear`, { reason }));
+export const approveLegalHoldClear = (id, note) => data(api.post(`${A}/legal-hold-clears/${id}/approve`, { note }));
+export const rejectLegalHoldClear = (id, note) => data(api.post(`${A}/legal-hold-clears/${id}/reject`, { note }));
+export const cancelLegalHoldClear = (id, note) => data(api.post(`${A}/legal-hold-clears/${id}/cancel`, { note }));
 export const createFeatureInvites = (key, body) => data(api.post(`${A}/features/${encodeURIComponent(key)}/invites`, body));
 export const revokeFeatureInvite = (id, reason) => data(api.post(`${A}/invites/${id}/revoke`, { reason }));
 export const revokeInvestorInvitation = (id, reason) => data(api.post(`/investor-invitations/admin/${encodeURIComponent(id)}/revoke`, { reason }));

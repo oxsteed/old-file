@@ -112,7 +112,7 @@ async function loadSectors() {
 }
 
 function defaultRow(def) {
-  return { level: def.defaultLevel, requiresLicense: def.requiresLicense, license: null, updatedAt: null, updatedBy: null };
+  return { level: def.defaultLevel, requiresLicense: def.requiresLicense, license: null, legalHold: false, legalHoldReason: null, updatedAt: null, updatedBy: null };
 }
 
 function defaultSnapshot() {
@@ -141,6 +141,7 @@ async function loadSnapshot() {
     await seedMissing();
     const { rows } = await pool.query(
       `SELECT f.key, f.access_level, f.requires_license, f.updated_at, f.updated_by,
+              f.legal_hold, f.legal_hold_reason,
               l.license_type, l.license_number, l.region, l.expires_at, l.document_ref,
               l.notes, l.recorded_by, l.recorded_at
          FROM platform_features f
@@ -163,6 +164,10 @@ async function loadSnapshot() {
           recordedBy: row.recorded_by,
           recordedAt: row.recorded_at,
         } : null,
+        // Slice 4 (D-1232): the legal-clearance hold rides the registry
+        // snapshot so list/getFeature can show it without a second query.
+        legalHold: row.legal_hold === true,
+        legalHoldReason: row.legal_hold_reason || null,
         updatedAt: row.updated_at,
         updatedBy: row.updated_by,
       });

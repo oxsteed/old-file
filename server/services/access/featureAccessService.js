@@ -7,9 +7,10 @@
  * Rules enforced here (never only in the UI):
  *   - A licensed feature cannot be set to public or pro without a valid,
  *     unexpired license record.
- *   - Opening a licensed feature to public or pro is maker-checker: the
- *     first admin proposes, a second, distinct admin with approve_settings
- *     approves (assertDistinctAdmins). The license is re-checked at approval.
+ *   - Every tier change is maker-checker (slice 4, D-1254): the first
+ *     admin proposes (first approval), a second, distinct admin approves
+ *     through the shared accessDualApproval service. The license and
+ *     any legal hold are re-checked at approval.
  *   - Every change writes admin_audit_log (logAdminAction) inside the same
  *     transaction, and the level change history row.
  */
@@ -21,7 +22,8 @@ const logger = require('../../utils/logger');
 const { withTransaction } = require('../../utils/transaction');
 const { sendEmail } = require('../../utils/email');
 const { logAdminAction } = require('../auditService');
-const { assertDistinctAdmins } = require('../lender/dualApproval');
+// (Slice 4: the distinct-admin rule now runs through the shared
+// server/services/access/accessDualApproval.js service, imported below.)
 const {
   assertNotSelfApproval,
   approvalFieldsFor,
@@ -38,6 +40,13 @@ const MAX_INVITES_PER_CALL = 200;
 const MAX_REDEEM_ATTEMPTS = 5;
 const EXPIRING_SOON_DAYS = 30;
 const OPEN_LEVELS = new Set(['public', 'pro']);
+
+// Slice 4 (D-1259): tier openness order. A move to a more open tier is a
+// graduation; a move to a less open tier is a demotion. A legal hold
+// blocks graduations only; demotions stay allowed while held.
+const TIER_ORDER = Object.freeze({ off: 0, invite_only: 1, pro: 2, public: 3 });
+const isGraduation = (fromLevel, toLevel) => (TIER_ORDER[toLevel] ?? 0) > (TIER_ORDER[fromLevel] ?? 0);
+const isDemotion = (fromLevel, toLevel) => (TIER_ORDER[toLevel] ?? 0) < (TIER_ORDER[fromLevel] ?? 0);
 
 const SECRET = process.env.FEATURE_INVITE_SECRET || process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET
   || (process.env.NODE_ENV === 'production' ? null : 'development-only-feature-invite-secret');
@@ -101,12 +110,33 @@ async function countsByFeature() {
 async function pendingChanges() {
   await expireStalePending();
   const { rows } = await pool.query(`
-    SELECT c.*, u.first_name AS requested_by_first_name, u.last_name AS requested_by_last_name
+    SELECT c.*, u.first_name AS requested_by_first_name, u.last_name AS requested_by_last_name,
+           s.first_name AS second_approved_by_first_name, s.last_name AS second_approved_by_last_name
       FROM platform_feature_level_changes c
+      LEFT JOIN users u ON u.id = c.requested_by
+      LEFT JOIN users s ON s.id = c.second_approved_by
+     WHERE c.status = 'pending_second_approval'
+     ORDER BY c.created_at`);
+  return rows || [];
+}
+
+// Slice 4 (D-1258): pending legal-hold clears waiting for a second admin.
+async function pendingLegalHoldClears() {
+  await expireStaleLegalHoldClears();
+  const { rows } = await pool.query(`
+    SELECT c.*, u.first_name AS requested_by_first_name, u.last_name AS requested_by_last_name
+      FROM platform_feature_legal_hold_clears c
       LEFT JOIN users u ON u.id = c.requested_by
      WHERE c.status = 'pending_second_approval'
      ORDER BY c.created_at`);
   return rows || [];
+}
+
+async function expireStaleLegalHoldClears(client = pool) {
+  await client.query(`
+    UPDATE platform_feature_legal_hold_clears
+       SET status = 'expired', decided_at = NOW()
+     WHERE status = 'pending_second_approval' AND expires_at IS NOT NULL AND expires_at < NOW()`);
 }
 
 async function expireStalePending(client = pool) {
@@ -116,7 +146,7 @@ async function expireStalePending(client = pool) {
      WHERE status = 'pending_second_approval' AND expires_at IS NOT NULL AND expires_at < NOW()`);
 }
 
-function serializeFeature(def, row, counts, pending) {
+function serializeFeature(def, row, counts, pending, pendingLegalHoldClear) {
   return {
     key: def.key,
     sector: def.sector,
@@ -125,6 +155,17 @@ function serializeFeature(def, row, counts, pending) {
     effectiveLevel: registry.effectiveLevelSync(def.key),
     requiresLicense: row.requiresLicense,
     license: row.requiresLicense ? licenseSummary(row.license) : (row.license ? licenseSummary(row.license) : null),
+    // Slice 4 (D-1232/D-1258): legal-clearance hold marker + pending clear,
+    // so the slice-5 dashboard can display which features are held and why.
+    legalHold: { held: Boolean(row.legalHold), reason: row.legalHoldReason || null },
+    pendingLegalHoldClear: pendingLegalHoldClear ? {
+      id: pendingLegalHoldClear.id,
+      reason: pendingLegalHoldClear.reason,
+      requestedBy: pendingLegalHoldClear.requested_by,
+      requestedByName: [pendingLegalHoldClear.requested_by_first_name, pendingLegalHoldClear.requested_by_last_name].filter(Boolean).join(' ') || null,
+      createdAt: pendingLegalHoldClear.created_at,
+      expiresAt: pendingLegalHoldClear.expires_at,
+    } : null,
     killSwitch: def.envVar ? { env: def.envVar, mode: def.envMode, active: !registry.envAllows(def) } : null,
     parent: def.parent || null,
     enforcement: {
@@ -146,6 +187,13 @@ function serializeFeature(def, row, counts, pending) {
       reason: pending.reason,
       requestedBy: pending.requested_by,
       requestedByName: [pending.requested_by_first_name, pending.requested_by_last_name].filter(Boolean).join(' ') || null,
+      // Slice 4 (D-1254): the proposal is the first of two approvals, so
+      // a pending change always shows "1 of 2 approvals".
+      approvals: 1,
+      firstApprovedBy: pending.first_approved_by || pending.requested_by,
+      firstApprovedByName: [pending.requested_by_first_name, pending.requested_by_last_name].filter(Boolean).join(' ') || null,
+      secondApprovedBy: pending.second_approved_by || null,
+      secondApprovedByName: [pending.second_approved_by_first_name, pending.second_approved_by_last_name].filter(Boolean).join(' ') || null,
       createdAt: pending.created_at,
       expiresAt: pending.expires_at,
     } : null,
@@ -157,13 +205,15 @@ function serializeFeature(def, row, counts, pending) {
 async function listFeatures() {
   registry.invalidate();
   const reg = await registry.getRegistry();
-  const [counts, pending] = await Promise.all([countsByFeature(), pendingChanges()]);
+  const [counts, pending, pendingClears] = await Promise.all([countsByFeature(), pendingChanges(), pendingLegalHoldClears()]);
   const pendingByKey = new Map(pending.map((p) => [p.feature_key, p]));
-  const features = FEATURES.map((def) => serializeFeature(def, reg.get(def.key), counts.get(def.key), pendingByKey.get(def.key)));
-  const summary = { total: features.length, public: 0, pro: 0, invite_only: 0, off: 0, pendingApprovals: pending.length, licenseAttention: 0 };
+  const clearsByKey = new Map(pendingClears.map((p) => [p.feature_key, p]));
+  const features = FEATURES.map((def) => serializeFeature(def, reg.get(def.key), counts.get(def.key), pendingByKey.get(def.key), clearsByKey.get(def.key)));
+  const summary = { total: features.length, public: 0, pro: 0, invite_only: 0, off: 0, pendingApprovals: pending.length, licenseAttention: 0, legalHolds: 0 };
   for (const f of features) {
     summary[f.effectiveLevel] += 1;
     if (f.requiresLicense && f.license?.status !== 'valid') summary.licenseAttention += 1;
+    if (f.legalHold?.held) summary.legalHolds += 1;
   }
   return { summary, features };
 }
@@ -172,9 +222,9 @@ async function getFeature(key) {
   const def = requireDefinition(key);
   registry.invalidate();
   const reg = await registry.getRegistry();
-  const [counts, pending] = await Promise.all([countsByFeature(), pendingChanges()]);
-  const feature = serializeFeature(def, reg.get(def.key), counts.get(def.key), pending.find((p) => p.feature_key === def.key));
-  const [history, grants, invites, requests] = await Promise.all([
+  const [counts, pending, pendingClears] = await Promise.all([countsByFeature(), pendingChanges(), pendingLegalHoldClears()]);
+  const feature = serializeFeature(def, reg.get(def.key), counts.get(def.key), pending.find((p) => p.feature_key === def.key), pendingClears.find((p) => p.feature_key === def.key));
+  const [history, grants, invites, requests, legalHoldHistory] = await Promise.all([
     pool.query(`
       SELECT c.id, c.from_level, c.to_level, c.reason, c.status, c.created_at, c.decided_at, c.decision_note,
              c.requested_by, c.decided_by,
@@ -192,6 +242,16 @@ async function getFeature(key) {
        ORDER BY g.created_at DESC LIMIT 200`, [def.key]),
     listInvites({ featureKey: def.key, limit: 100 }),
     listRequests({ featureKey: def.key, status: 'pending' }),
+    pool.query(`
+      SELECT c.id, c.reason, c.status, c.created_at, c.decided_at, c.decision_note,
+             c.requested_by, c.decided_by,
+             TRIM(CONCAT(r.first_name, ' ', r.last_name)) AS requested_by_name,
+             TRIM(CONCAT(d.first_name, ' ', d.last_name)) AS decided_by_name
+        FROM platform_feature_legal_hold_clears c
+        LEFT JOIN users r ON r.id = c.requested_by
+        LEFT JOIN users d ON d.id = c.decided_by
+       WHERE c.feature_key = $1
+       ORDER BY c.created_at DESC LIMIT 20`, [def.key]),
   ]);
   return {
     feature,
@@ -199,6 +259,7 @@ async function getFeature(key) {
     grants: grants.rows || [],
     invites,
     requests,
+    legalHoldHistory: legalHoldHistory.rows || [],
     legacyInvites: await legacyInvites(def),
   };
 }
@@ -264,7 +325,7 @@ async function applyLevel(client, { key, fromLevel, toLevel, reason, requestedBy
 
 async function lockFeatureRow(client, key) {
   const { rows } = await client.query(
-    `SELECT f.key, f.access_level, f.requires_license,
+    `SELECT f.key, f.access_level, f.requires_license, f.legal_hold, f.legal_hold_reason,
             l.license_type, l.license_number, l.region, l.expires_at
        FROM platform_features f
        LEFT JOIN platform_feature_licenses l ON l.feature_key = f.key
@@ -294,10 +355,28 @@ function assertLicenseForOpenLevel(def, row, toLevel) {
   }
 }
 
+// Slice 4 (D-1259): a legal-held feature cannot graduate to a more open
+// tier. Demotions stay allowed while held. Checked at proposal and
+// re-checked at the second approval.
+function assertLegalHoldForGraduation(row, toLevel) {
+  if (row.legal_hold && isGraduation(row.access_level, toLevel)) {
+    throw new AppError(
+      'This feature is held for legal clearance and cannot graduate to a more open tier until the hold is cleared by two admins.',
+      409,
+      'legal_hold_blocks_graduation',
+    );
+  }
+}
+
 /**
- * Request a level change. Applies immediately, except opening a licensed
- * feature to public/pro, which waits for a second admin.
- * @returns {{ status: 'applied'|'pending_second_approval', changeId }}
+ * Request a level change. Slice 4 (D-1254): EVERY tier change is
+ * two-admin now, not just licensed opens. The proposal records the
+ * first approval (requested_by = first_approved_by) and waits for a
+ * second, distinct admin; nothing applies at proposal time.
+ * A legal-held feature cannot graduate (D-1259); the hold is re-checked
+ * at approval. A tier change touches no invite-request rows (D-1256):
+ * denied requests stay denied and mint no grant.
+ * @returns {{ status: 'pending_second_approval', changeId }}
  */
 async function requestLevelChange({ key, level, reason, adminId, req }) {
   const def = requireDefinition(key);
@@ -313,30 +392,27 @@ async function requestLevelChange({ key, level, reason, adminId, req }) {
     );
     if (pend.length) throw new AppError('A change for this feature is waiting for a second admin.', 409, 'change_pending');
     assertLicenseForOpenLevel(def, row, level);
-    const licensed = def.requiresLicense || row.requires_license;
-    if (licensed && OPEN_LEVELS.has(level)) {
-      const { rows } = await client.query(
-        `INSERT INTO platform_feature_level_changes
-           (feature_key, from_level, to_level, reason, status, requested_by, expires_at)
-         VALUES ($1, $2, $3, $4, 'pending_second_approval', $5, $6)
-         RETURNING id`,
-        [def.key, row.access_level, level, why, adminId, new Date(Date.now() + PENDING_TTL_MS)],
-      );
-      await logAdminAction({
-        adminId,
-        action: 'access_control.level_change_requested',
-        targetType: 'platform_feature',
-        targetKey: def.key,
-        description: `Requested ${row.access_level} -> ${level} (needs a second admin): ${why}`,
-        before: { level: row.access_level },
-        after: { level, changeId: rows[0].id },
-        req,
-        client,
-      });
-      return { status: 'pending_second_approval', changeId: rows[0].id };
-    }
-    await applyLevel(client, { key: def.key, fromLevel: row.access_level, toLevel: level, reason: why, requestedBy: adminId, req });
-    return { status: 'applied', changeId: null };
+    assertLegalHoldForGraduation(row, level);
+    const { rows } = await client.query(
+      `INSERT INTO platform_feature_level_changes
+         (feature_key, from_level, to_level, reason, status, requested_by,
+          first_approved_by, first_approved_at, expires_at)
+       VALUES ($1, $2, $3, $4, 'pending_second_approval', $5, $5, NOW(), $6)
+       RETURNING id`,
+      [def.key, row.access_level, level, why, adminId, new Date(Date.now() + PENDING_TTL_MS)],
+    );
+    await logAdminAction({
+      adminId,
+      action: 'access_control.level_change_requested',
+      targetType: 'platform_feature',
+      targetKey: def.key,
+      description: `Requested ${row.access_level} -> ${level} (needs a second admin): ${why}`,
+      before: { level: row.access_level },
+      after: { level, changeId: rows[0].id },
+      req,
+      client,
+    });
+    return { status: 'pending_second_approval', changeId: rows[0].id };
   }, 'access_control.level_change');
   registry.invalidate();
   return result;
@@ -357,20 +433,44 @@ async function lockPendingChange(client, changeId) {
   return change;
 }
 
+/**
+ * Slice 4 (D-1254/D-1255): the second approval for a tier change runs
+ * through the shared accessDualApproval service, exactly like a slice-3
+ * grant approval. The proposal is the first approval, so this step is
+ * always the second stage: the approver must differ from the proposer
+ * (self-approval forbidden). The license and the legal hold are both
+ * re-checked here, because either may have changed since the proposal.
+ * A demotion (D-1257) takes effect immediately and denies unqualified
+ * use at the gate from this moment; the flip writes a dedicated
+ * tier_demoted audit row and notifies the identifiable affected users
+ * (active grant holders and pending requesters) after the transaction.
+ */
 async function approveChange({ changeId, adminId, note, req }) {
   const result = await withTransaction(pool, async (client) => {
     const change = await lockPendingChange(client, changeId);
-    assertDistinctAdmins(change.requested_by, adminId, 'access_control_self_approval_forbidden');
+    const approvalRecord = {
+      first_approved_by: change.first_approved_by || change.requested_by,
+      second_approved_by: change.second_approved_by || null,
+    };
+    const { fields } = approvalFieldsFor(approvalRecord, adminId);
     const def = requireDefinition(change.feature_key);
     const row = await lockFeatureRow(client, change.feature_key);
     if (row.access_level !== change.from_level) {
       throw new AppError('The feature changed since this was requested. Request it again.', 409, 'change_stale');
     }
-    // Re-check at approval: the license may have expired or been removed.
+    // Re-check at approval: the license may have expired or been removed,
+    // and a legal hold may have been set since the proposal.
     assertLicenseForOpenLevel(def, row, change.to_level);
+    assertLegalHoldForGraduation(row, change.to_level);
     if (note) {
       await client.query('UPDATE platform_feature_level_changes SET decision_note = $2 WHERE id = $1', [changeId, String(note).slice(0, 1000)]);
     }
+    await client.query(
+      `UPDATE platform_feature_level_changes
+          SET second_approved_by = $2, second_approved_at = $3
+        WHERE id = $1`,
+      [changeId, fields.second_approved_by, fields.second_approved_at],
+    );
     await applyLevel(client, {
       key: change.feature_key,
       fromLevel: change.from_level,
@@ -381,10 +481,43 @@ async function approveChange({ changeId, adminId, note, req }) {
       changeId,
       req,
     });
-    return { status: 'applied', featureKey: change.feature_key };
+    const demoted = isDemotion(change.from_level, change.to_level);
+    let notifyUserIds = [];
+    if (demoted) {
+      const [{ rows: grants }, { rows: requests }] = await Promise.all([
+        client.query(
+          `SELECT user_id FROM platform_feature_grants WHERE feature_key = $1 AND revoked_at IS NULL`,
+          [change.feature_key],
+        ),
+        client.query(
+          `SELECT user_id FROM platform_feature_invite_requests
+            WHERE feature_key = $1 AND status IN ('pending', 'pending_second_approval', 'awaiting_identity')`,
+          [change.feature_key],
+        ),
+      ]);
+      notifyUserIds = [...new Set([...(grants || []).map((g) => g.user_id), ...(requests || []).map((r) => r.user_id)])];
+      await logAdminAction({
+        adminId,
+        action: 'access_control.tier_demoted',
+        targetType: 'platform_feature',
+        targetKey: change.feature_key,
+        description: `Tier demoted ${change.from_level} -> ${change.to_level}: ${change.reason} (${(grants || []).length} active grant(s) kept, ${(requests || []).length} pending request(s) untouched)`,
+        before: { level: change.from_level },
+        after: { level: change.to_level, changeId, activeGrants: (grants || []).length, pendingRequests: (requests || []).length },
+        req,
+        client,
+      });
+    }
+    return { status: 'applied', featureKey: change.feature_key, fromLevel: change.from_level, toLevel: change.to_level, demoted, notifyUserIds };
   }, 'access_control.approve_change');
   registry.invalidate();
-  return result;
+  if (result.demoted) {
+    for (const userId of result.notifyUserIds || []) {
+      // eslint-disable-next-line no-await-in-loop
+      await notifyTierDemotion({ userId, featureKey: result.featureKey, fromLevel: result.fromLevel, toLevel: result.toLevel });
+    }
+  }
+  return { status: result.status, featureKey: result.featureKey, ...(result.demoted ? { demoted: true } : {}) };
 }
 
 async function decideChange({ changeId, adminId, note, req, status }) {
@@ -416,6 +549,193 @@ async function decideChange({ changeId, adminId, note, req, status }) {
 
 const rejectChange = (args) => decideChange({ ...args, status: 'rejected' });
 const cancelChange = (args) => decideChange({ ...args, status: 'cancelled' });
+
+// ── Legal-clearance hold (slice 4, D-1232/D-1258/D-1259) ────────────────
+
+/**
+ * Demotion notice (D-1257/D-1260): the tier changed under a user who
+ * holds an explicit grant or has a pending request. Best-effort like
+ * the slice-3 decision notices: a notification failure must never fail
+ * the tier change itself. Uses the existing access_control_grant type
+ * (already in the notification catalog), with decision 'tier_changed'.
+ */
+async function notifyTierDemotion({ userId, featureKey, fromLevel, toLevel }) {
+  try {
+    const { sendNotification } = require('../notificationService');
+    await sendNotification({
+      userId,
+      type: 'access_control_grant',
+      title: `Access tier changed for ${featureKey}`,
+      body: `The ${featureKey} feature moved from ${fromLevel} to ${toLevel}. Your approved access is unchanged; new users now need to meet the ${toLevel} tier.`,
+      data: { featureKey, decision: 'tier_changed', fromLevel, toLevel },
+      action_url: `${appUrl()}/early-access/${encodeURIComponent(featureKey)}`,
+      sequence: `tier_changed:${featureKey}:${toLevel}`,
+    });
+  } catch (err) {
+    logger.warn?.('[accessControl] tier-demotion notification failed', { userId, featureKey, error: err.message });
+  }
+}
+
+/**
+ * Set a legal hold. Single admin + required reason (D-1258): holding is
+ * the fail-closed direction. The feature must already be at invite_only
+ * or off (D-1259); a hold on a public or pro feature would block
+ * nothing visible. The hold itself never moves money; it gates access.
+ */
+async function setLegalHold({ key, reason, adminId, req }) {
+  const def = requireDefinition(key);
+  const why = requireReason(reason);
+  const result = await withTransaction(pool, async (client) => {
+    const row = await lockFeatureRow(client, def.key);
+    if (row.legal_hold) throw new AppError('This feature already has a legal hold.', 409, 'legal_hold_already_set');
+    if (!['invite_only', 'off'].includes(row.access_level)) {
+      throw new AppError('Move the feature to invite-only before setting a legal hold.', 409, 'legal_hold_requires_invite_only');
+    }
+    await client.query(
+      'UPDATE platform_features SET legal_hold = TRUE, legal_hold_reason = $2, updated_by = $3, updated_at = NOW() WHERE key = $1',
+      [def.key, why, adminId],
+    );
+    await logAdminAction({
+      adminId,
+      action: 'access_control.legal_hold_set',
+      targetType: 'platform_feature',
+      targetKey: def.key,
+      description: `Legal hold set: ${why}`,
+      before: { legalHold: false, level: row.access_level },
+      after: { legalHold: true, reason: why },
+      req,
+      client,
+    });
+    return { legalHold: { held: true, reason: why } };
+  }, 'access_control.set_legal_hold');
+  registry.invalidate();
+  return result;
+}
+
+async function lockPendingLegalHoldClear(client, clearId) {
+  const { rows } = await client.query(
+    `SELECT * FROM platform_feature_legal_hold_clears WHERE id = $1 FOR UPDATE`,
+    [clearId],
+  );
+  const clear = rows[0];
+  if (!clear) throw new AppError('Legal hold clear not found.', 404, 'legal_hold_clear_not_found');
+  if (clear.status !== 'pending_second_approval') throw new AppError('This clear is no longer pending.', 409, 'legal_hold_clear_not_pending');
+  if (clear.expires_at && new Date(clear.expires_at) < new Date()) {
+    await client.query(`UPDATE platform_feature_legal_hold_clears SET status = 'expired', decided_at = NOW() WHERE id = $1`, [clearId]);
+    throw new AppError('This clear expired. Request it again.', 409, 'legal_hold_clear_expired');
+  }
+  return clear;
+}
+
+/**
+ * Propose clearing a legal hold. The proposal is the first approval;
+ * a distinct second admin must approve (D-1258) before the hold lifts.
+ */
+async function proposeLegalHoldClear({ key, reason, adminId, req }) {
+  const def = requireDefinition(key);
+  const why = requireReason(reason);
+  const result = await withTransaction(pool, async (client) => {
+    await expireStaleLegalHoldClears(client);
+    const row = await lockFeatureRow(client, def.key);
+    if (!row.legal_hold) throw new AppError('This feature has no legal hold to clear.', 409, 'legal_hold_not_set');
+    const { rows: pend } = await client.query(
+      `SELECT id FROM platform_feature_legal_hold_clears WHERE feature_key = $1 AND status = 'pending_second_approval'`,
+      [def.key],
+    );
+    if (pend.length) throw new AppError('A legal hold clear for this feature is waiting for a second admin.', 409, 'legal_hold_clear_pending');
+    const { rows } = await client.query(
+      `INSERT INTO platform_feature_legal_hold_clears
+         (feature_key, reason, status, requested_by, first_approved_by, first_approved_at, expires_at)
+       VALUES ($1, $2, 'pending_second_approval', $3, $3, NOW(), $4)
+       RETURNING id`,
+      [def.key, why, adminId, new Date(Date.now() + PENDING_TTL_MS)],
+    );
+    await logAdminAction({
+      adminId,
+      action: 'access_control.legal_hold_clear_requested',
+      targetType: 'platform_feature',
+      targetKey: def.key,
+      description: `Requested legal hold clear (needs a second admin): ${why}`,
+      before: { legalHold: true, reason: row.legal_hold_reason },
+      after: { clearId: rows[0].id },
+      req,
+      client,
+    });
+    return { status: 'pending_second_approval', clearId: rows[0].id };
+  }, 'access_control.propose_legal_hold_clear');
+  registry.invalidate();
+  return result;
+}
+
+/** Second approval: the shared service enforces a distinct approver. */
+async function approveLegalHoldClear({ clearId, adminId, note, req }) {
+  const result = await withTransaction(pool, async (client) => {
+    const clear = await lockPendingLegalHoldClear(client, clearId);
+    const approvalRecord = {
+      first_approved_by: clear.first_approved_by || clear.requested_by,
+      second_approved_by: clear.second_approved_by || null,
+    };
+    const { fields } = approvalFieldsFor(approvalRecord, adminId);
+    if (note) {
+      await client.query('UPDATE platform_feature_legal_hold_clears SET decision_note = $2 WHERE id = $1', [clearId, String(note).slice(0, 1000)]);
+    }
+    await client.query(
+      `UPDATE platform_feature_legal_hold_clears
+          SET second_approved_by = $2, second_approved_at = $3, status = 'applied',
+              decided_by = $2, decided_at = NOW()
+        WHERE id = $1`,
+      [clearId, fields.second_approved_by, fields.second_approved_at],
+    );
+    await client.query(
+      'UPDATE platform_features SET legal_hold = FALSE, legal_hold_reason = NULL, updated_at = NOW() WHERE key = $1',
+      [clear.feature_key],
+    );
+    await logAdminAction({
+      adminId,
+      action: 'access_control.legal_hold_cleared',
+      targetType: 'platform_feature',
+      targetKey: clear.feature_key,
+      description: `Legal hold cleared: ${clear.reason}`,
+      before: { legalHold: true },
+      after: { legalHold: false, clearId, requestedBy: clear.requested_by, approvedBy: adminId },
+      req,
+      client,
+    });
+    return { status: 'applied', featureKey: clear.feature_key };
+  }, 'access_control.approve_legal_hold_clear');
+  registry.invalidate();
+  return result;
+}
+
+async function decideLegalHoldClear({ clearId, adminId, note, req, status }) {
+  return withTransaction(pool, async (client) => {
+    const clear = await lockPendingLegalHoldClear(client, clearId);
+    if (status === 'cancelled' && String(clear.requested_by) !== String(adminId)) {
+      throw new AppError('Only the admin who requested this clear can cancel it.', 403, 'legal_hold_clear_cancel_forbidden');
+    }
+    await client.query(
+      `UPDATE platform_feature_legal_hold_clears
+          SET status = $2, decided_by = $3, decided_at = NOW(), decision_note = $4
+        WHERE id = $1`,
+      [clearId, status, adminId, note ? String(note).slice(0, 1000) : null],
+    );
+    await logAdminAction({
+      adminId,
+      action: status === 'rejected' ? 'access_control.legal_hold_clear_rejected' : 'access_control.legal_hold_clear_cancelled',
+      targetType: 'platform_feature',
+      targetKey: clear.feature_key,
+      description: `Legal hold clear ${status}${note ? `: ${note}` : ''}`,
+      before: { status: 'pending_second_approval' },
+      after: { status, clearId },
+      req,
+      client,
+    });
+    return { status, featureKey: clear.feature_key };
+  }, `access_control.legal_hold_clear_${status}`);
+}
+
+const rejectLegalHoldClear = (args) => decideLegalHoldClear({ ...args, status: 'rejected' });
+const cancelLegalHoldClear = (args) => decideLegalHoldClear({ ...args, status: 'cancelled' });
 
 function cleanText(value, max, field, { required = false } = {}) {
   const text = value == null ? '' : String(value).trim();
@@ -1087,6 +1407,11 @@ module.exports = {
   approveChange,
   rejectChange,
   cancelChange,
+  setLegalHold,
+  proposeLegalHoldClear,
+  approveLegalHoldClear,
+  rejectLegalHoldClear,
+  cancelLegalHoldClear,
   recordLicense,
   removeLicense,
   markRequiresLicense,
@@ -1114,6 +1439,7 @@ module.exports = {
     cleanText,
     licenseSummary,
     expireStalePending,
+    expireStaleLegalHoldClears,
     lockFeatureRow,
     rowLicense,
     applyLevel,

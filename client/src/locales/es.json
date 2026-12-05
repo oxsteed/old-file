@@ -155,12 +155,13 @@
         "cancel": "Cancelar solicitud",
         "approve": "Aprobar",
         "reject": "Rechazar",
-        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} espera a un segundo administrador (solicitado por {{admin}})."
+        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} espera a un segundo administrador (solicitado por {{admin}}).",
+        "approvals": "{{count}} de {{total}} aprobaciones registradas"
       },
       "confirm": {
         "levelTitle": "¿Cambiar el acceso a {{name}}?",
         "levelBody": "De {{from}} a {{to}}.",
-        "secondAdminNote": "Abrir una función con licencia requiere un segundo administrador. Esto crea una solicitud que otro administrador debe aprobar en 72 horas.",
+        "secondAdminNote": "Cada cambio de nivel requiere un segundo administrador. Esto crea una solicitud que otro administrador debe aprobar en 72 horas.",
         "requestCta": "Pedir aprobación",
         "applyCta": "Aplicar cambio",
         "reason": "Motivo (obligatorio)",
@@ -306,7 +307,10 @@
         "requestDenied": "Solicitud rechazada.",
         "markedLicensed": "Marcado como que requiere licencia.",
         "requestFirstApproved": "Primera aprobación registrada. Esperando a un segundo administrador.",
-        "requestIdentityBlocked": "Aprobada por dos administradores, pero se necesita verificación de identidad antes de la activación."
+        "requestIdentityBlocked": "Aprobada por dos administradores, pero se necesita verificación de identidad antes de la activación.",
+        "legalHoldSet": "Retención legal aplicada.",
+        "legalHoldClearRequested": "Liberación solicitada. Un segundo administrador debe aprobarla.",
+        "legalHoldCleared": "Retención legal liberada."
       },
       "errors": {
         "generic": "Algo salió mal. Inténtalo de nuevo.",
@@ -337,7 +341,12 @@
         "invite_expiry_invalid": "Elige un vencimiento entre 1 y 90 días.",
         "invite_target_required": "Añade al menos un correo.",
         "invite_batch_too_large": "Máximo 200 invitaciones a la vez.",
-        "invite_user_not_found": "No se encontró a una o más personas."
+        "invite_user_not_found": "No se encontró a una o más personas.",
+        "legal_hold_blocks_graduation": "Esta función está retenida por autorización legal y no puede avanzar de nivel hasta que se libere la retención.",
+        "legal_hold_requires_invite_only": "Mueve la función a solo por invitación antes de aplicar una retención legal.",
+        "legal_hold_already_set": "Esta función ya tiene una retención legal.",
+        "legal_hold_not_set": "Esta función no tiene una retención legal que liberar.",
+        "legal_hold_clear_pending": "Una liberación de retención legal para esta función está esperando aprobación."
       },
       "kicker": "Admin · Plataforma",
       "new": "Nuevo",
@@ -551,7 +560,24 @@
         "colStatus": "Estado",
         "featureInvites": "Invitaciones de función"
       },
-      "subtitleSectors": "Decide, para cada sector y sus funciones, quién puede usarlo. Desactivar un sector lo quita del menú, la búsqueda y los enlaces. Las funciones con licencia mantienen su propio bloqueo: un cambio de sector nunca las abre."
+      "subtitleSectors": "Decide, para cada sector y sus funciones, quién puede usarlo. Desactivar un sector lo quita del menú, la búsqueda y los enlaces. Las funciones con licencia mantienen su propio bloqueo: un cambio de sector nunca las abre.",
+      "legalHold": {
+        "title": "Retención por autorización legal",
+        "chip": "Retención legal",
+        "held": "Retenida por autorización legal: {{reason}}",
+        "setBody": "Mantén esta función solo por invitación hasta que llegue la autorización legal. La retención bloquea el paso a un nivel más abierto.",
+        "setRequiresInviteOnly": "Mueve esta función a solo por invitación antes de aplicar una retención legal.",
+        "set": "Aplicar retención legal",
+        "setTitle": "¿Aplicar una retención legal a {{name}}?",
+        "requestClear": "Solicitar liberación",
+        "clearTitle": "¿Liberar la retención legal de {{name}}?",
+        "clearBody": "Liberar la retención requiere un segundo administrador. Una vez liberada, la función podrá avanzar de nivel de nuevo.",
+        "pendingClear": "Liberación solicitada: {{count}} de {{total}} aprobaciones registradas.",
+        "approve": "Aprobar liberación",
+        "reject": "Rechazar liberación",
+        "cancel": "Cancelar solicitud",
+        "lockedTooltip": "Retenida por autorización legal"
+      }
     },
     "sectors": {
       "customer_jobs": "Trabajos y servicios",

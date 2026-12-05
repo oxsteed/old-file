@@ -155,12 +155,13 @@
         "cancel": "Anile demann nan",
         "approve": "Apwouve",
         "reject": "Refize",
-        "sectorBanner": "Sektè {{name}}: {{from}} → {{to}} ap tann yon dezyèm admin (mande pa {{admin}})."
+        "sectorBanner": "Sektè {{name}}: {{from}} → {{to}} ap tann yon dezyèm admin (mande pa {{admin}}).",
+        "approvals": "{{count}} apwobasyon sou {{total}} anrejistre"
       },
       "confirm": {
         "levelTitle": "Chanje aksè pou {{name}}?",
         "levelBody": "Soti nan {{from}} pou ale nan {{to}}.",
-        "secondAdminNote": "Pou louvri yon fonksyon ki bezwen lisans, fòk gen yon dezyèm administratè. Sa kreye yon demann yon lòt administratè dwe apwouve nan 72 èdtan.",
+        "secondAdminNote": "Chak chanjman nivo bezwen yon dezyèm administratè. Sa kreye yon demann yon lòt administratè dwe apwouve nan 72 èdtan.",
         "requestCta": "Mande apwobasyon",
         "applyCta": "Aplike chanjman an",
         "reason": "Rezon (obligatwa)",
@@ -306,7 +307,10 @@
         "requestDenied": "Demann refize.",
         "markedLicensed": "Make kòm li bezwen lisans.",
         "requestFirstApproved": "Premye apwobasyon anrejistre. Ap tann yon dezyèm administratè.",
-        "requestIdentityBlocked": "De administratè apwouve li, men fòk verifye idantite a anvan aktivasyon an."
+        "requestIdentityBlocked": "De administratè apwouve li, men fòk verifye idantite a anvan aktivasyon an.",
+        "legalHoldSet": "Blokaj legal mete.",
+        "legalHoldClearRequested": "Yo mande retire blokaj la. Yon dezyèm administratè dwe apwouve.",
+        "legalHoldCleared": "Blokaj legal retire."
       },
       "errors": {
         "generic": "Gen yon bagay ki pa mache. Tanpri eseye ankò.",
@@ -337,7 +341,12 @@
         "invite_expiry_invalid": "Chwazi yon ekspirasyon ant 1 ak 90 jou.",
         "invite_target_required": "Ajoute omwen yon imèl.",
         "invite_batch_too_large": "200 envitasyon maksimòm an menm tan.",
-        "invite_user_not_found": "Nou pa jwenn youn oswa plizyè moun."
+        "invite_user_not_found": "Nou pa jwenn youn oswa plizyè moun.",
+        "legal_hold_blocks_graduation": "Fonksyon sa a bloke pou otorizasyon legal epi li pa ka monte nivo jiskaske yo retire blokaj la.",
+        "legal_hold_requires_invite_only": "Mete fonksyon an sou envitasyon sèlman anvan ou mete yon blokaj legal.",
+        "legal_hold_already_set": "Fonksyon sa a gen yon blokaj legal deja.",
+        "legal_hold_not_set": "Fonksyon sa a pa gen okenn blokaj legal pou retire.",
+        "legal_hold_clear_pending": "Yon demann pou retire blokaj legal fonksyon sa a ap tann apwobasyon."
       },
       "kicker": "Admin · Platfòm",
       "new": "Nouvo",
@@ -551,7 +560,24 @@
         "colStatus": "Estati",
         "featureInvites": "Envitasyon fonksyon"
       },
-      "subtitleSectors": "Deside, pou chak sektè ak fonksyon ki ladan l, kiyès ki ka sèvi avè l. Lè w fèmen yon sektè, li disparèt nan meni an, nan rechèch ak nan lyen yo. Fonksyon ki gen lisans yo kenbe pwòp seri pa yo — yon chanjman sektè pa janm louvri yo."
+      "subtitleSectors": "Deside, pou chak sektè ak fonksyon ki ladan l, kiyès ki ka sèvi avè l. Lè w fèmen yon sektè, li disparèt nan meni an, nan rechèch ak nan lyen yo. Fonksyon ki gen lisans yo kenbe pwòp seri pa yo — yon chanjman sektè pa janm louvri yo.",
+      "legalHold": {
+        "title": "Blokaj pou otorizasyon legal",
+        "chip": "Blokaj legal",
+        "held": "Bloke pou otorizasyon legal: {{reason}}",
+        "setBody": "Kenbe fonksyon sa a sou envitasyon sèlman jiskaske otorizasyon legal la rive. Blokaj la anpeche l monte nan yon nivo ki pi ouvè.",
+        "setRequiresInviteOnly": "Mete fonksyon sa a sou envitasyon sèlman anvan ou mete yon blokaj legal.",
+        "set": "Mete blokaj legal",
+        "setTitle": "Mete yon blokaj legal sou {{name}}?",
+        "requestClear": "Mande retire blokaj la",
+        "clearTitle": "Retire blokaj legal {{name}}?",
+        "clearBody": "Pou retire blokaj la, fòk gen yon dezyèm administratè. Lè yo retire l, fonksyon an ka monte nivo ankò.",
+        "pendingClear": "Yo mande retire blokaj la: {{count}} apwobasyon sou {{total}} anrejistre.",
+        "approve": "Apwouve retire blokaj la",
+        "reject": "Refize retire blokaj la",
+        "cancel": "Anile demann lan",
+        "lockedTooltip": "Bloke pou otorizasyon legal"
+      }
     },
     "sectors": {
       "customer_jobs": "Travay ak sèvis",

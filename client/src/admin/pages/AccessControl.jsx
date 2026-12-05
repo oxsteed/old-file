@@ -20,11 +20,11 @@ import {
   denyInviteRequest, fetchAccessAudit, fetchAccessFeature, fetchAccessFeatures,
   fetchFeatureInvites, fetchFeatureLicenses, fetchIdentitySummary, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
   removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, revokeInvestorInvitation, saveFeatureLicense,
-  setAccessLevel,
+  setAccessLevel, setLegalHold, proposeLegalHoldClear, approveLegalHoldClear, rejectLegalHoldClear, cancelLegalHoldClear,
 } from '../../api/accessControl';
 import {
-  LEVELS, filterFeatures, formatDate, groupBySector, isOpenLevelLocked, levelDiffers,
-  needsSecondAdmin, parseEmails, previewHref, summaryTiles, validReason,
+  LEVELS, filterFeatures, formatDate, groupBySector, isOpenLevelLocked, isGraduationBlockedByLegalHold, levelDiffers,
+  parseEmails, previewHref, summaryTiles, validReason,
 } from '../lib/accessControlModel';
 
 const K = 'accessControl.admin';
@@ -138,15 +138,18 @@ export default function AccessControl() {
   }
 
   function askLevel(feature, level) {
-    if (feature.level === level || isOpenLevelLocked(feature, level) || feature.pendingChange) return;
+    // Slice 4 (D-1254): every tier change needs a second admin, so the
+    // confirm always explains the two-admin step and always files a
+    // request; nothing applies immediately any more.
+    if (feature.level === level || isOpenLevelLocked(feature, level) || isGraduationBlockedByLegalHold(feature, level) || feature.pendingChange) return;
     setConfirm({
       title: t(`${K}.confirm.levelTitle`, { name: name(feature.key) }),
       body: t(`${K}.confirm.levelBody`, { from: t(`accessControl.level.${feature.level}`), to: t(`accessControl.level.${level}`) }),
-      note: needsSecondAdmin(feature, level) ? t(`${K}.confirm.secondAdminNote`) : null,
-      cta: needsSecondAdmin(feature, level) ? t(`${K}.confirm.requestCta`) : t(`${K}.confirm.applyCta`),
+      note: t(`${K}.confirm.secondAdminNote`),
+      cta: t(`${K}.confirm.requestCta`),
       onConfirm: (reason) => run(
         () => setAccessLevel(feature.key, level, reason),
-        needsSecondAdmin(feature, level) ? `${K}.toast.requested` : `${K}.toast.applied`,
+        `${K}.toast.requested`,
       ),
     });
   }
@@ -179,6 +182,8 @@ export default function AccessControl() {
               to: t(`accessControl.level.${f.pendingChange.toLevel}`),
               admin: f.pendingChange.requestedByName || t(`${K}.pending.anotherAdmin`),
             })}
+            {' · '}
+            {t(`${K}.pending.approvals`, { count: f.pendingChange.approvals || 1, total: 2 })}
             <span className="ms-1 opacity-80">“{f.pendingChange.reason}”</span>
           </span>
           {String(f.pendingChange.requestedBy) === String(user?.id) ? (
@@ -427,6 +432,7 @@ function LevelSwitch({ feature, t, onLevel, compact = false }) {
     <div className="inline-flex overflow-hidden rounded-lg border border-gray-300 dark:border-gray-700" role="radiogroup" aria-label={t(`${K}.levelLabel`)}>
       {LEVELS.map((level) => {
         const locked = isOpenLevelLocked(feature, level);
+        const holdLocked = isGraduationBlockedByLegalHold(feature, level);
         const active = feature.level === level;
         return (
           <button
@@ -434,12 +440,12 @@ function LevelSwitch({ feature, t, onLevel, compact = false }) {
             type="button"
             role="radio"
             aria-checked={active}
-            disabled={locked || Boolean(feature.pendingChange)}
-            title={locked ? t(`${K}.lockedTooltip`) : undefined}
+            disabled={locked || holdLocked || Boolean(feature.pendingChange)}
+            title={holdLocked ? t(`${K}.legalHold.lockedTooltip`) : (locked ? t(`${K}.lockedTooltip`) : undefined)}
             onClick={() => onLevel(level)}
-            className={`flex items-center gap-1 border-e border-gray-300 px-2.5 py-1.5 text-xs font-semibold last:border-e-0 dark:border-gray-700 ${active ? LEVEL_STYLE[level] : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5'} ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
+            className={`flex items-center gap-1 border-e border-gray-300 px-2.5 py-1.5 text-xs font-semibold last:border-e-0 dark:border-gray-700 ${active ? LEVEL_STYLE[level] : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5'} ${locked || holdLocked ? 'cursor-not-allowed opacity-50' : ''}`}
           >
-            {locked ? <Lock className="h-3 w-3" aria-hidden="true" /> : null}
+            {locked || holdLocked ? <Lock className="h-3 w-3" aria-hidden="true" /> : null}
             {compact ? t(`accessControl.levelShort.${level}`) : t(`accessControl.level.${level}`)}
           </button>
         );
@@ -466,6 +472,7 @@ function FeatureRow({ feature, name, t, onLevel, onOpen, selected = false, onSel
         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
           <code dir="ltr">{feature.key}</code>
           <LicenseChip feature={feature} t={t} />
+          {feature.legalHold?.held ? <span className="rounded-full bg-orange-500/15 px-2 py-0.5 font-semibold text-orange-800 dark:text-orange-300">{t(`${K}.legalHold.chip`)}</span> : null}
           {feature.killSwitch?.active ? <span className="rounded-full bg-gray-500/15 px-2 py-0.5 font-semibold text-gray-700 dark:text-gray-300">{t(`${K}.killSwitch`, { env: feature.killSwitch.env })}</span> : null}
           {levelDiffers(feature) && !feature.killSwitch?.active ? (
             <span className={`rounded-full px-2 py-0.5 font-semibold ${LEVEL_CHIP[feature.effectiveLevel]}`}>{t(`${K}.effective`, { level: t(`accessControl.level.${feature.effectiveLevel}`) })}</span>
@@ -555,6 +562,74 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
               <a className={`${btn} inline-flex items-center gap-1`} href={previewHref(f, previewAudience)} target="_blank" rel="noopener">
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />{t(`${K}.previewFeature`, { audience: t(`accessControl.audience.${previewAudience}`) })}
               </a>
+            </div>
+
+            {/* Slice 4 (D-1232/D-1258): legal-clearance hold. Set is one
+                admin; clearing needs a second, distinct admin. */}
+            <div className={section}>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />{t(`${K}.legalHold.title`)}
+                {f.legalHold?.held ? <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:text-orange-300">{t(`${K}.legalHold.chip`)}</span> : null}
+              </h3>
+              {f.legalHold?.held ? (
+                <>
+                  <p className={`mt-1 text-xs ${muted}`}>{t(`${K}.legalHold.held`, { reason: f.legalHold.reason || '' })}</p>
+                  {f.pendingLegalHoldClear ? (
+                    <div className="mt-2 rounded-lg bg-yellow-500/10 p-3 text-xs text-yellow-900 dark:text-yellow-200">
+                      <p className="font-semibold">{t(`${K}.legalHold.pendingClear`, { count: 1, total: 2 })}</p>
+                      <p className="mt-1 opacity-80">“{f.pendingLegalHoldClear.reason}”</p>
+                      <div className="mt-2 flex gap-2">
+                        {String(f.pendingLegalHoldClear.requestedBy) === String(currentAdminId) ? (
+                          <button type="button" className={btn} onClick={() => run(() => cancelLegalHoldClear(f.pendingLegalHoldClear.id), `${K}.toast.cancelled`).then(load)}>{t(`${K}.legalHold.cancel`)}</button>
+                        ) : (
+                          <>
+                            <button type="button" className={btnSolid} onClick={() => run(() => approveLegalHoldClear(f.pendingLegalHoldClear.id), `${K}.toast.legalHoldCleared`).then(load)}>{t(`${K}.legalHold.approve`)}</button>
+                            <button type="button" className={btnDanger} onClick={() => setConfirm({
+                              title: t(`${K}.legalHold.clearTitle`),
+                              cta: t(`${K}.legalHold.reject`),
+                              danger: true,
+                              onConfirm: (reason) => run(() => rejectLegalHoldClear(f.pendingLegalHoldClear.id, reason), `${K}.toast.rejected`).then(load),
+                            })}>{t(`${K}.legalHold.reject`)}</button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${btn} mt-2`}
+                      onClick={() => setConfirm({
+                        title: t(`${K}.legalHold.clearTitle`, { name: name(featureKey) }),
+                        body: t(`${K}.legalHold.clearBody`),
+                        cta: t(`${K}.legalHold.requestClear`),
+                        onConfirm: (reason) => run(() => proposeLegalHoldClear(featureKey, reason), `${K}.toast.legalHoldClearRequested`).then(load),
+                      })}
+                    >
+                      {t(`${K}.legalHold.requestClear`)}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className={`mt-1 text-xs ${muted}`}>{t(`${K}.legalHold.setBody`)}</p>
+                  {['public', 'pro'].includes(f.level) ? (
+                    <p className={`mt-2 text-xs ${muted}`}>{t(`${K}.legalHold.setRequiresInviteOnly`)}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${btn} mt-2`}
+                      onClick={() => setConfirm({
+                        title: t(`${K}.legalHold.setTitle`, { name: name(featureKey) }),
+                        body: t(`${K}.legalHold.setBody`),
+                        cta: t(`${K}.legalHold.set`),
+                        onConfirm: (reason) => run(() => setLegalHold(featureKey, reason), `${K}.toast.legalHoldSet`).then(load),
+                      })}
+                    >
+                      {t(`${K}.legalHold.set`)}
+                    </button>
+                  )}
+                </>
+              )}
             </div>
 
             <div className={section}>
