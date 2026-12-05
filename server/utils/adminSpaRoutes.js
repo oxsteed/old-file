@@ -68,6 +68,8 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/jobs/:jobId',
   '/admin/disputes',
   '/admin/disputes/:disputeId',
+  '/admin/support/callbacks',
+  '/admin/queue-oversight',
   '/admin/markets',
   '/admin/licenses',
   '/admin/businesses/:id',

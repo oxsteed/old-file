@@ -285,6 +285,44 @@ function AISupportWidget({ storageScope, signedIn, initialRequest }) {
   // Gap #8: one-click handoff state. The handoff record (idempotency key and
   // ticket number) survives reloads, so one conversation opens one ticket.
   const [escalating,   setEscalating]   = useState(false);
+  // Slice C item 29 (G18-A6): callback request form state. In-app first;
+  // phone only when the user asks. No phone-call integration: this is
+  // the request, the agent queue, and the record.
+  const [callbackOpen, setCallbackOpen] = useState(false);
+  const [callbackPhone, setCallbackPhone] = useState('');
+  const [callbackWindow, setCallbackWindow] = useState('');
+  const [callbackChannel, setCallbackChannel] = useState('in_app');
+  const [callbackTimezone, setCallbackTimezone] = useState(() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+  });
+  const [callbackSubmitting, setCallbackSubmitting] = useState(false);
+  const [callbackDone, setCallbackDone] = useState(false);
+  const [callbackError, setCallbackError] = useState(null);
+
+  const handleSubmitCallback = async (e) => {
+    e.preventDefault();
+    if (callbackPhone.trim().length < 7 || callbackWindow.trim().length < 3) {
+      setCallbackError(t('supportWidget.callbackInvalid'));
+      return;
+    }
+    setCallbackSubmitting(true);
+    setCallbackError(null);
+    try {
+      await api.post('/support/callbacks', {
+        phone: callbackPhone.trim(),
+        timezone: callbackTimezone,
+        requested_window: callbackWindow.trim(),
+        channel: callbackChannel,
+      });
+      setCallbackDone(true);
+      setCallbackPhone('');
+      setCallbackWindow('');
+    } catch (err) {
+      setCallbackError(err.response?.data?.error || t('supportWidget.callbackFailed'));
+    } finally {
+      setCallbackSubmitting(false);
+    }
+  };
   const [escalation,   setEscalation]   = useState(() => readEscalation(storageScope));
   // Gap #7: suggestion chips follow the page instead of one-size-fits-all.
   const SUGGESTION_KEYS_BY_PATH = [
@@ -1283,6 +1321,58 @@ function markProactiveDismissed() {
                   </div>
                 )}
 
+                {/* Slice C item 29: callback request panel. */}
+                {callbackOpen && (
+                  <div className="px-4 pt-2 flex-shrink-0">
+                    <form onSubmit={handleSubmitCallback} className="bg-gray-800 border border-gray-700 rounded-xl p-3 space-y-2">
+                      <p className="text-xs font-semibold text-white">{t('supportWidget.callbackTitle')}</p>
+                      <p className="text-[11px] text-gray-400">{t('supportWidget.callbackBody')}</p>
+                      {callbackDone ? (
+                        <p className="text-xs font-semibold text-green-400">{t('supportWidget.callbackDone')}</p>
+                      ) : (
+                        <>
+                          <input
+                            type="tel"
+                            value={callbackPhone}
+                            onChange={e => setCallbackPhone(e.target.value)}
+                            placeholder={t('supportWidget.callbackPhonePh')}
+                            maxLength={40}
+                            className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                          />
+                          <input
+                            type="text"
+                            value={callbackWindow}
+                            onChange={e => setCallbackWindow(e.target.value)}
+                            placeholder={t('supportWidget.callbackWindowPh')}
+                            maxLength={120}
+                            className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                          />
+                          <div className="flex gap-3 text-xs text-gray-300">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input type="radio" name="callback-channel" value="in_app" checked={callbackChannel === 'in_app'} onChange={() => setCallbackChannel('in_app')} className="accent-orange-500" />
+                              {t('supportWidget.callbackInApp')}
+                            </label>
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input type="radio" name="callback-channel" value="phone" checked={callbackChannel === 'phone'} onChange={() => setCallbackChannel('phone')} className="accent-orange-500" />
+                              {t('supportWidget.callbackByPhone')}
+                            </label>
+                          </div>
+                          {callbackError && (
+                            <p className="text-[11px] text-red-400">{callbackError}</p>
+                          )}
+                          <button
+                            type="submit"
+                            disabled={callbackSubmitting}
+                            className="w-full py-2 bg-orange-500 text-white text-xs font-semibold rounded-lg hover:bg-orange-600 disabled:opacity-50 transition"
+                          >
+                            {callbackSubmitting ? t('supportWidget.callbackSubmitting') : t('supportWidget.callbackSubmit')}
+                          </button>
+                        </>
+                      )}
+                    </form>
+                  </div>
+                )}
+
                 {/* Input composer */}
                 <form onSubmit={handleSubmit} className="flex items-end gap-2 px-4 py-3 border-t border-gray-800 flex-shrink-0">
                   <input
@@ -1366,6 +1456,13 @@ function markProactiveDismissed() {
                       className="text-orange-500/70 hover:text-orange-400 underline transition"
                     >
                       {t('supportWidget.contactHuman')}
+                    </button>
+                    {' · '}
+                    <button
+                      onClick={() => { setCallbackOpen(v => !v); setCallbackDone(false); setCallbackError(null); }}
+                      className="text-orange-500/70 hover:text-orange-400 underline transition"
+                    >
+                      {t('supportWidget.requestCallback')}
                     </button>
                     {' '}{t('supportWidget.emailSupport')}{' '}
                     <a href="mailto:support@oxsteed.com" className="text-orange-500/70 hover:text-orange-500 underline transition">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link }                from 'react-router-dom';
 import { AlertTriangle }       from 'lucide-react';
@@ -7,24 +7,87 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
 import { adminDate } from '../lib/formatters';
 
-const STATUS_TABS = ['open','under_review','resolved','closed'];
+const STATUS_TABS = ['open','under_review','resolved','closed','appeals'];
 
 export default function AdminDisputes() {
   const { t } = useTranslation();
   const [tab,      setTab]      = useState('open');
   const [acting,   setActing]   = useState(null);
+  // Slice C item 27: appeal queue + resolved-dispute reopen.
+  const [appeals, setAppeals] = useState([]);
+  const [appealsError, setAppealsError] = useState(null);
+  const [appealsLoading, setAppealsLoading] = useState(false);
+  const [appealNotes, setAppealNotes] = useState({});
+  const [reopenFor, setReopenFor] = useState(null);
+  const [reopenReason, setReopenReason] = useState('');
+  const [reopenError, setReopenError] = useState(null);
 
   const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
     const { data: payload } = await adminApi.get('/disputes/admin/all', {
-      params: { status: tab }, signal,
+      params: { status: tab === 'appeals' ? 'resolved' : tab }, signal,
     });
     return { disputes: payload.disputes || [], total: payload.total || 0 };
   }, [tab]);
+
+  const loadAppeals = async () => {
+    setAppealsLoading(true);
+    setAppealsError(null);
+    try {
+      const { data: payload } = await adminApi.get('/disputes/admin/appeals', {
+        params: { status: 'pending' },
+      });
+      setAppeals(payload.appeals || []);
+    } catch (err) {
+      setAppealsError(err.response?.data?.error || 'Failed to fetch appeals');
+    } finally {
+      setAppealsLoading(false);
+    }
+  };
+
+  const handleDecideAppeal = async (appealId, decision) => {
+    setActing(appealId);
+    try {
+      await adminApi.post(`/disputes/admin/appeals/${appealId}/decide`, {
+        decision,
+        note: appealNotes[appealId] || '',
+      });
+      await loadAppeals();
+    } catch (err) {
+      setAppealsError(err.response?.data?.error || 'Failed to decide appeal');
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleReopenResolved = async (disputeId) => {
+    if (reopenReason.trim().length < 10) {
+      setReopenError(t('adminDisputes.reopenReasonRequired'));
+      return;
+    }
+    setActing(disputeId);
+    setReopenError(null);
+    try {
+      // The server confirms the refund state first and moves no money.
+      await adminApi.post(`/disputes/admin/${disputeId}/reopen`, { reason: reopenReason.trim() });
+      setReopenFor(null);
+      setReopenReason('');
+      await reload();
+    } catch (err) {
+      setReopenError(err.response?.data?.error || 'Failed to reopen dispute');
+    } finally {
+      setActing(null);
+    }
+  };
 
   // Keep previously loaded disputes on failure; the error panel below makes
   // the outage visible instead of faking an empty queue.
   const disputes = data?.disputes ?? [];
   const total = data?.total ?? 0;
+
+  // Slice C item 27: the appeals queue loads when its tab opens.
+  useEffect(() => {
+    if (tab === 'appeals') loadAppeals();
+  }, [tab]);
 
   const handleStartReview = async (disputeId) => {
     setActing(disputeId);
@@ -48,7 +111,9 @@ export default function AdminDisputes() {
         <div>
           <h1 className="text-2xl font-bold text-white">{t('adminDisputes.title')}</h1>
           <p className="text-gray-400 text-sm mt-0.5">
-            {t('adminDisputes.count', { count: total, status: t(`disputes.center.status.${tab === 'under_review' ? 'underReview' : tab}`, { defaultValue: tab }) })}
+            {tab === 'appeals'
+              ? t('adminDisputes.appealsCount', { count: appeals.length })
+              : t('adminDisputes.count', { count: total, status: t(`disputes.center.status.${tab === 'under_review' ? 'underReview' : tab}`, { defaultValue: tab }) })}
           </p>
         </div>
       </div>
@@ -66,12 +131,80 @@ export default function AdminDisputes() {
                 : 'bg-gray-800 text-gray-400 hover:text-white'
             }`}
           >
-            {t(`disputes.center.status.${statusKey === 'under_review' ? 'underReview' : statusKey}`, { defaultValue: statusKey })}
+            {statusKey === 'appeals'
+              ? t('adminDisputes.appealsTab')
+              : t(`disputes.center.status.${statusKey === 'under_review' ? 'underReview' : statusKey}`, { defaultValue: statusKey })}
           </button>
         ))}
       </div>
 
-      {error ? (
+      {/* Slice C item 27: appeal queue. An appeal is decided by a
+          different admin than the one who decided the dispute; the
+          server enforces that and returns 409 otherwise. */}
+      {tab === 'appeals' && (
+        appealsLoading ? (
+          <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
+        ) : appealsError ? (
+          <AdminErrorState onRetry={loadAppeals} />
+        ) : appeals.length === 0 ? (
+          <div className="text-center py-16">
+            <p className="text-gray-400 font-medium">{t('adminDisputes.noAppeals')}</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {appeals.map(appeal => (
+              <div key={appeal.id} className="bg-gray-800 border border-gray-700 rounded-2xl p-5">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div className="flex-1">
+                    <p className="font-semibold text-white">{appeal.job_title || `#${appeal.dispute_id}`}</p>
+                    <p className="text-xs text-gray-400 mt-1">
+                      {t('adminDisputes.appealBy', { name: appeal.appellant_name })}
+                      {' · '}
+                      {t('adminDisputes.appealDecidedBy', { name: appeal.resolved_by_name || '-' })}
+                      {' · '}
+                      {adminDate(appeal.created_at)}
+                    </p>
+                    <p className="text-sm text-gray-300 mt-2 leading-relaxed">{appeal.reason}</p>
+                    {appeal.resolution && (
+                      <p className="text-xs text-gray-500 mt-2 capitalize">
+                        {t('adminDisputes.appealOriginalResolution', { resolution: appeal.resolution.replace(/_/g, ' ') })}
+                        {appeal.refund_amount ? ` · $${parseFloat(appeal.refund_amount).toFixed(2)}` : ''}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-4 flex gap-2 flex-wrap items-center">
+                  <input
+                    type="text"
+                    value={appealNotes[appeal.id] || ''}
+                    onChange={e => setAppealNotes(prev => ({ ...prev, [appeal.id]: e.target.value }))}
+                    maxLength={2000}
+                    placeholder={t('adminDisputes.appealNotePh')}
+                    className="flex-1 min-w-52 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                  />
+                  <button
+                    onClick={() => handleDecideAppeal(appeal.id, 'approved')}
+                    disabled={acting === appeal.id}
+                    className="px-3 py-2 bg-green-900 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
+                  >
+                    {t('adminDisputes.appealApprove')}
+                  </button>
+                  <button
+                    onClick={() => handleDecideAppeal(appeal.id, 'denied')}
+                    disabled={acting === appeal.id}
+                    className="px-3 py-2 bg-red-900 text-red-300 text-xs font-semibold rounded-lg hover:bg-red-800 disabled:opacity-50 transition"
+                  >
+                    {t('adminDisputes.appealDeny')}
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">{t('adminDisputes.appealIndependenceNote')}</p>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {tab !== 'appeals' && (error ? (
         <AdminErrorState onRetry={reload} />
       ) : loading ? (
         <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
@@ -163,6 +296,19 @@ export default function AdminDisputes() {
                         {acting === dispute.id ? '...' : t('adminDisputes.startReview')}
                       </button>
                     )}
+                    {/* Slice C item 27: reopen a resolved dispute with a
+                        reason. The server confirms the refund state first
+                        and moves no money. */}
+                    {dispute.status === 'resolved' && reopenFor !== dispute.id && (
+                      <button
+                        onClick={() => { setReopenFor(dispute.id); setReopenReason(''); setReopenError(null); }}
+                        className="px-3 py-1.5 bg-amber-900 text-amber-300
+                                   text-xs font-semibold rounded-lg
+                                   hover:bg-amber-800 transition"
+                      >
+                        {t('adminDisputes.reopen')}
+                      </button>
+                    )}
                     <Link
                       to={`/admin/disputes/${dispute.id}`}
                       className="px-3 py-1.5 bg-orange-900 text-orange-300
@@ -174,6 +320,38 @@ export default function AdminDisputes() {
                   </div>
                 </div>
               </div>
+
+              {dispute.status === 'resolved' && reopenFor === dispute.id && (
+                <div className="mt-3 pt-3 border-t border-gray-700">
+                  <input
+                    type="text"
+                    value={reopenReason}
+                    onChange={e => { setReopenReason(e.target.value); setReopenError(null); }}
+                    maxLength={2000}
+                    placeholder={t('adminDisputes.reopenReasonPh')}
+                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 mb-2"
+                  />
+                  {reopenError && (
+                    <p className="text-xs text-red-400 mb-2">{reopenError}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleReopenResolved(dispute.id)}
+                      disabled={acting === dispute.id}
+                      className="px-3 py-1.5 bg-amber-500 text-white text-xs font-semibold rounded-lg hover:bg-amber-600 disabled:opacity-50 transition"
+                    >
+                      {acting === dispute.id ? '...' : t('adminDisputes.reopenConfirm')}
+                    </button>
+                    <button
+                      onClick={() => { setReopenFor(null); setReopenReason(''); setReopenError(null); }}
+                      className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg hover:bg-gray-600 transition"
+                    >
+                      {t('common.cancel')}
+                    </button>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">{t('adminDisputes.reopenMoneyNote')}</p>
+                </div>
+              )}
 
               {/* Evidence deadline indicator */}
               {dispute.status === 'open' && dispute.evidence_deadline && (
@@ -192,7 +370,7 @@ export default function AdminDisputes() {
             </div>
           ))}
         </div>
-      )}
+      ))}
     </div>
   );
 }

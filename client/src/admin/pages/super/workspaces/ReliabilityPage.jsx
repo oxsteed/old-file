@@ -246,6 +246,7 @@ function ReleasesTab() {
                 t('wsReliability.releases.commitSha'),
                 t('wsReliability.releases.statusLabel'),
                 t('wsReliability.releases.deployedAt'),
+                t('wsReliability.releases.source'),
                 t('wsReliability.releases.notes'),
               ]} />
               <tbody>
@@ -255,11 +256,17 @@ function ReleasesTab() {
                     <td className="px-5 py-3 font-mono text-gray-700 dark:text-gray-300" title={r.commit_sha}>{shortSha(r.commit_sha)}</td>
                     <td className="px-5 py-3"><StatusBadge status={r.status} /></td>
                     <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{ts(r.deployed_at)}</td>
+                    {/* Slice C item 32 (Q6): auto-recorded at startup vs manual. */}
+                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400">
+                      {r.source === 'auto'
+                        ? t('wsReliability.releases.sourceAuto')
+                        : t('wsReliability.releases.sourceManual')}
+                    </td>
                     <td className="px-5 py-3 text-gray-600 dark:text-gray-400 max-w-xs truncate">{r.notes || '-'}</td>
                   </tr>
                 ))}
                 {(!data || data.length === 0) && (
-                  <tr><td colSpan={5} className="px-5 py-8 text-center text-gray-500">{t('wsReliability.releases.empty')}</td></tr>
+                  <tr><td colSpan={6} className="px-5 py-8 text-center text-gray-500">{t('wsReliability.releases.empty')}</td></tr>
                 )}
               </tbody>
             </table>

@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Phone } from 'lucide-react';
+import adminApi from '../../lib/adminApi';
+import { useAbortableFetch } from '../lib/useAbortableFetch';
+import AdminErrorState from '../lib/AdminErrorState';
+import { adminDate } from '../lib/formatters';
+
+// Slice C item 29 (G18-A6): callback-request agent queue. The flow is
+// the request, this queue, and the record. There is no phone-call
+// integration: in-app contact is the default channel and a phone call
+// happens only when the user asked for it.
+const STATUS_TABS = ['pending', 'contacted', 'completed', 'cancelled', 'all'];
+
+export default function SupportCallbacks() {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState('pending');
+  const [acting, setActing] = useState(null);
+
+  const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
+    const { data: payload } = await adminApi.get('/support/callbacks', {
+      params: { status: tab }, signal,
+    });
+    return { callbacks: payload.callbacks || [] };
+  }, [tab]);
+
+  const callbacks = data?.callbacks ?? [];
+
+  const handleUpdate = async (callbackId, status) => {
+    setActing(callbackId);
+    try {
+      await adminApi.patch(`/support/callbacks/${callbackId}`, { status });
+      await reload();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  return (
+    <div className="p-8">
+      <div className="flex items-center gap-3 mb-6">
+        <Phone size={22} className="text-orange-400" />
+        <div>
+          <h1 className="text-2xl font-bold text-white">{t('adminSupportCallbacks.title')}</h1>
+          <p className="text-gray-400 text-sm mt-0.5">{t('adminSupportCallbacks.subtitle')}</p>
+        </div>
+      </div>
+
+      <div className="flex gap-2 mb-6 flex-wrap">
+        {STATUS_TABS.map(statusKey => (
+          <button
+            key={statusKey}
+            onClick={() => setTab(statusKey)}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition ${
+              tab === statusKey
+                ? 'bg-orange-500 text-white'
+                : 'bg-gray-800 text-gray-400 hover:text-white'
+            }`}
+          >
+            {t(`adminSupportCallbacks.status.${statusKey}`, { defaultValue: statusKey })}
+          </button>
+        ))}
+      </div>
+
+      {error ? (
+        <AdminErrorState onRetry={reload} />
+      ) : loading ? (
+        <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
+      ) : callbacks.length === 0 ? (
+        <div className="text-center py-16">
+          <p className="text-gray-400 font-medium">{t('adminSupportCallbacks.empty')}</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {callbacks.map(cb => (
+            <div key={cb.id} className="bg-gray-800 border border-gray-700 rounded-2xl p-5">
+              <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${
+                      cb.status === 'pending' ? 'bg-yellow-900 text-yellow-400'
+                        : cb.status === 'contacted' ? 'bg-blue-900 text-blue-400'
+                        : cb.status === 'completed' ? 'bg-green-900 text-green-400'
+                        : 'bg-gray-700 text-gray-400'
+                    }`}>
+                      {t(`adminSupportCallbacks.status.${cb.status}`, { defaultValue: cb.status })}
+                    </span>
+                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-gray-400 rounded-full">
+                      {cb.channel === 'phone'
+                        ? t('adminSupportCallbacks.channelPhone')
+                        : t('adminSupportCallbacks.channelInApp')}
+                    </span>
+                  </div>
+                  <p className="font-semibold text-white">
+                    {cb.requester_name || cb.requester_email || t('adminSupportCallbacks.unknownRequester')}
+                  </p>
+                  <div className="flex items-center gap-4 mt-2 text-xs text-gray-400 flex-wrap">
+                    <span>{cb.phone}</span>
+                    <span>{t('adminSupportCallbacks.window')}: <span className="text-gray-300">{cb.requested_window}</span></span>
+                    <span>{cb.timezone}</span>
+                    <span>{adminDate(cb.created_at)}</span>
+                    {cb.agent_name && (
+                      <span>{t('adminSupportCallbacks.agent')}: <span className="text-gray-300">{cb.agent_name}</span></span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  {cb.status === 'pending' && (
+                    <button
+                      onClick={() => handleUpdate(cb.id, 'contacted')}
+                      disabled={acting === cb.id}
+                      className="px-3 py-1.5 bg-blue-900 text-blue-300 text-xs font-semibold rounded-lg hover:bg-blue-800 disabled:opacity-50 transition"
+                    >
+                      {t('adminSupportCallbacks.markContacted')}
+                    </button>
+                  )}
+                  {cb.status === 'contacted' && (
+                    <button
+                      onClick={() => handleUpdate(cb.id, 'completed')}
+                      disabled={acting === cb.id}
+                      className="px-3 py-1.5 bg-green-900 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
+                    >
+                      {t('adminSupportCallbacks.markCompleted')}
+                    </button>
+                  )}
+                  {['pending', 'contacted'].includes(cb.status) && (
+                    <button
+                      onClick={() => handleUpdate(cb.id, 'cancelled')}
+                      disabled={acting === cb.id}
+                      className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg hover:bg-gray-600 disabled:opacity-50 transition"
+                    >
+                      {t('adminSupportCallbacks.cancel')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

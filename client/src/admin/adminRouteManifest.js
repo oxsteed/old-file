@@ -87,6 +87,11 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   restaurantAnalytics: defineRoute('/admin/super/restaurant-analytics', { grant: 'view_financials' }),
   skills: defineRoute('/admin/skills', { grant: 'manage_operations' }),
   support: defineRoute('/admin/support', { grant: 'manage_support' }),
+  // Slice C item 29 (G18-A6): callback-request agent queue.
+  supportCallbacks: defineRoute('/admin/support/callbacks', { grant: 'manage_support' }),
+  // Slice C item 33 (Q11): queue oversight across support, incident,
+  // and compliance.
+  queueOversight: defineRoute('/admin/queue-oversight', { grant: 'manage_operations' }),
   supportTicketDetail: defineRoute('/admin/support/tickets/:id', { grant: 'manage_support' }),
   // G-36: read-only booking detail for support staff.
   supportBooking: defineRoute('/admin/support/bookings/:bookingId', { grant: 'manage_support' }),

@@ -10,6 +10,7 @@ const regionCtrl      = require('../controllers/adminRegionController');
 const auditCtrl       = require('../controllers/auditController');
 const adminCtrl       = require('../controllers/adminController');
 const supportCtrl     = require('../controllers/supportController');
+const supportCallbackCtrl = require('../controllers/supportCallbackController');
 const searchCtrl      = require('../controllers/adminSearchController');
 const permCtrl        = require('../controllers/adminPermissionController');
 const bizModCtrl      = require('../controllers/businessModerationController');
@@ -691,6 +692,11 @@ router.post('/support/tickets/:ticketId/unclaim',     requireAdmin, requirePermi
 router.put('/support/tickets/:ticketId/status',       requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updateStatus);
 router.put('/support/tickets/:ticketId/priority',     requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updatePriority);
 router.post('/support/tickets/:ticketId/reply',       requireAdmin, requirePermission('message_users'), loadAssignedRegions, supportCtrl.adminReply);
+// Slice C item 29 (G18-A6): callback-request agent queue. Same grant as
+// the ticket queue; region scoping does not apply (requests carry no
+// region anchor), so the queue is global to manage_support admins.
+router.get('/support/callbacks',                       requireAdmin, requirePermission('manage_support'), supportCallbackCtrl.listCallbacks);
+router.patch('/support/callbacks/:id',                 requireAdmin, requirePermission('manage_support'), supportCallbackCtrl.updateCallback);
 
 // ══════════════════════════════════════════════════════════════
 // SEARCH ENGINE (admin + super_admin)

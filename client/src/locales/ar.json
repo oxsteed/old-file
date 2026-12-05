@@ -3814,7 +3814,8 @@
     "deleted": "تم الحذف",
     "continue": "متابعة",
     "confirmDeleteRule": "حذف هذه القاعدة؟",
-    "confirmDeleteProduct": "حذف هذا المنتج؟"
+    "confirmDeleteProduct": "حذف هذا المنتج؟",
+    "hide": "إخفاء"
   },
   "jobs": {
     "title": "تفاصيل الوظيفة",
@@ -13470,7 +13471,20 @@
       "typeMessage": "اكتب رسالة...",
       "failedSend": "فشل الإرسال.",
       "failedEvidence": "فشل في تقديم الأدلة.",
-      "evidenceRequired": "يرجى تقديم نص أو ملفات كدليل."
+      "evidenceRequired": "يرجى تقديم نص أو ملفات كدليل.",
+      "appealTitle": "الطعن في هذا القرار",
+      "appealBody": "إذا كنت تعتقد أن القرار فاته شيء، فاشرح ما حدث. سيراجع مسؤول آخر استئنافك، والاستئناف المقبول يعيد فتح النزاع لاتخاذ قرار جديد. الاستئناف وحده لا يحرّك أي أموال.",
+      "appealPh": "اشرح لماذا يجب مراجعة القرار (20 حرفًا على الأقل)...",
+      "appealReasonRequired": "يرجى شرح سبب وجوب مراجعة القرار (20 حرفًا على الأقل).",
+      "appealFailed": "تعذّر إرسال الاستئناف.",
+      "submitAppeal": "إرسال الاستئناف",
+      "appealSubmitted": "تم إرسال استئنافك. سيراجعه مسؤول آخر.",
+      "appealPending": "استئنافك قيد المراجعة من قبل مسؤول آخر. يبقى النزاع في حالة الاستئناف حتى يتم البت فيه.",
+      "evidenceShared": "مشتركة",
+      "evidenceAdminOnly": "للمسؤولين فقط",
+      "shareEvidence": "مشاركة",
+      "unshareEvidence": "إلغاء المشاركة",
+      "shareWithOtherParty": "مشاركة هذا الدليل مع الطرف الآخر"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "هناك نزاع ينتظر ردك. الرد السريع يساعد في حله.",
     "nudge_verification_stalled": "لم يكتمل التحقق من هويتك بعد. هل تريد مساعدة لاستكماله؟",
     "nudge_email_unverified": "لم يتم التحقق من بريدك الإلكتروني بعد. التحقق منه يتيح لك المزيد من ميزات OxSteed.",
-    "nudge_job_no_bids": "لم تتلقَّ مهمتك أي عروض منذ {{days}} أيام. يمكنني اقتراح طرق لجعلها أكثر جاذبية."
+    "nudge_job_no_bids": "لم تتلقَّ مهمتك أي عروض منذ {{days}} أيام. يمكنني اقتراح طرق لجعلها أكثر جاذبية.",
+    "requestCallback": "طلب معاودة اتصال",
+    "callbackTitle": "طلب معاودة اتصال",
+    "callbackBody": "أخبرنا متى نتواصل معك. نرد داخل التطبيق أولًا؛ ولا نتصل هاتفيًا إلا إذا طلبت ذلك.",
+    "callbackPhonePh": "رقم الهاتف",
+    "callbackWindowPh": "متى نتواصل معك؟ (مثال: غدًا 9-11 صباحًا)",
+    "callbackInApp": "رسالة داخل التطبيق",
+    "callbackByPhone": "مكالمة هاتفية",
+    "callbackSubmit": "طلب معاودة الاتصال",
+    "callbackSubmitting": "جارٍ الإرسال...",
+    "callbackDone": "تم إرسال طلبك. سيتواصل معك وكيل في النافذة التي طلبتها.",
+    "callbackFailed": "تعذّر إرسال الطلب.",
+    "callbackInvalid": "أضف رقم هاتف ونافذة زمنية."
   },
   "errorBoundary": {
     "title": "حدث خطأ ما",
@@ -39725,7 +39751,9 @@
     "expandGroup": "توسيع {{group}}",
     "openCommandPalette": "فتح لوحة الأوامر ({{shortcut}})",
     "unifiedDashboard": "لوحة التحكم الموحدة",
-    "learnMentors": "مرشدو التعلّم"
+    "learnMentors": "مرشدو التعلّم",
+    "supportCallbacks": "طلبات المعاودة",
+    "queueOversight": "الإشراف على القوائم"
   },
   "adminProfileVisibility": {
     "title": "ظهور الملفات الشخصية",
@@ -40713,7 +40741,22 @@
     "evidenceTitle": "الأدلة",
     "messagesTitle": "الرسائل",
     "evidenceDeadline": "الموعد النهائي للأدلة:",
-    "expired": "منتهٍ"
+    "expired": "منتهٍ",
+    "appealsTab": "الاستئنافات",
+    "appealsCount": "{{count}} استئنافات معلقة",
+    "noAppeals": "لا توجد استئنافات معلقة.",
+    "appealBy": "استئناف من {{name}}",
+    "appealDecidedBy": "بتّ فيه {{name}}",
+    "appealOriginalResolution": "القرار الأصلي: {{resolution}}",
+    "appealNotePh": "ملاحظة القرار (اختياري)",
+    "appealApprove": "قبول الاستئناف",
+    "appealDeny": "رفض الاستئناف",
+    "appealIndependenceNote": "يبتّ في الاستئناف مسؤول مختلف عن المسؤول الذي بتّ في النزاع.",
+    "reopen": "إعادة فتح",
+    "reopenReasonPh": "لماذا تعيد فتح هذا النزاع؟ (10 أحرف على الأقل)",
+    "reopenReasonRequired": "يلزم ذكر سبب لإعادة الفتح (10 أحرف على الأقل).",
+    "reopenConfirm": "إعادة فتح النزاع",
+    "reopenMoneyNote": "إعادة الفتح تؤكد حالة الاسترداد أولًا ولا تحرّك أي أموال. وأي استرداد يمر بقرار جديد."
   },
   "adminDisputeResolve": {
     "title": "حل النزاع",
@@ -40743,7 +40786,16 @@
     "resolve": "حل النزاع",
     "resolutionRequired": "يرجى اختيار نوع الحل.",
     "notesRequired": "ملاحظات الحل مطلوبة.",
-    "refundRequired": "أدخل مبلغ الاسترداد الجزئي."
+    "refundRequired": "أدخل مبلغ الاسترداد الجزئي.",
+    "evidenceShared": "مشتركة",
+    "evidenceAdminOnly": "للمسؤولين فقط",
+    "shareEvidence": "مشاركة",
+    "unshareEvidence": "إلغاء المشاركة",
+    "reopenTitle": "إعادة فتح هذا النزاع",
+    "reopenBody": "إعادة الفتح تعيد النزاع إلى الحالة المفتوحة لاتخاذ قرار جديد. يتم تأكيد حالة الاسترداد أولًا ولا تتحرك أي أموال في هذه الخطوة.",
+    "reopenReasonPh": "لماذا تعيد فتح هذا النزاع؟ (10 أحرف على الأقل)",
+    "reopenReasonRequired": "يلزم ذكر سبب لإعادة الفتح (10 أحرف على الأقل).",
+    "reopenConfirm": "إعادة فتح النزاع"
   },
   "adminSupportMetrics": {
     "title": "لوحة المقاييس",
@@ -45559,7 +45611,7 @@
   "wsReliability.status.rolled_back": "مُسترجَع",
   "wsReliability.status.failed": "فاشل",
   "wsReliability.status.applied": "مُطبَّق",
-  "wsReliability.releases.manualNote": "تُسجَّل الإصدارات هنا يدويًا. لا توجد تغذية CI أو نشر بعد.",
+  "wsReliability.releases.manualNote": "تسجّل عمليات النشر نفسها تلقائيًا عند بدء التشغيل. استخدم النموذج للتراجع وعمليات النشر الفاشلة والتصحيحات.",
   "wsReliability.releases.record": "تسجيل إصدار",
   "wsReliability.releases.version": "الإصدار",
   "wsReliability.releases.commitSha": "SHA الالتزام",
@@ -52497,7 +52549,9 @@
           "liveChat": "المحادثة المباشرة",
           "sla": "اتفاقية مستوى الخدمة والمقاييس",
           "knowledgeBase": "قاعدة المعرفة",
-          "messages": "الرسائل"
+          "messages": "الرسائل",
+          "callbacks": "طلبات المعاودة",
+          "queueOversight": "الإشراف على القوائم"
         }
       },
       "content": {
@@ -52711,5 +52765,69 @@
     "translationSkillsLabel": "المهارات المترجمة (مهارة في كل سطر)",
     "translationSkillsPlaceholder": "مهارة في كل سطر",
     "translationSave": "حفظ الترجمة"
-  }
+  },
+  "adminSupportCallbacks": {
+    "title": "طلبات معاودة الاتصال",
+    "subtitle": "يطلب المستخدمون معاودة اتصال مع نافذة ومنطقة زمنية وقناة. داخل التطبيق أولًا؛ والهاتف فقط عند الطلب.",
+    "empty": "لا توجد طلبات معاودة اتصال بهذه الحالة.",
+    "window": "النافذة",
+    "agent": "الوكيل",
+    "unknownRequester": "مقدم طلب غير معروف",
+    "channelPhone": "مكالمة هاتفية",
+    "channelInApp": "داخل التطبيق",
+    "markContacted": "وضع علامة: تم التواصل",
+    "markCompleted": "وضع علامة: مكتمل",
+    "cancel": "إلغاء",
+    "status": {
+      "pending": "معلق",
+      "contacted": "تم التواصل",
+      "completed": "مكتمل",
+      "cancelled": "ملغى",
+      "all": "الكل"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "الإشراف على القوائم",
+    "subtitle": "قوائم الدعم والحوادث والامتثال تحت قاعدة إغلاق واحدة: مالك مسمّى، وعمر ظاهر، وقائمة تحقق قبل أي إغلاق.",
+    "overdueOnly": "المتأخرة فقط",
+    "bandsNote": "المستوى 1 هو مالك العنصر، والمستوى 2 هو قائد القائمة، والمستوى 3 هو قائد العمليات، والمستوى 4 هو إميل. العناصر المعاد فتحها ترتفع مستوى واحدًا عند أول مراجعة.",
+    "empty": "لا توجد عناصر مفتوحة في هذه القائمة.",
+    "queue": {
+      "support": "الدعم",
+      "incident": "الحوادث",
+      "compliance": "الامتثال"
+    },
+    "band1": "المستوى 1: المالك",
+    "band2": "المستوى 2: قائد القائمة",
+    "band3": "المستوى 3: قائد العمليات",
+    "band4": "المستوى 4: إميل",
+    "moneyInvolved": "أموال معنية",
+    "checklist": "{{met}} من {{total}} عمليات تحقق",
+    "owner": "المالك",
+    "unassigned": "(غير معيّن)",
+    "age": "العمر",
+    "sinceAction": "منذ آخر إجراء",
+    "manage": "إدارة",
+    "closureChecklist": "قائمة تحقق الإغلاق",
+    "secondPersonRequired": "يجب أن يغلق هذا العنصر شخص ثانٍ: إذ ينطوي على أموال أو وصول أو قرار عقوبات.",
+    "action": {
+      "close": "إغلاق",
+      "reopen": "إعادة فتح",
+      "reassign": "إعادة تعيين",
+      "escalate": "تصعيد",
+      "verify": "تحقق"
+    },
+    "closingNotePh": "ملاحظة الإغلاق: ما تم إنجازه، وما الأموال (إن وجدت) التي تحركت، ومرجعها",
+    "moneyReferencePh": "مرجع الأموال (مطلوب عند تحرك الأموال)",
+    "stepupChallengePh": "معرّف تحدي التحقق",
+    "stepupCodePh": "رمز التحقق",
+    "reasonPh": "السبب",
+    "newOwnerPh": "معرّف المالك الجديد",
+    "rootCausePh": "ملاحظة السبب الجذري",
+    "moneyAccountedFor": "تمت محاسبة أموال العملاء",
+    "confirmAction": "تأكيد"
+  },
+  "wsReliability.releases.source": "المصدر",
+  "wsReliability.releases.sourceAuto": "تلقائي",
+  "wsReliability.releases.sourceManual": "يدوي"
 }

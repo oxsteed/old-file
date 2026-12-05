@@ -3814,7 +3814,8 @@
     "deleted": "Deleted",
     "continue": "Continue",
     "confirmDeleteRule": "Delete this rule?",
-    "confirmDeleteProduct": "Delete this product?"
+    "confirmDeleteProduct": "Delete this product?",
+    "hide": "Hide"
   },
   "jobs": {
     "title": "Job Details",
@@ -13470,7 +13471,20 @@
       "typeMessage": "Type a message...",
       "failedSend": "Failed to send.",
       "failedEvidence": "Failed to submit evidence.",
-      "evidenceRequired": "Please provide text or files as evidence."
+      "evidenceRequired": "Please provide text or files as evidence.",
+      "appealTitle": "Appeal this decision",
+      "appealBody": "If you think the decision missed something, explain what happened. A different admin will review your appeal, and an approved appeal reopens the dispute for a fresh decision. Appealing moves no money by itself.",
+      "appealPh": "Explain why the decision should be reviewed (at least 20 characters)...",
+      "appealReasonRequired": "Please explain why the decision should be reviewed (at least 20 characters).",
+      "appealFailed": "Could not submit the appeal.",
+      "submitAppeal": "Submit appeal",
+      "appealSubmitted": "Your appeal was submitted. A different admin will review it.",
+      "appealPending": "Your appeal is pending review by a different admin. The dispute stays in appeal until it is decided.",
+      "evidenceShared": "Shared",
+      "evidenceAdminOnly": "Admin only",
+      "shareEvidence": "Share",
+      "unshareEvidence": "Unshare",
+      "shareWithOtherParty": "Share this evidence with the other party"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "A dispute is waiting for your response. Answering soon helps it get resolved.",
     "nudge_verification_stalled": "Your identity verification hasn't finished. Want help picking it back up?",
     "nudge_email_unverified": "Your email address isn't verified yet. Verifying it unlocks more of OxSteed.",
-    "nudge_job_no_bids": "Your job hasn't received any bids in {{days}} days. I can suggest ways to make it stand out."
+    "nudge_job_no_bids": "Your job hasn't received any bids in {{days}} days. I can suggest ways to make it stand out.",
+    "requestCallback": "Request a callback",
+    "callbackTitle": "Request a callback",
+    "callbackBody": "Tell us when to reach you. We answer in the app first; we call only if you ask for a phone call.",
+    "callbackPhonePh": "Phone number",
+    "callbackWindowPh": "When should we reach you? (e.g. Tomorrow 9-11am)",
+    "callbackInApp": "In-app message",
+    "callbackByPhone": "Phone call",
+    "callbackSubmit": "Request callback",
+    "callbackSubmitting": "Sending...",
+    "callbackDone": "Your callback request was sent. An agent will reach out in the window you asked for.",
+    "callbackFailed": "Could not send the callback request.",
+    "callbackInvalid": "Add a phone number and a time window."
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -39614,7 +39640,9 @@
     "expandGroup": "Expand {{group}}",
     "openCommandPalette": "Open command palette ({{shortcut}})",
     "unifiedDashboard": "Unified dashboard",
-    "learnMentors": "Learn mentors"
+    "learnMentors": "Learn mentors",
+    "supportCallbacks": "Callback requests",
+    "queueOversight": "Queue oversight"
   },
   "adminProfileVisibility": {
     "title": "Profile visibility",
@@ -40602,7 +40630,22 @@
     "evidenceTitle": "Evidence",
     "messagesTitle": "Messages",
     "evidenceDeadline": "Evidence deadline:",
-    "expired": "Expired"
+    "expired": "Expired",
+    "appealsTab": "Appeals",
+    "appealsCount": "{{count}} pending appeals",
+    "noAppeals": "No pending appeals.",
+    "appealBy": "Appeal by {{name}}",
+    "appealDecidedBy": "Decided by {{name}}",
+    "appealOriginalResolution": "Original decision: {{resolution}}",
+    "appealNotePh": "Decision note (optional)",
+    "appealApprove": "Approve appeal",
+    "appealDeny": "Deny appeal",
+    "appealIndependenceNote": "An appeal is decided by a different admin than the one who decided the dispute.",
+    "reopen": "Reopen",
+    "reopenReasonPh": "Why reopen this dispute? (at least 10 characters)",
+    "reopenReasonRequired": "A reopen reason (at least 10 characters) is required.",
+    "reopenConfirm": "Reopen dispute",
+    "reopenMoneyNote": "Reopening confirms the refund state first and moves no money. Any refund still goes through a fresh decision."
   },
   "adminDisputeResolve": {
     "title": "Resolve dispute",
@@ -40632,7 +40675,16 @@
     "resolve": "Resolve dispute",
     "resolutionRequired": "Please select a resolution type.",
     "notesRequired": "Resolution notes are required.",
-    "refundRequired": "Enter the refund amount for a partial refund."
+    "refundRequired": "Enter the refund amount for a partial refund.",
+    "evidenceShared": "Shared",
+    "evidenceAdminOnly": "Admin only",
+    "shareEvidence": "Share",
+    "unshareEvidence": "Unshare",
+    "reopenTitle": "Reopen this dispute",
+    "reopenBody": "Reopening sends the dispute back to open for a fresh decision. The refund state is confirmed first and no money moves in this step.",
+    "reopenReasonPh": "Why reopen this dispute? (at least 10 characters)",
+    "reopenReasonRequired": "A reopen reason (at least 10 characters) is required.",
+    "reopenConfirm": "Reopen dispute"
   },
   "adminSupportMetrics": {
     "title": "Metrics Dashboard",
@@ -45445,7 +45497,7 @@
   "wsReliability.status.rolled_back": "Rolled back",
   "wsReliability.status.failed": "Failed",
   "wsReliability.status.applied": "Applied",
-  "wsReliability.releases.manualNote": "Releases are recorded here manually. There is no CI or deploy feed yet.",
+  "wsReliability.releases.manualNote": "Deploys record themselves automatically at startup. Use the form for rollbacks, failed deploys, and corrections.",
   "wsReliability.releases.record": "Record release",
   "wsReliability.releases.version": "Version",
   "wsReliability.releases.commitSha": "Commit SHA",
@@ -52383,7 +52435,9 @@
           "liveChat": "Live chat",
           "sla": "SLA and metrics",
           "knowledgeBase": "Knowledge base",
-          "messages": "Messages"
+          "messages": "Messages",
+          "callbacks": "Callback requests",
+          "queueOversight": "Queue oversight"
         }
       },
       "content": {
@@ -52597,5 +52651,69 @@
     "translationSkillsLabel": "Translated skills (one per line)",
     "translationSkillsPlaceholder": "One skill per line",
     "translationSave": "Save translation"
-  }
+  },
+  "adminSupportCallbacks": {
+    "title": "Callback requests",
+    "subtitle": "Users ask for a callback with a window, timezone, and channel. In-app first; phone only when asked.",
+    "empty": "No callback requests in this status.",
+    "window": "Window",
+    "agent": "Agent",
+    "unknownRequester": "Unknown requester",
+    "channelPhone": "Phone call",
+    "channelInApp": "In-app",
+    "markContacted": "Mark contacted",
+    "markCompleted": "Mark completed",
+    "cancel": "Cancel",
+    "status": {
+      "pending": "Pending",
+      "contacted": "Contacted",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "all": "All"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "Queue oversight",
+    "subtitle": "Support, incident, and compliance queues under one closure rule: a named owner, a visible age, and a checklist before any close.",
+    "overdueOnly": "Overdue only",
+    "bandsNote": "Band 1 is the owner action band, band 2 the queue lead, band 3 the operations lead, band 4 Emile. Reopened items escalate one band higher on first review.",
+    "empty": "No open items in this queue.",
+    "queue": {
+      "support": "Support",
+      "incident": "Incidents",
+      "compliance": "Compliance"
+    },
+    "band1": "Band 1: owner",
+    "band2": "Band 2: queue lead",
+    "band3": "Band 3: operations lead",
+    "band4": "Band 4: Emile",
+    "moneyInvolved": "Money involved",
+    "checklist": "{{met}} of {{total}} checks",
+    "owner": "Owner",
+    "unassigned": "(unassigned)",
+    "age": "Age",
+    "sinceAction": "Since last action",
+    "manage": "Manage",
+    "closureChecklist": "Closure checklist",
+    "secondPersonRequired": "A second person must close this item: money, access, or a sanctions decision is involved.",
+    "action": {
+      "close": "Close",
+      "reopen": "Reopen",
+      "reassign": "Reassign",
+      "escalate": "Escalate",
+      "verify": "Verify"
+    },
+    "closingNotePh": "Closing note: what was done, what money (if any) moved, and the reference for it",
+    "moneyReferencePh": "Money reference (required when money moved)",
+    "stepupChallengePh": "Step-up challenge id",
+    "stepupCodePh": "Step-up code",
+    "reasonPh": "Reason",
+    "newOwnerPh": "New owner user id",
+    "rootCausePh": "Root cause note",
+    "moneyAccountedFor": "Customer money is accounted for",
+    "confirmAction": "Confirm"
+  },
+  "wsReliability.releases.source": "Source",
+  "wsReliability.releases.sourceAuto": "Auto",
+  "wsReliability.releases.sourceManual": "Manual"
 }

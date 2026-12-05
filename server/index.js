@@ -777,6 +777,7 @@ const serviceOpsRoutes = require('./routes/serviceOps');
 const governanceRoutes = require('./routes/governance');
 const workforceRoutes = require('./routes/workforce');
 const reliabilityRoutes = require('./routes/reliability');
+const queueClosureRoutes = require('./routes/queueClosure'); // Slice C item 33 (Q11)
 const opsIntegrationsRoutes = require('./routes/opsIntegrations');
 const providerHealthRoutes = require('./routes/providerHealth');
 const fraudCaseRoutes = require('./routes/fraudCases');
@@ -901,6 +902,7 @@ app.use('/api/service-ops', serviceOpsRoutes);
 app.use('/api/admin/super/governance', governanceRoutes);
 app.use('/api/admin/super/workforce', workforceRoutes);
 app.use('/api/admin/super/reliability', reliabilityRoutes);
+app.use('/api/admin/queues', queueClosureRoutes); // Slice C item 33 (Q11)
 app.use('/api/admin/ops/integrations', opsIntegrationsRoutes);
 // V2-P1-07 provider health contract: one operator view for all external providers
 app.use('/api/provider-health', providerHealthRoutes);
@@ -1094,6 +1096,17 @@ async function startServer() {
   runtime.workers.handles.push({stop:()=>require('./services/creditCompliance/limitRules').stopLimitRuleRefresh()});
   await listen();
   runtime.markListening();
+  // Slice C item 32 (Q6): record this deploy in release_history
+  // automatically. The manual POST endpoint stays for rollbacks and
+  // corrections, but a deploy no longer depends on an admin remembering
+  // to record it. Best effort: a recording failure is logged, never
+  // fatal to startup.
+  try {
+    const { recordCurrentReleaseIfNew } = require('./services/releaseHistoryRecorder');
+    await recordCurrentReleaseIfNew(pool);
+  } catch (err) {
+    logger.warn('Automatic release recording failed', { message: err.message });
+  }
   // Preserve post-listen startup, with every stop owned by the shared runtime.
   // Domain 1 audit item 6: only the advisory-lock owner may start the
   // worker-owner extras here. A standby replacement boots with owned false,

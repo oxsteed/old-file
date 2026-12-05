@@ -453,6 +453,17 @@ const NOTIFICATION_TYPES = [
   { type: 'dispute_reopened', group: 'support' },
   { type: 'dispute_resolved', group: 'support' },
   { type: 'dispute_under_review', group: 'support' },
+  // Slice C item 27 (G18-A5/G18-B9): dispute appeals.
+  { type: 'dispute_appeal_filed', group: 'support' },
+  { type: 'dispute_appeal_decided', group: 'support' },
+  // Slice C item 30 (G18-A7): escalation owner notices.
+  { type: 'support_escalation_assigned', group: 'support' },
+  { type: 'support_escalation_step_due', group: 'support' },
+  // Slice C item 29 (G18-A6): callback requests.
+  { type: 'support_callback_requested', group: 'support' },
+  { type: 'support_callback_contacted', group: 'support' },
+  // Slice C item 33 (Q11): queue escalation notice.
+  { type: 'queue_item_escalated', group: 'support' },
   // Wave 3 (589, D-572/D-569): rental escalation opened/resolved.
   { type: 'tool_rental_escalation_opened', group: 'support' },
   { type: 'tool_rental_escalation_resolved', group: 'support' },

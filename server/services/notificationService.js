@@ -520,6 +520,17 @@ exports.sendNotification = async ({
       'bid_accepted', 'payment_released', 'payment_receipt', 'food_order_ready', 'subscription_renewed',
       'subscription_cancelled', 'subscription_past_due',
       'dispute_update', 'dispute_opened', 'dispute_opened_against', 'dispute_under_review', 'dispute_resolved',
+      // Slice C item 27: appeal notices email like the other dispute
+      // notices, so offline parties and admins learn the outcome.
+      // dispute_reopened was missing from this list (G18-A8): an
+      // offline party never learned a dispute reopened.
+      'dispute_reopened', 'dispute_appeal_filed', 'dispute_appeal_decided',
+      // Slice C items 29/30/33: callback, escalation, and queue notices
+      // email like the support alerts, so an offline agent or requester
+      // learns without reopening the app.
+      'support_callback_requested', 'support_callback_contacted',
+      'support_escalation_assigned', 'support_escalation_step_due',
+      'queue_item_escalated',
       // Chat messages: gated by the user's email_new_message preference
       // toggle (previously the toggle existed in settings but the type was
       // never attempted, so the toggle was dead).

@@ -45,6 +45,42 @@ export default function DisputeResolve() {
   const [submitting,  setSubmitting] = useState(false);
   const [formError,   setFormError]  = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Slice C item 27/28: evidence visibility + resolved-dispute reopen.
+  const [togglingVisibility, setTogglingVisibility] = useState(null);
+  const [reopenReason, setReopenReason] = useState('');
+  const [reopenError, setReopenError] = useState(null);
+  const [reopening, setReopening] = useState(false);
+
+  const handleToggleVisibility = async (item) => {
+    const next = item.visibility === 'shared' ? 'admin_only' : 'shared';
+    setTogglingVisibility(item.id);
+    try {
+      await adminApi.post(`/disputes/${disputeId}/evidence/${item.id}/visibility`, { visibility: next });
+      await reload();
+    } catch (err) {
+      setFormError(err.response?.data?.error || 'Failed to change evidence visibility.');
+    } finally {
+      setTogglingVisibility(null);
+    }
+  };
+
+  const handleReopenResolved = async () => {
+    if (reopenReason.trim().length < 10) {
+      setReopenError(t('adminDisputeResolve.reopenReasonRequired'));
+      return;
+    }
+    setReopening(true);
+    setReopenError(null);
+    try {
+      // The server confirms the refund state first and moves no money.
+      await adminApi.post(`/disputes/admin/${disputeId}/reopen`, { reason: reopenReason.trim() });
+      navigate('/admin/disputes?reopened=true');
+    } catch (err) {
+      setReopenError(err.response?.data?.error || 'Failed to reopen dispute.');
+    } finally {
+      setReopening(false);
+    }
+  };
 
   const { data, error: loadError, loading, reload } = useAbortableFetch(async (signal) => {
     const { data: res } = await adminApi.get(`/disputes/${disputeId}`, { signal });
@@ -156,6 +192,28 @@ export default function DisputeResolve() {
                     <span className="text-xs text-gray-600 ml-auto">
                       {adminDate(item.created_at)}
                     </span>
+                    {/* Slice C item 28: per-evidence visibility. */}
+                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+                      item.visibility === 'shared'
+                        ? 'bg-teal-900 text-teal-300'
+                        : 'bg-gray-700 text-gray-300'
+                    }`}>
+                      {item.visibility === 'shared'
+                        ? t('adminDisputeResolve.evidenceShared')
+                        : t('adminDisputeResolve.evidenceAdminOnly')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleVisibility(item)}
+                      disabled={togglingVisibility === item.id}
+                      className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:opacity-50"
+                    >
+                      {togglingVisibility === item.id
+                        ? '...'
+                        : item.visibility === 'shared'
+                          ? t('adminDisputeResolve.unshareEvidence')
+                          : t('adminDisputeResolve.shareEvidence')}
+                    </button>
                   </div>
 
                   {item.type === 'text' && (
@@ -184,6 +242,36 @@ export default function DisputeResolve() {
 
         {/* Resolution form */}
         <div>
+          {/* Slice C item 27: reopen a resolved dispute with a reason. */}
+          {dispute.status === 'resolved' && (
+            <div className="bg-amber-950 border border-amber-800 rounded-2xl p-5 mb-4">
+              <h2 className="font-semibold text-amber-300 mb-2">
+                {t('adminDisputeResolve.reopenTitle')}
+              </h2>
+              <p className="text-xs text-amber-200/70 mb-3">
+                {t('adminDisputeResolve.reopenBody')}
+              </p>
+              <textarea
+                value={reopenReason}
+                onChange={e => { setReopenReason(e.target.value); setReopenError(null); }}
+                rows={3}
+                maxLength={2000}
+                placeholder={t('adminDisputeResolve.reopenReasonPh')}
+                className="w-full px-3 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 resize-none mb-2"
+              />
+              {reopenError && (
+                <p className="text-xs text-red-400 mb-2">{reopenError}</p>
+              )}
+              <button
+                type="button"
+                onClick={handleReopenResolved}
+                disabled={reopening || reopenReason.trim().length < 10}
+                className="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg hover:bg-amber-600 disabled:opacity-50 transition"
+              >
+                {reopening ? t('adminDisputeResolve.processing') : t('adminDisputeResolve.reopenConfirm')}
+              </button>
+            </div>
+          )}
           <form onSubmit={handleResolve} className="space-y-4">
             <h2 className="font-semibold text-white mb-4">
               {t('adminDisputeResolve.selectResolution')}

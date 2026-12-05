@@ -3814,7 +3814,8 @@
     "deleted": "Supprimé",
     "continue": "Continuer",
     "confirmDeleteRule": "Supprimer cette règle ?",
-    "confirmDeleteProduct": "Supprimer ce produit ?"
+    "confirmDeleteProduct": "Supprimer ce produit ?",
+    "hide": "Masquer"
   },
   "jobs": {
     "title": "Détails de la mission",
@@ -13470,7 +13471,20 @@
       "typeMessage": "Tapez un message...",
       "failedSend": "Échec de l'envoi.",
       "failedEvidence": "Échec de la soumission des preuves.",
-      "evidenceRequired": "Veuillez fournir du texte ou des fichiers comme preuve."
+      "evidenceRequired": "Veuillez fournir du texte ou des fichiers comme preuve.",
+      "appealTitle": "Faire appel de cette décision",
+      "appealBody": "Si vous pensez que la décision a manqué quelque chose, expliquez ce qui s’est passé. Un autre administrateur examinera votre appel, et un appel accepté rouvre le litige pour une nouvelle décision. Faire appel ne déplace pas d’argent en soi.",
+      "appealPh": "Expliquez pourquoi la décision doit être réexaminée (au moins 20 caractères)…",
+      "appealReasonRequired": "Expliquez pourquoi la décision doit être réexaminée (au moins 20 caractères).",
+      "appealFailed": "Impossible d’envoyer l’appel.",
+      "submitAppeal": "Envoyer l’appel",
+      "appealSubmitted": "Votre appel a été envoyé. Un autre administrateur l’examinera.",
+      "appealPending": "Votre appel est en attente d’examen par un autre administrateur. Le litige reste en appel jusqu’à la décision.",
+      "evidenceShared": "Partagée",
+      "evidenceAdminOnly": "Admin seulement",
+      "shareEvidence": "Partager",
+      "unshareEvidence": "Ne plus partager",
+      "shareWithOtherParty": "Partager cette preuve avec l’autre partie"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "Un litige attend votre réponse. Répondre rapidement aide à le résoudre.",
     "nudge_verification_stalled": "Votre vérification d'identité n'est pas terminée. Voulez-vous de l'aide pour la reprendre ?",
     "nudge_email_unverified": "Votre adresse e-mail n'est pas encore vérifiée. La vérifier débloque davantage de fonctions OxSteed.",
-    "nudge_job_no_bids": "Votre travail n'a reçu aucune offre depuis {{days}} jours. Je peux vous suggérer comment le rendre plus attractif."
+    "nudge_job_no_bids": "Votre travail n'a reçu aucune offre depuis {{days}} jours. Je peux vous suggérer comment le rendre plus attractif.",
+    "requestCallback": "Demander un rappel",
+    "callbackTitle": "Demander un rappel",
+    "callbackBody": "Dites-nous quand vous joindre. Nous répondons d’abord dans l’application ; nous appelons seulement si vous demandez un appel.",
+    "callbackPhonePh": "Numéro de téléphone",
+    "callbackWindowPh": "Quand vous joindre ? (ex. : demain 9h-11h)",
+    "callbackInApp": "Message dans l’application",
+    "callbackByPhone": "Appel téléphonique",
+    "callbackSubmit": "Demander un rappel",
+    "callbackSubmitting": "Envoi…",
+    "callbackDone": "Votre demande a été envoyée. Un agent vous contactera dans la fenêtre demandée.",
+    "callbackFailed": "Impossible d’envoyer la demande.",
+    "callbackInvalid": "Ajoutez un numéro de téléphone et une fenêtre horaire."
   },
   "errorBoundary": {
     "title": "Une erreur s'est produite",
@@ -39614,7 +39640,9 @@
     "expandGroup": "Développer {{group}}",
     "openCommandPalette": "Ouvrir la palette de commandes ({{shortcut}})",
     "unifiedDashboard": "Tableau de bord unifié",
-    "learnMentors": "Mentors Learn"
+    "learnMentors": "Mentors Learn",
+    "supportCallbacks": "Rappels",
+    "queueOversight": "Supervision des files"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",
@@ -40602,7 +40630,22 @@
     "evidenceTitle": "Preuves",
     "messagesTitle": "Messages",
     "evidenceDeadline": "Date limite des preuves :",
-    "expired": "Expirée"
+    "expired": "Expirée",
+    "appealsTab": "Appels",
+    "appealsCount": "{{count}} appels en attente",
+    "noAppeals": "Aucun appel en attente.",
+    "appealBy": "Appel de {{name}}",
+    "appealDecidedBy": "Tranché par {{name}}",
+    "appealOriginalResolution": "Décision initiale : {{resolution}}",
+    "appealNotePh": "Note de décision (facultatif)",
+    "appealApprove": "Accepter l’appel",
+    "appealDeny": "Refuser l’appel",
+    "appealIndependenceNote": "Un appel est tranché par un administrateur différent de celui qui a tranché le litige.",
+    "reopen": "Rouvrir",
+    "reopenReasonPh": "Pourquoi rouvrir ce litige ? (au moins 10 caractères)",
+    "reopenReasonRequired": "Un motif de réouverture (au moins 10 caractères) est requis.",
+    "reopenConfirm": "Rouvrir le litige",
+    "reopenMoneyNote": "La réouverture confirme d’abord l’état du remboursement et ne déplace pas d’argent. Tout remboursement passe encore par une nouvelle décision."
   },
   "adminDisputeResolve": {
     "title": "Résoudre le litige",
@@ -40632,7 +40675,16 @@
     "resolve": "Résoudre le litige",
     "resolutionRequired": "Choisissez un type de résolution.",
     "notesRequired": "Les notes de résolution sont obligatoires.",
-    "refundRequired": "Saisissez le montant du remboursement partiel."
+    "refundRequired": "Saisissez le montant du remboursement partiel.",
+    "evidenceShared": "Partagée",
+    "evidenceAdminOnly": "Admin seulement",
+    "shareEvidence": "Partager",
+    "unshareEvidence": "Ne plus partager",
+    "reopenTitle": "Rouvrir ce litige",
+    "reopenBody": "Rouvrir renvoie le litige au statut ouvert pour une nouvelle décision. L’état du remboursement est confirmé d’abord et aucun argent ne bouge à cette étape.",
+    "reopenReasonPh": "Pourquoi rouvrir ce litige ? (au moins 10 caractères)",
+    "reopenReasonRequired": "Un motif de réouverture (au moins 10 caractères) est requis.",
+    "reopenConfirm": "Rouvrir le litige"
   },
   "adminSupportMetrics": {
     "title": "Tableau des métriques",
@@ -45445,7 +45497,7 @@
   "wsReliability.status.rolled_back": "Annulée",
   "wsReliability.status.failed": "Échouée",
   "wsReliability.status.applied": "Appliquée",
-  "wsReliability.releases.manualNote": "Les versions sont enregistrées ici manuellement. Aucun flux CI ou de déploiement pour le moment.",
+  "wsReliability.releases.manualNote": "Les déploiements s’enregistrent automatiquement au démarrage. Utilisez le formulaire pour les retours en arrière, les déploiements échoués et les corrections.",
   "wsReliability.releases.record": "Enregistrer une version",
   "wsReliability.releases.version": "Version",
   "wsReliability.releases.commitSha": "SHA du commit",
@@ -52383,7 +52435,9 @@
           "liveChat": "Chat en direct",
           "sla": "SLA et métriques",
           "knowledgeBase": "Base de connaissances",
-          "messages": "Messages"
+          "messages": "Messages",
+          "callbacks": "Rappels",
+          "queueOversight": "Supervision des files"
         }
       },
       "content": {
@@ -52597,5 +52651,69 @@
     "translationSkillsLabel": "Compétences traduites (une par ligne)",
     "translationSkillsPlaceholder": "Une compétence par ligne",
     "translationSave": "Enregistrer la traduction"
-  }
+  },
+  "adminSupportCallbacks": {
+    "title": "Demandes de rappel",
+    "subtitle": "Les utilisateurs demandent un rappel avec une fenêtre, un fuseau horaire et un canal. D’abord dans l’application ; par téléphone seulement sur demande.",
+    "empty": "Aucune demande de rappel dans ce statut.",
+    "window": "Fenêtre",
+    "agent": "Agent",
+    "unknownRequester": "Demandeur inconnu",
+    "channelPhone": "Appel",
+    "channelInApp": "Dans l’application",
+    "markContacted": "Marquer contacté",
+    "markCompleted": "Marquer terminé",
+    "cancel": "Annuler",
+    "status": {
+      "pending": "En attente",
+      "contacted": "Contacté",
+      "completed": "Terminé",
+      "cancelled": "Annulé",
+      "all": "Toutes"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "Supervision des files",
+    "subtitle": "Files de support, d’incidents et de conformité sous une même règle de clôture : un responsable nommé, un âge visible et une liste de vérification avant toute clôture.",
+    "overdueOnly": "En retard seulement",
+    "bandsNote": "Le niveau 1 est le responsable, le niveau 2 le chef de file, le niveau 3 le responsable des opérations et le niveau 4 Emile. Les éléments rouverts montent d’un niveau à la première révision.",
+    "empty": "Aucun élément ouvert dans cette file.",
+    "queue": {
+      "support": "Support",
+      "incident": "Incidents",
+      "compliance": "Conformité"
+    },
+    "band1": "Niveau 1 : responsable",
+    "band2": "Niveau 2 : chef de file",
+    "band3": "Niveau 3 : responsable des opérations",
+    "band4": "Niveau 4 : Emile",
+    "moneyInvolved": "Argent en jeu",
+    "checklist": "{{met}} sur {{total}} vérifications",
+    "owner": "Responsable",
+    "unassigned": "(non assigné)",
+    "age": "Âge",
+    "sinceAction": "Depuis la dernière action",
+    "manage": "Gérer",
+    "closureChecklist": "Liste de vérification de clôture",
+    "secondPersonRequired": "Une deuxième personne doit clôturer cet élément : de l’argent, un accès ou une décision de sanctions est en jeu.",
+    "action": {
+      "close": "Clôturer",
+      "reopen": "Rouvrir",
+      "reassign": "Réassigner",
+      "escalate": "Escalader",
+      "verify": "Vérifier"
+    },
+    "closingNotePh": "Note de clôture : ce qui a été fait, quel argent (le cas échéant) a bougé, et sa référence",
+    "moneyReferencePh": "Référence d’argent (requise si de l’argent a bougé)",
+    "stepupChallengePh": "Identifiant du défi de vérification",
+    "stepupCodePh": "Code de vérification",
+    "reasonPh": "Motif",
+    "newOwnerPh": "Identifiant du nouveau responsable",
+    "rootCausePh": "Note de cause racine",
+    "moneyAccountedFor": "L’argent des clients est comptabilisé",
+    "confirmAction": "Confirmer"
+  },
+  "wsReliability.releases.source": "Source",
+  "wsReliability.releases.sourceAuto": "Auto",
+  "wsReliability.releases.sourceManual": "Manuel"
 }

@@ -20,6 +20,14 @@ exports.disputeNotifications = {
     title: t('Dispute reopened', 'Disputa reabierta', 'Litige rouvert', 'Diskisyon an relouvri', 'أُعيد فتح النزاع'),
     body: t('This dispute was sent back to open status. You can add more information while it awaits review.', 'Esta disputa volvió al estado abierta. Puedes agregar más información mientras espera revisión.', 'Ce litige a été renvoyé au statut ouvert. Vous pouvez ajouter des informations en attendant sa révision.', 'Diskisyon sa a tounen nan estati louvri. Ou ka ajoute plis enfòmasyon pandan l ap tann revizyon.', 'أُعيد هذا النزاع إلى الحالة المفتوحة. يمكنك إضافة مزيد من المعلومات أثناء انتظار المراجعة.'),
   },
+  dispute_appeal_filed: {
+    title: t('Dispute appeal filed', 'Apelación de disputa presentada', 'Appel de litige déposé', 'Yo depoze yon apèl kont diskisyon an', 'تم تقديم استئناف على النزاع'),
+    body: t('A party appealed a resolved dispute. Open the appeals queue to review it. The admin who decided the dispute cannot decide its appeal.', 'Una parte apeló una disputa resuelta. Abre la cola de apelaciones para revisarla. El administrador que decidió la disputa no puede decidir su apelación.', 'Une partie a fait appel d’un litige résolu. Ouvrez la file des appels pour l’examiner. L’administrateur qui a tranché le litige ne peut pas trancher son appel.', 'Yon pati fè apèl kont yon diskisyon ki te rezoud. Louvri ke apèl yo pou w revize l. Administratè ki te deside diskisyon an pa ka deside apèl li.', 'طعن طرف في نزاع تم حله. افتح قائمة الاستئنافات لمراجعته. لا يمكن للمسؤول الذي بتّ في النزاع أن يبتّ في الاستئناف.'),
+  },
+  dispute_appeal_decided: {
+    title: t('Dispute appeal decided', 'Apelación de disputa decidida', 'Appel de litige tranché', 'Yo deside sou apèl diskisyon an', 'تم البت في استئناف النزاع'),
+    body: t('A decision was made on the appeal of this dispute. Open it to see the outcome.', 'Se tomó una decisión sobre la apelación de esta disputa. Ábrela para ver el resultado.', 'Une décision a été prise sur l’appel de ce litige. Ouvrez-le pour voir le résultat.', 'Yo pran yon desizyon sou apèl diskisyon sa a. Louvri l pou wè rezilta a.', 'تم اتخاذ قرار بشأن الاستئناف على هذا النزاع. افتحه لمعرفة النتيجة.'),
+  },
   credit_dispute_provisional_credit: {
     title: t('Provisional credit added', 'Crédito provisional agregado', 'Crédit provisoire ajouté', 'Yo ajoute yon kredi pwovizwa', 'تمت إضافة رصيد مؤقت'),
     body: t('We added provisional OxSteed Credit while we review your dispute.', 'Agregamos Crédito OxSteed provisional mientras revisamos tu disputa.', 'Nous avons ajouté un crédit OxSteed provisoire pendant l’examen de votre litige.', 'Nou ajoute Kredi OxSteed pwovizwa pandan n ap revize diskisyon ou.', 'أضفنا رصيد OxSteed مؤقتًا أثناء مراجعة نزاعك.'),
