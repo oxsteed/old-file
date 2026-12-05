@@ -45,7 +45,7 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { insertAudit, transitionPartner } = require('./oxsteedCreditAdminService');
-const { assertSupportedCreditCurrency, isCreditRailEnabled } = require('./oxsteedCreditService');
+const { assertSupportedCreditCurrency } = require('./oxsteedCreditService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 
 const PARTICIPANT_TYPES = new Set([
@@ -340,13 +340,12 @@ async function applyForCreditParticipation({ userId, participantType, businessId
   }
   const result = await withTransaction(pool, async (client) => {
     await assertCreditParticipantsReady(client);
-    // D-1287 (#888-3): the apply endpoint sits inside the Credit launch
-    // gate. The rail flag (oxsteed_credit_enabled) must be on for any
-    // application, fresh or replayed. The operator freeze does NOT block
-    // applications: an application creates a pending row, no money moves.
-    if (!(await isCreditRailEnabled(client))) {
-      throw new AppError('OxSteed Credit is temporarily suspended', 503, 'credit_rail_suspended');
-    }
+    // D-1348 (#888-3 correction): the launch gate moved out of this
+    // service into the endpoint controller (oxsteedCreditController.
+    // applyForCredit), which is the only production caller. Gating here
+    // broke direct callers: re-apply after suspend/revoke (RC-19) threw
+    // 503 whenever the rail flag was off. The service keeps the
+    // participants-ready check; the endpoint enforces the rail flag.
 
     // Sibling schema: exactly one subject column per type.
     let restaurantId = null;

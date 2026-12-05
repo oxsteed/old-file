@@ -123,12 +123,26 @@ dbDescribe('BO-16: Credit application business checks + currency', () => {
     }
   });
 
-  test('D-1287 (#888-3): apply is refused while the Credit rail is off', async () => {
+  test('D-1287 (#888-3, D-1348): apply is refused while the Credit rail is off', async () => {
+    // D-1348: the launch gate lives at the endpoint controller, not in
+    // the service, so this test drives the controller with a mock
+    // req/res/next, mirroring creditParticipantMe's applyAs helper.
+    const creditCtrl = require('../controllers/oxsteedCreditController');
     await pool.query(`UPDATE feature_flags SET is_enabled = FALSE WHERE key = 'oxsteed_credit_enabled'`);
     try {
-      await expect(applyForCreditParticipation({
-        userId: OWNER_ID, participantType: 'business', businessId: usdBusinessId,
-      })).rejects.toMatchObject({ code: 'credit_rail_suspended', status: 503 });
+      const res = { statusCode: 200, body: null };
+      res.status = (c) => { res.statusCode = c; return res; };
+      res.json = (b) => { res.body = b; return res; };
+      let nextError = null;
+      await creditCtrl.applyForCredit({
+        user: { id: OWNER_ID },
+        body: { participantType: 'business', businessId: usdBusinessId },
+        ip: '127.0.0.1',
+        get: () => undefined,
+        correlationId: null,
+      }, res, (err) => { nextError = err; });
+      expect(nextError).not.toBeNull();
+      expect(nextError).toMatchObject({ code: 'credit_rail_suspended', status: 503 });
     } finally {
       await pool.query(`UPDATE feature_flags SET is_enabled = TRUE WHERE key = 'oxsteed_credit_enabled'`);
     }

@@ -9,7 +9,7 @@ const path = require('path');
  * covered by progressiveAccessDecisions.test.js and the DB suites.
  */
 
-jest.mock('../services/access/accessService', () => ({ can: jest.fn() }));
+jest.mock('../services/access/accessService', () => ({ can: jest.fn(), getInvestorAudience: jest.fn() }));
 const access = require('../services/access/accessService');
 const logger = require('../utils/logger');
 const flags = require('../services/access/flags');
@@ -90,10 +90,15 @@ describe('helper capability gate', () => {
     expect(isHelperActor(legacyReq)).toBe(true);
   });
 
-  test('shadow (B1): investor and franchise gates record an allowed decision too', async () => {
+  test('enforce (D-1281, shadow retired): investor and franchise gates record an allowed decision too', async () => {
+    // D-1281 (G4-2): shadow is retired for investor and franchise access,
+    // so the env still says 'shadow' here but the flags map it to enforce.
+    // The enforce path runs the investor audience loader, which the mock
+    // must provide: an allowed decision with no audience is a 403.
     process.env.ACCESS_INVESTOR_ENFORCEMENT = 'shadow';
     process.env.ACCESS_FRANCHISE_ENFORCEMENT = 'shadow';
     access.can.mockResolvedValue({ allowed: true, reason: 'grant' });
+    access.getInvestorAudience.mockResolvedValue({ audience_key: 'test', datasets: ['overview'], entity_ids: [], opportunity_ids: [] });
     const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
     const investorReq = { user: user('customer'), baseUrl: '/api/investor', route: { path: '/' } };
     const franchiseReq = { user: user('customer'), baseUrl: '/api/franchise', route: { path: '/' } };

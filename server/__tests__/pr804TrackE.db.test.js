@@ -405,17 +405,28 @@ ddescribe('PR #804 Track E', () => {
       expect(platform.total).toBe(before.total + 3);
     });
 
-    test('kpis carry the platform-wide scope label', async () => {
+    test('kpis carry the position scope label for a position-scoped caller, platform-wide otherwise', async () => {
       const investorController = require('../controllers/investorController');
-      const body = await new Promise((resolve, reject) => {
-        const req = { query: {}, investorAudience: { entity_ids: [1], opportunity_ids: [] } };
+      const call = (audience) => new Promise((resolve, reject) => {
+        const req = { query: {}, investorAudience: audience };
         const res = {
           json(b) { resolve(b); },
           status(code) { this.code = code; return this; },
         };
         investorController.getKpis(req, res).catch(reject);
       });
-      expect(body.scope).toEqual({ type: 'platform_wide' });
+      // D-1320 (G-45): a position-scoped caller gets the position scope
+      // (scoped numbers where attribution exists, platform-wide keys
+      // labeled as such), not the old single platform-wide label.
+      const body = await call({ entity_ids: [1], opportunity_ids: [] });
+      expect(body.scope.type).toBe('position');
+      expect(body.scope.entityIds).toEqual([1]);
+      expect(body.scope.opportunityIds).toEqual([]);
+      expect(body.scope.scoped).toEqual(expect.arrayContaining(['open_jobs', 'gmv_cents']));
+      expect(body.scope.platformWide).toEqual(expect.arrayContaining(['total_users', 'total_helpers']));
+      // Platform-wide callers keep the single platform-wide scope.
+      const platform = await call(undefined);
+      expect(platform.scope).toEqual({ type: 'platform_wide' });
     });
   });
 
