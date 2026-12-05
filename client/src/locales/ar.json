@@ -13228,6 +13228,109 @@
       "agreementRequiredScheduleNamed": "اقبل \"{{title}}\" قبل الجدولة.",
       "bookingCustomerCounterAction": "اقبل لتأكيد هذا الوقت، أو ارفض مع ملاحظة اختيارية.",
       "bookingVerifyToRespond": "تحقق للرد"
+    },
+    "redesign": {
+      "sections": {
+        "about": "نبذة",
+        "services": "الخدمات",
+        "availability": "التوفر",
+        "location": "الموقع",
+        "gallery": "الصور",
+        "trust": "الثقة",
+        "skills": "المهارات",
+        "reviews": "التقييمات",
+        "reliability": "الموثوقية",
+        "faqs": "الأسئلة الشائعة",
+        "policies": "السياسات"
+      },
+      "about": {
+        "emptySummary": "لا سيرة ذاتية بعد",
+        "emptyBody": "لم يُضف {{name}} مقدمة بعد. اسأل عن الخبرة والأعمال السابقة قبل الحجز.",
+        "askExperience": "اسأل عن الخبرة"
+      },
+      "services": {
+        "none": "0 مدرجة",
+        "summary_one": "خدمة {{count}}، تبدأ من {{price}}",
+        "summary_other": "{{count}} خدمات، تبدأ من {{price}}",
+        "count_one": "خدمة {{count}}",
+        "count_other": "{{count}} خدمات",
+        "emptyTitle": "لا توجد خدمات مدرجة بعد",
+        "emptyBody": "راسل {{name}} لتسأل عما يمكنه فعله واحصل على عرض سعر قبل الحجز."
+      },
+      "availability": {
+        "notAvailable": "غير متاح الآن"
+      },
+      "location": {
+        "notListed": "غير مذكور"
+      },
+      "gallery": {
+        "none": "لا توجد صور بعد",
+        "count_one": "صورة {{count}}",
+        "count_other": "{{count}} صور",
+        "emptyTitle": "لا توجد صور بعد",
+        "emptyBody": "اطلب من {{name}} مشاركة صور من أعمال حديثة."
+      },
+      "trust": {
+        "idVerified": "تم التحقق من الهوية",
+        "idNotVerified": "لم يتم التحقق من الهوية بعد",
+        "licensed": "مرخّص",
+        "insured": "مؤمَّن",
+        "idVerifiedBody": "تم التحقق من الهوية الرسمية بواسطة OxSteed.",
+        "idNotVerifiedBody": "لم يتحقق هذا المساعد من هويته بعد.",
+        "noLicenses": "لا توجد تراخيص مدرجة في هذا الملف.",
+        "noInsurance": "لا يوجد تأمين مدرج في هذا الملف."
+      },
+      "skills": {
+        "none": "لا توجد مهارات مدرجة",
+        "count_one": "مهارة {{count}}",
+        "count_other": "{{count}} مهارات",
+        "emptyTitle": "لا توجد مهارات مدرجة بعد",
+        "emptyBody": "اسأل {{name}} عن تخصصه."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} من تقييم {{count}}",
+        "summary_other": "{{rating}} من {{count}} تقييمات",
+        "emptyTitle": "لا توجد تقييمات بعد",
+        "emptyBody": "تظهر التقييمات بعد إتمام أعمال على OxSteed، لذا يبدأ المساعدون الجدد دون تقييم."
+      },
+      "reliability": {
+        "none": "لا يوجد سجل حجوزات بعد",
+        "emptyTitle": "لا يوجد سجل حجوزات بعد",
+        "emptyBody": "ستظهر الأعمال المكتملة والإلغاءات وسجل الردود هنا بمجرد أن يبدأ هذا المساعد العمل."
+      },
+      "faqs": {
+        "none": "لا توجد أسئلة مجاب عنها",
+        "count": "تمت الإجابة عن {{count}}",
+        "emptyTitle": "لا توجد أسئلة مجاب عنها بعد",
+        "emptyBody": "راسل {{name}} بسؤالك وقد تظهر الإجابة هنا."
+      },
+      "policies": {
+        "count_one": "سياسة {{count}}",
+        "count_other": "{{count}} سياسات"
+      },
+      "stats": {
+        "response": "زمن الرد المعتاد",
+        "replyRate": "معدل الرد {{rate}}%",
+        "radius": "نطاق الخدمة"
+      },
+      "hero": {
+        "newHelperTagline": "مساعد جديد على OxSteed. الملف قيد التعبئة."
+      },
+      "rail": {
+        "contactForPricing": "تواصل لمعرفة السعر",
+        "askForQuote": "اطلب عرض سعر",
+        "identityPending": "لم يتم التحقق من الهوية بعد",
+        "servesWithin": "يخدم ضمن {{radius}} من {{place}}",
+        "servesWithinNoPlace": "يخدم ضمن {{radius}}",
+        "otherWayTitle": "تحتاج إنجازه بطريقة أخرى؟",
+        "otherWayBody": "صف المهمة مرة واحدة ودع المساعدين يأتون إليك، أو انشرها كمهمة مفتوحة."
+      },
+      "report": {
+        "footerLink": "هل هناك مشكلة في هذا الملف؟ أبلغ عن هذا الملف"
+      },
+      "nav": {
+        "aria": "أقسام الملف"
+      }
     }
   },
   "disputes": {

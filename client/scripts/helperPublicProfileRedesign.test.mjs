@@ -8,6 +8,7 @@ import {
   radiusLabel,
   formatAmount,
   cheapestPricedService,
+  priceLineForServices,
   computeAboutSummary,
   computeServicesSummary,
   computeAvailabilitySummary,
@@ -130,6 +131,7 @@ test('filled-in summaries carry the real numbers', () => {
     'Austin, TX · 10 mi',
   );
   assert.equal(computeGallerySummary([{ id: '1' }, { id: '2' }], t), '2 photos');
+  assert.equal(computeGallerySummary([{ id: '1' }], t), '1 photo');
   assert.equal(
     computeTrustSummary(helper, t),
     'ID verified · Licensed · Insured · 38 jobs done',
@@ -220,10 +222,42 @@ test('small helpers: first sentence, place, radius, cheapest price', () => {
   assert.equal(cheapestPricedService([{ price: 0, priceUnit: 'quote' }]), null);
 });
 
+test('price line: cheapest priced service, or contact for pricing', () => {
+  const hourly = [
+    { id: 'a', name: 'Drain unclog', price: 85, priceUnit: 'flat', category: 'Plumbing' },
+    { id: 'b', name: 'Leak repair', price: 65, priceUnit: 'hour', category: 'Plumbing' },
+  ];
+  assert.deepEqual(priceLineForServices(hourly, t, 'en'), { main: 'From $65/hr', sub: null });
+  assert.deepEqual(
+    priceLineForServices([{ id: 'a', name: 'Drain unclog', price: 85, priceUnit: 'flat', category: 'P' }], t, 'en'),
+    { main: 'From $85 flat', sub: null },
+  );
+  assert.deepEqual(priceLineForServices([], t, 'en'), {
+    main: 'Contact for pricing',
+    sub: 'Ask for a quote',
+  });
+  assert.deepEqual(
+    priceLineForServices([{ id: 'c', name: 'Consult', price: 0, priceUnit: 'quote', category: 'P' }], t, 'en'),
+    { main: 'Contact for pricing', sub: 'Ask for a quote' },
+  );
+});
+
 test('every redesign key exists in all five locales', () => {
   const keys = [
+    'redesign.sections.about',
+    'redesign.sections.services',
+    'redesign.sections.availability',
+    'redesign.sections.location',
+    'redesign.sections.gallery',
+    'redesign.sections.trust',
+    'redesign.sections.skills',
+    'redesign.sections.reviews',
+    'redesign.sections.reliability',
+    'redesign.sections.faqs',
+    'redesign.sections.policies',
     'redesign.about.emptySummary',
     'redesign.about.emptyBody',
+    'redesign.about.askExperience',
     'redesign.services.none',
     'redesign.services.summary',
     'redesign.services.count',
@@ -231,8 +265,9 @@ test('every redesign key exists in all five locales', () => {
     'redesign.services.emptyBody',
     'redesign.availability.notAvailable',
     'redesign.location.notListed',
-    'redesign.location.radiusOnly',
     'redesign.gallery.none',
+    'redesign.gallery.count_one',
+    'redesign.gallery.count_other',
     'redesign.gallery.emptyTitle',
     'redesign.gallery.emptyBody',
     'redesign.trust.idVerified',

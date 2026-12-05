@@ -13228,6 +13228,109 @@
       "agreementRequiredScheduleNamed": "Accept \"{{title}}\" before scheduling.",
       "bookingCustomerCounterAction": "Accept to confirm this time, or decline with an optional note.",
       "bookingVerifyToRespond": "Verify to respond"
+    },
+    "redesign": {
+      "sections": {
+        "about": "About",
+        "services": "Services",
+        "availability": "Availability",
+        "location": "Location",
+        "gallery": "Photos",
+        "trust": "Trust",
+        "skills": "Skills",
+        "reviews": "Reviews",
+        "reliability": "Reliability",
+        "faqs": "FAQs",
+        "policies": "Policies"
+      },
+      "about": {
+        "emptySummary": "No bio yet",
+        "emptyBody": "{{name}} has not added an introduction yet. Ask about experience and past work before you book.",
+        "askExperience": "Ask about experience"
+      },
+      "services": {
+        "none": "0 listed",
+        "summary_one": "{{count}} service, from {{price}}",
+        "summary_other": "{{count}} services, from {{price}}",
+        "count_one": "{{count}} service",
+        "count_other": "{{count}} services",
+        "emptyTitle": "No services listed yet",
+        "emptyBody": "Message {{name}} to ask what they can do and get a quote before you book."
+      },
+      "availability": {
+        "notAvailable": "Not available right now"
+      },
+      "location": {
+        "notListed": "Not listed"
+      },
+      "gallery": {
+        "none": "No photos yet",
+        "count_one": "{{count}} photo",
+        "count_other": "{{count}} photos",
+        "emptyTitle": "No photos yet",
+        "emptyBody": "Ask {{name}} to share photos of recent work."
+      },
+      "trust": {
+        "idVerified": "ID verified",
+        "idNotVerified": "ID not verified yet",
+        "licensed": "Licensed",
+        "insured": "Insured",
+        "idVerifiedBody": "Government ID checked by OxSteed.",
+        "idNotVerifiedBody": "This helper has not verified their identity yet.",
+        "noLicenses": "No licenses listed on this profile.",
+        "noInsurance": "No insurance listed on this profile."
+      },
+      "skills": {
+        "none": "No skills listed",
+        "count_one": "{{count}} skill",
+        "count_other": "{{count}} skills",
+        "emptyTitle": "No skills listed yet",
+        "emptyBody": "Ask {{name}} what they specialize in."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} from {{count}} review",
+        "summary_other": "{{rating}} from {{count}} reviews",
+        "emptyTitle": "No reviews yet",
+        "emptyBody": "Reviews appear after completed OxSteed jobs, so new helpers start without a rating."
+      },
+      "reliability": {
+        "none": "No booking history yet",
+        "emptyTitle": "No booking history yet",
+        "emptyBody": "Completed jobs, cancellations, and reply history will appear here once this helper takes on work."
+      },
+      "faqs": {
+        "none": "No questions answered",
+        "count": "{{count}} answered",
+        "emptyTitle": "No questions answered yet",
+        "emptyBody": "Message {{name}} with your question and the answer may appear here."
+      },
+      "policies": {
+        "count_one": "{{count}} policy",
+        "count_other": "{{count}} policies"
+      },
+      "stats": {
+        "response": "Typical response",
+        "replyRate": "{{rate}}% reply rate",
+        "radius": "Service radius"
+      },
+      "hero": {
+        "newHelperTagline": "New helper on OxSteed. Profile still being filled in."
+      },
+      "rail": {
+        "contactForPricing": "Contact for pricing",
+        "askForQuote": "Ask for a quote",
+        "identityPending": "Identity not yet verified",
+        "servesWithin": "Serves within {{radius}} of {{place}}",
+        "servesWithinNoPlace": "Serves within {{radius}}",
+        "otherWayTitle": "Need it done another way?",
+        "otherWayBody": "Describe the job once and let helpers come to you, or post it as an open job."
+      },
+      "report": {
+        "footerLink": "Something wrong with this profile? Report this profile"
+      },
+      "nav": {
+        "aria": "Profile sections"
+      }
     }
   },
   "disputes": {

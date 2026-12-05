@@ -9,12 +9,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { HelperProfile, LocationInfo, Service } from '../../types/helperProfile';
-import {
-  cheapestPricedService,
-  formatAmount,
-  placeLabel,
-  radiusLabel,
-} from '../../utils/helperPublicProfile';
+import { placeLabel, priceLineForServices, radiusLabel } from '../../utils/helperPublicProfile';
 import ProfileShareControls from './ProfileShareControls';
 
 interface BookingRailProps {
@@ -60,7 +55,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
-  const cheapest = cheapestPricedService(services);
+  const priceLine = priceLineForServices(services, t, locale);
   const place = placeLabel(location);
   const radius = radiusLabel(location);
 
@@ -99,39 +94,9 @@ const BookingRail: React.FC<BookingRailProps> = ({
     <div className="flex flex-col gap-5">
       <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
         <div>
-          {cheapest ? (
-            <>
-              <p className="text-lg font-bold text-gray-900 dark:text-white">
-                {t('helperProfile.cta.startingAtPrice', {
-                  amount: formatAmount(cheapest.price, 'USD', locale) ?? '',
-                })}
-                {cheapest.priceUnit === 'hour' && (
-                  <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                    {t('helperProfile.cta.perHour')}
-                  </span>
-                )}
-                {cheapest.priceUnit === 'flat' && (
-                  <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                    {' '}
-                    {t('helperProfile.cta.flatRate')}
-                  </span>
-                )}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {t('helperProfile.services.from', {
-                  price: formatAmount(cheapest.price, 'USD', locale) ?? '',
-                })}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-lg font-bold text-gray-900 dark:text-white">
-                {t('helperProfile.redesign.rail.contactForPricing')}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {t('helperProfile.redesign.rail.askForQuote')}
-              </p>
-            </>
+          <p className="text-lg font-bold text-gray-900 dark:text-white">{priceLine.main}</p>
+          {priceLine.sub && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">{priceLine.sub}</p>
           )}
         </div>
 

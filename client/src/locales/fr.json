@@ -13228,6 +13228,109 @@
       "agreementRequiredScheduleNamed": "Acceptez « {{title}} » avant de planifier.",
       "bookingCustomerCounterAction": "Acceptez pour confirmer ce créneau, ou refusez avec une note facultative.",
       "bookingVerifyToRespond": "Vérifiez-vous pour répondre"
+    },
+    "redesign": {
+      "sections": {
+        "about": "À propos",
+        "services": "Services",
+        "availability": "Disponibilité",
+        "location": "Emplacement",
+        "gallery": "Photos",
+        "trust": "Confiance",
+        "skills": "Compétences",
+        "reviews": "Avis",
+        "reliability": "Fiabilité",
+        "faqs": "FAQ",
+        "policies": "Politiques"
+      },
+      "about": {
+        "emptySummary": "Pas encore de biographie",
+        "emptyBody": "{{name}} n'a pas encore ajouté de présentation. Renseignez-vous sur son expérience et ses travaux passés avant de réserver.",
+        "askExperience": "Demander son expérience"
+      },
+      "services": {
+        "none": "0 répertorié",
+        "summary_one": "{{count}} service, à partir de {{price}}",
+        "summary_other": "{{count}} services, à partir de {{price}}",
+        "count_one": "{{count}} service",
+        "count_other": "{{count}} services",
+        "emptyTitle": "Aucun service répertorié pour le moment",
+        "emptyBody": "Envoyez un message à {{name}} pour savoir ce qu'il peut faire et obtenir un devis avant de réserver."
+      },
+      "availability": {
+        "notAvailable": "Pas disponible pour le moment"
+      },
+      "location": {
+        "notListed": "Non indiquée"
+      },
+      "gallery": {
+        "none": "Pas encore de photos",
+        "count_one": "{{count}} photo",
+        "count_other": "{{count}} photos",
+        "emptyTitle": "Pas encore de photos",
+        "emptyBody": "Demandez à {{name}} de partager des photos de travaux récents."
+      },
+      "trust": {
+        "idVerified": "Identité vérifiée",
+        "idNotVerified": "Identité pas encore vérifiée",
+        "licensed": "Titulaire d'une licence",
+        "insured": "Assuré",
+        "idVerifiedBody": "Pièce d'identité officielle vérifiée par OxSteed.",
+        "idNotVerifiedBody": "Cet helper n'a pas encore vérifié son identité.",
+        "noLicenses": "Aucune licence indiquée sur ce profil.",
+        "noInsurance": "Aucune assurance indiquée sur ce profil."
+      },
+      "skills": {
+        "none": "Aucune compétence répertoriée",
+        "count_one": "{{count}} compétence",
+        "count_other": "{{count}} compétences",
+        "emptyTitle": "Aucune compétence répertoriée pour le moment",
+        "emptyBody": "Demandez à {{name}} quelles sont ses spécialités."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} sur {{count}} avis",
+        "summary_other": "{{rating}} sur {{count}} avis",
+        "emptyTitle": "Pas encore d'avis",
+        "emptyBody": "Les avis apparaissent après des missions OxSteed terminées, donc les nouveaux helpers commencent sans note."
+      },
+      "reliability": {
+        "none": "Pas encore d'historique de réservation",
+        "emptyTitle": "Pas encore d'historique de réservation",
+        "emptyBody": "Les missions terminées, les annulations et l'historique des réponses apparaîtront ici une fois que cet helper aura accepté du travail."
+      },
+      "faqs": {
+        "none": "Aucune question répondue",
+        "count": "{{count}} répondues",
+        "emptyTitle": "Aucune question répondue pour le moment",
+        "emptyBody": "Envoyez un message à {{name}} avec votre question et la réponse pourrait apparaître ici."
+      },
+      "policies": {
+        "count_one": "{{count}} politique",
+        "count_other": "{{count}} politiques"
+      },
+      "stats": {
+        "response": "Réponse habituelle",
+        "replyRate": "{{rate}}% de réponses",
+        "radius": "Rayon de service"
+      },
+      "hero": {
+        "newHelperTagline": "Nouvel helper sur OxSteed. Profil en cours de remplissage."
+      },
+      "rail": {
+        "contactForPricing": "Contactez pour le tarif",
+        "askForQuote": "Demandez un devis",
+        "identityPending": "Identité pas encore vérifiée",
+        "servesWithin": "Intervient dans un rayon de {{radius}} autour de {{place}}",
+        "servesWithinNoPlace": "Intervient dans un rayon de {{radius}}",
+        "otherWayTitle": "Besoin d'une autre approche ?",
+        "otherWayBody": "Décrivez la mission une seule fois et laissez les helpers venir à vous, ou publiez-la comme une mission ouverte."
+      },
+      "report": {
+        "footerLink": "Un problème avec ce profil ? Signaler ce profil"
+      },
+      "nav": {
+        "aria": "Sections du profil"
+      }
     }
   },
   "disputes": {

@@ -13228,6 +13228,109 @@
       "agreementRequiredScheduleNamed": "Acepta \"{{title}}\" antes de programar.",
       "bookingCustomerCounterAction": "Acepta para confirmar esta hora, o rechaza con una nota opcional.",
       "bookingVerifyToRespond": "Verifícate para responder"
+    },
+    "redesign": {
+      "sections": {
+        "about": "Acerca de",
+        "services": "Servicios",
+        "availability": "Disponibilidad",
+        "location": "Ubicación",
+        "gallery": "Fotos",
+        "trust": "Confianza",
+        "skills": "Habilidades",
+        "reviews": "Reseñas",
+        "reliability": "Fiabilidad",
+        "faqs": "Preguntas frecuentes",
+        "policies": "Políticas"
+      },
+      "about": {
+        "emptySummary": "Aún no hay biografía",
+        "emptyBody": "{{name}} aún no ha añadido una presentación. Pregunta por su experiencia y trabajos anteriores antes de reservar.",
+        "askExperience": "Preguntar por la experiencia"
+      },
+      "services": {
+        "none": "0 publicados",
+        "summary_one": "{{count}} servicio, desde {{price}}",
+        "summary_other": "{{count}} servicios, desde {{price}}",
+        "count_one": "{{count}} servicio",
+        "count_other": "{{count}} servicios",
+        "emptyTitle": "Aún no hay servicios publicados",
+        "emptyBody": "Envía un mensaje a {{name}} para preguntar qué puede hacer y pedir un presupuesto antes de reservar."
+      },
+      "availability": {
+        "notAvailable": "No disponible en este momento"
+      },
+      "location": {
+        "notListed": "No indicada"
+      },
+      "gallery": {
+        "none": "Aún no hay fotos",
+        "count_one": "{{count}} foto",
+        "count_other": "{{count}} fotos",
+        "emptyTitle": "Aún no hay fotos",
+        "emptyBody": "Pide a {{name}} que comparta fotos de trabajos recientes."
+      },
+      "trust": {
+        "idVerified": "Identidad verificada",
+        "idNotVerified": "Identidad aún no verificada",
+        "licensed": "Con licencia",
+        "insured": "Asegurado",
+        "idVerifiedBody": "Identidad oficial verificada por OxSteed.",
+        "idNotVerifiedBody": "Este helper aún no ha verificado su identidad.",
+        "noLicenses": "No hay licencias publicadas en este perfil.",
+        "noInsurance": "No hay seguro publicado en este perfil."
+      },
+      "skills": {
+        "none": "No hay habilidades publicadas",
+        "count_one": "{{count}} habilidad",
+        "count_other": "{{count}} habilidades",
+        "emptyTitle": "Aún no hay habilidades publicadas",
+        "emptyBody": "Pregunta a {{name}} en qué se especializa."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} de {{count}} reseña",
+        "summary_other": "{{rating}} de {{count}} reseñas",
+        "emptyTitle": "Aún no hay reseñas",
+        "emptyBody": "Las reseñas aparecen después de trabajos completados en OxSteed, por lo que los helpers nuevos empiezan sin calificación."
+      },
+      "reliability": {
+        "none": "Aún no hay historial de reservas",
+        "emptyTitle": "Aún no hay historial de reservas",
+        "emptyBody": "Los trabajos completados, las cancelaciones y el historial de respuestas aparecerán aquí cuando este helper empiece a trabajar."
+      },
+      "faqs": {
+        "none": "No hay preguntas respondidas",
+        "count": "{{count}} respondidas",
+        "emptyTitle": "Aún no hay preguntas respondidas",
+        "emptyBody": "Envía un mensaje a {{name}} con tu pregunta y la respuesta podría aparecer aquí."
+      },
+      "policies": {
+        "count_one": "{{count}} política",
+        "count_other": "{{count}} políticas"
+      },
+      "stats": {
+        "response": "Respuesta habitual",
+        "replyRate": "{{rate}}% de respuestas",
+        "radius": "Radio de servicio"
+      },
+      "hero": {
+        "newHelperTagline": "Nuevo helper en OxSteed. Perfil aún en construcción."
+      },
+      "rail": {
+        "contactForPricing": "Contacta para el precio",
+        "askForQuote": "Pide un presupuesto",
+        "identityPending": "Identidad aún no verificada",
+        "servesWithin": "Atiende dentro de {{radius}} de {{place}}",
+        "servesWithinNoPlace": "Atiende dentro de {{radius}}",
+        "otherWayTitle": "¿Lo necesitas de otra manera?",
+        "otherWayBody": "Describe el trabajo una vez y deja que los helpers vengan a ti, o publícalo como un trabajo abierto."
+      },
+      "report": {
+        "footerLink": "¿Algo mal con este perfil? Reporta este perfil"
+      },
+      "nav": {
+        "aria": "Secciones del perfil"
+      }
     }
   },
   "disputes": {

@@ -13228,6 +13228,109 @@
       "agreementRequiredScheduleNamed": "Aksepte \"{{title}}\" anvan ou pwograme.",
       "bookingCustomerCounterAction": "Aksepte pou konfime lè sa a, oswa refize ak yon nòt opsyonèl.",
       "bookingVerifyToRespond": "Verifye pou reponn"
+    },
+    "redesign": {
+      "sections": {
+        "about": "Konsènan",
+        "services": "Sèvis",
+        "availability": "Disponibilite",
+        "location": "Kote",
+        "gallery": "Foto",
+        "trust": "Konfyans",
+        "skills": "Konpetans",
+        "reviews": "Revizyon",
+        "reliability": "Fyab",
+        "faqs": "Kesyon yo poze souvan",
+        "policies": "Règleman"
+      },
+      "about": {
+        "emptySummary": "Pa gen byografi ankò",
+        "emptyBody": "{{name}} poko mete yon entwodiksyon. Mande sou eksperyans ak travay li te fè anvan ou rezève.",
+        "askExperience": "Mande sou eksperyans"
+      },
+      "services": {
+        "none": "0 ki liste",
+        "summary_one": "{{count}} sèvis, apati {{price}}",
+        "summary_other": "{{count}} sèvis, apati {{price}}",
+        "count_one": "{{count}} sèvis",
+        "count_other": "{{count}} sèvis",
+        "emptyTitle": "Pa gen sèvis ki liste ankò",
+        "emptyBody": "Voye yon mesaj bay {{name}} pou mande sa li ka fè epi jwenn yon pri anvan ou rezève."
+      },
+      "availability": {
+        "notAvailable": "Pa disponib kounye a"
+      },
+      "location": {
+        "notListed": "Pa endike"
+      },
+      "gallery": {
+        "none": "Pa gen foto ankò",
+        "count_one": "{{count}} foto",
+        "count_other": "{{count}} foto",
+        "emptyTitle": "Pa gen foto ankò",
+        "emptyBody": "Mande {{name}} pou pataje foto travay resan."
+      },
+      "trust": {
+        "idVerified": "ID verifye",
+        "idNotVerified": "ID poko verifye",
+        "licensed": "Gen lisans",
+        "insured": "Asire",
+        "idVerifiedBody": "ID gouvènman an verifye pa OxSteed.",
+        "idNotVerifiedBody": "Èd sa a poko verifye idantite li.",
+        "noLicenses": "Pa gen lisans ki liste sou pwofil sa a.",
+        "noInsurance": "Pa gen asirans ki liste sou pwofil sa a."
+      },
+      "skills": {
+        "none": "Pa gen konpetans ki liste",
+        "count_one": "{{count}} konpetans",
+        "count_other": "{{count}} konpetans",
+        "emptyTitle": "Pa gen konpetans ki liste ankò",
+        "emptyBody": "Mande {{name}} nan kisa li espesyalize."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} nan {{count}} revizyon",
+        "summary_other": "{{rating}} nan {{count}} revizyon",
+        "emptyTitle": "Pa gen revizyon ankò",
+        "emptyBody": "Revizyon parèt apre travay OxSteed ki fini, kidonk nouvo èd yo kòmanse san nòt."
+      },
+      "reliability": {
+        "none": "Pa gen istwa rezervasyon ankò",
+        "emptyTitle": "Pa gen istwa rezervasyon ankò",
+        "emptyBody": "Travay ki fini, anilasyon, ak istwa repons yo ap parèt isit la lè èd sa a kòmanse pran travay."
+      },
+      "faqs": {
+        "none": "Pa gen kesyon ki reponn",
+        "count": "{{count}} ki reponn",
+        "emptyTitle": "Pa gen kesyon ki reponn ankò",
+        "emptyBody": "Voye yon mesaj bay {{name}} ak kesyon ou epi repons lan ka parèt isit la."
+      },
+      "policies": {
+        "count_one": "{{count}} règleman",
+        "count_other": "{{count}} règleman"
+      },
+      "stats": {
+        "response": "Repons abityèl",
+        "replyRate": "{{rate}}% to repons",
+        "radius": "Reyon sèvis"
+      },
+      "hero": {
+        "newHelperTagline": "Nouvo èd sou OxSteed. Pwofil la ap ranpli toujou."
+      },
+      "rail": {
+        "contactForPricing": "Kontakte pou pri a",
+        "askForQuote": "Mande yon pri",
+        "identityPending": "ID poko verifye",
+        "servesWithin": "Sèvi nan {{radius}} otou {{place}}",
+        "servesWithinNoPlace": "Sèvi nan {{radius}}",
+        "otherWayTitle": "Bezwen li fèt yon lòt jan ?",
+        "otherWayBody": "Dekri travay la yon fwa epi kite èd yo vin jwenn ou, oswa poste li kòm yon travay ouvè."
+      },
+      "report": {
+        "footerLink": "Gen yon pwoblèm ak pwofil sa a ? Rapòte pwofil sa a"
+      },
+      "nav": {
+        "aria": "Seksyon pwofil yo"
+      }
     }
   },
   "disputes": {

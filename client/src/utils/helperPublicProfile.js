@@ -58,6 +58,26 @@ export function cheapestPricedService(services) {
   return priced.reduce((min, s) => (s.price < min.price ? s : min), priced[0]);
 }
 
+/**
+ * Price line for the booking rail and the mobile bar: "From $65/hr" for the
+ * cheapest priced service, or "Contact for pricing" with an "Ask for a
+ * quote" subline when nothing is priced.
+ */
+export function priceLineForServices(services, t, locale) {
+  const cheapest = cheapestPricedService(services);
+  if (!cheapest) {
+    return {
+      main: t('helperProfile.redesign.rail.contactForPricing'),
+      sub: t('helperProfile.redesign.rail.askForQuote'),
+    };
+  }
+  const amount = formatAmount(cheapest.price, 'USD', locale) ?? '';
+  let main = t('helperProfile.cta.startingAtPrice', { amount });
+  if (cheapest.priceUnit === 'hour') main += t('helperProfile.cta.perHour');
+  if (cheapest.priceUnit === 'flat') main += ` ${t('helperProfile.cta.flatRate')}`;
+  return { main, sub: null };
+}
+
 // ── Section summaries ───────────────────────────────────────────────────────
 
 export function computeAboutSummary(helper, t) {
@@ -129,14 +149,15 @@ export function computeLocationSummary(location, t) {
   const radius = radiusLabel(location);
   if (place && radius) return `${place} · ${radius}`;
   if (place) return place;
-  if (radius) return t('helperProfile.redesign.location.radiusOnly', { radius });
+  // No public place: the radius alone does not make the location listed
+  // (the hero's Service radius stat already carries it).
   return t('helperProfile.redesign.location.notListed');
 }
 
 export function computeGallerySummary(gallery, t) {
   const count = (gallery || []).length;
   if (count === 0) return t('helperProfile.redesign.gallery.none');
-  return t('helperProfile.gallery.photoCount', { count });
+  return t('helperProfile.redesign.gallery.count', { count });
 }
 
 export function computeTrustSummary(helper, t) {
