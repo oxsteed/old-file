@@ -7422,7 +7422,7 @@ export default function LearnModePage() {
                       disabled={code === preferredLanguage}
                       onChange={(e) => setLanguages((prev) => (e.target.checked
                         ? [...new Set([...(prev || []), code])]
-                        : (prev || []).filter((l) => l !== code)))}
+                        : (prev || []).filter((l) => l !== code)))} data-track="ui.97d473d449.161"
                     />
                   </label>
                 );
