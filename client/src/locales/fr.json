@@ -429,8 +429,8 @@
           "features": "Passer {{count}} fonctionnalités en {{level}} ?"
         },
         "confirmLead": {
-          "sectors": "Les secteurs sélectionnés passent en {{level}}. Les fonctionnalités déjà ouvertes suivent. Les fonctionnalités sous licence sont retenues.",
-          "features": "Les fonctionnalités sélectionnées passent en {{level}}. Les fonctionnalités sous licence sont retenues ou attendent un second administrateur."
+          "sectors": "Les secteurs sélectionnés passent en {{level}}. Les fonctionnalités déjà ouvertes suivent. Tout ce qui ouvrirait davantage l’accès attend un second administrateur ; les fonctionnalités sous licence sans licence enregistrée sont retenues.",
+          "features": "Les fonctionnalités sélectionnées passent en {{level}}. Tout passage à un niveau plus ouvert attend un second administrateur ; les fonctionnalités sous licence sans licence enregistrée sont retenues."
         },
         "mixed": "Mixte",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Fonctionnalités dont l’accès change",
           "skipped": "Ignorés",
           "skippedHint": "Déjà à ce niveau, en attente d’approbation ou réservés au personnel",
-          "heldBack": "Éléments sous licence retenus",
+          "heldBack": "Éléments retenus",
           "pending": "Second administrateur requis",
           "pendingCount": "{{count}} en attente"
         },
-        "heldBackTitle": "{{count}} éléments sous licence restent sur invitation.",
-        "heldBackBody": "Un changement ne les ouvre jamais ; il faut d’abord une licence enregistrée et un second administrateur.",
-        "pendingBody": "nécessitent un second administrateur car ils ouvriraient des fonctionnalités sous licence. Le reste s’applique immédiatement.",
+        "heldBackTitle": "{{count}} éléments restent sur invitation.",
+        "heldBackBody": "Un changement ne les ouvre jamais ; il faut d’abord lever la licence manquante ou la retenue juridique, puis un second administrateur approuve l’ouverture.",
+        "pendingBody": "nécessitent un second administrateur car ils ouvriraient davantage l’accès. Le reste s’applique immédiatement.",
         "reason": "Motif (obligatoire, inscrit au journal d’audit)",
         "reasonPlaceholder": "Pourquoi faites-vous ce changement ?",
-        "ack": "Je comprends que {{heldBack}} éléments sous licence restent inchangés et que {{pending}} changements attendent un second administrateur.",
+        "ack": "Je comprends que {{heldBack}} éléments restent inchangés et que {{pending}} changements attendent un second administrateur.",
         "ctaApply": "Appliquer à {{count}}",
         "ctaPending": "Demander l’approbation d’un second administrateur",
         "footnote": "{{count}} changent dès votre confirmation. Les {{pending}} qui nécessitent une approbation restent inchangés jusqu’à la validation d’un autre administrateur.",
@@ -3814,7 +3814,8 @@
     "deleted": "Supprimé",
     "continue": "Continuer",
     "confirmDeleteRule": "Supprimer cette règle ?",
-    "confirmDeleteProduct": "Supprimer ce produit ?"
+    "confirmDeleteProduct": "Supprimer ce produit ?",
+    "hide": "Masquer"
   },
   "jobs": {
     "title": "Détails de la mission",
@@ -13470,7 +13471,20 @@
       "typeMessage": "Tapez un message...",
       "failedSend": "Échec de l'envoi.",
       "failedEvidence": "Échec de la soumission des preuves.",
-      "evidenceRequired": "Veuillez fournir du texte ou des fichiers comme preuve."
+      "evidenceRequired": "Veuillez fournir du texte ou des fichiers comme preuve.",
+      "appealTitle": "Faire appel de cette décision",
+      "appealBody": "Si vous pensez que la décision a manqué quelque chose, expliquez ce qui s’est passé. Un autre administrateur examinera votre appel, et un appel accepté rouvre le litige pour une nouvelle décision. Faire appel ne déplace pas d’argent en soi.",
+      "appealPh": "Expliquez pourquoi la décision doit être réexaminée (au moins 20 caractères)…",
+      "appealReasonRequired": "Expliquez pourquoi la décision doit être réexaminée (au moins 20 caractères).",
+      "appealFailed": "Impossible d’envoyer l’appel.",
+      "submitAppeal": "Envoyer l’appel",
+      "appealSubmitted": "Votre appel a été envoyé. Un autre administrateur l’examinera.",
+      "appealPending": "Votre appel est en attente d’examen par un autre administrateur. Le litige reste en appel jusqu’à la décision.",
+      "evidenceShared": "Partagée",
+      "evidenceAdminOnly": "Admin seulement",
+      "shareEvidence": "Partager",
+      "unshareEvidence": "Ne plus partager",
+      "shareWithOtherParty": "Partager cette preuve avec l’autre partie"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "Un litige attend votre réponse. Répondre rapidement aide à le résoudre.",
     "nudge_verification_stalled": "Votre vérification d'identité n'est pas terminée. Voulez-vous de l'aide pour la reprendre ?",
     "nudge_email_unverified": "Votre adresse e-mail n'est pas encore vérifiée. La vérifier débloque davantage de fonctions OxSteed.",
-    "nudge_job_no_bids": "Votre travail n'a reçu aucune offre depuis {{days}} jours. Je peux vous suggérer comment le rendre plus attractif."
+    "nudge_job_no_bids": "Votre travail n'a reçu aucune offre depuis {{days}} jours. Je peux vous suggérer comment le rendre plus attractif.",
+    "requestCallback": "Demander un rappel",
+    "callbackTitle": "Demander un rappel",
+    "callbackBody": "Dites-nous quand vous joindre. Nous répondons d’abord dans l’application ; nous appelons seulement si vous demandez un appel.",
+    "callbackPhonePh": "Numéro de téléphone",
+    "callbackWindowPh": "Quand vous joindre ? (ex. : demain 9h-11h)",
+    "callbackInApp": "Message dans l’application",
+    "callbackByPhone": "Appel téléphonique",
+    "callbackSubmit": "Demander un rappel",
+    "callbackSubmitting": "Envoi…",
+    "callbackDone": "Votre demande a été envoyée. Un agent vous contactera dans la fenêtre demandée.",
+    "callbackFailed": "Impossible d’envoyer la demande.",
+    "callbackInvalid": "Ajoutez un numéro de téléphone et une fenêtre horaire."
   },
   "errorBoundary": {
     "title": "Une erreur s'est produite",
@@ -18457,6 +18483,8 @@
     "replaceEmailLabel": "E-mail",
     "replaceContact": "Remplacer le contact",
     "contactReplaced": "Contact remplacé.",
+    "contactReplacedSilent": "Contact remplacé. La personne précédente n’a pas été avertie : aucun courriel de mise à jour n’était enregistré pour elle.",
+    "replaceSilentHint": "Si la personne remplacée n’a aucun courriel de mise à jour enregistré, elle ne sera pas avertie du changement.",
     "contactReplaceFailed": "Impossible de remplacer le contact.",
     "renewLink": "Renouveler le lien",
     "linkRenewed": "Lien renouvelé.",
@@ -20652,6 +20680,13 @@
       "healthReason_noManager": "Aucun responsable",
       "healthReason_openException": "Exception ouverte",
       "healthReason_unavailableService": "Service indisponible",
+      "myLocationsTitle": "Mes emplacements",
+      "myLocationsSubtitle": "Les emplacements dont vous êtes le responsable, avec leur état et leurs demandes de support ouvertes.",
+      "myLocationsEmpty": "Vous n’êtes responsable d’aucun emplacement pour le moment.",
+      "myLocationsLoading": "Chargement de vos emplacements…",
+      "myLocationsLoadFailed": "Impossible de charger vos emplacements. Veuillez réessayer.",
+      "myLocationsTicketsTitle": "Demandes de support ouvertes",
+      "myLocationsTicketsEmpty": "Aucune demande de support ouverte pour cet emplacement.",
       "ticketsTitle": "Demandes d'assistance ouvertes",
       "ticketsSubtitle": "Demandes d'assistance liées à ce territoire, avec la demande et l'emplacement auxquels chacune appartient.",
       "ticketsEmpty": "Aucune demande ne correspond à ce filtre.",
@@ -28471,6 +28506,7 @@
     "noData": "Aucune donnée disponible",
     "scope": {
       "platformWide": "Totaux de toute la plateforme. Ces chiffres couvrent toute la plateforme, pas seulement vos positions.",
+      "positionPlatformWide": "Les totaux des utilisateurs et des aides restent à l’échelle de la plateforme : ils n’ont pas de ventilation par position.",
       "position_one": "Limité à vos positions ({{count}} entité).",
       "position_other": "Limité à vos positions ({{count}} entités)."
     },
@@ -28905,6 +28941,7 @@
       "empty": "Aucun élément de portfolio pour le moment. Ajoutez un exemple de travail ci-dessous.",
       "visiblePublic": "Public",
       "hidden": "Masqué",
+      "hiddenByDefault": "Les nouveaux éléments commencent masqués. Choisissez Public quand vous voulez qu’un élément apparaisse sur votre profil public.",
       "edit": "Modifier",
       "remove": "Supprimer",
       "editTitle": "Modifier l'élément du portfolio",
@@ -29509,7 +29546,12 @@
       "baselineSearch": "Rechercher des compétences…",
       "know": "Je sais faire",
       "learning": "En cours",
-      "clear": "Effacer"
+      "clear": "Effacer",
+      "languagesLabel": "Mes langues",
+      "languagesSave": "Enregistrer les langues",
+      "languagesSaved": "Langues enregistrées.",
+      "languagesError": "Impossible d'enregistrer vos langues.",
+      "goalKindSkill": "Compétence"
     },
     "completeTraining": {
       "title": "Terminer la formation",
@@ -29563,7 +29605,15 @@
       "remindersContinue": "Rappels pour reprendre la leçon",
       "remindersMilestones": "Rappels d’étapes",
       "remindersError": "Impossible d’enregistrer vos réglages de rappels.",
-      "remindersSaved": "Réglages de rappels enregistrés."
+      "remindersSaved": "Réglages de rappels enregistrés.",
+      "practiceFile": "Joindre un fichier (facultatif, un seul fichier)",
+      "practiceAttachment": "Fichier joint : {name}",
+      "practiceAttachmentDownload": "Télécharger le fichier",
+      "attachmentStatus": {
+        "pending": "En attente de révision",
+        "approved": "Approuvé",
+        "rejected": "Rejeté"
+      }
     },
     "getMentoring": {
       "title": "Trouver un mentor",
@@ -29642,7 +29692,12 @@
       "feedbackRevisionLabel": "Demander une révision (facultatif)",
       "feedbackRevisionPlaceholder": "Que devrait-il refaire ?",
       "feedbackSend": "Envoyer le retour",
-      "sentTitle": "Retours que j’ai envoyés"
+      "sentTitle": "Retours que j’ai envoyés",
+      "profilePendingApproval": "Votre profil de mentor attend l'approbation d'un administrateur. Il n'apparaît pas encore dans l'annuaire.",
+      "profileRejected": "Votre profil de mentor n'a pas été approuvé. Modifiez-le et enregistrez-le de nouveau pour demander un autre examen.",
+      "reassignRevokesNote": "Changer de mentor met fin à la relation actuelle et retire au mentor précédent l'accès à votre travail.",
+      "checkinsTitle": "Points à confirmer",
+      "checkinConfirm": "Confirmer le point"
     },
     "assessSkills": {
       "title": "Évaluer les compétences",
@@ -29971,7 +30026,7 @@
       "gapRequired": "Requis",
       "stepCompleteGuide": "Suivant : terminez le guide « {{title}} ».",
       "stepRequestAssessment": "Suivant : demandez une évaluation pour {{skill}}.",
-      "stepUpdateLanguage": "Suivant : définissez-la comme votre langue préférée.",
+      "stepUpdateLanguage": "Suivant : ajoutez cette langue à vos langues.",
       "stepGainExperience": "Suivant : terminez des guides pour atteindre le niveau {{band}}.",
       "stepCompleteGuides": "Suivant : terminez {{count}} guides de plus.",
       "stepAlreadyShown": "Déjà présenté.",
@@ -29998,7 +30053,8 @@
       "resultFinal": "Cette candidature est décidée.",
       "resultActive": "Cette candidature est toujours en cours.",
       "resultNotFound": "Ce lien de résultat n’est pas disponible.",
-      "resultLoading": "Chargement du résultat de la candidature…"
+      "resultLoading": "Chargement du résultat de la candidature…",
+      "checkinWaitingMentor": "En attente de la confirmation de ce point par votre mentor."
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -39594,7 +39650,10 @@
     "collapseGroup": "Réduire {{group}}",
     "expandGroup": "Développer {{group}}",
     "openCommandPalette": "Ouvrir la palette de commandes ({{shortcut}})",
-    "unifiedDashboard": "Tableau de bord unifié"
+    "unifiedDashboard": "Tableau de bord unifié",
+    "learnMentors": "Mentors Learn",
+    "supportCallbacks": "Rappels",
+    "queueOversight": "Supervision des files"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",
@@ -40582,7 +40641,22 @@
     "evidenceTitle": "Preuves",
     "messagesTitle": "Messages",
     "evidenceDeadline": "Date limite des preuves :",
-    "expired": "Expirée"
+    "expired": "Expirée",
+    "appealsTab": "Appels",
+    "appealsCount": "{{count}} appels en attente",
+    "noAppeals": "Aucun appel en attente.",
+    "appealBy": "Appel de {{name}}",
+    "appealDecidedBy": "Tranché par {{name}}",
+    "appealOriginalResolution": "Décision initiale : {{resolution}}",
+    "appealNotePh": "Note de décision (facultatif)",
+    "appealApprove": "Accepter l’appel",
+    "appealDeny": "Refuser l’appel",
+    "appealIndependenceNote": "Un appel est tranché par un administrateur différent de celui qui a tranché le litige.",
+    "reopen": "Rouvrir",
+    "reopenReasonPh": "Pourquoi rouvrir ce litige ? (au moins 10 caractères)",
+    "reopenReasonRequired": "Un motif de réouverture (au moins 10 caractères) est requis.",
+    "reopenConfirm": "Rouvrir le litige",
+    "reopenMoneyNote": "La réouverture confirme d’abord l’état du remboursement et ne déplace pas d’argent. Tout remboursement passe encore par une nouvelle décision."
   },
   "adminDisputeResolve": {
     "title": "Résoudre le litige",
@@ -40612,7 +40686,16 @@
     "resolve": "Résoudre le litige",
     "resolutionRequired": "Choisissez un type de résolution.",
     "notesRequired": "Les notes de résolution sont obligatoires.",
-    "refundRequired": "Saisissez le montant du remboursement partiel."
+    "refundRequired": "Saisissez le montant du remboursement partiel.",
+    "evidenceShared": "Partagée",
+    "evidenceAdminOnly": "Admin seulement",
+    "shareEvidence": "Partager",
+    "unshareEvidence": "Ne plus partager",
+    "reopenTitle": "Rouvrir ce litige",
+    "reopenBody": "Rouvrir renvoie le litige au statut ouvert pour une nouvelle décision. L’état du remboursement est confirmé d’abord et aucun argent ne bouge à cette étape.",
+    "reopenReasonPh": "Pourquoi rouvrir ce litige ? (au moins 10 caractères)",
+    "reopenReasonRequired": "Un motif de réouverture (au moins 10 caractères) est requis.",
+    "reopenConfirm": "Rouvrir le litige"
   },
   "adminSupportMetrics": {
     "title": "Tableau des métriques",
@@ -43561,7 +43644,16 @@
     "prev": "Précédent",
     "next": "Suivant",
     "pageOf": "Page {{page}} sur {{pages}}",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "attachmentsTitle": "Fichiers joints aux travaux pratiques",
+    "attachmentsDesc": "Fichiers joints par les apprenants à leurs travaux pratiques. Un fichier reste privé jusqu'à son approbation.",
+    "attachmentsEmpty": "Aucun fichier de travail pratique dans cet état.",
+    "attachmentsUnnamed": "Fichier sans nom",
+    "attachmentsDownload": "Télécharger le fichier",
+    "attachmentNotePlaceholder": "Note pour l'apprenant (obligatoire pour rejeter)",
+    "attachmentNoteRequired": "Ajoutez une note avant de rejeter un fichier.",
+    "attachmentReviewError": "Impossible d'examiner ce fichier.",
+    "attachmentDownloadError": "Impossible de télécharger ce fichier."
   },
   "adminSupportAgentChat": {
     "liveReady": "Support en direct prêt",
@@ -45416,7 +45508,7 @@
   "wsReliability.status.rolled_back": "Annulée",
   "wsReliability.status.failed": "Échouée",
   "wsReliability.status.applied": "Appliquée",
-  "wsReliability.releases.manualNote": "Les versions sont enregistrées ici manuellement. Aucun flux CI ou de déploiement pour le moment.",
+  "wsReliability.releases.manualNote": "Les déploiements s’enregistrent automatiquement au démarrage. Utilisez le formulaire pour les retours en arrière, les déploiements échoués et les corrections.",
   "wsReliability.releases.record": "Enregistrer une version",
   "wsReliability.releases.version": "Version",
   "wsReliability.releases.commitSha": "SHA du commit",
@@ -50368,7 +50460,10 @@
       "verificationTitle": "Liste de vérification de l’entreprise",
       "check": {
         "name": "Nom de l’entreprise",
-        "description": "Description d’au moins 40 caractères",
+        "category": "Catégorie de l’entreprise",
+        "restaurant_profile": "Profil du restaurant",
+        "menu": "Au moins un plat disponible au menu",
+        "description": "Description destinée aux clients",
         "contact_phone": "Téléphone de contact",
         "address": "Ville et État de l’entreprise",
         "service_area": "Zone de service",
@@ -52351,7 +52446,9 @@
           "liveChat": "Chat en direct",
           "sla": "SLA et métriques",
           "knowledgeBase": "Base de connaissances",
-          "messages": "Messages"
+          "messages": "Messages",
+          "callbacks": "Rappels",
+          "queueOversight": "Supervision des files"
         }
       },
       "content": {
@@ -52522,7 +52619,118 @@
         "legalHoldClearRequested": "Levée demandée. Un deuxième admin doit l’approuver.",
         "legalHoldSet": "Blocage juridique défini."
       },
-      "errorGeneric": "Cela n’a pas fonctionné. Veuillez réessayer."
+      "errorGeneric": "Cela n’a pas fonctionné. Veuillez réessayer.",
+      "provisioning": {
+        "title": "Demandes d’inscription du personnel et des appareils",
+        "hint": "Intentions d’inscription pour les comptes du personnel et des appareils qui nécessitent une décision de provisionnement. Décidez-les sur la page des demandes d’accès.",
+        "none": "Aucune demande d’inscription du personnel ou des appareils en attente.",
+        "review": "Examiner sur la page des demandes d’accès"
+      }
     }
-  }
+  },
+  "adminLearnMentors": {
+    "title": "Mentors et contenu Learn",
+    "description": "Approuvez les profils de mentor, associez les compétences aux guides et tenez à jour les traductions des guides.",
+    "loading": "Chargement…",
+    "reviewError": "Impossible d'enregistrer cet examen.",
+    "approve": "Approuver",
+    "reject": "Rejeter",
+    "delete": "Supprimer",
+    "statusPending": "En attente",
+    "statusApproved": "Approuvé",
+    "statusRejected": "Rejeté",
+    "statusAll": "Tous",
+    "queueTitle": "File d'approbation des mentors",
+    "queueDesc": "Les nouveaux profils de mentor attendent ici l'approbation d'un administrateur. Les profils non approuvés n'apparaissent pas dans l'annuaire.",
+    "queueEmpty": "Aucun profil de mentor dans cet état.",
+    "reviewNotePlaceholder": "Note pour le mentor (facultatif)",
+    "mappingsTitle": "Correspondances compétence vers guides",
+    "mappingsDesc": "Un objectif de compétence construit son parcours uniquement à partir des guides listés ici. Les compétences sont comparées exactement, jamais par partie de nom.",
+    "mappingsEmpty": "Aucune correspondance de compétence pour l’instant.",
+    "mappingError": "Impossible d'enregistrer cette correspondance.",
+    "mappingSkillLabel": "Compétence",
+    "mappingSkillPlaceholder": "Remplacement de rondelle",
+    "mappingGuidesLabel": "Guides pour cette compétence",
+    "mappingGuidesHint": "Maintenez Ctrl ou Cmd pour sélectionner plusieurs guides.",
+    "mappingSave": "Enregistrer la correspondance",
+    "translationsTitle": "Traductions des guides",
+    "translationsDesc": "Traductions humaines d'un guide dans une langue. Laissez une langue vide plutôt que de la traduire par machine.",
+    "translationError": "Impossible d'enregistrer cette traduction.",
+    "translationSaved": "Traduction enregistrée.",
+    "translationGuideLabel": "Guide",
+    "translationGuidePlaceholder": "Choisir un guide",
+    "translationLocaleLabel": "Langue",
+    "translationTitleLabel": "Titre traduit",
+    "translationTitlePlaceholder": "Titre traduit du guide",
+    "translationIntroLabel": "Introduction traduite",
+    "translationStepsLabel": "Étapes traduites (une par ligne)",
+    "translationStepsPlaceholder": "Une étape par ligne",
+    "translationSkillsLabel": "Compétences traduites (une par ligne)",
+    "translationSkillsPlaceholder": "Une compétence par ligne",
+    "translationSave": "Enregistrer la traduction"
+  },
+  "adminSupportCallbacks": {
+    "title": "Demandes de rappel",
+    "subtitle": "Les utilisateurs demandent un rappel avec une fenêtre, un fuseau horaire et un canal. D’abord dans l’application ; par téléphone seulement sur demande.",
+    "empty": "Aucune demande de rappel dans ce statut.",
+    "window": "Fenêtre",
+    "agent": "Agent",
+    "unknownRequester": "Demandeur inconnu",
+    "channelPhone": "Appel",
+    "channelInApp": "Dans l’application",
+    "markContacted": "Marquer contacté",
+    "markCompleted": "Marquer terminé",
+    "cancel": "Annuler",
+    "status": {
+      "pending": "En attente",
+      "contacted": "Contacté",
+      "completed": "Terminé",
+      "cancelled": "Annulé",
+      "all": "Toutes"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "Supervision des files",
+    "subtitle": "Files de support, d’incidents et de conformité sous une même règle de clôture : un responsable nommé, un âge visible et une liste de vérification avant toute clôture.",
+    "overdueOnly": "En retard seulement",
+    "bandsNote": "Le niveau 1 est le responsable, le niveau 2 le chef de file, le niveau 3 le responsable des opérations et le niveau 4 Emile. Les éléments rouverts montent d’un niveau à la première révision.",
+    "empty": "Aucun élément ouvert dans cette file.",
+    "queue": {
+      "support": "Support",
+      "incident": "Incidents",
+      "compliance": "Conformité"
+    },
+    "band1": "Niveau 1 : responsable",
+    "band2": "Niveau 2 : chef de file",
+    "band3": "Niveau 3 : responsable des opérations",
+    "band4": "Niveau 4 : Emile",
+    "moneyInvolved": "Argent en jeu",
+    "checklist": "{{met}} sur {{total}} vérifications",
+    "owner": "Responsable",
+    "unassigned": "(non assigné)",
+    "age": "Âge",
+    "sinceAction": "Depuis la dernière action",
+    "manage": "Gérer",
+    "closureChecklist": "Liste de vérification de clôture",
+    "secondPersonRequired": "Une deuxième personne doit clôturer cet élément : de l’argent, un accès ou une décision de sanctions est en jeu.",
+    "action": {
+      "close": "Clôturer",
+      "reopen": "Rouvrir",
+      "reassign": "Réassigner",
+      "escalate": "Escalader",
+      "verify": "Vérifier"
+    },
+    "closingNotePh": "Note de clôture : ce qui a été fait, quel argent (le cas échéant) a bougé, et sa référence",
+    "moneyReferencePh": "Référence d’argent (requise si de l’argent a bougé)",
+    "stepupChallengePh": "Identifiant du défi de vérification",
+    "stepupCodePh": "Code de vérification",
+    "reasonPh": "Motif",
+    "newOwnerPh": "Identifiant du nouveau responsable",
+    "rootCausePh": "Note de cause racine",
+    "moneyAccountedFor": "L’argent des clients est comptabilisé",
+    "confirmAction": "Confirmer"
+  },
+  "wsReliability.releases.source": "Source",
+  "wsReliability.releases.sourceAuto": "Auto",
+  "wsReliability.releases.sourceManual": "Manuel"
 }

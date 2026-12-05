@@ -927,6 +927,8 @@ async function handoff({ reviewerId, id, team = null, note = null, expectedVersi
  * issuance is never a silent dead end. The auto-opened exception writes
  * no history row: the issuance_reported history row already records the
  * failure, and the exception carries its own audit.
+ * D-1292 (G17-B7): the reference is REQUIRED for an issued report; the
+ * D-1061 "optional" reading is overruled for that outcome.
  */
 async function reportIssuance({ reviewerId, id, outcome, reference = null, note = null, expectedVersion }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
@@ -960,7 +962,17 @@ async function reportIssuance({ reviewerId, id, outcome, reference = null, note 
       error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
       throw error;
     }
-    const cleanReference = reference ? String(reference).slice(0, 200) : null;
+    // D-1292 (G17-B7): an issued report requires a reference (the account
+    // or credential id the team reports). An issuance without one is
+    // unauditable, so it is refused; a failed report keeps the reference
+    // optional. Checked after the transition so a not-yet-handed-off
+    // request still 409s instead of 400ing on the missing reference.
+    if (outcome === 'issued' && !(reference != null && String(reference).trim())) {
+      const error = err(400, 'validation_failed', 'A reference is required when the report is issued.');
+      error.fields = { reference: 'required' };
+      throw error;
+    }
+    const cleanReference = reference ? String(reference).trim().slice(0, 200) || null : null;
     const cleanNote = note ? String(note).slice(0, 2000) : null;
     const { rows } = await client.query(
       `UPDATE signup_provisioning_requests

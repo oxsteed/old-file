@@ -108,6 +108,13 @@ const PUBLIC_KEY_PREFIXES = [
   'tool-rentals/',
 ];
 
+// D-1303 (26): the Learn practice-submission storage target. Deliberately
+// NOT in PUBLIC_KEY_PREFIXES: a learner's practice file is private and
+// served only through signed download URLs minted at read time, after
+// the owner / mentor-consent / admin checks in the Learn controllers.
+// Moderation runs through the existing Learn submissions admin queue.
+const LEARN_SUBMISSION_FOLDER = 'learn-submissions';
+
 function isPublicKeyAllowed(key) {
   const normalized = normalizeKey(key);
   if (!normalized) return false;
@@ -527,6 +534,7 @@ module.exports = {
   uploadFile,
   getSignedDownloadUrl,
   deleteFile,
+  LEARN_SUBMISSION_FOLDER,
   listKeysByPrefix,
   listObjectsByPrefix,
   copyObject,

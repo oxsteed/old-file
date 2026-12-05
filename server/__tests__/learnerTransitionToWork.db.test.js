@@ -174,6 +174,10 @@ dbDescribe('transition to work against the real database', () => {
         categories: ['plumbing'],
         languages: ['en'],
       });
+    // D-1301 (24): the fixture mentor is admin-approved so consent and
+    // matching work in this suite.
+    await auth(request(app).post(`/api/learn/admin/learn-mentors/${mentorUser.id}/review`), adminUser)
+      .send({ decision: 'approve' });
     await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
       .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
     await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/matches`), learnerUser)
@@ -448,10 +452,26 @@ dbDescribe('transition to work against the real database', () => {
     expect(checkin.status).toBe(200);
     expect(checkin.body.assignment.mentorId).toBe(mentorUser.id);
     expect(checkin.body.assignment.mentorCheckinRequestedAt).toBeTruthy();
-    const checkinDone = await auth(request(app).post(`/api/learn/learner/first-assignments/${assignmentId}/mentor-checkin/complete`), learnerUser)
+    // D-1298 (21): the learner cannot complete their own check-in; only
+    // the mentor confirms it, from the mentor's check-in list.
+    const learnerDone = await auth(request(app).post(`/api/learn/learner/first-assignments/${assignmentId}/mentor-checkin/complete`), learnerUser)
+      .send({});
+    expect(learnerDone.status).toBe(409);
+    expect(learnerDone.body.code).toBe('checkin_requires_mentor_confirmation');
+    const mentorList = await auth(request(app).get('/api/learn/learner/mentor/checkins'), mentorUser);
+    expect(mentorList.status).toBe(200);
+    expect(mentorList.body.checkins.map((c) => c.id)).toContain(assignmentId);
+    const checkinDone = await auth(request(app).post(`/api/learn/learner/mentor/checkins/${assignmentId}/confirm`), mentorUser)
       .send({});
     expect(checkinDone.status).toBe(200);
     expect(checkinDone.body.assignment.mentorCheckinCompletedAt).toBeTruthy();
+    expect(checkinDone.body.assignment.mentorCheckinConfirmedBy).toBe(mentorUser.id);
+    const mentorListAfter = await auth(request(app).get('/api/learn/learner/mentor/checkins'), mentorUser);
+    expect(mentorListAfter.body.checkins.map((c) => c.id)).not.toContain(assignmentId);
+    const confirmAgain = await auth(request(app).post(`/api/learn/learner/mentor/checkins/${assignmentId}/confirm`), mentorUser)
+      .send({});
+    expect(confirmAgain.status).toBe(409);
+    expect(confirmAgain.body.code).toBe('checkin_completed');
 
     // Completing needs every item done.
     const earlyComplete = await auth(request(app).post(`/api/learn/learner/first-assignments/${assignmentId}/complete`), learnerUser)

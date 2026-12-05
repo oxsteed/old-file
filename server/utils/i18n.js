@@ -6,6 +6,8 @@ const T = {
   ...require('./mediaCreatorNotifications').creatorNotifications,
   ...require('./restaurantCreditOwnerNotifications').restaurantCreditOwnerNotifications,
   ...require('./disputeNotificationTemplates').disputeNotifications,
+  // Slice C (G18-A6/A7, Q11): escalation, callback, and queue notices.
+  ...require('./sliceCNotificationTemplates').sliceCNotifications,
   // G11 rental lifecycle notices (D-603 onwards).
   ...require('./toolRentalNotificationTemplates').toolRentalNotifications,
   // Analytics platform, Phase 2 Item 9: metric threshold alert titles.

@@ -6,9 +6,18 @@
 // Rules (server-side):
 //   - only the assigned helper, only status 'accepted', not arrived, and
 //     before the scheduled start (when the job has one);
-//   - no money moves: refused (409 handback_money_on_job) when the job has
-//     any live payment row, a held Credit payment, Credit collateral, or a
-//     confirmed off-platform payment; those cases use cancel or support;
+//   - D-1280 (G4-42): money-aware hand-back. Held money is released as
+//     part of the hand-back instead of refusing it: a held Credit payment
+//     is released in-transaction with the reopen (creditRail.releasePayment),
+//     a Credit collateral hold is released in-transaction and its metadata
+//     pointer cleared, and an authorized Stripe platform hold is refunded
+//     (idempotency-keyed) before the reopen transaction and marked refunded
+//     inside it. Money that already moved still refuses (409
+//     handback_money_on_job): a captured Credit payment, any other live
+//     payment row, or a confirmed off-platform payment; those cases use
+//     cancel or support. Never leave a hold stranded and never
+//     double-charge: the Stripe refund replays the same idempotency key on
+//     retry, and the Credit releases ride the reopen transaction.
 //   - refused when the work agreement is already active/completed (both
 //     signed): that is a cancellation, not a hand-back;
 //   - the helper's bid becomes 'withdrawn'; bids that were auto-rejected by
@@ -23,24 +32,38 @@ const { withTransaction } = require('../utils/transaction');
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const { sendNotification } = require('./notificationService');
+const creditRail = require('./paymentRails/creditRail');
+const changeOrder = require('./jobChangeOrderFinance');
+const chargeModel = require('./stripeChargeModel');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASONS = ['schedule_conflict', 'illness', 'outside_skills', 'travel', 'other'];
 
-async function moneyOnJob(db, job) {
-  const { rows: [p] } = await db.query(
-    `SELECT 1 FROM payments WHERE job_id = $1
-        AND status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired') LIMIT 1`, [job.id]);
-  if (p) return 'payment';
-  const { rows: [c] } = await db.query(
-    "SELECT 1 FROM job_credit_payments WHERE job_id = $1 AND status IN ('held', 'captured') LIMIT 1", [job.id]);
-  if (c) return 'credit_payment';
-  if (job.metadata && job.metadata.creditCollateralHoldId) return 'credit_collateral';
+// D-1280 (G4-42): classify the money attached to a job. Returns
+// { refuse } when money already moved, or the releasable pieces:
+// a held Credit payment, a Credit collateral hold id, and any authorized
+// Stripe platform holds (money parked on the platform, not moved).
+async function classifyMoney(db, job) {
+  const { rows: livePayments } = await db.query(
+    `SELECT id, charge_model, status, stripe_payment_intent_id FROM payments WHERE job_id = $1
+        AND status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')`, [job.id]);
+  const stripeAuthorized = [];
+  for (const payment of livePayments) {
+    if (payment.charge_model === 'platform_hold' && payment.status === 'authorized') {
+      stripeAuthorized.push(payment);
+    } else {
+      return { refuse: 'payment' };
+    }
+  }
+  const { rows: [creditPayment] } = await db.query(
+    "SELECT id, status FROM job_credit_payments WHERE job_id = $1 AND status IN ('held', 'captured') LIMIT 1", [job.id]);
+  if (creditPayment?.status === 'captured') return { refuse: 'credit_payment' };
+  const collateralHoldId = job.metadata?.creditCollateralHoldId || null;
   const { rows: [o] } = await db.query(
     `SELECT 1 FROM offline_payment_confirmations WHERE job_id = $1
         AND (customer_confirmed_at IS NOT NULL OR helper_confirmed_at IS NOT NULL) LIMIT 1`, [job.id]);
-  if (o) return 'offline_payment_confirmed';
-  return null;
+  if (o) return { refuse: 'offline_payment_confirmed' };
+  return { refuse: null, creditPayment: creditPayment || null, collateralHoldId, stripeAuthorized };
 }
 
 async function startOf(db, job) {
@@ -50,6 +73,31 @@ async function startOf(db, job) {
   return a?.start || job.scheduled_time || null;
 }
 
+async function loadAndCheckBasics(db, jobId, userId) {
+  const { rows: [job] } = await db.query(
+    `SELECT id, client_id, assigned_helper_id, status, arrived_at, scheduled_time, metadata, title
+       FROM jobs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [jobId]);
+  if (!job || String(job.assigned_helper_id) !== String(userId)) throw new AppError('Job not found', 404, 'not_found');
+  if (job.status !== 'accepted' || job.arrived_at) {
+    throw new AppError('Only hired jobs that have not started can be handed back', 409, 'handback_not_allowed');
+  }
+  const start = await startOf(db, job);
+  if (start && new Date(start).getTime() <= Date.now()) {
+    throw new AppError('The job start time has passed; cancel or contact support instead', 409, 'handback_after_start');
+  }
+  return job;
+}
+
+async function checkAgreement(db, job, userId) {
+  const { rows: [signed] } = await db.query(
+    "SELECT 1 FROM work_agreements WHERE job_id = $1 AND helper_id = $2 AND status IN ('active', 'completed') LIMIT 1", [job.id, userId]);
+  if (signed) throw new AppError('The work agreement is signed; cancel the job instead', 409, 'handback_agreement_signed');
+}
+
+function refuseMoney(money) {
+  throw new AppError('Money is already attached to this job; cancel or contact support instead', 409, 'handback_money_on_job', { money });
+}
+
 async function handBack(userId, jobId, body = {}) {
   if (!UUID.test(jobId || '')) throw new AppError('Invalid job', 400, 'validation_failed');
   const reasonCode = body.reasonCode;
@@ -57,23 +105,58 @@ async function handBack(userId, jobId, body = {}) {
   const note = body.note == null ? null : String(body.note).trim().slice(0, 1000) || null;
   if (reasonCode === 'other' && !note) throw new AppError('Validation failed', 400, 'validation_failed', { note: 'required for other' });
 
+  // Phase 1: lock and validate; classify money. Nothing moves yet.
+  const plan = await withTransaction(pool, async (db) => {
+    const job = await loadAndCheckBasics(db, jobId, userId);
+    const money = await classifyMoney(db, job);
+    if (money.refuse) refuseMoney(money.refuse);
+    await checkAgreement(db, job, userId);
+    return { job, money };
+  }, 'job_handback_validate');
+
+  // Phase 2: refund authorized Stripe platform holds before any DB
+  // mutation. The refund is idempotency-keyed per payment, so a retry
+  // after a later failure replays the same refund instead of
+  // double-refunding. If Stripe fails here nothing has changed: the job
+  // is still hired and the hold is still in place.
+  if (plan.money.stripeAuthorized.length) {
+    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    for (const payment of plan.money.stripeAuthorized) {
+      await chargeModel.releaseIntent(stripe, {
+        intentId: payment.stripe_payment_intent_id,
+        model: 'platform_hold',
+        idempotencyKey: `payment-hold-handback-refund:${payment.id}`,
+      });
+    }
+  }
+
+  // Phase 3: release Credit holds and reopen, atomically. Re-validate
+  // under the lock: the job may have changed between phases. Money is
+  // re-classified here so a payment captured between phases cannot slip
+  // through (it refuses, after the Stripe refund above; that direction
+  // is money-safe: the hold is back with the customer and the job stays
+  // hired until the customer re-funds it).
   const out = await withTransaction(pool, async (db) => {
-    const { rows: [job] } = await db.query(
-      `SELECT id, client_id, assigned_helper_id, status, arrived_at, scheduled_time, metadata, title
-         FROM jobs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [jobId]);
-    if (!job || String(job.assigned_helper_id) !== String(userId)) throw new AppError('Job not found', 404, 'not_found');
-    if (job.status !== 'accepted' || job.arrived_at) {
-      throw new AppError('Only hired jobs that have not started can be handed back', 409, 'handback_not_allowed');
+    const job = await loadAndCheckBasics(db, jobId, userId);
+    const money = await classifyMoney(db, job);
+    if (money.refuse) refuseMoney(money.refuse);
+    await checkAgreement(db, job, userId);
+
+    if (money.creditPayment) {
+      await creditRail.releasePayment(db, { job, reason: 'job_handback' });
     }
-    const start = await startOf(db, job);
-    if (start && new Date(start).getTime() <= Date.now()) {
-      throw new AppError('The job start time has passed; cancel or contact support instead', 409, 'handback_after_start');
+    if (money.collateralHoldId) {
+      await changeOrder.releaseCollateralHold(db, money.collateralHoldId, job.id, 'job_handback');
+      await db.query(
+        `UPDATE jobs SET metadata = COALESCE(metadata, '{}'::jsonb) - 'creditCollateralHoldId' - 'creditCollateralKey' WHERE id = $1`,
+        [job.id]);
     }
-    const money = await moneyOnJob(db, job);
-    if (money) throw new AppError('Money is already attached to this job; cancel or contact support instead', 409, 'handback_money_on_job', { money });
-    const { rows: [signed] } = await db.query(
-      "SELECT 1 FROM work_agreements WHERE job_id = $1 AND helper_id = $2 AND status IN ('active', 'completed') LIMIT 1", [job.id, userId]);
-    if (signed) throw new AppError('The work agreement is signed; cancel the job instead', 409, 'handback_agreement_signed');
+    for (const payment of money.stripeAuthorized) {
+      await db.query(
+        `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW()
+          WHERE id = $1 AND status = 'authorized'`,
+        [payment.id]);
+    }
 
     // The hire stamps the accepted bid and auto-rejects the others with the
     // same transaction NOW(), so that timestamp identifies them.

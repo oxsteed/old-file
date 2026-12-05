@@ -340,6 +340,12 @@ async function applyForCreditParticipation({ userId, participantType, businessId
   }
   const result = await withTransaction(pool, async (client) => {
     await assertCreditParticipantsReady(client);
+    // D-1348 (#888-3 correction): the launch gate moved out of this
+    // service into the endpoint controller (oxsteedCreditController.
+    // applyForCredit), which is the only production caller. Gating here
+    // broke direct callers: re-apply after suspend/revoke (RC-19) threw
+    // 503 whenever the rail flag was off. The service keeps the
+    // participants-ready check; the endpoint enforces the rail flag.
 
     // Sibling schema: exactly one subject column per type.
     let restaurantId = null;

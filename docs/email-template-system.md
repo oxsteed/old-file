@@ -35,6 +35,17 @@ The branded header shows the OxSteed logo above the wordmark
 - The value is escaped before it is embedded in the `<img src>`; a relative
   or malformed value is used as-is, so keep it an absolute `https://` URL.
 
+## Business postal address (CAN-SPAM)
+
+- `OXSTEED_BUSINESS_POSTAL_ADDRESS` (optional, Coolify env, Emile's domain):
+  OxSteed's registered business postal address, rendered in the mail footer
+  (US CAN-SPAM requires a valid physical postal address). Multi-line values
+  are supported; newlines become `<br>` in the HTML version and stay
+  newlines in the text version.
+- Default (no var set): no address line is rendered. The address value
+  itself does not exist in config yet; until Emile supplies the registered
+  address, the footer omits it rather than inventing one (D-1290).
+
 ## Delivery safeguards
 
 `sendEmail` continues to use Resend's `Idempotency-Key` when a caller supplies

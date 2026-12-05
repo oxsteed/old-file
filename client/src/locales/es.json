@@ -429,8 +429,8 @@
           "features": "¿Pasar {{count}} funciones a {{level}}?"
         },
         "confirmLead": {
-          "sectors": "Los sectores seleccionados pasan a {{level}}. Las funciones ya abiertas los siguen. Las funciones con licencia se retienen.",
-          "features": "Las funciones seleccionadas pasan a {{level}}. Las funciones con licencia se retienen o esperan a un segundo administrador."
+          "sectors": "Los sectores seleccionados pasan a {{level}}. Las funciones ya abiertas los siguen. Todo lo que abriría más el acceso espera a un segundo administrador; las funciones con licencia sin licencia registrada se retienen.",
+          "features": "Las funciones seleccionadas pasan a {{level}}. Todo lo que pase a un nivel más abierto espera a un segundo administrador; las funciones con licencia sin licencia registrada se retienen."
         },
         "mixed": "Mixto",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Funciones cuyo acceso cambia",
           "skipped": "Omitidos",
           "skippedHint": "Ya están en ese nivel, esperan aprobación o son solo para personal",
-          "heldBack": "Elementos con licencia retenidos",
+          "heldBack": "Elementos retenidos",
           "pending": "Requiere un segundo administrador",
           "pendingCount": "{{count}} en espera"
         },
-        "heldBackTitle": "{{count}} elementos con licencia siguen en solo con invitación.",
-        "heldBackBody": "Un cambio nunca los abre; primero se necesita una licencia registrada y un segundo administrador.",
-        "pendingBody": "requieren un segundo administrador porque abrirían funciones con licencia. El resto se aplica de inmediato.",
+        "heldBackTitle": "{{count}} elementos siguen en solo con invitación.",
+        "heldBackBody": "Un cambio nunca los abre; primero hay que resolver la licencia que falta o la retención legal, y luego un segundo administrador aprueba la apertura.",
+        "pendingBody": "requieren un segundo administrador porque abrirían más el acceso. El resto se aplica de inmediato.",
         "reason": "Motivo (obligatorio, queda en el registro de auditoría)",
         "reasonPlaceholder": "¿Por qué haces este cambio?",
-        "ack": "Entiendo que {{heldBack}} elementos con licencia no cambian y que {{pending}} cambios esperan a un segundo administrador.",
+        "ack": "Entiendo que {{heldBack}} elementos no cambian y que {{pending}} cambios esperan a un segundo administrador.",
         "ctaApply": "Aplicar a {{count}}",
         "ctaPending": "Solicitar aprobación de un segundo administrador",
         "footnote": "{{count}} cambian en cuanto confirmes. Los {{pending}} que requieren aprobación no cambian hasta que otro administrador los apruebe.",
@@ -3814,7 +3814,8 @@
     "deleted": "Eliminado",
     "continue": "Continuar",
     "confirmDeleteRule": "¿Eliminar esta regla?",
-    "confirmDeleteProduct": "¿Eliminar este producto?"
+    "confirmDeleteProduct": "¿Eliminar este producto?",
+    "hide": "Ocultar"
   },
   "jobs": {
     "title": "Detalles del Trabajo",
@@ -13470,7 +13471,20 @@
       "typeMessage": "Escribe un mensaje...",
       "failedSend": "Error al enviar.",
       "failedEvidence": "Error al presentar evidencia.",
-      "evidenceRequired": "Por favor proporciona texto o archivos como evidencia."
+      "evidenceRequired": "Por favor proporciona texto o archivos como evidencia.",
+      "appealTitle": "Apelar esta decisión",
+      "appealBody": "Si crees que la decisión pasó algo por alto, explica lo que ocurrió. Otro administrador revisará tu apelación, y una apelación aprobada reabre la disputa para una nueva decisión. Apelar no mueve dinero por sí solo.",
+      "appealPh": "Explica por qué se debe revisar la decisión (al menos 20 caracteres)...",
+      "appealReasonRequired": "Explica por qué se debe revisar la decisión (al menos 20 caracteres).",
+      "appealFailed": "No se pudo enviar la apelación.",
+      "submitAppeal": "Enviar apelación",
+      "appealSubmitted": "Tu apelación fue enviada. Otro administrador la revisará.",
+      "appealPending": "Tu apelación está pendiente de revisión por otro administrador. La disputa permanece en apelación hasta que se decida.",
+      "evidenceShared": "Compartida",
+      "evidenceAdminOnly": "Solo administradores",
+      "shareEvidence": "Compartir",
+      "unshareEvidence": "Dejar de compartir",
+      "shareWithOtherParty": "Compartir esta evidencia con la otra parte"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "Una disputa espera tu respuesta. Responder pronto ayuda a resolverla.",
     "nudge_verification_stalled": "Tu verificación de identidad no ha terminado. ¿Quieres ayuda para retomarla?",
     "nudge_email_unverified": "Tu correo electrónico aún no está verificado. Verificarlo desbloquea más funciones de OxSteed.",
-    "nudge_job_no_bids": "Tu trabajo no ha recibido ofertas en {{days}} días. Puedo sugerirte cómo hacerlo más atractivo."
+    "nudge_job_no_bids": "Tu trabajo no ha recibido ofertas en {{days}} días. Puedo sugerirte cómo hacerlo más atractivo.",
+    "requestCallback": "Solicitar una devolución de llamada",
+    "callbackTitle": "Solicitar una devolución de llamada",
+    "callbackBody": "Dinos cuándo contactarte. Respondemos primero en la app; solo llamamos si pides una llamada.",
+    "callbackPhonePh": "Número de teléfono",
+    "callbackWindowPh": "¿Cuándo te contactamos? (ej.: mañana 9-11 a. m.)",
+    "callbackInApp": "Mensaje en la app",
+    "callbackByPhone": "Llamada telefónica",
+    "callbackSubmit": "Solicitar devolución de llamada",
+    "callbackSubmitting": "Enviando...",
+    "callbackDone": "Tu solicitud fue enviada. Un agente te contactará en la ventana que pediste.",
+    "callbackFailed": "No se pudo enviar la solicitud.",
+    "callbackInvalid": "Agrega un número de teléfono y una ventana horaria."
   },
   "errorBoundary": {
     "title": "Algo salió mal",
@@ -18457,6 +18483,8 @@
     "replaceEmailLabel": "Correo",
     "replaceContact": "Reemplazar contacto",
     "contactReplaced": "Contacto reemplazado.",
+    "contactReplacedSilent": "Contacto reemplazado. No se notificó a la persona anterior: no tenía un correo de actualizaciones registrado.",
+    "replaceSilentHint": "Si la persona reemplazada no tiene un correo de actualizaciones registrado, no se le notificará el cambio.",
     "contactReplaceFailed": "No se pudo reemplazar el contacto.",
     "renewLink": "Renovar enlace",
     "linkRenewed": "Enlace renovado.",
@@ -20652,6 +20680,13 @@
       "healthReason_noManager": "Sin gerente",
       "healthReason_openException": "Excepción abierta",
       "healthReason_unavailableService": "Servicio no disponible",
+      "myLocationsTitle": "Mis ubicaciones",
+      "myLocationsSubtitle": "Las ubicaciones donde eres gerente responsable, con su estado y sus solicitudes de soporte abiertas.",
+      "myLocationsEmpty": "Aún no eres gerente de ninguna ubicación.",
+      "myLocationsLoading": "Cargando tus ubicaciones…",
+      "myLocationsLoadFailed": "No se pudieron cargar tus ubicaciones. Inténtalo de nuevo.",
+      "myLocationsTicketsTitle": "Solicitudes de soporte abiertas",
+      "myLocationsTicketsEmpty": "No hay solicitudes de soporte abiertas para esta ubicación.",
       "ticketsTitle": "Solicitudes de soporte abiertas",
       "ticketsSubtitle": "Solicitudes de soporte vinculadas a este territorio, con la solicitud y la ubicación a las que pertenece cada una.",
       "ticketsEmpty": "Ninguna solicitud coincide con este filtro.",
@@ -28471,6 +28506,7 @@
     "noData": "Aún no hay datos",
     "scope": {
       "platformWide": "Totales de toda la plataforma. Estas cifras cubren toda la plataforma, no solo sus posiciones.",
+      "positionPlatformWide": "Los totales de usuarios y ayudantes siguen siendo de toda la plataforma: no tienen desglose por posición.",
       "position_one": "Limitado a sus posiciones ({{count}} entidad).",
       "position_other": "Limitado a sus posiciones ({{count}} entidades)."
     },
@@ -28905,6 +28941,7 @@
       "empty": "Aún no hay elementos en el portafolio. Añade una muestra de trabajo abajo.",
       "visiblePublic": "Público",
       "hidden": "Oculto",
+      "hiddenByDefault": "Los elementos nuevos empiezan ocultos. Elige Público cuando quieras mostrar un elemento en tu perfil público.",
       "edit": "Editar",
       "remove": "Eliminar",
       "editTitle": "Editar elemento del portafolio",
@@ -29509,7 +29546,12 @@
       "baselineSearch": "Buscar habilidades…",
       "know": "Ya la sé",
       "learning": "Aprendiendo",
-      "clear": "Quitar"
+      "clear": "Quitar",
+      "languagesLabel": "Mis idiomas",
+      "languagesSave": "Guardar idiomas",
+      "languagesSaved": "Idiomas guardados.",
+      "languagesError": "No se pudieron guardar tus idiomas.",
+      "goalKindSkill": "Habilidad"
     },
     "completeTraining": {
       "title": "Completar la formación",
@@ -29563,7 +29605,15 @@
       "remindersContinue": "Recordatorios para continuar la lección",
       "remindersMilestones": "Recordatorios de hitos",
       "remindersError": "No se pudieron guardar tus ajustes de recordatorios.",
-      "remindersSaved": "Ajustes de recordatorios guardados."
+      "remindersSaved": "Ajustes de recordatorios guardados.",
+      "practiceFile": "Adjuntar un archivo (opcional, un archivo)",
+      "practiceAttachment": "Archivo adjunto: {name}",
+      "practiceAttachmentDownload": "Descargar archivo",
+      "attachmentStatus": {
+        "pending": "Pendiente de revisión",
+        "approved": "Aprobado",
+        "rejected": "Rechazado"
+      }
     },
     "getMentoring": {
       "title": "Recibir mentoría",
@@ -29642,7 +29692,12 @@
       "feedbackRevisionLabel": "Pedir una revisión (opcional)",
       "feedbackRevisionPlaceholder": "¿Qué debería rehacer?",
       "feedbackSend": "Enviar comentario",
-      "sentTitle": "Comentarios que envié"
+      "sentTitle": "Comentarios que envié",
+      "profilePendingApproval": "Tu perfil de mentor espera la aprobación de un administrador. Todavía no aparece en el directorio.",
+      "profileRejected": "Tu perfil de mentor no fue aprobado. Edítalo y guárdalo de nuevo para pedir otra revisión.",
+      "reassignRevokesNote": "Al cambiar de mentor se termina la asignación actual y se revoca el acceso del mentor anterior a tu trabajo.",
+      "checkinsTitle": "Revisiones por confirmar",
+      "checkinConfirm": "Confirmar revisión"
     },
     "assessSkills": {
       "title": "Evaluar habilidades",
@@ -29971,7 +30026,7 @@
       "gapRequired": "Requerido",
       "stepCompleteGuide": "Siguiente: completa la guía “{{title}}”.",
       "stepRequestAssessment": "Siguiente: solicita una evaluación para {{skill}}.",
-      "stepUpdateLanguage": "Siguiente: configúralo como tu idioma preferido.",
+      "stepUpdateLanguage": "Siguiente: añade este idioma a tus idiomas.",
       "stepGainExperience": "Siguiente: completa guías para llegar al nivel {{band}}.",
       "stepCompleteGuides": "Siguiente: completa {{count}} guías más.",
       "stepAlreadyShown": "Ya mostrado.",
@@ -29998,7 +30053,8 @@
       "resultFinal": "Esta solicitud está decidida.",
       "resultActive": "Esta solicitud sigue en curso.",
       "resultNotFound": "Este enlace de resultado no está disponible.",
-      "resultLoading": "Cargando el resultado de la solicitud…"
+      "resultLoading": "Cargando el resultado de la solicitud…",
+      "checkinWaitingMentor": "Esperando que tu mentor confirme esta revisión."
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -39594,7 +39650,10 @@
     "collapseGroup": "Contraer {{group}}",
     "expandGroup": "Expandir {{group}}",
     "openCommandPalette": "Abrir la paleta de comandos ({{shortcut}})",
-    "unifiedDashboard": "Panel unificado"
+    "unifiedDashboard": "Panel unificado",
+    "learnMentors": "Mentores de Learn",
+    "supportCallbacks": "Devoluciones de llamada",
+    "queueOversight": "Supervisión de colas"
   },
   "adminProfileVisibility": {
     "title": "Visibilidad de perfiles",
@@ -40582,7 +40641,22 @@
     "evidenceTitle": "Pruebas",
     "messagesTitle": "Mensajes",
     "evidenceDeadline": "Fecha límite de pruebas:",
-    "expired": "Vencida"
+    "expired": "Vencida",
+    "appealsTab": "Apelaciones",
+    "appealsCount": "{{count}} apelaciones pendientes",
+    "noAppeals": "No hay apelaciones pendientes.",
+    "appealBy": "Apelación de {{name}}",
+    "appealDecidedBy": "Decidida por {{name}}",
+    "appealOriginalResolution": "Decisión original: {{resolution}}",
+    "appealNotePh": "Nota de decisión (opcional)",
+    "appealApprove": "Aprobar apelación",
+    "appealDeny": "Rechazar apelación",
+    "appealIndependenceNote": "Una apelación la decide un administrador distinto del que decidió la disputa.",
+    "reopen": "Reabrir",
+    "reopenReasonPh": "¿Por qué reabrir esta disputa? (al menos 10 caracteres)",
+    "reopenReasonRequired": "Se requiere un motivo de reapertura (al menos 10 caracteres).",
+    "reopenConfirm": "Reabrir disputa",
+    "reopenMoneyNote": "La reapertura confirma primero el estado del reembolso y no mueve dinero. Cualquier reembolso sigue pasando por una nueva decisión."
   },
   "adminDisputeResolve": {
     "title": "Resolver disputa",
@@ -40612,7 +40686,16 @@
     "resolve": "Resolver disputa",
     "resolutionRequired": "Selecciona un tipo de resolución.",
     "notesRequired": "Las notas de resolución son obligatorias.",
-    "refundRequired": "Introduce el importe del reembolso parcial."
+    "refundRequired": "Introduce el importe del reembolso parcial.",
+    "evidenceShared": "Compartida",
+    "evidenceAdminOnly": "Solo administradores",
+    "shareEvidence": "Compartir",
+    "unshareEvidence": "Dejar de compartir",
+    "reopenTitle": "Reabrir esta disputa",
+    "reopenBody": "Reabrir devuelve la disputa a abierta para una nueva decisión. El estado del reembolso se confirma primero y no se mueve dinero en este paso.",
+    "reopenReasonPh": "¿Por qué reabrir esta disputa? (al menos 10 caracteres)",
+    "reopenReasonRequired": "Se requiere un motivo de reapertura (al menos 10 caracteres).",
+    "reopenConfirm": "Reabrir disputa"
   },
   "adminSupportMetrics": {
     "title": "Panel de métricas",
@@ -43561,7 +43644,16 @@
     "prev": "Anterior",
     "next": "Siguiente",
     "pageOf": "Página {{page}} de {{pages}}",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "attachmentsTitle": "Archivos adjuntos de práctica",
+    "attachmentsDesc": "Archivos que los estudiantes adjuntaron a su trabajo de práctica. Un archivo es privado hasta que se aprueba.",
+    "attachmentsEmpty": "No hay archivos de práctica en este estado.",
+    "attachmentsUnnamed": "Archivo sin nombre",
+    "attachmentsDownload": "Descargar archivo",
+    "attachmentNotePlaceholder": "Nota para el estudiante (obligatoria para rechazar)",
+    "attachmentNoteRequired": "Añade una nota antes de rechazar un archivo.",
+    "attachmentReviewError": "No se pudo revisar este archivo.",
+    "attachmentDownloadError": "No se pudo descargar este archivo."
   },
   "adminSupportAgentChat": {
     "liveReady": "Soporte en vivo listo",
@@ -45416,7 +45508,7 @@
   "wsReliability.status.rolled_back": "Revertida",
   "wsReliability.status.failed": "Fallida",
   "wsReliability.status.applied": "Aplicada",
-  "wsReliability.releases.manualNote": "Las versiones se registran aquí manualmente. Aún no hay fuente de CI o despliegue.",
+  "wsReliability.releases.manualNote": "Los despliegues se registran solos automáticamente al iniciar. Usa el formulario para reversiones, despliegues fallidos y correcciones.",
   "wsReliability.releases.record": "Registrar versión",
   "wsReliability.releases.version": "Versión",
   "wsReliability.releases.commitSha": "SHA del commit",
@@ -50368,7 +50460,10 @@
       "verificationTitle": "Lista de verificación del negocio",
       "check": {
         "name": "Nombre del negocio",
-        "description": "Descripción de al menos 40 caracteres",
+        "category": "Categoría del negocio",
+        "restaurant_profile": "Perfil del restaurante",
+        "menu": "Al menos un plato disponible en el menú",
+        "description": "Descripción para los clientes",
         "contact_phone": "Teléfono de contacto",
         "address": "Ciudad y estado del negocio",
         "service_area": "Zona de servicio",
@@ -52351,7 +52446,9 @@
           "liveChat": "Chat en vivo",
           "sla": "SLA y métricas",
           "knowledgeBase": "Base de conocimientos",
-          "messages": "Mensajes"
+          "messages": "Mensajes",
+          "callbacks": "Devoluciones de llamada",
+          "queueOversight": "Supervisión de colas"
         }
       },
       "content": {
@@ -52522,7 +52619,118 @@
         "legalHoldClearRequested": "Liberación solicitada. Un segundo administrador debe aprobarla.",
         "legalHoldSet": "Retención legal establecida."
       },
-      "errorGeneric": "Eso no funcionó. Inténtalo de nuevo."
+      "errorGeneric": "Eso no funcionó. Inténtalo de nuevo.",
+      "provisioning": {
+        "title": "Solicitudes de registro de personal y dispositivos",
+        "hint": "Intenciones de registro para cuentas de personal y dispositivos que necesitan una decisión de aprovisionamiento. Decídelas en la página de solicitudes de acceso.",
+        "none": "No hay solicitudes pendientes de registro de personal o dispositivos.",
+        "review": "Revisar en la página de solicitudes de acceso"
+      }
     }
-  }
+  },
+  "adminLearnMentors": {
+    "title": "Mentores y contenido de Learn",
+    "description": "Aprueba perfiles de mentor, asigna habilidades a guías y mantén las traducciones de las guías.",
+    "loading": "Cargando…",
+    "reviewError": "No se pudo guardar esta revisión.",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "delete": "Eliminar",
+    "statusPending": "Pendiente",
+    "statusApproved": "Aprobado",
+    "statusRejected": "Rechazado",
+    "statusAll": "Todos",
+    "queueTitle": "Cola de aprobación de mentores",
+    "queueDesc": "Los perfiles nuevos de mentor esperan aquí hasta que un administrador los apruebe. Los perfiles sin aprobar no aparecen en el directorio.",
+    "queueEmpty": "No hay perfiles de mentor en este estado.",
+    "reviewNotePlaceholder": "Nota para el mentor (opcional)",
+    "mappingsTitle": "Asignaciones de habilidad a guías",
+    "mappingsDesc": "Un objetivo de habilidad construye su ruta solo con las guías listadas aquí. Las habilidades se comparan de forma exacta, nunca por parte del nombre.",
+    "mappingsEmpty": "Aún no hay asignaciones de habilidad.",
+    "mappingError": "No se pudo guardar esta asignación.",
+    "mappingSkillLabel": "Habilidad",
+    "mappingSkillPlaceholder": "Reemplazo de arandela",
+    "mappingGuidesLabel": "Guías para esta habilidad",
+    "mappingGuidesHint": "Mantén Ctrl o Cmd para elegir más de una guía.",
+    "mappingSave": "Guardar asignación",
+    "translationsTitle": "Traducciones de guías",
+    "translationsDesc": "Traducciones humanas de una guía en un idioma. Deja un idioma vacío antes que traducirlo con una máquina.",
+    "translationError": "No se pudo guardar esta traducción.",
+    "translationSaved": "Traducción guardada.",
+    "translationGuideLabel": "Guía",
+    "translationGuidePlaceholder": "Elige una guía",
+    "translationLocaleLabel": "Idioma",
+    "translationTitleLabel": "Título traducido",
+    "translationTitlePlaceholder": "Título traducido de la guía",
+    "translationIntroLabel": "Introducción traducida",
+    "translationStepsLabel": "Pasos traducidos (uno por línea)",
+    "translationStepsPlaceholder": "Un paso por línea",
+    "translationSkillsLabel": "Habilidades traducidas (una por línea)",
+    "translationSkillsPlaceholder": "Una habilidad por línea",
+    "translationSave": "Guardar traducción"
+  },
+  "adminSupportCallbacks": {
+    "title": "Solicitudes de devolución de llamada",
+    "subtitle": "Los usuarios piden una devolución de llamada con ventana, zona horaria y canal. Primero en la app; por teléfono solo si lo piden.",
+    "empty": "No hay solicitudes en este estado.",
+    "window": "Ventana",
+    "agent": "Agente",
+    "unknownRequester": "Solicitante desconocido",
+    "channelPhone": "Llamada",
+    "channelInApp": "En la app",
+    "markContacted": "Marcar contactado",
+    "markCompleted": "Marcar completado",
+    "cancel": "Cancelar",
+    "status": {
+      "pending": "Pendiente",
+      "contacted": "Contactado",
+      "completed": "Completado",
+      "cancelled": "Cancelado",
+      "all": "Todas"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "Supervisión de colas",
+    "subtitle": "Colas de soporte, incidentes y cumplimiento bajo una sola regla de cierre: un responsable nombrado, una antigüedad visible y una lista de verificación antes de cerrar.",
+    "overdueOnly": "Solo vencidos",
+    "bandsNote": "El nivel 1 es el responsable, el nivel 2 el líder de cola, el nivel 3 el líder de operaciones y el nivel 4 Emile. Los elementos reabiertos suben un nivel en la primera revisión.",
+    "empty": "No hay elementos abiertos en esta cola.",
+    "queue": {
+      "support": "Soporte",
+      "incident": "Incidentes",
+      "compliance": "Cumplimiento"
+    },
+    "band1": "Nivel 1: responsable",
+    "band2": "Nivel 2: líder de cola",
+    "band3": "Nivel 3: líder de operaciones",
+    "band4": "Nivel 4: Emile",
+    "moneyInvolved": "Dinero involucrado",
+    "checklist": "{{met}} de {{total}} verificaciones",
+    "owner": "Responsable",
+    "unassigned": "(sin asignar)",
+    "age": "Antigüedad",
+    "sinceAction": "Desde la última acción",
+    "manage": "Gestionar",
+    "closureChecklist": "Lista de verificación de cierre",
+    "secondPersonRequired": "Una segunda persona debe cerrar este elemento: hay dinero, acceso o una decisión de sanciones.",
+    "action": {
+      "close": "Cerrar",
+      "reopen": "Reabrir",
+      "reassign": "Reasignar",
+      "escalate": "Escalar",
+      "verify": "Verificar"
+    },
+    "closingNotePh": "Nota de cierre: qué se hizo, qué dinero (si hubo) se movió y su referencia",
+    "moneyReferencePh": "Referencia de dinero (obligatoria si se movió dinero)",
+    "stepupChallengePh": "Id del desafío de verificación",
+    "stepupCodePh": "Código de verificación",
+    "reasonPh": "Motivo",
+    "newOwnerPh": "Id del nuevo responsable",
+    "rootCausePh": "Nota de causa raíz",
+    "moneyAccountedFor": "El dinero del cliente está contabilizado",
+    "confirmAction": "Confirmar"
+  },
+  "wsReliability.releases.source": "Origen",
+  "wsReliability.releases.sourceAuto": "Automático",
+  "wsReliability.releases.sourceManual": "Manual"
 }

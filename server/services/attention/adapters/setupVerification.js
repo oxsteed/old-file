@@ -36,7 +36,10 @@ async function collect(business, ctx) {
 
     // Saved navigation markers are not evidence of readiness. Published
     // businesses historically save "complete" without adding it to the array.
-    const current = readiness.checks.find(check => !check.complete)?.id || 'publish';
+    // D-1279 (BO-A5): the current step is the first incomplete REQUIRED
+    // check. Optional rows (hours, phone, logo, ...) are polish, not the
+    // launch step; pointing at one would flag a publish-ready business.
+    const current = readiness.checks.find(check => check.required && !check.complete)?.id || 'publish';
     const isComplete = readiness.readyToPublish && isBusinessPublished(readiness.business);
 
     if (!isComplete) {

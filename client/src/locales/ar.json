@@ -429,8 +429,8 @@
           "features": "تحويل {{count}} ميزة إلى {{level}}؟"
         },
         "confirmLead": {
-          "sectors": "تنتقل القطاعات المحددة إلى {{level}}. تتبعها الميزات المفتوحة أصلًا. تُستبقى الميزات المرخّصة.",
-          "features": "تنتقل الميزات المحددة إلى {{level}}. تُستبقى الميزات المرخّصة أو تنتظر مشرفًا ثانيًا."
+          "sectors": "تنتقل القطاعات المحددة إلى {{level}}. تتبعها الميزات المفتوحة أصلًا. أي شيء من شأنه فتح الوصول أكثر ينتظر مشرفًا ثانيًا؛ وتُستبقى الميزات المرخّصة التي بلا ترخيص مسجّل.",
+          "features": "تنتقل الميزات المحددة إلى {{level}}. أي انتقال إلى مستوى أكثر انفتاحًا ينتظر مشرفًا ثانيًا؛ وتُستبقى الميزات المرخّصة التي بلا ترخيص مسجّل."
         },
         "mixed": "مختلط",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "ميزات يتغير وصولها",
           "skipped": "تم تخطيها",
           "skippedHint": "على هذا المستوى أصلًا أو بانتظار الموافقة أو للموظفين فقط",
-          "heldBack": "عناصر مرخّصة مُستبقاة",
+          "heldBack": "عناصر مُستبقاة",
           "pending": "تحتاج مشرفًا ثانيًا",
           "pendingCount": "{{count}} بالانتظار"
         },
-        "heldBackTitle": "تبقى {{count}} عناصر مرخّصة بالدعوة فقط.",
-        "heldBackBody": "لا يفتحها أي تغيير أبدًا؛ يلزم أولًا ترخيص مسجَّل ومشرف ثانٍ.",
-        "pendingBody": "تحتاج مشرفًا ثانيًا لأنها ستفتح ميزات مرخّصة. يُطبَّق الباقي فورًا.",
+        "heldBackTitle": "تبقى {{count}} عناصر بالدعوة فقط.",
+        "heldBackBody": "لا يفتحها أي تغيير أبدًا؛ يجب أولًا حلّ الترخيص المفقود أو الحجز القانوني، ثم يوافق مشرف ثانٍ على الفتح.",
+        "pendingBody": "تحتاج مشرفًا ثانيًا لأنها ستفتح الوصول أكثر. يُطبَّق الباقي فورًا.",
         "reason": "السبب (مطلوب، يُسجَّل في سجل التدقيق)",
         "reasonPlaceholder": "لماذا تُجري هذا التغيير؟",
-        "ack": "أفهم أن {{heldBack}} عناصر مرخّصة لن تتغير وأن {{pending}} تغييرات تنتظر مشرفًا ثانيًا.",
+        "ack": "أفهم أن {{heldBack}} عناصر لن تتغير وأن {{pending}} تغييرات تنتظر مشرفًا ثانيًا.",
         "ctaApply": "تطبيق على {{count}}",
         "ctaPending": "طلب موافقة مشرف ثانٍ",
         "footnote": "يتغير {{count}} بمجرد التأكيد. تبقى الـ{{pending}} التي تحتاج موافقة دون تغيير حتى يوافق مشرف آخر.",
@@ -3814,7 +3814,8 @@
     "deleted": "تم الحذف",
     "continue": "متابعة",
     "confirmDeleteRule": "حذف هذه القاعدة؟",
-    "confirmDeleteProduct": "حذف هذا المنتج؟"
+    "confirmDeleteProduct": "حذف هذا المنتج؟",
+    "hide": "إخفاء"
   },
   "jobs": {
     "title": "تفاصيل الوظيفة",
@@ -13470,7 +13471,20 @@
       "typeMessage": "اكتب رسالة...",
       "failedSend": "فشل الإرسال.",
       "failedEvidence": "فشل في تقديم الأدلة.",
-      "evidenceRequired": "يرجى تقديم نص أو ملفات كدليل."
+      "evidenceRequired": "يرجى تقديم نص أو ملفات كدليل.",
+      "appealTitle": "الطعن في هذا القرار",
+      "appealBody": "إذا كنت تعتقد أن القرار فاته شيء، فاشرح ما حدث. سيراجع مسؤول آخر استئنافك، والاستئناف المقبول يعيد فتح النزاع لاتخاذ قرار جديد. الاستئناف وحده لا يحرّك أي أموال.",
+      "appealPh": "اشرح لماذا يجب مراجعة القرار (20 حرفًا على الأقل)...",
+      "appealReasonRequired": "يرجى شرح سبب وجوب مراجعة القرار (20 حرفًا على الأقل).",
+      "appealFailed": "تعذّر إرسال الاستئناف.",
+      "submitAppeal": "إرسال الاستئناف",
+      "appealSubmitted": "تم إرسال استئنافك. سيراجعه مسؤول آخر.",
+      "appealPending": "استئنافك قيد المراجعة من قبل مسؤول آخر. يبقى النزاع في حالة الاستئناف حتى يتم البت فيه.",
+      "evidenceShared": "مشتركة",
+      "evidenceAdminOnly": "للمسؤولين فقط",
+      "shareEvidence": "مشاركة",
+      "unshareEvidence": "إلغاء المشاركة",
+      "shareWithOtherParty": "مشاركة هذا الدليل مع الطرف الآخر"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "هناك نزاع ينتظر ردك. الرد السريع يساعد في حله.",
     "nudge_verification_stalled": "لم يكتمل التحقق من هويتك بعد. هل تريد مساعدة لاستكماله؟",
     "nudge_email_unverified": "لم يتم التحقق من بريدك الإلكتروني بعد. التحقق منه يتيح لك المزيد من ميزات OxSteed.",
-    "nudge_job_no_bids": "لم تتلقَّ مهمتك أي عروض منذ {{days}} أيام. يمكنني اقتراح طرق لجعلها أكثر جاذبية."
+    "nudge_job_no_bids": "لم تتلقَّ مهمتك أي عروض منذ {{days}} أيام. يمكنني اقتراح طرق لجعلها أكثر جاذبية.",
+    "requestCallback": "طلب معاودة اتصال",
+    "callbackTitle": "طلب معاودة اتصال",
+    "callbackBody": "أخبرنا متى نتواصل معك. نرد داخل التطبيق أولًا؛ ولا نتصل هاتفيًا إلا إذا طلبت ذلك.",
+    "callbackPhonePh": "رقم الهاتف",
+    "callbackWindowPh": "متى نتواصل معك؟ (مثال: غدًا 9-11 صباحًا)",
+    "callbackInApp": "رسالة داخل التطبيق",
+    "callbackByPhone": "مكالمة هاتفية",
+    "callbackSubmit": "طلب معاودة الاتصال",
+    "callbackSubmitting": "جارٍ الإرسال...",
+    "callbackDone": "تم إرسال طلبك. سيتواصل معك وكيل في النافذة التي طلبتها.",
+    "callbackFailed": "تعذّر إرسال الطلب.",
+    "callbackInvalid": "أضف رقم هاتف ونافذة زمنية."
   },
   "errorBoundary": {
     "title": "حدث خطأ ما",
@@ -17708,6 +17734,8 @@
     "replaceEmailLabel": "البريد الإلكتروني",
     "replaceContact": "استبدال جهة الاتصال",
     "contactReplaced": "تم استبدال جهة الاتصال.",
+    "contactReplacedSilent": "تم استبدال جهة الاتصال. لم يتم إشعار الشخص السابق: لم يكن هناك بريد إلكتروني للتحديثات مسجّل له.",
+    "replaceSilentHint": "إذا لم يكن لدى الشخص المستبدَل بريد إلكتروني مسجّل للتحديثات، فلن يتم إشعاره بالتغيير.",
     "contactReplaceFailed": "تعذر استبدال جهة الاتصال.",
     "renewLink": "تجديد الرابط",
     "linkRenewed": "تم تجديد الرابط.",
@@ -20663,6 +20691,13 @@
       "healthReason_noManager": "لا يوجد مدير",
       "healthReason_openException": "استثناء مفتوح",
       "healthReason_unavailableService": "خدمة غير متاحة",
+      "myLocationsTitle": "مواقعي",
+      "myLocationsSubtitle": "المواقع التي أنت مديرها المسؤول، مع حالتها وطلبات الدعم المفتوحة الخاصة بها.",
+      "myLocationsEmpty": "لست مديرًا لأي موقع بعد.",
+      "myLocationsLoading": "جارٍ تحميل مواقعك…",
+      "myLocationsLoadFailed": "تعذّر تحميل مواقعك. يرجى المحاولة مرة أخرى.",
+      "myLocationsTicketsTitle": "طلبات الدعم المفتوحة",
+      "myLocationsTicketsEmpty": "لا توجد طلبات دعم مفتوحة لهذا الموقع.",
       "ticketsTitle": "طلبات الدعم المفتوحة",
       "ticketsSubtitle": "طلبات الدعم المرتبطة بهذه المنطقة، مع الطلب والموقع الذي ينتمي إليه كل طلب.",
       "ticketsEmpty": "لا توجد طلبات مطابقة لهذا المرشح.",
@@ -28482,6 +28517,7 @@
     "noData": "لا توجد بيانات حتى الآن",
     "scope": {
       "platformWide": "إجماليات على مستوى المنصة بالكامل. هذه الأرقام تغطي المنصة كلها، وليس مراكزك فقط.",
+      "positionPlatformWide": "تظل إجماليات المستخدمين والمساعدين على مستوى المنصة بالكامل: ليس لها تفصيل حسب المركز.",
       "position_one": "مقتصر على مراكزك ({{count}} كيان).",
       "position_other": "مقتصر على مراكزك ({{count}} كيانات)."
     },
@@ -28916,6 +28952,7 @@
       "empty": "لا توجد عناصر في معرض الأعمال بعد. أضف نموذج عمل أدناه.",
       "visiblePublic": "عام",
       "hidden": "مخفي",
+      "hiddenByDefault": "تبدأ العناصر الجديدة مخفية. اختر «عام» عندما تريد ظهور عنصر على ملفك العام.",
       "edit": "تعديل",
       "remove": "إزالة",
       "editTitle": "تعديل عنصر معرض الأعمال",
@@ -29520,7 +29557,12 @@
       "baselineSearch": "ابحث في المهارات…",
       "know": "أعرف هذا",
       "learning": "أتعلّم",
-      "clear": "مسح"
+      "clear": "مسح",
+      "languagesLabel": "لغاتي",
+      "languagesSave": "حفظ اللغات",
+      "languagesSaved": "تم حفظ اللغات.",
+      "languagesError": "تعذّر حفظ لغاتك.",
+      "goalKindSkill": "مهارة"
     },
     "completeTraining": {
       "title": "إكمال التدريب",
@@ -29574,7 +29616,15 @@
       "remindersContinue": "تذكيرات متابعة الدرس",
       "remindersMilestones": "تذكيرات المراحل",
       "remindersError": "تعذّر حفظ إعدادات التذكير.",
-      "remindersSaved": "تم حفظ إعدادات التذكير."
+      "remindersSaved": "تم حفظ إعدادات التذكير.",
+      "practiceFile": "إرفاق ملف (اختياري، ملف واحد)",
+      "practiceAttachment": "الملف المرفق: {name}",
+      "practiceAttachmentDownload": "تنزيل الملف",
+      "attachmentStatus": {
+        "pending": "بانتظار المراجعة",
+        "approved": "معتمد",
+        "rejected": "مرفوض"
+      }
     },
     "getMentoring": {
       "title": "احصل على مرشد",
@@ -29653,7 +29703,12 @@
       "feedbackRevisionLabel": "طلب مراجعة (اختياري)",
       "feedbackRevisionPlaceholder": "ما الذي يجب أن يعيد عمله؟",
       "feedbackSend": "إرسال الملاحظات",
-      "sentTitle": "الملاحظات التي أرسلتها"
+      "sentTitle": "الملاحظات التي أرسلتها",
+      "profilePendingApproval": "ملف المرشد الخاص بك بانتظار موافقة المسؤول. وهو لا يظهر في الدليل بعد.",
+      "profileRejected": "لم تتم الموافقة على ملف المرشد الخاص بك. عدّله واحفظه مجددًا لطلب مراجعة أخرى.",
+      "reassignRevokesNote": "إعادة التعيين تنهي العلاقة الحالية وتلغي وصول المرشد السابق إلى عملك.",
+      "checkinsTitle": "اجتماعات بانتظار التأكيد",
+      "checkinConfirm": "تأكيد الاجتماع"
     },
     "assessSkills": {
       "title": "تقييم المهارات",
@@ -29982,7 +30037,7 @@
       "gapRequired": "مطلوب",
       "stepCompleteGuide": "التالي: أكمل الدليل “{{title}}”.",
       "stepRequestAssessment": "التالي: اطلب تقييمًا لـ {{skill}}.",
-      "stepUpdateLanguage": "التالي: عيّنها لغتك المفضلة.",
+      "stepUpdateLanguage": "التالي: أضف هذه اللغة إلى لغاتك.",
       "stepGainExperience": "التالي: أكمل الأدلة للوصول إلى مستوى {{band}}.",
       "stepCompleteGuides": "التالي: أكمل {{count}} أدلة إضافية.",
       "stepAlreadyShown": "معروض بالفعل.",
@@ -30009,7 +30064,8 @@
       "resultFinal": "هذا الطلب محسوم.",
       "resultActive": "هذا الطلب ما زال قيد المعالجة.",
       "resultNotFound": "رابط النتيجة هذا غير متاح.",
-      "resultLoading": "جارٍ تحميل نتيجة الطلب…"
+      "resultLoading": "جارٍ تحميل نتيجة الطلب…",
+      "checkinWaitingMentor": "بانتظار تأكيد مرشدك لهذا الاجتماع."
     },
     "runCohorts": {
       "title": "المجموعات",
@@ -39705,7 +39761,10 @@
     "collapseGroup": "طي {{group}}",
     "expandGroup": "توسيع {{group}}",
     "openCommandPalette": "فتح لوحة الأوامر ({{shortcut}})",
-    "unifiedDashboard": "لوحة التحكم الموحدة"
+    "unifiedDashboard": "لوحة التحكم الموحدة",
+    "learnMentors": "مرشدو التعلّم",
+    "supportCallbacks": "طلبات المعاودة",
+    "queueOversight": "الإشراف على القوائم"
   },
   "adminProfileVisibility": {
     "title": "ظهور الملفات الشخصية",
@@ -40693,7 +40752,22 @@
     "evidenceTitle": "الأدلة",
     "messagesTitle": "الرسائل",
     "evidenceDeadline": "الموعد النهائي للأدلة:",
-    "expired": "منتهٍ"
+    "expired": "منتهٍ",
+    "appealsTab": "الاستئنافات",
+    "appealsCount": "{{count}} استئنافات معلقة",
+    "noAppeals": "لا توجد استئنافات معلقة.",
+    "appealBy": "استئناف من {{name}}",
+    "appealDecidedBy": "بتّ فيه {{name}}",
+    "appealOriginalResolution": "القرار الأصلي: {{resolution}}",
+    "appealNotePh": "ملاحظة القرار (اختياري)",
+    "appealApprove": "قبول الاستئناف",
+    "appealDeny": "رفض الاستئناف",
+    "appealIndependenceNote": "يبتّ في الاستئناف مسؤول مختلف عن المسؤول الذي بتّ في النزاع.",
+    "reopen": "إعادة فتح",
+    "reopenReasonPh": "لماذا تعيد فتح هذا النزاع؟ (10 أحرف على الأقل)",
+    "reopenReasonRequired": "يلزم ذكر سبب لإعادة الفتح (10 أحرف على الأقل).",
+    "reopenConfirm": "إعادة فتح النزاع",
+    "reopenMoneyNote": "إعادة الفتح تؤكد حالة الاسترداد أولًا ولا تحرّك أي أموال. وأي استرداد يمر بقرار جديد."
   },
   "adminDisputeResolve": {
     "title": "حل النزاع",
@@ -40723,7 +40797,16 @@
     "resolve": "حل النزاع",
     "resolutionRequired": "يرجى اختيار نوع الحل.",
     "notesRequired": "ملاحظات الحل مطلوبة.",
-    "refundRequired": "أدخل مبلغ الاسترداد الجزئي."
+    "refundRequired": "أدخل مبلغ الاسترداد الجزئي.",
+    "evidenceShared": "مشتركة",
+    "evidenceAdminOnly": "للمسؤولين فقط",
+    "shareEvidence": "مشاركة",
+    "unshareEvidence": "إلغاء المشاركة",
+    "reopenTitle": "إعادة فتح هذا النزاع",
+    "reopenBody": "إعادة الفتح تعيد النزاع إلى الحالة المفتوحة لاتخاذ قرار جديد. يتم تأكيد حالة الاسترداد أولًا ولا تتحرك أي أموال في هذه الخطوة.",
+    "reopenReasonPh": "لماذا تعيد فتح هذا النزاع؟ (10 أحرف على الأقل)",
+    "reopenReasonRequired": "يلزم ذكر سبب لإعادة الفتح (10 أحرف على الأقل).",
+    "reopenConfirm": "إعادة فتح النزاع"
   },
   "adminSupportMetrics": {
     "title": "لوحة المقاييس",
@@ -43675,7 +43758,16 @@
     "prev": "السابق",
     "next": "التالي",
     "pageOf": "صفحة {{page}} من {{pages}}",
-    "loading": "جارٍ التحميل…"
+    "loading": "جارٍ التحميل…",
+    "attachmentsTitle": "ملفات العمل التدريبي المرفقة",
+    "attachmentsDesc": "الملفات التي أرفقها المتعلمون بأعمالهم التدريبية. يبقى الملف خاصًا حتى تتم الموافقة عليه.",
+    "attachmentsEmpty": "لا توجد ملفات تدريبية بهذه الحالة.",
+    "attachmentsUnnamed": "ملف بلا اسم",
+    "attachmentsDownload": "تنزيل الملف",
+    "attachmentNotePlaceholder": "ملاحظة للمتعلم (مطلوبة عند الرفض)",
+    "attachmentNoteRequired": "أضف ملاحظة قبل رفض ملف.",
+    "attachmentReviewError": "تعذّرت مراجعة هذا الملف.",
+    "attachmentDownloadError": "تعذّر تنزيل هذا الملف."
   },
   "adminSupportAgentChat": {
     "liveReady": "الدعم المباشر جاهز",
@@ -45530,7 +45622,7 @@
   "wsReliability.status.rolled_back": "مُسترجَع",
   "wsReliability.status.failed": "فاشل",
   "wsReliability.status.applied": "مُطبَّق",
-  "wsReliability.releases.manualNote": "تُسجَّل الإصدارات هنا يدويًا. لا توجد تغذية CI أو نشر بعد.",
+  "wsReliability.releases.manualNote": "تسجّل عمليات النشر نفسها تلقائيًا عند بدء التشغيل. استخدم النموذج للتراجع وعمليات النشر الفاشلة والتصحيحات.",
   "wsReliability.releases.record": "تسجيل إصدار",
   "wsReliability.releases.version": "الإصدار",
   "wsReliability.releases.commitSha": "SHA الالتزام",
@@ -50482,7 +50574,10 @@
       "verificationTitle": "قائمة التحقق من النشاط التجاري",
       "check": {
         "name": "اسم النشاط التجاري",
-        "description": "وصف من 40 حرفًا على الأقل",
+        "category": "فئة النشاط التجاري",
+        "restaurant_profile": "الملف التعريفي للمطعم",
+        "menu": "عنصر واحد متاح على الأقل في القائمة",
+        "description": "وصف موجّه للعملاء",
         "contact_phone": "هاتف التواصل",
         "address": "مدينة وولاية النشاط التجاري",
         "service_area": "منطقة الخدمة",
@@ -52465,7 +52560,9 @@
           "liveChat": "المحادثة المباشرة",
           "sla": "اتفاقية مستوى الخدمة والمقاييس",
           "knowledgeBase": "قاعدة المعرفة",
-          "messages": "الرسائل"
+          "messages": "الرسائل",
+          "callbacks": "طلبات المعاودة",
+          "queueOversight": "الإشراف على القوائم"
         }
       },
       "content": {
@@ -52636,7 +52733,118 @@
         "legalHoldClearRequested": "طُلبت الإزالة. يجب أن يوافق مشرف ثانٍ.",
         "legalHoldSet": "تم تعيين التعليق القانوني."
       },
-      "errorGeneric": "لم ينجح ذلك. حاول مرة أخرى."
+      "errorGeneric": "لم ينجح ذلك. حاول مرة أخرى.",
+      "provisioning": {
+        "title": "طلبات تسجيل الموظفين والأجهزة",
+        "hint": "نوايا تسجيل لحسابات الموظفين والأجهزة تحتاج إلى قرار توفير. اتخذ القرار بشأنها من صفحة طلبات الوصول.",
+        "none": "لا توجد طلبات تسجيل موظفين أو أجهزة معلّقة.",
+        "review": "مراجعة من صفحة طلبات الوصول"
+      }
     }
-  }
+  },
+  "adminLearnMentors": {
+    "title": "مرشدو Learn والمحتوى",
+    "description": "اعتماد ملفات المرشدين، وربط المهارات بالأدلة، وصيانة ترجمات الأدلة.",
+    "loading": "جارٍ التحميل…",
+    "reviewError": "تعذّر حفظ هذه المراجعة.",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "delete": "حذف",
+    "statusPending": "معلّق",
+    "statusApproved": "معتمد",
+    "statusRejected": "مرفوض",
+    "statusAll": "الكل",
+    "queueTitle": "قائمة الموافقة على المرشدين",
+    "queueDesc": "تنتظر ملفات المرشدين الجديدة هنا حتى يعتمدها مسؤول. والملفات غير المعتمدة لا تظهر في الدليل.",
+    "queueEmpty": "لا توجد ملفات مرشدين بهذه الحالة.",
+    "reviewNotePlaceholder": "ملاحظة للمرشد (اختياري)",
+    "mappingsTitle": "ربط المهارات بالأدلة",
+    "mappingsDesc": "يبني هدف المهارة مساره من الأدلة المدرجة هنا فقط. وتُطابَق المهارات بدقة، وليس بجزء من الاسم أبدًا.",
+    "mappingsEmpty": "لا توجد روابط مهارات بعد.",
+    "mappingError": "تعذّر حفظ هذا الربط.",
+    "mappingSkillLabel": "المهارة",
+    "mappingSkillPlaceholder": "استبدال الغسالة",
+    "mappingGuidesLabel": "أدلة هذه المهارة",
+    "mappingGuidesHint": "اضغط Ctrl أو Cmd لاختيار أكثر من دليل.",
+    "mappingSave": "حفظ الربط",
+    "translationsTitle": "ترجمات الأدلة",
+    "translationsDesc": "ترجمات بشرية لدليل واحد بلغة واحدة. اترك اللغة فارغة بدلًا من ترجمتها آليًا.",
+    "translationError": "تعذّر حفظ هذه الترجمة.",
+    "translationSaved": "تم حفظ الترجمة.",
+    "translationGuideLabel": "الدليل",
+    "translationGuidePlaceholder": "اختر دليلًا",
+    "translationLocaleLabel": "اللغة",
+    "translationTitleLabel": "العنوان المترجم",
+    "translationTitlePlaceholder": "عنوان الدليل المترجم",
+    "translationIntroLabel": "المقدمة المترجمة",
+    "translationStepsLabel": "الخطوات المترجمة (خطوة في كل سطر)",
+    "translationStepsPlaceholder": "خطوة في كل سطر",
+    "translationSkillsLabel": "المهارات المترجمة (مهارة في كل سطر)",
+    "translationSkillsPlaceholder": "مهارة في كل سطر",
+    "translationSave": "حفظ الترجمة"
+  },
+  "adminSupportCallbacks": {
+    "title": "طلبات معاودة الاتصال",
+    "subtitle": "يطلب المستخدمون معاودة اتصال مع نافذة ومنطقة زمنية وقناة. داخل التطبيق أولًا؛ والهاتف فقط عند الطلب.",
+    "empty": "لا توجد طلبات معاودة اتصال بهذه الحالة.",
+    "window": "النافذة",
+    "agent": "الوكيل",
+    "unknownRequester": "مقدم طلب غير معروف",
+    "channelPhone": "مكالمة هاتفية",
+    "channelInApp": "داخل التطبيق",
+    "markContacted": "وضع علامة: تم التواصل",
+    "markCompleted": "وضع علامة: مكتمل",
+    "cancel": "إلغاء",
+    "status": {
+      "pending": "معلق",
+      "contacted": "تم التواصل",
+      "completed": "مكتمل",
+      "cancelled": "ملغى",
+      "all": "الكل"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "الإشراف على القوائم",
+    "subtitle": "قوائم الدعم والحوادث والامتثال تحت قاعدة إغلاق واحدة: مالك مسمّى، وعمر ظاهر، وقائمة تحقق قبل أي إغلاق.",
+    "overdueOnly": "المتأخرة فقط",
+    "bandsNote": "المستوى 1 هو مالك العنصر، والمستوى 2 هو قائد القائمة، والمستوى 3 هو قائد العمليات، والمستوى 4 هو إميل. العناصر المعاد فتحها ترتفع مستوى واحدًا عند أول مراجعة.",
+    "empty": "لا توجد عناصر مفتوحة في هذه القائمة.",
+    "queue": {
+      "support": "الدعم",
+      "incident": "الحوادث",
+      "compliance": "الامتثال"
+    },
+    "band1": "المستوى 1: المالك",
+    "band2": "المستوى 2: قائد القائمة",
+    "band3": "المستوى 3: قائد العمليات",
+    "band4": "المستوى 4: إميل",
+    "moneyInvolved": "أموال معنية",
+    "checklist": "{{met}} من {{total}} عمليات تحقق",
+    "owner": "المالك",
+    "unassigned": "(غير معيّن)",
+    "age": "العمر",
+    "sinceAction": "منذ آخر إجراء",
+    "manage": "إدارة",
+    "closureChecklist": "قائمة تحقق الإغلاق",
+    "secondPersonRequired": "يجب أن يغلق هذا العنصر شخص ثانٍ: إذ ينطوي على أموال أو وصول أو قرار عقوبات.",
+    "action": {
+      "close": "إغلاق",
+      "reopen": "إعادة فتح",
+      "reassign": "إعادة تعيين",
+      "escalate": "تصعيد",
+      "verify": "تحقق"
+    },
+    "closingNotePh": "ملاحظة الإغلاق: ما تم إنجازه، وما الأموال (إن وجدت) التي تحركت، ومرجعها",
+    "moneyReferencePh": "مرجع الأموال (مطلوب عند تحرك الأموال)",
+    "stepupChallengePh": "معرّف تحدي التحقق",
+    "stepupCodePh": "رمز التحقق",
+    "reasonPh": "السبب",
+    "newOwnerPh": "معرّف المالك الجديد",
+    "rootCausePh": "ملاحظة السبب الجذري",
+    "moneyAccountedFor": "تمت محاسبة أموال العملاء",
+    "confirmAction": "تأكيد"
+  },
+  "wsReliability.releases.source": "المصدر",
+  "wsReliability.releases.sourceAuto": "تلقائي",
+  "wsReliability.releases.sourceManual": "يدوي"
 }

@@ -115,6 +115,16 @@ const businessTeamNotifications = {
     title: t('Tasks were handed to you', 'Te entregaron tareas', 'Des tâches vous ont été confiées', 'Yo ba w kèk travay', 'تم تسليم مهام إليك'),
     body: t('Open My work to see what moved to you.', 'Abre Mi trabajo para ver lo que pasó a ti.', 'Ouvrez Mon travail pour voir ce qui vous a été confié.', 'Louvri Travay mwen pou wè sa yo ba ou.', 'افتح عملي لرؤية ما انتقل إليك.'),
   },
+  // D-1284 (BO-A8/A9): creation notice for a fresh task, and the one-shot
+  // due notice the sweeper sends. Both carry the task title in params.
+  business_task_created_for_you: {
+    title: t('A task was created for you', 'Se creó una tarea para ti', 'Une tâche a été créée pour vous', 'Yo kreye yon travay pou ou', 'تم إنشاء مهمة لك'),
+    body: t('"{title}" is due on {due}. Open My work to see it.', '"{title}" vence el {due}. Ábrela en Mi trabajo.', '« {title} » est à rendre pour le {due}. Ouvrez Mon travail pour la voir.', '"{title}" ap fèt pou {due}. Louvri Travay mwen pou wè l.', 'يستحق "{title}" في {due}. افتح عملي لرؤيته.'),
+  },
+  business_task_due: {
+    title: t('A task is due', 'Una tarea venció', 'Une tâche est à rendre', 'Yon travay rive nan dat li', 'حان موعد مهمة'),
+    body: t('"{title}" is due. Open My work to finish it.', '"{title}" venció. Ábrela en Mi trabajo para terminarla.', '« {title} » est à rendre. Ouvrez Mon travail pour la terminer.', '"{title}" rive nan dat li. Louvri Travay mwen pou fini l.', 'حان موعد "{title}". افتح عملي لإنهائه.'),
+  },
   business_delegation_proposed: {
     title: t('A teammate asked you to cover', 'Un compañero te pidió que lo cubras', 'Un collègue vous demande de le remplacer', 'Yon kolèg mande w ranplase l', 'طلب منك أحد الزملاء أن تنوب عنه'),
     body: t('Accept or decline the absence cover in My work.', 'Acepta o rechaza la cobertura de ausencia en Mi trabajo.', 'Acceptez ou refusez le remplacement dans Mon travail.', 'Aksepte oswa refize ranplasman an nan Travay mwen.', 'اقبل أو ارفض النيابة في عملي.'),

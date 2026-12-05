@@ -459,6 +459,54 @@ export default function LearnSubmissionsAdmin() {
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
+  // ── D-1303 (26): practice file attachments — the existing review
+  // queue. Files stay private until an admin approves them; a rejection
+  // needs a note and hides the file from the mentor.
+  const [attachmentStatus, setAttachmentStatus] = useState('pending');
+  const [attachmentNote, setAttachmentNote] = useState({});
+  const [attachmentBusy, setAttachmentBusy] = useState(null);
+  const [attachmentError, setAttachmentError] = useState('');
+  const { data: attachmentsData, error: attachmentsError, loading: attachmentsLoading, reload: reloadAttachments } =
+    useAbortableFetch(async (signal) => {
+      const { data } = await adminApi.get('/learn/admin/practice-attachments', {
+        params: { status: attachmentStatus },
+        signal,
+      });
+      return { attachments: data.attachments ?? [], request_status: attachmentStatus };
+    }, [attachmentStatus]);
+
+  const attachments = attachmentsData?.attachments || [];
+  const attachmentsCurrent = attachmentsData?.request_status === attachmentStatus;
+
+  const handleAttachmentReview = async (id, decision) => {
+    if (attachmentBusy) return;
+    const note = (attachmentNote[id] || '').trim();
+    if (decision === 'reject' && !note) {
+      setAttachmentError(t('adminLearnSubmissions.attachmentNoteRequired'));
+      return;
+    }
+    setAttachmentError('');
+    setAttachmentBusy(id);
+    try {
+      await adminApi.patch(`/learn/admin/practice-attachments/${id}`, { decision, note: note || undefined });
+      setAttachmentNote((prev) => ({ ...prev, [id]: '' }));
+      reloadAttachments();
+    } catch {
+      setAttachmentError(t('adminLearnSubmissions.attachmentReviewError'));
+    } finally {
+      setAttachmentBusy(null);
+    }
+  };
+
+  const handleAttachmentDownload = async (id) => {
+    try {
+      const { data } = await adminApi.get(`/learn/admin/practice-attachments/${id}/file`);
+      if (data?.downloadUrl) window.open(data.downloadUrl, '_blank', 'noopener');
+    } catch {
+      setAttachmentError(t('adminLearnSubmissions.attachmentDownloadError'));
+    }
+  };
+
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
 
@@ -845,6 +893,110 @@ export default function LearnSubmissionsAdmin() {
           </button>
         </div>
       )}
+
+      {/* D-1303 (26): practice file attachments — moderation queue */}
+      <section className="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="px-5 py-4 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h2 className="text-base font-800 text-gray-900 dark:text-white">
+                {t('adminLearnSubmissions.attachmentsTitle')}
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {t('adminLearnSubmissions.attachmentsDesc')}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {['pending', 'approved', 'rejected', 'all'].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setAttachmentStatus(s)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-700 capitalize transition-colors ${
+                    attachmentStatus === s
+                      ? 'bg-orange-500 text-white'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  }`}>
+                  {statusLabels[s] ?? s}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {attachmentError && <p role="alert" className="px-5 py-3 text-red-700 dark:text-red-300">{attachmentError}</p>}
+        {attachmentsError ? (
+          <div className="px-5 py-4"><AdminErrorState onRetry={reloadAttachments} /></div>
+        ) : attachmentsLoading || !attachmentsCurrent ? (
+          <div className="flex items-center justify-center py-8 text-gray-400">
+            <RefreshCw size={16} className="animate-spin mr-2" />
+            {t('adminLearnSubmissions.loading')}
+          </div>
+        ) : attachments.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-gray-400">
+            {t('adminLearnSubmissions.attachmentsEmpty')}
+          </p>
+        ) : (
+          <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+            {attachments.map((a) => (
+              <li key={a.id} className="px-5 py-4 space-y-2">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="min-w-0">
+                    <p className="text-sm font-700 text-gray-900 dark:text-white truncate">
+                      {a.attachment?.name || t('adminLearnSubmissions.attachmentsUnnamed')}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {a.guideTitle || a.guideId}
+                      {' · '}
+                      {a.learnerName || a.learnerEmail || ''}
+                      {' · '}
+                      {a.submittedAt ? new Date(a.submittedAt).toLocaleString() : ''}
+                    </p>
+                    {a.moderationNote && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400 italic">{a.moderationNote}</p>
+                    )}
+                  </div>
+                  <StatusBadge status={a.attachment?.moderationStatus || 'pending'} />
+                </div>
+                <p className="text-sm text-gray-700 dark:text-gray-300">{a.body}</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    onClick={() => handleAttachmentDownload(a.id)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-700 hover:bg-gray-300 dark:hover:bg-gray-600"
+                  >
+                    <ExternalLink size={13} />
+                    {t('adminLearnSubmissions.attachmentsDownload')}
+                  </button>
+                  {a.attachment?.moderationStatus === 'pending' && (
+                    <>
+                      <input
+                        value={attachmentNote[a.id] || ''}
+                        onChange={(e) => setAttachmentNote((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                        placeholder={t('adminLearnSubmissions.attachmentNotePlaceholder')}
+                        className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-xs text-gray-700 dark:text-gray-200 min-w-44"
+                      />
+                      <button
+                        disabled={attachmentBusy === a.id}
+                        onClick={() => handleAttachmentReview(a.id, 'approve')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-700 disabled:opacity-50"
+                      >
+                        <CheckCircle size={13} />
+                        {t('adminLearnSubmissions.approve')}
+                      </button>
+                      <button
+                        disabled={attachmentBusy === a.id || !(attachmentNote[a.id] || '').trim()}
+                        onClick={() => handleAttachmentReview(a.id, 'reject')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-700 disabled:opacity-50"
+                      >
+                        <XCircle size={13} />
+                        {t('adminLearnSubmissions.reject')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

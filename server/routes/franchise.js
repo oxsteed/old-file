@@ -82,6 +82,7 @@ const {
   getExceptionSummaryAsAdmin,
   getLocationHealth,
   getLocationHealthAsAdmin,
+  getMyLocations,
   listTerritoryTickets,
   listTerritoryTicketsAsAdmin,
   createPolicyQuestion,
@@ -257,6 +258,10 @@ router.get('/my-applications/:id/exceptions', authenticate, requireFranchiseEnab
 // Group 12 Slice 3f (627): the per-location health view — status, KPIs,
 // and compliance per location inside the territory (D-328).
 router.get('/my-applications/:id/location-health', authenticate, requireFranchiseEnabled, getLocationHealth);
+// G12-B9 (D-1329): the member-scoped read — the locations where the
+// caller is manager of record, each with its health and open ticket
+// queue. Own locations only; read-only; no new trust model.
+router.get('/my-locations', authenticate, requireFranchiseEnabled, getMyLocations);
 // Group 12 Slice 3f (629): the territory ticket queue — the territory's
 // open support requests, filterable by status and location (D-329).
 router.get('/my-applications/:id/support-tickets', authenticate, requireFranchiseEnabled, listTerritoryTickets);

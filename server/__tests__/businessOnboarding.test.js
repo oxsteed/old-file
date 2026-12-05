@@ -3,6 +3,11 @@
 // This fixture focuses on onboarding state policy. Production business
 // capability enforcement defaults on; opt this minimal legacy fixture out.
 process.env.ACCESS_BUSINESS_ENFORCEMENT = 'off';
+// D-1279 (BO-A5): the shared readiness function requires payouts, which
+// passes on the Credit rail. Production ships FEATURE_RAIL_CREDIT=true,
+// so this fixture opts in to the production flag state rather than
+// pretending a Credit-default business has no payout method.
+process.env.FEATURE_RAIL_CREDIT = 'true';
 const { mockQuery, resetMocks } = require('./setup');
 const { collect } = require('../services/attention/adapters/setupVerification');
 const controller = require('../controllers/businessController');

@@ -1070,4 +1070,77 @@ describeDb('Group 12 Slice 3f: Monitor locations (626-630)', () => {
       expect(stats.body.data_unavailable).toEqual([]);
     });
   });
+
+  // G12-B9 (D-1329): the member-scoped read — a location manager sees
+  // only the locations where they are manager of record, each with its
+  // health and its open ticket queue. No new trust model: the manager
+  // row is the membership proof.
+  describe('G12-B9: member-scoped reads for my locations', () => {
+    function myLocationsFor(user) {
+      return request(app)
+        .get('/api/franchise/my-locations')
+        .set('x-test-user', user.id);
+    }
+
+    async function assignManager(admin, applicationId, locationId, managerId) {
+      await request(app)
+        .post(`/api/franchise/applications/${applicationId}/locations/${locationId}/manager`)
+        .set('x-test-user', admin.id)
+        .send({ manager_user_id: managerId })
+        .expect(201);
+    }
+
+    test('a manager sees only their own location with its health and open tickets', async () => {
+      const operatorOne = await addUser();
+      const operatorTwo = await addUser();
+      const admin = await addUser('super_admin');
+      const applicationOne = await makeApplication(operatorOne);
+      const applicationTwo = await makeApplication(operatorTwo);
+      const locationOne = await locationIdFor(operatorOne, applicationOne);
+      const locationTwo = await locationIdFor(operatorTwo, applicationTwo);
+      // The owner is a territory member, so HQ can assign them as manager.
+      await assignManager(admin, applicationOne, locationOne, operatorOne.id);
+      await assignManager(admin, applicationTwo, locationTwo, operatorTwo.id);
+      const openTicket = await addTicket(operatorOne, {
+        applicationId: applicationOne, locationId: locationOne, priority: 'high', status: 'open', subject: 'Fridge down',
+      });
+      await addTicket(operatorOne, {
+        applicationId: applicationOne, locationId: locationOne, priority: 'low', status: 'resolved', subject: 'Old leak',
+      });
+      await addTicket(operatorTwo, {
+        applicationId: applicationTwo, locationId: locationTwo, priority: 'normal', status: 'open', subject: 'Other territory',
+      });
+
+      const mine = await myLocationsFor(operatorOne).expect(200);
+      expect(mine.body.total).toBe(1);
+      expect(mine.body.locations).toHaveLength(1);
+      const location = mine.body.locations[0];
+      expect(location.id).toBe(locationOne);
+      expect(location.application_id).toBe(applicationOne);
+      // The open high-priority ticket linked to the location makes it
+      // at risk (open urgent/high exception), on top of not launched.
+      expect(location.health).toBe('at_risk');
+      expect(location.reasons).toEqual(expect.arrayContaining(['not_launched', 'open_urgent_exception']));
+      expect(location.manager.user_id).toBe(operatorOne.id);
+      expect(location.open_tickets).toHaveLength(1);
+      expect(location.open_tickets[0].ticket_number).toBe(openTicket.ticket_number);
+      expect(location.open_tickets[0].subject).toBe('Fridge down');
+
+      const theirs = await myLocationsFor(operatorTwo).expect(200);
+      expect(theirs.body.total).toBe(1);
+      expect(theirs.body.locations[0].id).toBe(locationTwo);
+      expect(theirs.body.locations[0].open_tickets).toHaveLength(1);
+      expect(theirs.body.locations[0].open_tickets[0].subject).toBe('Other territory');
+    });
+
+    test('a user who manages nothing sees an empty list', async () => {
+      const stranger = await addUser();
+      const res = await myLocationsFor(stranger).expect(200);
+      expect(res.body).toEqual({ locations: [], total: 0 });
+    });
+
+    test('unauthenticated callers are refused', async () => {
+      await request(app).get('/api/franchise/my-locations').expect(401);
+    });
+  });
 });

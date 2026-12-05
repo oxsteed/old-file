@@ -108,6 +108,11 @@ dbDescribe('close access against the real database', () => {
     const profile = await auth(request(app).put('/api/learn/learner/mentors/profile'), mentorUser)
       .send({ skills: [FAUCET_SKILL], categories: [PROGRAM_CATEGORY], languages: ['en'] });
     expect(profile.status).toBe(200);
+    // D-1301 (24): the fixture mentor is admin-approved so consent and
+    // matching work in this suite.
+    const approved = await auth(request(app).post(`/api/learn/admin/learn-mentors/${mentorUser.id}/review`), adminUser)
+      .send({ decision: 'approve' });
+    expect(approved.status).toBe(200);
   });
 
   afterAll(async () => {

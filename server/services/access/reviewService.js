@@ -1110,6 +1110,13 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
     }
     if (g.version !== expectedVersion) throw err(409, 'grant_version_conflict', 'This access changed since you opened it.');
     if (!t.from.includes(g.status)) throw err(409, 'invalid_transition', 'This access cannot do that right now.');
+    // D-1283 (G17-B1): marking a grant expired only aligns the stored
+    // status with what the resolver already enforces. Expiring a live
+    // grant would be a silent soft-revoke, so expire is gated on a past
+    // expires_at; to end a live grant, revoke it instead.
+    if (action === 'expire' && !(g.expires_at && new Date(g.expires_at).getTime() <= Date.now())) {
+      throw err(409, 'grant_not_expired', 'Only a grant past its expiry can be marked expired; revoke a live grant instead.');
+    }
     const { rows: out } = await client.query(
       `UPDATE access_grants SET status = $2, status_changed_at = NOW(), status_changed_by = $3,
               status_reason_code = $4, version = version + 1, updated_at = NOW()

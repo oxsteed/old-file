@@ -331,7 +331,15 @@ async function openDisputes(db) {
 // ── 2. Platform revenue ─────────────────────────────────────────────────────
 // Canonical platform take. Controllers aggregate several windows in one
 // query; this returns the shared totals shape.
-async function platformRevenue(db, interval, currencyCode = 'USD') {
+// opts.userIds (G-45, D-1320): when given, restrict to ledger rows tied
+// to those users or to their jobs — the position-scoped revenue read.
+// The canonical take list (PLATFORM_REVENUE_SOURCE_TYPES) is unchanged.
+async function platformRevenue(db, interval, currencyCode = 'USD', opts = {}) {
+  const userIds = Array.isArray(opts.userIds) ? opts.userIds : null;
+  const scopeSql = userIds
+    ? `AND (user_id = ANY($4::uuid[]) OR job_id IN (SELECT id FROM jobs WHERE client_id = ANY($4::uuid[])))`
+    : '';
+  const scopeParams = userIds ? [userIds] : [];
   const { rows } = await db.query(`
     SELECT
       COALESCE(SUM(amount_cents) FILTER (WHERE source_type = ANY($2) AND amount_cents > 0), 0)::BIGINT                                             AS total_cents,
@@ -341,8 +349,8 @@ async function platformRevenue(db, interval, currencyCode = 'USD') {
       COALESCE(SUM(amount_cents) FILTER (WHERE source_type = ANY($2) AND amount_cents > 0 AND created_at >= now() - ($1::interval * 2) AND created_at < now() - $1::interval),0)::BIGINT AS prev_cents,
       COALESCE(SUM(amount_cents) FILTER (WHERE source_type = 'subscription' AND amount_cents > 0 AND created_at >= date_trunc('month',now())),0)::BIGINT AS subscription_mtd_cents,
       COALESCE(SUM(ABS(amount_cents)) FILTER (WHERE source_type = 'refund' AND created_at >= now() - $1::interval), 0)::BIGINT                        AS refunds_period_cents
-    FROM platform_ledger WHERE UPPER(currency) = UPPER($3)
-  `, [interval, PLATFORM_REVENUE_SOURCE_TYPES, currencyCode]);
+    FROM platform_ledger WHERE UPPER(currency) = UPPER($3) ${scopeSql}
+  `, [interval, PLATFORM_REVENUE_SOURCE_TYPES, currencyCode, ...scopeParams]);
   const r = rows[0] || {};
   const toInt = exactInteger;
   return {

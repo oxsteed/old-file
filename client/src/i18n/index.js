@@ -89,6 +89,12 @@ const localeLoaders = {
     import('../locales/generated/ar-2.json'),
     import('../locales/generated/ar-3.json'),
     import('../locales/generated/ar-4.json'),
+    // Slice C: the added keys pushed Arabic past the 5-shard limit, so
+    // the splitter now emits ar-5.json (adminQuoteRequests and the new
+    // admin namespaces live there). The loader's shard list is
+    // hardcoded, so a new shard must be listed here or its content
+    // never loads and renders as raw keys.
+    import('../locales/generated/ar-5.json'),
     optionalLocaleModule(import('./locales/ar/common.json')),
     optionalLocaleModule(import('./locales/ar/translator.json')),
     optionalLocaleModule(import('./locales/ar/credit.json')),
@@ -251,7 +257,9 @@ const localeLoaders = {
     import('../locales/generated/th-2.json'),
     import('../locales/generated/th-3.json'),
     import('../locales/generated/th-4.json'),
-    import('../locales/generated/th-5.json'),
+    // Slice A (D-1112) pruned the Thai catalog below the 6-shard
+    // threshold, so the splitter now emits 5 Thai shards; th-5.json
+    // no longer exists and must not be imported.
     optionalLocaleModule(import('./locales/th/common.json')),
     optionalLocaleModule(import('./locales/th/translator.json')),
     optionalLocaleModule(import('./locales/th/credit.json')),
@@ -260,7 +268,7 @@ const localeLoaders = {
   ]),
 };
 
-const localeLegacyShardCounts = { en: 4, es: 5, fr: 5, ht: 4, ar: 5, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 6 };
+const localeLegacyShardCounts = { en: 4, es: 5, fr: 5, ht: 4, ar: 6, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 5 };
 
 const legalLocaleLoaders = {
   en: () => Promise.all([

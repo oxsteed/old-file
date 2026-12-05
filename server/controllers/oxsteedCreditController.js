@@ -42,6 +42,7 @@ const {
   setCreditRailStatus,
   freezeCreditRail,
   unfreezeCreditRail,
+  isCreditRailEnabled,
   SUPPORTED_CREDIT_CURRENCIES,
   SUPPORTED_CREDIT_CURRENCY_META,
 } = require('../services/oxsteedCreditService');
@@ -2298,6 +2299,21 @@ async function enrollAdminParticipant(req, res, next) {
  */
 async function applyForCredit(req, res, next) {
   try {
+    // D-1348 (#888-3 correction): the Credit launch gate lives at the
+    // endpoint, not in the service. The rail flag
+    // (oxsteed_credit_enabled) must be on for a self-serve application.
+    // The operator freeze does NOT block applications: an application
+    // creates a pending row, no money moves. The service itself stays
+    // ungated so direct callers (admin flows, re-apply after suspend or
+    // revoke) keep the contract the RC-19 tests pin.
+    const gateClient = await pool.connect();
+    try {
+      if (!(await isCreditRailEnabled(gateClient))) {
+        throw new AppError('OxSteed Credit is temporarily suspended', 503, 'credit_rail_suspended');
+      }
+    } finally {
+      gateClient.release();
+    }
     const result = await applyForCreditParticipation({
       userId: req.user.id,
       participantType: req.body?.participantType || req.body?.participant_type,

@@ -62,6 +62,8 @@ export const DASHBOARD_GROUPS = Object.freeze([
   ] },
   { key: 'support', sections: [
     { routeKey: 'support', labelKey: 'unifiedDashboard.groups.support.sections.tickets' },
+    { routeKey: 'supportCallbacks', labelKey: 'unifiedDashboard.groups.support.sections.callbacks' },
+    { routeKey: 'queueOversight', labelKey: 'unifiedDashboard.groups.support.sections.queueOversight' },
     { routeKey: 'supportChat', labelKey: 'unifiedDashboard.groups.support.sections.liveChat' },
     { routeKey: 'supportSla', labelKey: 'unifiedDashboard.groups.support.sections.sla' },
     { routeKey: 'supportKnowledgeBase', labelKey: 'unifiedDashboard.groups.support.sections.knowledgeBase' },
@@ -170,6 +172,7 @@ export const GROUP_DETAIL_ROUTES = Object.freeze({
   learnAssessments: 'content',
   learnCohorts: 'content',
   learnCorrections: 'content',
+  learnMentors: 'content',
   queryBuilder: 'growth',
   growthDemand: 'growth',
   growthClusters: 'growth',

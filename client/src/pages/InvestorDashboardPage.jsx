@@ -410,6 +410,17 @@ export default function InvestorDashboardPage() {
             <p className="text-xs text-gray-400">{t('investorDashboard.scope.platformWide')}</p>
           )}
 
+          {/* G-45 (D-1320): position-scoped KPIs. Jobs, revenue, GMV,
+              take rate, subscriptions and payouts are scoped to the
+              caller's positions; user and helper totals stay
+              platform-wide and are labeled as such. */}
+          {!loading && kpiScope?.type === 'position' && (
+            <>
+              <p className="text-xs text-gray-400">{t('investorDashboard.scope.position', { count: kpiScope.entityIds?.length ?? 0 })}</p>
+              <p className="text-xs text-gray-400">{t('investorDashboard.scope.positionPlatformWide')}</p>
+            </>
+          )}
+
           {/* ── KPI grid ───────────────────────────────────────────── */}
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             <KpiCard icon={DollarSign} label={t('investorDashboard.kpis.revenuePeriod')} loading={loading}

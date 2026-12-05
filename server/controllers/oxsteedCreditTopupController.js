@@ -57,6 +57,10 @@ function formatTopup(topup) {
     fundingReason: topup.funding_reason || null,
     fundedByName: topup.funded_by_name || null,
     fundedByBusinessName: topup.funded_by_business_name || null,
+    // G-22 (D-1317): the registered business payment method that funded
+    // this top-up. Null on self-service top-ups and on business-funded
+    // rows created before the method was recorded.
+    businessPaymentMethodId: topup.business_payment_method_id ? String(topup.business_payment_method_id) : null,
     // Derived, not stored (D-760, 677 decided): there is no second-person
     // approval step for business-funded top-ups. The funding authorization
     // IS the funder's creation act — owner/manager gate, step-up auth,
@@ -240,12 +244,16 @@ async function listMyTopups(req, res, next) {
 // member, funds from the business payment method, with explicit
 // authorization and an audit record; funds never move silently."
 //
-// The owner/manager pays with their own card (the returned client secret is
-// confirmed by the funder, exactly like a self-service top-up); settlement
-// credits the named member. The self-service path above is untouched:
-// its requireRole('customer') + rejectImpersonated gates live on the
-// /api/oxsteed-credit router, and this handler lives on the business
-// router with its own owner/manager gate.
+// D-1317: the business payment method is required, not the funder's own
+// card. The funder selects one of the business's registered, enabled
+// Stripe payment methods; the service verifies the row belongs to this
+// business before any persistent side effect and records it on the
+// top-up and in the audit event. A request naming no business method —
+// the old personal-card path — is refused with a clear error.
+// The self-service path above is untouched: its requireRole('customer')
+// + rejectImpersonated gates live on the /api/oxsteed-credit router,
+// and this handler lives on the business router with its own
+// owner/manager gate.
 const db = require('../db');
 const { canManageBusinessFinance } = require('../utils/businessOwnership');
 
@@ -277,6 +285,8 @@ async function createBusinessTopup(req, res, next) {
     if (!memberId) throw new AppError('A member to fund is required', 400, 'credit_topup_member_required');
     if (!reason) throw new AppError('A funding reason is required', 400, 'credit_topup_reason_required');
     if (reason.length > 500) throw new AppError('Funding reason is too long', 400, 'credit_topup_reason_too_long');
+    // The member resolves before the payment-method check, so an unknown
+    // member still 404s exactly as before the G-22 method requirement.
     const { rows: [member] } = await db.query(
       `SELECT bm.member_id, u.id AS user_id
          FROM business_members bm JOIN users u ON u.id = bm.member_id
@@ -284,6 +294,17 @@ async function createBusinessTopup(req, res, next) {
       [businessId, String(memberId)]);
     if (!member) {
       throw new AppError('Member not found for this business', 404, 'credit_topup_member_not_found');
+    }
+    // G-22 (D-1317): the business payment method is required up front.
+    // The service re-verifies the row (business, enabled, Stripe) inside
+    // the creation transaction; this check is the clear early error.
+    const businessPaymentMethodId = req.body?.businessPaymentMethodId || req.body?.business_payment_method_id || null;
+    if (!businessPaymentMethodId || typeof businessPaymentMethodId !== 'string' || !businessPaymentMethodId.trim()) {
+      throw new AppError(
+        'A business payment method is required to fund member Credit. A personal card cannot fund a business-funded top-up.',
+        400,
+        'credit_topup_business_payment_method_required',
+      );
     }
     const idempotencyKey = getIdempotencyKey(req);
     const { amountCents, currencyCode } = req.body || {};
@@ -329,7 +350,7 @@ async function createBusinessTopup(req, res, next) {
       amountCents,
       currencyCode,
       idempotencyKey,
-      fundedBy: { userId: funderId, businessId, reason },
+      fundedBy: { userId: funderId, businessId, reason, businessPaymentMethodId: businessPaymentMethodId.trim() },
     });
 
     res.status(replayed ? 200 : 201).json({
@@ -350,6 +371,38 @@ async function getBusinessTopup(req, res, next) {
     const topup = await topupService.getBusinessTopup({ businessId, topupId: req.params.topupId });
     if (!topup) throw new AppError('Credit top-up not found', 404, 'credit_topup_not_found');
     res.json({ topup: { ...formatBusinessTopup(topup), retryTopupId: await retryTopupIdFor(topup.id) } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// G-22 (D-1317): the business payment methods the funder can choose
+// from. Only registered, enabled Stripe methods of this business are
+// listed — a funder cannot fund from a method the business never
+// registered. No provider account ids or secrets are returned: the
+// row id plus display name is all the funding form needs.
+async function listBusinessPaymentMethods(req, res, next) {
+  try {
+    const businessId = Number(req.params.businessId);
+    const access = await canManageBusinessFinance(req.user?.id, businessId);
+    if (!access) throw new AppError('Business finance access is required.', 403, 'business_finance_required');
+    const { rows } = await db.query(
+      `SELECT id, payment_provider, display_name, is_primary, last_verified_at, created_at
+         FROM business_payment_methods
+        WHERE business_id = $1 AND is_enabled = TRUE AND payment_provider = 'stripe'
+        ORDER BY is_primary DESC, created_at ASC`,
+      [businessId]
+    );
+    res.json({
+      paymentMethods: rows.map((row) => ({
+        id: String(row.id),
+        paymentProvider: row.payment_provider,
+        displayName: row.display_name || null,
+        isPrimary: row.is_primary === true,
+        lastVerifiedAt: row.last_verified_at,
+        createdAt: row.created_at,
+      })),
+    });
   } catch (err) {
     next(err);
   }
@@ -481,4 +534,5 @@ module.exports = {
   getBusinessTopup,
   retryBusinessTopup,
   listBusinessTopups,
+  listBusinessPaymentMethods,
 };

@@ -231,6 +231,36 @@ ddescribe('reviewer route provisioning (real database, mounted routes)', () => {
     expect(badFilter.body.code).toBe('validation_failed');
   });
 
+  test('D-1292 (G17-B7): an issued report requires a reference; a failed report does not', async () => {
+    const seeded = await seedApprovedProv({ kind: 'partner_application' });
+    const handed = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/handoff`, {
+      expectedVersion: seeded.version,
+    });
+    expect(handed.status).toBe(200);
+    const version = handed.body.request.version;
+
+    const missing = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/issuance`, {
+      outcome: 'issued', expectedVersion: version,
+    });
+    expect(missing.status).toBe(400);
+    expect(missing.body.code).toBe('validation_failed');
+    expect(missing.body.fields).toMatchObject({ reference: 'required' });
+
+    const blank = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/issuance`, {
+      outcome: 'issued', reference: '   ', expectedVersion: version,
+    });
+    expect(blank.status).toBe(400);
+    expect(blank.body.fields).toMatchObject({ reference: 'required' });
+
+    // The refusal leaves the request reportable: the same version still works.
+    const issued = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/issuance`, {
+      outcome: 'issued', reference: '  partner-acct-999  ', expectedVersion: version,
+    });
+    expect(issued.status).toBe(200);
+    expect(issued.body.request.issuanceStatus).toBe('issued');
+    expect(issued.body.request.issuedReference).toBe('partner-acct-999');
+  });
+
   test('883: issuance can only be reported once handed off; issued records the reference, failed auto-opens an exception (D-1061)', async () => {
     const seeded = await seedApprovedProv({ kind: 'partner_application' });
     const tooEarly = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/issuance`, {

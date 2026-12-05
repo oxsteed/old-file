@@ -241,6 +241,7 @@ function PortfolioManager() {
               <option value="public">{t('consultantContractorDashboard.portfolio.visiblePublic')}</option>
               <option value="hidden">{t('consultantContractorDashboard.portfolio.hidden')}</option>
             </select>
+            <span className="mt-2 block text-xs normal-case tracking-normal text-gray-400">{t('consultantContractorDashboard.portfolio.hiddenByDefault')}</span>
           </label>
           <label className="block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
             {t('consultantContractorDashboard.portfolio.fields.order')}

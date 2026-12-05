@@ -169,12 +169,19 @@ ddescribe('progressive access (real database, mounted routes)', () => {
     const excluded = await as(u).get('/api/investor/revenue-chart');
     expect(excluded.status).toBe(200);
 
-    await pool.query("UPDATE investor_reporting_audiences SET datasets = ARRAY['overview']::text[], expires_at = NOW() - INTERVAL '1 minute' WHERE user_id = $1", [u]);
+    // D-1293 (G17-B12): the grant's expires_at is the single expiry
+    // source. The audience row's own expires_at is never written by any
+    // approval path and is not consulted by the gate, so expiry is
+    // exercised here by expiring the grant, not the audience row. The
+    // datasets narrowing stays on the audience row for the step below.
+    await pool.query("UPDATE investor_reporting_audiences SET datasets = ARRAY['overview']::text[] WHERE user_id = $1", [u]);
+    await pool.query("UPDATE access_grants SET expires_at = NOW() - INTERVAL '1 minute' WHERE user_id = $1 AND capability = 'investor.reporting'", [u]);
     const expired = await as(u).get('/api/investor/kpis');
     expect(expired.status).toBe(403);
-    expect(expired.body.code).toBe('investor_audience_required');
+    expect(expired.body.code).toBe('access_required');
 
-    await pool.query("UPDATE investor_reporting_audiences SET status = 'active', expires_at = NOW() + INTERVAL '1 hour' WHERE user_id = $1", [u]);
+    await pool.query("UPDATE access_grants SET expires_at = NOW() + INTERVAL '1 hour' WHERE user_id = $1 AND capability = 'investor.reporting'", [u]);
+    await pool.query("UPDATE investor_reporting_audiences SET status = 'active' WHERE user_id = $1", [u]);
     const narrowed = await as(u).get('/api/investor/revenue-chart');
     expect(narrowed.status).toBe(403);
     expect(narrowed.body).toMatchObject({ code: 'investor_dataset_not_granted', dataset: 'revenue' });

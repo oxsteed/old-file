@@ -266,6 +266,12 @@ html.dark .booking-helper-card li {
   gap: 0.25rem;
 }
 
+.booking-field-note {
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #6b7280);
+  margin: 0;
+}
+
 .booking-field input,
 .booking-field select,
 .booking-field textarea {

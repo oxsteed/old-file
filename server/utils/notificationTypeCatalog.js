@@ -344,6 +344,11 @@ const NOTIFICATION_TYPES = [
   { type: 'new_message', group: 'messages' },
   { type: 'learn_video_review_overdue', group: 'media' },
   { type: 'learn_video_review_received', group: 'media' },
+  // Slice B (D-1295/D-1296/D-1298): Learn mentor and exit notices.
+  { type: 'learn_mentor_reassigned', group: 'media' },
+  { type: 'learn_mentor_checkin_requested', group: 'media' },
+  { type: 'learn_program_exit_mentor', group: 'media' },
+  { type: 'learn_program_exit_assessor', group: 'media' },
   { type: 'media_creator_update', group: 'media' },
   { type: 'media_follow', group: 'media' },
   { type: 'media_like', group: 'media' },
@@ -448,6 +453,17 @@ const NOTIFICATION_TYPES = [
   { type: 'dispute_reopened', group: 'support' },
   { type: 'dispute_resolved', group: 'support' },
   { type: 'dispute_under_review', group: 'support' },
+  // Slice C item 27 (G18-A5/G18-B9): dispute appeals.
+  { type: 'dispute_appeal_filed', group: 'support' },
+  { type: 'dispute_appeal_decided', group: 'support' },
+  // Slice C item 30 (G18-A7): escalation owner notices.
+  { type: 'support_escalation_assigned', group: 'support' },
+  { type: 'support_escalation_step_due', group: 'support' },
+  // Slice C item 29 (G18-A6): callback requests.
+  { type: 'support_callback_requested', group: 'support' },
+  { type: 'support_callback_contacted', group: 'support' },
+  // Slice C item 33 (Q11): queue escalation notice.
+  { type: 'queue_item_escalated', group: 'support' },
   // Wave 3 (589, D-572/D-569): rental escalation opened/resolved.
   { type: 'tool_rental_escalation_opened', group: 'support' },
   { type: 'tool_rental_escalation_resolved', group: 'support' },
@@ -576,6 +592,8 @@ const NOTIFICATION_TYPES = [
   { type: 'business_feedback_for_you', group: 'work' },
   { type: 'business_shift_handover', group: 'work' },
   { type: 'business_task_assigned_to_you', group: 'work' },
+  { type: 'business_task_created_for_you', group: 'work' },
+  { type: 'business_task_due', group: 'work' },
   { type: 'business_delegation_proposed', group: 'work' },
   { type: 'business_delegation_answered', group: 'work' },
   { type: 'business_delegation_visits', group: 'work' },

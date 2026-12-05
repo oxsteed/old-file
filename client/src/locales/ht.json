@@ -429,8 +429,8 @@
           "features": "Mete {{count}} fonksyon sou {{level}}?"
         },
         "confirmLead": {
-          "sectors": "Sektè ou chwazi yo ap pase sou {{level}}. Fonksyon ki deja louvri yo ap swiv. Fonksyon ki gen lisans yo rete kote yo ye.",
-          "features": "Fonksyon ou chwazi yo ap pase sou {{level}}. Fonksyon ki gen lisans yo rete kote yo ye oswa yo tann yon dezyèm admin."
+          "sectors": "Sektè ou chwazi yo ap pase sou {{level}}. Fonksyon ki deja louvri yo ap swiv. Nenpòt bagay ki ta louvri aksè a plis ap tann yon dezyèm admin; fonksyon ki gen lisans men ki pa gen lisans anrejistre rete kote yo ye.",
+          "features": "Fonksyon ou chwazi yo ap pase sou {{level}}. Nenpòt bagay ki ap pase nan yon nivo ki pi louvri ap tann yon dezyèm admin; fonksyon ki gen lisans men ki pa gen lisans anrejistre rete kote yo ye."
         },
         "mixed": "Melanje",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Fonksyon aksè yo chanje",
           "skipped": "Sote",
           "skippedHint": "Deja nan nivo sa a, ap tann apwobasyon oswa pou anplwaye sèlman",
-          "heldBack": "Eleman ki gen lisans ki rete kote yo ye",
+          "heldBack": "Eleman ki rete kote yo ye",
           "pending": "Bezwen yon dezyèm admin",
           "pendingCount": "{{count}} ap tann"
         },
-        "heldBackTitle": "{{count}} eleman ki gen lisans rete sou envitasyon.",
-        "heldBackBody": "Yon chanjman pa janm louvri yo; fòk gen yon lisans anrejistre ak yon dezyèm admin anvan.",
-        "pendingBody": "bezwen yon dezyèm admin paske yo ta louvri fonksyon ki gen lisans. Rès la aplike touswit.",
+        "heldBackTitle": "{{count}} eleman rete sou envitasyon.",
+        "heldBackBody": "Yon chanjman pa janm louvri yo; fòk yo rezoud lisans ki manke a oswa kenbe legal la anvan, apre yon dezyèm admin apwouve ouvèti a.",
+        "pendingBody": "bezwen yon dezyèm admin paske yo ta louvri aksè a plis. Rès la aplike touswit.",
         "reason": "Rezon (obligatwa, ale nan jounal odit la)",
         "reasonPlaceholder": "Poukisa w ap fè chanjman sa a?",
-        "ack": "Mwen konprann {{heldBack}} eleman ki gen lisans pa chanje epi {{pending}} chanjman ap tann yon dezyèm admin.",
+        "ack": "Mwen konprann {{heldBack}} eleman pa chanje epi {{pending}} chanjman ap tann yon dezyèm admin.",
         "ctaApply": "Aplike sou {{count}}",
         "ctaPending": "Mande apwobasyon yon dezyèm admin",
         "footnote": "{{count}} chanje depi ou konfime. {{pending}} ki bezwen apwobasyon yo pa chanje jiskaske yon lòt admin apwouve.",
@@ -3814,7 +3814,8 @@
     "deleted": "Efase",
     "continue": "Kontinye",
     "confirmDeleteRule": "Efase règ sa a?",
-    "confirmDeleteProduct": "Efase pwodui sa a?"
+    "confirmDeleteProduct": "Efase pwodui sa a?",
+    "hide": "Kache"
   },
   "trial": {
     "active": "Esè aktif",
@@ -13470,7 +13471,20 @@
       "typeMessage": "Tape yon mesaj...",
       "failedSend": "Echwe nan vwaye.",
       "failedEvidence": "Echwe nan soumèt prèv.",
-      "evidenceRequired": "Tanpri bay tèks oswa fichye kòm prèv."
+      "evidenceRequired": "Tanpri bay tèks oswa fichye kòm prèv.",
+      "appealTitle": "Fè apèl kont desizyon sa a",
+      "appealBody": "Si ou panse desizyon an rate yon bagay, eksplike sa ki te pase. Yon lòt administratè ap revize apèl ou a, epi yon apèl yo aksepte relouvri diskisyon an pou yon nouvo desizyon. Fè apèl pa deplase lajan pou kont li.",
+      "appealPh": "Eksplike poukisa yo ta dwe revize desizyon an (omwen 20 karaktè)...",
+      "appealReasonRequired": "Eksplike poukisa yo ta dwe revize desizyon an (omwen 20 karaktè).",
+      "appealFailed": "Yo pa t kapab voye apèl la.",
+      "submitAppeal": "Voye apèl la",
+      "appealSubmitted": "Yo voye apèl ou a. Yon lòt administratè ap revize l.",
+      "appealPending": "Apèl ou a ap tann revizyon pa yon lòt administratè. Diskisyon an rete nan apèl jiskaske yo deside.",
+      "evidenceShared": "Pataje",
+      "evidenceAdminOnly": "Admin sèlman",
+      "shareEvidence": "Pataje",
+      "unshareEvidence": "Retire pataj la",
+      "shareWithOtherParty": "Pataje prèv sa a ak lòt pati a"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "Gen yon diskisyon k ap tann repons ou. Reponn vit ede rezoud li.",
     "nudge_verification_stalled": "Verifikasyon idantite w la poko fini. Ou vle èd pou kontinye l?",
     "nudge_email_unverified": "Imèl ou poko verifye. Lè ou verifye l, ou jwenn plis nan OxSteed.",
-    "nudge_job_no_bids": "Travay ou a pa resevwa okenn òf depi {{days}} jou. Mwen ka ba w kèk ide pou fè l pi atiran."
+    "nudge_job_no_bids": "Travay ou a pa resevwa okenn òf depi {{days}} jou. Mwen ka ba w kèk ide pou fè l pi atiran.",
+    "requestCallback": "Mande yon rapèl",
+    "callbackTitle": "Mande yon rapèl",
+    "callbackBody": "Di nou kilè pou nou kontakte ou. Nou reponn nan aplikasyon an anvan; nou rele sèlman si ou mande yon apèl.",
+    "callbackPhonePh": "Nimewo telefòn",
+    "callbackWindowPh": "Kilè pou nou kontakte ou? (pa egzanp: demen 9-11am)",
+    "callbackInApp": "Mesaj nan aplikasyon an",
+    "callbackByPhone": "Apèl telefòn",
+    "callbackSubmit": "Mande yon rapèl",
+    "callbackSubmitting": "N ap voye...",
+    "callbackDone": "Yo voye demann ou a. Yon ajan ap kontakte ou nan fenèt ou te mande a.",
+    "callbackFailed": "Yo pa t kapab voye demann lan.",
+    "callbackInvalid": "Mete yon nimewo telefòn ak yon fenèt lè."
   },
   "errorBoundary": {
     "title": "Yon bagay te mal pase",
@@ -18457,6 +18483,8 @@
     "replaceEmailLabel": "Imèl",
     "replaceContact": "Ranplase kontak",
     "contactReplaced": "Kontak la ranplase.",
+    "contactReplacedSilent": "Kontak la ranplase. Moun anvan an pa t resevwa avi: pa t gen okenn imèl mizajou ki te anrejistre pou li.",
+    "replaceSilentHint": "Si moun k ap ranplase a pa gen okenn imèl mizajou ki anrejistre, li p ap resevwa avi sou chanjman an.",
     "contactReplaceFailed": "Pa t ka ranplase kontak la.",
     "renewLink": "Renouvle lyen an",
     "linkRenewed": "Lyen an renouvle.",
@@ -20652,6 +20680,13 @@
       "healthReason_noManager": "Pa gen manadjè",
       "healthReason_openException": "Eksepsyon louvri",
       "healthReason_unavailableService": "Sèvis pa disponib",
+      "myLocationsTitle": "Kote mwen yo",
+      "myLocationsSubtitle": "Kote ou se responsab yo, ak sante yo ak demann sipò ki ouvè yo.",
+      "myLocationsEmpty": "Ou poko responsab okenn kote.",
+      "myLocationsLoading": "N ap chaje kote ou yo…",
+      "myLocationsLoadFailed": "Nou pa t kapab chaje kote ou yo. Tanpri eseye ankò.",
+      "myLocationsTicketsTitle": "Demann sipò ki ouvè",
+      "myLocationsTicketsEmpty": "Pa gen demann sipò ki ouvè pou kote sa a.",
       "ticketsTitle": "Demann sipò louvri",
       "ticketsSubtitle": "Demann sipò ki lye ak teritwa sa a, ak demann lan ak kote chak youn ladan yo ye.",
       "ticketsEmpty": "Okenn demann pa koresponn ak filtè sa a.",
@@ -28471,6 +28506,7 @@
     "noData": "Pa gen done kounye a",
     "scope": {
       "platformWide": "Total pou tout platfòm nan. Chif sa yo kouvri tout platfòm nan, pa sèlman pozisyon ou yo.",
+      "positionPlatformWide": "Total itilizatè ak edan yo rete pou tout platfòm nan: yo pa gen detay pa pozisyon.",
       "position_one": "Limite ak pozisyon ou yo ({{count}} antite).",
       "position_other": "Limite ak pozisyon ou yo ({{count}} antite)."
     },
@@ -28905,6 +28941,7 @@
       "empty": "Pa gen eleman nan pòtfèy la pou kounye a. Ajoute yon egzanp travay anba a.",
       "visiblePublic": "Piblik",
       "hidden": "Kache",
+      "hiddenByDefault": "Nouvo atik yo kòmanse kache. Chwazi Piblik lè ou vle yon atik parèt sou pwofil piblik ou.",
       "edit": "Modifye",
       "remove": "Retire",
       "editTitle": "Modifye eleman pòtfèy la",
@@ -29509,7 +29546,12 @@
       "baselineSearch": "Chèche konpetans…",
       "know": "Mwen konnen sa",
       "learning": "N ap aprann",
-      "clear": "Efase"
+      "clear": "Efase",
+      "languagesLabel": "Lang mwen yo",
+      "languagesSave": "Anrejistre lang yo",
+      "languagesSaved": "Lang yo anrejistre.",
+      "languagesError": "Nou pa t kapab anrejistre lang ou yo.",
+      "goalKindSkill": "Konpetans"
     },
     "completeTraining": {
       "title": "Konplete fòmasyon an",
@@ -29563,7 +29605,15 @@
       "remindersContinue": "Rapèl pou kontinye leson an",
       "remindersMilestones": "Rapèl etap yo",
       "remindersError": "Pa t kapab anrejistre anviwònman rapèl ou yo.",
-      "remindersSaved": "Anviwònman rapèl yo anrejistre."
+      "remindersSaved": "Anviwònman rapèl yo anrejistre.",
+      "practiceFile": "Tache yon fichye (si ou vle, yon sèl fichye)",
+      "practiceAttachment": "Fichye ki tache: {name}",
+      "practiceAttachmentDownload": "Telechaje fichye a",
+      "attachmentStatus": {
+        "pending": "Ap tann revizyon",
+        "approved": "Apwouve",
+        "rejected": "Rejte"
+      }
     },
     "getMentoring": {
       "title": "Jwenn yon mantò",
@@ -29642,7 +29692,12 @@
       "feedbackRevisionLabel": "Mande yon revizyon (si ou vle)",
       "feedbackRevisionPlaceholder": "Kisa li ta dwe refè?",
       "feedbackSend": "Voye fidbak la",
-      "sentTitle": "Fidbak mwen te voye"
+      "sentTitle": "Fidbak mwen te voye",
+      "profilePendingApproval": "Pwofil mantò ou a ap tann apwobasyon yon administratè. Li poko parèt nan anyè a.",
+      "profileRejected": "Pwofil mantò ou a pa t apwouve. Modifye li epi anrejistre li ankò pou mande yon lòt revizyon.",
+      "reassignRevokesNote": "Lè ou chanje mantò, relasyon aktyèl la fini epi ansyen mantò a pèdi aksè a travay ou.",
+      "checkinsTitle": "Rankont pou konfime",
+      "checkinConfirm": "Konfime rankont lan"
     },
     "assessSkills": {
       "title": "Evalye konpetans",
@@ -29971,7 +30026,7 @@
       "gapRequired": "Obligatwa",
       "stepCompleteGuide": "Swivan: fini gid la “{{title}}”.",
       "stepRequestAssessment": "Swivan: mande yon evalyasyon pou {{skill}}.",
-      "stepUpdateLanguage": "Swivan: mete l kòm lang ou prefere a.",
+      "stepUpdateLanguage": "Swivan: ajoute lang sa a nan lang ou pale yo.",
       "stepGainExperience": "Swivan: fini gid pou rive nan nivo {{band}}.",
       "stepCompleteGuides": "Swivan: fini {{count}} gid anplis.",
       "stepAlreadyShown": "Te deja montre.",
@@ -29998,7 +30053,8 @@
       "resultFinal": "Aplikasyon sa a deside.",
       "resultActive": "Aplikasyon sa a ap kontinye toujou.",
       "resultNotFound": "Lyen rezilta sa a pa disponib.",
-      "resultLoading": "N ap chaje rezilta aplikasyon an…"
+      "resultLoading": "N ap chaje rezilta aplikasyon an…",
+      "checkinWaitingMentor": "Ap tann mantò ou konfime rankont sa a."
     },
     "runCohorts": {
       "title": "Kowòt",
@@ -39594,7 +39650,10 @@
     "collapseGroup": "Fèmen {{group}}",
     "expandGroup": "Louvri {{group}}",
     "openCommandPalette": "Ouvri palèt kòmand yo ({{shortcut}})",
-    "unifiedDashboard": "Tablodbò inifye"
+    "unifiedDashboard": "Tablodbò inifye",
+    "learnMentors": "Mantò Learn",
+    "supportCallbacks": "Rapèl",
+    "queueOversight": "Sipèvizyon ke yo"
   },
   "adminProfileVisibility": {
     "title": "Vizibilite pwofil",
@@ -40582,7 +40641,22 @@
     "evidenceTitle": "Prèv",
     "messagesTitle": "Mesaj",
     "evidenceDeadline": "Dat limit prèv:",
-    "expired": "Ekspire"
+    "expired": "Ekspire",
+    "appealsTab": "Apèl",
+    "appealsCount": "{{count}} apèl an atant",
+    "noAppeals": "Pa gen apèl an atant.",
+    "appealBy": "Apèl {{name}}",
+    "appealDecidedBy": "Deside pa {{name}}",
+    "appealOriginalResolution": "Desizyon orijinal: {{resolution}}",
+    "appealNotePh": "Nòt desizyon (opsyonèl)",
+    "appealApprove": "Aksepte apèl la",
+    "appealDeny": "Refize apèl la",
+    "appealIndependenceNote": "Yo deside yon apèl pa yon administratè diferan de sa ki te deside diskisyon an.",
+    "reopen": "Relouvri",
+    "reopenReasonPh": "Poukisa relouvri diskisyon sa a? (omwen 10 karaktè)",
+    "reopenReasonRequired": "Yo mande yon rezon pou relouvri (omwen 10 karaktè).",
+    "reopenConfirm": "Relouvri diskisyon an",
+    "reopenMoneyNote": "Relouvri konfime eta ranbousman an anvan epi li pa deplase lajan. Nenpòt ranbousman toujou pase nan yon nouvo desizyon."
   },
   "adminDisputeResolve": {
     "title": "Rezoud diskisyon",
@@ -40612,7 +40686,16 @@
     "resolve": "Rezoud diskisyon",
     "resolutionRequired": "Tanpri chwazi yon kalite rezolisyon.",
     "notesRequired": "Nòt rezolisyon yo obligatwa.",
-    "refundRequired": "Antre montan ranbousman pasyèl la."
+    "refundRequired": "Antre montan ranbousman pasyèl la.",
+    "evidenceShared": "Pataje",
+    "evidenceAdminOnly": "Admin sèlman",
+    "shareEvidence": "Pataje",
+    "unshareEvidence": "Retire pataj la",
+    "reopenTitle": "Relouvri diskisyon sa a",
+    "reopenBody": "Relouvri voye diskisyon an tounen louvri pou yon nouvo desizyon. Yo konfime eta ranbousman an anvan epi okenn lajan pa deplase nan etap sa a.",
+    "reopenReasonPh": "Poukisa relouvri diskisyon sa a? (omwen 10 karaktè)",
+    "reopenReasonRequired": "Yo mande yon rezon pou relouvri (omwen 10 karaktè).",
+    "reopenConfirm": "Relouvri diskisyon an"
   },
   "adminSupportMetrics": {
     "title": "Tablo metrik yo",
@@ -43561,7 +43644,16 @@
     "prev": "Anvan",
     "next": "Apre",
     "pageOf": "Paj {{page}} sou {{pages}}",
-    "loading": "Ap chaje…"
+    "loading": "Ap chaje…",
+    "attachmentsTitle": "Fichye ki tache ak travay pratik yo",
+    "attachmentsDesc": "Fichye elèv yo te tache ak travay pratik yo. Yon fichye rete prive jiskaske li apwouve.",
+    "attachmentsEmpty": "Pa gen fichye travay pratik nan eta sa a.",
+    "attachmentsUnnamed": "Fichye san non",
+    "attachmentsDownload": "Telechaje fichye a",
+    "attachmentNotePlaceholder": "Nòt pou elèv la (obligatwa pou rejte)",
+    "attachmentNoteRequired": "Mete yon nòt anvan ou rejte yon fichye.",
+    "attachmentReviewError": "Nou pa t kapab revize fichye sa a.",
+    "attachmentDownloadError": "Nou pa t kapab telechaje fichye sa a."
   },
   "adminSupportAgentChat": {
     "liveReady": "Sipò dirèk pare",
@@ -45416,7 +45508,7 @@
   "wsReliability.status.rolled_back": "Woule dèyè",
   "wsReliability.status.failed": "Echwe",
   "wsReliability.status.applied": "Aplike",
-  "wsReliability.releases.manualNote": "Vèsyon yo anrejistre isit la alamen. Poko gen sous CI oswa deplwaman.",
+  "wsReliability.releases.manualNote": "Deplwaman yo anrejistre tèt yo otomatikman lè sèvè a demare. Sèvi ak fòm nan pou retou, deplwaman ki echwe, ak koreksyon.",
   "wsReliability.releases.record": "Anrejistre vèsyon",
   "wsReliability.releases.version": "Vèsyon",
   "wsReliability.releases.commitSha": "SHA commit la",
@@ -50368,7 +50460,10 @@
       "verificationTitle": "Lis verifikasyon biznis",
       "check": {
         "name": "Non biznis la",
-        "description": "Deskripsyon omwen 40 karaktè",
+        "category": "Kategori biznis la",
+        "restaurant_profile": "Pwofil restoran an",
+        "menu": "Omwen yon atik ki disponib nan meni an",
+        "description": "Deskripsyon pou kliyan yo",
         "contact_phone": "Telefòn kontak",
         "address": "Vil ak eta biznis la",
         "service_area": "Zòn sèvis",
@@ -52351,7 +52446,9 @@
           "liveChat": "Chat an dirèk",
           "sla": "SLA ak mezi",
           "knowledgeBase": "Baz konesans",
-          "messages": "Mesaj"
+          "messages": "Mesaj",
+          "callbacks": "Rapèl",
+          "queueOversight": "Sipèvizyon ke yo"
         }
       },
       "content": {
@@ -52522,7 +52619,118 @@
         "legalHoldClearRequested": "Yo mande retire blokaj la. Yon dezyèm admin dwe apwouve li.",
         "legalHoldSet": "Blokaj legal la mete."
       },
-      "errorGeneric": "Sa pa t mache. Tanpri eseye ankò."
+      "errorGeneric": "Sa pa t mache. Tanpri eseye ankò.",
+      "provisioning": {
+        "title": "Demann enskripsyon anplwaye ak aparèy",
+        "hint": "Enten enskripsyon pou kont anplwaye ak aparèy ki bezwen yon desizyon pwovizyon. Deside yo sou paj demann aksè yo.",
+        "none": "Pa gen demann enskripsyon anplwaye oswa aparèy ki an atant.",
+        "review": "Revize sou paj demann aksè yo"
+      }
     }
-  }
+  },
+  "adminLearnMentors": {
+    "title": "Mantò ak kontni Learn",
+    "description": "Apwouve pwofil mantò, mare konpetans ak gid, epi kenbe tradiksyon gid yo ajou.",
+    "loading": "Ap chaje…",
+    "reviewError": "Nou pa t kapab anrejistre revizyon sa a.",
+    "approve": "Apwouve",
+    "reject": "Rejte",
+    "delete": "Efase",
+    "statusPending": "An atant",
+    "statusApproved": "Apwouve",
+    "statusRejected": "Rejte",
+    "statusAll": "Tout",
+    "queueTitle": "Lis apwobasyon mantò yo",
+    "queueDesc": "Nouvo pwofil mantò yo tann isit la jiskaske yon administratè apwouve yo. Pwofil ki pa apwouve yo pa parèt nan anyè a.",
+    "queueEmpty": "Pa gen pwofil mantò nan eta sa a.",
+    "reviewNotePlaceholder": "Nòt pou mantò a (si ou vle)",
+    "mappingsTitle": "Korespondans konpetans ak gid",
+    "mappingsDesc": "Yon objektif konpetans bati chemen li sèlman ak gid ki nan lis isit la. Konpetans yo konpare egzakteman, pa janm pa yon pati nan non an.",
+    "mappingsEmpty": "Pa gen korespondans konpetans pou kounye a.",
+    "mappingError": "Nou pa t kapab anrejistre korespondans sa a.",
+    "mappingSkillLabel": "Konpetans",
+    "mappingSkillPlaceholder": "Ranplasman rondèl",
+    "mappingGuidesLabel": "Gid pou konpetans sa a",
+    "mappingGuidesHint": "Kenbe Ctrl oswa Cmd pou chwazi plis pase yon gid.",
+    "mappingSave": "Anrejistre korespondans lan",
+    "translationsTitle": "Tradiksyon gid yo",
+    "translationsDesc": "Tradiksyon yon moun fè pou yon gid nan yon lang. Kite yon lang vid pito ou pa tradui li ak machin.",
+    "translationError": "Nou pa t kapab anrejistre tradiksyon sa a.",
+    "translationSaved": "Tradiksyon an anrejistre.",
+    "translationGuideLabel": "Gid",
+    "translationGuidePlaceholder": "Chwazi yon gid",
+    "translationLocaleLabel": "Lang",
+    "translationTitleLabel": "Tit tradui",
+    "translationTitlePlaceholder": "Tit gid la tradui",
+    "translationIntroLabel": "Entwodiksyon tradui",
+    "translationStepsLabel": "Etap tradui yo (youn pa liy)",
+    "translationStepsPlaceholder": "Yon etap pa liy",
+    "translationSkillsLabel": "Konpetans tradui yo (youn pa liy)",
+    "translationSkillsPlaceholder": "Yon konpetans pa liy",
+    "translationSave": "Anrejistre tradiksyon an"
+  },
+  "adminSupportCallbacks": {
+    "title": "Demann rapèl",
+    "subtitle": "Itilizatè yo mande yon rapèl ak yon fenèt, yon zòn lè, ak yon kanal. Nan aplikasyon an anvan; pa telefòn sèlman si yo mande l.",
+    "empty": "Pa gen demann rapèl nan estati sa a.",
+    "window": "Fenèt",
+    "agent": "Ajan",
+    "unknownRequester": "Moun ki te mande a enkoni",
+    "channelPhone": "Apèl",
+    "channelInApp": "Nan aplikasyon an",
+    "markContacted": "Make kontak",
+    "markCompleted": "Make konplete",
+    "cancel": "Anile",
+    "status": {
+      "pending": "An atant",
+      "contacted": "Kontakte",
+      "completed": "Konplete",
+      "cancelled": "Anile",
+      "all": "Tout"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "Sipèvizyon ke yo",
+    "subtitle": "Ke sipò, ensidan, ak konfòmite anba yon sèl règ fèmti: yon responsab yo nonmen, yon laj vizib, ak yon lis verifikasyon anvan nenpòt fèmti.",
+    "overdueOnly": "An reta sèlman",
+    "bandsNote": "Nivo 1 se responsab la, nivo 2 se chèf ke a, nivo 3 se chèf operasyon yo, nivo 4 se Emile. Atik yo relouvri yo monte yon nivo nan premye revizyon an.",
+    "empty": "Pa gen atik louvri nan ke sa a.",
+    "queue": {
+      "support": "Sipò",
+      "incident": "Ensidan",
+      "compliance": "Konfòmite"
+    },
+    "band1": "Nivo 1: responsab",
+    "band2": "Nivo 2: chèf ke",
+    "band3": "Nivo 3: chèf operasyon",
+    "band4": "Nivo 4: Emile",
+    "moneyInvolved": "Lajan ladan l",
+    "checklist": "{{met}} sou {{total}} verifikasyon",
+    "owner": "Responsab",
+    "unassigned": "(pa asiyen)",
+    "age": "Laj",
+    "sinceAction": "Depi dènye aksyon an",
+    "manage": "Jere",
+    "closureChecklist": "Lis verifikasyon fèmti",
+    "secondPersonRequired": "Yon dezyèm moun dwe fèmen atik sa a: gen lajan, aksè, oswa yon desizyon sanksyon ladan l.",
+    "action": {
+      "close": "Fèmen",
+      "reopen": "Relouvri",
+      "reassign": "Re-asiyen",
+      "escalate": "Eskale",
+      "verify": "Verifye"
+    },
+    "closingNotePh": "Nòt fèmti: sa ki te fèt, ki lajan (si genyen) ki te deplase, ak referans li",
+    "moneyReferencePh": "Referans lajan (obligatwa si lajan te deplase)",
+    "stepupChallengePh": "Id defi verifikasyon an",
+    "stepupCodePh": "Kòd verifikasyon",
+    "reasonPh": "Rezon",
+    "newOwnerPh": "Id nouvo responsab la",
+    "rootCausePh": "Nòt kòz rasin",
+    "moneyAccountedFor": "Lajan kliyan yo konte",
+    "confirmAction": "Konfime"
+  },
+  "wsReliability.releases.source": "Sous",
+  "wsReliability.releases.sourceAuto": "Oto",
+  "wsReliability.releases.sourceManual": "Manyèl"
 }

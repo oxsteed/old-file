@@ -429,8 +429,8 @@
           "features": "Set {{count}} features to {{level}}?"
         },
         "confirmLead": {
-          "sectors": "The selected sectors become {{level}}. Features that are already open in them follow. Licensed features are held back.",
-          "features": "The selected features become {{level}}. Licensed features are held back or wait for a second admin."
+          "sectors": "The selected sectors become {{level}}. Features that are already open in them follow. Anything that would open access further waits for a second admin; licensed features without a license are held back.",
+          "features": "The selected features become {{level}}. Anything moving to a more open tier waits for a second admin; licensed features without a license are held back."
         },
         "mixed": "Mixed",
         "rows": {
@@ -441,16 +441,16 @@
           "featuresChanged": "Features whose access changes",
           "skipped": "Skipped",
           "skippedHint": "Already at that level, waiting for approval, or staff only",
-          "heldBack": "Licensed items held back",
+          "heldBack": "Items held back",
           "pending": "Needs a second admin",
           "pendingCount": "{{count}} waiting"
         },
-        "heldBackTitle": "{{count}} licensed items stay Invite only.",
-        "heldBackBody": "A switch never opens them; a license on file and a second admin are needed first.",
-        "pendingBody": "need a second admin because they would open licensed features. Everything else applies right away.",
+        "heldBackTitle": "{{count}} items stay Invite only.",
+        "heldBackBody": "A switch never opens them; clear the missing license or legal hold first, then a second admin approves the opening.",
+        "pendingBody": "need a second admin because they would open access further. Everything else applies right away.",
         "reason": "Reason (required, goes in the audit log)",
         "reasonPlaceholder": "Why are you making this change?",
-        "ack": "I understand that {{heldBack}} licensed items stay as they are, and {{pending}} changes wait for a second admin.",
+        "ack": "I understand that {{heldBack}} items stay as they are, and {{pending}} changes wait for a second admin.",
         "ctaApply": "Apply to {{count}}",
         "ctaPending": "Request second-admin approval",
         "footnote": "{{count}} change as soon as you confirm. The {{pending}} that need approval stay as they are until another admin signs off.",
@@ -3814,7 +3814,8 @@
     "deleted": "Deleted",
     "continue": "Continue",
     "confirmDeleteRule": "Delete this rule?",
-    "confirmDeleteProduct": "Delete this product?"
+    "confirmDeleteProduct": "Delete this product?",
+    "hide": "Hide"
   },
   "jobs": {
     "title": "Job Details",
@@ -13470,7 +13471,20 @@
       "typeMessage": "Type a message...",
       "failedSend": "Failed to send.",
       "failedEvidence": "Failed to submit evidence.",
-      "evidenceRequired": "Please provide text or files as evidence."
+      "evidenceRequired": "Please provide text or files as evidence.",
+      "appealTitle": "Appeal this decision",
+      "appealBody": "If you think the decision missed something, explain what happened. A different admin will review your appeal, and an approved appeal reopens the dispute for a fresh decision. Appealing moves no money by itself.",
+      "appealPh": "Explain why the decision should be reviewed (at least 20 characters)...",
+      "appealReasonRequired": "Please explain why the decision should be reviewed (at least 20 characters).",
+      "appealFailed": "Could not submit the appeal.",
+      "submitAppeal": "Submit appeal",
+      "appealSubmitted": "Your appeal was submitted. A different admin will review it.",
+      "appealPending": "Your appeal is pending review by a different admin. The dispute stays in appeal until it is decided.",
+      "evidenceShared": "Shared",
+      "evidenceAdminOnly": "Admin only",
+      "shareEvidence": "Share",
+      "unshareEvidence": "Unshare",
+      "shareWithOtherParty": "Share this evidence with the other party"
     }
   },
   "twoFactor": {
@@ -13920,7 +13934,19 @@
     "nudge_dispute_waiting": "A dispute is waiting for your response. Answering soon helps it get resolved.",
     "nudge_verification_stalled": "Your identity verification hasn't finished. Want help picking it back up?",
     "nudge_email_unverified": "Your email address isn't verified yet. Verifying it unlocks more of OxSteed.",
-    "nudge_job_no_bids": "Your job hasn't received any bids in {{days}} days. I can suggest ways to make it stand out."
+    "nudge_job_no_bids": "Your job hasn't received any bids in {{days}} days. I can suggest ways to make it stand out.",
+    "requestCallback": "Request a callback",
+    "callbackTitle": "Request a callback",
+    "callbackBody": "Tell us when to reach you. We answer in the app first; we call only if you ask for a phone call.",
+    "callbackPhonePh": "Phone number",
+    "callbackWindowPh": "When should we reach you? (e.g. Tomorrow 9-11am)",
+    "callbackInApp": "In-app message",
+    "callbackByPhone": "Phone call",
+    "callbackSubmit": "Request callback",
+    "callbackSubmitting": "Sending...",
+    "callbackDone": "Your callback request was sent. An agent will reach out in the window you asked for.",
+    "callbackFailed": "Could not send the callback request.",
+    "callbackInvalid": "Add a phone number and a time window."
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -17705,6 +17731,8 @@
     "replaceEmailLabel": "Email",
     "replaceContact": "Replace contact",
     "contactReplaced": "Contact replaced.",
+    "contactReplacedSilent": "Contact replaced. The previous person was not notified: no update email was registered for them.",
+    "replaceSilentHint": "If the person being replaced has no update email registered, they will not be notified of the change.",
     "contactReplaceFailed": "Could not replace the contact.",
     "renewLink": "Renew link",
     "linkRenewed": "Link renewed.",
@@ -20652,6 +20680,13 @@
       "healthReason_noManager": "No manager",
       "healthReason_openException": "Open exception",
       "healthReason_unavailableService": "Unavailable service",
+      "myLocationsTitle": "My locations",
+      "myLocationsSubtitle": "The locations where you are manager of record, with their health and open support requests.",
+      "myLocationsEmpty": "You are not the manager of any location yet.",
+      "myLocationsLoading": "Loading your locations…",
+      "myLocationsLoadFailed": "Could not load your locations. Please try again.",
+      "myLocationsTicketsTitle": "Open support requests",
+      "myLocationsTicketsEmpty": "No open support requests for this location.",
       "ticketsTitle": "Open support requests",
       "ticketsSubtitle": "Support tickets linked to this territory, with the application and location each one belongs to.",
       "ticketsEmpty": "No support requests match this filter.",
@@ -28471,6 +28506,7 @@
     "noData": "No data available yet",
     "scope": {
       "platformWide": "Platform-wide totals. These figures cover the whole platform, not just your positions.",
+      "positionPlatformWide": "User and helper totals are still platform-wide: they have no per-position breakdown.",
       "position_one": "Scoped to your positions ({{count}} entity).",
       "position_other": "Scoped to your positions ({{count}} entities)."
     },
@@ -28905,6 +28941,7 @@
       "empty": "No portfolio items yet. Add a work sample below.",
       "visiblePublic": "Public",
       "hidden": "Hidden",
+      "hiddenByDefault": "New items start hidden. Choose Public when you want an item on your public profile.",
       "edit": "Edit",
       "remove": "Remove",
       "editTitle": "Edit portfolio item",
@@ -29509,7 +29546,12 @@
       "baselineSearch": "Search skills…",
       "know": "I know this",
       "learning": "Learning",
-      "clear": "Clear"
+      "clear": "Clear",
+      "languagesLabel": "My languages",
+      "languagesSave": "Save languages",
+      "languagesSaved": "Languages saved.",
+      "languagesError": "Could not save your languages.",
+      "goalKindSkill": "Skill"
     },
     "completeTraining": {
       "title": "Complete training",
@@ -29563,7 +29605,15 @@
       "remindersContinue": "Continue-lesson nudges",
       "remindersMilestones": "Milestone reminders",
       "remindersError": "Could not save your reminder settings.",
-      "remindersSaved": "Reminder settings saved."
+      "remindersSaved": "Reminder settings saved.",
+      "practiceFile": "Attach a file (optional, one file)",
+      "practiceAttachment": "Attached file: {name}",
+      "practiceAttachmentDownload": "Download file",
+      "attachmentStatus": {
+        "pending": "Pending review",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      }
     },
     "getMentoring": {
       "title": "Get mentoring",
@@ -29642,7 +29692,12 @@
       "feedbackRevisionLabel": "Ask for a revision (optional)",
       "feedbackRevisionPlaceholder": "What should they redo?",
       "feedbackSend": "Send feedback",
-      "sentTitle": "Feedback I sent"
+      "sentTitle": "Feedback I sent",
+      "profilePendingApproval": "Your mentor profile is waiting for admin approval. It does not appear in the directory yet.",
+      "profileRejected": "Your mentor profile was not approved. Edit it and save again to request another review.",
+      "reassignRevokesNote": "Reassigning ends the current match and revokes the previous mentor's access to your work.",
+      "checkinsTitle": "Check-ins to confirm",
+      "checkinConfirm": "Confirm check-in"
     },
     "assessSkills": {
       "title": "Assess skills",
@@ -29971,7 +30026,7 @@
       "gapRequired": "Required",
       "stepCompleteGuide": "Next: complete the guide “{{title}}”.",
       "stepRequestAssessment": "Next: request an assessment for {{skill}}.",
-      "stepUpdateLanguage": "Next: set this as your preferred language.",
+      "stepUpdateLanguage": "Next: add this language to your languages.",
       "stepGainExperience": "Next: complete guides to reach the {{band}} level.",
       "stepCompleteGuides": "Next: complete {{count}} more guides.",
       "stepAlreadyShown": "Already shown.",
@@ -29998,7 +30053,8 @@
       "resultFinal": "This application is decided.",
       "resultActive": "This application is still in progress.",
       "resultNotFound": "This result link is not available.",
-      "resultLoading": "Loading the application result…"
+      "resultLoading": "Loading the application result…",
+      "checkinWaitingMentor": "Waiting for your mentor to confirm this check-in."
     },
     "runCohorts": {
       "title": "Run cohorts",
@@ -39594,7 +39650,10 @@
     "collapseGroup": "Collapse {{group}}",
     "expandGroup": "Expand {{group}}",
     "openCommandPalette": "Open command palette ({{shortcut}})",
-    "unifiedDashboard": "Unified dashboard"
+    "unifiedDashboard": "Unified dashboard",
+    "learnMentors": "Learn mentors",
+    "supportCallbacks": "Callback requests",
+    "queueOversight": "Queue oversight"
   },
   "adminProfileVisibility": {
     "title": "Profile visibility",
@@ -40582,7 +40641,22 @@
     "evidenceTitle": "Evidence",
     "messagesTitle": "Messages",
     "evidenceDeadline": "Evidence deadline:",
-    "expired": "Expired"
+    "expired": "Expired",
+    "appealsTab": "Appeals",
+    "appealsCount": "{{count}} pending appeals",
+    "noAppeals": "No pending appeals.",
+    "appealBy": "Appeal by {{name}}",
+    "appealDecidedBy": "Decided by {{name}}",
+    "appealOriginalResolution": "Original decision: {{resolution}}",
+    "appealNotePh": "Decision note (optional)",
+    "appealApprove": "Approve appeal",
+    "appealDeny": "Deny appeal",
+    "appealIndependenceNote": "An appeal is decided by a different admin than the one who decided the dispute.",
+    "reopen": "Reopen",
+    "reopenReasonPh": "Why reopen this dispute? (at least 10 characters)",
+    "reopenReasonRequired": "A reopen reason (at least 10 characters) is required.",
+    "reopenConfirm": "Reopen dispute",
+    "reopenMoneyNote": "Reopening confirms the refund state first and moves no money. Any refund still goes through a fresh decision."
   },
   "adminDisputeResolve": {
     "title": "Resolve dispute",
@@ -40612,7 +40686,16 @@
     "resolve": "Resolve dispute",
     "resolutionRequired": "Please select a resolution type.",
     "notesRequired": "Resolution notes are required.",
-    "refundRequired": "Enter the refund amount for a partial refund."
+    "refundRequired": "Enter the refund amount for a partial refund.",
+    "evidenceShared": "Shared",
+    "evidenceAdminOnly": "Admin only",
+    "shareEvidence": "Share",
+    "unshareEvidence": "Unshare",
+    "reopenTitle": "Reopen this dispute",
+    "reopenBody": "Reopening sends the dispute back to open for a fresh decision. The refund state is confirmed first and no money moves in this step.",
+    "reopenReasonPh": "Why reopen this dispute? (at least 10 characters)",
+    "reopenReasonRequired": "A reopen reason (at least 10 characters) is required.",
+    "reopenConfirm": "Reopen dispute"
   },
   "adminSupportMetrics": {
     "title": "Metrics Dashboard",
@@ -43561,7 +43644,16 @@
     "prev": "Prev",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pages}}",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "attachmentsTitle": "Practice file attachments",
+    "attachmentsDesc": "Files learners attached to practice work. A file stays private until approved.",
+    "attachmentsEmpty": "No practice files in this status.",
+    "attachmentsUnnamed": "Unnamed file",
+    "attachmentsDownload": "Download file",
+    "attachmentNotePlaceholder": "Note for the learner (required to reject)",
+    "attachmentNoteRequired": "Add a note before rejecting a file.",
+    "attachmentReviewError": "Could not review this file.",
+    "attachmentDownloadError": "Could not download this file."
   },
   "adminSupportAgentChat": {
     "liveReady": "Live support ready",
@@ -45416,7 +45508,7 @@
   "wsReliability.status.rolled_back": "Rolled back",
   "wsReliability.status.failed": "Failed",
   "wsReliability.status.applied": "Applied",
-  "wsReliability.releases.manualNote": "Releases are recorded here manually. There is no CI or deploy feed yet.",
+  "wsReliability.releases.manualNote": "Deploys record themselves automatically at startup. Use the form for rollbacks, failed deploys, and corrections.",
   "wsReliability.releases.record": "Record release",
   "wsReliability.releases.version": "Version",
   "wsReliability.releases.commitSha": "Commit SHA",
@@ -50368,7 +50460,10 @@
       "verificationTitle": "Business verification checklist",
       "check": {
         "name": "Business name",
-        "description": "Description of at least 40 characters",
+        "category": "Business category",
+        "restaurant_profile": "Restaurant profile",
+        "menu": "At least one available menu item",
+        "description": "Customer-facing description",
         "contact_phone": "Contact phone",
         "address": "Business city and state",
         "service_area": "Service area",
@@ -52351,7 +52446,9 @@
           "liveChat": "Live chat",
           "sla": "SLA and metrics",
           "knowledgeBase": "Knowledge base",
-          "messages": "Messages"
+          "messages": "Messages",
+          "callbacks": "Callback requests",
+          "queueOversight": "Queue oversight"
         }
       },
       "content": {
@@ -52522,7 +52619,118 @@
         "legalHoldClearRequested": "Clear requested. A second admin must approve.",
         "legalHoldSet": "Legal hold set."
       },
-      "errorGeneric": "That did not work. Please try again."
+      "errorGeneric": "That did not work. Please try again.",
+      "provisioning": {
+        "title": "Staff and device signup requests",
+        "hint": "Signup intents for staff and device accounts that need a provisioning decision. Decide them on the access requests page.",
+        "none": "No pending staff or device signup requests.",
+        "review": "Review on the access requests page"
+      }
     }
-  }
+  },
+  "adminLearnMentors": {
+    "title": "Learn mentors and content",
+    "description": "Approve mentor profiles, map skills to guides, and maintain guide translations.",
+    "loading": "Loading…",
+    "reviewError": "Could not save this review.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "delete": "Delete",
+    "statusPending": "Pending",
+    "statusApproved": "Approved",
+    "statusRejected": "Rejected",
+    "statusAll": "All",
+    "queueTitle": "Mentor approval queue",
+    "queueDesc": "New mentor profiles wait here until an admin approves them. Unapproved profiles do not appear in the directory.",
+    "queueEmpty": "No mentor profiles in this status.",
+    "reviewNotePlaceholder": "Note for the mentor (optional)",
+    "mappingsTitle": "Skill to guide mappings",
+    "mappingsDesc": "A skill goal builds its path only from the guides listed here. Skills are matched exactly, never by part of a name.",
+    "mappingsEmpty": "No skill mappings yet.",
+    "mappingError": "Could not save this mapping.",
+    "mappingSkillLabel": "Skill",
+    "mappingSkillPlaceholder": "Washer replacement",
+    "mappingGuidesLabel": "Guides for this skill",
+    "mappingGuidesHint": "Hold Ctrl or Cmd to select more than one guide.",
+    "mappingSave": "Save mapping",
+    "translationsTitle": "Guide translations",
+    "translationsDesc": "Human translations for one guide in one language. Leave a language empty rather than machine-translating it.",
+    "translationError": "Could not save this translation.",
+    "translationSaved": "Translation saved.",
+    "translationGuideLabel": "Guide",
+    "translationGuidePlaceholder": "Choose a guide",
+    "translationLocaleLabel": "Language",
+    "translationTitleLabel": "Translated title",
+    "translationTitlePlaceholder": "Translated guide title",
+    "translationIntroLabel": "Translated introduction",
+    "translationStepsLabel": "Translated steps (one per line)",
+    "translationStepsPlaceholder": "One step per line",
+    "translationSkillsLabel": "Translated skills (one per line)",
+    "translationSkillsPlaceholder": "One skill per line",
+    "translationSave": "Save translation"
+  },
+  "adminSupportCallbacks": {
+    "title": "Callback requests",
+    "subtitle": "Users ask for a callback with a window, timezone, and channel. In-app first; phone only when asked.",
+    "empty": "No callback requests in this status.",
+    "window": "Window",
+    "agent": "Agent",
+    "unknownRequester": "Unknown requester",
+    "channelPhone": "Phone call",
+    "channelInApp": "In-app",
+    "markContacted": "Mark contacted",
+    "markCompleted": "Mark completed",
+    "cancel": "Cancel",
+    "status": {
+      "pending": "Pending",
+      "contacted": "Contacted",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "all": "All"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "Queue oversight",
+    "subtitle": "Support, incident, and compliance queues under one closure rule: a named owner, a visible age, and a checklist before any close.",
+    "overdueOnly": "Overdue only",
+    "bandsNote": "Band 1 is the owner action band, band 2 the queue lead, band 3 the operations lead, band 4 Emile. Reopened items escalate one band higher on first review.",
+    "empty": "No open items in this queue.",
+    "queue": {
+      "support": "Support",
+      "incident": "Incidents",
+      "compliance": "Compliance"
+    },
+    "band1": "Band 1: owner",
+    "band2": "Band 2: queue lead",
+    "band3": "Band 3: operations lead",
+    "band4": "Band 4: Emile",
+    "moneyInvolved": "Money involved",
+    "checklist": "{{met}} of {{total}} checks",
+    "owner": "Owner",
+    "unassigned": "(unassigned)",
+    "age": "Age",
+    "sinceAction": "Since last action",
+    "manage": "Manage",
+    "closureChecklist": "Closure checklist",
+    "secondPersonRequired": "A second person must close this item: money, access, or a sanctions decision is involved.",
+    "action": {
+      "close": "Close",
+      "reopen": "Reopen",
+      "reassign": "Reassign",
+      "escalate": "Escalate",
+      "verify": "Verify"
+    },
+    "closingNotePh": "Closing note: what was done, what money (if any) moved, and the reference for it",
+    "moneyReferencePh": "Money reference (required when money moved)",
+    "stepupChallengePh": "Step-up challenge id",
+    "stepupCodePh": "Step-up code",
+    "reasonPh": "Reason",
+    "newOwnerPh": "New owner user id",
+    "rootCausePh": "Root cause note",
+    "moneyAccountedFor": "Customer money is accounted for",
+    "confirmAction": "Confirm"
+  },
+  "wsReliability.releases.source": "Source",
+  "wsReliability.releases.sourceAuto": "Auto",
+  "wsReliability.releases.sourceManual": "Manual"
 }

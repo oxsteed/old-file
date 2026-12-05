@@ -244,8 +244,12 @@ describeDatabase('invest credit lots', () => {
        VALUES ($1, $2, 4000, 'USD', 'pending', $3, $4, NOW() + interval '1 hour')`,
       [topupId, investorId, paymentIntentId, `invest-lot-topup-${topupId}`],
     );
+    // R-3 (D-1338): the settlement actor is now refused before the post
+    // with the loud service-admin error instead of reaching the 487
+    // trigger as actor `system`; the park-and-incident behavior below
+    // is unchanged.
     await expect(completeCreditTopupFromWebhook({ paymentIntentId }))
-      .rejects.toThrow('OxSteed Credit issuance requires an administrator identity and reason');
+      .rejects.toThrow('OXSTEED_CREDIT_SERVICE_ADMIN_ID is not set');
     const { rows } = await pool.query(`SELECT status FROM oxsteed_credit_topups WHERE id = $1`, [topupId]);
     expect(rows[0].status).toBe('requires_attention');
     const { rows: lots } = await pool.query(

@@ -385,6 +385,17 @@ describe('createTopup Stripe intent', () => {
 
 // ── Webhook completion: balanced journal posting ─────────────────────────
 describe('completeCreditTopupFromWebhook', () => {
+  // D-1338 (R-3): the settlement actor is the configured service admin.
+  // The mocked user lookup below answers it; the unconfigured test
+  // deletes the value again to prove the loud refusal.
+  const SERVICE_ADMIN_ID = '22222222-2222-4222-8222-222222222222';
+  const originalServiceAdmin = process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID;
+  beforeEach(() => { process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID = SERVICE_ADMIN_ID; });
+  afterEach(() => {
+    if (originalServiceAdmin === undefined) delete process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID;
+    else process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID = originalServiceAdmin;
+  });
+
   function completionHandlers({ topupOverrides = {}, txInsert = null } = {}) {
     return [
       {
@@ -401,6 +412,7 @@ describe('completeCreditTopupFromWebhook', () => {
       { match: 'SELECT a.* FROM oxsteed_credit_accounts', rows: [{ ...treasuryRow }] },
       { match: 'SELECT * FROM oxsteed_credit_transactions WHERE idempotency_key', rows: [] },
       { match: 'id = ANY', rows: [{ ...walletRow }, { ...treasuryRow }] },
+      { match: 'SELECT id, role FROM users WHERE id', rows: [{ id: SERVICE_ADMIN_ID, role: 'admin' }] },
       txInsert || { match: 'INSERT INTO oxsteed_credit_transactions', rows: [{ ...txRow }] },
       { match: 'WITH ledger_write AS', rows: [{ ...treasuryRow, balance_cents: 995000, ledger_version: 5 }] },
       { match: 'WITH ledger_write AS', rows: [{ ...walletRow, balance_cents: 5000, ledger_version: 1 }] },
@@ -434,6 +446,12 @@ describe('completeCreditTopupFromWebhook', () => {
     expect(txCall[1][7]).toBe(`credit-topup:${TOPUP_ID}`);
     expect(txCall[1][9]).toBe('stripe_topup');
     expect(txCall[1][10]).toBe('pi_topup_1');
+    // D-1338 (R-3): the journal load carries the configured service
+    // admin, never the system actor. Param order is the INSERT column
+    // order: [12] reason, [13] actor_type, [14] actor_user_id.
+    expect(txCall[1][12]).toBe('stripe top-up settlement');
+    expect(txCall[1][13]).toBe('admin');
+    expect(txCall[1][14]).toBe(SERVICE_ADMIN_ID);
 
     const doneCall = mockQuery.mock.calls.find((c) => c[0].includes("SET status = 'completed'"));
     expect(doneCall[1]).toEqual([TOPUP_ID, 101, 'tx-uuid-1']);
@@ -486,6 +504,36 @@ describe('completeCreditTopupFromWebhook', () => {
     expect(incident[1][1]).toBe('critical');
     expect(incident[1][2]).toBe('Stripe payment received but credit not posted');
     expect(incident[1][4]).toBe(`credit-topup-uncredited:${TOPUP_ID}`);
+  });
+
+  test('unconfigured service admin refuses loudly instead of posting as the system actor', async () => {
+    delete process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID;
+    stubQueries([
+      {
+        match: 'FROM oxsteed_credit_topups WHERE stripe_payment_intent_id',
+        rows: [{ ...baseTopupRow, stripe_payment_intent_id: 'pi_topup_1' }],
+      },
+      ...railEnabledHandlers(true),
+      { match: 'pg_advisory_xact_lock', rows: [] },
+      { match: 'COALESCE(SUM(balance_cents)', rows: [{ total_cents: 0 }] },
+      { match: 'COALESCE(SUM(t.amount_cents)', rows: [{ total_cents: 0 }] },
+      { match: 'INSERT INTO oxsteed_credit_accounts', rows: [] },
+      { match: 'INSERT INTO oxsteed_credit_accounts', rows: [] },
+      { match: 'SELECT a.* FROM oxsteed_credit_accounts', rows: [{ ...walletRow }] },
+      { match: 'SELECT a.* FROM oxsteed_credit_accounts', rows: [{ ...treasuryRow }] },
+      { match: "SET status = 'requires_attention'", rows: [] },
+      {
+        match: 'INSERT INTO incident_log',
+        rows: [{ id: 9, type: 'oxsteed_credit_topup_uncredited' }],
+      },
+    ]);
+    await expect(topupService.completeCreditTopupFromWebhook({ paymentIntentId: 'pi_topup_1' }))
+      .rejects.toThrow('OXSTEED_CREDIT_SERVICE_ADMIN_ID is not set');
+    // No journal post was attempted: nothing was ever posted as 'system'.
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO oxsteed_credit_transactions'))).toBe(false);
+    const parked = mockQuery.mock.calls.find((c) => c[0].includes("SET status = 'requires_attention'"));
+    expect(parked).toBeDefined();
+    expect(parked[1]).toEqual([TOPUP_ID]);
   });
 
   test('webhook routing sends one idempotent receipt after a newly completed top-up', async () => {

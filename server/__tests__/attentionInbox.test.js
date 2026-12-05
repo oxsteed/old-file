@@ -75,6 +75,7 @@ function makeDb(seed = {}) {
       return { rows: businesses.filter(b => b.id === params[0]).map(b => ({
         business_kind: 'service', business_type: 'Handyman', address_city: 'Springfield', description: 'Repairs',
         service_count: 1, setup_status: 'active', is_active: true, is_listed: true,
+        stripe_charges_enabled: true, stripe_payouts_enabled: true,
         ...b, ...(rows.setupReadiness || []).find(row => row.id === b.id),
       })) };
     }

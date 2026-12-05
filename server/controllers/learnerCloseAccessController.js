@@ -12,6 +12,7 @@
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const closeAccess = require('../services/learnerCloseAccess');
+const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -174,6 +175,37 @@ async function requestProgramExit(req, res, next) {
     await client.query('BEGIN');
     const exit = await closeAccess.requestProgramExit(client, req.user.id, slug, reason);
     await client.query('COMMIT');
+    // D-1296 (19): notify after the commit, best-effort. A failed send
+    // never rolls back a completed exit. Mentors learn their sessions
+    // were cancelled and their access revoked; assessors of open
+    // assessments learn the learner left so they can decide or withdraw.
+    const notices = exit.notices || { mentorIds: [], assessorIds: [] };
+    for (const mentorId of notices.mentorIds || []) {
+      try {
+        await sendNotification({
+          userId: mentorId,
+          type: 'learn_program_exit_mentor',
+          data: { learner_id: req.user.id, exit_id: exit.id },
+          action_url: '/learn',
+          idempotencyKey: `learn-program-exit-mentor:${exit.id}:${mentorId}`,
+        });
+      } catch (notifyErr) {
+        logger.warn('Program exit mentor notice failed (non-fatal)', { error: notifyErr.message });
+      }
+    }
+    for (const assessorId of notices.assessorIds || []) {
+      try {
+        await sendNotification({
+          userId: assessorId,
+          type: 'learn_program_exit_assessor',
+          data: { learner_id: req.user.id, exit_id: exit.id },
+          action_url: '/learn',
+          idempotencyKey: `learn-program-exit-assessor:${exit.id}:${assessorId}`,
+        });
+      } catch (notifyErr) {
+        logger.warn('Program exit assessor notice failed (non-fatal)', { error: notifyErr.message });
+      }
+    }
     return res.status(201).json({ exit });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

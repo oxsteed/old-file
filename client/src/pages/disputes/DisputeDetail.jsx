@@ -25,6 +25,13 @@ export default function DisputeDetail() {
   const [loading,   setLoading]  = useState(true);
   const [error,     setError]    = useState(null);
   const [messageSendError, setMessageSendError] = useState(null);
+  // Slice C item 27/28: appeal intake + evidence visibility.
+  const [appealReason, setAppealReason] = useState('');
+  const [appealing, setAppealing] = useState(false);
+  const [appealError, setAppealError] = useState(null);
+  const [appealDone, setAppealDone] = useState(false);
+  const [shareOnSubmit, setShareOnSubmit] = useState(false);
+  const [togglingVisibility, setTogglingVisibility] = useState(null);
   const messagesEndRef           = useRef(null);
   const pendingMessageIdRef      = useRef(null);
   const pendingEvidenceRequestRef = useRef(null);
@@ -107,6 +114,9 @@ export default function DisputeDetail() {
       if (evText.trim()) form.append('content', evText.trim());
       evFiles.forEach(f => form.append('files', f));
       form.append('clientRequestId', clientRequestId);
+      // Slice C item 28: evidence is admin-only by default; the
+      // submitter may share a specific item with the other party.
+      if (shareOnSubmit) form.append('visibility', 'shared');
 
       await api.post(`/disputes/${disputeId}/evidence`, form, {
         headers: {
@@ -116,12 +126,53 @@ export default function DisputeDetail() {
       });
       setEvText('');
       setEvFiles([]);
+      setShareOnSubmit(false);
       pendingEvidenceRequestRef.current = null;
       fetchDispute();
     } catch (err) {
       setError(err.response?.data?.error || t('disputes.detail.failedEvidence'));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Slice C item 27: appeal a resolved dispute. The appeal is decided
+  // by a different admin than the one who decided the dispute; an
+  // approved appeal reopens the dispute for a fresh decision and moves
+  // no money by itself.
+  const handleSubmitAppeal = async (e) => {
+    e.preventDefault();
+    if (appealReason.trim().length < 20) {
+      setAppealError(t('disputes.detail.appealReasonRequired'));
+      return;
+    }
+    setAppealing(true);
+    setAppealError(null);
+    try {
+      await api.post(`/disputes/${disputeId}/appeal`, { reason: appealReason.trim() });
+      setAppealDone(true);
+      setAppealReason('');
+      fetchDispute();
+    } catch (err) {
+      setAppealError(err.response?.data?.error || t('disputes.detail.appealFailed'));
+    } finally {
+      setAppealing(false);
+    }
+  };
+
+  // Slice C item 28: share (or unshare) one evidence item with the
+  // other party. Only the submitter can change their own item here;
+  // admins change visibility from the admin detail page.
+  const handleToggleVisibility = async (item) => {
+    const next = item.visibility === 'shared' ? 'admin_only' : 'shared';
+    setTogglingVisibility(item.id);
+    try {
+      await api.post(`/disputes/${disputeId}/evidence/${item.id}/visibility`, { visibility: next });
+      fetchDispute();
+    } catch (err) {
+      setError(err.response?.data?.error || t('disputes.detail.failedEvidence'));
+    } finally {
+      setTogglingVisibility(null);
     }
   };
 
@@ -246,6 +297,52 @@ export default function DisputeDetail() {
               </p>
             </div>
           )}
+
+          {/* Slice C item 27: appeal a resolved dispute. */}
+          {dispute.status === 'resolved' && !isBusinessReader && (
+            <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-4">
+              <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-1">
+                {t('disputes.detail.appealTitle')}
+              </p>
+              <p className="text-sm text-amber-800 leading-relaxed mb-3">
+                {t('disputes.detail.appealBody')}
+              </p>
+              {appealDone ? (
+                <p className="text-sm font-semibold text-amber-800">
+                  {t('disputes.detail.appealSubmitted')}
+                </p>
+              ) : (
+                <form onSubmit={handleSubmitAppeal}>
+                  <textarea
+                    value={appealReason}
+                    onChange={e => { setAppealReason(e.target.value); setAppealError(null); }}
+                    rows={3}
+                    maxLength={2000}
+                    placeholder={t('disputes.detail.appealPh')}
+                    className="w-full px-3 py-2.5 border border-amber-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none resize-none mb-2"
+                  />
+                  {appealError && (
+                    <p className="text-xs text-red-500 mb-2">{appealError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={appealing || appealReason.trim().length < 20}
+                    className="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg hover:bg-amber-600 disabled:opacity-50 transition"
+                  >
+                    {appealing ? t('disputes.detail.submitting') : t('disputes.detail.submitAppeal')}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
+          {dispute.status === 'appeal_pending' && (
+            <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-4">
+              <p className="text-sm text-amber-800 leading-relaxed">
+                {t('disputes.detail.appealPending')}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -287,6 +384,30 @@ export default function DisputeDetail() {
                       }`}>
                         {item.submitter_role}
                       </span>
+                      {/* Slice C item 28: per-evidence visibility. */}
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+                        item.visibility === 'shared'
+                          ? 'bg-teal-100 text-teal-700'
+                          : 'bg-gray-200 text-gray-600'
+                      }`}>
+                        {item.visibility === 'shared'
+                          ? t('disputes.detail.evidenceShared')
+                          : t('disputes.detail.evidenceAdminOnly')}
+                      </span>
+                      {item.submitted_by === user?.id && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility(item)}
+                          disabled={togglingVisibility === item.id}
+                          className="text-xs font-semibold text-orange-600 hover:text-orange-700 disabled:opacity-50"
+                        >
+                          {togglingVisibility === item.id
+                            ? '...'
+                            : item.visibility === 'shared'
+                              ? t('disputes.detail.unshareEvidence')
+                              : t('disputes.detail.shareEvidence')}
+                        </button>
+                      )}
                     </div>
 
                     {item.type === 'text' && item.content && (
@@ -375,6 +496,17 @@ export default function DisputeDetail() {
                 {error && (
                   <p className="text-xs text-red-500 mb-3">{error}</p>
                 )}
+
+                {/* Slice C item 28: share this evidence with the other party, or keep it admin-only. */}
+                <label className="flex items-center gap-2 text-xs text-gray-600 mb-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shareOnSubmit}
+                    onChange={e => setShareOnSubmit(e.target.checked)}
+                    className="accent-orange-500"
+                  />
+                  {t('disputes.detail.shareWithOtherParty')}
+                </label>
 
                 <button
                   type="submit"
@@ -495,6 +627,7 @@ function DisputeStatusBadge({ status }) {
     open:         'bg-yellow-100 text-yellow-700',
     under_review: 'bg-blue-100   text-blue-700',
     resolved:     'bg-green-100  text-green-700',
+    appeal_pending: 'bg-amber-100 text-amber-700',
     closed:       'bg-gray-100   text-gray-500'
   };
   return (

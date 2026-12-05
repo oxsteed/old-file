@@ -140,6 +140,8 @@ const SkillsManager = lazyWithRetry(() => import('./pages/SkillsManager'));
 const LicensesManager = lazyWithRetry(() => import('./pages/LicensesManager'));
 const ContentRemovals = lazyWithRetry(() => import('./pages/ContentRemovals'));
 const SupportTickets = lazyWithRetry(() => import('./pages/SupportTickets'));
+const SupportCallbacks = lazyWithRetry(() => import('./pages/SupportCallbacks'));
+const QueueOversight = lazyWithRetry(() => import('./pages/QueueOversight'));
 const SupportBookingDetail = lazyWithRetry(() => import('./pages/SupportBookingDetail'));
 const QuoteRequestsInbox = lazyWithRetry(() => import('./pages/QuoteRequestsInbox'));
 const MediaFlags = lazyWithRetry(() => import('./pages/MediaFlags'));
@@ -207,6 +209,7 @@ const LearnAiSuggestionsAdmin = lazyWithRetry(() => import('./pages/LearnAiSugge
 const LearnAssessmentsAdmin = lazyWithRetry(() => import('./pages/LearnAssessmentsAdmin'));
 const LearnCohortsAdmin = lazyWithRetry(() => import('./pages/LearnCohortsAdmin'));
 const LearnCorrectionsAdmin = lazyWithRetry(() => import('./pages/LearnCorrectionsAdmin'));
+const LearnMentorsAdmin = lazyWithRetry(() => import('./pages/LearnMentorsAdmin'));
 const OperationsOverview = lazyWithRetry(() => import('./pages/OperationsOverview'));
 const IncidentManagement = lazyWithRetry(() => import('./pages/IncidentManagement'));
 const ProviderHealthPage = lazyWithRetry(() => import('./pages/ProviderHealthPage'));
@@ -328,6 +331,8 @@ export default function AdminApp() {
           <Route path={adminRoute('foodOrders').relative} element={<GrantGuard grant={adminRoute('foodOrders').grant}><AdminFoodOrders /></GrantGuard>} />
           <Route path={adminRoute('foodOrderDetail').relative} element={<GrantGuard grant={adminRoute('foodOrderDetail').grant}><AdminFoodOrderDetail /></GrantGuard>} />
           <Route path={adminRoute('support').relative} element={<GrantGuard grant={adminRoute('support').grant}><SupportTickets /></GrantGuard>} />
+          <Route path={adminRoute('supportCallbacks').relative} element={<GrantGuard grant={adminRoute('supportCallbacks').grant}><SupportCallbacks /></GrantGuard>} />
+          <Route path={adminRoute('queueOversight').relative} element={<GrantGuard grant={adminRoute('queueOversight').grant}><QueueOversight /></GrantGuard>} />
           <Route path={adminRoute('supportTicketDetail').relative} element={<GrantGuard grant={adminRoute('supportTicketDetail').grant}><SupportTicketDetailPage /></GrantGuard>} />
           <Route path={adminRoute('supportBooking').relative} element={<GrantGuard grant={adminRoute('supportBooking').grant}><SupportBookingDetail /></GrantGuard>} />
           <Route path={adminRoute('supportChat').relative} element={<GrantGuard grant={adminRoute('supportChat').grant}><SupportAgentChat /></GrantGuard>} />
@@ -387,6 +392,7 @@ export default function AdminApp() {
           <Route path={adminRoute('learnAssessments').relative} element={<GrantGuard grant={adminRoute('learnAssessments').grant}><LearnAssessmentsAdmin /></GrantGuard>} />
           <Route path={adminRoute('learnCohorts').relative} element={<GrantGuard grant={adminRoute('learnCohorts').grant}><LearnCohortsAdmin /></GrantGuard>} />
           <Route path={adminRoute('learnCorrections').relative} element={<GrantGuard grant={adminRoute('learnCorrections').grant}><LearnCorrectionsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('learnMentors').relative} element={<GrantGuard grant={adminRoute('learnMentors').grant}><LearnMentorsAdmin /></GrantGuard>} />
 
           {/* Reputation & Enforcement */}
           <Route path={adminRoute('reportsDashboard').relative} element={<GrantGuard grant={adminRoute('reportsDashboard').grant}><AdminReportsDashboard /></GrantGuard>} />

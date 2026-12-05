@@ -25,7 +25,7 @@ import {
   Search, Key, ClipboardList, Building2, CreditCard, MessageSquare,
   HeartHandshake, Calendar, UserPlus, Map, MapPinned, ShoppingCart, Layers, Fingerprint,
   AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2,
-  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks,
+  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks, Phone,
 } from 'lucide-react';
 
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
@@ -100,6 +100,8 @@ export const REGULAR_NAV = [
   { group: 'work', tabKey: 'orgChart', to: routePath('orgChart'),  icon: Network,            labelKey: 'adminNav.orgChart'       , grant: adminRoute('orgChart').grant },
   { group: 'work', tabKey: 'corporateAssignments', to: routePath('corporateAssignments'),icon: Crown,              labelKey: 'adminNav.corporateTitles', grant: adminRoute('corporateAssignments').grant },
   { group: 'support', tabKey: 'support', to: routePath('support'),          icon: HeadphonesIcon,  labelKey: 'adminNav.supportTickets', grant: adminRoute('support').grant  },
+  { group: 'support', tabKey: 'supportCallbacks', to: routePath('supportCallbacks'), icon: Phone, labelKey: 'adminNav.supportCallbacks', grant: adminRoute('supportCallbacks').grant },
+  { group: 'support', tabKey: 'queueOversight', to: routePath('queueOversight'), icon: ListChecks, labelKey: 'adminNav.queueOversight', grant: adminRoute('queueOversight').grant },
   { group: 'support', tabKey: 'supportChat', to: routePath('supportChat'),     icon: MessageSquare,   labelKey: 'adminNav.liveSupport'    , grant: adminRoute('supportChat').grant },
   { group: 'support', tabKey: 'quoteRequests', to: routePath('quoteRequests'),   icon: FileText,        labelKey: 'adminNav.quoteRequests', grant: adminRoute('quoteRequests').grant   },
   { group: 'support', tabKey: 'directOps', to: routePath('directOps'),           icon: HeartHandshake,   labelKey: 'adminNav.directOps',        external: true },
@@ -146,6 +148,7 @@ export const REGULAR_NAV = [
   { group: 'learn', tabKey: 'learnAssessments', to: routePath('learnAssessments'), icon: ClipboardList, labelKey: 'adminNav.learnAssessments', grant: adminRoute('learnAssessments').grant },
   { group: 'learn', tabKey: 'learnCohorts', to: routePath('learnCohorts'), icon: Users, labelKey: 'adminNav.learnCohorts', grant: adminRoute('learnCohorts').grant },
   { group: 'learn', tabKey: 'learnCorrections', to: routePath('learnCorrections'), icon: ListChecks, labelKey: 'adminNav.learnCorrections', grant: adminRoute('learnCorrections').grant },
+  { group: 'learn', tabKey: 'learnMentors', to: routePath('learnMentors'), icon: Users, labelKey: 'adminNav.learnMentors', grant: adminRoute('learnMentors').grant },
   { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search', grant: adminRoute('search').grant },
 ];
 

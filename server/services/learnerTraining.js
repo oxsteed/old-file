@@ -16,6 +16,7 @@
 // invents a review state.
 
 const pool = require('../db');
+const storage = require('../utils/storage');
 
 function serializePracticeSubmission(row) {
   return {
@@ -27,9 +28,82 @@ function serializePracticeSubmission(row) {
     version: Number(row.version),
     revisionOfId: row.revision_of_id ? String(row.revision_of_id) : null,
     status: row.status,
+    // D-1303 (26): one file attachment per submission. The storage key
+    // is never exposed: downloads go through a signed-URL endpoint
+    // that checks owner / mentor-consent / admin first.
+    hasAttachment: !!row.attachment_key,
+    attachment: row.attachment_key
+      ? {
+          name: row.attachment_name || null,
+          mime: row.attachment_mime || null,
+          size: row.attachment_size == null ? null : Number(row.attachment_size),
+          moderationStatus: row.moderation_status || 'pending',
+        }
+      : null,
     submittedAt: row.submitted_at,
     updatedAt: row.updated_at,
   };
+}
+
+// D-1303 (26): store one practice file under the private
+// learn-submissions/ target. Returns the stored attachment columns, or
+// null when no file was supplied. A file over the 10MB middleware limit
+// never reaches here (multer refuses it first).
+async function storeSubmissionAttachment(file) {
+  if (!file || !Buffer.isBuffer(file.buffer) || !file.buffer.length) return null;
+  const key = await storage.uploadFile(
+    file.buffer,
+    storage.LEARN_SUBMISSION_FOLDER,
+    file.originalname,
+    file.mimetype,
+  );
+  if (!key) throw new Error('Failed to store practice attachment');
+  return {
+    key,
+    name: String(file.originalname || 'file').slice(0, 255),
+    mime: String(file.mimetype || 'application/octet-stream').slice(0, 100),
+    size: Number(file.size || file.buffer.length),
+  };
+}
+
+// D-1303 (26): the moderation leg of the existing Learn submissions
+// review queue. An attachment starts pending; an admin approves or
+// rejects it with a note. A rejected attachment stays on the row but
+// is hidden from mentors (the owner and admins can still fetch it).
+async function listPracticeAttachmentsAdmin(client, statusFilter) {
+  const conditions = ['s.attachment_key IS NOT NULL'];
+  const params = [];
+  if (statusFilter) {
+    params.push(statusFilter);
+    conditions.push(`s.moderation_status = $${params.length}`);
+  }
+  const { rows } = await client.query(
+    `SELECT s.*, g.title AS guide_title,
+            u.first_name AS learner_first_name, u.last_name AS learner_last_name, u.email AS learner_email,
+            rv.first_name AS reviewer_first_name, rv.last_name AS reviewer_last_name
+       FROM learner_practice_submissions s
+       LEFT JOIN learn_guides g ON g.id = s.guide_id
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN users rv ON rv.id = s.reviewed_by
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY s.submitted_at DESC
+      LIMIT 100`,
+    params,
+  );
+  return rows;
+}
+
+async function reviewPracticeAttachment(client, submissionId, adminId, decision, note) {
+  const status = decision === 'approve' ? 'approved' : 'rejected';
+  const { rows } = await client.query(
+    `UPDATE learner_practice_submissions
+        SET moderation_status = $2, moderation_note = $3,
+            reviewed_by = $4, reviewed_at = NOW(), updated_at = NOW()
+      WHERE id = $1 AND attachment_key IS NOT NULL
+      RETURNING *`,
+    [submissionId, status, note ? String(note).trim().slice(0, 500) : null, adminId],
+  );
+  return rows[0] || null;
 }
 
 async function loadOwnedPracticeSubmission(client, userId, submissionId) {
@@ -232,5 +306,8 @@ module.exports = {
   loadOpenRevisionRequests,
   buildCompletionReceipt,
   listCompletionReceipts,
+  storeSubmissionAttachment,
+  listPracticeAttachmentsAdmin,
+  reviewPracticeAttachment,
   pool,
 };

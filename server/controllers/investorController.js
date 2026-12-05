@@ -64,10 +64,108 @@ function reportingScope(req) {
 }
 
 const PLATFORM_WIDE_SCOPE = Object.freeze({ type: 'platform_wide' });
+
+// G-45 (D-1320): the position-scoped KPI keys — every number that can be
+// attributed to the caller's position entities (businesses). The rest
+// (users, helpers) has no per-entity attribution in the underlying
+// tables and stays platform-wide, labeled as such in the scope object.
+const POSITION_SCOPED_KPI_KEYS = Object.freeze([
+  'open_jobs', 'active_jobs', 'completed_jobs', 'cancelled_jobs',
+  'new_jobs_cur', 'new_jobs_prev', 'new_jobs_delta',
+  'avg_bids_per_job', 'completion_rate', 'completion_rate_all_time',
+  'revenue_total_cents', 'revenue_cur_cents', 'revenue_prev_cents',
+  'revenue_mtd_cents', 'sub_revenue_cur_cents', 'refunds_cur_cents',
+  'revenue_delta_cents', 'active_subscriptions', 'pending_payouts_cents',
+  'gmv_cents', 'take_rate_pct',
+]);
+const PLATFORM_WIDE_KPI_KEYS = Object.freeze([
+  'total_users', 'total_customers', 'total_helpers',
+  'new_users_cur', 'new_users_prev', 'new_users_delta',
+  'verified_users', 'verified_helpers', 'avg_helper_rating',
+]);
+
+// G-45 (D-1320): resolve a position's owner user ids. A position entity
+// is a business (investment_opportunities.business_id); the business's
+// marketplace activity is the activity of its owner account — jobs the
+// owner posts as a customer, ledger rows tied to that user or those
+// jobs, subscriptions and payouts of that user.
+async function positionOwnerIds(entityIds) {
+  if (!entityIds.length) return [];
+  const rows = await safeQuery(
+    `SELECT user_id FROM businesses WHERE id = ANY($1::int[]) AND user_id IS NOT NULL`,
+    [entityIds],
+  );
+  return rows.map((r) => String(r.user_id)).filter(Boolean);
+}
+
+// G-45 (D-1320): the scoped completion rate, mirroring the shared
+// job_completion_rate_pct definition (operationalMetrics) with the
+// client filter added. interval null means the all-time cohort.
+async function scopedCompletionRate(ownerIds, interval) {
+  const windowSql = interval
+    ? `AND j.created_at >= NOW() - $1::interval AND j.created_at < NOW()`
+    : `AND j.created_at < NOW()`;
+  const params = interval ? [interval, ownerIds] : [ownerIds];
+  const clientParam = interval ? '$2' : '$1';
+  const [row] = await safeQuery(
+    `SELECT COUNT(*) FILTER (WHERE j.status IN ('completed','cancelled'))::INT AS decided,
+            COUNT(*) FILTER (WHERE j.status='completed')::INT AS completed,
+            ROUND(100.0*COUNT(*) FILTER (WHERE j.status='completed')
+              /NULLIF(COUNT(*) FILTER (WHERE j.status IN ('completed','cancelled')),0),2)::FLOAT AS completion_rate_pct
+       FROM jobs j WHERE j.deleted_at IS NULL ${windowSql}
+         AND j.client_id = ANY(${clientParam}::uuid[])`,
+    params,
+  );
+  return row?.completion_rate_pct == null ? null : Math.round(Number(row.completion_rate_pct));
+}
+
+// G-45 (D-1320): the scoped GMV, mirroring the investor_gmv_cents
+// definition (financialMetrics): completed, non-deleted jobs' recorded
+// final prices, USD slice, restricted to the position owners' jobs.
+async function scopedGmvCents(ownerIds) {
+  const [row] = await safeQuery(
+    `SELECT COALESCE(SUM(final_price_cents),0)::BIGINT AS gmv_cents
+       FROM jobs WHERE status='completed' AND deleted_at IS NULL
+         AND UPPER(currency_code) = 'USD' AND client_id = ANY($1::uuid[])`,
+    [ownerIds],
+  );
+  return safeInt(row?.gmv_cents);
+}
+
+// G-45 (D-1320): the scoped take rate, mirroring the
+// investor_take_rate_pct definition: all-time job_fee take over the
+// recorded value of the same completed-job cohort, restricted to the
+// position owners' jobs. NULL when the scoped GMV is 0.
+async function scopedTakeRatePct(ownerIds) {
+  const [row] = await safeQuery(
+    `WITH cohort AS (
+        SELECT id, UPPER(currency_code) AS currency_code, final_price_cents
+        FROM jobs WHERE status='completed' AND deleted_at IS NULL AND final_price_cents IS NOT NULL
+          AND client_id = ANY($1::uuid[])
+      ), gmv AS (
+        SELECT currency_code, SUM(final_price_cents)::BIGINT AS gmv_cents FROM cohort GROUP BY 1
+      ), fees AS (
+        SELECT UPPER(l.currency) AS currency_code, SUM(l.amount_cents)::BIGINT AS fee_cents
+        FROM platform_ledger l JOIN cohort j ON j.id = l.job_id AND j.currency_code = UPPER(l.currency)
+        WHERE l.source_type = 'job_fee' AND l.amount_cents > 0 GROUP BY 1
+      ) SELECT g.currency_code, g.gmv_cents, COALESCE(f.fee_cents, 0)::BIGINT AS fee_cents,
+        ROUND(100.0 * COALESCE(f.fee_cents, 0) / NULLIF(g.gmv_cents, 0), 2)::FLOAT AS take_rate_pct
+      FROM gmv g LEFT JOIN fees f USING (currency_code) WHERE g.currency_code = 'USD'`,
+    [ownerIds],
+  );
+  return row?.take_rate_pct == null ? null : Number(row.take_rate_pct);
+}
+
 exports.getKpis = async (req, res) => {
   try {
     const period = PERIODS[req.query.period] ? req.query.period : '30d';
     const { interval: cur, prev: prevInterval } = PERIODS[period];
+    // G-45 (D-1320): a position-scoped caller sees their positions'
+    // numbers where attribution exists; platform-wide callers (admins,
+    // legacy investor roles with no audience) keep the platform totals.
+    const scope = reportingScope(req);
+    const scoped = scope.type === 'position';
+    const ownerIds = scoped ? await positionOwnerIds(scope.entityIds) : null;
 
     const [hasLedger, hasSubs, hasJobs, hasHP, hasPayouts] = await Promise.all([
       tableExists('platform_ledger'),
@@ -104,10 +202,14 @@ exports.getKpis = async (req, res) => {
     }
 
     // ── Jobs ───────────────────────────────────────────────────────────
+    // G-45 (D-1320): scoped to the position owners' jobs when the caller
+    // is position-scoped; platform-wide otherwise.
     let open_jobs = 0, active_jobs = 0, completed_jobs = 0, cancelled_jobs = 0,
         new_jobs_cur = 0, new_jobs_prev = 0, avg_bids = null, completion_rate = null,
         completion_rate_all_time = null;
     if (hasJobs) {
+      const jobParams = scoped ? [cur, prevInterval, ownerIds] : [cur, prevInterval];
+      const jobFilter = scoped ? `AND client_id = ANY($3::uuid[])` : '';
       const [jr] = await safeQuery(`
         SELECT
           COUNT(*) FILTER (WHERE status = 'published')                                                              AS open_jobs,
@@ -120,8 +222,8 @@ exports.getKpis = async (req, res) => {
         FROM jobs
         -- Soft-deleted jobs are excluded, matching the super-admin dashboard
         -- and the metrics registry.
-        WHERE deleted_at IS NULL
-      `, [cur, prevInterval]);
+        WHERE deleted_at IS NULL ${jobFilter}
+      `, jobParams);
       open_jobs       = safeInt(jr?.open_jobs);
       active_jobs     = safeInt(jr?.active_jobs);
       completed_jobs  = safeInt(jr?.completed_jobs);
@@ -133,13 +235,21 @@ exports.getKpis = async (req, res) => {
       // the same cohort the super-admin dashboard shows under the same name
       // (previously an all-time cohort here).
       try {
-        const rate = await jobCompletionRate(pool, cur);
-        completion_rate = rate.completion_rate_pct == null ? null : Math.round(rate.completion_rate_pct);
+        if (scoped) {
+          completion_rate = await scopedCompletionRate(ownerIds, cur);
+        } else {
+          const rate = await jobCompletionRate(pool, cur);
+          completion_rate = rate.completion_rate_pct == null ? null : Math.round(rate.completion_rate_pct);
+        }
       } catch (rateErr) { logger.warn('investor overview: completion rate failed', { err: rateErr.message }); }
       // Same cohort without the window, shown next to the period figure.
       try {
-        const all = await jobCompletionRateAllTime(pool);
-        completion_rate_all_time = all.completion_rate_pct == null ? null : Math.round(all.completion_rate_pct);
+        if (scoped) {
+          completion_rate_all_time = await scopedCompletionRate(ownerIds, null);
+        } else {
+          const all = await jobCompletionRateAllTime(pool);
+          completion_rate_all_time = all.completion_rate_pct == null ? null : Math.round(all.completion_rate_pct);
+        }
       } catch (rateErr) { logger.warn('investor overview: all-time completion rate failed', { err: rateErr.message }); }
     }
 
@@ -147,7 +257,9 @@ exports.getKpis = async (req, res) => {
     let revenue_total = 0, revenue_cur = 0, revenue_prev = 0,
         revenue_mtd = 0, sub_revenue_cur = 0, refunds_cur = 0;
     if (hasLedger) {
-      const rv = await metricsRegistry.platformRevenue(pool, cur, 'USD');
+      // G-45 (D-1320): scoped to ledger rows tied to the position owners
+      // or their jobs; the canonical take list stays the registry's.
+      const rv = await metricsRegistry.platformRevenue(pool, cur, 'USD', scoped ? { userIds: ownerIds } : {});
       revenue_total = rv.total_cents;
       revenue_cur = rv.period_cents;
       revenue_prev = rv.prev_cents;
@@ -159,7 +271,9 @@ exports.getKpis = async (req, res) => {
     // ── Subscriptions ──────────────────────────────────────────────────
     let active_subs = 0;
     if (hasSubs) {
-      const [sr] = await safeQuery(`SELECT COUNT(*) AS cnt FROM subscriptions WHERE status = 'active'`);
+      const subParams = scoped ? [ownerIds] : [];
+      const subFilter = scoped ? `AND user_id = ANY($1::uuid[])` : '';
+      const [sr] = await safeQuery(`SELECT COUNT(*) AS cnt FROM subscriptions WHERE status = 'active' ${subFilter}`, subParams);
       active_subs = safeInt(sr?.cnt);
     }
 
@@ -167,7 +281,10 @@ exports.getKpis = async (req, res) => {
     // Recorded final service prices for completed jobs in USD; budgets excluded.
     let gmv_cents = 0;
     if (hasJobs) {
-      gmv_cents = await metricsRegistry.investorGmvCents(pool, 'USD');
+      // G-45 (D-1320): the position owners' completed jobs only.
+      gmv_cents = scoped
+        ? await scopedGmvCents(ownerIds)
+        : await metricsRegistry.investorGmvCents(pool, 'USD');
     }
 
     // ── Investor take-rate (metrics registry) ──────────────────────────
@@ -177,7 +294,9 @@ exports.getKpis = async (req, res) => {
     let take_rate_pct = null;
     if (hasLedger && hasJobs) {
       try {
-        take_rate_pct = await metricsRegistry.investorTakeRatePct(pool);
+        take_rate_pct = scoped
+          ? await scopedTakeRatePct(ownerIds)
+          : await metricsRegistry.investorTakeRatePct(pool);
       } catch (e) {
         logger.warn('[investor] take-rate skipped', { msg: e.message });
       }
@@ -186,11 +305,13 @@ exports.getKpis = async (req, res) => {
     // ── Pending payouts ────────────────────────────────────────────────
     let pending_payouts_cents = 0;
     if (hasPayouts) {
+      const payoutParams = scoped ? [ownerIds] : [];
+      const payoutFilter = scoped ? `AND user_id = ANY($1::uuid[])` : '';
       const [pr] = await safeQuery(`
         SELECT COALESCE(SUM(CASE WHEN amount_cents IS NOT NULL THEN amount_cents
                                  ELSE CAST(amount * 100 AS BIGINT) END), 0) AS total
-        FROM payouts WHERE status = 'pending'
-      `);
+        FROM payouts WHERE status = 'pending' ${payoutFilter}
+      `, payoutParams);
       pending_payouts_cents = safeInt(pr?.total);
     }
 
@@ -233,8 +354,19 @@ exports.getKpis = async (req, res) => {
         gmv_cents,
         take_rate_pct,
       },
-      // G-45: platform totals with no per-entity attribution; labeled as such.
-      scope: PLATFORM_WIDE_SCOPE,
+      // G-45 (D-1320): a position-scoped caller gets their positions'
+      // numbers where attribution exists, and the platform-wide label
+      // only for the keys that truly have no scope (users, helpers).
+      // Platform-wide callers keep the single platform-wide scope.
+      scope: scoped
+        ? {
+            type: 'position',
+            entityIds: scope.entityIds,
+            opportunityIds: scope.opportunityIds,
+            scoped: [...POSITION_SCOPED_KPI_KEYS],
+            platformWide: [...PLATFORM_WIDE_KPI_KEYS],
+          }
+        : PLATFORM_WIDE_SCOPE,
     });
   } catch (err) {
     logger.error('[investor] getKpis error', { err: err.message });

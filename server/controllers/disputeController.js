@@ -16,6 +16,8 @@ const DISPUTE_STATUSES = Object.freeze({
   UNDER_REVIEW: 'under_review',
   RESOLVED: 'resolved',
   CLOSED: 'closed',
+  // Slice C item 27: a resolved dispute with a pending appeal.
+  APPEAL_PENDING: 'appeal_pending',
 });
 
 const DISPUTE_REASONS = Object.freeze({
@@ -433,14 +435,20 @@ exports.getDispute = async (req, res, next) => {
       throw new AppError('Not authorized', 403, 'forbidden');
     }
 
+    // Slice C item 28 (G18-A20): evidence defaults to admin-only. A party
+    // sees shared evidence plus anything they filed themselves; the
+    // counterparty never sees another party's admin-only evidence, and
+    // no signed URL is minted for a row the reader cannot see (the
+    // filter runs before presentEvidenceRows).
     const [evidenceResult, messagesResult] = await Promise.all([
       db.query(
         `SELECT de.*, u.first_name || ' ' || u.last_name AS submitted_by_name
            FROM dispute_evidence de
            LEFT JOIN users u ON u.id = de.submitted_by
           WHERE de.dispute_id = $1
+            AND ($2::boolean OR de.visibility = 'shared' OR de.submitted_by = $3)
           ORDER BY de.created_at ASC, de.id ASC`,
-        [disputeId]
+        [disputeId, isAdmin, userId]
       ),
       db.query(
         `SELECT dm.*, u.first_name || ' ' || u.last_name AS sender_name,
@@ -532,6 +540,14 @@ exports.submitEvidence = async (req, res, next) => {
       throw new AppError('Not authorized', 403, 'forbidden');
     }
 
+    // Slice C item 28 (G18-A20): evidence defaults to admin-only. The
+    // submitter may share a specific item explicitly at filing time;
+    // anything else stays visible to admins and the submitter only.
+    const requestedVisibility = String(req.body?.visibility || '').trim().toLowerCase();
+    const visibility = requestedVisibility === 'shared' ? 'shared' : 'admin_only';
+    const sharedAt = visibility === 'shared' ? new Date().toISOString() : null;
+    const sharedBy = visibility === 'shared' ? userId : null;
+
     const submitterRole = isAdmin ? 'admin'
       : String(dispute.assigned_helper_id) === String(userId) ? 'helper' : 'client';
     if (clientRequestId) {
@@ -605,18 +621,18 @@ exports.submitEvidence = async (req, res, next) => {
       for (const part of parts) {
         const query = clientRequestId
           ? `INSERT INTO dispute_evidence
-               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name, client_request_id, submission_part)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name, client_request_id, submission_part, visibility, shared_at, shared_by)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
              ON CONFLICT (dispute_id, submitted_by, client_request_id, submission_part)
              WHERE client_request_id IS NOT NULL DO NOTHING
              RETURNING *`
           : `INSERT INTO dispute_evidence
-               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name)
-             VALUES ($1,$2,$3,$4,$5,$6,$7)
+               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name, visibility, shared_at, shared_by)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
              RETURNING *`;
         const values = clientRequestId
-          ? [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, clientRequestId, part.part]
-          : [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName];
+          ? [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, clientRequestId, part.part, visibility, sharedAt, sharedBy]
+          : [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, visibility, sharedAt, sharedBy];
         const { rows } = await client.query(query, values);
         insertedRows.push(...rows);
       }
@@ -645,6 +661,61 @@ exports.submitEvidence = async (req, res, next) => {
       }
     }
     next(err);
+  }
+};
+
+
+// ─── SET EVIDENCE VISIBILITY ──────────────────────────────────────
+// Slice C item 28 (G18-A20): share (or unshare) one evidence item.
+// Only the submitter or an admin may change it; the counterparty can
+// never share or unshare the other party's evidence. The visibility
+// column is the only thing this updates, so the immutability trigger
+// (migration 20261205163200 carve-out) allows it even on finalized
+// evidence. Unsharing hides the item from the counterparty at once.
+exports.setEvidenceVisibility = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const { disputeId, evidenceId } = req.params;
+    const visibility = String(req.body?.visibility || '').trim().toLowerCase();
+    const isAdmin = ['admin', 'super_admin'].includes(req.user.role);
+
+    if (!['shared', 'admin_only'].includes(visibility)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        visibility: "Visibility must be 'shared' or 'admin_only'.",
+      });
+    }
+
+    const { rows: evidenceRows } = await db.query(
+      `SELECT de.*, d.opened_by, d.against_user, j.client_id, j.assigned_helper_id
+         FROM dispute_evidence de
+         JOIN disputes d ON d.id = de.dispute_id
+         LEFT JOIN jobs j ON j.id = d.job_id
+        WHERE de.id = $1 AND de.dispute_id = $2`,
+      [evidenceId, disputeId]
+    );
+    if (!evidenceRows.length) {
+      throw new AppError('Evidence not found', 404, 'not_found');
+    }
+    const evidence = evidenceRows[0];
+    if (!isAdmin && String(evidence.submitted_by) !== String(userId)) {
+      throw new AppError('Only the submitter or an admin can change evidence visibility.', 403, 'forbidden');
+    }
+    if (!isAdmin && !isDisputeParty(evidence, userId)
+      && !(await isBusinessDisputeParty(userId, evidence.client_id))) {
+      throw new AppError('Not authorized', 403, 'forbidden');
+    }
+
+    const { rows } = await db.query(
+      `UPDATE dispute_evidence
+          SET visibility = $1::varchar,
+              shared_at = CASE WHEN $1::varchar = 'shared' THEN COALESCE(shared_at, NOW()) ELSE NULL END,
+              shared_by = CASE WHEN $1::varchar = 'shared' THEN COALESCE(shared_by, $3) ELSE NULL END
+        WHERE id = $2 RETURNING *`,
+      [visibility, evidenceId, userId]
+    );
+    return res.json({ evidence: (await presentEvidenceRows(rows))[0] });
+  } catch (err) {
+    return next(err);
   }
 };
 

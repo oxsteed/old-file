@@ -2,6 +2,8 @@ const { query } = require('../db');
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
+const { sendNotification } = require('../services/notificationService');
+const { resolveEscalationStepTarget } = require('../services/escalationTarget');
 const { supportScopeSatisfies } = require('../middleware/scopeGates');
 
 async function canManageBusiness(req, businessId) {
@@ -232,32 +234,12 @@ async function triggerEscalation(req, res) {
     }
 
     const firstStep = steps.rows[0];
-    let escalatedToId = null;
-    let escalatedToTeamId = null;
-
-    if (firstStep.escalate_to_agent_id) {
-      escalatedToId = firstStep.escalate_to_agent_id;
-    } else if (firstStep.escalate_to_team_id) {
-      escalatedToTeamId = firstStep.escalate_to_team_id;
-      const team = await query(
-        'SELECT manager_id FROM support_teams WHERE id = $1 AND business_id = $2 AND is_active = true',
-        [firstStep.escalate_to_team_id, businessId]
-      );
-      if (team.rows.length && team.rows[0].manager_id) {
-        escalatedToId = team.rows[0].manager_id;
-      }
-    } else if (firstStep.escalate_to_manager) {
-      const employerIds = await supportEmployerService.employerIdsForConversationBusiness(
-        conversation.business_id
-      );
-      const team = await query(
-        'SELECT sa.id FROM support_agents sa WHERE sa.role = $1 AND sa.employer_id = ANY($2::uuid[]) LIMIT 1',
-        ['manager', employerIds]
-      );
-      if (team.rows.length) {
-        escalatedToId = team.rows[0].id;
-      }
-    }
+    // Slice C item 30 (G18-A7): resolve the step target through the
+    // shared resolver so the manual trigger and the sweeper notify the
+    // same person. The reassignment below stays: a human invoked this
+    // trigger, so the owner change is a human act.
+    const { agentId: escalatedToId, teamId: escalatedToTeamId, userId: escalatedToUserId } =
+      await resolveEscalationStepTarget(query, businessId, firstStep);
 
     const historyResult = await query(
       `INSERT INTO escalation_history
@@ -276,6 +258,29 @@ async function triggerEscalation(req, res) {
     }
 
     logger.info('Escalation triggered', { conversationId, policyId });
+
+    // Slice C item 30: the escalation owner is told. The notification
+    // is best effort: the escalation itself already committed above.
+    try {
+      if (escalatedToUserId) {
+        await sendNotification({
+          userId: escalatedToUserId,
+          type: 'support_escalation_assigned',
+          data: {
+            conversation_id: String(conversationId),
+            business_id: String(businessId),
+            policy_id: String(policyId),
+            step_number: 1,
+          },
+          action_url: '/admin/support',
+          idempotencyKey: `escalation:${historyResult.rows[0].id}:assigned:${escalatedToUserId}`,
+        });
+      } else {
+        logger.warn('Escalation owner could not be resolved to a user', { conversationId, policyId });
+      }
+    } catch (notifyErr) {
+      logger.warn('Escalation owner notification failed', { conversationId, error: notifyErr.message });
+    }
 
     res.json({ success: true, data: historyResult.rows[0] });
   } catch (err) {

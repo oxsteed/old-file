@@ -6862,7 +6862,8 @@
       "validation": "Certaines réponses demandent votre attention.",
       "generic": "Une erreur s'est produite. Veuillez réessayer.",
       "alreadyOpen": "Vous avez déjà une demande ouverte pour cela.",
-      "alreadyGranted": "Vous avez déjà cet accès."
+      "alreadyGranted": "Vous avez déjà cet accès.",
+      "grantNotExpired": "Seul un accès dont la date d’expiration est passée peut être marqué expiré. Révoquez plutôt un accès actif."
     },
     "openApplications": "Ouvrir les demandes",
     "admin": {
@@ -6889,6 +6890,7 @@
           "failed": "Échoué",
           "reference": "Référence",
           "referenceHelp": "Le compte ou l'identifiant d'accès signalé par l'équipe.",
+          "referenceRequired": "Une référence est requise lorsque le rapport est émis.",
           "note": "Note",
           "report": "Signaler l'émission",
           "reported": "Émission signalée.",

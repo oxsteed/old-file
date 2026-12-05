@@ -396,6 +396,8 @@ describe('P2-3-F13 unpublishBusinessIfIncomplete', () => {
     description: 'Great food',
     business_kind: 'restaurant',
     business_mode: 'food',
+    stripe_charges_enabled: true,
+    stripe_payouts_enabled: true,
     ...overrides,
   });
 

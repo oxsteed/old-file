@@ -339,6 +339,7 @@ dbDescribe('start learning against the real database', () => {
     let state = await auth(request(app).get('/api/learn/learner/state'), owner);
     expect(state.body.language).toEqual({
       preferredLanguage: 'en',
+      languages: ['en'],
       contentLanguage: 'en',
       translationAvailable: true,
     });
@@ -348,6 +349,7 @@ dbDescribe('start learning against the real database', () => {
     state = await auth(request(app).get('/api/learn/learner/state'), owner);
     expect(state.body.language).toEqual({
       preferredLanguage: 'es',
+      languages: ['es'],
       contentLanguage: 'en',
       translationAvailable: false,
     });
@@ -356,6 +358,7 @@ dbDescribe('start learning against the real database', () => {
       preferredLanguage: 'es',
       contentLanguage: 'en',
       translationAvailable: false,
+      availableLocales: ['en'],
     });
     await pool.query(`UPDATE users SET preferred_language = 'en' WHERE id = $1`, [owner.id]);
   });

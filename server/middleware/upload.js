@@ -59,4 +59,12 @@ const upload = multer({
   },
 });
 
+// D-1303 (26): the Learn storage target — one file per practice
+// submission, field name 'attachment'. The file is held in memory by
+// this middleware; the Learn service stores it under the private
+// learn-submissions/ folder (see utils/storage LEARN_SUBMISSION_FOLDER)
+// and records the key on the submission row. The same 10MB limit and
+// extension/MIME allow-list above apply.
+upload.learnAttachment = upload.single('attachment');
+
 module.exports = upload;

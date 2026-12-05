@@ -189,7 +189,10 @@ async function getProjection(userId, db = pool) {
       projection.investorAudience = {
         audienceKey: audience.audience_key,
         datasets: Array.isArray(audience.datasets) ? audience.datasets : [],
-        expiresAt: audience.expires_at,
+        // D-1293 (G17-B12): no audience expiresAt here. The grant row's
+        // expires_at is the single expiry source (the resolver already
+        // denies past grant expiry); the audience lives and dies with
+        // its grant, so its own expires_at column is not consulted.
         // G-45: explicit position scope (empty when the investor holds no
         // position yet). The franchise dataset filters by these ids; the
         // platform-total datasets are labeled platform-wide instead.
@@ -217,7 +220,7 @@ async function getInvestorAudience(userId, db = pool) {
   // 20261119090000). Older deployments without those columns still return
   // the audience with an empty scope instead of failing the gate.
   const selectSql = (withScope) => `
-    SELECT a.id, a.audience_key, a.datasets, a.expires_at
+    SELECT a.id, a.audience_key, a.datasets
       ${withScope ? ', a.entity_ids, a.opportunity_ids' : ''}
          FROM investor_reporting_audiences a
          JOIN access_grants g ON g.id = a.grant_id
@@ -226,7 +229,10 @@ async function getInvestorAudience(userId, db = pool) {
           AND g.capability = 'investor.reporting'
           AND g.status = 'active'
           AND a.status = 'active'
-          AND (a.expires_at IS NULL OR a.expires_at > NOW())
+          -- D-1293 (G17-B12): the grant's expires_at is the expiry
+          -- source (resolver.grantIsEffective denies a past grant
+          -- expiry). The audience's own expires_at is never written
+          -- and is not consulted here.
         ORDER BY a.created_at DESC, a.id DESC
         LIMIT 1`;
   try {

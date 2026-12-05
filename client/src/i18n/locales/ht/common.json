@@ -6862,7 +6862,8 @@
       "validation": "Gen kèk repons ki bezwen atansyon.",
       "generic": "Gen yon bagay ki pa mache. Tanpri eseye ankò.",
       "alreadyOpen": "Ou deja gen yon aplikasyon ouvè pou sa.",
-      "alreadyGranted": "Ou deja gen aksè sa a."
+      "alreadyGranted": "Ou deja gen aksè sa a.",
+      "grantNotExpired": "Se sèlman yon aksè ki depase dat ekspirasyon li ki ka make kòm ekspire. Revoke yon aksè ki aktif pito."
     },
     "openApplications": "Louvri aplikasyon yo",
     "admin": {
@@ -6889,6 +6890,7 @@
           "failed": "Echwe",
           "reference": "Referans",
           "referenceHelp": "Kont lan oswa id idantifyan ekip la rapòte.",
+          "referenceRequired": "Yo bezwen yon referans lè rapò a emèt.",
           "note": "Nòt",
           "report": "Rapòte emisyon an",
           "reported": "Emisyon an rapòte.",
