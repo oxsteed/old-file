@@ -51,7 +51,9 @@ export function BusinessIntegrations({ businessId }) {
   });
   const [savingIntegration, setSavingIntegration] = useState(null);
   const [newApiKey, setNewApiKey] = useState('');
+  const [newWebhookSecret, setNewWebhookSecret] = useState('');
   const [testingWebhookId, setTestingWebhookId] = useState(null);
+  const [rotatingWebhookId, setRotatingWebhookId] = useState(null);
 
   useEffect(() => {
     loadIntegrations();
@@ -80,16 +82,41 @@ export function BusinessIntegrations({ businessId }) {
     }
 
     try {
-      await api.post(
+      const response = await api.post(
         `/businesses/${businessId}/webhooks`,
         webhookForm
       );
+      // The webhook secret is shown once, like the API key: the server
+      // never returns it again, so keep it in state until dismissed.
+      setNewWebhookSecret(response.data?.webhook_secret || '');
       toast.success(t('businessHub.integrations.toastWebhookCreated'));
       setShowWebhookForm(false);
       setWebhookForm({ url: '', events: [] });
       loadIntegrations();
     } catch (error) {
-      toast.error(t('businessHub.integrations.toastWebhookCreateFail'));
+      if (error.response?.data?.code === 'webhook_duplicate') {
+        toast.error(t('businessHub.integrations.webhookDuplicate'));
+      } else {
+        toast.error(error.response?.data?.error || t('businessHub.integrations.toastWebhookCreateFail'));
+      }
+    }
+  };
+
+  const handleRotateWebhookSecret = async (webhookId) => {
+    if (!window.confirm(t('businessHub.integrations.confirmRotateWebhookSecret'))) return;
+
+    try {
+      setRotatingWebhookId(webhookId);
+      const response = await api.post(
+        `/businesses/${businessId}/webhooks/${webhookId}/rotate`
+      );
+      setNewWebhookSecret(response.data?.webhook_secret || '');
+      toast.success(t('businessHub.integrations.webhookSecretRotated'));
+      loadIntegrations();
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.toastWebhookRotateFail'));
+    } finally {
+      setRotatingWebhookId(null);
     }
   };
 
@@ -426,6 +453,28 @@ export function BusinessIntegrations({ businessId }) {
         </div>
       )}
 
+      {newWebhookSecret && (
+        <div className="bi-webhook-form-container">
+          <h4>{t('businessHub.integrations.webhookSecretShownOnce')}</h4>
+          <p className="bi-status-text">{t('businessHub.integrations.webhookSecretHint')}</p>
+          <div className="bi-setting-value">
+            <code>{newWebhookSecret}</code>
+            <button
+              onClick={() => copyToClipboard(newWebhookSecret)}
+              className="bi-btn-copy"
+              aria-label={t('businessHub.integrations.copyUrl')} data-track="ui.f5d8f073bf.14"
+            >
+              <Copy size={14} />
+            </button>
+          </div>
+          <div className="bi-form-buttons">
+            <button onClick={() => setNewWebhookSecret('')} className="bi-btn-cancel" data-track="ui.f5d8f073bf.15">
+              {t('businessHub.integrations.hideWebhookSecret')}
+            </button>
+          </div>
+        </div>
+      )}
+
       {webhooks.length > 0 && (
         <div className="bi-webhooks-list">
           <h4>{t('businessHub.integrations.activeWebhooks')}</h4>
@@ -445,10 +494,23 @@ export function BusinessIntegrations({ businessId }) {
                 <p className="bi-webhook-events">
                   <strong>{t('businessHub.integrations.eventsLabel')}:</strong> {t('businessHub.integrations.subscribed', { count: webhook.events.length })}
                 </p>
+                {webhook.secret_last4 && (
+                  <p className="bi-webhook-status">
+                    {t('businessHub.integrations.webhookSecretMasked', { last4: webhook.secret_last4 })}
+                  </p>
+                )}
                 <p className="bi-webhook-status">
                   {t('businessHub.integrations.lastDelivery')}: {webhook.last_delivery_at ? new Date(webhook.last_delivery_at).toLocaleDateString() : t('businessHub.integrations.never')}
                 </p>
               </div>
+              <button
+                onClick={() => handleRotateWebhookSecret(webhook.id)}
+                className="bi-btn-test"
+                disabled={rotatingWebhookId === webhook.id}
+                aria-label={t('businessHub.integrations.rotateWebhookSecret')} data-track="ui.f5d8f073bf.16"
+              >
+                <RefreshCw size={14} /> {t('businessHub.integrations.rotateWebhookSecret')}
+              </button>
               <button
                 onClick={() => handleTestWebhook(webhook.id)}
                 className="bi-btn-test"

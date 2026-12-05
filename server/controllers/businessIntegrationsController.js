@@ -11,6 +11,7 @@ const {
   enqueueTestDelivery,
   serializeDelivery,
 } = require('../services/businessWebhookDispatcher');
+const { createWebhookSecret } = require('../services/businessWebhookSecrets');
 
 const TYPE_LABELS = {
   api_access: 'API Access',
@@ -378,12 +379,13 @@ async function listWebhooks(req, res, next) {
               w.webhook_url   AS url,
               w.event_types   AS events,
               w.is_active,
+              w.webhook_secret_last4 AS secret_last4,
               MAX(d.created_at) AS last_delivery_at
        FROM business_webhooks w
        LEFT JOIN webhook_delivery_log d ON d.webhook_id = w.id
        WHERE w.business_id::text = $1::text
          AND w.is_active = TRUE
-       GROUP BY w.id, w.webhook_url, w.event_types, w.is_active
+       GROUP BY w.id, w.webhook_url, w.event_types, w.is_active, w.webhook_secret_last4
        ORDER BY w.created_at DESC`,
       [businessId]
     );
@@ -431,6 +433,8 @@ async function createWebhook(req, res, next) {
 
   // SSRF guard: the target must resolve to public IPs only. DNS failures and
   // timeouts fail closed. Requires migration 622 (business_webhooks.pinned_ip).
+  // Runs before any database write, so an internal target is refused with
+  // no query at all.
   const safety = await assertPublicWebhookTarget(url);
   if (!safety.ok) {
     return res.status(400).json({
@@ -441,24 +445,67 @@ async function createWebhook(req, res, next) {
   }
   const pinnedIp = safety.ips[0];
 
-  try {
-    const secret = 'whsec_' + crypto.randomBytes(20).toString('hex');
-    const { rows } = await pool.query(
-      `INSERT INTO business_webhooks
-         (business_id, webhook_url, webhook_secret, event_types, created_by_id, pinned_ip)
-       VALUES ($1::text::integer, $2, $3, $4, $5, $6)
-       RETURNING id, webhook_url AS url, event_types AS events, is_active, created_at`,
-      [businessId, url, secret, events, req.user.id, pinnedIp]
-    ).catch(async () => {
-      // Fallback: business_id might be UUID type in older DBs
-      return pool.query(
-        `INSERT INTO business_webhooks
-           (business_id, webhook_url, webhook_secret, event_types, created_by_id, pinned_ip)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         RETURNING id, webhook_url AS url, event_types AS events, is_active, created_at`,
-        [businessId, url, secret, events, req.user.id, pinnedIp]
-      );
+  // G19-A13: reject a duplicate active webhook for this business: same
+  // URL with overlapping event types would deliver every matching event
+  // twice. Inactive duplicates do not block (re-registering after a
+  // disable is a legitimate flow) and disjoint event sets on the same
+  // URL are allowed. Exact URL string match (D-1359).
+  const { rows: duplicates } = await pool.query(
+    `SELECT id FROM business_webhooks
+      WHERE business_id::text = $1::text
+        AND is_active = TRUE
+        AND webhook_url = $2
+        AND event_types && $3::varchar[]
+      LIMIT 1`,
+    [businessId, url, events]
+  );
+  if (duplicates.length > 0) {
+    return res.status(409).json({
+      error: 'A webhook for this URL already receives one of these events',
+      code: 'webhook_duplicate',
     });
+  }
+
+  try {
+    // G19-A4: the secret is stored encrypted at rest (D-1356), never in
+    // plaintext. The plaintext is returned once, in this response, and is
+    // never readable again afterwards.
+    const minted = createWebhookSecret();
+    // The NOT EXISTS guard repeats businessId, url and events as $9/$10/$11:
+    // a parameter used both in the SELECT list (typed by the INSERT target
+    // column) and in the subquery is deduced as two types and Postgres
+    // refuses the statement (42P08).
+    const insertSql = (cast) => `
+      INSERT INTO business_webhooks
+        (business_id, webhook_url, webhook_secret_encrypted, webhook_secret_hash,
+         webhook_secret_last4, event_types, created_by_id, pinned_ip)
+      SELECT ${cast}, $2, $3, $4, $5, $6, $7, $8
+       WHERE NOT EXISTS (
+         SELECT 1 FROM business_webhooks d
+          WHERE d.business_id::text = $9::text
+            AND d.is_active = TRUE
+            AND d.webhook_url = $10::text
+            AND d.event_types && $11::varchar[]
+       )
+      RETURNING id, webhook_url AS url, event_types AS events, is_active,
+        webhook_secret_last4 AS secret_last4, created_at`;
+    const insertParams = [businessId, url, minted.encrypted, minted.hash, minted.last4, events, req.user.id, pinnedIp, businessId, url, events];
+    let rows;
+    try {
+      ({ rows } = await pool.query(insertSql('$1::text::integer'), insertParams));
+    } catch (insertErr) {
+      // Fallback: business_id might be UUID type in older DBs
+      ({ rows } = await pool.query(insertSql('$1'), insertParams));
+    }
+    // The NOT EXISTS guard makes the duplicate check race-free: a
+    // concurrent duplicate registration inserts zero rows instead of a
+    // second webhook.
+    if (!rows || rows.length === 0) {
+      return res.status(409).json({
+        error: 'A webhook for this URL already receives one of these events',
+        code: 'webhook_duplicate',
+      });
+    }
     await logBusinessAction(req, {
       business_id: businessId,
       action: 'business.integration.webhook_created',
@@ -466,7 +513,7 @@ async function createWebhook(req, res, next) {
       target_id: rows[0]?.id,
       after_state: { url: new URL(url).origin, events },
     });
-    res.status(201).json(rows[0]);
+    res.status(201).json({ ...rows[0], webhook_secret: minted.secret });
   } catch (err) {
     next(err);
   }
@@ -494,6 +541,50 @@ async function deleteWebhook(req, res, next) {
     res.json({ success: true });
   } catch (err) {
     if (err.code === '42P01') return res.json({ success: true });
+    next(err);
+  }
+}
+
+/**
+ * POST /businesses/:businessId/webhooks/:webhookId/rotate
+ * Owner-scoped secret rotation (G19-A4, D-1360): mints a new secret,
+ * overwrites the encrypted value, hash and last4, and returns the new
+ * secret once. The old secret stops working immediately because only
+ * the new encrypted value is stored; nothing of the old secret remains
+ * readable. The webhook must belong to this business.
+ */
+async function rotateWebhookSecret(req, res, next) {
+  const { businessId, webhookId } = req.params;
+  try {
+    const { rows: owned } = await pool.query(
+      `SELECT id FROM business_webhooks
+        WHERE id = $1 AND business_id::text = $2::text`,
+      [webhookId, businessId]
+    );
+    // WP-056: another business's (or an unknown) webhook id is a plain 404.
+    if (!owned.length) return res.status(404).json({ error: 'Not found' });
+    const minted = createWebhookSecret();
+    const { rows } = await pool.query(
+      `UPDATE business_webhooks
+          SET webhook_secret_encrypted = $2,
+              webhook_secret_hash = $3,
+              webhook_secret_last4 = $4,
+              webhook_secret = NULL,
+              updated_at = NOW()
+        WHERE id = $1
+        RETURNING id, webhook_url AS url, event_types AS events, is_active,
+          webhook_secret_last4 AS secret_last4`,
+      [webhookId, minted.encrypted, minted.hash, minted.last4]
+    );
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.webhook_secret_rotated',
+      target_type: 'webhook',
+      target_id: webhookId,
+      after_state: { secret_last4: minted.last4 },
+    });
+    res.json({ success: true, ...rows[0], webhook_secret: minted.secret });
+  } catch (err) {
     next(err);
   }
 }
@@ -839,6 +930,7 @@ module.exports = {
   listWebhooks,
   createWebhook,
   deleteWebhook,
+  rotateWebhookSecret,
   testWebhook,
   regenerateApiKey,
   updateIntegration,

@@ -42,7 +42,8 @@ async function runWebhookRetryWorker({ limit = BATCH_SIZE } = {}) {
 
     for (const delivery of due.rows) {
       const webhookResult = await fence.db.query(
-        `SELECT id, webhook_url, custom_headers, timeout_seconds, is_active, pinned_ip
+        `SELECT id, webhook_url, custom_headers, timeout_seconds, is_active, pinned_ip,
+                webhook_secret, webhook_secret_encrypted, webhook_secret_hash, webhook_secret_last4
            FROM business_webhooks
           WHERE id = $1`,
         [delivery.webhook_id]

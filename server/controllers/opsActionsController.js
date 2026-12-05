@@ -16,6 +16,7 @@ const { sendError, sendValidationError } = require('../utils/apiError');
 const { assertPublicWebhookTarget } = require('../utils/webhookUrlSafety');
 const { QUEUES, listDeadLetterJobs, requeueDeadLetterJob } = require('../services/paymentQueue');
 const { logAdminAction } = require('../services/auditService');
+const { resolveWebhookSecret, buildDeliveryHeaders } = require('../services/businessWebhookSecrets');
 
 const KNOWN_QUEUE_KEYS = new Set(Object.values(QUEUES));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,27 +32,78 @@ function isKnownQueueKey(queueKey) {
 /**
  * Perform one HTTP redelivery attempt for a webhook delivery log row.
  *
- * Shared by the admin retry endpoint and the webhook retry worker.
+ * Shared by the admin retry endpoint and the webhook retry worker, and
+ * therefore the single send path for every delivery (worker, admin retry
+ * and owner test-send all queue rows that arrive here). Signing lives
+ * here, not in the callers (G19-A3, D-1357).
  *
  * On 2xx: marks the delivery completed (completed_at, status, truncated body).
  * On failure: bumps attempt_number, records the error, and schedules the next
  * retry with exponential backoff of 2^attempt minutes, capped at 24 hours.
  *
+ * Guards (G19-A5/A3, D-1358/D-1357): an explicitly inactive webhook is
+ * never POSTed to (the row is parked, no fetch); a webhook with no
+ * resolvable signing secret is never sent unsigned (the attempt is
+ * recorded as failed, no fetch). Only an explicit is_active === false
+ * refuses, matching the slice-1 convention for rows built by older
+ * callers that carry no flag.
+ *
  * @param {object} deliveryRow - webhook_delivery_log row
- * @param {object} webhookRow  - business_webhooks row (webhook_url, custom_headers, timeout_seconds)
+ * @param {object} webhookRow  - business_webhooks row (webhook_url, custom_headers, timeout_seconds, is_active, webhook_secret / webhook_secret_encrypted)
  * @returns {Promise<object>}  the updated delivery row
  */
 async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
+  // G19-A5: never POST to a deactivated webhook, even when called directly.
+  // The worker and the admin retry both check first, but this shared path
+  // is the last line: a direct caller that forgets the flag cannot dispatch.
+  if (webhookRow.is_active === false) {
+    logger.warn('Webhook redelivery refused: webhook is not active', {
+      deliveryId: deliveryRow.id,
+      webhookId: deliveryRow.webhook_id,
+    });
+    const parked = await pool.query(
+      `UPDATE webhook_delivery_log
+          SET error_message = $2,
+              next_retry_at = NULL
+        WHERE id = $1
+        RETURNING *`,
+      [deliveryRow.id, 'webhook deactivated']
+    );
+    return parked.rows[0];
+  }
+
   const url = webhookRow.webhook_url;
-  const customHeaders =
-    webhookRow.custom_headers && typeof webhookRow.custom_headers === 'object'
-      ? webhookRow.custom_headers
-      : {};
-  const headers = {
-    'Content-Type': 'application/json',
-    'X-OxSteed-Event': deliveryRow.event_type,
-    ...customHeaders,
-  };
+  const body = JSON.stringify(deliveryRow.payload);
+  // G19-A3: resolve the signing secret before any network call. A missing
+  // secret fails closed: the attempt is recorded as failed and nothing is
+  // sent unsigned. Signing headers are applied AFTER owner custom headers
+  // so a custom header can never clobber the signature or idempotency key.
+  const secret = await resolveWebhookSecret(webhookRow);
+  let blockedReason = null;
+  let headers = null;
+  if (!secret) {
+    blockedReason = 'webhook secret unavailable; delivery refused without a signing secret';
+    logger.warn('Webhook redelivery refused: no signing secret', {
+      deliveryId: deliveryRow.id,
+      webhookId: deliveryRow.webhook_id,
+    });
+  } else {
+    const customHeaders =
+      webhookRow.custom_headers && typeof webhookRow.custom_headers === 'object'
+        ? webhookRow.custom_headers
+        : {};
+    headers = {
+      'Content-Type': 'application/json',
+      'X-OxSteed-Event': deliveryRow.event_type,
+      ...customHeaders,
+      ...buildDeliveryHeaders({
+        deliveryId: deliveryRow.id,
+        eventType: deliveryRow.event_type,
+        body,
+        secret,
+      }),
+    };
+  }
   const configuredTimeoutMs = Number(webhookRow.timeout_seconds) * 1000;
   const timeoutMs = Math.min(
     MAX_WEBHOOK_TIMEOUT_MS,
@@ -64,43 +116,49 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
   let bodyText = '';
   let safetyBlockReason = null;
   try {
-    // SSRF guard (delivery time): re-resolve the target on every attempt so
-    // DNS rebinding between registration and delivery cannot redirect the
-    // POST at internal infrastructure. A failed check records the attempt
-    // as failed without performing any fetch (fail closed).
-    const safety = await assertPublicWebhookTarget(url);
-    if (!safety.ok) {
-      safetyBlockReason = safety.reason;
-      logger.warn('Webhook redelivery blocked: target failed safety check', {
-        deliveryId: deliveryRow.id,
-        webhookId: deliveryRow.webhook_id,
-        reason: safety.reason,
-        ip: safety.ip,
-      });
+    // A missing signing secret never reaches the network: the attempt is
+    // recorded as failed below without performing any fetch (fail closed).
+    if (blockedReason) {
+      // No fetch; the failure branch records blockedReason.
     } else {
-      // DNS-change detection only: log it, do not break legit CDN rotations.
-      // The public-IP check above is the enforcement.
-      const pinned = webhookRow.pinned_ip ? String(webhookRow.pinned_ip) : null;
-      if (pinned && !safety.ips.includes(pinned)) {
-        logger.warn('Webhook target IP changed since registration', {
+      // SSRF guard (delivery time): re-resolve the target on every attempt so
+      // DNS rebinding between registration and delivery cannot redirect the
+      // POST at internal infrastructure. A failed check records the attempt
+      // as failed without performing any fetch (fail closed).
+      const safety = await assertPublicWebhookTarget(url);
+      if (!safety.ok) {
+        safetyBlockReason = safety.reason;
+        logger.warn('Webhook redelivery blocked: target failed safety check', {
           deliveryId: deliveryRow.id,
           webhookId: deliveryRow.webhook_id,
-          pinnedIp: pinned,
-          resolvedIps: safety.ips,
+          reason: safety.reason,
+          ip: safety.ip,
         });
+      } else {
+        // DNS-change detection only: log it, do not break legit CDN rotations.
+        // The public-IP check above is the enforcement.
+        const pinned = webhookRow.pinned_ip ? String(webhookRow.pinned_ip) : null;
+        if (pinned && !safety.ips.includes(pinned)) {
+          logger.warn('Webhook target IP changed since registration', {
+            deliveryId: deliveryRow.id,
+            webhookId: deliveryRow.webhook_id,
+            pinnedIp: pinned,
+            resolvedIps: safety.ips,
+          });
+        }
+        const response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body,
+          signal: controller.signal,
+          // Never follow redirects automatically: a 3xx to an internal URL
+          // would bypass the safety check above. 3xx responses are recorded
+          // as failed attempts by the status check below.
+          redirect: 'manual',
+        });
+        status = response.status;
+        bodyText = (await response.text()).slice(0, MAX_RESPONSE_BODY_CHARS);
       }
-      const response = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(deliveryRow.payload),
-        signal: controller.signal,
-        // Never follow redirects automatically: a 3xx to an internal URL
-        // would bypass the safety check above. 3xx responses are recorded
-        // as failed attempts by the status check below.
-        redirect: 'manual',
-      });
-      status = response.status;
-      bodyText = (await response.text()).slice(0, MAX_RESPONSE_BODY_CHARS);
     }
   } catch (error) {
     bodyText = String((error && error.message) || 'Redelivery request failed').slice(0, MAX_RESPONSE_BODY_CHARS);
@@ -129,9 +187,11 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
   }
 
   const attemptNumber = (Number(deliveryRow.attempt_number) || 0) + 1;
-  const errorMessage = safetyBlockReason
-    ? `Webhook target blocked by safety check: ${safetyBlockReason}`
-    : (bodyText || (status === null ? 'Redelivery request failed' : `Webhook endpoint returned HTTP ${status}`));
+  const errorMessage = blockedReason
+    ? blockedReason
+    : safetyBlockReason
+      ? `Webhook target blocked by safety check: ${safetyBlockReason}`
+      : (bodyText || (status === null ? 'Redelivery request failed' : `Webhook endpoint returned HTTP ${status}`));
   const backoffMinutes = Math.min(Math.pow(2, attemptNumber), BACKOFF_CAP_MINUTES);
   const result = await pool.query(
     `UPDATE webhook_delivery_log
@@ -290,6 +350,10 @@ async function retryWebhookDeliveryById({ deliveryId, actorId, req = null, audit
             w.custom_headers,
             w.timeout_seconds,
             w.pinned_ip,
+            w.webhook_secret,
+            w.webhook_secret_encrypted,
+            w.webhook_secret_hash,
+            w.webhook_secret_last4,
             w.is_active AS webhook_is_active
        FROM webhook_delivery_log d
        JOIN business_webhooks w ON w.id = d.webhook_id
@@ -325,6 +389,14 @@ async function retryWebhookDeliveryById({ deliveryId, actorId, req = null, audit
     custom_headers: row.custom_headers,
     timeout_seconds: row.timeout_seconds,
     pinned_ip: row.pinned_ip,
+    // G19-A5: the shared send path refuses an inactive webhook itself;
+    // pass the flag through so a direct call cannot slip past it.
+    is_active: row.webhook_is_active,
+    // G19-A3: the shared send path signs from the resolved secret.
+    webhook_secret: row.webhook_secret,
+    webhook_secret_encrypted: row.webhook_secret_encrypted,
+    webhook_secret_hash: row.webhook_secret_hash,
+    webhook_secret_last4: row.webhook_secret_last4,
   };
   const updated = await attemptWebhookRedelivery(deliveryRow, webhookRow);
 

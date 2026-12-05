@@ -41,6 +41,10 @@ const {
 } = require('../utils/webhookUrlSafety');
 const opsActions = require('../controllers/opsActionsController');
 const { createWebhook } = require('../controllers/businessIntegrationsController');
+// Group 19 slice 2: delivery fixtures carry an encrypted signing secret
+// (the real stored form), so the shared send path signs instead of
+// failing closed for a missing secret.
+const { encrypt } = require('../utils/encryption');
 
 const originalFetch = global.fetch;
 
@@ -270,13 +274,21 @@ describe('M6 createWebhook registration-time enforcement', () => {
 
   test('stores pinned_ip from the first resolved address on success', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
-    mockQuery.mockResolvedValue({
-      rows: [{ id: 'w-1', url: 'https://hooks.example.com/hook', events: ['review.received'], is_active: true }],
+    mockQuery.mockImplementation(async (sql) => {
+      // The duplicate check finds no existing webhook; the INSERT returns it.
+      if (String(sql).includes('SELECT id FROM business_webhooks')) return { rows: [] };
+      return {
+        rows: [{ id: 'w-1', url: 'https://hooks.example.com/hook', events: ['review.received'], is_active: true }],
+      };
     });
     const res = responseDouble();
     await createWebhook(reqDouble('https://hooks.example.com/hook'), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(201);
-    const [sql, params] = mockQuery.mock.calls[0];
+    // createWebhook now runs a duplicate check first; the INSERT is the
+    // call that carries pinned_ip.
+    const insertCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO business_webhooks'));
+    expect(insertCall).toBeDefined();
+    const [sql, params] = insertCall;
     expect(sql).toContain('pinned_ip');
     expect(params).toContain('93.184.216.34');
   });
@@ -295,6 +307,9 @@ describe('M6 attemptWebhookRedelivery delivery-time enforcement', () => {
     custom_headers: {},
     timeout_seconds: 10,
     pinned_ip: '93.184.216.34',
+    // Group 19 slice 2: the shared send path signs every delivery, so
+    // the fixture carries the real stored form (encrypted secret).
+    webhook_secret_encrypted: encrypt('whsec_test'),
   };
 
   test('records a failed attempt without fetching when the target is not public', async () => {

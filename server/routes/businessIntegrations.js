@@ -48,6 +48,15 @@ router.delete(
   ctrl.deleteWebhook
 );
 
+// POST /:businessId/webhooks/:webhookId/rotate — owner only (G19-A4 secret rotation)
+router.post(
+  '/:businessId/webhooks/:webhookId/rotate',
+  requireAuth,
+  rejectImpersonated,
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
+  ctrl.rotateWebhookSecret
+);
+
 // POST /:businessId/webhooks/:webhookId/test — owner only (G19-A1 test-send)
 router.post(
   '/:businessId/webhooks/:webhookId/test',
