@@ -26,6 +26,13 @@ router.post('/features/:key/level', rejectImpersonated, manage, ctrl.setLevel);
 router.put('/features/:key/license', rejectImpersonated, manage, ctrl.recordLicense);
 router.delete('/features/:key/license', rejectImpersonated, manage, ctrl.removeLicense);
 router.post('/features/:key/requires-license', rejectImpersonated, manage, ctrl.markRequiresLicense);
+// Slice 4 (D-1258): setting a hold is fail-closed (manage); clearing it
+// is a second-admin decision (approve), same split as tier changes.
+router.post('/features/:key/legal-hold', rejectImpersonated, manage, ctrl.setLegalHold);
+router.post('/features/:key/legal-hold/clear', rejectImpersonated, manage, ctrl.proposeLegalHoldClear);
+router.post('/legal-hold-clears/:id/approve', rejectImpersonated, approve, ctrl.approveLegalHoldClear);
+router.post('/legal-hold-clears/:id/reject', rejectImpersonated, approve, ctrl.rejectLegalHoldClear);
+router.post('/legal-hold-clears/:id/cancel', rejectImpersonated, manage, ctrl.cancelLegalHoldClear);
 router.post('/features/:key/invites', rejectImpersonated, manage, ctrl.createInvites);
 
 router.post('/changes/:id/approve', rejectImpersonated, approve, ctrl.approveChange);
@@ -63,5 +70,9 @@ router.post('/sector-grants/:id/revoke', rejectImpersonated, manage, ctrl.revoke
 
 router.get('/licenses', manage, ctrl.listLicenses);
 router.get('/audit', manage, ctrl.listAudit);
+
+// Control-state slice 2: minimal-visibility Didit summary + email-age flag
+// for the two-admin review UI (slice 5 builds the UI).
+router.get('/identity/:userId', manage, ctrl.getIdentitySummary);
 
 module.exports = router;

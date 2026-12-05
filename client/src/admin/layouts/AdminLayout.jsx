@@ -81,6 +81,7 @@ function readOpenGroups() {
 
 export const REGULAR_NAV = [
   { group: 'overview', tabKey: 'dashboard', to: routePath('dashboard'),        icon: LayoutDashboard, labelKey: 'adminNav.dashboard', grant: adminRoute('dashboard').grant },
+  { group: 'overview', tabKey: 'unifiedDashboard', to: routePath('unifiedDashboard'), icon: LayoutDashboard, labelKey: 'adminNav.unifiedDashboard', grant: adminRoute('unifiedDashboard').grant },
   { group: 'overview', tabKey: 'operations', to: routePath('operations'),       icon: Activity,        labelKey: 'adminNav.operationsOverview', grant: adminRoute('operations').grant },
   { group: 'people', tabKey: 'users', to: routePath('users'),            icon: Users,           labelKey: 'adminNav.users', grant: adminRoute('users').grant },
   { group: 'people', tabKey: 'customer360Ops', to: routePath('customer360Queues'), icon: ListChecks, labelKey: 'adminNav.customer360Ops', grant: adminRoute('customer360Queues').grant },

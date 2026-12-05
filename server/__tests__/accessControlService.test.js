@@ -6,6 +6,7 @@ const mockQuery = jest.fn();
 const mockClient = { query: (...a) => mockQuery(...a), release: jest.fn() };
 jest.mock('../db', () => ({ query: (...a) => mockQuery(...a), connect: jest.fn(async () => mockClient) }));
 jest.mock('../utils/email', () => ({ sendEmail: jest.fn(async () => ({ success: true })) }));
+jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn(async () => ({ success: true })) }));
 
 const service = require('../services/access/featureAccessService');
 const registry = require('../services/access/featureRegistry');
@@ -41,12 +42,21 @@ describe('level changes', () => {
       .rejects.toMatchObject({ code: 'invalid_level' });
   });
 
-  test('a non-licensed change applies immediately and is audited', async () => {
-    const calls = route([[/FOR UPDATE OF f/, { rows: [{ key: 'templates', access_level: 'public', requires_license: false }] }]]);
+  // Slice 4 (D-1254): EVERY tier change waits for a second admin now,
+  // not just licensed opens. A non-licensed proposal records the first
+  // approval and changes nothing until a distinct admin approves.
+  test('a non-licensed change waits for a second admin and applies nothing yet', async () => {
+    const calls = route([
+      [/FOR UPDATE OF f/, { rows: [{ key: 'templates', access_level: 'public', requires_license: false }] }],
+      [/RETURNING id/, { rows: [{ id: 'chg-9' }] }],
+    ]);
     await expect(service.requestLevelChange({ key: 'templates', level: 'pro', reason: 'pro launch', adminId: A1 }))
-      .resolves.toEqual({ status: 'applied', changeId: null });
-    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(true);
-    expect(audits(calls)).toEqual(['access_control.level_changed']);
+      .resolves.toEqual({ status: 'pending_second_approval', changeId: 'chg-9' });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+    expect(audits(calls)).toEqual(['access_control.level_change_requested']);
+    const insert = calls.find((c) => /INSERT INTO platform_feature_level_changes/.test(c.sql));
+    expect(insert.params[4]).toEqual(A1); // requested_by, reused as $5 = first_approved_by
+    expect(insert.sql).toContain('first_approved_by');
   });
 
   test('license lock: a licensed feature cannot go public without a license', async () => {
@@ -64,10 +74,16 @@ describe('level changes', () => {
       .rejects.toMatchObject({ code: 'license_required' });
   });
 
-  test('closing a licensed feature applies immediately', async () => {
-    route([[/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true }] }]]);
+  // Slice 4 (D-1254): closing a licensed feature waits for a second
+  // admin too; the fail-closed direction is the two-admin rule, not a
+  // one-admin shortcut.
+  test('closing a licensed feature waits for a second admin', async () => {
+    route([
+      [/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true }] }],
+      [/RETURNING id/, { rows: [{ id: 'chg-2' }] }],
+    ]);
     await expect(service.requestLevelChange({ key: 'lender', level: 'off', reason: 'pause it', adminId: A1 }))
-      .resolves.toMatchObject({ status: 'applied' });
+      .resolves.toMatchObject({ status: 'pending_second_approval', changeId: 'chg-2' });
   });
 
   test('opening a licensed feature with a license waits for a second admin', async () => {
@@ -195,11 +211,65 @@ describe('invites', () => {
     expect(audits(calls)).toEqual(['access_control.invite_revoked']);
   });
 
-  test('approving an invite request grants access and is audited', async () => {
+  // Slice 3 (D-1243): a first approval alone records the approval and
+  // waits for a second admin; it mints no grant.
+  test('first approval alone does not activate: no grant, request waits for a second admin', async () => {
     const calls = route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending' }] }]]);
-    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 })).resolves.toEqual({ status: 'approved' });
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 }))
+      .resolves.toEqual({ status: 'pending_second_approval', approvals: 1 });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+    const update = calls.find((c) => /SET first_approved_by/.test(c.sql));
+    expect(update.params).toEqual(['r-1', A1, expect.any(Date)]);
+    expect(audits(calls)).toEqual(['access_control.request_first_approved']);
+  });
+
+  test('self-approval is rejected: an admin cannot approve their own access request', async () => {
+    route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: A1, status: 'pending' }] }]]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 }))
+      .rejects.toMatchObject({ code: 'access_control_self_approval_forbidden', statusCode: 403 });
+  });
+
+  test('second approval by the SAME admin is rejected', async () => {
+    const calls = route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending_second_approval', first_approved_by: A1 }] }]]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 }))
+      .rejects.toMatchObject({ code: 'access_control_self_approval_forbidden', statusCode: 403 });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+  });
+
+  test('second approval by a DISTINCT admin activates when identity passes', async () => {
+    const calls = route([
+      [/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending_second_approval', first_approved_by: A1 }] }],
+      [/FROM users WHERE id/, { rows: [{ id: U, email: 'u@x.com', preferred_language: 'en', didit_status: 'verified', didit_verified_at: new Date() }] }],
+    ]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A2 }))
+      .resolves.toEqual({ status: 'approved', approvals: 2 });
     expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(true);
-    expect(audits(calls)).toEqual(['access_control.request_approved']);
+    expect(audits(calls)).toEqual(['access_control.request_second_approved', 'access_control.request_approved']);
+  });
+
+  test('second approval with stale identity blocks activation and keeps both approvals', async () => {
+    const calls = route([
+      [/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending_second_approval', first_approved_by: A1 }] }],
+      [/FROM users WHERE id/, { rows: [{ id: U, email: 'u@x.com', preferred_language: 'en', didit_status: 'verified', didit_verified_at: '2020-01-01T00:00:00.000Z' }] }],
+    ]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A2 }))
+      .resolves.toEqual({ status: 'awaiting_identity', identityReason: 'identity_verification_stale', approvals: 2 });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+    expect(calls.some((c) => /SET status = 'awaiting_identity'/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.request_second_approved', 'access_control.request_identity_blocked']);
+  });
+
+  test('denial by one admin writes audit and notifies the user', async () => {
+    const notify = require('../services/notificationService');
+    notify.sendNotification.mockClear();
+    const calls = route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending' }] }]]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: false, adminId: A1, note: 'not eligible' }))
+      .resolves.toEqual({ status: 'denied' });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+    expect(audits(calls)).toEqual(['access_control.request_denied']);
+    expect(notify.sendNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: U, type: 'access_control_grant', data: expect.objectContaining({ decision: 'denied' }),
+    }));
   });
 
   test('invite requests are only open for invite-only features', async () => {
@@ -221,5 +291,61 @@ describe('marking a feature as licensed', () => {
       .resolves.toEqual({ requiresLicense: true });
     expect(calls.some((c) => /SET requires_license = TRUE/.test(c.sql))).toBe(true);
     expect(audits(calls)).toEqual(['access_control.marked_requires_license']);
+  });
+});
+
+describe('legal hold (slice 4, D-1258/D-1259)', () => {
+  const heldRow = { key: 'templates', access_level: 'invite_only', requires_license: false, legal_hold: true, legal_hold_reason: 'counsel review' };
+  const openRow = { key: 'templates', access_level: 'public', requires_license: false, legal_hold: false };
+  const clearRow = {
+    id: 'clr-1', feature_key: 'templates', reason: 'counsel cleared it', status: 'pending_second_approval',
+    requested_by: A1, first_approved_by: A1, first_approved_at: new Date(), expires_at: new Date(Date.now() + 3600e3),
+  };
+
+  test('setting a hold needs a reason and an invite-only (or off) feature', async () => {
+    route([[/FOR UPDATE OF f/, { rows: [openRow] }]]);
+    await expect(service.setLegalHold({ key: 'templates', reason: 'wait', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'reason_required' });
+    await expect(service.setLegalHold({ key: 'templates', reason: 'counsel review pending', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'legal_hold_requires_invite_only', statusCode: 409 });
+  });
+
+  test('setting a hold on an invite-only feature applies and is audited', async () => {
+    const calls = route([[/FOR UPDATE OF f/, { rows: [{ key: 'templates', access_level: 'invite_only', requires_license: false, legal_hold: false }] }]]);
+    await expect(service.setLegalHold({ key: 'templates', reason: 'counsel review pending', adminId: A1 }))
+      .resolves.toEqual({ legalHold: { held: true, reason: 'counsel review pending' } });
+    expect(calls.some((c) => /SET legal_hold = TRUE/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.legal_hold_set']);
+  });
+
+  test('a held feature cannot graduate, but a demotion proposal is allowed', async () => {
+    route([
+      [/FOR UPDATE OF f/, { rows: [heldRow] }],
+      [/RETURNING id/, { rows: [{ id: 'chg-7' }] }],
+    ]);
+    await expect(service.requestLevelChange({ key: 'templates', level: 'pro', reason: 'open to pro users', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'legal_hold_blocks_graduation', statusCode: 409 });
+    await expect(service.requestLevelChange({ key: 'templates', level: 'off', reason: 'pause it entirely', adminId: A1 }))
+      .resolves.toMatchObject({ status: 'pending_second_approval', changeId: 'chg-7' });
+  });
+
+  test('clearing a hold needs two distinct admins, with a reason', async () => {
+    route([[/FROM platform_feature_legal_hold_clears WHERE id/, { rows: [clearRow] }]]);
+    await expect(service.approveLegalHoldClear({ clearId: 'clr-1', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'access_control_self_approval_forbidden', statusCode: 403 });
+  });
+
+  test('a distinct second admin clears the hold and it is audited', async () => {
+    const calls = route([[/FROM platform_feature_legal_hold_clears WHERE id/, { rows: [clearRow] }]]);
+    await expect(service.approveLegalHoldClear({ clearId: 'clr-1', adminId: A2 }))
+      .resolves.toEqual({ status: 'applied', featureKey: 'templates' });
+    expect(calls.some((c) => /SET legal_hold = FALSE/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.legal_hold_cleared']);
+  });
+
+  test('proposing a clear when no hold is set is rejected', async () => {
+    route([[/FOR UPDATE OF f/, { rows: [openRow] }]]);
+    await expect(service.proposeLegalHoldClear({ key: 'templates', reason: 'nothing to clear', adminId: A1 }))
+      .rejects.toMatchObject({ code: 'legal_hold_not_set', statusCode: 409 });
   });
 });

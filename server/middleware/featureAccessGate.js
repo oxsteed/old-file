@@ -99,6 +99,27 @@ function previewHeader(req) {
 
 function deny(res, decision) {
   if (decision.reason === 'off') return res.status(404).json({ error: 'Not found' });
+  // Control-state slice 2: the identity gate denies with its own reason
+  // codes so the client can direct the user to re-verify.
+  if (decision.reason === 'identity_verification_required') {
+    return res.status(403).json({
+      success: false,
+      code: 'identity_verification_required',
+      feature: decision.key || null,
+      message: 'Verify your identity to use this feature.',
+    });
+  }
+  if (decision.reason === 'identity_verification_stale') {
+    return res.status(403).json({
+      success: false,
+      code: 'identity_verification_stale',
+      feature: decision.key || null,
+      message: 'Your identity verification has expired. Verify your identity again to keep using this feature.',
+    });
+  }
+  if (decision.reason === 'identity_check_unavailable') {
+    return res.status(503).json({ success: false, code: 'feature_unavailable', message: 'Please try again shortly.' });
+  }
   const pro = decision.reason === 'pro_required';
   return res.status(403).json({
     success: false,

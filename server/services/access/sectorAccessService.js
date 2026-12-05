@@ -547,8 +547,9 @@ async function applyFeatureBulk({ keys, level, reason, adminId, req }) {
         // eslint-disable-next-line no-await-in-loop
         const { rows: ins } = await client.query(
           `INSERT INTO platform_feature_level_changes
-             (feature_key, from_level, to_level, reason, status, requested_by, expires_at, batch_id)
-           VALUES ($1, $2, $3, $4, 'pending_second_approval', $5, $6, $7)
+             (feature_key, from_level, to_level, reason, status, requested_by,
+              first_approved_by, first_approved_at, expires_at, batch_id)
+           VALUES ($1, $2, $3, $4, 'pending_second_approval', $5, $5, NOW(), $6, $7)
            RETURNING id`,
           [item.key, item.fromLevel, level, why, adminId, new Date(Date.now() + PENDING_TTL_MS), batchId],
         );
@@ -635,6 +636,15 @@ async function approveBatch({ batchId, adminId, note, req }) {
         batchId,
         req,
       });
+      // Slice 4 (D-1254): keep the second-approval trail on bulk-applied
+      // feature changes too, so the history shows who approved what.
+      // eslint-disable-next-line no-await-in-loop
+      await client.query(
+        `UPDATE platform_feature_level_changes
+            SET second_approved_by = $2, second_approved_at = NOW()
+          WHERE id = $1`,
+        [change.id, adminId],
+      );
       applied.push({ type: 'feature', key: change.feature_key });
     }
     for (const change of sectorChanges) {

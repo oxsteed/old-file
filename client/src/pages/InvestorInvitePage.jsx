@@ -68,7 +68,7 @@ export default function InvestorInvitePage() {
           <label className="flex items-start gap-2 text-sm text-gray-300"><input type="checkbox" required checked={account.termsAccepted} onChange={(e) => setAccount({ ...account, termsAccepted: e.target.checked })} /> I agree to the Terms of Service and Privacy Policy.</label>
           <button className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950" disabled={busy}>{busy ? 'Creating account…' : 'Create customer account'}</button>
         </form>}
-        {step === 'done' && <div className="mt-6 space-y-3"><p className="text-sm text-gray-300">Your customer account is ready. Your investor admission is pending administrator review; no reporting or investment access has been granted yet.</p><Link className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-orange-300" to="/login">Sign in</Link></div>}
+        {step === 'done' && <div className="mt-6 space-y-3"><p className="text-sm text-gray-300">Your customer account is ready and your investor admission is approved. Reporting and investment access opens once the remaining setup steps are complete.</p><Link className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-orange-300" to="/login">Sign in</Link></div>}
         {message && <p role="alert" className="mt-4 text-sm text-red-300">{message}</p>}
         {signInRequired && <Link className="mt-3 inline-block text-sm text-orange-300 underline" to="/login">Sign in with the invited email, then return here to finish</Link>}
         <p className="mt-6 text-xs text-gray-500">Do not have an invitation? <Link className="text-orange-300" to="/join">Create a customer account</Link>.</p>

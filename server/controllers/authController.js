@@ -1003,7 +1003,7 @@ async function verifyOTP(req, res) {
   try {
     const { email, otp } = req.body;
     const { rows } = await pool.query(
-      'SELECT id, otp_code, otp_expires_at, otp_attempts, otp_locked_until, role, country, membership_tier FROM users WHERE email = $1',
+      'SELECT id, email, otp_code, otp_expires_at, otp_attempts, otp_locked_until, role, country, membership_tier FROM users WHERE email = $1',
       [email.toLowerCase()]
     );
     // Return same 400 for missing user to prevent account enumeration.
@@ -1035,11 +1035,12 @@ async function verifyOTP(req, res) {
       await pool.query('UPDATE users SET otp_attempts = $1 WHERE id = $2', [newAttempts, user.id]);
       return res.status(400).json({ error: 'Invalid or expired OTP', attemptsRemaining: 3 - newAttempts });
     }
-    const { rows: verifyRows } = await withTransaction(pool, async (client) => {
+    const { rows: verifyRows, minted } = await withTransaction(pool, async (client) => {
       const result = await client.query(
         'UPDATE users SET email_verified = true, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_locked_until = NULL WHERE id = $1 AND otp_code = $2 RETURNING id',
         [user.id, user.otp_code]
       );
+      let minted = { feature: [], investor: [] };
       if (result.rows.length) {
         const role = ['customer', 'helper', 'business', 'restaurant', 'broker'].includes(user.role) ? user.role : undefined;
         const tier = ['starter', 'pro', 'elite'].includes(user.membership_tier) ? user.membership_tier : undefined;
@@ -1051,11 +1052,19 @@ async function verifyOTP(req, res) {
           ...(tier ? { tier } : {}),
           ...(country ? { country } : {}),
         }, { userId: user.id, req });
+        // Slice 1 (D-1233): the verification itself unlocks any invite
+        // addressed to this email. Minted in this transaction so a
+        // verified email and its grants can never disagree; an unverified
+        // account reaches no invite at all.
+        minted = await require('../services/access/inviteAutoGrant').mintVerifiedInviteGrants(client, { userId: user.id, email: user.email });
       }
-      return result;
+      return { rows: result.rows, minted };
     }, 'account_verified_growth');
     if (verifyRows.length === 0) {
       return res.status(400).json({ error: 'OTP verification failed. Please try again.' });
+    }
+    if (minted?.feature?.length || minted?.investor?.length) {
+      try { require('../services/access/featureRegistry').invalidateUser(user.id); } catch { /* cache only; grants are already committed */ }
     }
     res.json({ message: 'Email verified' });
   } catch (err) {
@@ -1872,9 +1881,18 @@ async function verifyRegistrationOTP(req, res) {
         role: growthRole,
         ...(typeof countryU === 'string' && /^[A-Z]{2}$/.test(countryU) ? { country: countryU } : {}),
       }, { userId: result.rows[0]?.id, req });
-      return result;
+      // Slice 1 (D-1233): the signup verification itself unlocks any
+      // invite addressed to this email, in the same transaction that
+      // creates the verified account. An account that never verifies
+      // gets nothing: this code only runs on a correct OTP.
+      const minted = await require('../services/access/inviteAutoGrant').mintVerifiedInviteGrants(client, { userId: result.rows[0]?.id, email: pending.email });
+      return { rows: result.rows, minted };
     }, 'customer_registration_verified_growth');
     const user = userResult.rows[0];
+    const minted = userResult.minted || { feature: [], investor: [] };
+    if (minted.feature?.length || minted.investor?.length) {
+      try { require('../services/access/featureRegistry').invalidateUser(user.id); } catch { /* cache only; grants are already committed */ }
+    }
     // Mint the universal entity ID (migration 670). This path is not wrapped
     // in an explicit transaction, so mint best-effort: a failure must never
     // break signup. The ID self-heals on first GET /api/entities/me.

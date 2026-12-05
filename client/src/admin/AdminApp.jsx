@@ -210,6 +210,7 @@ const LearnCorrectionsAdmin = lazyWithRetry(() => import('./pages/LearnCorrectio
 const OperationsOverview = lazyWithRetry(() => import('./pages/OperationsOverview'));
 const IncidentManagement = lazyWithRetry(() => import('./pages/IncidentManagement'));
 const ProviderHealthPage = lazyWithRetry(() => import('./pages/ProviderHealthPage'));
+const UnifiedDashboard = lazyWithRetry(() => import('./pages/UnifiedDashboard'));
 
 function AdminGuard({ children, superOnly = false }) {
   const { user, loading } = useAuth();
@@ -281,6 +282,8 @@ export default function AdminApp() {
 
           {/* Regular admin */}
           <Route path={adminRoute('dashboard').relative} element={<GrantGuard grant={adminRoute('dashboard').grant}><SuperDashboard /></GrantGuard>} />
+          <Route path={adminRoute('unifiedDashboard').relative} element={<GrantGuard grant={adminRoute('unifiedDashboard').grant}><UnifiedDashboard /></GrantGuard>} />
+          <Route path={adminRoute('unifiedDashboardGroup').relative} element={<GrantGuard grant={adminRoute('unifiedDashboardGroup').grant}><UnifiedDashboard /></GrantGuard>} />
           <Route path={adminRoute('operations').relative} element={<GrantGuard grant={adminRoute('operations').grant}><OperationsOverview /></GrantGuard>} />
           <Route path={adminRoute('incidents').relative} element={
             <GrantGuard grant={adminRoute('incidents').grant}><IncidentManagement /></GrantGuard>

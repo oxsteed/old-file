@@ -31,6 +31,10 @@
       "banner": "Aperçu en tant que {{audience}}",
       "exit": "Quitter l’aperçu"
     },
+    "identity": {
+      "verificationRequired": "Vérifiez votre identité pour utiliser cette fonctionnalité.",
+      "verificationStale": "Votre vérification d’identité a expiré. Vérifiez à nouveau votre identité pour continuer à utiliser cette fonctionnalité."
+    },
     "features": {
       "lender": "OxSteed Lender",
       "invest": "OxSteed Invest",
@@ -151,12 +155,13 @@
         "cancel": "Annuler la demande",
         "approve": "Approuver",
         "reject": "Refuser",
-        "sectorBanner": "Secteur {{name}} : {{from}} → {{to}} attend un second administrateur (demandé par {{admin}})."
+        "sectorBanner": "Secteur {{name}} : {{from}} → {{to}} attend un second administrateur (demandé par {{admin}}).",
+        "approvals": "{{count}} approbation(s) sur {{total}} enregistrée(s)"
       },
       "confirm": {
         "levelTitle": "Modifier l’accès à {{name}} ?",
         "levelBody": "De {{from}} à {{to}}.",
-        "secondAdminNote": "Ouvrir une fonctionnalité soumise à licence nécessite un second administrateur. Une demande sera créée et devra être approuvée par un autre administrateur sous 72 heures.",
+        "secondAdminNote": "Chaque changement de niveau nécessite un second administrateur. Une demande sera créée et devra être approuvée par un autre administrateur sous 72 heures.",
         "requestCta": "Demander l’approbation",
         "applyCta": "Appliquer",
         "reason": "Motif (obligatoire)",
@@ -191,6 +196,7 @@
       },
       "invites": {
         "title": "Invitations",
+        "autoGrant": "Les courriels invités obtiennent l’accès automatiquement dès qu’ils vérifient leur courriel. Le code n’est nécessaire que pour les personnes qui ont déjà un compte.",
         "emails": "E-mails à inviter",
         "emailsPlaceholder": "nom@exemple.com, autre@exemple.com",
         "days": "Expire dans (jours)",
@@ -229,7 +235,29 @@
         "asked": "a demandé une invitation",
         "approve": "Approuver",
         "deny": "Refuser",
-        "none": "Aucune demande en attente."
+        "none": "Aucune demande en attente.",
+        "approvals": "{{count}} approbation sur 2",
+        "awaitingFirst": "Première approbation : en attente",
+        "awaitingSecond": "Deuxième approbation : en attente",
+        "firstApprovalBy": "Première approbation : {{name}} · {{date}}",
+        "secondApprovalBy": "Deuxième approbation : {{name}} · {{date}}",
+        "alreadyApproved": "Vous avez déjà approuvé cette demande. Un deuxième administrateur différent doit l’approuver.",
+        "ownRequest": "Vous ne pouvez pas approuver votre propre demande d’accès.",
+        "retryActivation": "Réessayer l’activation",
+        "noInvite": "Aucune invitation",
+        "inviteStatus": {
+          "sent": "Invitation envoyée",
+          "redeemed": "Invitation utilisée",
+          "revoked": "Invitation révoquée",
+          "locked": "Invitation bloquée",
+          "expired": "Invitation expirée"
+        },
+        "identityVerified": "Identité vérifiée",
+        "identityStale": "Vérification d’identité expirée",
+        "identityMissing": "Identité non vérifiée",
+        "nameMatches": "le nom correspond au compte",
+        "nameDiffers": "le nom ne correspond pas au compte",
+        "identityBlocked": "Activation bloquée, une nouvelle vérification d’identité est nécessaire"
       },
       "history": {
         "title": "Historique",
@@ -277,7 +305,12 @@
         "accessRemoved": "Accès retiré.",
         "requestApproved": "Demande approuvée.",
         "requestDenied": "Demande refusée.",
-        "markedLicensed": "Marqué comme soumis à licence."
+        "markedLicensed": "Marqué comme soumis à licence.",
+        "requestFirstApproved": "Première approbation enregistrée. En attente d’un deuxième administrateur.",
+        "requestIdentityBlocked": "Approuvée par deux administrateurs, mais une vérification d’identité est nécessaire avant l’activation.",
+        "legalHoldSet": "Blocage légal défini.",
+        "legalHoldClearRequested": "Levée demandée. Un second administrateur doit approuver.",
+        "legalHoldCleared": "Blocage légal levé."
       },
       "errors": {
         "generic": "Une erreur s’est produite. Veuillez réessayer.",
@@ -308,7 +341,12 @@
         "invite_expiry_invalid": "Choisissez une expiration entre 1 et 90 jours.",
         "invite_target_required": "Ajoutez au moins une adresse e-mail.",
         "invite_batch_too_large": "200 invitations maximum à la fois.",
-        "invite_user_not_found": "Une ou plusieurs personnes sont introuvables."
+        "invite_user_not_found": "Une ou plusieurs personnes sont introuvables.",
+        "legal_hold_blocks_graduation": "Cette fonctionnalité est bloquée en attente d’autorisation légale et ne peut pas passer à un niveau plus ouvert tant que le blocage n’est pas levé.",
+        "legal_hold_requires_invite_only": "Passez la fonctionnalité sur invitation uniquement avant de définir un blocage légal.",
+        "legal_hold_already_set": "Cette fonctionnalité a déjà un blocage légal.",
+        "legal_hold_not_set": "Cette fonctionnalité n’a pas de blocage légal à lever.",
+        "legal_hold_clear_pending": "Une demande de levée de blocage légal pour cette fonctionnalité attend son approbation."
       },
       "kicker": "Admin · Plateforme",
       "new": "Nouveau",
@@ -522,7 +560,24 @@
         "colStatus": "Statut",
         "featureInvites": "Invitations de fonctionnalité"
       },
-      "subtitleSectors": "Décidez, pour chaque secteur et les fonctionnalités qu’il contient, qui peut l’utiliser. Désactiver un secteur le retire du menu, de la recherche et des liens. Les fonctionnalités sous licence gardent leur propre verrou : un changement de secteur ne les ouvre jamais."
+      "subtitleSectors": "Décidez, pour chaque secteur et les fonctionnalités qu’il contient, qui peut l’utiliser. Désactiver un secteur le retire du menu, de la recherche et des liens. Les fonctionnalités sous licence gardent leur propre verrou : un changement de secteur ne les ouvre jamais.",
+      "legalHold": {
+        "title": "Blocage pour autorisation légale",
+        "chip": "Blocage légal",
+        "held": "Bloquée en attente d’autorisation légale : {{reason}}",
+        "setBody": "Maintenez cette fonctionnalité sur invitation uniquement jusqu’à l’autorisation légale. Le blocage empêche le passage à un niveau plus ouvert.",
+        "setRequiresInviteOnly": "Passez cette fonctionnalité sur invitation uniquement avant de définir un blocage légal.",
+        "set": "Définir un blocage légal",
+        "setTitle": "Définir un blocage légal pour {{name}} ?",
+        "requestClear": "Demander la levée",
+        "clearTitle": "Lever le blocage légal de {{name}} ?",
+        "clearBody": "La levée du blocage nécessite un second administrateur. Une fois levé, la fonctionnalité pourra de nouveau passer à un niveau plus ouvert.",
+        "pendingClear": "Levée demandée : {{count}} approbation(s) sur {{total}} enregistrée(s).",
+        "approve": "Approuver la levée",
+        "reject": "Refuser la levée",
+        "cancel": "Annuler la demande",
+        "lockedTooltip": "Bloquée pour autorisation légale"
+      }
     },
     "sectors": {
       "customer_jobs": "Travaux et services",
@@ -39538,7 +39593,8 @@
     "superTag": "SUPER",
     "collapseGroup": "Réduire {{group}}",
     "expandGroup": "Développer {{group}}",
-    "openCommandPalette": "Ouvrir la palette de commandes ({{shortcut}})"
+    "openCommandPalette": "Ouvrir la palette de commandes ({{shortcut}})",
+    "unifiedDashboard": "Tableau de bord unifié"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",
@@ -52122,5 +52178,351 @@
     "partialError": "Certaines demandes n’ont pas pu être chargées.",
     "photoUpdated": "Photo de profil mise à jour.",
     "photoError": "Impossible de mettre à jour la photo. Veuillez réessayer."
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Sections admin",
+      "dashboard": "Tableau de bord",
+      "admin": "Admin",
+      "footnote": "Un seul tableau de bord remplace 64 onglets. Chaque section s’ouvre ici, dans ce cadre."
+    },
+    "search": {
+      "label": "Rechercher dans le tableau de bord admin",
+      "placeholder": "Rechercher des personnes, entreprises, tâches ou une section (Ctrl K)",
+      "sectionKind": "Section admin",
+      "liveUnavailable": "La recherche en direct est indisponible pour le moment. Les correspondances de sections sont affichées ci-dessous.",
+      "noResults": "Aucun résultat pour « {{query}} ». Essayez un nom, un courriel, une tâche ou une section."
+    },
+    "home": {
+      "title": "Bonne journée",
+      "subtitle": "{{count}} éléments demandent votre attention, le plus ancien d’abord.",
+      "subtitleEmpty": "Rien ne demande votre attention pour le moment.",
+      "needsYou": "Vous attend",
+      "severityBreakdown": "{{critical}} critiques, {{high}} élevées, {{medium}} moyennes",
+      "accessApprovals": "Approbations d’accès",
+      "accessSplit": "{{first}} attendent un premier admin, {{second}} attendent un deuxième admin",
+      "openTickets": "Tickets de support ouverts",
+      "openDisputes": "{{count}} litiges ouverts",
+      "openJobs": "Tâches ouvertes",
+      "jobsNote": "Tâches en attente d’assignation ou de révision",
+      "queueTitle": "À traiter, le plus ancien d’abord",
+      "queueHint": "Approbations, incidents, signalements et paiements dans une seule file, classés par urgence. Les actions courantes se font sur place.",
+      "queueEmpty": "Rien dans la file.",
+      "queueMore": "{{count}} éléments de plus dans la file. Ouvrez les pages de groupe pour les voir.",
+      "review": "Examiner",
+      "legalHoldTitle": "Bloquées pour validation juridique",
+      "legalHoldHint": "Ces fonctionnalités sont construites et fonctionnelles, mais bloquées sur invitation seulement jusqu’à validation juridique. Le motif est indiqué pour chacune.",
+      "legalHoldNone": "Aucune fonctionnalité n’est bloquée pour validation juridique.",
+      "legalHoldReason": "Bloquée : {{reason}}",
+      "legalHoldOpen": "Ouvrir le contrôle d’accès pour la liste complète",
+      "healthTitle": "Santé du système",
+      "healthHint": "État en direct des services dont dépend ce tableau de bord.",
+      "metricSignups": "inscriptions cette semaine",
+      "metricVolume": "volume cette semaine",
+      "metricDiditPass": "approbations Didit du premier coup",
+      "metricPayments": "paiements enregistrés",
+      "accessSummaryTitle": "Contrôle d’accès, en un coup d’œil",
+      "accessSummaryHint": "La surface de contrôle d’accès, résumée ici. La file complète est sous Accès.",
+      "pendingApprovals": "approbations en attente",
+      "legalHolds": "bloquées pour validation juridique",
+      "inviteOnlyFeatures": "fonctionnalités sur invitation",
+      "pendingTierChanges": "changements de niveau en attente d’un deuxième admin",
+      "openAccess": "Ouvrir le contrôle d’accès",
+      "activityTitle": "Activité récente",
+      "activityHint": "Dernières actions admin dans toutes les sections.",
+      "activityEmpty": "Aucune activité admin récente.",
+      "activityWhen": "Quand",
+      "activityWho": "Qui",
+      "activityWhat": "Quoi",
+      "slaBreaches": "{{count}} conversations de support hors SLA",
+      "slaBreachesMeta": "Conversations ouvertes qui ont manqué l’objectif de première réponse ou de résolution"
+    },
+    "severity": {
+      "critical": "Critique",
+      "high": "Élevée",
+      "medium": "Moyenne",
+      "low": "Faible"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Workers",
+      "webhooks": "Webhooks",
+      "media": "Médias",
+      "payments": "Paiements",
+      "database": "Base de données",
+      "incidents": "Incidents"
+    },
+    "healthStatus": {
+      "ok": "en bonne santé",
+      "warn": "à surveiller",
+      "unavailable": "non disponible"
+    },
+    "notAvailable": "Non disponible",
+    "unknownGroup": {
+      "title": "Groupe inconnu",
+      "body": "Ce groupe du tableau de bord n’existe pas.",
+      "back": "Retour au tableau de bord"
+    },
+    "groups": {
+      "access": {
+        "title": "Accès",
+        "subtitle": "Les fonctionnalités sensibles restent sur invitation jusqu’à ce que deux admins acceptent de les promouvoir. Une seule approbation n’accorde jamais l’accès.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "accessControl": "Contrôle d’accès",
+          "accessRequests": "Demandes d’accès",
+          "investReviewQueue": "File de révision investisseurs",
+          "lenderOversight": "Supervision des prêteurs"
+        }
+      },
+      "people": {
+        "title": "Personnes",
+        "subtitle": "Utilisateurs, aides, clients et agents de support. La recherche trouve toute personne par nom, courriel ou ID.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "users": "Utilisateurs",
+          "customer360": "Client 360",
+          "supportAgents": "Agents de support",
+          "consultants": "Consultants",
+          "adminAccounts": "Comptes admin"
+        }
+      },
+      "businesses": {
+        "title": "Entreprises",
+        "subtitle": "Entreprises, restaurants, franchises et lancements. Les changements de propriété demandent une révision admin.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "businesses": "Entreprises",
+          "restaurants": "Restaurants",
+          "businessLaunch": "Lancement d’entreprise",
+          "franchises": "Franchises",
+          "corporate": "Entreprise"
+        }
+      },
+      "jobs": {
+        "title": "Tâches et commandes",
+        "subtitle": "Tâches, litiges, commandes de nourriture, locations d’outils et demandes de devis.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "jobs": "Tâches",
+          "disputes": "Litiges",
+          "foodOrders": "Commandes de nourriture",
+          "toolRentals": "Locations d’outils",
+          "quoteRequests": "Demandes de devis",
+          "plannedNeeds": "Besoins planifiés",
+          "direct": "Services directs"
+        }
+      },
+      "money": {
+        "title": "Argent",
+        "subtitle": "Paiements, versements, OxSteed Credit, rapprochement et litiges. Les actions qui déplacent des fonds demandent deux admins différents.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "money": "Argent",
+          "payments": "Paiements",
+          "moneyApprovals": "Approbations d’argent",
+          "payouts": "Versements",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Rapprochement",
+          "treasury": "Trésorerie",
+          "subscriptions": "Abonnements"
+        }
+      },
+      "safety": {
+        "title": "Sécurité",
+        "subtitle": "Incidents, modération, signaux de fraude et application des règles.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "incidents": "Incidents",
+          "moderation": "Modération",
+          "mediaFlags": "Signalements médias",
+          "fraudSignals": "Signaux de fraude",
+          "enforcement": "Application",
+          "contentRemovals": "Retraits de contenu",
+          "webhookReceipts": "Reçus de webhooks"
+        }
+      },
+      "support": {
+        "title": "Support",
+        "subtitle": "Tickets, chat en direct, SLA, satisfaction et base de connaissances.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "tickets": "Tickets",
+          "liveChat": "Chat en direct",
+          "sla": "SLA et métriques",
+          "knowledgeBase": "Base de connaissances",
+          "messages": "Messages"
+        }
+      },
+      "content": {
+        "title": "Contenu et Learn",
+        "subtitle": "Soumissions Learn, modèles, compétences, licences et messages.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Modèles",
+          "skills": "Compétences",
+          "licenses": "Licences",
+          "reports": "Signalements"
+        }
+      },
+      "growth": {
+        "title": "Croissance et analytique",
+        "subtitle": "Demande, segments, campagnes, marchés et rapports.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "growth": "Croissance",
+          "campaigns": "Campagnes",
+          "markets": "Marchés",
+          "reportsDashboard": "Tableau des rapports",
+          "complianceMetrics": "Métriques de conformité",
+          "visitors": "Visiteurs",
+          "logistics": "Logistique"
+        }
+      },
+      "settings": {
+        "title": "Paramètres",
+        "subtitle": "Paramètres de la plateforme, permissions, juridique et audit. Les changements ici sont journalisés et, quand les règles l’exigent, demandent deux admins.",
+        "openSection": "Ouvrir la section",
+        "sections": {
+          "settings": "Paramètres",
+          "permissions": "Permissions",
+          "auditLog": "Journal d’audit",
+          "legal": "Juridique",
+          "governance": "Gouvernance",
+          "modePolicies": "Politiques de mode"
+        },
+        "guardrailsTitle": "Garde-fous de ce tableau de bord",
+        "guardrailsBody": "Les mouvements d’argent et les changements de super-admin demandent deux admins différents. Les changements de niveau de fonctionnalité demandent deux admins différents. Le dernier super-admin actif ne peut jamais être désactivé. Chaque décision de ce tableau de bord est écrite dans le journal d’audit avec qui l’a prise et quand."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Approbations en attente",
+        "pendingInvites": "Invitations en attente",
+        "featuresByTier": "Fonctionnalités par niveau",
+        "tierNote": "{{inviteOnly}} sur invitation, {{pro}} pro, {{public}} publiques, {{off}} désactivées",
+        "legalHolds": "Bloquées pour validation juridique",
+        "legalHoldsNote": "Bloquées sur invitation jusqu’à validation juridique"
+      },
+      "legalHold": {
+        "title": "Bloquées pour validation juridique",
+        "hint": "Ces fonctionnalités sont construites et fonctionnelles, mais bloquées jusqu’à validation juridique. Une fonctionnalité bloquée ne peut pas passer à un niveau plus ouvert.",
+        "none": "Aucune fonctionnalité n’est bloquée pour validation juridique.",
+        "reason": "Motif du blocage : {{reason}}",
+        "pendingClear": "Levée demandée : {{count}} approbation sur {{total}}",
+        "approve": "Approuver",
+        "reject": "Rejeter",
+        "requestClear": "Demander la levée",
+        "clearTitle": "Lever le blocage juridique de {{name}} ?",
+        "clearBody": "La levée du blocage demande qu’un deuxième admin différent l’approuve avec un motif.",
+        "setTitle": "Bloquer {{name}} pour validation juridique ?",
+        "setBody": "Gardez cette fonctionnalité sur invitation jusqu’à validation juridique. Bloquer demande un motif.",
+        "set": "Bloquer pour validation juridique"
+      },
+      "queue": {
+        "title": "File d’approbation",
+        "hint": "Chaque demande demande deux admins différents. La première approbation est enregistrée avec qui et quand. La deuxième approbation, par un autre admin, accorde l’accès. L’auto-approbation n’est pas autorisée.",
+        "none": "Aucune demande d’accès en attente.",
+        "approvals": "{{count}} approbation sur 2",
+        "awaitingFirst": "en attente du premier admin",
+        "awaitingSecond": "en attente du deuxième admin",
+        "firstApprovalBy": "Première approbation : {{name}}, {{date}}",
+        "secondApprovalBy": "Deuxième approbation : {{name}}, {{date}}",
+        "identityBlocked": "Vérification d’identité requise",
+        "retryActivation": "Réessayer l’activation",
+        "approve": "Approuver",
+        "deny": "Refuser",
+        "denyTitle": "Refuser cette demande d’accès ?",
+        "denyBody": "Refuser demande un motif, et le motif est écrit dans le journal d’audit.",
+        "alreadyApproved": "Vous avez déjà approuvé cette demande",
+        "ownRequest": "Vous ne pouvez pas approuver votre propre demande",
+        "noInvite": "Pas encore d’invitation",
+        "reverifyCallout": "Cette personne détient déjà un accès pour cette fonctionnalité, mais sa vérification d’identité est manquante ou périmée. Demandez-lui de refaire la vérification d’identité plutôt que d’envoyer une autre invitation.",
+        "reverifyLink": "Examiner son identité",
+        "errorGeneric": "Cela n’a pas fonctionné. Veuillez réessayer."
+      },
+      "didit": {
+        "title": "Résumé d’identité Didit",
+        "loading": "Chargement du résumé d’identité...",
+        "verified": "Vérifiée",
+        "stale": "Vérifiée, périmée",
+        "notVerified": "Non vérifiée",
+        "nameMatches": "Le nom correspond au compte",
+        "documentType": "Type de document",
+        "verifiedAt": "Vérifiée",
+        "warnings": "Avertissements",
+        "duplicate": "Indicateur de doublon",
+        "warningsUnavailable": "Non disponible",
+        "warningsNone": "Aucun",
+        "duplicateYes": "Correspondance possible avec un autre compte",
+        "duplicateNo": "Aucun doublon trouvé",
+        "notAvailable": "Non disponible",
+        "minimalVisibility": "Visibilité minimale : les numéros de document, identifiants nationaux, adresses et images de documents ne sont jamais affichés dans cette révision."
+      },
+      "invites": {
+        "title": "Invitations",
+        "hint": "Les invitations sont liées à un courriel vérifié avant l’inscription. Une invitation seule n’accorde rien : la vérification Didit et l’approbation de deux admins s’appliquent toujours.",
+        "email": "Courriel",
+        "feature": "Fonctionnalité",
+        "expiry": "Expiration",
+        "days": "{{count}} jours",
+        "send": "Envoyer l’invitation",
+        "none": "Aucune invitation en attente.",
+        "expires": "Expire",
+        "expiringSoon": "Expire bientôt : {{date}}",
+        "revoke": "Révoquer",
+        "revokeTitle": "Révoquer cette invitation ?",
+        "revokeBody": "Révoquer demande un motif, et le motif est écrit dans le journal d’audit.",
+        "revokeNote": "Révoquer une invitation demande un motif, et le motif est écrit dans le journal d’audit.",
+        "invalidEmail": "Entrez d’abord une adresse courriel valide."
+      },
+      "tiers": {
+        "title": "Niveaux de fonctionnalité",
+        "hint": "La promotion va de sur invitation à pro puis public, et inversement de la même façon. Chaque changement de niveau demande deux admins différents, comme une approbation d’accès.",
+        "feature": "Fonctionnalité",
+        "tier": "Niveau actuel",
+        "change": "Changement",
+        "pendingRequests": "{{count}} demandes en attente",
+        "pendingChange": "{{count}} approbation sur {{total}}",
+        "pendingChangeDetail": "{{from}} vers {{to}}",
+        "approve": "Approuver",
+        "reject": "Rejeter",
+        "rejectTitle": "Rejeter ce changement de niveau ?",
+        "rejectBody": "Rejeter demande un motif, et le motif est écrit dans le journal d’audit.",
+        "proposeTitle": "Proposer un changement de niveau pour {{name}} ?",
+        "proposeBody": "Changer le niveau de {{from}} vers {{to}} ? Un deuxième admin différent doit l’approuver avant qu’il prenne effet.",
+        "propose": "Proposer le changement",
+        "graduateTo": "Promouvoir vers {{level}}",
+        "demoteTo": "Rétrograder vers {{level}}",
+        "heldBlocksGraduation": "Bloquée pour validation juridique : la promotion est bloquée jusqu’à la levée du blocage",
+        "footnote": "Le langage et les couleurs des niveaux correspondent au contrôle d’accès : public (vert), pro (violet), sur invitation (orange), désactivé (gris). Un changement de niveau est réversible par le même chemin à deux admins."
+      },
+      "audit": {
+        "title": "Journal d’audit",
+        "hint": "Chaque approbation, refus, changement de niveau et révocation est enregistré avec qui l’a fait et quand. Rien dans ce journal ne montre de détails de documents.",
+        "none": "Aucune entrée d’audit pour le moment.",
+        "when": "Quand",
+        "admin": "Qui",
+        "feature": "Fonctionnalité",
+        "action": "Quoi"
+      },
+      "toast": {
+        "requestFirstApproved": "Première approbation enregistrée. Un deuxième admin différent doit approuver.",
+        "requestIdentityBlocked": "Deuxième approbation enregistrée, mais une vérification d’identité est requise avant l’activation de l’accès.",
+        "requestApproved": "Accès accordé.",
+        "requestDenied": "Demande d’accès refusée.",
+        "inviteSent": "Invitation envoyée.",
+        "inviteRevoked": "Invitation révoquée.",
+        "tierApproved": "Changement de niveau approuvé et appliqué.",
+        "tierRejected": "Changement de niveau rejeté.",
+        "tierProposed": "Changement de niveau proposé. Un deuxième admin doit l’approuver.",
+        "legalHoldCleared": "Blocage juridique levé.",
+        "legalHoldClearRejected": "Levée du blocage juridique rejetée.",
+        "legalHoldClearRequested": "Levée demandée. Un deuxième admin doit l’approuver.",
+        "legalHoldSet": "Blocage juridique défini."
+      },
+      "errorGeneric": "Cela n’a pas fonctionné. Veuillez réessayer."
+    }
   }
 }

@@ -31,6 +31,10 @@
       "banner": "Previewing as {{audience}}",
       "exit": "Exit preview"
     },
+    "identity": {
+      "verificationRequired": "Verify your identity to use this feature.",
+      "verificationStale": "Your identity verification has expired. Verify your identity again to keep using this feature."
+    },
     "features": {
       "lender": "OxSteed Lender",
       "invest": "OxSteed Invest",
@@ -151,12 +155,13 @@
         "cancel": "Cancel request",
         "approve": "Approve",
         "reject": "Reject",
-        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} is waiting for a second admin (requested by {{admin}})."
+        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} is waiting for a second admin (requested by {{admin}}).",
+        "approvals": "{{count}} of {{total}} approvals recorded"
       },
       "confirm": {
         "levelTitle": "Change access for {{name}}?",
         "levelBody": "From {{from}} to {{to}}.",
-        "secondAdminNote": "Opening a licensed feature needs a second admin. This creates a request another admin must approve within 72 hours.",
+        "secondAdminNote": "Every tier change needs a second admin. This creates a request another admin must approve within 72 hours.",
         "requestCta": "Request approval",
         "applyCta": "Apply change",
         "reason": "Reason (required)",
@@ -191,6 +196,7 @@
       },
       "invites": {
         "title": "Invites",
+        "autoGrant": "Invited emails get access automatically once they verify their email. The code is only needed for people who already have an account.",
         "emails": "Emails to invite",
         "emailsPlaceholder": "name@example.com, another@example.com",
         "days": "Expires in (days)",
@@ -229,7 +235,29 @@
         "asked": "asked for an invite",
         "approve": "Approve",
         "deny": "Deny",
-        "none": "No pending requests."
+        "none": "No pending requests.",
+        "approvals": "{{count}} of 2 approvals",
+        "awaitingFirst": "First approval: awaiting",
+        "awaitingSecond": "Second approval: awaiting",
+        "firstApprovalBy": "First approval: {{name}} · {{date}}",
+        "secondApprovalBy": "Second approval: {{name}} · {{date}}",
+        "alreadyApproved": "You already approved this request. A second, different admin must approve it.",
+        "ownRequest": "You cannot approve your own access request.",
+        "retryActivation": "Retry activation",
+        "noInvite": "No invite",
+        "inviteStatus": {
+          "sent": "Invite sent",
+          "redeemed": "Invite used",
+          "revoked": "Invite revoked",
+          "locked": "Invite locked",
+          "expired": "Invite expired"
+        },
+        "identityVerified": "Identity verified",
+        "identityStale": "Identity verification expired",
+        "identityMissing": "Identity not verified",
+        "nameMatches": "name matches account",
+        "nameDiffers": "name differs from account",
+        "identityBlocked": "Activation blocked, identity re-verification needed"
       },
       "history": {
         "title": "History",
@@ -277,7 +305,12 @@
         "accessRemoved": "Access removed.",
         "requestApproved": "Request approved.",
         "requestDenied": "Request denied.",
-        "markedLicensed": "Marked as needing a license."
+        "markedLicensed": "Marked as needing a license.",
+        "requestFirstApproved": "First approval recorded. Waiting for a second admin.",
+        "requestIdentityBlocked": "Approved by two admins, but identity verification is needed before activation.",
+        "legalHoldSet": "Legal hold set.",
+        "legalHoldClearRequested": "Clear requested. A second admin must approve.",
+        "legalHoldCleared": "Legal hold cleared."
       },
       "errors": {
         "generic": "Something went wrong. Please try again.",
@@ -308,7 +341,12 @@
         "invite_expiry_invalid": "Pick an expiry between 1 and 90 days.",
         "invite_target_required": "Add at least one email.",
         "invite_batch_too_large": "Up to 200 invites at a time.",
-        "invite_user_not_found": "One or more people were not found."
+        "invite_user_not_found": "One or more people were not found.",
+        "legal_hold_blocks_graduation": "This feature is held for legal clearance and cannot graduate until the hold is cleared.",
+        "legal_hold_requires_invite_only": "Move the feature to invite-only before setting a legal hold.",
+        "legal_hold_already_set": "This feature already has a legal hold.",
+        "legal_hold_not_set": "This feature has no legal hold to clear.",
+        "legal_hold_clear_pending": "A legal hold clear for this feature is waiting for approval."
       },
       "kicker": "Admin · Platform",
       "new": "New",
@@ -522,7 +560,24 @@
         "colStatus": "Status",
         "featureInvites": "Feature invites"
       },
-      "subtitleSectors": "Decide, for every sector and the features inside it, who can use it. Turning a sector off hides it from nav, search and links. Licensed features keep their own lock — a sector switch never opens them."
+      "subtitleSectors": "Decide, for every sector and the features inside it, who can use it. Turning a sector off hides it from nav, search and links. Licensed features keep their own lock — a sector switch never opens them.",
+      "legalHold": {
+        "title": "Legal clearance hold",
+        "chip": "Legal hold",
+        "held": "Held for legal clearance: {{reason}}",
+        "setBody": "Hold this feature at invite-only until legal clearance arrives. The hold blocks graduation to a more open tier.",
+        "setRequiresInviteOnly": "Move this feature to invite-only before setting a legal hold.",
+        "set": "Set legal hold",
+        "setTitle": "Set a legal hold on {{name}}?",
+        "requestClear": "Request clear",
+        "clearTitle": "Clear the legal hold on {{name}}?",
+        "clearBody": "Clearing the hold needs a second admin. Once cleared, the feature can graduate again.",
+        "pendingClear": "Clear requested: {{count}} of {{total}} approvals recorded.",
+        "approve": "Approve clear",
+        "reject": "Reject clear",
+        "cancel": "Cancel request",
+        "lockedTooltip": "Held for legal clearance"
+      }
     },
     "sectors": {
       "customer_jobs": "Jobs and services",
@@ -39538,7 +39593,8 @@
     "superTag": "SUPER",
     "collapseGroup": "Collapse {{group}}",
     "expandGroup": "Expand {{group}}",
-    "openCommandPalette": "Open command palette ({{shortcut}})"
+    "openCommandPalette": "Open command palette ({{shortcut}})",
+    "unifiedDashboard": "Unified dashboard"
   },
   "adminProfileVisibility": {
     "title": "Profile visibility",
@@ -52122,5 +52178,351 @@
     "partialError": "Some applications couldn’t be loaded.",
     "photoUpdated": "Profile photo updated.",
     "photoError": "We couldn’t update your photo. Please try again."
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Admin sections",
+      "dashboard": "Dashboard",
+      "admin": "Admin",
+      "footnote": "One dashboard replaces 64 tabs. Every section opens here, inside this frame."
+    },
+    "search": {
+      "label": "Search the admin dashboard",
+      "placeholder": "Search people, businesses, jobs, or any admin section (Ctrl K)",
+      "sectionKind": "Admin section",
+      "liveUnavailable": "Live search is unavailable right now. Section matches are shown below.",
+      "noResults": "No matches for \"{{query}}\". Try a name, email, job, or section."
+    },
+    "home": {
+      "title": "Good day",
+      "subtitle": "{{count}} items need attention, oldest first.",
+      "subtitleEmpty": "Nothing needs attention right now.",
+      "needsYou": "Needs you now",
+      "severityBreakdown": "{{critical}} critical, {{high}} high, {{medium}} medium",
+      "accessApprovals": "Access approvals",
+      "accessSplit": "{{first}} await a first admin, {{second}} await a second admin",
+      "openTickets": "Open support tickets",
+      "openDisputes": "{{count}} open disputes",
+      "openJobs": "Open jobs",
+      "jobsNote": "Jobs waiting for assignment or review",
+      "queueTitle": "Needs attention, oldest first",
+      "queueHint": "Approvals, incidents, flags and payouts in one queue, ordered by urgency. Routine actions happen inline.",
+      "queueEmpty": "Nothing in the queue.",
+      "queueMore": "{{count}} more items in the queue. Open the group pages to see them.",
+      "review": "Review",
+      "legalHoldTitle": "Held for legal clearance",
+      "legalHoldHint": "These features are built and functional, but held at invite-only until legal clears them. The reason is shown for each one.",
+      "legalHoldNone": "No feature is held for legal clearance.",
+      "legalHoldReason": "Held: {{reason}}",
+      "legalHoldOpen": "Open Access control for the full list",
+      "healthTitle": "System health",
+      "healthHint": "Live status of the services this dashboard depends on.",
+      "metricSignups": "signups this week",
+      "metricVolume": "volume this week",
+      "metricDiditPass": "Didit approvals passing first try",
+      "metricPayments": "payments recorded",
+      "accessSummaryTitle": "Access control, at a glance",
+      "accessSummaryHint": "The control-state surface, summarized here. The full queue lives under Access.",
+      "pendingApprovals": "pending approvals",
+      "legalHolds": "held for legal clearance",
+      "inviteOnlyFeatures": "invite-only features",
+      "pendingTierChanges": "tier changes awaiting a second admin",
+      "openAccess": "Open Access control",
+      "activityTitle": "Recent activity",
+      "activityHint": "Latest admin actions across all sections.",
+      "activityEmpty": "No recent admin activity.",
+      "activityWhen": "When",
+      "activityWho": "Who",
+      "activityWhat": "What",
+      "slaBreaches": "{{count}} support conversations past SLA",
+      "slaBreachesMeta": "Open conversations that missed the first response or resolution target"
+    },
+    "severity": {
+      "critical": "Critical",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Workers",
+      "webhooks": "Webhooks",
+      "media": "Media pipeline",
+      "payments": "Payments",
+      "database": "Database",
+      "incidents": "Incidents"
+    },
+    "healthStatus": {
+      "ok": "healthy",
+      "warn": "needs attention",
+      "unavailable": "not available"
+    },
+    "notAvailable": "Not available",
+    "unknownGroup": {
+      "title": "Unknown group",
+      "body": "That dashboard group does not exist.",
+      "back": "Back to the dashboard"
+    },
+    "groups": {
+      "access": {
+        "title": "Access",
+        "subtitle": "Sensitive features stay invite-only until two admins agree to graduate them. One approval alone never grants access.",
+        "openSection": "Open section",
+        "sections": {
+          "accessControl": "Access control",
+          "accessRequests": "Access requests",
+          "investReviewQueue": "Investor review queue",
+          "lenderOversight": "Lender oversight"
+        }
+      },
+      "people": {
+        "title": "People",
+        "subtitle": "Users, helpers, customers and support agents. Search finds any person by name, email or ID.",
+        "openSection": "Open section",
+        "sections": {
+          "users": "Users",
+          "customer360": "Customer 360",
+          "supportAgents": "Support agents",
+          "consultants": "Consultants",
+          "adminAccounts": "Admin accounts"
+        }
+      },
+      "businesses": {
+        "title": "Businesses",
+        "subtitle": "Businesses, restaurants, franchises and launches. Ownership changes need admin review.",
+        "openSection": "Open section",
+        "sections": {
+          "businesses": "Businesses",
+          "restaurants": "Restaurants",
+          "businessLaunch": "Business launch",
+          "franchises": "Franchises",
+          "corporate": "Corporate"
+        }
+      },
+      "jobs": {
+        "title": "Jobs and orders",
+        "subtitle": "Jobs, disputes, food orders, tool rentals and quote requests.",
+        "openSection": "Open section",
+        "sections": {
+          "jobs": "Jobs",
+          "disputes": "Disputes",
+          "foodOrders": "Food orders",
+          "toolRentals": "Tool rentals",
+          "quoteRequests": "Quote requests",
+          "plannedNeeds": "Planned needs",
+          "direct": "Direct services"
+        }
+      },
+      "money": {
+        "title": "Money",
+        "subtitle": "Payments, payouts, OxSteed Credit, reconciliation and disputes. Money actions that move funds need two different admins.",
+        "openSection": "Open section",
+        "sections": {
+          "money": "Money",
+          "payments": "Payments",
+          "moneyApprovals": "Money approvals",
+          "payouts": "Payouts",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Reconciliation",
+          "treasury": "Treasury",
+          "subscriptions": "Subscriptions"
+        }
+      },
+      "safety": {
+        "title": "Safety",
+        "subtitle": "Incidents, moderation, fraud signals and enforcement.",
+        "openSection": "Open section",
+        "sections": {
+          "incidents": "Incidents",
+          "moderation": "Moderation",
+          "mediaFlags": "Media flags",
+          "fraudSignals": "Fraud signals",
+          "enforcement": "Enforcement",
+          "contentRemovals": "Content removals",
+          "webhookReceipts": "Webhook receipts"
+        }
+      },
+      "support": {
+        "title": "Support",
+        "subtitle": "Tickets, live chat, SLA, satisfaction and the knowledge base.",
+        "openSection": "Open section",
+        "sections": {
+          "tickets": "Tickets",
+          "liveChat": "Live chat",
+          "sla": "SLA and metrics",
+          "knowledgeBase": "Knowledge base",
+          "messages": "Messages"
+        }
+      },
+      "content": {
+        "title": "Content and Learn",
+        "subtitle": "Learn submissions, templates, skills, licenses and messages.",
+        "openSection": "Open section",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Templates",
+          "skills": "Skills",
+          "licenses": "Licenses",
+          "reports": "Reports"
+        }
+      },
+      "growth": {
+        "title": "Growth and analytics",
+        "subtitle": "Demand, segments, campaigns, markets and reports.",
+        "openSection": "Open section",
+        "sections": {
+          "growth": "Growth",
+          "campaigns": "Campaigns",
+          "markets": "Markets",
+          "reportsDashboard": "Reports dashboard",
+          "complianceMetrics": "Compliance metrics",
+          "visitors": "Visitors",
+          "logistics": "Logistics"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "subtitle": "Platform settings, permissions, legal and audit. Changes here are logged and, where the rules require it, need two admins.",
+        "openSection": "Open section",
+        "sections": {
+          "settings": "Settings",
+          "permissions": "Permissions",
+          "auditLog": "Audit log",
+          "legal": "Legal",
+          "governance": "Governance",
+          "modePolicies": "Mode policies"
+        },
+        "guardrailsTitle": "Guardrails in this dashboard",
+        "guardrailsBody": "Money movement and super-admin changes need two different admins. Feature tier changes need two different admins. The last active super-admin can never be disabled. Every decision in this dashboard is written to the audit log with who did it and when."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Pending approvals",
+        "pendingInvites": "Pending invites",
+        "featuresByTier": "Features by tier",
+        "tierNote": "{{inviteOnly}} invite-only, {{pro}} pro, {{public}} public, {{off}} off",
+        "legalHolds": "Held for legal clearance",
+        "legalHoldsNote": "Held at invite-only until legal clears them"
+      },
+      "legalHold": {
+        "title": "Held for legal clearance",
+        "hint": "These features are built and functional, but held until legal clears them. A held feature cannot move to a more open tier.",
+        "none": "No feature is held for legal clearance.",
+        "reason": "Hold reason: {{reason}}",
+        "pendingClear": "Clear requested: {{count}} of {{total}} approvals",
+        "approve": "Approve",
+        "reject": "Reject",
+        "requestClear": "Request clear",
+        "clearTitle": "Clear the legal hold on {{name}}?",
+        "clearBody": "Clearing the hold needs a second, different admin to approve with a reason.",
+        "setTitle": "Hold {{name}} for legal clearance?",
+        "setBody": "Hold this feature at invite-only until legal clears it. Setting a hold needs a reason.",
+        "set": "Hold for legal clearance"
+      },
+      "queue": {
+        "title": "Approval queue",
+        "hint": "Each request needs two different admins. The first approval is recorded with who and when. The second approval, by a different admin, grants access. Self-approval is not allowed.",
+        "none": "No pending access requests.",
+        "approvals": "{{count}} of 2 approvals",
+        "awaitingFirst": "awaiting first admin",
+        "awaitingSecond": "awaiting second admin",
+        "firstApprovalBy": "First approval: {{name}}, {{date}}",
+        "secondApprovalBy": "Second approval: {{name}}, {{date}}",
+        "identityBlocked": "Identity check needed",
+        "retryActivation": "Retry activation",
+        "approve": "Approve",
+        "deny": "Deny",
+        "denyTitle": "Deny this access request?",
+        "denyBody": "Denying needs a reason, and the reason is written to the audit log.",
+        "alreadyApproved": "You already approved this request",
+        "ownRequest": "You cannot approve your own request",
+        "noInvite": "No invite yet",
+        "reverifyCallout": "This person already holds a grant for this feature, but their identity check is missing or stale. Ask them to complete identity verification again instead of sending another invite.",
+        "reverifyLink": "Review their identity",
+        "errorGeneric": "That did not work. Please try again."
+      },
+      "didit": {
+        "title": "Didit identity summary",
+        "loading": "Loading identity summary...",
+        "verified": "Verified",
+        "stale": "Verified, stale",
+        "notVerified": "Not verified",
+        "nameMatches": "Name matches account",
+        "documentType": "Document type",
+        "verifiedAt": "Verified",
+        "warnings": "Warnings",
+        "duplicate": "Duplicate flag",
+        "warningsUnavailable": "Not available",
+        "warningsNone": "None",
+        "duplicateYes": "Possible match with another account",
+        "duplicateNo": "No duplicate found",
+        "notAvailable": "Not available",
+        "minimalVisibility": "Minimal visibility: document numbers, national IDs, addresses and document images are never shown in this review."
+      },
+      "invites": {
+        "title": "Invites",
+        "hint": "Invites are bound to a verified email before signup. An invite alone grants nothing: the Didit check and two-admin sign-off still apply.",
+        "email": "Email",
+        "feature": "Feature",
+        "expiry": "Expiry",
+        "days": "{{count}} days",
+        "send": "Send invite",
+        "none": "No pending invites.",
+        "expires": "Expires",
+        "expiringSoon": "Expiring soon: {{date}}",
+        "revoke": "Revoke",
+        "revokeTitle": "Revoke this invite?",
+        "revokeBody": "Revoking needs a reason, and the reason is written to the audit log.",
+        "revokeNote": "Revoking an invite needs a reason, and the reason is written to the audit log.",
+        "invalidEmail": "Enter a valid email address first."
+      },
+      "tiers": {
+        "title": "Feature tiers",
+        "hint": "Graduation runs invite-only to pro to public, and back the same way. Every tier change needs two different admins, just like an access approval.",
+        "feature": "Feature",
+        "tier": "Current tier",
+        "change": "Change",
+        "pendingRequests": "{{count}} pending requests",
+        "pendingChange": "{{count}} of {{total}} approvals",
+        "pendingChangeDetail": "{{from}} to {{to}}",
+        "approve": "Approve",
+        "reject": "Reject",
+        "rejectTitle": "Reject this tier change?",
+        "rejectBody": "Rejecting needs a reason, and the reason is written to the audit log.",
+        "proposeTitle": "Propose a tier change for {{name}}?",
+        "proposeBody": "Change the tier from {{from}} to {{to}}? A second, different admin must approve before it takes effect.",
+        "propose": "Propose change",
+        "graduateTo": "Graduate to {{level}}",
+        "demoteTo": "Demote to {{level}}",
+        "heldBlocksGraduation": "Held for legal clearance: graduation is blocked until the hold clears",
+        "footnote": "Tier language and colors match Access Control: public (green), pro (violet), invite-only (orange), off (grey). A tier change is reversible by the same two-admin path."
+      },
+      "audit": {
+        "title": "Audit log",
+        "hint": "Every approval, denial, tier change and revocation is recorded with who did it and when. Nothing in this log shows document details.",
+        "none": "No audit entries yet.",
+        "when": "When",
+        "admin": "Who",
+        "feature": "Feature",
+        "action": "What"
+      },
+      "toast": {
+        "requestFirstApproved": "First approval recorded. A second, different admin must approve.",
+        "requestIdentityBlocked": "Second approval recorded, but identity verification is needed before access activates.",
+        "requestApproved": "Access granted.",
+        "requestDenied": "Access request denied.",
+        "inviteSent": "Invite sent.",
+        "inviteRevoked": "Invite revoked.",
+        "tierApproved": "Tier change approved and applied.",
+        "tierRejected": "Tier change rejected.",
+        "tierProposed": "Tier change proposed. A second admin must approve.",
+        "legalHoldCleared": "Legal hold cleared.",
+        "legalHoldClearRejected": "Legal hold clear rejected.",
+        "legalHoldClearRequested": "Clear requested. A second admin must approve.",
+        "legalHoldSet": "Legal hold set."
+      },
+      "errorGeneric": "That did not work. Please try again."
+    }
   }
 }

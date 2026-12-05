@@ -13,13 +13,25 @@ export const cancelAccessChange = (id, note) => data(api.post(`${A}/changes/${id
 export const saveFeatureLicense = (key, body) => data(api.put(`${A}/features/${encodeURIComponent(key)}/license`, body));
 export const removeFeatureLicense = (key, reason) => data(api.delete(`${A}/features/${encodeURIComponent(key)}/license`, { data: { reason } }));
 export const markFeatureRequiresLicense = (key, reason) => data(api.post(`${A}/features/${encodeURIComponent(key)}/requires-license`, { reason }));
+// Slice 4: legal-clearance hold. Setting is one admin; clearing needs a
+// second, distinct admin with a reason (two-admin decision).
+export const setLegalHold = (key, reason) => data(api.post(`${A}/features/${encodeURIComponent(key)}/legal-hold`, { reason }));
+export const proposeLegalHoldClear = (key, reason) => data(api.post(`${A}/features/${encodeURIComponent(key)}/legal-hold/clear`, { reason }));
+export const approveLegalHoldClear = (id, note) => data(api.post(`${A}/legal-hold-clears/${id}/approve`, { note }));
+export const rejectLegalHoldClear = (id, note) => data(api.post(`${A}/legal-hold-clears/${id}/reject`, { note }));
+export const cancelLegalHoldClear = (id, note) => data(api.post(`${A}/legal-hold-clears/${id}/cancel`, { note }));
 export const createFeatureInvites = (key, body) => data(api.post(`${A}/features/${encodeURIComponent(key)}/invites`, body));
 export const revokeFeatureInvite = (id, reason) => data(api.post(`${A}/invites/${id}/revoke`, { reason }));
+export const revokeInvestorInvitation = (id, reason) => data(api.post(`/investor-invitations/admin/${encodeURIComponent(id)}/revoke`, { reason }));
 export const revokeFeatureGrant = (id, reason) => data(api.post(`${A}/grants/${id}/revoke`, { reason }));
 export const fetchFeatureInvites = (params = {}) => data(api.get(`${A}/invites`, { params }));
 export const fetchInviteRequests = (params = {}) => data(api.get(`${A}/requests`, { params }));
 export const approveInviteRequest = (id, note) => data(api.post(`${A}/requests/${id}/approve`, { note }));
 export const denyInviteRequest = (id, note) => data(api.post(`${A}/requests/${id}/deny`, { note }));
+// Slice 2/3: minimal-visibility Didit summary + email-age flag for one
+// user, for the two-admin review queue. Never returns document numbers,
+// national identifiers, addresses, or document images.
+export const fetchIdentitySummary = (userId) => data(api.get(`${A}/identity/${encodeURIComponent(userId)}`));
 export const fetchAccessAudit = (params = {}) => data(api.get(`${A}/audit`, { params }));
 export const fetchFeatureLicenses = () => data(api.get(`${A}/licenses`));
 

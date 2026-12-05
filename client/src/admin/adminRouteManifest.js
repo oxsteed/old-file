@@ -44,6 +44,10 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   root: defineRoute('/admin'),
   login: defineRoute('/admin/login'),
   dashboard: defineRoute('/admin/dashboard', { grant: 'manage_operations' }),
+  // Slice 5 (D-1263): the unified dashboard shell. Home + one route per
+  // group; detail pages stay the existing routes.
+  unifiedDashboard: defineRoute('/admin/unified-dashboard', { grant: 'manage_operations' }),
+  unifiedDashboardGroup: defineRoute('/admin/unified-dashboard/:group', { grant: 'manage_operations' }),
   operations: defineRoute('/admin/operations', { grant: 'manage_operations' }),
   incidents: defineRoute('/admin/operations/incidents', { grant: 'manage_operations' }),
   providerHealth: defineRoute('/admin/operations/providers', { grant: 'manage_operations' }),

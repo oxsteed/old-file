@@ -66,6 +66,26 @@ exports.removeLicense = wrap(async (req, res) => res.json(await service.removeLi
 exports.markRequiresLicense = wrap(async (req, res) => res.json(await service.markRequiresLicense({
   key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
 })));
+// Slice 4 (D-1258): set is one admin, fail closed; clearing the hold
+// needs a second, distinct admin with a reason.
+exports.setLegalHold = wrap(async (req, res) => res.json(await service.setLegalHold({
+  key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
+})));
+exports.proposeLegalHoldClear = wrap(async (req, res) => {
+  const result = await service.proposeLegalHoldClear({
+    key: req.params.key, reason: req.body?.reason, adminId: req.user.id, req,
+  });
+  return res.status(202).json(result);
+});
+exports.approveLegalHoldClear = wrap(async (req, res) => res.json(await service.approveLegalHoldClear({
+  clearId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.rejectLegalHoldClear = wrap(async (req, res) => res.json(await service.rejectLegalHoldClear({
+  clearId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.cancelLegalHoldClear = wrap(async (req, res) => res.json(await service.cancelLegalHoldClear({
+  clearId: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
 exports.listLicenses = wrap(async (req, res) => res.json({ licenses: await service.listLicenses() }));
 
 exports.createInvites = wrap(async (req, res) => {
@@ -93,9 +113,16 @@ exports.listInvites = wrap(async (req, res) => res.json({
 exports.listRequests = wrap(async (req, res) => res.json({
   requests: await service.listRequests({ featureKey: req.query.feature || null, status: req.query.status || 'pending' }),
 }));
-exports.approveRequest = wrap(async (req, res) => res.json(await service.decideRequest({
-  requestId: req.params.id, approve: true, adminId: req.user.id, note: req.body?.note, req,
-})));
+// Slice 3 (D-1243): a first approval leaves the request awaiting a
+// second admin, and an identity-blocked second approval leaves it
+// awaiting re-verification, so both answer 202; only a final approval
+// or denial answers 200.
+exports.approveRequest = wrap(async (req, res) => {
+  const result = await service.decideRequest({
+    requestId: req.params.id, approve: true, adminId: req.user.id, note: req.body?.note, req,
+  });
+  return res.status(result.status === 'approved' ? 200 : 202).json(result);
+});
 exports.denyRequest = wrap(async (req, res) => res.json(await service.decideRequest({
   requestId: req.params.id, approve: false, adminId: req.user.id, note: req.body?.note, req,
 })));
@@ -176,6 +203,30 @@ exports.revokeSectorInvite = wrap(async (req, res) => res.json(await sectors.rev
 exports.revokeSectorGrant = wrap(async (req, res) => res.json(await sectors.revokeSectorGrant({
   grantId: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
 })));
+
+/**
+ * Control-state slice 2 (D-1239/D-1240): admin read of one user's Didit
+ * summary + email-age flag for the two-admin review UI (slice 5 builds
+ * the UI). Minimal visibility by construction: the summary service
+ * returns only the allowed fields, never document numbers, national
+ * identifiers, addresses, document images, or the full Didit payload.
+ * The email-age flag is informational only and never blocks access.
+ */
+exports.getIdentitySummary = wrap(async (req, res) => {
+  const userId = String(req.params.userId || '').trim();
+  if (!userId) return res.status(400).json({ success: false, code: 'user_required', error: 'A user id is required.' });
+  const { getDiditSummary, getEmailAgeFlag } = require('../services/access/identitySummary');
+  const pool = require('../db');
+  const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
+  if (!rows?.length) return res.status(404).json({ success: false, code: 'user_not_found', error: 'User not found.' });
+  const [didit, emailAge] = await Promise.all([
+    getDiditSummary(pool, userId),
+    getEmailAgeFlag(pool, rows[0].email || ''),
+  ]);
+  if (!didit) return res.status(404).json({ success: false, code: 'user_not_found', error: 'User not found.' });
+  res.set('Cache-Control', 'no-store');
+  return res.json({ didit, emailAge });
+});
 
 // ── Person-facing ───────────────────────────────────────────────────────
 // Never exposes license data, the kill-switch name or bridge details: only

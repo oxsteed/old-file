@@ -11,9 +11,18 @@ export function isOpenLevelLocked(feature, level) {
     && feature?.license?.status !== 'expiring_soon');
 }
 
-/** Opening a licensed feature needs a second admin. */
-export function needsSecondAdmin(feature, level) {
-  return Boolean(feature?.requiresLicense && OPEN_LEVELS.has(level));
+/** Slice 4 (D-1254): every tier change needs a second admin, not just
+ * licensed opens. The proposal is the first of two approvals. */
+export function needsSecondAdmin() {
+  return true;
+}
+
+// Slice 4 (D-1259): tier openness order, mirroring the server
+// TIER_ORDER. A legal hold blocks moves to a more open tier only.
+const TIER_ORDER = Object.freeze({ off: 0, invite_only: 1, pro: 2, public: 3 });
+export function isGraduationBlockedByLegalHold(feature, level) {
+  if (!feature?.legalHold?.held) return false;
+  return (TIER_ORDER[level] ?? 0) > (TIER_ORDER[feature.level] ?? 0);
 }
 
 export function filterFeatures(features = [], { query = '', level = 'all', sector = 'all', label = (k) => k } = {}) {

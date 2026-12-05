@@ -14,8 +14,8 @@ const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 test('every sidebar entry carries a group, and the sidebar renders group headers', () => {
   const layout = read('src/admin/layouts/AdminLayout.jsx');
   const entries = layout.match(/\{ group: '[^']+', tabKey: '[^']+'/g) || [];
-  // 116: Access control center (platform group) added 2026-12-03.
-  assert.equal(entries.length, 116);
+  // 117: unified dashboard (overview group) added 2026-12-05 (control-state slice 5, D-1263..D-1275).
+  assert.equal(entries.length, 117);
   const groups = new Set(entries.map((e) => e.match(/group: '([^']+)'/)[1]));
   assert.deepEqual([...groups].sort(), ['growth', 'learn', 'money', 'operations', 'overview', 'people', 'platform', 'support', 'trust', 'work']);
   assert.match(layout, /groupNavItems\(visibleRegularNav\)/);

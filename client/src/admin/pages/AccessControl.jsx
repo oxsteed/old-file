@@ -18,13 +18,13 @@ import { selectionState, toggleAll, toggleKey } from '../lib/sectorModel';
 import {
   approveAccessChange, approveInviteRequest, cancelAccessChange, createFeatureInvites,
   denyInviteRequest, fetchAccessAudit, fetchAccessFeature, fetchAccessFeatures,
-  fetchFeatureInvites, fetchFeatureLicenses, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
-  removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, saveFeatureLicense,
-  setAccessLevel,
+  fetchFeatureInvites, fetchFeatureLicenses, fetchIdentitySummary, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
+  removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, revokeInvestorInvitation, saveFeatureLicense,
+  setAccessLevel, setLegalHold, proposeLegalHoldClear, approveLegalHoldClear, rejectLegalHoldClear, cancelLegalHoldClear,
 } from '../../api/accessControl';
 import {
-  LEVELS, filterFeatures, formatDate, groupBySector, isOpenLevelLocked, levelDiffers,
-  needsSecondAdmin, parseEmails, previewHref, summaryTiles, validReason,
+  LEVELS, filterFeatures, formatDate, groupBySector, isOpenLevelLocked, isGraduationBlockedByLegalHold, levelDiffers,
+  parseEmails, previewHref, summaryTiles, validReason,
 } from '../lib/accessControlModel';
 
 const K = 'accessControl.admin';
@@ -120,10 +120,14 @@ export default function AccessControl() {
     setTab('invites');
   }
 
+  // Slice 3: okKey may be a function of the result, so the toast can
+  // reflect the two-stage outcome (first approval vs activation vs
+  // identity-blocked) instead of one fixed string.
   async function run(action, okKey) {
     try {
       const result = await action();
-      setToast({ tone: 'ok', text: t(okKey, { defaultValue: t(`${K}.saved`) }) });
+      const key = typeof okKey === 'function' ? okKey(result) : okKey;
+      setToast({ tone: 'ok', text: t(key, { defaultValue: t(`${K}.saved`) }) });
       await load();
       if (selected) setSelected({ ...selected, refresh: Date.now() });
       return result;
@@ -134,15 +138,18 @@ export default function AccessControl() {
   }
 
   function askLevel(feature, level) {
-    if (feature.level === level || isOpenLevelLocked(feature, level) || feature.pendingChange) return;
+    // Slice 4 (D-1254): every tier change needs a second admin, so the
+    // confirm always explains the two-admin step and always files a
+    // request; nothing applies immediately any more.
+    if (feature.level === level || isOpenLevelLocked(feature, level) || isGraduationBlockedByLegalHold(feature, level) || feature.pendingChange) return;
     setConfirm({
       title: t(`${K}.confirm.levelTitle`, { name: name(feature.key) }),
       body: t(`${K}.confirm.levelBody`, { from: t(`accessControl.level.${feature.level}`), to: t(`accessControl.level.${level}`) }),
-      note: needsSecondAdmin(feature, level) ? t(`${K}.confirm.secondAdminNote`) : null,
-      cta: needsSecondAdmin(feature, level) ? t(`${K}.confirm.requestCta`) : t(`${K}.confirm.applyCta`),
+      note: t(`${K}.confirm.secondAdminNote`),
+      cta: t(`${K}.confirm.requestCta`),
       onConfirm: (reason) => run(
         () => setAccessLevel(feature.key, level, reason),
-        needsSecondAdmin(feature, level) ? `${K}.toast.requested` : `${K}.toast.applied`,
+        `${K}.toast.requested`,
       ),
     });
   }
@@ -175,6 +182,8 @@ export default function AccessControl() {
               to: t(`accessControl.level.${f.pendingChange.toLevel}`),
               admin: f.pendingChange.requestedByName || t(`${K}.pending.anotherAdmin`),
             })}
+            {' · '}
+            {t(`${K}.pending.approvals`, { count: f.pendingChange.approvals || 1, total: 2 })}
             <span className="ms-1 opacity-80">“{f.pendingChange.reason}”</span>
           </span>
           {String(f.pendingChange.requestedBy) === String(user?.id) ? (
@@ -373,7 +382,7 @@ export default function AccessControl() {
           <InvitesTab t={t} name={name} language={i18n.language} run={run} setConfirm={setConfirm} />
         </div>
       ) : null}
-      {tab === 'requests' ? <RequestsTab t={t} name={name} language={i18n.language} run={run} /> : null}
+      {tab === 'requests' ? <RequestsTab t={t} name={name} language={i18n.language} run={run} currentAdminId={user?.id} /> : null}
       {tab === 'audit' ? <AuditTab t={t} name={name} language={i18n.language} /> : null}
       {tab === 'licenses' ? <LicensesTab t={t} name={name} language={i18n.language} onOpen={(key) => setSelected({ key })} /> : null}
 
@@ -389,6 +398,7 @@ export default function AccessControl() {
           onClose={() => setSelected(null)}
           run={run}
           setConfirm={setConfirm}
+          currentAdminId={user?.id}
           onLevel={(f, l) => askLevel(f, l)}
         />
       ) : null}
@@ -422,6 +432,7 @@ function LevelSwitch({ feature, t, onLevel, compact = false }) {
     <div className="inline-flex overflow-hidden rounded-lg border border-gray-300 dark:border-gray-700" role="radiogroup" aria-label={t(`${K}.levelLabel`)}>
       {LEVELS.map((level) => {
         const locked = isOpenLevelLocked(feature, level);
+        const holdLocked = isGraduationBlockedByLegalHold(feature, level);
         const active = feature.level === level;
         return (
           <button
@@ -429,12 +440,12 @@ function LevelSwitch({ feature, t, onLevel, compact = false }) {
             type="button"
             role="radio"
             aria-checked={active}
-            disabled={locked || Boolean(feature.pendingChange)}
-            title={locked ? t(`${K}.lockedTooltip`) : undefined}
+            disabled={locked || holdLocked || Boolean(feature.pendingChange)}
+            title={holdLocked ? t(`${K}.legalHold.lockedTooltip`) : (locked ? t(`${K}.lockedTooltip`) : undefined)}
             onClick={() => onLevel(level)}
-            className={`flex items-center gap-1 border-e border-gray-300 px-2.5 py-1.5 text-xs font-semibold last:border-e-0 dark:border-gray-700 ${active ? LEVEL_STYLE[level] : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5'} ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
+            className={`flex items-center gap-1 border-e border-gray-300 px-2.5 py-1.5 text-xs font-semibold last:border-e-0 dark:border-gray-700 ${active ? LEVEL_STYLE[level] : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5'} ${locked || holdLocked ? 'cursor-not-allowed opacity-50' : ''}`}
           >
-            {locked ? <Lock className="h-3 w-3" aria-hidden="true" /> : null}
+            {locked || holdLocked ? <Lock className="h-3 w-3" aria-hidden="true" /> : null}
             {compact ? t(`accessControl.levelShort.${level}`) : t(`accessControl.level.${level}`)}
           </button>
         );
@@ -461,6 +472,7 @@ function FeatureRow({ feature, name, t, onLevel, onOpen, selected = false, onSel
         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
           <code dir="ltr">{feature.key}</code>
           <LicenseChip feature={feature} t={t} />
+          {feature.legalHold?.held ? <span className="rounded-full bg-orange-500/15 px-2 py-0.5 font-semibold text-orange-800 dark:text-orange-300">{t(`${K}.legalHold.chip`)}</span> : null}
           {feature.killSwitch?.active ? <span className="rounded-full bg-gray-500/15 px-2 py-0.5 font-semibold text-gray-700 dark:text-gray-300">{t(`${K}.killSwitch`, { env: feature.killSwitch.env })}</span> : null}
           {levelDiffers(feature) && !feature.killSwitch?.active ? (
             <span className={`rounded-full px-2 py-0.5 font-semibold ${LEVEL_CHIP[feature.effectiveLevel]}`}>{t(`${K}.effective`, { level: t(`accessControl.level.${feature.effectiveLevel}`) })}</span>
@@ -502,7 +514,7 @@ function ConfirmDialog({ t, title, body, note, cta, onConfirm, onClose, danger =
   );
 }
 
-function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudience, onClose, run, setConfirm, onLevel }) {
+function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudience, onClose, run, setConfirm, currentAdminId, onLevel }) {
   const [detail, setDetail] = useState(null);
   const [license, setLicense] = useState({ type: '', number: '', region: '', expiresAt: '', documentRef: '', notes: '' });
   const [emails, setEmails] = useState('');
@@ -550,6 +562,74 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
               <a className={`${btn} inline-flex items-center gap-1`} href={previewHref(f, previewAudience)} target="_blank" rel="noopener">
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />{t(`${K}.previewFeature`, { audience: t(`accessControl.audience.${previewAudience}`) })}
               </a>
+            </div>
+
+            {/* Slice 4 (D-1232/D-1258): legal-clearance hold. Set is one
+                admin; clearing needs a second, distinct admin. */}
+            <div className={section}>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />{t(`${K}.legalHold.title`)}
+                {f.legalHold?.held ? <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:text-orange-300">{t(`${K}.legalHold.chip`)}</span> : null}
+              </h3>
+              {f.legalHold?.held ? (
+                <>
+                  <p className={`mt-1 text-xs ${muted}`}>{t(`${K}.legalHold.held`, { reason: f.legalHold.reason || '' })}</p>
+                  {f.pendingLegalHoldClear ? (
+                    <div className="mt-2 rounded-lg bg-yellow-500/10 p-3 text-xs text-yellow-900 dark:text-yellow-200">
+                      <p className="font-semibold">{t(`${K}.legalHold.pendingClear`, { count: 1, total: 2 })}</p>
+                      <p className="mt-1 opacity-80">“{f.pendingLegalHoldClear.reason}”</p>
+                      <div className="mt-2 flex gap-2">
+                        {String(f.pendingLegalHoldClear.requestedBy) === String(currentAdminId) ? (
+                          <button type="button" className={btn} onClick={() => run(() => cancelLegalHoldClear(f.pendingLegalHoldClear.id), `${K}.toast.cancelled`).then(load)}>{t(`${K}.legalHold.cancel`)}</button>
+                        ) : (
+                          <>
+                            <button type="button" className={btnSolid} onClick={() => run(() => approveLegalHoldClear(f.pendingLegalHoldClear.id), `${K}.toast.legalHoldCleared`).then(load)}>{t(`${K}.legalHold.approve`)}</button>
+                            <button type="button" className={btnDanger} onClick={() => setConfirm({
+                              title: t(`${K}.legalHold.clearTitle`),
+                              cta: t(`${K}.legalHold.reject`),
+                              danger: true,
+                              onConfirm: (reason) => run(() => rejectLegalHoldClear(f.pendingLegalHoldClear.id, reason), `${K}.toast.rejected`).then(load),
+                            })}>{t(`${K}.legalHold.reject`)}</button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${btn} mt-2`}
+                      onClick={() => setConfirm({
+                        title: t(`${K}.legalHold.clearTitle`, { name: name(featureKey) }),
+                        body: t(`${K}.legalHold.clearBody`),
+                        cta: t(`${K}.legalHold.requestClear`),
+                        onConfirm: (reason) => run(() => proposeLegalHoldClear(featureKey, reason), `${K}.toast.legalHoldClearRequested`).then(load),
+                      })}
+                    >
+                      {t(`${K}.legalHold.requestClear`)}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className={`mt-1 text-xs ${muted}`}>{t(`${K}.legalHold.setBody`)}</p>
+                  {['public', 'pro'].includes(f.level) ? (
+                    <p className={`mt-2 text-xs ${muted}`}>{t(`${K}.legalHold.setRequiresInviteOnly`)}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${btn} mt-2`}
+                      onClick={() => setConfirm({
+                        title: t(`${K}.legalHold.setTitle`, { name: name(featureKey) }),
+                        body: t(`${K}.legalHold.setBody`),
+                        cta: t(`${K}.legalHold.set`),
+                        onConfirm: (reason) => run(() => setLegalHold(featureKey, reason), `${K}.toast.legalHoldSet`).then(load),
+                      })}
+                    >
+                      {t(`${K}.legalHold.set`)}
+                    </button>
+                  )}
+                </>
+              )}
             </div>
 
             <div className={section}>
@@ -647,12 +727,33 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
                 </div>
               ) : null}
               <InviteList invites={detail.invites} t={t} language={language} run={run} setConfirm={setConfirm} reload={load} />
+              <p className={`mt-2 text-xs ${muted}`}>{t(`${K}.invites.autoGrant`)}</p>
               {detail.legacyInvites?.length ? (
                 <div className="mt-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">{t(`${K}.invites.legacy`)}</p>
                   <ul className="mt-1 space-y-1 text-xs">
                     {detail.legacyInvites.slice(0, 20).map((i) => (
-                      <li key={i.id} className="flex justify-between gap-2"><span dir="ltr">{i.email}</span><span className={muted}>{t(`${K}.invites.status.${i.status}`, { defaultValue: i.status })}</span></li>
+                      <li key={i.id} className="flex items-center justify-between gap-2">
+                        <span dir="ltr">{i.email}</span>
+                        <span className="flex items-center gap-2">
+                          <span className={muted}>{t(`${K}.invites.status.${i.status}`, { defaultValue: i.status })}</span>
+                          {['sent', 'consumed'].includes(i.status) && i.source === 'investor' ? (
+                            <button
+                              type="button"
+                              className={btnDanger}
+                              onClick={() => setConfirm({
+                                title: t(`${K}.invites.revokeTitle`),
+                                body: i.status === 'consumed' ? t(`${K}.invites.revokeRedeemed`) : null,
+                                cta: t(`${K}.invites.revoke`),
+                                danger: true,
+                                onConfirm: (reason) => run(() => revokeInvestorInvitation(i.id, reason), `${K}.toast.inviteRevoked`).then(load),
+                              })}
+                            >
+                              {t(`${K}.invites.revoke`)}
+                            </button>
+                          ) : null}
+                        </span>
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -665,9 +766,7 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
                 <ul className="mt-2 space-y-2">
                   {detail.requests.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-orange-500/5 p-2 text-xs">
-                      <span className="flex-1"><strong>{r.name || r.email}</strong> {t(`${K}.requests.asked`)}{r.note ? ` · “${r.note}”` : ''}</span>
-                      <button type="button" className={btnSolid} onClick={() => run(() => approveInviteRequest(r.id), `${K}.toast.requestApproved`).then(load)}>{t(`${K}.requests.approve`)}</button>
-                      <button type="button" className={btnDanger} onClick={() => run(() => denyInviteRequest(r.id), `${K}.toast.requestDenied`).then(load)}>{t(`${K}.requests.deny`)}</button>
+                      <InviteRequestRow r={r} t={t} name={name} language={language} run={run} currentAdminId={currentAdminId} onDone={load} />
                     </li>
                   ))}
                 </ul>
@@ -766,7 +865,7 @@ function InvitesTab({ t, name, language, run, setConfirm }) {
   );
 }
 
-function RequestsTab({ t, name, language, run }) {
+function RequestsTab({ t, name, language, run, currentAdminId }) {
   const [requests, setRequests] = useState(null);
   const load = useCallback(() => fetchInviteRequests({ status: 'pending' }).then((d) => setRequests(d.requests)).catch(() => setRequests([])), []);
   useEffect(() => { load(); }, [load]);
@@ -776,15 +875,96 @@ function RequestsTab({ t, name, language, run }) {
       {requests && !requests.length ? <p className={`p-4 text-sm ${muted}`}>{t(`${K}.requests.none`)}</p> : null}
       {(requests || []).map((r) => (
         <div key={r.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
-          <div className="min-w-[12rem] flex-1">
-            <p className="font-semibold text-gray-900 dark:text-white">{r.name || r.email}</p>
-            <p className={`text-xs ${muted}`}>{name(r.feature_key)} · {formatDate(r.created_at, language)}{r.note ? ` · “${r.note}”` : ''}</p>
-          </div>
-          <button type="button" className={btnSolid} onClick={() => run(() => approveInviteRequest(r.id), `${K}.toast.requestApproved`).then(load)}>{t(`${K}.requests.approve`)}</button>
-          <button type="button" className={btnDanger} onClick={() => run(() => denyInviteRequest(r.id), `${K}.toast.requestDenied`).then(load)}>{t(`${K}.requests.deny`)}</button>
+          <InviteRequestRow r={r} t={t} name={name} language={language} run={run} currentAdminId={currentAdminId} onDone={load} />
         </div>
       ))}
     </section>
+  );
+}
+
+// Slice 3: one invite-request row shared by the Requests tab and the
+// feature detail panel. Shows the two-admin state (first/second
+// approval, "N of 2 approvals"), the user's live invite state, and the
+// minimal-visibility Didit summary (verdict + freshness only, never
+// document numbers, national IDs, addresses, or images). Approve is
+// disabled for an admin who already approved the request and for the
+// admin whose own access is requested (the server enforces the same
+// distinct-admins rule); the two-admin rule is visible as the count.
+const identityCache = new Map();
+function useIdentitySummary(userId) {
+  const [summary, setSummary] = useState(() => (userId ? identityCache.get(userId) : undefined) || null);
+  useEffect(() => {
+    if (!userId || identityCache.has(userId)) return;
+    let live = true;
+    fetchIdentitySummary(userId).then((d) => {
+      identityCache.set(userId, d?.didit || null);
+      if (live) setSummary(d?.didit || null);
+    }).catch(() => { identityCache.set(userId, null); });
+    return () => { live = false; };
+  }, [userId]);
+  return summary;
+}
+
+function approvalCount(r) {
+  return (r.first_approved_by ? 1 : 0) + (r.second_approved_by ? 1 : 0);
+}
+
+function InviteRequestRow({ r, t, name, language, run, currentAdminId, onDone }) {
+  const didit = useIdentitySummary(r.user_id);
+  const count = approvalCount(r);
+  const alreadyApproved = Boolean(currentAdminId
+    && (r.first_approved_by === currentAdminId || r.second_approved_by === currentAdminId));
+  const ownRequest = Boolean(currentAdminId && r.user_id === currentAdminId);
+  const approveDisabled = alreadyApproved || ownRequest;
+  const approveTitle = alreadyApproved
+    ? t(`${K}.requests.alreadyApproved`)
+    : ownRequest ? t(`${K}.requests.ownRequest`) : undefined;
+  // The parent run() reloads the feature list, not this queue, so the
+  // row reloads its own list after the decision lands.
+  const onApprove = () => run(
+    () => approveInviteRequest(r.id),
+    (res) => (res?.status === 'pending_second_approval'
+      ? `${K}.toast.requestFirstApproved`
+      : res?.status === 'awaiting_identity' ? `${K}.toast.requestIdentityBlocked` : `${K}.toast.requestApproved`),
+  ).then(() => onDone?.());
+  const diditText = didit
+    ? (didit.status === 'verified' && didit.freshness === 'fresh'
+      ? t(`${K}.requests.identityVerified`)
+      : didit.status === 'verified'
+        ? t(`${K}.requests.identityStale`)
+        : t(`${K}.requests.identityMissing`))
+      + (didit.nameMatchesAccount === true ? ` · ${t(`${K}.requests.nameMatches`)}`
+        : didit.nameMatchesAccount === false ? ` · ${t(`${K}.requests.nameDiffers`)}` : '')
+    : null;
+  const firstLine = r.first_approved_by
+    ? t(`${K}.requests.firstApprovalBy`, { name: r.first_approved_by_name || r.first_approved_by, date: formatDate(r.first_approved_at, language) })
+    : t(`${K}.requests.awaitingFirst`);
+  const secondLine = r.second_approved_by
+    ? t(`${K}.requests.secondApprovalBy`, { name: r.second_approved_by_name || r.second_approved_by, date: formatDate(r.second_approved_at, language) })
+    : t(`${K}.requests.awaitingSecond`);
+  const blockedText = r.status === 'awaiting_identity'
+    ? `${t(`${K}.requests.identityBlocked`)}: ${r.identity_block_reason === 'identity_verification_stale'
+      ? t('accessControl.identity.verificationStale') : t('accessControl.identity.verificationRequired')}`
+    : null;
+  return (
+    <>
+      <div className="min-w-[12rem] flex-1">
+        <p className="font-semibold text-gray-900 dark:text-white">{r.name || r.email}</p>
+        <p className={`text-xs ${muted}`}>{name(r.feature_key)} · {formatDate(r.created_at, language)}{r.note ? ` · “${r.note}”` : ''}</p>
+        <p className={`mt-1 text-xs ${muted}`}>
+          {r.invite_status ? t(`${K}.requests.inviteStatus.${r.invite_status}`, { defaultValue: r.invite_status }) : t(`${K}.requests.noInvite`)}
+          {diditText ? ` · ${diditText}` : ''}
+        </p>
+        <p className="mt-1 text-xs font-semibold text-gray-900 dark:text-white">
+          {t(`${K}.requests.approvals`, { count })} · {firstLine} · {secondLine}
+        </p>
+        {blockedText ? <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-orange-300">{blockedText}</p> : null}
+      </div>
+      <button type="button" className={btnSolid} disabled={approveDisabled} title={approveTitle} onClick={onApprove}>
+        {r.status === 'awaiting_identity' ? t(`${K}.requests.retryActivation`) : t(`${K}.requests.approve`)}
+      </button>
+      <button type="button" className={btnDanger} onClick={() => run(() => denyInviteRequest(r.id), `${K}.toast.requestDenied`).then(() => onDone?.())}>{t(`${K}.requests.deny`)}</button>
+    </>
   );
 }
 

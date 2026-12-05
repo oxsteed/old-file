@@ -385,7 +385,16 @@ async function verifyOTP(req, res) {
       await require('../growth/emit').emitDomainEvent(client, 'account.verified', { role: 'helper' }, { userId, req });
     }
 
+    // Slice 1 (D-1233): helper signup verification unlocks any invite
+    // addressed to this email, in the same transaction that verifies the
+    // account. Idempotent on re-verify: redeemed invites mint nothing.
+    const minted = await require('../services/access/inviteAutoGrant').mintVerifiedInviteGrants(client, { userId, email: reg.email });
+
     await client.query('COMMIT');
+
+    if (minted.feature?.length || minted.investor?.length) {
+      try { require('../services/access/featureRegistry').invalidateUser(userId); } catch { /* cache only; grants are already committed */ }
+    }
 
     // Fetch the full user row (outside txn - data is committed)
     const { rows: fullRows } = await pool.query(
