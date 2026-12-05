@@ -18,11 +18,16 @@
 // are called as exported functions.
 
 const TEST_DB_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
-if (!TEST_DB_URL.includes('/credit_statement_test_slice_c')) {
-  throw new Error('approvedCallsSliceCDisputes requires STATEMENT_TEST_DATABASE_URL for credit_statement_test_slice_c');
+// Opt-in only: when the shared credit_statement_test URL is in use (the
+// full suite), this suite SKIPS instead of throwing or touching the
+// shared DB. Run it standalone with STATEMENT_TEST_DATABASE_URL pointed
+// at credit_statement_test_slice_c.
+const useDb = TEST_DB_URL.includes('/credit_statement_test_slice_c');
+if (useDb) {
+  process.env.DATABASE_URL = TEST_DB_URL;
+  process.env.ACCESS_TEST_DATABASE_URL = TEST_DB_URL;
 }
-process.env.DATABASE_URL = TEST_DB_URL;
-process.env.ACCESS_TEST_DATABASE_URL = TEST_DB_URL;
+const describeDb = useDb ? describe : describe.skip;
 
 jest.unmock('pg');
 jest.unmock('../db');
@@ -124,6 +129,7 @@ let convNotDue;
 let convUnresolvable;
 
 beforeAll(async () => {
+  if (!useDb) return;
   customerA = await makeUser('customer', 'Carol');
   helperB = await makeUser('helper', 'Hank');
   admin1 = await makeUser('super_admin', 'Ada');
@@ -303,6 +309,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (!useDb) return;
   const clean = async (sql, params) => { try { await pool.query(sql, params); } catch (_) {} };
   const disputeIds = [dAppeal, dAppealDeny, dReopen, dReopenNoReason, dReopenUnknown, dEvidence];
   await clean(`DELETE FROM queue_closure_events WHERE item_id = ANY($1::text[])`, [[String(tMoney), String(tPlain), String(tUnassigned), String(tBlocked), String(iMoney), String(iPlain), String(cManual), String(cSanctions)]]);
@@ -329,7 +336,7 @@ afterAll(async () => {
 
 // ── 27. Appeal / reopen ──────────────────────────────────────────
 
-describe('item 27: dispute appeal and reopen', () => {
+describeDb('item 27: dispute appeal and reopen', () => {
   test('a party appeals a resolved dispute; a second appeal is refused', async () => {
     const { res, nextError } = await call(disputeAppealController.submitAppeal, {
       user: { id: customerA.id, role: 'customer' },
@@ -439,7 +446,7 @@ describe('item 27: dispute appeal and reopen', () => {
 
 // ── 28. Evidence visibility ──────────────────────────────────────
 
-describe('item 28: evidence visibility', () => {
+describeDb('item 28: evidence visibility', () => {
   test('a counterparty sees shared plus own evidence only; an admin sees all', async () => {
     const asCounterparty = await call(disputeController.getDispute, {
       user: { id: helperB.id, role: 'helper' },
@@ -515,7 +522,7 @@ describe('item 28: evidence visibility', () => {
 
 // ── 29. Callback requests ────────────────────────────────────────
 
-describe('item 29: callback requests', () => {
+describeDb('item 29: callback requests', () => {
   let callbackId;
 
   test('a user requests a callback; an invalid timezone is refused', async () => {
@@ -572,7 +579,7 @@ describe('item 29: callback requests', () => {
 
 // ── 30. Escalation sweeper ───────────────────────────────────────
 
-describe('item 30: escalation sweeper', () => {
+describeDb('item 30: escalation sweeper', () => {
   test('a due step executes, a not-due step is skipped, an unresolvable target is not stamped', async () => {
     const result = await runEscalationPolicySweeperJob(pool);
     expect(result.executed).toBe(1);
@@ -627,7 +634,7 @@ describe('item 30: escalation sweeper', () => {
 
 // ── 32. Q6 release auto-record ───────────────────────────────────
 
-describe('item 32: automated release-history recording', () => {
+describeDb('item 32: automated release-history recording', () => {
   const TEST_SHA = 'a'.repeat(40);
   const OLD_ENV = { COMMIT_SHA: process.env.COMMIT_SHA, GIT_SHA: process.env.GIT_SHA, SOURCE_COMMIT: process.env.SOURCE_COMMIT };
 
@@ -665,7 +672,7 @@ describe('item 32: automated release-history recording', () => {
 
 // ── 33. Q11 closure model ────────────────────────────────────────
 
-describe('item 33: Q11 closure model', () => {
+describeDb('item 33: Q11 closure model', () => {
   // The item-27 reopen test leaves dReopen open; the money-ticket close
   // test needs its linked dispute resolved again (linked_records_agree).
   beforeAll(async () => {
