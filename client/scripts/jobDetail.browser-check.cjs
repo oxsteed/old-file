@@ -30,7 +30,7 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
       return {data:{data:{id:'synthetic-record'}}};
     }};`,
     '../utils/analytics':`export const analytics={bidPlaced:()=>{}};`,
-    '../api/uploads':`export const uploadAppAsset=async()=>({url:'synthetic'});`,
+    '../api/uploads':`export const uploadAppAsset=async()=>({url:'synthetic'});export const uploadProfilePhoto=async()=>({url:'synthetic'});`,
     '../components/PageMeta':`export default()=>null;`,
     '../components/PreferredHelperBanner':`export default()=>null;`,
     '../components/CancellationStats':`export default()=>null;`,

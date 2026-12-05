@@ -8,7 +8,7 @@ import { hasProAccess, hasBusinessHubAccess } from '../src/utils/modeAccess.js';
 // primary links, whatever its role or default_mode; capabilities add account
 // shortcuts and the business switcher comes from projection organizations.
 const CUSTOMER_PRIMARY = [['findHelp', '/helpers'], ['myJobs', '/my-jobs'], ['orderFood', '/restaurants'], ['messages', '/messages'], ['postJob', '/post-job']];
-const CUSTOMER_ACCOUNT = ['dashboard', 'foodOrders', 'applications', 'credit', 'partner', 'learning', 'settings', 'help', 'wallet', 'statements', 'household'];
+const CUSTOMER_ACCOUNT = ['dashboard', 'profile', 'foodOrders', 'applications', 'access', 'credit', 'partner', 'learning', 'settings', 'help', 'wallet', 'statements', 'household'];
 
 for (const user of [
   { default_mode: 'customer', role: 'customer' },
@@ -77,7 +77,9 @@ test('open applications are visible in Account without changing primary navigati
   const result = navbarNavigation({ role: 'customer' }, { projection });
   assert.deepEqual(result.primary.map(({ id, to }) => [id, to]), CUSTOMER_PRIMARY);
   assert.equal(result.account.find(item => item.id === 'applications').to, '/settings/applications');
-  assert.equal(result.account.find(item => item.id === 'applications').count, 2);
+  assert.equal(result.account.find(item => item.id === 'applications').count, undefined);
+  assert.equal(result.account.find(item => item.id === 'profile').to, '/dashboard?tab=editprofile');
+  assert.equal(result.account.find(item => item.id === 'access').to, '/access');
 });
 
 test('workspace URL wins over saved selection and never invents a business for new owners', () => {

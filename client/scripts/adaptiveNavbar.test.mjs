@@ -258,7 +258,7 @@ test('account menu groups into labeled sections with owned businesses under Busi
   const accountItems = nav.account.filter((item) => item.id !== 'applications');
   const groups = groupAccountItems(accountItems);
   assert.deepEqual(groups.map((group) => group.id), ['lead', 'money', 'ordersWork', 'business', 'learn', 'account']);
-  assert.deepEqual(groups[0].items.map((item) => item.id), ['dashboard']);
+  assert.deepEqual(groups[0].items.map((item) => item.id), ['dashboard', 'profile', 'access']);
   const byId = (id) => groups.find((group) => group.id === id).items.map((item) => item.id);
   assert.ok(byId('money').includes('credit'));
   assert.ok(byId('money').includes('wallet'));

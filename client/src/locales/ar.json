@@ -3189,7 +3189,17 @@
     "sectionLearnEarn": "تعلّم واكسب",
     "sectionAccount": "الحساب",
     "household": "الأسرة",
-    "lender": "مُقرِض"
+    "lender": "مُقرِض",
+    "profile": "الملف الشخصي",
+    "access": "الوصول",
+    "accessHint": "افتح المزيد من القطاعات",
+    "appsHint": "تحتاج إلى انتباهك",
+    "identityVerified": "تم التحقق من الهوية",
+    "changePhoto": "تغيير الصورة",
+    "personalAccount": "الحساب الشخصي",
+    "personalHint": "حسابك كعميل",
+    "switchWorkspace": "تبديل مساحة العمل",
+    "switch": "تبديل"
   },
   "superModeApprovals": {
     "allModes": "جميع الأوضاع",
@@ -39078,8 +39088,19 @@
   "adminPermissionGrantsTemplateLabel": "قالب الدور (اختياري)",
   "adminPermissionGrantsTemplateNone": "أذونات مخصصة",
   "adminPermissionGrantsTemplateHint": "يملأ القالب الأذونات ومدة انتهاء قصيرة افتراضية. يمكنك تعديلهما قبل المنح.",
-  "adminHome": {"support": "الصفحة الرئيسية للدعم", "trust": "الصفحة الرئيسية للثقة والسلامة", "finance": "الصفحة الرئيسية للمالية", "operations": "الصفحة الرئيسية للعمليات", "subtitle": "الصفحات التي تسمح بها صلاحياتك في هذا المجال.", "empty": "لا توجد صفحات في هذا المجال متاحة لحسابك."},
-  "helperWorkNotice": {"title": "أكمل إعداد المساعد لاستخدام هذه الصفحة", "body": "تُفتح العروض والفواتير والعملاء عند اكتمال إعداد المساعد: بريد موثّق، شروط مقبولة، ملف شخصي مكتمل، والتحقق من الهوية عبر Didit. حتى ذلك الحين قد تُرفض الطلبات في هذه الصفحة.", "cta": "متابعة الإعداد"},
+  "adminHome": {
+    "support": "الصفحة الرئيسية للدعم",
+    "trust": "الصفحة الرئيسية للثقة والسلامة",
+    "finance": "الصفحة الرئيسية للمالية",
+    "operations": "الصفحة الرئيسية للعمليات",
+    "subtitle": "الصفحات التي تسمح بها صلاحياتك في هذا المجال.",
+    "empty": "لا توجد صفحات في هذا المجال متاحة لحسابك."
+  },
+  "helperWorkNotice": {
+    "title": "أكمل إعداد المساعد لاستخدام هذه الصفحة",
+    "body": "تُفتح العروض والفواتير والعملاء عند اكتمال إعداد المساعد: بريد موثّق، شروط مقبولة، ملف شخصي مكتمل، والتحقق من الهوية عبر Didit. حتى ذلك الحين قد تُرفض الطلبات في هذه الصفحة.",
+    "cta": "متابعة الإعداد"
+  },
   "adminPermissionGrantsTemplateDays": "(الافتراضي {{count}} يوماً)",
   "adminPermissionGrantsTemplate_support_agent": "موظف الدعم",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "مراجع الثقة والسلامة",
@@ -39397,14 +39418,14 @@
     "findTabPlaceholder": "البحث عن تبويب...",
     "findTabSr": "البحث عن تبويب مشرف",
     "franchiseHq": "مقر الامتيازات",
-    "franchiseRoyaltyFailures": "حالات فشل رسوم الامتياز",
+    "franchiseRoyaltyFailures": "إخفاقات رسوم امتياز الفروع",
     "gateLockouts": "إقفالات البوابات",
     "internalAccess": "الوصول الداخلي",
     "jobs": "المهام",
     "learnAiSuggestions": "اقتراحات الذكاء الاصطناعي للتعلّم",
-    "learnAssessments": "تقييمات التعلّم",
+    "learnAssessments": "تقييمات المهارات",
     "learnCohorts": "مجموعات التعلّم",
-    "learnCorrections": "تصحيحات التعلّم",
+    "learnCorrections": "تصحيحات السجلات التدريبية",
     "learnProductLinks": "روابط منتجات التعلّم",
     "learnSubmissions": "مساهمات التعلّم",
     "legal": "قانوني",
@@ -39522,11 +39543,6 @@
     "franchiseStatus": "حالة الطلب",
     "customer360Ops": "عمليات Customer 360",
     "lenderOversight": "إشراف المُقرِضين",
-    "disputes": "النزاعات",
-    "learnAssessments": "تقييمات المهارات",
-    "learnCohorts": "مجموعات التعلّم",
-    "learnCorrections": "تصحيحات السجلات التدريبية",
-    "franchiseRoyaltyFailures": "إخفاقات رسوم امتياز الفروع",
     "superTag": "مشرف",
     "collapseGroup": "طي {{group}}",
     "expandGroup": "توسيع {{group}}",
@@ -48518,7 +48534,7 @@
     "next": "التالي",
     "closeBooking": "إغلاق تفاصيل الحجز"
   },
-  "businessPermissionLabels":   {
+  "businessPermissionLabels": {
     "agreements": {
       "view": "عرض الاتفاقيات"
     },
@@ -52064,5 +52080,58 @@
         "short": "فريق المطعم"
       }
     }
+  },
+  "applications": {
+    "lead": "تابع دعواتك وطلباتك لمزيد من طرق استخدام OxSteed.",
+    "filter": {
+      "all": "الكل",
+      "action": "يحتاج إلى إجراء",
+      "inReview": "قيد المراجعة",
+      "approved": "مقبول",
+      "closed": "مغلقة"
+    },
+    "group": {
+      "action": "يحتاج إلى انتباهك",
+      "inReview": "قيد المراجعة",
+      "ready": "جاهز للاستخدام",
+      "closed": "مغلقة"
+    },
+    "status": {
+      "invited": "دعوة"
+    },
+    "steps": {
+      "start": "بدأ",
+      "submit": "مُرسَل",
+      "review": "قيد المراجعة",
+      "decision": "القرار",
+      "needs": "يحتاج إلى معلومات"
+    },
+    "whatNeeded": "المطلوب:",
+    "cta": {
+      "upload": "رفع مستند",
+      "details": "عرض التفاصيل",
+      "openSector": "فتح المجال"
+    },
+    "emptyTitle": "ليس لديك أي طلبات بعد.",
+    "emptyLead": "تصفّح المجالات التي يمكنك فتحها الآن، أو قدّم طلبًا لمجال يحتاج إلى بعض التفاصيل.",
+    "emptyCta": "الذهاب إلى الوصول",
+    "emptyFilter": "لا يوجد شيء في هذا التصفية.",
+    "reapplyAfter": "قدّم طلبًا مرة أخرى بعد {{date}}",
+    "proofTitle": "إثبات الهوية.",
+    "proofBody": "يرجى تقديم إثبات هوية مطابق للاسم الوارد في هذا الطلب.",
+    "responseDue": "يُطلب الرد بحلول {{date}}",
+    "noFiles": "لا توجد ملفات بعد. ملفات PDF أو صور أو صور هويتك، حتى 10 ميجابايت.",
+    "afterSend": "بعد إرسال المستند",
+    "waitingOnYou": "بانتظارك",
+    "toast": {
+      "uploaded": "تمت إضافة المستند. طلبك أصبح قيد المراجعة.",
+      "accepted": "تم قبول الدعوة. {{name}} جاهز للاستخدام.",
+      "declined": "تم رفض الدعوة.",
+      "open": "جارٍ فتح {{name}}…"
+    },
+    "loadError": "تعذّر تحميل طلباتك. يرجى المحاولة مرة أخرى.",
+    "partialError": "تعذّر تحميل بعض الطلبات.",
+    "photoUpdated": "تم تحديث صورة الملف الشخصي.",
+    "photoError": "تعذّر تحديث صورتك. يرجى المحاولة مرة أخرى."
   }
 }
