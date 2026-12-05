@@ -344,6 +344,11 @@ const NOTIFICATION_TYPES = [
   { type: 'new_message', group: 'messages' },
   { type: 'learn_video_review_overdue', group: 'media' },
   { type: 'learn_video_review_received', group: 'media' },
+  // Slice B (D-1295/D-1296/D-1298): Learn mentor and exit notices.
+  { type: 'learn_mentor_reassigned', group: 'media' },
+  { type: 'learn_mentor_checkin_requested', group: 'media' },
+  { type: 'learn_program_exit_mentor', group: 'media' },
+  { type: 'learn_program_exit_assessor', group: 'media' },
   { type: 'media_creator_update', group: 'media' },
   { type: 'media_follow', group: 'media' },
   { type: 'media_like', group: 'media' },

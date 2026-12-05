@@ -90,7 +90,7 @@ function langPrefix(value) {
 // ── Learner readiness facts (all derived from stored facts) ──────────
 
 async function loadReadiness(client, learnerId) {
-  const [verifiedSkills, guides, completions, baselineRows, goalRow, userRows] = await Promise.all([
+  const [verifiedSkills, guides, completions, baselineRows, goalRow, userRows, languages] = await Promise.all([
     portfolio.buildVerifiedSkills(client, learnerId),
     path.loadPublishedGuides(client),
     path.loadCompletions(client, learnerId),
@@ -100,6 +100,9 @@ async function loadReadiness(client, learnerId) {
       `SELECT city, state, country, preferred_language FROM users WHERE id = $1`,
       [learnerId],
     ),
+    // D-1300 (23): matching scores against every language the learner
+    // speaks, not only the preferred one.
+    path.loadLearnerLanguages(client, learnerId),
   ]);
   const user = userRows.rows[0] || {};
   const verified = verifiedSkills.filter((s) => s.verified);
@@ -121,6 +124,9 @@ async function loadReadiness(client, learnerId) {
     baseline,
     goalCategory: goalRow ? (goalRow.category || goalRow.program_category || null) : null,
     preferredLanguage: path.normalizePreferredLanguage(user.preferred_language),
+    languages: (Array.isArray(languages) && languages.length
+      ? languages
+      : [path.normalizePreferredLanguage(user.preferred_language)]),
     location: {
       city: user.city || null,
       state: user.state || null,
@@ -196,8 +202,13 @@ function languagePart(opening, readiness) {
   const required = Array.isArray(opening.required_languages) ? opening.required_languages : [];
   const reasons = [];
   if (!required.length) return { value: 1, reasons };
-  const spoken = langPrefix(readiness.preferredLanguage);
-  const met = required.filter((lang) => langPrefix(lang) === spoken).length;
+  // D-1300 (23): a required language counts as met when ANY of the
+  // learner's languages matches it — a bilingual learner is no longer
+  // scored down for the language they did not pick as preferred.
+  const spoken = new Set(
+    (readiness.languages || [readiness.preferredLanguage]).map((l) => langPrefix(l)),
+  );
+  const met = required.filter((lang) => spoken.has(langPrefix(lang))).length;
   const value = met / required.length;
   if (value === 1) reasons.push('speaks_languages');
   return { value, reasons };
@@ -246,13 +257,15 @@ function buildGaps(opening, readiness) {
     gaps.push({ kind: 'credential', code, required: false, status: credentialStatus(code, readiness) });
   }
   const languages = Array.isArray(opening.required_languages) ? opening.required_languages : [];
-  const spoken = langPrefix(readiness.preferredLanguage);
+  const spoken = new Set(
+    (readiness.languages || [readiness.preferredLanguage]).map((l) => langPrefix(l)),
+  );
   for (const lang of languages) {
     gaps.push({
       kind: 'language',
       code: langPrefix(lang),
       required: true,
-      status: langPrefix(lang) === spoken ? 'met' : 'not_shown',
+      status: spoken.has(langPrefix(lang)) ? 'met' : 'not_shown',
     });
   }
   const level = lower(opening.experience_level);

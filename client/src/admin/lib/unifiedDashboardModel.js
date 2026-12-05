@@ -170,6 +170,7 @@ export const GROUP_DETAIL_ROUTES = Object.freeze({
   learnAssessments: 'content',
   learnCohorts: 'content',
   learnCorrections: 'content',
+  learnMentors: 'content',
   queryBuilder: 'growth',
   growthDemand: 'growth',
   growthClusters: 'growth',

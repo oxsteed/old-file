@@ -48,13 +48,13 @@ dbDescribe('get mentoring against the real database', () => {
   let pool;
   let app;
 
-  async function makeUser(firstName = 'Test') {
+  async function makeUser(firstName = 'Test', role = 'customer') {
     const id = crypto.randomUUID();
     const email = `learn8c-${id}@example.invalid`;
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', TRUE, TRUE, TRUE)`,
-      [id, email, firstName],
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE)`,
+      [id, email, firstName, role],
     );
     return { id, email };
   }
@@ -62,10 +62,21 @@ dbDescribe('get mentoring against the real database', () => {
   const tokenFor = (user) => require('../middleware/auth').generateTokens(user).accessToken;
   const auth = (call, user) => call.set('Authorization', `Bearer ${tokenFor(user)}`);
 
+  // D-1301 (24): a mentor profile enters the directory only after an
+  // admin approves it; the fixture approves each profile it creates.
+  async function approveMentor(mentor) {
+    const res = await auth(
+      request(app).post(`/api/learn/admin/learn-mentors/${mentor.id}/review`), adminUser,
+    ).send({ decision: 'approve' });
+    expect(res.status).toBe(200);
+    return res;
+  }
+
   let learnerUser;
   let mentorUser;
   let mentorUser2;
   let stranger;
+  let adminUser;
   const users = [];
 
   beforeAll(async () => {
@@ -78,7 +89,8 @@ dbDescribe('get mentoring against the real database', () => {
     mentorUser = await makeUser('Morgan');
     mentorUser2 = await makeUser('Maya');
     stranger = await makeUser('Stranger');
-    users.push(learnerUser.id, mentorUser.id, mentorUser2.id, stranger.id);
+    adminUser = await makeUser('Admin', 'super_admin');
+    users.push(learnerUser.id, mentorUser.id, mentorUser2.id, stranger.id, adminUser.id);
     // The learner learns plumbing and is learning the faucet skill, so
     // matching has real stored facts to derive from.
     await auth(request(app).post('/api/learn/learner/goals'), learnerUser)
@@ -131,6 +143,14 @@ dbDescribe('get mentoring against the real database', () => {
     expect(created.body.mentor.mentorId).toBe(mentorUser.id);
     expect(created.body.mentor.displayName).toBe('Morgan F.');
     expect(created.body.mentor.isActive).toBe(true);
+    // D-1301 (24): a new profile starts pending approval — it is not
+    // in the directory and cannot be read by id until an admin approves.
+    expect(created.body.mentor.approvalStatus).toBe('pending_approval');
+    list = await auth(request(app).get('/api/learn/learner/mentors'), learnerUser);
+    expect(list.body.mentors).toEqual([]);
+    const pendingDetail = await auth(request(app).get(`/api/learn/learner/mentors/${mentorUser.id}`), learnerUser);
+    expect(pendingDetail.status).toBe(404);
+    await approveMentor(mentorUser);
 
     // The learner sees the mentor in the directory; the mentor never
     // sees their own profile there.
@@ -277,6 +297,7 @@ dbDescribe('get mentoring against the real database', () => {
     const profile2 = await auth(request(app).put('/api/learn/learner/mentors/profile'), mentorUser2)
       .send({ skills: [FAUCET_SKILL], categories: ['plumbing'], languages: ['en'] });
     expect(profile2.status).toBe(200);
+    await approveMentor(mentorUser2);
 
     // Matching without consent is refused, naming the missing consent.
     const noConsent = await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser2.id}/matches`), learnerUser);
@@ -486,14 +507,14 @@ dbDescribe('get mentoring against the real database', () => {
     expect(reassigned.body.match.status).toBe('active');
     const newMatchId = reassigned.body.match.id;
 
-    // Both matches are listed, old closed and new active; the old
-    // mentor's consent is untouched (still granted, revocable
-    // separately).
+    // Both matches are listed, old closed and new active; D-1295 (18)
+    // auto-revokes the old mentor's consent with the match, so the
+    // former mentor loses access when the match closes.
     const listed = await auth(request(app).get('/api/learn/learner/mentors/matches'), learnerUser);
     expect(listed.body.matches).toHaveLength(2);
     expect(listed.body.matches.find((m) => m.id === oldMatch.id).status).toBe('closed');
     const consentStill = await auth(request(app).get(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser);
-    expect(consentStill.body.consent.status).toBe('granted');
+    expect(consentStill.body.consent.status).toBe('revoked');
 
     // Session history stays on the old match: its sessions still list,
     // but no new session can be booked there, and the old mentor cannot

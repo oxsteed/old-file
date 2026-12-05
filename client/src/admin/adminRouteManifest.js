@@ -124,6 +124,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   learnAssessments: defineRoute('/admin/learn/assessments', { grant: 'moderate_content' }),
   learnCohorts: defineRoute('/admin/learn/cohorts', { grant: 'moderate_content' }),
   learnCorrections: defineRoute('/admin/learn/corrections', { grant: 'moderate_content' }),
+  learnMentors: defineRoute('/admin/learn/mentors', { grant: 'moderate_content' }),
   templatePreview: defineRoute('/admin/template-preview', { grant: 'manage_operations' }),
   twoFactorSetup: defineRoute('/admin/2fa-setup'),
   userDetail: defineRoute('/admin/users/:userId', { grant: 'manage_users' }),

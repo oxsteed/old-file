@@ -29509,7 +29509,12 @@
       "baselineSearch": "Chèche konpetans…",
       "know": "Mwen konnen sa",
       "learning": "N ap aprann",
-      "clear": "Efase"
+      "clear": "Efase",
+      "languagesLabel": "Lang mwen yo",
+      "languagesSave": "Anrejistre lang yo",
+      "languagesSaved": "Lang yo anrejistre.",
+      "languagesError": "Nou pa t kapab anrejistre lang ou yo.",
+      "goalKindSkill": "Konpetans"
     },
     "completeTraining": {
       "title": "Konplete fòmasyon an",
@@ -29563,7 +29568,15 @@
       "remindersContinue": "Rapèl pou kontinye leson an",
       "remindersMilestones": "Rapèl etap yo",
       "remindersError": "Pa t kapab anrejistre anviwònman rapèl ou yo.",
-      "remindersSaved": "Anviwònman rapèl yo anrejistre."
+      "remindersSaved": "Anviwònman rapèl yo anrejistre.",
+      "practiceFile": "Tache yon fichye (si ou vle, yon sèl fichye)",
+      "practiceAttachment": "Fichye ki tache: {name}",
+      "practiceAttachmentDownload": "Telechaje fichye a",
+      "attachmentStatus": {
+        "pending": "Ap tann revizyon",
+        "approved": "Apwouve",
+        "rejected": "Rejte"
+      }
     },
     "getMentoring": {
       "title": "Jwenn yon mantò",
@@ -29642,7 +29655,12 @@
       "feedbackRevisionLabel": "Mande yon revizyon (si ou vle)",
       "feedbackRevisionPlaceholder": "Kisa li ta dwe refè?",
       "feedbackSend": "Voye fidbak la",
-      "sentTitle": "Fidbak mwen te voye"
+      "sentTitle": "Fidbak mwen te voye",
+      "profilePendingApproval": "Pwofil mantò ou a ap tann apwobasyon yon administratè. Li poko parèt nan anyè a.",
+      "profileRejected": "Pwofil mantò ou a pa t apwouve. Modifye li epi anrejistre li ankò pou mande yon lòt revizyon.",
+      "reassignRevokesNote": "Lè ou chanje mantò, relasyon aktyèl la fini epi ansyen mantò a pèdi aksè a travay ou.",
+      "checkinsTitle": "Rankont pou konfime",
+      "checkinConfirm": "Konfime rankont lan"
     },
     "assessSkills": {
       "title": "Evalye konpetans",
@@ -29971,7 +29989,7 @@
       "gapRequired": "Obligatwa",
       "stepCompleteGuide": "Swivan: fini gid la “{{title}}”.",
       "stepRequestAssessment": "Swivan: mande yon evalyasyon pou {{skill}}.",
-      "stepUpdateLanguage": "Swivan: mete l kòm lang ou prefere a.",
+      "stepUpdateLanguage": "Swivan: ajoute lang sa a nan lang ou pale yo.",
       "stepGainExperience": "Swivan: fini gid pou rive nan nivo {{band}}.",
       "stepCompleteGuides": "Swivan: fini {{count}} gid anplis.",
       "stepAlreadyShown": "Te deja montre.",
@@ -29998,7 +30016,8 @@
       "resultFinal": "Aplikasyon sa a deside.",
       "resultActive": "Aplikasyon sa a ap kontinye toujou.",
       "resultNotFound": "Lyen rezilta sa a pa disponib.",
-      "resultLoading": "N ap chaje rezilta aplikasyon an…"
+      "resultLoading": "N ap chaje rezilta aplikasyon an…",
+      "checkinWaitingMentor": "Ap tann mantò ou konfime rankont sa a."
     },
     "runCohorts": {
       "title": "Kowòt",
@@ -39594,7 +39613,8 @@
     "collapseGroup": "Fèmen {{group}}",
     "expandGroup": "Louvri {{group}}",
     "openCommandPalette": "Ouvri palèt kòmand yo ({{shortcut}})",
-    "unifiedDashboard": "Tablodbò inifye"
+    "unifiedDashboard": "Tablodbò inifye",
+    "learnMentors": "Mantò Learn"
   },
   "adminProfileVisibility": {
     "title": "Vizibilite pwofil",
@@ -43561,7 +43581,16 @@
     "prev": "Anvan",
     "next": "Apre",
     "pageOf": "Paj {{page}} sou {{pages}}",
-    "loading": "Ap chaje…"
+    "loading": "Ap chaje…",
+    "attachmentsTitle": "Fichye ki tache ak travay pratik yo",
+    "attachmentsDesc": "Fichye elèv yo te tache ak travay pratik yo. Yon fichye rete prive jiskaske li apwouve.",
+    "attachmentsEmpty": "Pa gen fichye travay pratik nan eta sa a.",
+    "attachmentsUnnamed": "Fichye san non",
+    "attachmentsDownload": "Telechaje fichye a",
+    "attachmentNotePlaceholder": "Nòt pou elèv la (obligatwa pou rejte)",
+    "attachmentNoteRequired": "Mete yon nòt anvan ou rejte yon fichye.",
+    "attachmentReviewError": "Nou pa t kapab revize fichye sa a.",
+    "attachmentDownloadError": "Nou pa t kapab telechaje fichye sa a."
   },
   "adminSupportAgentChat": {
     "liveReady": "Sipò dirèk pare",
@@ -52527,5 +52556,46 @@
       },
       "errorGeneric": "Sa pa t mache. Tanpri eseye ankò."
     }
+  },
+  "adminLearnMentors": {
+    "title": "Mantò ak kontni Learn",
+    "description": "Apwouve pwofil mantò, mare konpetans ak gid, epi kenbe tradiksyon gid yo ajou.",
+    "loading": "Ap chaje…",
+    "reviewError": "Nou pa t kapab anrejistre revizyon sa a.",
+    "approve": "Apwouve",
+    "reject": "Rejte",
+    "delete": "Efase",
+    "statusPending": "An atant",
+    "statusApproved": "Apwouve",
+    "statusRejected": "Rejte",
+    "statusAll": "Tout",
+    "queueTitle": "Lis apwobasyon mantò yo",
+    "queueDesc": "Nouvo pwofil mantò yo tann isit la jiskaske yon administratè apwouve yo. Pwofil ki pa apwouve yo pa parèt nan anyè a.",
+    "queueEmpty": "Pa gen pwofil mantò nan eta sa a.",
+    "reviewNotePlaceholder": "Nòt pou mantò a (si ou vle)",
+    "mappingsTitle": "Korespondans konpetans ak gid",
+    "mappingsDesc": "Yon objektif konpetans bati chemen li sèlman ak gid ki nan lis isit la. Konpetans yo konpare egzakteman, pa janm pa yon pati nan non an.",
+    "mappingsEmpty": "Pa gen korespondans konpetans pou kounye a.",
+    "mappingError": "Nou pa t kapab anrejistre korespondans sa a.",
+    "mappingSkillLabel": "Konpetans",
+    "mappingSkillPlaceholder": "Ranplasman rondèl",
+    "mappingGuidesLabel": "Gid pou konpetans sa a",
+    "mappingGuidesHint": "Kenbe Ctrl oswa Cmd pou chwazi plis pase yon gid.",
+    "mappingSave": "Anrejistre korespondans lan",
+    "translationsTitle": "Tradiksyon gid yo",
+    "translationsDesc": "Tradiksyon yon moun fè pou yon gid nan yon lang. Kite yon lang vid pito ou pa tradui li ak machin.",
+    "translationError": "Nou pa t kapab anrejistre tradiksyon sa a.",
+    "translationSaved": "Tradiksyon an anrejistre.",
+    "translationGuideLabel": "Gid",
+    "translationGuidePlaceholder": "Chwazi yon gid",
+    "translationLocaleLabel": "Lang",
+    "translationTitleLabel": "Tit tradui",
+    "translationTitlePlaceholder": "Tit gid la tradui",
+    "translationIntroLabel": "Entwodiksyon tradui",
+    "translationStepsLabel": "Etap tradui yo (youn pa liy)",
+    "translationStepsPlaceholder": "Yon etap pa liy",
+    "translationSkillsLabel": "Konpetans tradui yo (youn pa liy)",
+    "translationSkillsPlaceholder": "Yon konpetans pa liy",
+    "translationSave": "Anrejistre tradiksyon an"
   }
 }

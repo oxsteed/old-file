@@ -15,6 +15,7 @@
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const transition = require('../services/learnerTransition');
+const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -307,6 +308,20 @@ async function requestMentorCheckin(req, res, next) {
   if (note === false) return validationFailed(res, 'note must be 1-500 characters');
   try {
     const assignment = await transition.requestMentorCheckin(req.user.id, assignmentId, mentorId, note);
+    // D-1298 (21): the mentor is notified after the request commits, so
+    // the check-in is a real ask, not a stamp the learner ticks alone.
+    // The notice is best-effort: a failed send never fails the request.
+    try {
+      await sendNotification({
+        userId: mentorId,
+        type: 'learn_mentor_checkin_requested',
+        data: { learner_id: req.user.id, assignment_id: assignmentId },
+        action_url: '/learn',
+        idempotencyKey: `learn-mentor-checkin:${assignmentId}:${assignment.mentorCheckinRequestedAt}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Mentor check-in notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.json({ assignment });
   } catch (err) {
     if (err instanceof AppError) return next(err);
@@ -315,16 +330,42 @@ async function requestMentorCheckin(req, res, next) {
   }
 }
 
+// D-1298 (21): the learner's complete endpoint no longer completes the
+// check-in — only the mentor confirms it. Kept as an explicit refusal
+// (not a silent 404) so a learner client calling the old flow learns
+// the check-in now waits on the mentor.
 async function completeMentorCheckin(req, res, next) {
   const assignmentId = idParam(req, 'id');
   if (assignmentId === null) return next(notFound('First assignment support not found', 'assignment_not_found'));
+  return res.status(409).json({
+    error: 'Only the mentor can confirm a mentor check-in',
+    code: 'checkin_requires_mentor_confirmation',
+  });
+}
+
+// D-1298 (21): the mentor's check-in surface — list requested check-ins
+// and confirm one. A mentor sees only check-ins naming them; any other
+// assignment id is the same 404 as a missing one.
+async function listMentorCheckins(req, res, next) {
   try {
-    const assignment = await transition.completeMentorCheckin(req.user.id, assignmentId);
+    const checkins = await transition.listMentorCheckins(req.user.id);
+    return res.json({ checkins });
+  } catch (err) {
+    logger.error('Error listing mentor check-ins', { error: err });
+    return next(new AppError('Failed to list mentor check-ins', 500, 'first_assignment_failed'));
+  }
+}
+
+async function confirmMentorCheckin(req, res, next) {
+  const assignmentId = idParam(req, 'id');
+  if (assignmentId === null) return next(notFound('First assignment support not found', 'assignment_not_found'));
+  try {
+    const assignment = await transition.confirmMentorCheckin(req.user.id, assignmentId);
     return res.json({ assignment });
   } catch (err) {
     if (err instanceof AppError) return next(err);
-    logger.error('Error completing mentor check-in', { error: err });
-    return next(new AppError('Failed to complete mentor check-in', 500, 'first_assignment_failed'));
+    logger.error('Error confirming mentor check-in', { error: err });
+    return next(new AppError('Failed to confirm mentor check-in', 500, 'first_assignment_failed'));
   }
 }
 
@@ -359,5 +400,7 @@ module.exports = {
   deleteFirstAssignmentItem,
   requestMentorCheckin,
   completeMentorCheckin,
+  listMentorCheckins,
+  confirmMentorCheckin,
   completeFirstAssignment,
 };

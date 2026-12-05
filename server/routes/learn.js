@@ -8,6 +8,8 @@ const rateLimit = require('express-rate-limit');
 const router   = express.Router();
 const { authenticate, optionalAuth } = require('../middleware/auth');
 const { requireAdmin, requirePermission }  = require('../middleware/adminAuth');
+const upload = require('../middleware/upload');
+const validateFileUpload = require('../middleware/validateFileUpload');
 const accessFlags = require('../services/access/flags');
 const { requireAnyCapability } = require('../middleware/requireAccess');
 
@@ -83,6 +85,10 @@ const {
   adminUpdateGuide,
   adminDeleteGuide,
   adminTagGuide,
+  // D-1294 (17): per-guide human translations, admin-maintained
+  adminListGuideTranslations,
+  adminUpsertGuideTranslation,
+  adminDeleteGuideTranslation,
   // Phase 2: AI tagging review queue
   adminListAiSuggestions,
   adminApproveSuggestion,
@@ -113,6 +119,13 @@ const {
   listGuidePrerequisites,
   addGuidePrerequisite,
   deleteGuidePrerequisite,
+  // D-1300 (23): the learner's languages list
+  getLearnerLanguages,
+  putLearnerLanguages,
+  // D-1302 (25): curated skill-goal mapping, admin-maintained
+  adminListSkillGoalMappings,
+  adminUpsertSkillGoalMapping,
+  adminDeleteSkillGoalMapping,
 } = require('../controllers/learnerController');
 
 // Group 16 Slice 8b (806-810): Complete training — practice task
@@ -129,6 +142,12 @@ const {
   listCompletionReceipts,
   getReminderSettings,
   putReminderSettings,
+  // D-1303 (26): one file attachment per submission + moderation queue
+  getPracticeAttachment,
+  getPracticeAttachmentForMentor,
+  adminListPracticeAttachments,
+  adminReviewPracticeAttachment,
+  adminGetPracticeAttachment,
 } = require('../controllers/learnerTrainingController');
 
 // Group 16 Slice 8c (811-815): Get mentoring — mentor profiles and
@@ -155,6 +174,9 @@ const {
   listFeedbackInbox,
   listSentFeedback,
   reassignMatch,
+  // D-1301 (24): admin mentor approval
+  adminListMentorProfiles,
+  adminReviewMentorProfile,
 } = require('../controllers/learnerMentoringController');
 
 // Group 16 Slice 8d (816-820): Assess skills — assessment rubric,
@@ -244,6 +266,8 @@ const {
   deleteFirstAssignmentItem,
   requestMentorCheckin,
   completeMentorCheckin,
+  listMentorCheckins,
+  confirmMentorCheckin,
   completeFirstAssignment,
 } = require('../controllers/learnerTransitionController');
 
@@ -363,16 +387,20 @@ router.get('/badges',                authenticate, getBadges);
 // preferred-language content. All owner-scoped; no money moves here.
 router.get('/learner/state',                 authenticate, getLearnerState);
 router.get('/learner/progress',              authenticate, getLearnerProgress);
+// D-1300 (23): the learner's languages list (primary + extras).
+router.get('/learner/languages',             authenticate, getLearnerLanguages);
+router.put('/learner/languages',             authenticate, putLearnerLanguages);
 
 // ── Complete training (Group 16 Slice 8b, 806-810) ─────────────────────
 // Practice submissions, revision requests, completion receipts, and
 // reminder settings. All owner-scoped; no money moves here.
-router.post('/learner/practice',             authenticate, createPracticeSubmission);
+router.post('/learner/practice',             authenticate, upload.learnAttachment, validateFileUpload, createPracticeSubmission);
 router.get('/learner/practice',              authenticate, listPracticeSubmissions);
 router.get('/learner/practice/:id',          authenticate, getPracticeSubmission);
+router.get('/learner/practice/:id/attachment', authenticate, getPracticeAttachment);
 router.post('/learner/practice/:id/revision-requests', authenticate, requestPracticeRevision);
 router.get('/learner/practice/:id/revision-requests',  authenticate, listPracticeRevisionRequests);
-router.post('/learner/practice/:id/revisions',         authenticate, submitPracticeRevision);
+router.post('/learner/practice/:id/revisions',         authenticate, upload.learnAttachment, validateFileUpload, submitPracticeRevision);
 router.post('/learner/practice/revision-requests/:requestId/withdraw', authenticate, withdrawPracticeRevisionRequest);
 router.get('/learner/receipts',                   authenticate, listCompletionReceipts);
 router.get('/learner/receipts/:guideId',          authenticate, getCompletionReceipt);
@@ -389,6 +417,7 @@ router.get('/learner/mentors/suggested',    authenticate, getSuggestedMentors);
 router.get('/learner/mentors/profile/mine', authenticate, getMyMentorProfile);
 router.put('/learner/mentors/profile',      authenticate, putMyMentorProfile);
 router.get('/learner/mentors',              authenticate, listMentors);
+router.get('/learner/mentors/learners/:learnerId/practice/:submissionId/attachment', authenticate, getPracticeAttachmentForMentor);
 router.get('/learner/mentors/learners/:learnerId/shared', authenticate, getSharedLearner);
 router.get('/learner/mentors/matches',                 authenticate, listMyMatches);
 router.get('/learner/mentors/matches/as-mentor',       authenticate, listMatchesAsMentor);
@@ -521,6 +550,11 @@ router.post('/learner/first-assignments/:id/items/:itemId/undone',     authentic
 router.delete('/learner/first-assignments/:id/items/:itemId',          authenticate, deleteFirstAssignmentItem);
 router.post('/learner/first-assignments/:id/mentor-checkin',           authenticate, requestMentorCheckin);
 router.post('/learner/first-assignments/:id/mentor-checkin/complete',  authenticate, completeMentorCheckin);
+// D-1298 (21): the mentor's check-in surface — list requested check-ins
+// and confirm one. The learner's complete endpoint above now refuses:
+// only the mentor confirms.
+router.get('/learner/mentor/checkins',               authenticate, listMentorCheckins);
+router.post('/learner/mentor/checkins/:id/confirm',  authenticate, confirmMentorCheckin);
 router.post('/learner/first-assignments/:id/complete',                 authenticate, completeFirstAssignment);
 
 // ── Run cohorts (Group 16 Slice 8i, 841-845) ────────────────────────
@@ -620,6 +654,22 @@ router.get('/admin/guides',        authenticate, requireAdmin, requirePermission
 router.post('/admin/guides',       authenticate, requireAdmin, requirePermission('moderate_content'), adminCreateGuide);
 router.put('/admin/guides/:id',    authenticate, requireAdmin, requirePermission('moderate_content'), adminUpdateGuide);
 router.delete('/admin/guides/:id', authenticate, requireAdmin, requirePermission('moderate_content'), adminDeleteGuide);
+// D-1294 (17): per-guide human translations — admin only
+router.get('/admin/guides/:id/translations',                 authenticate, requireAdmin, requirePermission('moderate_content'), adminListGuideTranslations);
+router.put('/admin/guides/:id/translations/:locale',        authenticate, requireAdmin, requirePermission('moderate_content'), adminUpsertGuideTranslation);
+router.delete('/admin/guides/:id/translations/:locale',     authenticate, requireAdmin, requirePermission('moderate_content'), adminDeleteGuideTranslation);
+// D-1301 (24): mentor directory approval — admin only
+router.get('/admin/learn-mentors',                          authenticate, requireAdmin, requirePermission('moderate_content'), adminListMentorProfiles);
+router.post('/admin/learn-mentors/:mentorId/review',        authenticate, requireAdmin, requirePermission('moderate_content'), adminReviewMentorProfile);
+// D-1302 (25): curated skill-goal mapping — admin only
+router.get('/admin/skill-goal-mappings',                    authenticate, requireAdmin, requirePermission('moderate_content'), adminListSkillGoalMappings);
+router.post('/admin/skill-goal-mappings',                   authenticate, requireAdmin, requirePermission('moderate_content'), adminUpsertSkillGoalMapping);
+router.delete('/admin/skill-goal-mappings/:id',             authenticate, requireAdmin, requirePermission('moderate_content'), adminDeleteSkillGoalMapping);
+// D-1303 (26): practice-attachment moderation — the existing Learn
+// submissions review queue, admin only
+router.get('/admin/practice-attachments',                   authenticate, requireAdmin, requirePermission('moderate_content'), adminListPracticeAttachments);
+router.patch('/admin/practice-attachments/:id',             authenticate, requireAdmin, requirePermission('moderate_content'), adminReviewPracticeAttachment);
+router.get('/admin/practice-attachments/:id/file',          authenticate, requireAdmin, requirePermission('moderate_content'), adminGetPracticeAttachment);
 // Lesson prerequisites (Group 16 Slice 8a, 804) — admin-managed, same gate.
 router.get('/admin/guides/:id/prerequisites',                 authenticate, requireAdmin, requirePermission('moderate_content'), listGuidePrerequisites);
 router.post('/admin/guides/:id/prerequisites',               authenticate, requireAdmin, requirePermission('moderate_content'), addGuidePrerequisite);

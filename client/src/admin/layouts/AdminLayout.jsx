@@ -146,6 +146,7 @@ export const REGULAR_NAV = [
   { group: 'learn', tabKey: 'learnAssessments', to: routePath('learnAssessments'), icon: ClipboardList, labelKey: 'adminNav.learnAssessments', grant: adminRoute('learnAssessments').grant },
   { group: 'learn', tabKey: 'learnCohorts', to: routePath('learnCohorts'), icon: Users, labelKey: 'adminNav.learnCohorts', grant: adminRoute('learnCohorts').grant },
   { group: 'learn', tabKey: 'learnCorrections', to: routePath('learnCorrections'), icon: ListChecks, labelKey: 'adminNav.learnCorrections', grant: adminRoute('learnCorrections').grant },
+  { group: 'learn', tabKey: 'learnMentors', to: routePath('learnMentors'), icon: Users, labelKey: 'adminNav.learnMentors', grant: adminRoute('learnMentors').grant },
   { group: 'platform', tabKey: 'search', to: routePath('search'),           icon: Search,          labelKey: 'adminNav.search', grant: adminRoute('search').grant },
 ];
 

@@ -29520,7 +29520,12 @@
       "baselineSearch": "ابحث في المهارات…",
       "know": "أعرف هذا",
       "learning": "أتعلّم",
-      "clear": "مسح"
+      "clear": "مسح",
+      "languagesLabel": "لغاتي",
+      "languagesSave": "حفظ اللغات",
+      "languagesSaved": "تم حفظ اللغات.",
+      "languagesError": "تعذّر حفظ لغاتك.",
+      "goalKindSkill": "مهارة"
     },
     "completeTraining": {
       "title": "إكمال التدريب",
@@ -29574,7 +29579,15 @@
       "remindersContinue": "تذكيرات متابعة الدرس",
       "remindersMilestones": "تذكيرات المراحل",
       "remindersError": "تعذّر حفظ إعدادات التذكير.",
-      "remindersSaved": "تم حفظ إعدادات التذكير."
+      "remindersSaved": "تم حفظ إعدادات التذكير.",
+      "practiceFile": "إرفاق ملف (اختياري، ملف واحد)",
+      "practiceAttachment": "الملف المرفق: {name}",
+      "practiceAttachmentDownload": "تنزيل الملف",
+      "attachmentStatus": {
+        "pending": "بانتظار المراجعة",
+        "approved": "معتمد",
+        "rejected": "مرفوض"
+      }
     },
     "getMentoring": {
       "title": "احصل على مرشد",
@@ -29653,7 +29666,12 @@
       "feedbackRevisionLabel": "طلب مراجعة (اختياري)",
       "feedbackRevisionPlaceholder": "ما الذي يجب أن يعيد عمله؟",
       "feedbackSend": "إرسال الملاحظات",
-      "sentTitle": "الملاحظات التي أرسلتها"
+      "sentTitle": "الملاحظات التي أرسلتها",
+      "profilePendingApproval": "ملف المرشد الخاص بك بانتظار موافقة المسؤول. وهو لا يظهر في الدليل بعد.",
+      "profileRejected": "لم تتم الموافقة على ملف المرشد الخاص بك. عدّله واحفظه مجددًا لطلب مراجعة أخرى.",
+      "reassignRevokesNote": "إعادة التعيين تنهي العلاقة الحالية وتلغي وصول المرشد السابق إلى عملك.",
+      "checkinsTitle": "اجتماعات بانتظار التأكيد",
+      "checkinConfirm": "تأكيد الاجتماع"
     },
     "assessSkills": {
       "title": "تقييم المهارات",
@@ -29982,7 +30000,7 @@
       "gapRequired": "مطلوب",
       "stepCompleteGuide": "التالي: أكمل الدليل “{{title}}”.",
       "stepRequestAssessment": "التالي: اطلب تقييمًا لـ {{skill}}.",
-      "stepUpdateLanguage": "التالي: عيّنها لغتك المفضلة.",
+      "stepUpdateLanguage": "التالي: أضف هذه اللغة إلى لغاتك.",
       "stepGainExperience": "التالي: أكمل الأدلة للوصول إلى مستوى {{band}}.",
       "stepCompleteGuides": "التالي: أكمل {{count}} أدلة إضافية.",
       "stepAlreadyShown": "معروض بالفعل.",
@@ -30009,7 +30027,8 @@
       "resultFinal": "هذا الطلب محسوم.",
       "resultActive": "هذا الطلب ما زال قيد المعالجة.",
       "resultNotFound": "رابط النتيجة هذا غير متاح.",
-      "resultLoading": "جارٍ تحميل نتيجة الطلب…"
+      "resultLoading": "جارٍ تحميل نتيجة الطلب…",
+      "checkinWaitingMentor": "بانتظار تأكيد مرشدك لهذا الاجتماع."
     },
     "runCohorts": {
       "title": "المجموعات",
@@ -39705,7 +39724,8 @@
     "collapseGroup": "طي {{group}}",
     "expandGroup": "توسيع {{group}}",
     "openCommandPalette": "فتح لوحة الأوامر ({{shortcut}})",
-    "unifiedDashboard": "لوحة التحكم الموحدة"
+    "unifiedDashboard": "لوحة التحكم الموحدة",
+    "learnMentors": "مرشدو التعلّم"
   },
   "adminProfileVisibility": {
     "title": "ظهور الملفات الشخصية",
@@ -43675,7 +43695,16 @@
     "prev": "السابق",
     "next": "التالي",
     "pageOf": "صفحة {{page}} من {{pages}}",
-    "loading": "جارٍ التحميل…"
+    "loading": "جارٍ التحميل…",
+    "attachmentsTitle": "ملفات العمل التدريبي المرفقة",
+    "attachmentsDesc": "الملفات التي أرفقها المتعلمون بأعمالهم التدريبية. يبقى الملف خاصًا حتى تتم الموافقة عليه.",
+    "attachmentsEmpty": "لا توجد ملفات تدريبية بهذه الحالة.",
+    "attachmentsUnnamed": "ملف بلا اسم",
+    "attachmentsDownload": "تنزيل الملف",
+    "attachmentNotePlaceholder": "ملاحظة للمتعلم (مطلوبة عند الرفض)",
+    "attachmentNoteRequired": "أضف ملاحظة قبل رفض ملف.",
+    "attachmentReviewError": "تعذّرت مراجعة هذا الملف.",
+    "attachmentDownloadError": "تعذّر تنزيل هذا الملف."
   },
   "adminSupportAgentChat": {
     "liveReady": "الدعم المباشر جاهز",
@@ -52641,5 +52670,46 @@
       },
       "errorGeneric": "لم ينجح ذلك. حاول مرة أخرى."
     }
+  },
+  "adminLearnMentors": {
+    "title": "مرشدو Learn والمحتوى",
+    "description": "اعتماد ملفات المرشدين، وربط المهارات بالأدلة، وصيانة ترجمات الأدلة.",
+    "loading": "جارٍ التحميل…",
+    "reviewError": "تعذّر حفظ هذه المراجعة.",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "delete": "حذف",
+    "statusPending": "معلّق",
+    "statusApproved": "معتمد",
+    "statusRejected": "مرفوض",
+    "statusAll": "الكل",
+    "queueTitle": "قائمة الموافقة على المرشدين",
+    "queueDesc": "تنتظر ملفات المرشدين الجديدة هنا حتى يعتمدها مسؤول. والملفات غير المعتمدة لا تظهر في الدليل.",
+    "queueEmpty": "لا توجد ملفات مرشدين بهذه الحالة.",
+    "reviewNotePlaceholder": "ملاحظة للمرشد (اختياري)",
+    "mappingsTitle": "ربط المهارات بالأدلة",
+    "mappingsDesc": "يبني هدف المهارة مساره من الأدلة المدرجة هنا فقط. وتُطابَق المهارات بدقة، وليس بجزء من الاسم أبدًا.",
+    "mappingsEmpty": "لا توجد روابط مهارات بعد.",
+    "mappingError": "تعذّر حفظ هذا الربط.",
+    "mappingSkillLabel": "المهارة",
+    "mappingSkillPlaceholder": "استبدال الغسالة",
+    "mappingGuidesLabel": "أدلة هذه المهارة",
+    "mappingGuidesHint": "اضغط Ctrl أو Cmd لاختيار أكثر من دليل.",
+    "mappingSave": "حفظ الربط",
+    "translationsTitle": "ترجمات الأدلة",
+    "translationsDesc": "ترجمات بشرية لدليل واحد بلغة واحدة. اترك اللغة فارغة بدلًا من ترجمتها آليًا.",
+    "translationError": "تعذّر حفظ هذه الترجمة.",
+    "translationSaved": "تم حفظ الترجمة.",
+    "translationGuideLabel": "الدليل",
+    "translationGuidePlaceholder": "اختر دليلًا",
+    "translationLocaleLabel": "اللغة",
+    "translationTitleLabel": "العنوان المترجم",
+    "translationTitlePlaceholder": "عنوان الدليل المترجم",
+    "translationIntroLabel": "المقدمة المترجمة",
+    "translationStepsLabel": "الخطوات المترجمة (خطوة في كل سطر)",
+    "translationStepsPlaceholder": "خطوة في كل سطر",
+    "translationSkillsLabel": "المهارات المترجمة (مهارة في كل سطر)",
+    "translationSkillsPlaceholder": "مهارة في كل سطر",
+    "translationSave": "حفظ الترجمة"
   }
 }

@@ -29509,7 +29509,12 @@
       "baselineSearch": "Rechercher des compétences…",
       "know": "Je sais faire",
       "learning": "En cours",
-      "clear": "Effacer"
+      "clear": "Effacer",
+      "languagesLabel": "Mes langues",
+      "languagesSave": "Enregistrer les langues",
+      "languagesSaved": "Langues enregistrées.",
+      "languagesError": "Impossible d'enregistrer vos langues.",
+      "goalKindSkill": "Compétence"
     },
     "completeTraining": {
       "title": "Terminer la formation",
@@ -29563,7 +29568,15 @@
       "remindersContinue": "Rappels pour reprendre la leçon",
       "remindersMilestones": "Rappels d’étapes",
       "remindersError": "Impossible d’enregistrer vos réglages de rappels.",
-      "remindersSaved": "Réglages de rappels enregistrés."
+      "remindersSaved": "Réglages de rappels enregistrés.",
+      "practiceFile": "Joindre un fichier (facultatif, un seul fichier)",
+      "practiceAttachment": "Fichier joint : {name}",
+      "practiceAttachmentDownload": "Télécharger le fichier",
+      "attachmentStatus": {
+        "pending": "En attente de révision",
+        "approved": "Approuvé",
+        "rejected": "Rejeté"
+      }
     },
     "getMentoring": {
       "title": "Trouver un mentor",
@@ -29642,7 +29655,12 @@
       "feedbackRevisionLabel": "Demander une révision (facultatif)",
       "feedbackRevisionPlaceholder": "Que devrait-il refaire ?",
       "feedbackSend": "Envoyer le retour",
-      "sentTitle": "Retours que j’ai envoyés"
+      "sentTitle": "Retours que j’ai envoyés",
+      "profilePendingApproval": "Votre profil de mentor attend l'approbation d'un administrateur. Il n'apparaît pas encore dans l'annuaire.",
+      "profileRejected": "Votre profil de mentor n'a pas été approuvé. Modifiez-le et enregistrez-le de nouveau pour demander un autre examen.",
+      "reassignRevokesNote": "Changer de mentor met fin à la relation actuelle et retire au mentor précédent l'accès à votre travail.",
+      "checkinsTitle": "Points à confirmer",
+      "checkinConfirm": "Confirmer le point"
     },
     "assessSkills": {
       "title": "Évaluer les compétences",
@@ -29971,7 +29989,7 @@
       "gapRequired": "Requis",
       "stepCompleteGuide": "Suivant : terminez le guide « {{title}} ».",
       "stepRequestAssessment": "Suivant : demandez une évaluation pour {{skill}}.",
-      "stepUpdateLanguage": "Suivant : définissez-la comme votre langue préférée.",
+      "stepUpdateLanguage": "Suivant : ajoutez cette langue à vos langues.",
       "stepGainExperience": "Suivant : terminez des guides pour atteindre le niveau {{band}}.",
       "stepCompleteGuides": "Suivant : terminez {{count}} guides de plus.",
       "stepAlreadyShown": "Déjà présenté.",
@@ -29998,7 +30016,8 @@
       "resultFinal": "Cette candidature est décidée.",
       "resultActive": "Cette candidature est toujours en cours.",
       "resultNotFound": "Ce lien de résultat n’est pas disponible.",
-      "resultLoading": "Chargement du résultat de la candidature…"
+      "resultLoading": "Chargement du résultat de la candidature…",
+      "checkinWaitingMentor": "En attente de la confirmation de ce point par votre mentor."
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -39594,7 +39613,8 @@
     "collapseGroup": "Réduire {{group}}",
     "expandGroup": "Développer {{group}}",
     "openCommandPalette": "Ouvrir la palette de commandes ({{shortcut}})",
-    "unifiedDashboard": "Tableau de bord unifié"
+    "unifiedDashboard": "Tableau de bord unifié",
+    "learnMentors": "Mentors Learn"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",
@@ -43561,7 +43581,16 @@
     "prev": "Précédent",
     "next": "Suivant",
     "pageOf": "Page {{page}} sur {{pages}}",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "attachmentsTitle": "Fichiers joints aux travaux pratiques",
+    "attachmentsDesc": "Fichiers joints par les apprenants à leurs travaux pratiques. Un fichier reste privé jusqu'à son approbation.",
+    "attachmentsEmpty": "Aucun fichier de travail pratique dans cet état.",
+    "attachmentsUnnamed": "Fichier sans nom",
+    "attachmentsDownload": "Télécharger le fichier",
+    "attachmentNotePlaceholder": "Note pour l'apprenant (obligatoire pour rejeter)",
+    "attachmentNoteRequired": "Ajoutez une note avant de rejeter un fichier.",
+    "attachmentReviewError": "Impossible d'examiner ce fichier.",
+    "attachmentDownloadError": "Impossible de télécharger ce fichier."
   },
   "adminSupportAgentChat": {
     "liveReady": "Support en direct prêt",
@@ -52527,5 +52556,46 @@
       },
       "errorGeneric": "Cela n’a pas fonctionné. Veuillez réessayer."
     }
+  },
+  "adminLearnMentors": {
+    "title": "Mentors et contenu Learn",
+    "description": "Approuvez les profils de mentor, associez les compétences aux guides et tenez à jour les traductions des guides.",
+    "loading": "Chargement…",
+    "reviewError": "Impossible d'enregistrer cet examen.",
+    "approve": "Approuver",
+    "reject": "Rejeter",
+    "delete": "Supprimer",
+    "statusPending": "En attente",
+    "statusApproved": "Approuvé",
+    "statusRejected": "Rejeté",
+    "statusAll": "Tous",
+    "queueTitle": "File d'approbation des mentors",
+    "queueDesc": "Les nouveaux profils de mentor attendent ici l'approbation d'un administrateur. Les profils non approuvés n'apparaissent pas dans l'annuaire.",
+    "queueEmpty": "Aucun profil de mentor dans cet état.",
+    "reviewNotePlaceholder": "Note pour le mentor (facultatif)",
+    "mappingsTitle": "Correspondances compétence vers guides",
+    "mappingsDesc": "Un objectif de compétence construit son parcours uniquement à partir des guides listés ici. Les compétences sont comparées exactement, jamais par partie de nom.",
+    "mappingsEmpty": "Aucune correspondance de compétence pour l’instant.",
+    "mappingError": "Impossible d'enregistrer cette correspondance.",
+    "mappingSkillLabel": "Compétence",
+    "mappingSkillPlaceholder": "Remplacement de rondelle",
+    "mappingGuidesLabel": "Guides pour cette compétence",
+    "mappingGuidesHint": "Maintenez Ctrl ou Cmd pour sélectionner plusieurs guides.",
+    "mappingSave": "Enregistrer la correspondance",
+    "translationsTitle": "Traductions des guides",
+    "translationsDesc": "Traductions humaines d'un guide dans une langue. Laissez une langue vide plutôt que de la traduire par machine.",
+    "translationError": "Impossible d'enregistrer cette traduction.",
+    "translationSaved": "Traduction enregistrée.",
+    "translationGuideLabel": "Guide",
+    "translationGuidePlaceholder": "Choisir un guide",
+    "translationLocaleLabel": "Langue",
+    "translationTitleLabel": "Titre traduit",
+    "translationTitlePlaceholder": "Titre traduit du guide",
+    "translationIntroLabel": "Introduction traduite",
+    "translationStepsLabel": "Étapes traduites (une par ligne)",
+    "translationStepsPlaceholder": "Une étape par ligne",
+    "translationSkillsLabel": "Compétences traduites (une par ligne)",
+    "translationSkillsPlaceholder": "Une compétence par ligne",
+    "translationSave": "Enregistrer la traduction"
   }
 }

@@ -29509,7 +29509,12 @@
       "baselineSearch": "Search skills…",
       "know": "I know this",
       "learning": "Learning",
-      "clear": "Clear"
+      "clear": "Clear",
+      "languagesLabel": "My languages",
+      "languagesSave": "Save languages",
+      "languagesSaved": "Languages saved.",
+      "languagesError": "Could not save your languages.",
+      "goalKindSkill": "Skill"
     },
     "completeTraining": {
       "title": "Complete training",
@@ -29563,7 +29568,15 @@
       "remindersContinue": "Continue-lesson nudges",
       "remindersMilestones": "Milestone reminders",
       "remindersError": "Could not save your reminder settings.",
-      "remindersSaved": "Reminder settings saved."
+      "remindersSaved": "Reminder settings saved.",
+      "practiceFile": "Attach a file (optional, one file)",
+      "practiceAttachment": "Attached file: {name}",
+      "practiceAttachmentDownload": "Download file",
+      "attachmentStatus": {
+        "pending": "Pending review",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      }
     },
     "getMentoring": {
       "title": "Get mentoring",
@@ -29642,7 +29655,12 @@
       "feedbackRevisionLabel": "Ask for a revision (optional)",
       "feedbackRevisionPlaceholder": "What should they redo?",
       "feedbackSend": "Send feedback",
-      "sentTitle": "Feedback I sent"
+      "sentTitle": "Feedback I sent",
+      "profilePendingApproval": "Your mentor profile is waiting for admin approval. It does not appear in the directory yet.",
+      "profileRejected": "Your mentor profile was not approved. Edit it and save again to request another review.",
+      "reassignRevokesNote": "Reassigning ends the current match and revokes the previous mentor's access to your work.",
+      "checkinsTitle": "Check-ins to confirm",
+      "checkinConfirm": "Confirm check-in"
     },
     "assessSkills": {
       "title": "Assess skills",
@@ -29971,7 +29989,7 @@
       "gapRequired": "Required",
       "stepCompleteGuide": "Next: complete the guide “{{title}}”.",
       "stepRequestAssessment": "Next: request an assessment for {{skill}}.",
-      "stepUpdateLanguage": "Next: set this as your preferred language.",
+      "stepUpdateLanguage": "Next: add this language to your languages.",
       "stepGainExperience": "Next: complete guides to reach the {{band}} level.",
       "stepCompleteGuides": "Next: complete {{count}} more guides.",
       "stepAlreadyShown": "Already shown.",
@@ -29998,7 +30016,8 @@
       "resultFinal": "This application is decided.",
       "resultActive": "This application is still in progress.",
       "resultNotFound": "This result link is not available.",
-      "resultLoading": "Loading the application result…"
+      "resultLoading": "Loading the application result…",
+      "checkinWaitingMentor": "Waiting for your mentor to confirm this check-in."
     },
     "runCohorts": {
       "title": "Run cohorts",
@@ -39594,7 +39613,8 @@
     "collapseGroup": "Collapse {{group}}",
     "expandGroup": "Expand {{group}}",
     "openCommandPalette": "Open command palette ({{shortcut}})",
-    "unifiedDashboard": "Unified dashboard"
+    "unifiedDashboard": "Unified dashboard",
+    "learnMentors": "Learn mentors"
   },
   "adminProfileVisibility": {
     "title": "Profile visibility",
@@ -43561,7 +43581,16 @@
     "prev": "Prev",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pages}}",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "attachmentsTitle": "Practice file attachments",
+    "attachmentsDesc": "Files learners attached to practice work. A file stays private until approved.",
+    "attachmentsEmpty": "No practice files in this status.",
+    "attachmentsUnnamed": "Unnamed file",
+    "attachmentsDownload": "Download file",
+    "attachmentNotePlaceholder": "Note for the learner (required to reject)",
+    "attachmentNoteRequired": "Add a note before rejecting a file.",
+    "attachmentReviewError": "Could not review this file.",
+    "attachmentDownloadError": "Could not download this file."
   },
   "adminSupportAgentChat": {
     "liveReady": "Live support ready",
@@ -52527,5 +52556,46 @@
       },
       "errorGeneric": "That did not work. Please try again."
     }
+  },
+  "adminLearnMentors": {
+    "title": "Learn mentors and content",
+    "description": "Approve mentor profiles, map skills to guides, and maintain guide translations.",
+    "loading": "Loading…",
+    "reviewError": "Could not save this review.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "delete": "Delete",
+    "statusPending": "Pending",
+    "statusApproved": "Approved",
+    "statusRejected": "Rejected",
+    "statusAll": "All",
+    "queueTitle": "Mentor approval queue",
+    "queueDesc": "New mentor profiles wait here until an admin approves them. Unapproved profiles do not appear in the directory.",
+    "queueEmpty": "No mentor profiles in this status.",
+    "reviewNotePlaceholder": "Note for the mentor (optional)",
+    "mappingsTitle": "Skill to guide mappings",
+    "mappingsDesc": "A skill goal builds its path only from the guides listed here. Skills are matched exactly, never by part of a name.",
+    "mappingsEmpty": "No skill mappings yet.",
+    "mappingError": "Could not save this mapping.",
+    "mappingSkillLabel": "Skill",
+    "mappingSkillPlaceholder": "Washer replacement",
+    "mappingGuidesLabel": "Guides for this skill",
+    "mappingGuidesHint": "Hold Ctrl or Cmd to select more than one guide.",
+    "mappingSave": "Save mapping",
+    "translationsTitle": "Guide translations",
+    "translationsDesc": "Human translations for one guide in one language. Leave a language empty rather than machine-translating it.",
+    "translationError": "Could not save this translation.",
+    "translationSaved": "Translation saved.",
+    "translationGuideLabel": "Guide",
+    "translationGuidePlaceholder": "Choose a guide",
+    "translationLocaleLabel": "Language",
+    "translationTitleLabel": "Translated title",
+    "translationTitlePlaceholder": "Translated guide title",
+    "translationIntroLabel": "Translated introduction",
+    "translationStepsLabel": "Translated steps (one per line)",
+    "translationStepsPlaceholder": "One step per line",
+    "translationSkillsLabel": "Translated skills (one per line)",
+    "translationSkillsPlaceholder": "One skill per line",
+    "translationSave": "Save translation"
   }
 }

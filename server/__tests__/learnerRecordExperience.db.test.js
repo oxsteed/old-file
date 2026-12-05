@@ -134,6 +134,10 @@ dbDescribe('record experience against the real database', () => {
         categories: ['plumbing'],
         languages: ['en'],
       });
+    // D-1301 (24): the fixture mentor is admin-approved so consent and
+    // matching work in this suite.
+    await auth(request(app).post(`/api/learn/admin/learn-mentors/${mentorUser.id}/review`), adminUser)
+      .send({ decision: 'approve' });
     await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/consent`), learnerUser)
       .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
     await auth(request(app).post(`/api/learn/learner/mentors/${mentorUser.id}/matches`), learnerUser)

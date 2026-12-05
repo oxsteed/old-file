@@ -17,6 +17,7 @@ const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
 const training = require('../services/learnerTraining');
 const mentoring = require('../services/learnerMentoring');
+const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -45,10 +46,12 @@ function cleanStringList(value) {
 // one per user. Matching is derived from stored facts — shared skills
 // with the learner's baseline 'learning' skills and shared categories
 // with the learner's goal category — shown as counts and lists, never
-// a score. No approval workflow is invented: any user may opt in as a
-// mentor. Skills are keyed by the guide `skills` vocabulary (D-885);
-// recording a name no guide teaches is allowed, exactly as the
-// baseline allows it, and it simply matches nothing.
+// a score. D-1301 (24): a profile appears in the directory only after
+// an admin approves it. A new profile starts pending_approval; editing
+// an approved profile keeps the approval, and editing a rejected one
+// re-opens it for review. Skills are keyed by the guide `skills`
+// vocabulary (D-885); recording a name no guide teaches is allowed,
+// exactly as the baseline allows it, and it simply matches nothing.
 
 async function putMyMentorProfile(req, res, next) {
   const body = req.body || {};
@@ -111,14 +114,24 @@ async function putMyMentorProfile(req, res, next) {
     }
 
     const { rows } = await pool.query(
-      `INSERT INTO learn_mentors (user_id, bio, skills, categories, languages, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO learn_mentors (user_id, bio, skills, categories, languages, is_active, approval_status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'pending_approval')
        ON CONFLICT (user_id) DO UPDATE SET
          bio = EXCLUDED.bio,
          skills = EXCLUDED.skills,
          categories = EXCLUDED.categories,
          languages = EXCLUDED.languages,
          is_active = EXCLUDED.is_active,
+         -- D-1301 (24): an approved profile stays approved through an
+         -- edit; a rejected profile re-opens for review when corrected.
+         approval_status = CASE WHEN learn_mentors.approval_status = 'rejected'
+           THEN 'pending_approval' ELSE learn_mentors.approval_status END,
+         reviewed_at = CASE WHEN learn_mentors.approval_status = 'rejected'
+           THEN NULL ELSE learn_mentors.reviewed_at END,
+         reviewed_by = CASE WHEN learn_mentors.approval_status = 'rejected'
+           THEN NULL ELSE learn_mentors.reviewed_by END,
+         review_note = CASE WHEN learn_mentors.approval_status = 'rejected'
+           THEN NULL ELSE learn_mentors.review_note END,
          updated_at = NOW()
        RETURNING *`,
       [req.user.id, updates.bio, updates.skills, updates.categories, updates.languages, updates.is_active],
@@ -190,6 +203,55 @@ async function getMentor(req, res, next) {
   }
 }
 
+// ── D-1301 (24): admin mentor approval ────────────────────────────────
+// The directory admits approved profiles only. An admin approves or
+// rejects a profile with an optional note; a rejected profile stays out
+// of the directory until the mentor corrects it (which re-opens it).
+async function adminListMentorProfiles(req, res, next) {
+  const status = req.query.status || 'pending_approval';
+  if (!['pending_approval', 'approved', 'rejected', 'all'].includes(status)) {
+    return validationFailed(res, 'status must be pending_approval, approved, rejected, or all');
+  }
+  try {
+    const rows = await mentoring.listMentorProfilesAdmin(pool, status === 'all' ? null : status);
+    return res.json({ mentors: rows.map(mentoring.serializeMentorProfile) });
+  } catch (err) {
+    logger.error('Error listing mentor profiles for admin', { error: err });
+    return next(new AppError('Failed to list mentor profiles', 500, 'mentor_profiles_failed'));
+  }
+}
+
+async function adminReviewMentorProfile(req, res, next) {
+  const mentorId = String(req.params.mentorId || '');
+  if (!UUID_RE.test(mentorId)) {
+    return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+  }
+  const decision = req.body?.decision === 'approve' ? 'approve'
+    : req.body?.decision === 'reject' ? 'reject' : null;
+  if (!decision) {
+    return validationFailed(res, 'decision must be approve or reject');
+  }
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  if (note.length > 500) {
+    return validationFailed(res, 'note must be 500 characters or fewer');
+  }
+  try {
+    const row = await mentoring.reviewMentorProfile(pool, mentorId, req.user.id, decision, note || null);
+    if (!row) {
+      return next(new AppError('Mentor profile not found', 404, 'mentor_not_found'));
+    }
+    const { rows: named } = await pool.query(
+      `SELECT m.*, u.first_name, u.last_name FROM learn_mentors m
+        JOIN users u ON u.id = m.user_id WHERE m.user_id = $1`,
+      [mentorId],
+    );
+    return res.json({ mentor: mentoring.serializeMentorProfile(named[0]) });
+  } catch (err) {
+    logger.error('Error reviewing mentor profile', { error: err });
+    return next(new AppError('Failed to review mentor profile', 500, 'mentor_profile_failed'));
+  }
+}
+
 module.exports = {
   putMyMentorProfile,
   getMyMentorProfile,
@@ -212,6 +274,8 @@ module.exports = {
   listFeedbackInbox,
   listSentFeedback,
   reassignMatch,
+  adminListMentorProfiles,
+  adminReviewMentorProfile,
 };
 
 // ── 812: Consent preview ────────────────────────────────────────────
@@ -229,10 +293,19 @@ async function loadActiveMentorRow(mentorId) {
   return mentoring.loadActiveMentor(pool, mentorId);
 }
 
+// The profile without the directory approval gate: consent reads and
+// revokes are about the learner's own grant, so a learner can always
+// inspect or revoke a consent even after the mentor's profile leaves
+// the directory.
+async function loadMentorProfileForConsentRow(mentorId) {
+  if (!UUID_RE.test(mentorId)) return null;
+  return mentoring.loadMentorProfileForConsent(pool, mentorId);
+}
+
 async function getConsentPreview(req, res, next) {
   const mentorId = String(req.params.mentorId || '');
   try {
-    const mentor = await loadActiveMentorRow(mentorId);
+    const mentor = await loadMentorProfileForConsentRow(mentorId);
     if (!mentor) {
       return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
     }
@@ -255,7 +328,7 @@ async function getConsentPreview(req, res, next) {
 async function getConsent(req, res, next) {
   const mentorId = String(req.params.mentorId || '');
   try {
-    const mentor = await loadActiveMentorRow(mentorId);
+    const mentor = await loadMentorProfileForConsentRow(mentorId);
     if (!mentor) {
       return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
     }
@@ -323,21 +396,15 @@ async function grantConsent(req, res, next) {
 async function revokeConsent(req, res, next) {
   const mentorId = String(req.params.mentorId || '');
   try {
-    const mentor = await loadActiveMentorRow(mentorId);
+    const mentor = await loadMentorProfileForConsentRow(mentorId);
     if (!mentor) {
       return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
     }
-    const { rows } = await pool.query(
-      `UPDATE learner_mentor_consents
-          SET status = 'revoked', revoked_at = NOW(), updated_at = NOW()
-        WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'
-        RETURNING *`,
-      [req.user.id, mentorId],
-    );
-    if (!rows.length) {
+    const revoked = await mentoring.revokeConsentForMentor(pool, req.user.id, mentorId, 'learner_revoked');
+    if (!revoked) {
       return next(new AppError('No granted consent for this mentor', 404, 'mentor_consent_not_found'));
     }
-    return res.json({ consent: mentoring.serializeConsent(rows[0]) });
+    return res.json({ consent: mentoring.serializeConsent(revoked) });
   } catch (err) {
     logger.error('Error revoking consent', { error: err });
     return next(new AppError('Failed to revoke consent', 500, 'mentor_consent_failed'));
@@ -766,11 +833,13 @@ async function listSentFeedback(req, res, next) {
 // D-897: reassignment closes the old match as a stored state (status
 // closed + reason + timestamp, never deleted) and opens a new match in
 // the same transaction. The new mentor needs their own granted consent
-// — consent is never inherited from the old mentor — and the old
-// mentor's consent is left untouched (the learner revokes it
-// separately if they want it gone). Session history stays on the old
-// match: its sessions remain listed and completable, but no new
-// session can be booked on a closed match, and session feedback
+// — consent is never inherited from the old mentor.
+// D-1295 (18): the old mentor's consent is auto-revoked in that same
+// transaction, so the former mentor loses access when the match closes,
+// and the old mentor is notified (learn_mentor_reassigned) after the
+// commit. The consent follows the active match. Session history stays
+// on the old match: its sessions remain listed and completable, but no
+// new session can be booked on a closed match, and session feedback
 // needs an active match, so the old mentor cannot give new feedback
 // after the close.
 async function reassignMatch(req, res, next) {
@@ -828,6 +897,12 @@ async function reassignMatch(req, res, next) {
         WHERE id = $1 RETURNING id`,
       [matchId, reason],
     );
+    // D-1295 (18): the old mentor's consent ends with the match, in the
+    // same transaction — a reassignment never leaves the former mentor
+    // reading the learner's data for the rest of the grant.
+    const revokedConsent = await mentoring.revokeConsentForMentor(
+      client, req.user.id, match.mentor_id, 'mentor_reassigned',
+    );
     const existing = await mentoring.loadActiveMatch(client, req.user.id, newMentorId);
     let newMatch;
     let status = 201;
@@ -843,6 +918,21 @@ async function reassignMatch(req, res, next) {
       newMatch = await mentoring.loadMatch(client, rows[0].id);
     }
     await client.query('COMMIT');
+    // The notice is best-effort and fires after the commit: a failed
+    // send must never roll back a completed reassignment.
+    if (revokedConsent) {
+      try {
+        await sendNotification({
+          userId: match.mentor_id,
+          type: 'learn_mentor_reassigned',
+          data: { learner_id: req.user.id, match_id: matchId },
+          action_url: '/learn',
+          idempotencyKey: `learn-mentor-reassigned:${matchId}`,
+        });
+      } catch (notifyErr) {
+        logger.warn('Reassignment notice to old mentor failed (non-fatal)', { error: notifyErr.message });
+      }
+    }
     const closed = await mentoring.loadMatch(pool, closedRows[0].id);
     return res.status(status).json({
       closedMatch: mentoring.serializeMatch(closed),

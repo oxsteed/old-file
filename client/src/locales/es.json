@@ -29509,7 +29509,12 @@
       "baselineSearch": "Buscar habilidades…",
       "know": "Ya la sé",
       "learning": "Aprendiendo",
-      "clear": "Quitar"
+      "clear": "Quitar",
+      "languagesLabel": "Mis idiomas",
+      "languagesSave": "Guardar idiomas",
+      "languagesSaved": "Idiomas guardados.",
+      "languagesError": "No se pudieron guardar tus idiomas.",
+      "goalKindSkill": "Habilidad"
     },
     "completeTraining": {
       "title": "Completar la formación",
@@ -29563,7 +29568,15 @@
       "remindersContinue": "Recordatorios para continuar la lección",
       "remindersMilestones": "Recordatorios de hitos",
       "remindersError": "No se pudieron guardar tus ajustes de recordatorios.",
-      "remindersSaved": "Ajustes de recordatorios guardados."
+      "remindersSaved": "Ajustes de recordatorios guardados.",
+      "practiceFile": "Adjuntar un archivo (opcional, un archivo)",
+      "practiceAttachment": "Archivo adjunto: {name}",
+      "practiceAttachmentDownload": "Descargar archivo",
+      "attachmentStatus": {
+        "pending": "Pendiente de revisión",
+        "approved": "Aprobado",
+        "rejected": "Rechazado"
+      }
     },
     "getMentoring": {
       "title": "Recibir mentoría",
@@ -29642,7 +29655,12 @@
       "feedbackRevisionLabel": "Pedir una revisión (opcional)",
       "feedbackRevisionPlaceholder": "¿Qué debería rehacer?",
       "feedbackSend": "Enviar comentario",
-      "sentTitle": "Comentarios que envié"
+      "sentTitle": "Comentarios que envié",
+      "profilePendingApproval": "Tu perfil de mentor espera la aprobación de un administrador. Todavía no aparece en el directorio.",
+      "profileRejected": "Tu perfil de mentor no fue aprobado. Edítalo y guárdalo de nuevo para pedir otra revisión.",
+      "reassignRevokesNote": "Al cambiar de mentor se termina la asignación actual y se revoca el acceso del mentor anterior a tu trabajo.",
+      "checkinsTitle": "Revisiones por confirmar",
+      "checkinConfirm": "Confirmar revisión"
     },
     "assessSkills": {
       "title": "Evaluar habilidades",
@@ -29971,7 +29989,7 @@
       "gapRequired": "Requerido",
       "stepCompleteGuide": "Siguiente: completa la guía “{{title}}”.",
       "stepRequestAssessment": "Siguiente: solicita una evaluación para {{skill}}.",
-      "stepUpdateLanguage": "Siguiente: configúralo como tu idioma preferido.",
+      "stepUpdateLanguage": "Siguiente: añade este idioma a tus idiomas.",
       "stepGainExperience": "Siguiente: completa guías para llegar al nivel {{band}}.",
       "stepCompleteGuides": "Siguiente: completa {{count}} guías más.",
       "stepAlreadyShown": "Ya mostrado.",
@@ -29998,7 +30016,8 @@
       "resultFinal": "Esta solicitud está decidida.",
       "resultActive": "Esta solicitud sigue en curso.",
       "resultNotFound": "Este enlace de resultado no está disponible.",
-      "resultLoading": "Cargando el resultado de la solicitud…"
+      "resultLoading": "Cargando el resultado de la solicitud…",
+      "checkinWaitingMentor": "Esperando que tu mentor confirme esta revisión."
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -39594,7 +39613,8 @@
     "collapseGroup": "Contraer {{group}}",
     "expandGroup": "Expandir {{group}}",
     "openCommandPalette": "Abrir la paleta de comandos ({{shortcut}})",
-    "unifiedDashboard": "Panel unificado"
+    "unifiedDashboard": "Panel unificado",
+    "learnMentors": "Mentores de Learn"
   },
   "adminProfileVisibility": {
     "title": "Visibilidad de perfiles",
@@ -43561,7 +43581,16 @@
     "prev": "Anterior",
     "next": "Siguiente",
     "pageOf": "Página {{page}} de {{pages}}",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "attachmentsTitle": "Archivos adjuntos de práctica",
+    "attachmentsDesc": "Archivos que los estudiantes adjuntaron a su trabajo de práctica. Un archivo es privado hasta que se aprueba.",
+    "attachmentsEmpty": "No hay archivos de práctica en este estado.",
+    "attachmentsUnnamed": "Archivo sin nombre",
+    "attachmentsDownload": "Descargar archivo",
+    "attachmentNotePlaceholder": "Nota para el estudiante (obligatoria para rechazar)",
+    "attachmentNoteRequired": "Añade una nota antes de rechazar un archivo.",
+    "attachmentReviewError": "No se pudo revisar este archivo.",
+    "attachmentDownloadError": "No se pudo descargar este archivo."
   },
   "adminSupportAgentChat": {
     "liveReady": "Soporte en vivo listo",
@@ -52527,5 +52556,46 @@
       },
       "errorGeneric": "Eso no funcionó. Inténtalo de nuevo."
     }
+  },
+  "adminLearnMentors": {
+    "title": "Mentores y contenido de Learn",
+    "description": "Aprueba perfiles de mentor, asigna habilidades a guías y mantén las traducciones de las guías.",
+    "loading": "Cargando…",
+    "reviewError": "No se pudo guardar esta revisión.",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "delete": "Eliminar",
+    "statusPending": "Pendiente",
+    "statusApproved": "Aprobado",
+    "statusRejected": "Rechazado",
+    "statusAll": "Todos",
+    "queueTitle": "Cola de aprobación de mentores",
+    "queueDesc": "Los perfiles nuevos de mentor esperan aquí hasta que un administrador los apruebe. Los perfiles sin aprobar no aparecen en el directorio.",
+    "queueEmpty": "No hay perfiles de mentor en este estado.",
+    "reviewNotePlaceholder": "Nota para el mentor (opcional)",
+    "mappingsTitle": "Asignaciones de habilidad a guías",
+    "mappingsDesc": "Un objetivo de habilidad construye su ruta solo con las guías listadas aquí. Las habilidades se comparan de forma exacta, nunca por parte del nombre.",
+    "mappingsEmpty": "Aún no hay asignaciones de habilidad.",
+    "mappingError": "No se pudo guardar esta asignación.",
+    "mappingSkillLabel": "Habilidad",
+    "mappingSkillPlaceholder": "Reemplazo de arandela",
+    "mappingGuidesLabel": "Guías para esta habilidad",
+    "mappingGuidesHint": "Mantén Ctrl o Cmd para elegir más de una guía.",
+    "mappingSave": "Guardar asignación",
+    "translationsTitle": "Traducciones de guías",
+    "translationsDesc": "Traducciones humanas de una guía en un idioma. Deja un idioma vacío antes que traducirlo con una máquina.",
+    "translationError": "No se pudo guardar esta traducción.",
+    "translationSaved": "Traducción guardada.",
+    "translationGuideLabel": "Guía",
+    "translationGuidePlaceholder": "Elige una guía",
+    "translationLocaleLabel": "Idioma",
+    "translationTitleLabel": "Título traducido",
+    "translationTitlePlaceholder": "Título traducido de la guía",
+    "translationIntroLabel": "Introducción traducida",
+    "translationStepsLabel": "Pasos traducidos (uno por línea)",
+    "translationStepsPlaceholder": "Un paso por línea",
+    "translationSkillsLabel": "Habilidades traducidas (una por línea)",
+    "translationSkillsPlaceholder": "Una habilidad por línea",
+    "translationSave": "Guardar traducción"
   }
 }

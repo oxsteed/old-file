@@ -592,6 +592,11 @@ exports.sendNotification = async ({
       // (prefAllows) and the job's own COALESCE(np.email_weekly_summary, true).
       'weekly_summary',
       'learn_video_review_received', 'learn_video_review_overdue',
+      // Slice B (D-1295/D-1296/D-1298): Learn mentor and exit notices
+      // email like the video-review notices, so an offline mentor or
+      // assessor learns about the change without reopening the app.
+      'learn_mentor_reassigned', 'learn_mentor_checkin_requested',
+      'learn_program_exit_mentor', 'learn_program_exit_assessor',
       // Logistics campaign review decisions: the organizer learns about
       // Operations approve / request-revisions / reject by email too
       // (non-transactional: respects their email frequency/prefs).

@@ -16,11 +16,13 @@ const learner = require('../services/learnerPath');
 
 const VALID_LEVELS = new Set(['know', 'learning']);
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // created_by is a UUID column; a non-UUID caller id (a stubbed admin id
 // in tests) must not reach the insert as a value.
 function asUuidOrNull(value) {
   const text = String(value || '');
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text) ? text : null;
+  return UUID_RE.test(text) ? text : null;
 }
 
 function validationFailed(res, message) {
@@ -42,10 +44,11 @@ async function findOwnedGoal(userId, goalId) {
 // D-883: a learner goal is stored and always tied to stored content — a
 // learn_programs row ('program') or a guide category ('category'). One
 // current goal per user; creating a goal makes it current. Archive is a
-// status, never a delete. No 'skill' kind: the guide-skills vocabulary
-// and skills_lookup have zero overlap, so a skill-anchored goal cannot
-// derive a path from stored data. No 'custom' kind: a goal with no stored
-// content behind it would make the path an empty invention.
+// status, never a delete. No 'custom' kind: a goal with no stored content
+// behind it would make the path an empty invention.
+// D-1302 (25): kind 'skill' is now allowed, but only for a skill the
+// admin mapping covers: the path derives from the curated mapping, so a
+// skill goal can never be an empty invention or a substring guess.
 
 async function getLearnerState(req, res, next) {
   try {
@@ -83,15 +86,16 @@ async function listLearnerGoals(req, res, next) {
 }
 
 async function createLearnerGoal(req, res, next) {
-  const { kind, program_slug: programSlug, category } = req.body || {};
-  if (kind !== 'program' && kind !== 'category') {
-    return validationFailed(res, "kind must be 'program' or 'category'");
+  const { kind, program_slug: programSlug, category, skill } = req.body || {};
+  if (kind !== 'program' && kind !== 'category' && kind !== 'skill') {
+    return validationFailed(res, "kind must be 'program', 'category', or 'skill'");
   }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     let programId = null;
     let categoryValue = null;
+    let skillValue = null;
     if (kind === 'program') {
       const slug = String(programSlug || '').trim().slice(0, 80);
       if (!slug) {
@@ -109,7 +113,7 @@ async function createLearnerGoal(req, res, next) {
       }
       programId = rows[0].id;
       categoryValue = rows[0].category;
-    } else {
+    } else if (kind === 'category') {
       const name = String(category || '').trim().slice(0, 80);
       const guides = await learner.loadPublishedGuides(client);
       if (!name || !learner.guideCategories(guides).includes(name)) {
@@ -117,6 +121,22 @@ async function createLearnerGoal(req, res, next) {
         return validationFailed(res, 'category is not a known guide category');
       }
       categoryValue = name;
+    } else {
+      // D-1302 (25): a skill goal is allowed only when the admin mapping
+      // names at least one guide for that skill. The skill name is
+      // matched exactly (case-insensitive key), never by substring, so a
+      // goal can only derive a path from curated content.
+      const name = String(skill || '').trim().slice(0, 200);
+      if (!name) {
+        await client.query('ROLLBACK');
+        return validationFailed(res, 'skill is required');
+      }
+      const mapping = await learner.loadSkillGoalMapping(client, name);
+      if (!mapping || !mapping.guideIds.length) {
+        await client.query('ROLLBACK');
+        return next(new AppError('No learning path is mapped for this skill yet', 404, 'skill_goal_unmapped'));
+      }
+      skillValue = mapping.skill;
     }
     // Re-picking the same goal returns the existing row (the enroll
     // pattern): no duplicate active goal for the same target.
@@ -126,8 +146,9 @@ async function createLearnerGoal(req, res, next) {
          LEFT JOIN learn_programs p ON p.id = g.program_id
         WHERE g.user_id = $1 AND g.status = 'active' AND g.kind = $2
           AND (( $3::uuid IS NOT NULL AND g.program_id = $3 )
-            OR ( $3::uuid IS NULL AND g.category = $4 ))`,
-      [req.user.id, kind, programId, categoryValue],
+            OR ( $3::uuid IS NULL AND $5::text IS NULL AND g.category = $4 )
+            OR ( $5::text IS NOT NULL AND g.skill = $5 ))`,
+      [req.user.id, kind, programId, categoryValue, skillValue],
     );
     if (existing.length) {
       await client.query('COMMIT');
@@ -139,10 +160,10 @@ async function createLearnerGoal(req, res, next) {
       [req.user.id],
     );
     const { rows: inserted } = await client.query(
-      `INSERT INTO learner_goals (user_id, kind, program_id, category, is_current)
-       VALUES ($1, $2, $3, $4, TRUE)
+      `INSERT INTO learner_goals (user_id, kind, program_id, category, skill, is_current)
+       VALUES ($1, $2, $3, $4, $5, TRUE)
        RETURNING *`,
-      [req.user.id, kind, programId, kind === 'category' ? categoryValue : null],
+      [req.user.id, kind, programId, kind === 'category' ? categoryValue : null, skillValue],
     );
     const goal = learner.serializeGoal({
       ...inserted[0],
@@ -331,27 +352,35 @@ async function getLearnerGuide(req, res, next) {
     if (!guide) {
       return next(new AppError('Guide not found', 404, 'guide_not_found'));
     }
-    const [completions, baselineRows, prereqMap, preferredLanguage] = await Promise.all([
+    const [completions, baselineRows, prereqMap, preferredLanguage, locales] = await Promise.all([
       learner.loadCompletions(pool, req.user.id),
       learner.loadBaseline(pool, req.user.id),
       learner.loadPrerequisites(pool, [guideId]),
       learner.loadPreferredLanguage(pool, req.user.id),
+      learner.loadTranslatedLocales(pool, [guideId]),
     ]);
+    // Re-read for the learner's language so translationAvailable reflects
+    // stored facts, not the English default.
+    const translated = await learner.loadGuideTranslations(pool, [guideId], preferredLanguage);
+    const availableLocales = [learner.CONTENT_LANGUAGE, ...(locales.get(guideId) || [])];
     const baseline = new Map(baselineRows.map((r) => [r.skill_name, r.level]));
     const prereqIds = prereqMap.get(guideId) || [];
     const prerequisites = prereqIds.map((id) => {
       const target = guides.find((g) => g.id === id);
       return { id, title: target ? target.title : id, met: completions.has(id) };
     });
+    const translatedRow = translated.get(guideId);
     return res.json({
       guide: {
         id: guide.id,
-        title: guide.title,
+        title: translatedRow ? translatedRow.title : guide.title,
         category: guide.category,
         difficulty: guide.difficulty,
         minutes: guide.minutes,
         xp: guide.xp,
-        skills: guide.skills,
+        skills: translatedRow && Array.isArray(translatedRow.skills) && translatedRow.skills.length
+          ? translatedRow.skills.map(String)
+          : guide.skills,
       },
       completed: completions.has(guideId),
       prerequisites,
@@ -361,8 +390,9 @@ async function getLearnerGuide(req, res, next) {
       newSkills: guide.skills.filter((s) => baseline.get(s) !== 'know' && baseline.get(s) !== 'learning'),
       language: {
         preferredLanguage,
-        contentLanguage: learner.CONTENT_LANGUAGE,
-        translationAvailable: preferredLanguage === learner.CONTENT_LANGUAGE,
+        contentLanguage: translated.has(guideId) ? preferredLanguage : learner.CONTENT_LANGUAGE,
+        translationAvailable: preferredLanguage === learner.CONTENT_LANGUAGE || translated.has(guideId),
+        availableLocales,
       },
     });
   } catch (err) {
@@ -493,6 +523,161 @@ async function deleteGuidePrerequisite(req, res, next) {
   }
 }
 
+// ── D-1300 (23): the learner's languages list ────────────────────────
+// The list replaces the single preferred language for matching and
+// scoring. The primary language is the learner's preferred language;
+// PUT replaces the whole list (primary first in the array, or the
+// preferred language when the list omits it). An empty list is refused:
+// a learner always speaks at least one language.
+async function getLearnerLanguages(req, res, next) {
+  try {
+    const languages = await learner.loadLearnerLanguages(pool, req.user.id);
+    return res.json({ languages });
+  } catch (err) {
+    logger.error('Error loading learner languages', { error: err });
+    return next(new AppError('Failed to load languages', 500, 'learner_languages_failed'));
+  }
+}
+
+async function putLearnerLanguages(req, res, next) {
+  const raw = req.body?.languages;
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 5) {
+    return validationFailed(res, 'languages must be a list of 1-5 language codes');
+  }
+  const seen = new Set();
+  const languages = [];
+  for (const item of raw) {
+    const code = learner.normalizePreferredLanguage(item);
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    languages.push(code);
+  }
+  if (!languages.length) {
+    return validationFailed(res, 'languages must be a list of 1-5 language codes');
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: userRows } = await client.query(
+      `SELECT preferred_language FROM users WHERE id = $1 FOR UPDATE`,
+      [req.user.id],
+    );
+    if (!userRows.length) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Learner not found', 404, 'learner_not_found'));
+    }
+    const primary = learner.normalizePreferredLanguage(userRows[0].preferred_language);
+    // The primary language is the preferred language; it leads the list
+    // even when the learner lists it later.
+    const ordered = [primary, ...languages.filter((l) => l !== primary)];
+    await client.query(`DELETE FROM learner_languages WHERE user_id = $1`, [req.user.id]);
+    for (let i = 0; i < ordered.length; i += 1) {
+      await client.query(
+        `INSERT INTO learner_languages (user_id, language, is_primary) VALUES ($1, $2, $3)`,
+        [req.user.id, ordered[i], i === 0],
+      );
+    }
+    await client.query('COMMIT');
+    return res.json({ languages: ordered });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logger.error('Error saving learner languages', { error: err });
+    return next(new AppError('Failed to save languages', 500, 'learner_languages_failed'));
+  } finally {
+    client.release();
+  }
+}
+
+// ── D-1302 (25): curated skill-goal mapping, admin-maintained ────────
+// The mapping is the only way a skill goal derives a path: an admin
+// records which guides teach a skill, by exact skill name (the key is
+// the lowercased name). No substring matching anywhere: a goal for a
+// skill with no mapping row is refused, and a mapping whose guides are
+// all drafts or deleted derives an empty path. Guide ids are validated
+// against the published catalog at write time.
+async function adminListSkillGoalMappings(req, res, next) {
+  try {
+    const mappings = await learner.loadSkillGoalMappings(pool);
+    return res.json({ mappings });
+  } catch (err) {
+    logger.error('Error listing skill goal mappings', { error: err });
+    return next(new AppError('Failed to list skill goal mappings', 500, 'skill_goal_mappings_failed'));
+  }
+}
+
+function cleanGuideIds(value, knownGuideIds) {
+  if (!Array.isArray(value)) return false;
+  const seen = new Set();
+  const out = [];
+  for (const item of value) {
+    if (typeof item !== 'string') return false;
+    const id = item.trim();
+    if (!id || !knownGuideIds.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+async function adminUpsertSkillGoalMapping(req, res, next) {
+  const skill = typeof req.body?.skill === 'string' ? req.body.skill.trim() : '';
+  if (skill.length < 1 || skill.length > 200) {
+    return validationFailed(res, 'skill must be 1-200 characters');
+  }
+  try {
+    const guides = await learner.loadPublishedGuides(pool);
+    const knownGuideIds = new Set(guides.map((g) => g.id));
+    const guideIds = cleanGuideIds(req.body?.guide_ids, knownGuideIds);
+    if (guideIds === false || guideIds.length < 1) {
+      return validationFailed(res, 'guide_ids must be a non-empty list of published guide ids');
+    }
+    const skillKey = learner.normalizeSkillKey(skill);
+    const { rows } = await pool.query(
+      `INSERT INTO learn_skill_goal_mappings (skill, skill_key, guide_ids, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4)
+       ON CONFLICT (skill_key) DO UPDATE SET
+         skill = EXCLUDED.skill, guide_ids = EXCLUDED.guide_ids,
+         updated_by = EXCLUDED.updated_by, updated_at = NOW()
+       RETURNING id, skill, skill_key, guide_ids, created_at, updated_at`,
+      [skill, skillKey, guideIds, req.user.id],
+    );
+    const r = rows[0];
+    return res.json({
+      mapping: {
+        id: String(r.id),
+        skill: r.skill,
+        skillKey: r.skill_key,
+        guideIds: Array.isArray(r.guide_ids) ? r.guide_ids.map(String) : [],
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      },
+    });
+  } catch (err) {
+    logger.error('Error saving skill goal mapping', { error: err });
+    return next(new AppError('Failed to save skill goal mapping', 500, 'skill_goal_mappings_failed'));
+  }
+}
+
+async function adminDeleteSkillGoalMapping(req, res, next) {
+  const mappingId = String(req.params.id || '');
+  if (!UUID_RE.test(mappingId)) {
+    return next(new AppError('Mapping not found', 404, 'skill_goal_mapping_not_found'));
+  }
+  try {
+    const { rowCount } = await pool.query(
+      'DELETE FROM learn_skill_goal_mappings WHERE id = $1',
+      [mappingId],
+    );
+    if (!rowCount) {
+      return next(new AppError('Mapping not found', 404, 'skill_goal_mapping_not_found'));
+    }
+    return res.json({ deleted: true });
+  } catch (err) {
+    logger.error('Error deleting skill goal mapping', { error: err });
+    return next(new AppError('Failed to delete skill goal mapping', 500, 'skill_goal_mappings_failed'));
+  }
+}
+
 module.exports = {
   getLearnerState,
   getLearnerProgress,
@@ -508,4 +693,9 @@ module.exports = {
   listGuidePrerequisites,
   addGuidePrerequisite,
   deleteGuidePrerequisite,
+  getLearnerLanguages,
+  putLearnerLanguages,
+  adminListSkillGoalMappings,
+  adminUpsertSkillGoalMapping,
+  adminDeleteSkillGoalMapping,
 };
