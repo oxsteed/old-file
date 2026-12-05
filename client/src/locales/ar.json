@@ -234,7 +234,29 @@
         "asked": "طلب دعوة",
         "approve": "موافقة",
         "deny": "رفض",
-        "none": "لا توجد طلبات معلقة."
+        "none": "لا توجد طلبات معلقة.",
+        "approvals": "{{count}} من 2 موافقات",
+        "awaitingFirst": "الموافقة الأولى: قيد الانتظار",
+        "awaitingSecond": "الموافقة الثانية: قيد الانتظار",
+        "firstApprovalBy": "الموافقة الأولى: {{name}} · {{date}}",
+        "secondApprovalBy": "الموافقة الثانية: {{name}} · {{date}}",
+        "alreadyApproved": "لقد وافقت على هذا الطلب بالفعل. يجب أن يوافق عليه مسؤول ثانٍ مختلف.",
+        "ownRequest": "لا يمكنك الموافقة على طلب الوصول الخاص بك.",
+        "retryActivation": "إعادة محاولة التفعيل",
+        "noInvite": "لا توجد دعوة",
+        "inviteStatus": {
+          "sent": "تم إرسال الدعوة",
+          "redeemed": "تم استخدام الدعوة",
+          "revoked": "تم إلغاء الدعوة",
+          "locked": "الدعوة مقفلة",
+          "expired": "انتهت صلاحية الدعوة"
+        },
+        "identityVerified": "تم التحقق من الهوية",
+        "identityStale": "انتهت صلاحية التحقق من الهوية",
+        "identityMissing": "الهوية غير موثقة",
+        "nameMatches": "الاسم يطابق الحساب",
+        "nameDiffers": "الاسم لا يطابق الحساب",
+        "identityBlocked": "التفعيل محظور، يلزم إعادة التحقق من الهوية"
       },
       "history": {
         "title": "السجل",
@@ -282,7 +304,9 @@
         "accessRemoved": "أُزيل الوصول.",
         "requestApproved": "قُبل الطلب.",
         "requestDenied": "رُفض الطلب.",
-        "markedLicensed": "تم وضع علامة بأنه يتطلب ترخيصًا."
+        "markedLicensed": "تم وضع علامة بأنه يتطلب ترخيصًا.",
+        "requestFirstApproved": "تم تسجيل الموافقة الأولى. بانتظار مسؤول ثانٍ.",
+        "requestIdentityBlocked": "وافق عليها مسؤولان، لكن يلزم التحقق من الهوية قبل التفعيل."
       },
       "errors": {
         "generic": "حدث خطأ ما. يُرجى المحاولة مرة أخرى.",

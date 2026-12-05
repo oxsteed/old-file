@@ -21,6 +21,10 @@ export const fetchFeatureInvites = (params = {}) => data(api.get(`${A}/invites`,
 export const fetchInviteRequests = (params = {}) => data(api.get(`${A}/requests`, { params }));
 export const approveInviteRequest = (id, note) => data(api.post(`${A}/requests/${id}/approve`, { note }));
 export const denyInviteRequest = (id, note) => data(api.post(`${A}/requests/${id}/deny`, { note }));
+// Slice 2/3: minimal-visibility Didit summary + email-age flag for one
+// user, for the two-admin review queue. Never returns document numbers,
+// national identifiers, addresses, or document images.
+export const fetchIdentitySummary = (userId) => data(api.get(`${A}/identity/${encodeURIComponent(userId)}`));
 export const fetchAccessAudit = (params = {}) => data(api.get(`${A}/audit`, { params }));
 export const fetchFeatureLicenses = () => data(api.get(`${A}/licenses`));
 

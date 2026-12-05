@@ -234,7 +234,29 @@
         "asked": "asked for an invite",
         "approve": "Approve",
         "deny": "Deny",
-        "none": "No pending requests."
+        "none": "No pending requests.",
+        "approvals": "{{count}} of 2 approvals",
+        "awaitingFirst": "First approval: awaiting",
+        "awaitingSecond": "Second approval: awaiting",
+        "firstApprovalBy": "First approval: {{name}} · {{date}}",
+        "secondApprovalBy": "Second approval: {{name}} · {{date}}",
+        "alreadyApproved": "You already approved this request. A second, different admin must approve it.",
+        "ownRequest": "You cannot approve your own access request.",
+        "retryActivation": "Retry activation",
+        "noInvite": "No invite",
+        "inviteStatus": {
+          "sent": "Invite sent",
+          "redeemed": "Invite used",
+          "revoked": "Invite revoked",
+          "locked": "Invite locked",
+          "expired": "Invite expired"
+        },
+        "identityVerified": "Identity verified",
+        "identityStale": "Identity verification expired",
+        "identityMissing": "Identity not verified",
+        "nameMatches": "name matches account",
+        "nameDiffers": "name differs from account",
+        "identityBlocked": "Activation blocked, identity re-verification needed"
       },
       "history": {
         "title": "History",
@@ -282,7 +304,9 @@
         "accessRemoved": "Access removed.",
         "requestApproved": "Request approved.",
         "requestDenied": "Request denied.",
-        "markedLicensed": "Marked as needing a license."
+        "markedLicensed": "Marked as needing a license.",
+        "requestFirstApproved": "First approval recorded. Waiting for a second admin.",
+        "requestIdentityBlocked": "Approved by two admins, but identity verification is needed before activation."
       },
       "errors": {
         "generic": "Something went wrong. Please try again.",

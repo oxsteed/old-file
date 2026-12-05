@@ -93,9 +93,16 @@ exports.listInvites = wrap(async (req, res) => res.json({
 exports.listRequests = wrap(async (req, res) => res.json({
   requests: await service.listRequests({ featureKey: req.query.feature || null, status: req.query.status || 'pending' }),
 }));
-exports.approveRequest = wrap(async (req, res) => res.json(await service.decideRequest({
-  requestId: req.params.id, approve: true, adminId: req.user.id, note: req.body?.note, req,
-})));
+// Slice 3 (D-1243): a first approval leaves the request awaiting a
+// second admin, and an identity-blocked second approval leaves it
+// awaiting re-verification, so both answer 202; only a final approval
+// or denial answers 200.
+exports.approveRequest = wrap(async (req, res) => {
+  const result = await service.decideRequest({
+    requestId: req.params.id, approve: true, adminId: req.user.id, note: req.body?.note, req,
+  });
+  return res.status(result.status === 'approved' ? 200 : 202).json(result);
+});
 exports.denyRequest = wrap(async (req, res) => res.json(await service.decideRequest({
   requestId: req.params.id, approve: false, adminId: req.user.id, note: req.body?.note, req,
 })));

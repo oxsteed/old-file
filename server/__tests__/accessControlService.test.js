@@ -6,6 +6,7 @@ const mockQuery = jest.fn();
 const mockClient = { query: (...a) => mockQuery(...a), release: jest.fn() };
 jest.mock('../db', () => ({ query: (...a) => mockQuery(...a), connect: jest.fn(async () => mockClient) }));
 jest.mock('../utils/email', () => ({ sendEmail: jest.fn(async () => ({ success: true })) }));
+jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn(async () => ({ success: true })) }));
 
 const service = require('../services/access/featureAccessService');
 const registry = require('../services/access/featureRegistry');
@@ -195,11 +196,65 @@ describe('invites', () => {
     expect(audits(calls)).toEqual(['access_control.invite_revoked']);
   });
 
-  test('approving an invite request grants access and is audited', async () => {
+  // Slice 3 (D-1243): a first approval alone records the approval and
+  // waits for a second admin; it mints no grant.
+  test('first approval alone does not activate: no grant, request waits for a second admin', async () => {
     const calls = route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending' }] }]]);
-    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 })).resolves.toEqual({ status: 'approved' });
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 }))
+      .resolves.toEqual({ status: 'pending_second_approval', approvals: 1 });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+    const update = calls.find((c) => /SET first_approved_by/.test(c.sql));
+    expect(update.params).toEqual(['r-1', A1, expect.any(Date)]);
+    expect(audits(calls)).toEqual(['access_control.request_first_approved']);
+  });
+
+  test('self-approval is rejected: an admin cannot approve their own access request', async () => {
+    route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: A1, status: 'pending' }] }]]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 }))
+      .rejects.toMatchObject({ code: 'access_control_self_approval_forbidden', statusCode: 403 });
+  });
+
+  test('second approval by the SAME admin is rejected', async () => {
+    const calls = route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending_second_approval', first_approved_by: A1 }] }]]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A1 }))
+      .rejects.toMatchObject({ code: 'access_control_self_approval_forbidden', statusCode: 403 });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+  });
+
+  test('second approval by a DISTINCT admin activates when identity passes', async () => {
+    const calls = route([
+      [/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending_second_approval', first_approved_by: A1 }] }],
+      [/FROM users WHERE id/, { rows: [{ id: U, email: 'u@x.com', preferred_language: 'en', didit_status: 'verified', didit_verified_at: new Date() }] }],
+    ]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A2 }))
+      .resolves.toEqual({ status: 'approved', approvals: 2 });
     expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(true);
-    expect(audits(calls)).toEqual(['access_control.request_approved']);
+    expect(audits(calls)).toEqual(['access_control.request_second_approved', 'access_control.request_approved']);
+  });
+
+  test('second approval with stale identity blocks activation and keeps both approvals', async () => {
+    const calls = route([
+      [/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending_second_approval', first_approved_by: A1 }] }],
+      [/FROM users WHERE id/, { rows: [{ id: U, email: 'u@x.com', preferred_language: 'en', didit_status: 'verified', didit_verified_at: '2020-01-01T00:00:00.000Z' }] }],
+    ]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: true, adminId: A2 }))
+      .resolves.toEqual({ status: 'awaiting_identity', identityReason: 'identity_verification_stale', approvals: 2 });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+    expect(calls.some((c) => /SET status = 'awaiting_identity'/.test(c.sql))).toBe(true);
+    expect(audits(calls)).toEqual(['access_control.request_second_approved', 'access_control.request_identity_blocked']);
+  });
+
+  test('denial by one admin writes audit and notifies the user', async () => {
+    const notify = require('../services/notificationService');
+    notify.sendNotification.mockClear();
+    const calls = route([[/FROM platform_feature_invite_requests WHERE id/, { rows: [{ id: 'r-1', feature_key: 'franchise', user_id: U, status: 'pending' }] }]]);
+    await expect(service.decideRequest({ requestId: 'r-1', approve: false, adminId: A1, note: 'not eligible' }))
+      .resolves.toEqual({ status: 'denied' });
+    expect(calls.some((c) => /INSERT INTO platform_feature_grants/.test(c.sql))).toBe(false);
+    expect(audits(calls)).toEqual(['access_control.request_denied']);
+    expect(notify.sendNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: U, type: 'access_control_grant', data: expect.objectContaining({ decision: 'denied' }),
+    }));
   });
 
   test('invite requests are only open for invite-only features', async () => {

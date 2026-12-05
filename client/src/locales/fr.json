@@ -234,7 +234,29 @@
         "asked": "a demandé une invitation",
         "approve": "Approuver",
         "deny": "Refuser",
-        "none": "Aucune demande en attente."
+        "none": "Aucune demande en attente.",
+        "approvals": "{{count}} approbation sur 2",
+        "awaitingFirst": "Première approbation : en attente",
+        "awaitingSecond": "Deuxième approbation : en attente",
+        "firstApprovalBy": "Première approbation : {{name}} · {{date}}",
+        "secondApprovalBy": "Deuxième approbation : {{name}} · {{date}}",
+        "alreadyApproved": "Vous avez déjà approuvé cette demande. Un deuxième administrateur différent doit l’approuver.",
+        "ownRequest": "Vous ne pouvez pas approuver votre propre demande d’accès.",
+        "retryActivation": "Réessayer l’activation",
+        "noInvite": "Aucune invitation",
+        "inviteStatus": {
+          "sent": "Invitation envoyée",
+          "redeemed": "Invitation utilisée",
+          "revoked": "Invitation révoquée",
+          "locked": "Invitation bloquée",
+          "expired": "Invitation expirée"
+        },
+        "identityVerified": "Identité vérifiée",
+        "identityStale": "Vérification d’identité expirée",
+        "identityMissing": "Identité non vérifiée",
+        "nameMatches": "le nom correspond au compte",
+        "nameDiffers": "le nom ne correspond pas au compte",
+        "identityBlocked": "Activation bloquée, une nouvelle vérification d’identité est nécessaire"
       },
       "history": {
         "title": "Historique",
@@ -282,7 +304,9 @@
         "accessRemoved": "Accès retiré.",
         "requestApproved": "Demande approuvée.",
         "requestDenied": "Demande refusée.",
-        "markedLicensed": "Marqué comme soumis à licence."
+        "markedLicensed": "Marqué comme soumis à licence.",
+        "requestFirstApproved": "Première approbation enregistrée. En attente d’un deuxième administrateur.",
+        "requestIdentityBlocked": "Approuvée par deux administrateurs, mais une vérification d’identité est nécessaire avant l’activation."
       },
       "errors": {
         "generic": "Une erreur s’est produite. Veuillez réessayer.",

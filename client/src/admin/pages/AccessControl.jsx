@@ -18,7 +18,7 @@ import { selectionState, toggleAll, toggleKey } from '../lib/sectorModel';
 import {
   approveAccessChange, approveInviteRequest, cancelAccessChange, createFeatureInvites,
   denyInviteRequest, fetchAccessAudit, fetchAccessFeature, fetchAccessFeatures,
-  fetchFeatureInvites, fetchFeatureLicenses, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
+  fetchFeatureInvites, fetchFeatureLicenses, fetchIdentitySummary, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
   removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, revokeInvestorInvitation, saveFeatureLicense,
   setAccessLevel,
 } from '../../api/accessControl';
@@ -120,10 +120,14 @@ export default function AccessControl() {
     setTab('invites');
   }
 
+  // Slice 3: okKey may be a function of the result, so the toast can
+  // reflect the two-stage outcome (first approval vs activation vs
+  // identity-blocked) instead of one fixed string.
   async function run(action, okKey) {
     try {
       const result = await action();
-      setToast({ tone: 'ok', text: t(okKey, { defaultValue: t(`${K}.saved`) }) });
+      const key = typeof okKey === 'function' ? okKey(result) : okKey;
+      setToast({ tone: 'ok', text: t(key, { defaultValue: t(`${K}.saved`) }) });
       await load();
       if (selected) setSelected({ ...selected, refresh: Date.now() });
       return result;
@@ -373,7 +377,7 @@ export default function AccessControl() {
           <InvitesTab t={t} name={name} language={i18n.language} run={run} setConfirm={setConfirm} />
         </div>
       ) : null}
-      {tab === 'requests' ? <RequestsTab t={t} name={name} language={i18n.language} run={run} /> : null}
+      {tab === 'requests' ? <RequestsTab t={t} name={name} language={i18n.language} run={run} currentAdminId={user?.id} /> : null}
       {tab === 'audit' ? <AuditTab t={t} name={name} language={i18n.language} /> : null}
       {tab === 'licenses' ? <LicensesTab t={t} name={name} language={i18n.language} onOpen={(key) => setSelected({ key })} /> : null}
 
@@ -389,6 +393,7 @@ export default function AccessControl() {
           onClose={() => setSelected(null)}
           run={run}
           setConfirm={setConfirm}
+          currentAdminId={user?.id}
           onLevel={(f, l) => askLevel(f, l)}
         />
       ) : null}
@@ -502,7 +507,7 @@ function ConfirmDialog({ t, title, body, note, cta, onConfirm, onClose, danger =
   );
 }
 
-function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudience, onClose, run, setConfirm, onLevel }) {
+function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudience, onClose, run, setConfirm, currentAdminId, onLevel }) {
   const [detail, setDetail] = useState(null);
   const [license, setLicense] = useState({ type: '', number: '', region: '', expiresAt: '', documentRef: '', notes: '' });
   const [emails, setEmails] = useState('');
@@ -686,9 +691,7 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
                 <ul className="mt-2 space-y-2">
                   {detail.requests.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-orange-500/5 p-2 text-xs">
-                      <span className="flex-1"><strong>{r.name || r.email}</strong> {t(`${K}.requests.asked`)}{r.note ? ` · “${r.note}”` : ''}</span>
-                      <button type="button" className={btnSolid} onClick={() => run(() => approveInviteRequest(r.id), `${K}.toast.requestApproved`).then(load)}>{t(`${K}.requests.approve`)}</button>
-                      <button type="button" className={btnDanger} onClick={() => run(() => denyInviteRequest(r.id), `${K}.toast.requestDenied`).then(load)}>{t(`${K}.requests.deny`)}</button>
+                      <InviteRequestRow r={r} t={t} name={name} language={language} run={run} currentAdminId={currentAdminId} onDone={load} />
                     </li>
                   ))}
                 </ul>
@@ -787,7 +790,7 @@ function InvitesTab({ t, name, language, run, setConfirm }) {
   );
 }
 
-function RequestsTab({ t, name, language, run }) {
+function RequestsTab({ t, name, language, run, currentAdminId }) {
   const [requests, setRequests] = useState(null);
   const load = useCallback(() => fetchInviteRequests({ status: 'pending' }).then((d) => setRequests(d.requests)).catch(() => setRequests([])), []);
   useEffect(() => { load(); }, [load]);
@@ -797,15 +800,96 @@ function RequestsTab({ t, name, language, run }) {
       {requests && !requests.length ? <p className={`p-4 text-sm ${muted}`}>{t(`${K}.requests.none`)}</p> : null}
       {(requests || []).map((r) => (
         <div key={r.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
-          <div className="min-w-[12rem] flex-1">
-            <p className="font-semibold text-gray-900 dark:text-white">{r.name || r.email}</p>
-            <p className={`text-xs ${muted}`}>{name(r.feature_key)} · {formatDate(r.created_at, language)}{r.note ? ` · “${r.note}”` : ''}</p>
-          </div>
-          <button type="button" className={btnSolid} onClick={() => run(() => approveInviteRequest(r.id), `${K}.toast.requestApproved`).then(load)}>{t(`${K}.requests.approve`)}</button>
-          <button type="button" className={btnDanger} onClick={() => run(() => denyInviteRequest(r.id), `${K}.toast.requestDenied`).then(load)}>{t(`${K}.requests.deny`)}</button>
+          <InviteRequestRow r={r} t={t} name={name} language={language} run={run} currentAdminId={currentAdminId} onDone={load} />
         </div>
       ))}
     </section>
+  );
+}
+
+// Slice 3: one invite-request row shared by the Requests tab and the
+// feature detail panel. Shows the two-admin state (first/second
+// approval, "N of 2 approvals"), the user's live invite state, and the
+// minimal-visibility Didit summary (verdict + freshness only, never
+// document numbers, national IDs, addresses, or images). Approve is
+// disabled for an admin who already approved the request and for the
+// admin whose own access is requested (the server enforces the same
+// distinct-admins rule); the two-admin rule is visible as the count.
+const identityCache = new Map();
+function useIdentitySummary(userId) {
+  const [summary, setSummary] = useState(() => (userId ? identityCache.get(userId) : undefined) || null);
+  useEffect(() => {
+    if (!userId || identityCache.has(userId)) return;
+    let live = true;
+    fetchIdentitySummary(userId).then((d) => {
+      identityCache.set(userId, d?.didit || null);
+      if (live) setSummary(d?.didit || null);
+    }).catch(() => { identityCache.set(userId, null); });
+    return () => { live = false; };
+  }, [userId]);
+  return summary;
+}
+
+function approvalCount(r) {
+  return (r.first_approved_by ? 1 : 0) + (r.second_approved_by ? 1 : 0);
+}
+
+function InviteRequestRow({ r, t, name, language, run, currentAdminId, onDone }) {
+  const didit = useIdentitySummary(r.user_id);
+  const count = approvalCount(r);
+  const alreadyApproved = Boolean(currentAdminId
+    && (r.first_approved_by === currentAdminId || r.second_approved_by === currentAdminId));
+  const ownRequest = Boolean(currentAdminId && r.user_id === currentAdminId);
+  const approveDisabled = alreadyApproved || ownRequest;
+  const approveTitle = alreadyApproved
+    ? t(`${K}.requests.alreadyApproved`)
+    : ownRequest ? t(`${K}.requests.ownRequest`) : undefined;
+  // The parent run() reloads the feature list, not this queue, so the
+  // row reloads its own list after the decision lands.
+  const onApprove = () => run(
+    () => approveInviteRequest(r.id),
+    (res) => (res?.status === 'pending_second_approval'
+      ? `${K}.toast.requestFirstApproved`
+      : res?.status === 'awaiting_identity' ? `${K}.toast.requestIdentityBlocked` : `${K}.toast.requestApproved`),
+  ).then(() => onDone?.());
+  const diditText = didit
+    ? (didit.status === 'verified' && didit.freshness === 'fresh'
+      ? t(`${K}.requests.identityVerified`)
+      : didit.status === 'verified'
+        ? t(`${K}.requests.identityStale`)
+        : t(`${K}.requests.identityMissing`))
+      + (didit.nameMatchesAccount === true ? ` · ${t(`${K}.requests.nameMatches`)}`
+        : didit.nameMatchesAccount === false ? ` · ${t(`${K}.requests.nameDiffers`)}` : '')
+    : null;
+  const firstLine = r.first_approved_by
+    ? t(`${K}.requests.firstApprovalBy`, { name: r.first_approved_by_name || r.first_approved_by, date: formatDate(r.first_approved_at, language) })
+    : t(`${K}.requests.awaitingFirst`);
+  const secondLine = r.second_approved_by
+    ? t(`${K}.requests.secondApprovalBy`, { name: r.second_approved_by_name || r.second_approved_by, date: formatDate(r.second_approved_at, language) })
+    : t(`${K}.requests.awaitingSecond`);
+  const blockedText = r.status === 'awaiting_identity'
+    ? `${t(`${K}.requests.identityBlocked`)}: ${r.identity_block_reason === 'identity_verification_stale'
+      ? t('accessControl.identity.verificationStale') : t('accessControl.identity.verificationRequired')}`
+    : null;
+  return (
+    <>
+      <div className="min-w-[12rem] flex-1">
+        <p className="font-semibold text-gray-900 dark:text-white">{r.name || r.email}</p>
+        <p className={`text-xs ${muted}`}>{name(r.feature_key)} · {formatDate(r.created_at, language)}{r.note ? ` · “${r.note}”` : ''}</p>
+        <p className={`mt-1 text-xs ${muted}`}>
+          {r.invite_status ? t(`${K}.requests.inviteStatus.${r.invite_status}`, { defaultValue: r.invite_status }) : t(`${K}.requests.noInvite`)}
+          {diditText ? ` · ${diditText}` : ''}
+        </p>
+        <p className="mt-1 text-xs font-semibold text-gray-900 dark:text-white">
+          {t(`${K}.requests.approvals`, { count })} · {firstLine} · {secondLine}
+        </p>
+        {blockedText ? <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-orange-300">{blockedText}</p> : null}
+      </div>
+      <button type="button" className={btnSolid} disabled={approveDisabled} title={approveTitle} onClick={onApprove}>
+        {r.status === 'awaiting_identity' ? t(`${K}.requests.retryActivation`) : t(`${K}.requests.approve`)}
+      </button>
+      <button type="button" className={btnDanger} onClick={() => run(() => denyInviteRequest(r.id), `${K}.toast.requestDenied`).then(() => onDone?.())}>{t(`${K}.requests.deny`)}</button>
+    </>
   );
 }
 

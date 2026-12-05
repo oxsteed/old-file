@@ -234,7 +234,29 @@
         "asked": "pidió una invitación",
         "approve": "Aprobar",
         "deny": "Rechazar",
-        "none": "No hay solicitudes pendientes."
+        "none": "No hay solicitudes pendientes.",
+        "approvals": "{{count}} de 2 aprobaciones",
+        "awaitingFirst": "Primera aprobación: pendiente",
+        "awaitingSecond": "Segunda aprobación: pendiente",
+        "firstApprovalBy": "Primera aprobación: {{name}} · {{date}}",
+        "secondApprovalBy": "Segunda aprobación: {{name}} · {{date}}",
+        "alreadyApproved": "Ya aprobaste esta solicitud. Un segundo administrador distinto debe aprobarla.",
+        "ownRequest": "No puedes aprobar tu propia solicitud de acceso.",
+        "retryActivation": "Reintentar activación",
+        "noInvite": "Sin invitación",
+        "inviteStatus": {
+          "sent": "Invitación enviada",
+          "redeemed": "Invitación usada",
+          "revoked": "Invitación revocada",
+          "locked": "Invitación bloqueada",
+          "expired": "Invitación vencida"
+        },
+        "identityVerified": "Identidad verificada",
+        "identityStale": "Verificación de identidad vencida",
+        "identityMissing": "Identidad sin verificar",
+        "nameMatches": "el nombre coincide con la cuenta",
+        "nameDiffers": "el nombre no coincide con la cuenta",
+        "identityBlocked": "Activación bloqueada, se necesita verificar la identidad de nuevo"
       },
       "history": {
         "title": "Historial",
@@ -282,7 +304,9 @@
         "accessRemoved": "Acceso quitado.",
         "requestApproved": "Solicitud aprobada.",
         "requestDenied": "Solicitud rechazada.",
-        "markedLicensed": "Marcado como que requiere licencia."
+        "markedLicensed": "Marcado como que requiere licencia.",
+        "requestFirstApproved": "Primera aprobación registrada. Esperando a un segundo administrador.",
+        "requestIdentityBlocked": "Aprobada por dos administradores, pero se necesita verificación de identidad antes de la activación."
       },
       "errors": {
         "generic": "Algo salió mal. Inténtalo de nuevo.",

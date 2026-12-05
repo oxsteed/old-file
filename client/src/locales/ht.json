@@ -234,7 +234,29 @@
         "asked": "mande yon envitasyon",
         "approve": "Apwouve",
         "deny": "Refize",
-        "none": "Pa gen demann k ap tann."
+        "none": "Pa gen demann k ap tann.",
+        "approvals": "{{count}} sou 2 apwobasyon",
+        "awaitingFirst": "Premye apwobasyon: ap tann",
+        "awaitingSecond": "Dezyèm apwobasyon: ap tann",
+        "firstApprovalBy": "Premye apwobasyon: {{name}} · {{date}}",
+        "secondApprovalBy": "Dezyèm apwobasyon: {{name}} · {{date}}",
+        "alreadyApproved": "Ou deja apwouve demann sa a. Yon dezyèm administratè diferan dwe apwouve li.",
+        "ownRequest": "Ou pa ka apwouve pwòp demann aksè ou.",
+        "retryActivation": "Eseye aktive ankò",
+        "noInvite": "Pa gen envitasyon",
+        "inviteStatus": {
+          "sent": "Envitasyon voye",
+          "redeemed": "Envitasyon itilize",
+          "revoked": "Envitasyon anile",
+          "locked": "Envitasyon bloke",
+          "expired": "Envitasyon ekspire"
+        },
+        "identityVerified": "Idantite verifye",
+        "identityStale": "Verifikasyon idantite ekspire",
+        "identityMissing": "Idantite pa verifye",
+        "nameMatches": "non an matche ak kont lan",
+        "nameDiffers": "non an pa matche ak kont lan",
+        "identityBlocked": "Aktivasyon bloke, fòk verifye idantite a ankò"
       },
       "history": {
         "title": "Istwa",
@@ -282,7 +304,9 @@
         "accessRemoved": "Aksè retire.",
         "requestApproved": "Demann apwouve.",
         "requestDenied": "Demann refize.",
-        "markedLicensed": "Make kòm li bezwen lisans."
+        "markedLicensed": "Make kòm li bezwen lisans.",
+        "requestFirstApproved": "Premye apwobasyon anrejistre. Ap tann yon dezyèm administratè.",
+        "requestIdentityBlocked": "De administratè apwouve li, men fòk verifye idantite a anvan aktivasyon an."
       },
       "errors": {
         "generic": "Gen yon bagay ki pa mache. Tanpri eseye ankò.",
