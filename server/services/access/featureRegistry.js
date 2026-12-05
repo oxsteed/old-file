@@ -20,6 +20,12 @@
  *      sector grant or an explicit admission to this feature both count.
  *      Admins pass pro and invite_only (so they can operate the feature) but
  *      never off.
+ *   5. Control-state slice 2 (D-1237): an invite admission opens a
+ *      non-public feature only with a fresh verified Didit
+ *      (inviteIdentityGate). Pro-paying and admin access are not invite
+ *      access and are not gated; a failed identity check denies with the
+ *      gate's reason code (identity_verification_required /
+ *      identity_verification_stale).
  *
  * Cache: the registry snapshot lives for CACHE_TTL_MS and is reloaded on the
  * next read after that; every admin write calls invalidate() so the writing
@@ -33,6 +39,7 @@ const logger = require('../../utils/logger');
 const { envFlagEnabled } = require('../../middleware/featureFlags');
 const { hasProAccess } = require('../../utils/trial');
 const { FEATURES, LEVELS, getFeatureDefinition } = require('./featureCatalog');
+const { identityGateForContext } = require('./inviteIdentityGate');
 const {
   SECTORS,
   RECOMMENDED_STARTER,
@@ -370,6 +377,8 @@ async function userContext(userId) {
   let sectorGrants = new Set();
   let pro = false;
   let createdAt = null;
+  let diditStatus = null;
+  let diditVerifiedAt = null;
   try {
     const [grantRes, userRes, sectorRes] = await Promise.all([
       pool.query(
@@ -377,7 +386,8 @@ async function userContext(userId) {
         [userId],
       ),
       pool.query(
-        `SELECT role, tier, membership_tier, subscription_status, trial_ends_at, created_at
+        `SELECT role, tier, membership_tier, subscription_status, trial_ends_at, created_at,
+                didit_status, didit_verified_at
            FROM users WHERE id = $1`,
         [userId],
       ),
@@ -394,10 +404,12 @@ async function userContext(userId) {
     sectorGrants = new Set((sectorRes?.rows || []).map((r) => r.sector_key).filter(Boolean));
     pro = hasProAccess(userRes.rows?.[0] || null);
     createdAt = userRes.rows?.[0]?.created_at || null;
+    diditStatus = userRes.rows?.[0]?.didit_status || null;
+    diditVerifiedAt = userRes.rows?.[0]?.didit_verified_at || null;
   } catch (err) {
     logger.warn?.('featureRegistry: user context failed', { error: err.message });
   }
-  const ctx = { at: Date.now(), grants, sectorGrants, pro, createdAt, bridges: new Map() };
+  const ctx = { at: Date.now(), grants, sectorGrants, pro, createdAt, diditStatus, diditVerifiedAt, bridges: new Map() };
   if (userCache.size >= USER_CACHE_MAX) userCache.delete(userCache.keys().next().value);
   userCache.set(cacheKey, ctx);
   return ctx;
@@ -445,6 +457,18 @@ const passes = (level, admitted, pro) => (
 const denyReason = (level) => (level === 'pro' ? 'pro_required' : 'invite_only');
 
 /**
+ * Control-state slice 2 (D-1237): apply the Didit identity gate to an
+ * invite admission. Returns the decision unchanged when the identity
+ * check passes, or the same decision denied with the gate's reason code
+ * when it fails. Fail closed: an unreadable identity state denies.
+ */
+function gateInvited(ctx, decision) {
+  const gate = identityGateForContext(ctx);
+  if (gate.allowed) return decision;
+  return { ...decision, allowed: false, reason: gate.reason };
+}
+
+/**
  * Decide access for one person.
  * @param {string} key feature key
  * @param {object|null} user req.user (null/undefined = guest)
@@ -471,8 +495,15 @@ async function resolveAccess(key, user, opts = {}) {
     // the registry still wins, and the sector must still let them in.
     if (sectorLevel === 'public' || isAdmin) return result(true, 'ok', 'invited');
     const ctx = await userContext(user.id);
-    const ok = passes(sectorLevel, ctx.sectorGrants.has(sector) || ctx.grants.has(key), ctx.pro);
-    return result(ok, ok ? 'ok' : denyReason(sectorLevel), ok ? 'invited' : (ctx.pro ? 'pro' : 'free'));
+    const admitted = ctx.sectorGrants.has(sector) || ctx.grants.has(key);
+    const ok = passes(sectorLevel, admitted, ctx.pro);
+    if (!ok) return result(false, denyReason(sectorLevel), ctx.pro ? 'pro' : 'free');
+    // A pilot admitted by grant still passes the identity gate; a pilot
+    // admitted by paying Pro does not (same rule as the main path).
+    if (admitted && !(sectorLevel === 'pro' && ctx.pro)) {
+      return gateInvited(ctx, result(true, 'ok', 'invited'));
+    }
+    return result(true, 'ok', 'invited');
   }
   if (!def || level === 'off') return result(false, 'off', preview || (user ? 'member' : 'guest'));
   if (level === 'public') return result(true, 'ok', preview || (user ? 'member' : 'guest'));
@@ -497,7 +528,8 @@ async function resolveAccess(key, user, opts = {}) {
   if (featureOk && sectorOk) {
     const viaInvite = (featureLevel !== 'public' && !(featureLevel === 'pro' && ctx.pro))
       || (sectorLevel !== 'public' && !(sectorLevel === 'pro' && ctx.pro));
-    return result(true, 'ok', viaInvite ? 'invited' : (ctx.pro ? 'pro' : 'free'));
+    if (viaInvite) return gateInvited(ctx, result(true, 'ok', 'invited'));
+    return result(true, 'ok', ctx.pro ? 'pro' : 'free');
   }
   const failing = !featureOk ? featureLevel : sectorLevel;
   return result(false, denyReason(failing), ctx.pro ? 'pro' : 'free');
@@ -525,7 +557,7 @@ async function resolveSectorAccess(sectorKey, user, opts = {}) {
   if (!user || !user.id) return result(false, denyReason(level), 'guest');
   if (isAdmin) return result(true, 'ok', 'admin');
   const ctx = await userContext(user.id);
-  if (ctx.sectorGrants.has(sectorKey)) return result(true, 'ok', 'invited');
+  if (ctx.sectorGrants.has(sectorKey)) return gateInvited(ctx, result(true, 'ok', 'invited'));
   if (level === 'pro' && ctx.pro) return result(true, 'ok', 'pro');
   return result(false, denyReason(level), ctx.pro ? 'pro' : 'free');
 }

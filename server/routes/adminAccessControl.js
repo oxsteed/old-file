@@ -64,4 +64,8 @@ router.post('/sector-grants/:id/revoke', rejectImpersonated, manage, ctrl.revoke
 router.get('/licenses', manage, ctrl.listLicenses);
 router.get('/audit', manage, ctrl.listAudit);
 
+// Control-state slice 2: minimal-visibility Didit summary + email-age flag
+// for the two-admin review UI (slice 5 builds the UI).
+router.get('/identity/:userId', manage, ctrl.getIdentitySummary);
+
 module.exports = router;

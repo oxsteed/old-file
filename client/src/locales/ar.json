@@ -31,6 +31,10 @@
       "banner": "معاينة بصفة {{audience}}",
       "exit": "الخروج من المعاينة"
     },
+    "identity": {
+      "verificationRequired": "تحقق من هويتك لاستخدام هذه الميزة.",
+      "verificationStale": "انتهت صلاحية التحقق من هويتك. تحقق من هويتك مرة أخرى لمتابعة استخدام هذه الميزة."
+    },
     "features": {
       "lender": "OxSteed Lender",
       "invest": "OxSteed Invest",

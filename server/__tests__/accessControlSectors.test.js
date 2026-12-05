@@ -102,7 +102,12 @@ describe('stricter-of rule', () => {
   });
 
   test('a sector grant opens an invite-only sector for its open features', async () => {
-    state({ sectorLevels: { product_marketplace: 'invite_only' }, sectorGrants: ['product_marketplace'] });
+    // Control-state slice 2: the sector grant also needs a fresh verified Didit.
+    state({
+      sectorLevels: { product_marketplace: 'invite_only' },
+      sectorGrants: ['product_marketplace'],
+      user: { didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+    });
     expect(await registry.resolveAccess('templates', USER)).toMatchObject({ allowed: true, audience: 'invited' });
   });
 

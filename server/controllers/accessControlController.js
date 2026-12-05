@@ -177,6 +177,30 @@ exports.revokeSectorGrant = wrap(async (req, res) => res.json(await sectors.revo
   grantId: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
 })));
 
+/**
+ * Control-state slice 2 (D-1239/D-1240): admin read of one user's Didit
+ * summary + email-age flag for the two-admin review UI (slice 5 builds
+ * the UI). Minimal visibility by construction: the summary service
+ * returns only the allowed fields, never document numbers, national
+ * identifiers, addresses, document images, or the full Didit payload.
+ * The email-age flag is informational only and never blocks access.
+ */
+exports.getIdentitySummary = wrap(async (req, res) => {
+  const userId = String(req.params.userId || '').trim();
+  if (!userId) return res.status(400).json({ success: false, code: 'user_required', error: 'A user id is required.' });
+  const { getDiditSummary, getEmailAgeFlag } = require('../services/access/identitySummary');
+  const pool = require('../db');
+  const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
+  if (!rows?.length) return res.status(404).json({ success: false, code: 'user_not_found', error: 'User not found.' });
+  const [didit, emailAge] = await Promise.all([
+    getDiditSummary(pool, userId),
+    getEmailAgeFlag(pool, rows[0].email || ''),
+  ]);
+  if (!didit) return res.status(404).json({ success: false, code: 'user_not_found', error: 'User not found.' });
+  res.set('Cache-Control', 'no-store');
+  return res.json({ didit, emailAge });
+});
+
 // ── Person-facing ───────────────────────────────────────────────────────
 // Never exposes license data, the kill-switch name or bridge details: only
 // the level and whether this person can use the feature.

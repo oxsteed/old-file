@@ -31,6 +31,10 @@
       "banner": "Aperçu en tant que {{audience}}",
       "exit": "Quitter l’aperçu"
     },
+    "identity": {
+      "verificationRequired": "Vérifiez votre identité pour utiliser cette fonctionnalité.",
+      "verificationStale": "Votre vérification d’identité a expiré. Vérifiez à nouveau votre identité pour continuer à utiliser cette fonctionnalité."
+    },
     "features": {
       "lender": "OxSteed Lender",
       "invest": "OxSteed Invest",

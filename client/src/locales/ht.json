@@ -31,6 +31,10 @@
       "banner": "W ap gade tankou {{audience}}",
       "exit": "Kite apèsi a"
     },
+    "identity": {
+      "verificationRequired": "Verifye idantite w pou itilize fonksyonalite sa a.",
+      "verificationStale": "Verifikasyon idantite w la ekspire. Verifye idantite w ankò pou kontinye itilize fonksyonalite sa a."
+    },
     "features": {
       "lender": "OxSteed Lender",
       "invest": "OxSteed Invest",
