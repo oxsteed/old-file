@@ -1226,6 +1226,14 @@ async function listRequests({ featureKey = null, status = 'pending' } = {}) {
            u.email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name,
            TRIM(CONCAT(fa.first_name, ' ', fa.last_name)) AS first_approved_by_name,
            TRIM(CONCAT(sa.first_name, ' ', sa.last_name)) AS second_approved_by_name,
+           -- Slice 5 (D-1275): whether the requester already holds an
+           -- active grant for this feature. A granted-but-unverified user
+           -- who files a request gets a pending row instead of granted
+           -- (fail-closed); the dashboard offers re-verification for
+           -- such rows instead of another invite.
+           EXISTS (SELECT 1 FROM platform_feature_grants g
+                    WHERE g.feature_key = r.feature_key AND g.user_id = r.user_id
+                      AND g.revoked_at IS NULL) AS has_active_grant,
            (SELECT CASE WHEN i.status = 'sent' AND i.expires_at <= NOW() THEN 'expired' ELSE i.status END
               FROM platform_feature_invites i
              WHERE i.feature_key = r.feature_key

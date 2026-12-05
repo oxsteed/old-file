@@ -39593,7 +39593,8 @@
     "superTag": "SIPERYÈ",
     "collapseGroup": "Fèmen {{group}}",
     "expandGroup": "Louvri {{group}}",
-    "openCommandPalette": "Ouvri palèt kòmand yo ({{shortcut}})"
+    "openCommandPalette": "Ouvri palèt kòmand yo ({{shortcut}})",
+    "unifiedDashboard": "Tablodbò inifye"
   },
   "adminProfileVisibility": {
     "title": "Vizibilite pwofil",
@@ -52177,5 +52178,351 @@
     "partialError": "Gen kèk demann nou pa t ka chaje.",
     "photoUpdated": "Foto pwofil la mete ajou.",
     "photoError": "Nou pa t ka mete foto a ajou. Tanpri eseye ankò."
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Seksyon admin",
+      "dashboard": "Tablodbò",
+      "admin": "Admin",
+      "footnote": "Yon sèl tablodbò ranplase 64 onglè. Chak seksyon ouvri isit la, anndan kad sa a."
+    },
+    "search": {
+      "label": "Chèche nan tablodbò admin an",
+      "placeholder": "Chèche moun, biznis, travay, oswa nenpòt seksyon admin (Ctrl K)",
+      "sectionKind": "Seksyon admin",
+      "liveUnavailable": "Rechèch an dirèk pa disponib kounye a. Men rezilta seksyon yo anba a.",
+      "noResults": "Pa gen rezilta pou \"{{query}}\". Eseye yon non, imèl, travay, oswa seksyon."
+    },
+    "home": {
+      "title": "Bonjou",
+      "subtitle": "{{count}} bagay bezwen atansyon, pi ansyen an an premye.",
+      "subtitleEmpty": "Pa gen anyen ki bezwen atansyon kounye a.",
+      "needsYou": "Bezwen ou kounye a",
+      "severityBreakdown": "{{critical}} kritik, {{high}} wo, {{medium}} mwayen",
+      "accessApprovals": "Apwobasyon aksè",
+      "accessSplit": "{{first}} ap tann yon premye admin, {{second}} ap tann yon dezyèm admin",
+      "openTickets": "Tikè sipò ki louvri",
+      "openDisputes": "{{count}} diskisyon ki louvri",
+      "openJobs": "Travay ki louvri",
+      "jobsNote": "Travay k ap tann plasman oswa revizyon",
+      "queueTitle": "Bezwen atansyon, pi ansyen an an premye",
+      "queueHint": "Apwobasyon, ensidan, rapò ak peman nan yon sèl fil, klase pa ijans. Aksyon woutin yo fèt sou plas.",
+      "queueEmpty": "Pa gen anyen nan fil la.",
+      "queueMore": "{{count}} lòt bagay nan fil la. Louvri paj gwoup yo pou wè yo.",
+      "review": "Revize",
+      "legalHoldTitle": "Bloke pou otorizasyon legal",
+      "legalHoldHint": "Fonksyon sa yo bati epi yo mache, men yo bloke sou envitasyon sèlman jiskaske legal otorize yo. Rezon an parèt pou chak.",
+      "legalHoldNone": "Pa gen okenn fonksyon ki bloke pou otorizasyon legal.",
+      "legalHoldReason": "Bloke: {{reason}}",
+      "legalHoldOpen": "Louvri Kontwòl aksè pou lis konplè a",
+      "healthTitle": "Sante sistèm nan",
+      "healthHint": "Eta an dirèk sèvis tablodbò sa a depann de yo.",
+      "metricSignups": "enskripsyon semèn sa a",
+      "metricVolume": "volim semèn sa a",
+      "metricDiditPass": "apwobasyon Didit nan premye esè",
+      "metricPayments": "peman ki anrejistre",
+      "accessSummaryTitle": "Kontwòl aksè, yon ti koutje",
+      "accessSummaryHint": "Sifas kontwòl aksè a, rezime isit la. Fil konplè a anba Aksè.",
+      "pendingApprovals": "apwobasyon k ap tann",
+      "legalHolds": "bloke pou otorizasyon legal",
+      "inviteOnlyFeatures": "fonksyon sou envitasyon sèlman",
+      "pendingTierChanges": "chanjman nivo k ap tann yon dezyèm admin",
+      "openAccess": "Louvri Kontwòl aksè",
+      "activityTitle": "Aktivite resan",
+      "activityHint": "Dènye aksyon admin yo nan tout seksyon yo.",
+      "activityEmpty": "Pa gen aktivite admin resan.",
+      "activityWhen": "Kilè",
+      "activityWho": "Ki moun",
+      "activityWhat": "Kisa",
+      "slaBreaches": "{{count}} konvèsasyon sipò ki depase SLA",
+      "slaBreachesMeta": "Konvèsasyon ki louvri epi ki rate objektif premye repons oswa rezolisyon an"
+    },
+    "severity": {
+      "critical": "Kritik",
+      "high": "Wo",
+      "medium": "Mwayen",
+      "low": "Ba"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Travayè",
+      "webhooks": "Webhook",
+      "media": "Medya",
+      "payments": "Peman",
+      "database": "Baz done",
+      "incidents": "Ensidan"
+    },
+    "healthStatus": {
+      "ok": "an sante",
+      "warn": "bezwen atansyon",
+      "unavailable": "pa disponib"
+    },
+    "notAvailable": "Pa disponib",
+    "unknownGroup": {
+      "title": "Gwoup enkoni",
+      "body": "Gwoup tablodbò sa a pa egziste.",
+      "back": "Retounen nan tablodbò a"
+    },
+    "groups": {
+      "access": {
+        "title": "Aksè",
+        "subtitle": "Fonksyon sansib yo rete sou envitasyon sèlman jiskaske de admin dakò pou monte yo. Yon sèl apwobasyon pa janm bay aksè.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "accessControl": "Kontwòl aksè",
+          "accessRequests": "Demann aksè",
+          "investReviewQueue": "Fil revizyon envestisè",
+          "lenderOversight": "Sipèvizyon pretè"
+        }
+      },
+      "people": {
+        "title": "Moun",
+        "subtitle": "Itilizatè, edè, kliyan ak ajan sipò. Rechèch jwenn nenpòt moun pa non, imèl oswa ID.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "users": "Itilizatè",
+          "customer360": "Kliyan 360",
+          "supportAgents": "Ajan sipò",
+          "consultants": "Konsiltan",
+          "adminAccounts": "Kont admin"
+        }
+      },
+      "businesses": {
+        "title": "Biznis",
+        "subtitle": "Biznis, restoran, franchiz ak lansman. Chanjman pwopriyetè bezwen revizyon admin.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "businesses": "Biznis",
+          "restaurants": "Restoran",
+          "businessLaunch": "Lansman biznis",
+          "franchises": "Franchiz",
+          "corporate": "Antrepriz"
+        }
+      },
+      "jobs": {
+        "title": "Travay ak kòmand",
+        "subtitle": "Travay, diskisyon, kòmand manje, lwaye zouti ak demann pri.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "jobs": "Travay",
+          "disputes": "Diskisyon",
+          "foodOrders": "Kòmand manje",
+          "toolRentals": "Lwaye zouti",
+          "quoteRequests": "Demann pri",
+          "plannedNeeds": "Bezwen planifye",
+          "direct": "Sèvis dirèk"
+        }
+      },
+      "money": {
+        "title": "Lajan",
+        "subtitle": "Peman, peman sòti, OxSteed Credit, rekonsilyasyon ak diskisyon. Aksyon lajan ki deplase lajan bezwen de admin diferan.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "money": "Lajan",
+          "payments": "Peman",
+          "moneyApprovals": "Apwobasyon lajan",
+          "payouts": "Peman sòti",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Rekonsilyasyon",
+          "treasury": "Trezò",
+          "subscriptions": "Abònman"
+        }
+      },
+      "safety": {
+        "title": "Sekirite",
+        "subtitle": "Ensidan, moderasyon, siyal fwod ak aplikasyon règ yo.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "incidents": "Ensidan",
+          "moderation": "Moderasyon",
+          "mediaFlags": "Rapò medya",
+          "fraudSignals": "Siyal fwod",
+          "enforcement": "Aplikasyon",
+          "contentRemovals": "Retrè kontni",
+          "webhookReceipts": "Resi webhook"
+        }
+      },
+      "support": {
+        "title": "Sipò",
+        "subtitle": "Tikè, chat an dirèk, SLA, satisfaksyon ak baz konesans.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "tickets": "Tikè",
+          "liveChat": "Chat an dirèk",
+          "sla": "SLA ak mezi",
+          "knowledgeBase": "Baz konesans",
+          "messages": "Mesaj"
+        }
+      },
+      "content": {
+        "title": "Kontni ak Learn",
+        "subtitle": "Soumisyon Learn, modèl, konpetans, lisans ak mesaj.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Modèl",
+          "skills": "Konpetans",
+          "licenses": "Lisans",
+          "reports": "Rapò"
+        }
+      },
+      "growth": {
+        "title": "Kwasans ak analiz",
+        "subtitle": "Demann, segman, kanpay, mache ak rapò.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "growth": "Kwasans",
+          "campaigns": "Kanpay",
+          "markets": "Mache",
+          "reportsDashboard": "Tablodbò rapò",
+          "complianceMetrics": "Mezi konfòmite",
+          "visitors": "Vizitè",
+          "logistics": "Lojistik"
+        }
+      },
+      "settings": {
+        "title": "Anviwònman",
+        "subtitle": "Anviwònman platfòm, pèmisyon, legal ak odit. Chanjman isit la anrejistre epi, lè règ yo mande li, yo bezwen de admin.",
+        "openSection": "Louvri seksyon",
+        "sections": {
+          "settings": "Anviwònman",
+          "permissions": "Pèmisyon",
+          "auditLog": "Jounal odit",
+          "legal": "Legal",
+          "governance": "Gouvènans",
+          "modePolicies": "Règ mòd"
+        },
+        "guardrailsTitle": "Pwoteksyon nan tablodbò sa a",
+        "guardrailsBody": "Mouvman lajan ak chanjman siper-admin bezwen de admin diferan. Chanjman nivo fonksyon bezwen de admin diferan. Dènye siper-admin aktif la pa janm ka dezaktive. Chak desizyon nan tablodbò sa a ekri nan jounal odit la ak ki moun ki te pran li ak kilè."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Apwobasyon k ap tann",
+        "pendingInvites": "Envitasyon k ap tann",
+        "featuresByTier": "Fonksyon pa nivo",
+        "tierNote": "{{inviteOnly}} sou envitasyon sèlman, {{pro}} pro, {{public}} piblik, {{off}} etenn",
+        "legalHolds": "Bloke pou otorizasyon legal",
+        "legalHoldsNote": "Bloke sou envitasyon sèlman jiskaske legal otorize yo"
+      },
+      "legalHold": {
+        "title": "Bloke pou otorizasyon legal",
+        "hint": "Fonksyon sa yo bati epi yo mache, men yo bloke jiskaske legal otorize yo. Yon fonksyon ki bloke pa ka monte nan yon nivo ki pi ouvè.",
+        "none": "Pa gen okenn fonksyon ki bloke pou otorizasyon legal.",
+        "reason": "Rezon blokaj la: {{reason}}",
+        "pendingClear": "Yo mande retire blokaj la: {{count}} apwobasyon sou {{total}}",
+        "approve": "Apwouve",
+        "reject": "Rejte",
+        "requestClear": "Mande retire blokaj la",
+        "clearTitle": "Retire blokaj legal {{name}}?",
+        "clearBody": "Pou retire blokaj la, yon dezyèm admin diferan dwe apwouve li ak yon rezon.",
+        "setTitle": "Bloke {{name}} pou otorizasyon legal?",
+        "setBody": "Kenbe fonksyon sa a sou envitasyon sèlman jiskaske legal otorize li. Pou bloke li, ou bezwen yon rezon.",
+        "set": "Bloke pou otorizasyon legal"
+      },
+      "queue": {
+        "title": "Fil apwobasyon",
+        "hint": "Chak demann bezwen de admin diferan. Premye apwobasyon an anrejistre ak ki moun ak kilè. Dezyèm apwobasyon an, pa yon lòt admin, bay aksè. Oto-apwobasyon pa pèmèt.",
+        "none": "Pa gen demann aksè k ap tann.",
+        "approvals": "{{count}} apwobasyon sou 2",
+        "awaitingFirst": "ap tann premye admin",
+        "awaitingSecond": "ap tann dezyèm admin",
+        "firstApprovalBy": "Premye apwobasyon: {{name}}, {{date}}",
+        "secondApprovalBy": "Dezyèm apwobasyon: {{name}}, {{date}}",
+        "identityBlocked": "Verifikasyon idantite nesesè",
+        "retryActivation": "Eseye aktive ankò",
+        "approve": "Apwouve",
+        "deny": "Refize",
+        "denyTitle": "Refize demann aksè sa a?",
+        "denyBody": "Pou refize, ou bezwen yon rezon, epi rezon an ekri nan jounal odit la.",
+        "alreadyApproved": "Ou te deja apwouve demann sa a",
+        "ownRequest": "Ou pa ka apwouve pwòp demann ou",
+        "noInvite": "Pa gen envitasyon ankò",
+        "reverifyCallout": "Moun sa a deja gen yon aksè pou fonksyon sa a, men verifikasyon idantite li manke oswa li ekspire. Mande li pou li fè verifikasyon idantite a ankò olye ou voye yon lòt envitasyon.",
+        "reverifyLink": "Revize idantite li",
+        "errorGeneric": "Sa pa t mache. Tanpri eseye ankò."
+      },
+      "didit": {
+        "title": "Rezime idantite Didit",
+        "loading": "Ap chaje rezime idantite...",
+        "verified": "Verifye",
+        "stale": "Verifye, ekspire",
+        "notVerified": "Pa verifye",
+        "nameMatches": "Non an matche ak kont lan",
+        "documentType": "Kalite dokiman",
+        "verifiedAt": "Verifye",
+        "warnings": "Avètisman",
+        "duplicate": "Endikatè doub",
+        "warningsUnavailable": "Pa disponib",
+        "warningsNone": "Okenn",
+        "duplicateYes": "Posib matche ak yon lòt kont",
+        "duplicateNo": "Pa gen doub yo jwenn",
+        "notAvailable": "Pa disponib",
+        "minimalVisibility": "Vizibilite minimòm: nimewo dokiman, ID nasyonal, adrès ak imaj dokiman pa janm parèt nan revizyon sa a."
+      },
+      "invites": {
+        "title": "Envitasyon",
+        "hint": "Envitasyon yo mare ak yon imèl verifye anvan enskripsyon. Yon envitasyon pou kont li pa bay anyen: verifikasyon Didit la ak apwobasyon de admin yo toujou aplike.",
+        "email": "Imèl",
+        "feature": "Fonksyon",
+        "expiry": "Ekspirasyon",
+        "days": "{{count}} jou",
+        "send": "Voye envitasyon",
+        "none": "Pa gen envitasyon k ap tann.",
+        "expires": "Ekspire",
+        "expiringSoon": "Prèt pou ekspire: {{date}}",
+        "revoke": "Anile",
+        "revokeTitle": "Anile envitasyon sa a?",
+        "revokeBody": "Pou anile, ou bezwen yon rezon, epi rezon an ekri nan jounal odit la.",
+        "revokeNote": "Pou anile yon envitasyon, ou bezwen yon rezon, epi rezon an ekri nan jounal odit la.",
+        "invalidEmail": "Antre yon adrès imèl ki valab anvan."
+      },
+      "tiers": {
+        "title": "Nivo fonksyon",
+        "hint": "Monte nivo a ale soti sou envitasyon sèlman pou rive pro epi piblik, epi tounen menm jan an. Chak chanjman nivo bezwen de admin diferan, menm jan ak yon apwobasyon aksè.",
+        "feature": "Fonksyon",
+        "tier": "Nivo aktyèl",
+        "change": "Chanjman",
+        "pendingRequests": "{{count}} demann k ap tann",
+        "pendingChange": "{{count}} apwobasyon sou {{total}}",
+        "pendingChangeDetail": "{{from}} pou rive {{to}}",
+        "approve": "Apwouve",
+        "reject": "Rejte",
+        "rejectTitle": "Rejte chanjman nivo sa a?",
+        "rejectBody": "Pou rejte, ou bezwen yon rezon, epi rezon an ekri nan jounal odit la.",
+        "proposeTitle": "Pwopoze yon chanjman nivo pou {{name}}?",
+        "proposeBody": "Chanje nivo a soti {{from}} pou rive {{to}}? Yon dezyèm admin diferan dwe apwouve li anvan li pran efè.",
+        "propose": "Pwopoze chanjman",
+        "graduateTo": "Monte nan {{level}}",
+        "demoteTo": "Desann nan {{level}}",
+        "heldBlocksGraduation": "Bloke pou otorizasyon legal: monte nivo a bloke jiskaske yo retire blokaj la",
+        "footnote": "Lang ak koulè nivo yo matche ak Kontwòl aksè: piblik (vèt), pro (vyolèt), sou envitasyon sèlman (zoranj), etenn (gri). Yon chanjman nivo ka retounen pa menm chemen de admin an."
+      },
+      "audit": {
+        "title": "Jounal odit",
+        "hint": "Chak apwobasyon, refi, chanjman nivo ak anilasyon anrejistre ak ki moun ki te fè li ak kilè. Anyen nan jounal sa a pa montre detay dokiman.",
+        "none": "Pa gen antre odit pou kounye a.",
+        "when": "Kilè",
+        "admin": "Ki moun",
+        "feature": "Fonksyon",
+        "action": "Kisa"
+      },
+      "toast": {
+        "requestFirstApproved": "Premye apwobasyon an anrejistre. Yon dezyèm admin diferan dwe apwouve.",
+        "requestIdentityBlocked": "Dezyèm apwobasyon an anrejistre, men verifikasyon idantite nesesè anvan aksè a aktive.",
+        "requestApproved": "Aksè yo bay.",
+        "requestDenied": "Demann aksè a refize.",
+        "inviteSent": "Envitasyon an voye.",
+        "inviteRevoked": "Envitasyon an anile.",
+        "tierApproved": "Chanjman nivo a apwouve epi aplike.",
+        "tierRejected": "Chanjman nivo a rejte.",
+        "tierProposed": "Chanjman nivo a pwopoze. Yon dezyèm admin dwe apwouve li.",
+        "legalHoldCleared": "Blokaj legal la retire.",
+        "legalHoldClearRejected": "Yo rejte demann pou retire blokaj legal la.",
+        "legalHoldClearRequested": "Yo mande retire blokaj la. Yon dezyèm admin dwe apwouve li.",
+        "legalHoldSet": "Blokaj legal la mete."
+      },
+      "errorGeneric": "Sa pa t mache. Tanpri eseye ankò."
+    }
   }
 }
