@@ -831,6 +831,10 @@ app.use('/api/oxsteed-credit', oxsteedCreditRoutes);
 // the router's mutation limiter and no-store headers explicitly. The POST
 // is rate-limited like every other credit mutation; the GET is read-only
 // so it takes the no-store headers only.
+// D-1287 (#888-3): the mounts stay outside the router, but the apply
+// endpoint is inside the Credit launch gate: applyForCreditParticipation
+// requires the oxsteed_credit_enabled flag (the operator freeze does not
+// block applications; an application creates a pending row, no money moves).
 const { creditMutationLimiter } = require('./middleware/rateLimiter');
 const { noStoreCreditResponse } = require('./routes/oxsteedCredit');
 app.post(

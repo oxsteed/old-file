@@ -3,7 +3,10 @@ const raw=process.env.ACCESS_TEST_DATABASE_URL;
 if(raw){const url=new URL(raw);if(!['127.0.0.1','localhost'].includes(url.hostname)||url.pathname!=='/credit_statement_test')throw new Error('Disposable team database required');process.env.DATABASE_URL=raw;}
 jest.unmock('pg');jest.unmock('../db');jest.unmock('../utils/transaction');
 jest.mock('../middleware/auth',()=>({authenticate:(req,res,next)=>{const id=req.get('x-team-user');if(!id)return res.sendStatus(401);req.user={id};next();}}));
+jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn().mockResolvedValue({ success: true }) }));
 const crypto=require('crypto'),db=require('../db'),service=require('../services/businessTeamReadiness'),{applyStaffOffboarding}=require('../services/staffOffboarding');
+const { sendNotification } = require('../services/notificationService');
+const { runBusinessTeamTaskDueNoticesJob } = require('../jobs/businessTeamTaskDueNotices');
 const owner=crypto.randomUUID(),member=crypto.randomUUID(),coworker=crypto.randomUUID(),other=crypto.randomUUID();let businessId,otherBusiness,membershipId;
 const describeDb=raw?describe:describe.skip;
 const task=(extra={})=>({kind:'task',title:'Call customer after service',due_at:'2020-01-01T12:00:00Z',assignee_id:member,requestId:crypto.randomUUID(),...extra});
@@ -37,6 +40,37 @@ describeDb('scoped team guides, policy history, due reminders and offboarding',(
   await service.completeTask(businessId,member,created.id,{status:'completed',expectedVersion:1});
   await expect(service.completeTask(businessId,member,created.id,{status:'open',expectedVersion:1})).rejects.toMatchObject({statusCode:409});
   expect((await service.read(businessId,member)).overdue_count).toBe(0);
+ });
+ test('BO-A8/A9: creation notifies the assignee once, and the due sweeper notifies once when due',async()=>{
+  sendNotification.mockClear();
+  const input=task({title:'Sweep me creation'}),created=await service.createTask(businessId,owner,input);
+  expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: member, type: 'business_task_created_for_you' }));
+  expect(sendNotification.mock.calls.filter(([c])=>c.type==='business_task_created_for_you')).toHaveLength(1);
+  // An idempotent replay sends nothing more.
+  await service.createTask(businessId,owner,input);
+  expect(sendNotification.mock.calls.filter(([c])=>c.type==='business_task_created_for_you')).toHaveLength(1);
+  // A self-assigned reminder sends nothing.
+  await service.createTask(businessId,member,task({kind:'reminder',title:'My own reminder',due_at:'2030-01-01T12:00:00Z'}));
+  expect(sendNotification.mock.calls.filter(([c])=>c.type==='business_task_created_for_you')).toHaveLength(1);
+  // Due sweep: one open overdue task, one open future task, one completed overdue task.
+  const insert=(due,status='open')=>db.query(`INSERT INTO business_team_tasks(business_id,assignee_id,created_by,request_id,kind,title,due_at,status) VALUES($1,$2,$3,$4,'task','Sweep fixture',$5,$6) RETURNING id`,[businessId,member,owner,crypto.randomUUID(),due,status]).then((r)=>r.rows[0].id);
+  const dueId=await insert('2020-01-01T12:00:00Z'),futureId=await insert('2030-01-01T12:00:00Z'),doneId=await insert('2020-01-01T12:00:00Z','completed');
+  try{
+   sendNotification.mockClear();
+   const first=await runBusinessTeamTaskDueNoticesJob(db);
+   expect(first.examined).toBeGreaterThanOrEqual(1);
+   const dueCalls=sendNotification.mock.calls.filter(([c])=>c.type==='business_task_due'&&c.data.taskId===dueId);
+   expect(dueCalls).toHaveLength(1);
+   expect(sendNotification.mock.calls.filter(([c])=>c.type==='business_task_due'&&[futureId,doneId].includes(c.data.taskId))).toHaveLength(0);
+   expect((await db.query('SELECT due_notified_at FROM business_team_tasks WHERE id=$1',[dueId])).rows[0].due_notified_at).not.toBeNull();
+   expect((await db.query('SELECT due_notified_at FROM business_team_tasks WHERE id=$1',[futureId])).rows[0].due_notified_at).toBeNull();
+   // A second sweep never nags again.
+   sendNotification.mockClear();
+   await runBusinessTeamTaskDueNoticesJob(db);
+   expect(sendNotification.mock.calls.filter(([c])=>c.type==='business_task_due'&&c.data.taskId===dueId)).toHaveLength(0);
+  }finally{
+   await db.query('DELETE FROM business_team_tasks WHERE id=ANY($1::uuid[])',[[dueId,futureId,doneId,created.id]]);
+  }
  });
  test('competing publications and request retries cannot duplicate versions or tasks',async()=>{
   const input={kind:'policy',title:'Tool storage policy',body:'Lock tools after the shift.',expectedVersion:0};

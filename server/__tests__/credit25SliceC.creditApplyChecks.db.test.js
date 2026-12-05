@@ -21,11 +21,10 @@
  *  4. admin enroll rejects a soft-deleted / suspended / unpublished
  *     business with the same codes as apply.
  *
- * The apply-path currency itself is NOT asserted here: a first self-serve
- * apply is blocked by migration 488's admin-provenance trigger (verified
- * Slice C, held for Emile's call), so the inserted row never exists to
- * read back. It is covered by the mocked test in
- * creditParticipantPhase1.test.js, which captures the INSERT params.
+ * The apply-path currency is asserted below (D-1286): the self-serve
+ * apply is no longer blocked by migration 488's admin-provenance
+ * trigger, so the inserted row exists to read back. The mocked test in
+ * creditParticipantPhase1.test.js captures the INSERT params.
  *
  * Runs against the shared credit_statement_test DB (explicit opt-in).
  */
@@ -60,8 +59,10 @@ dbDescribe('BO-16: Credit application business checks + currency', () => {
   const OWNER_ID = crypto.randomUUID();
 
   let pool;
+  let railWasEnabled = null;
   let usdBusinessId;
   let eurBusinessId;
+  let eurApplyBusinessId;
   let afnBusinessId;
   let deletedBusinessId;
   let suspendedBusinessId;
@@ -87,6 +88,14 @@ dbDescribe('BO-16: Credit application business checks + currency', () => {
 
   beforeAll(async () => {
     pool = require('../db');
+    // D-1287 (#888-3): the apply endpoint sits inside the Credit launch
+    // gate, so these tests run with the rail flag on (production ships it
+    // on). The prior flag state is restored in afterAll so other suites
+    // keep seeing the flag as they left it.
+    const { rows: flagRows } = await pool.query(`SELECT is_enabled FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+    railWasEnabled = flagRows.length ? flagRows[0].is_enabled : null;
+    await pool.query(`INSERT INTO feature_flags (key, is_enabled, description) VALUES ('oxsteed_credit_enabled', TRUE, 'slice-c apply test')
+      ON CONFLICT (key) DO UPDATE SET is_enabled = TRUE`);
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
        VALUES ($1, $2, 'x', 'Slice', 'Admin', 'super_admin', TRUE, TRUE, TRUE)`,
@@ -99,10 +108,30 @@ dbDescribe('BO-16: Credit application business checks + currency', () => {
     );
     usdBusinessId = await makeBusiness();
     eurBusinessId = await makeBusiness({ currencyCode: 'EUR' });
+    eurApplyBusinessId = await makeBusiness({ currencyCode: 'EUR' });
     afnBusinessId = await makeBusiness({ currencyCode: 'AFN' });
     deletedBusinessId = await makeBusiness({ deleted: true });
     suspendedBusinessId = await makeBusiness({ isActive: false });
     unpublishedBusinessId = await makeBusiness({ isListed: false });
+  });
+
+  afterAll(async () => {
+    if (railWasEnabled === null) {
+      await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+    } else {
+      await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
+    }
+  });
+
+  test('D-1287 (#888-3): apply is refused while the Credit rail is off', async () => {
+    await pool.query(`UPDATE feature_flags SET is_enabled = FALSE WHERE key = 'oxsteed_credit_enabled'`);
+    try {
+      await expect(applyForCreditParticipation({
+        userId: OWNER_ID, participantType: 'business', businessId: usdBusinessId,
+      })).rejects.toMatchObject({ code: 'credit_rail_suspended', status: 503 });
+    } finally {
+      await pool.query(`UPDATE feature_flags SET is_enabled = TRUE WHERE key = 'oxsteed_credit_enabled'`);
+    }
   });
 
   test('apply rejects a soft-deleted business as not found', async () => {
@@ -133,6 +162,18 @@ dbDescribe('BO-16: Credit application business checks + currency', () => {
       [participant.partnerId],
     );
     expect(rows[0].settlement_currency_code).toBe('EUR');
+  });
+
+  test('D-1286 (#888-2): self-serve apply creates the partner in the business currency, not USD', async () => {
+    const { participant, partnerId } = await applyForCreditParticipation({
+      userId: OWNER_ID, participantType: 'business', businessId: eurApplyBusinessId,
+    });
+    expect(participant).toBeDefined();
+    const { rows } = await pool.query(
+      'SELECT settlement_currency_code, created_by, status FROM oxsteed_credit_partners WHERE id = $1',
+      [partnerId],
+    );
+    expect(rows[0]).toEqual({ settlement_currency_code: 'EUR', created_by: OWNER_ID, status: 'pending' });
   });
 
   test('admin enroll fails closed on an unsupported business currency', async () => {

@@ -50368,7 +50368,10 @@
       "verificationTitle": "Lis verifikasyon biznis",
       "check": {
         "name": "Non biznis la",
-        "description": "Deskripsyon omwen 40 karaktè",
+        "category": "Kategori biznis la",
+        "restaurant_profile": "Pwofil restoran an",
+        "menu": "Omwen yon atik ki disponib nan meni an",
+        "description": "Deskripsyon pou kliyan yo",
         "contact_phone": "Telefòn kontak",
         "address": "Vil ak eta biznis la",
         "service_area": "Zòn sèvis",

@@ -767,6 +767,19 @@ function BusinessHubInner() {
   }, [searchParams, businesses, bizId, storageKey]);
 
   useEffect(() => {
+    // D-1288 (#888-4): on the legacy /business-hub route the ?tab= param
+    // is a deep link, not a one-time default: follow it when it changes
+    // while mounted (back/forward, or a link opened in the same tab).
+    // The workspace route keeps its tab in the path and is handled by the
+    // route effect below. The settle logic validates the request against
+    // visible tabs, so an unknown or impermissible tab falls back.
+    if (routeBusinessId) return;
+    const urlTab = searchParams.get('tab');
+    if (!urlTab || urlTab === requestedTab) return;
+    setTab(urlTab);
+  }, [searchParams, requestedTab, routeBusinessId]);
+
+  useEffect(() => {
     // Only mirror tab into ?tab= when we're on /business-hub (legacy URL).
     // When on /business/:id/workspace, the tab lives in the path itself.
     if (routeBusinessId) return;

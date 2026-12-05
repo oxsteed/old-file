@@ -6862,7 +6862,8 @@
       "validation": "Algunas respuestas requieren atención.",
       "generic": "Algo salió mal. Inténtalo de nuevo.",
       "alreadyOpen": "Ya tienes una solicitud abierta para esto.",
-      "alreadyGranted": "Ya tienes este acceso."
+      "alreadyGranted": "Ya tienes este acceso.",
+      "grantNotExpired": "Solo un permiso que ya venció puede marcarse como vencido. Revoca un permiso activo en su lugar."
     },
     "openApplications": "Abrir solicitudes",
     "admin": {
@@ -6889,6 +6890,7 @@
           "failed": "Fallido",
           "reference": "Referencia",
           "referenceHelp": "La cuenta o el id de credencial que reporta el equipo.",
+          "referenceRequired": "Se requiere una referencia cuando el informe se emite.",
           "note": "Nota",
           "report": "Reportar emisión",
           "reported": "Emisión reportada.",

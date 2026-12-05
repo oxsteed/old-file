@@ -394,6 +394,32 @@ describeDb('Group 14 Slice 5h: handle access changes (736-740)', () => {
     expect(await audienceNotices(applicant.id, 'invest_reporting_audience_removed')).toHaveLength(0);
   });
 
+  test('G17-B1: expire refuses a live grant and marks only a grant past its expiry expired', async () => {
+    const applicant = await makeUser('customer');
+    const requestId = await seedInvestorRequest(applicant, ['overview']);
+    const body = await approveInvestorRequest(requestId);
+    const expire = async () => {
+      const { rows } = await pool.query(`SELECT version FROM access_grants WHERE id = $1`, [body.grantId]);
+      return postAs(investorReviewer, `/api/admin/access-requests/grants/${body.grantId}`, { action: 'expire', expectedVersion: rows[0].version, reasonCode: 'policy_not_met' });
+    };
+    // No expiry set: a live grant is revoked, never expired.
+    const noExpiry = await expire();
+    expect(noExpiry.status).toBe(409);
+    expect(noExpiry.body.code).toBe('grant_not_expired');
+    // A future expiry is still live.
+    await pool.query(`UPDATE access_grants SET expires_at = NOW() + INTERVAL '1 day' WHERE id = $1`, [body.grantId]);
+    const future = await expire();
+    expect(future.status).toBe(409);
+    expect(future.body.code).toBe('grant_not_expired');
+    // Past expiry: expire aligns the stored status.
+    await pool.query(`UPDATE access_grants SET expires_at = NOW() - INTERVAL '1 day' WHERE id = $1`, [body.grantId]);
+    const past = await expire();
+    expect(past.status).toBe(200);
+    expect(past.body.grant.status).toBe('expired');
+    const { rows: [g] } = await pool.query(`SELECT status FROM access_grants WHERE id = $1`, [body.grantId]);
+    expect(g.status).toBe('expired');
+  });
+
   test('737: the removal type is registered on the whole notification surface', async () => {
     // The revoke test above proves the type sends end to end with a
     // non-empty title through the real notifyInvestor path (which

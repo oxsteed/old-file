@@ -5,31 +5,45 @@
 // nothing here publishes a business or changes admin review state.
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
+const { loadBusinessReadiness } = require('../businessSetupReadiness');
 const { fail, invalid, text, int, isoDate } = require('./common');
 
 const check = (key, ok, required = true) => ({ key, ok: Boolean(ok), required });
 
 async function readiness(businessId) {
-  const { rows: [b] } = await pool.query(`SELECT b.*, EXISTS(SELECT 1 FROM business_hours h WHERE h.business_id=b.id AND h.is_closed IS NOT TRUE) AS has_hours_rows
-    FROM businesses b WHERE b.id=$1 AND b.deleted_at IS NULL`, [businessId]);
-  if (!b) fail(404, 'not_found');
+  // D-1279 (BO-A5): the verification checklist comes from the shared
+  // readiness function, so the launch page and the publish gate agree on
+  // what "ready" means. The payouts check passes on the Credit rail
+  // (OxSteed Credit is the default payout method); category is checked
+  // here for the first time. Hours, contact phone and service area stay
+  // visible but no longer block ready_to_publish, and the description
+  // rule is the publish rule (non-empty) rather than the old 40-char bar.
+  const shared = await loadBusinessReadiness(pool, businessId);
+  if (!shared) fail(404, 'not_found');
+  const b = shared.row;
+  const byId = new Map(shared.checks.map((c) => [c.id, c]));
   const { rows: services } = await pool.query(`SELECT s.id, s.name, s.description, s.base_price_cents, s.price, s.duration_minutes, s.duration,
       s.is_active, s.allow_online_booking, s.paused_at, s.paused_until, s.pause_reason, s.region_mode,
       (SELECT COUNT(*)::int FROM business_service_staff ss WHERE ss.service_id=s.id AND ss.is_available IS NOT FALSE) AS staff_count
     FROM business_services s WHERE s.business_id=$1 AND s.deleted_at IS NULL ORDER BY s.sort_order, s.id`, [businessId]);
-  const hours = b.has_hours_rows || (b.business_hours_json && Object.keys(b.business_hours_json).length > 0);
+  // Service businesses show the description row; restaurants show their
+  // profile and menu rows instead (the shared function checks one or the
+  // other per kind, never both).
   const verification = [
-    check('name', b.business_name && b.business_name.trim().length >= 2),
-    check('description', b.description && b.description.trim().length >= 40),
-    check('contact_phone', b.phone && String(b.phone).replace(/\D/g, '').length >= 7),
-    check('address', b.address_city && b.address_state),
-    check('service_area', (b.service_city && b.service_state) || Number(b.service_radius_miles) > 0),
-    check('hours', hours),
-    check('payouts', b.stripe_charges_enabled && b.stripe_payouts_enabled),
-    check('logo', b.logo_url, false),
-    check('cover_photo', b.cover_photo_url || b.cover_image_url, false),
-    check('tax_id', b.ein, false),
-    check('verified_badge', b.is_business_verified, false),
+    check('name', byId.get('name').complete),
+    check('category', byId.get('category').complete),
+    ...(shared.kind === 'restaurant'
+      ? [check('restaurant_profile', byId.get('restaurant_profile').complete), check('menu', byId.get('menu').complete)]
+      : [check('description', byId.get('description').complete)]),
+    check('contact_phone', byId.get('contact_phone').complete, false),
+    check('address', byId.get('location').complete),
+    check('service_area', byId.get('service_area').complete, false),
+    check('hours', byId.get('hours').complete, false),
+    check('payouts', byId.get('payouts').complete),
+    check('logo', byId.get('logo').complete, false),
+    check('cover_photo', byId.get('cover_photo').complete, false),
+    check('tax_id', byId.get('tax_id').complete, false),
+    check('verified_badge', byId.get('verified_badge').complete, false),
   ];
   const now = Date.now();
   const servicePublication = services.map(s => {

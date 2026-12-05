@@ -5,19 +5,13 @@
  * status of their own Credit applications (GET
  * /api/oxsteed-credit/participants/me) instead of a static "submitted".
  *
- * KNOWN DEFECT (HELD, needs Emile's call): the self-serve apply path
- * itself is rejected on a migrated database. applyForCreditParticipation
- * inserts the oxsteed_credit_partners row with created_by = the applicant,
- * and migration 488's trigger requires an active administrator creator,
- * so every self-serve application fails with
- * "OxSteed Credit control records require an active administrator
- * creator" (23514). The only exemption is the dual-posting auto-provision
- * carve-out, which the apply path must not misuse as a marker. Widening
- * the guard is a money-control decision: hold the fix and ask Emile
- * whether self-serve pending partner rows may carry the attributed
- * applicant as creator, or whether apply becomes admin-initiated.
- * The test below reproduces the defect against unmodified code; flip it
- * to expect success when the guard call is made.
+ * D-1286 (#888-2): the self-serve apply guard call is made. Migration
+ * 20261205134300 widens migration 488's creator guard with a narrow
+ * carve-out: a pending partner row whose creator is an active user (and
+ * who owns the linked business when one is set) may be inserted by the
+ * applicant. Activation still needs admin approval; a pending row
+ * confers nothing. The test below proves a self-serve application now
+ * succeeds at base instead of failing with 23514.
  *
  * The GET-me tests therefore seed participant rows the legitimate way an
  * admin registration would (partner created_by an active admin), which
@@ -66,8 +60,18 @@ ddescribe('my Credit participant status (real database)', () => {
     app.use(require('../middleware/errorHandler').errorHandler);
 
     admin = await makeUser('super_admin');
+    // D-1287 (#888-3): the apply endpoint sits inside the Credit launch
+    // gate, so these tests run with the rail flag on (production ships it
+    // on). The flag is removed in afterAll; this is a disposable DB.
+    await pool.query(`INSERT INTO feature_flags (key, is_enabled, description) VALUES ('oxsteed_credit_enabled', TRUE, 'pr804-b apply test')
+      ON CONFLICT (key) DO UPDATE SET is_enabled = TRUE`);
   });
-  afterAll(async () => { if (pool) await pool.end(); });
+  afterAll(async () => {
+    if (pool) {
+      await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`).catch(() => {});
+      await pool.end();
+    }
+  });
 
   async function makeUser(role = 'customer') {
     const id = crypto.randomUUID();
@@ -190,11 +194,37 @@ ddescribe('my Credit participant status (real database)', () => {
     expect(await signupIntent.pendingIntents(user.id)).toHaveLength(0);
   });
 
-  test('KNOWN DEFECT (HELD): self-serve apply is rejected by the migration 488 creator guard', async () => {
+  test('D-1287 (#888-3): self-serve apply is refused while the Credit rail is off', async () => {
     const user = await makeUser();
     await pool.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [user.id]);
-    const { nextError } = await applyAs(user, { participantType: 'helper' });
-    expect(nextError).not.toBeNull();
-    expect(nextError.message).toMatch('OxSteed Credit control records require an active administrator creator');
+    await pool.query(`UPDATE feature_flags SET is_enabled = FALSE WHERE key = 'oxsteed_credit_enabled'`);
+    try {
+      const { nextError } = await applyAs(user, { participantType: 'helper' });
+      expect(nextError).not.toBeNull();
+      expect(nextError.code).toBe('credit_rail_suspended');
+      expect(nextError.statusCode).toBe(503);
+    } finally {
+      await pool.query(`UPDATE feature_flags SET is_enabled = TRUE WHERE key = 'oxsteed_credit_enabled'`);
+    }
+    // The gate admits a legitimate apply once the rail is on.
+    const { nextError: okError } = await applyAs(user, { participantType: 'helper' });
+    expect(okError).toBeNull();
+  });
+
+  test('D-1286 (#888-2): self-serve apply succeeds at base (migration 488 carve-out)', async () => {
+    const user = await makeUser();
+    await pool.query('INSERT INTO helper_profiles (user_id) VALUES ($1)', [user.id]);
+    const { res, nextError } = await applyAs(user, { participantType: 'helper' });
+    expect(nextError).toBeNull();
+    expect(res.statusCode).toBe(201);
+    const { rows: [partner] } = await pool.query(
+      `SELECT p.created_by, p.status FROM oxsteed_credit_partners p
+        JOIN credit_participants cp ON cp.partner_id = p.id
+       WHERE cp.user_id = $1 AND cp.participant_type = 'helper'`, [user.id]);
+    expect(partner).toEqual({ created_by: user.id, status: 'pending' });
+    const me = await getMe(user);
+    expect(me.status).toBe(200);
+    expect(me.body.participants).toHaveLength(1);
+    expect(me.body.participants[0]).toMatchObject({ participantType: 'helper', status: 'pending' });
   });
 });

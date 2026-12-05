@@ -308,6 +308,28 @@ ddescribe('PR #804 Track E', () => {
       expect(projection.investorAudience.opportunityIds).toEqual([String(opportunityId)]);
     });
 
+    test('D-1293 (G17-B12): the audience expires_at is not an expiry source; the grant is', async () => {
+      const userId = await makeUser();
+      const businessId = await makeBusiness(userId);
+      const opportunityId = await makeOpportunity(businessId, userId);
+      const grantId = await grant(userId, 'investor.reporting');
+      // A stale audience expires_at must not hide a live grant's audience.
+      await pool.query(
+        `INSERT INTO investor_reporting_audiences (user_id, grant_id, audience_key, datasets, entity_ids, opportunity_ids, expires_at)
+         VALUES ($1, $2, 'track-e-stale-audience', ARRAY['overview'], $3, $4, '2020-01-01T00:00:00.000Z')`,
+        [userId, grantId, [businessId], [opportunityId]],
+      );
+      const projection = await accessService.getProjection(userId, pool);
+      expect(projection.personal).toContain('investor.reporting');
+      expect(projection.investorAudience.audienceKey).toBe('track-e-stale-audience');
+      expect(projection.investorAudience.expiresAt).toBeUndefined();
+      // A past grant expires_at denies the capability outright.
+      await pool.query(`UPDATE access_grants SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = $1`, [grantId]);
+      const expired = await accessService.getProjection(userId, pool);
+      expect(expired.personal).not.toContain('investor.reporting');
+      expect(expired.investorAudience).toBeUndefined();
+    });
+
     test('two live audience rows still yield exactly one audience: the latest (D-750)', async () => {
       const userId = await makeUser();
       const businessId = await makeBusiness(userId);

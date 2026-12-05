@@ -47,6 +47,7 @@ const { startCareersJobs } = require('../jobs/careersJobs');
 const { startChatQuoteExpiryJob } = require('../jobs/chatQuoteExpiryJob');
 const { startQuoteDeadlineNoticesJob } = require('../jobs/quoteDeadlineNotices');
 const { startBidDeadlineNoticesJob } = require('../jobs/bidDeadlineNotices'); // Group 4 Slice B (164)
+const { startBusinessTeamTaskDueNoticesJob } = require('../jobs/businessTeamTaskDueNotices'); // D-1284 (BO-A8/A9)
 const { startDriverDocumentRenewalNoticesJob } = require('../jobs/driverDocumentRenewalNotices'); // Group 9 Slice A (453)
 const { startDeliveryOfferExpiryJob } = require('../jobs/deliveryOfferExpiryNotices'); // Group 9 Slice B (457)
 const { startDeliveryOfferDigestJob } = require('../jobs/deliveryOfferDigest'); // Group 9 partials Wave 2 Batch M (456)
@@ -237,6 +238,7 @@ class BackgroundWorkers {
       startChatQuoteExpiryJob();
       startQuoteDeadlineNoticesJob();
       startBidDeadlineNoticesJob();
+      startBusinessTeamTaskDueNoticesJob();
       startSupplierReturnStaleApprovalNoticesJob();
       startDriverDocumentRenewalNoticesJob();
       startDeliveryOfferExpiryJob();

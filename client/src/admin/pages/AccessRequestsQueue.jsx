@@ -1151,6 +1151,12 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   };
   const doIssuance = async () => {
     if (busy === 'issuance') return;
+    // D-1292 (G17-B7): an issued report requires a reference. Refuse
+    // locally so the reviewer sees the requirement before the call.
+    if (issuanceOutcome === 'issued' && !issuanceReference.trim()) {
+      toast.error(t('progressiveAccess.admin.provisioning.routing.referenceRequired', { ns: NS }));
+      return;
+    }
     setBusy('issuance');
     try {
       await adminReportProvisioningIssuance(req.id, issuanceOutcome, issuanceReference.trim() || undefined, issuanceNote.trim() || undefined, req.version);
@@ -1718,7 +1724,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </label>
                         <button
                           type="button"
-                          disabled={busy === 'issuance'}
+                          disabled={busy === 'issuance' || (issuanceOutcome === 'issued' && !issuanceReference.trim())}
                           onClick={doIssuance}
                           className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_issuance_report"
@@ -1893,6 +1899,7 @@ function GrantChangesSection({ t, locale }) {
       await load();
     } catch (err) {
       if (errorCode(err) === 'grant_version_conflict') toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
+      else if (errorCode(err) === 'grant_not_expired') toast.error(t('progressiveAccess.errors.grantNotExpired', { ns: NS }));
       else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
       setBusy(null);
@@ -1929,6 +1936,10 @@ function GrantChangesSection({ t, locale }) {
 
   const grant = detail?.grant || null;
   const pendingFollowup = (detail?.changes || []).find((c) => c.followup && c.followup.status === 'pending');
+  // D-1283 (G17-B1): Expire only aligns a grant past its expiry with the
+  // stored status; a live grant is revoked, never expired. The button
+  // shows only when the grant carries a past expires_at.
+  const grantExpired = Boolean(grant?.expiresAt) && new Date(grant.expiresAt).getTime() <= Date.now();
 
   return (
     <section aria-labelledby="ar-grant-changes-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
@@ -2102,9 +2113,11 @@ function GrantChangesSection({ t, locale }) {
                       <button type="button" disabled={!!busy} onClick={() => doGrantAction('revoke')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_revoke">
                         {t('progressiveAccess.admin.grantChanges.actions.revoke', { ns: NS })}
                       </button>
-                      <button type="button" disabled={!!busy} onClick={() => doGrantAction('expire')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_expire">
-                        {t('progressiveAccess.admin.grantChanges.actions.expire', { ns: NS })}
-                      </button>
+                      {grantExpired && (
+                        <button type="button" disabled={!!busy} onClick={() => doGrantAction('expire')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_expire">
+                          {t('progressiveAccess.admin.grantChanges.actions.expire', { ns: NS })}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

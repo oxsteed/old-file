@@ -576,6 +576,8 @@ const NOTIFICATION_TYPES = [
   { type: 'business_feedback_for_you', group: 'work' },
   { type: 'business_shift_handover', group: 'work' },
   { type: 'business_task_assigned_to_you', group: 'work' },
+  { type: 'business_task_created_for_you', group: 'work' },
+  { type: 'business_task_due', group: 'work' },
   { type: 'business_delegation_proposed', group: 'work' },
   { type: 'business_delegation_answered', group: 'work' },
   { type: 'business_delegation_visits', group: 'work' },

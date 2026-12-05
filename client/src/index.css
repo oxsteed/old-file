@@ -945,6 +945,19 @@ html:not(.dark) .hover\:bg-red-800:hover { background-color: #fecaca !important;
 html:not(.dark) .hover\:bg-green-800:hover { background-color: #bbf7d0 !important; }
 html:not(.dark) .hover\:bg-blue-800:hover  { background-color: #bfdbfe !important; }
 
+/* Slice A (#888-5): CreditApplyPage light-mode contrast. The page uses
+   dark-only inner classes with no light override, so in light mode dark
+   translucent panels met dark-remapped text. Same pattern as Slice D:
+   darken the text past 4.5:1 and remap the panels to light surfaces. */
+html:not(.dark) .bg-gray-950\/40 { background-color: rgba(248,250,252,0.92) !important; }
+html:not(.dark) .text-emerald-400 { color: #047857 !important; }
+html:not(.dark) .text-emerald-400\/80 { color: rgba(4,120,87,0.8) !important; }
+html:not(.dark) .text-amber-400 { color: #b45309 !important; }
+html:not(.dark) .text-amber-300 { color: #92400e !important; }
+html:not(.dark) .hover\:text-orange-300:hover { color: #c2410c !important; }
+html:not(.dark) .bg-red-950\/25 { background-color: #fef2f2 !important; }
+html:not(.dark) .bg-emerald-950\/25 { background-color: #ecfdf5 !important; }
+
 /* ═══════════════════════════════════════════════════════════════
    Utilities
    ═══════════════════════════════════════════════════════════════ */

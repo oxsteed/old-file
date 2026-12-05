@@ -50368,7 +50368,10 @@
       "verificationTitle": "Lista de verificación del negocio",
       "check": {
         "name": "Nombre del negocio",
-        "description": "Descripción de al menos 40 caracteres",
+        "category": "Categoría del negocio",
+        "restaurant_profile": "Perfil del restaurante",
+        "menu": "Al menos un plato disponible en el menú",
+        "description": "Descripción para los clientes",
         "contact_phone": "Teléfono de contacto",
         "address": "Ciudad y estado del negocio",
         "service_area": "Zona de servicio",

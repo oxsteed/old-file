@@ -6862,7 +6862,8 @@
       "validation": "Some answers need attention.",
       "generic": "Something went wrong. Please try again.",
       "alreadyOpen": "You already have an open application for this.",
-      "alreadyGranted": "You already have this access."
+      "alreadyGranted": "You already have this access.",
+      "grantNotExpired": "Only a grant past its expiry can be marked expired. Revoke a live grant instead."
     },
     "openApplications": "Open applications",
     "admin": {
@@ -6889,6 +6890,7 @@
           "failed": "Failed",
           "reference": "Reference",
           "referenceHelp": "The account or credential id the team reports.",
+          "referenceRequired": "A reference is required when the report is issued.",
           "note": "Note",
           "report": "Report issuance",
           "reported": "Issuance reported.",

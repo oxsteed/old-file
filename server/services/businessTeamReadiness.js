@@ -1,5 +1,6 @@
 'use strict';
 const pool=require('../db'),{withTransaction}=require('../utils/transaction'),AppError=require('../utils/appError');
+const { notify } = require('./businessOwner/common');
 const fail=(status,code)=>{throw new AppError(code,status,code);};
 const uuid=value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value||'');
 function text(value,max){if(typeof value!=='string'||!value.trim()||value.length>max)fail(400,'validation_failed');return value.trim();}
@@ -71,7 +72,8 @@ async function createTask(businessId,userId,body){
  // D-464 (267, G5-16): an optional job link, validated against the real
  // jobs table; a null job_id means an unlinked task.
  const jobId=body.job_id==null?null:(uuid(body.job_id)?String(body.job_id):fail(400,'validation_failed'));
- return withTransaction(pool,async db=>{
+ let fresh=false;
+ const row=await withTransaction(pool,async db=>{
   const {owner,business,membership}=await actor(db,businessId,userId);
   const canAllocate=owner||membership?.role==='manager';
   if(!canAllocate&&(body.kind!=='reminder'||body.assignee_id!==userId))fail(403,'access_required');
@@ -80,8 +82,18 @@ async function createTask(businessId,userId,body){
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`team-task:${userId}:${body.requestId}`]);
   const existing=(await db.query('SELECT * FROM business_team_tasks WHERE created_by=$1 AND request_id=$2',[userId,body.requestId])).rows[0];
   if(existing){if(String(existing.business_id)!==String(businessId)||existing.title!==title||existing.kind!==body.kind||existing.assignee_id!==body.assignee_id||String(existing.job_id||'')!==String(jobId||'')||new Date(existing.due_at).getTime()!==Date.parse(body.due_at))fail(409,'team_record_changed');return existing;}
+  fresh=true;
   return (await db.query('INSERT INTO business_team_tasks(business_id,assignee_id,created_by,request_id,kind,title,due_at,job_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[businessId,body.assignee_id,userId,body.requestId,body.kind,title,body.due_at,jobId])).rows[0];
  },'team_task_create');
+ // D-1284 (BO-A8/A9): notify the assignee once, on creation only. An
+ // idempotent replay sends nothing, and a self-assignment sends nothing.
+ // Best-effort post-commit; a failed send never fails the creation.
+ if(fresh&&String(row.assignee_id)!==String(userId)){
+  await notify(row.assignee_id,'business_task_created_for_you',
+   { businessId, params: { title: row.title, due: new Date(row.due_at).toISOString().slice(0,10) } },
+   `task-created:${row.id}:${row.assignee_id}`,`/business/${businessId}/workspace/my-work`);
+ }
+ return row;
 }
 async function completeTask(businessId,userId,taskId,body){
  if(!uuid(taskId)||!Number.isInteger(body?.expectedVersion)||!['open','completed'].includes(body.status))fail(400,'validation_failed');
