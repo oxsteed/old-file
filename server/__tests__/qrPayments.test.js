@@ -218,6 +218,9 @@ describe('GET /api/qr-payments/public/user/:userId/pay-code', () => {
     expect(sql).toMatch(/u\.deleted_at IS NULL/);
     expect(sql).toMatch(/u\.email_verified = TRUE/);
     expect(sql).toMatch(/u\.onboarding_completed = TRUE/);
+    // Sentry OXSTEED-BACKEND-3S: the join brings in two created_at columns
+    // (qr_payment_codes + users), so the ORDER BY must be qualified.
+    expect(sql).toMatch(/ORDER BY q\.created_at DESC/);
     expect(params[0]).toBe(USER_ID);
   });
 });
