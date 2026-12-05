@@ -6669,14 +6669,37 @@
     "reviewerAsked": "Revizè a mande:",
     "infoDue": "Revizè a te mande yon repons anvan {{date}}.",
     "questionTemplates": {
-      "missing_document": { "title": "Dokiman ki manke", "body": "Tanpri bay dokiman oswa prèv ki manke pou aplikasyon sa a, pou nou ka verifye li." },
-      "clarify_answer": { "title": "Klarifye yon repons", "body": "Tanpri klarifye repons ou a pou nou ka verifye detay yo." },
-      "identity_proof": { "title": "Prèv idantite", "body": "Tanpri bay yon prèv idantite ki koresponn ak non ki sou aplikasyon sa a." },
-      "business_details": { "title": "Detay biznis la", "body": "Tanpri konfime detay biznis la: non legal la, adrès la, ak moun ki ka aji pou biznis la." },
-      "payout_setup": { "title": "Konfigirasyon peman", "body": "Tanpri konplete konfigirasyon peman ou a pou nou ka peye ou si aplikasyon sa a apwouve." },
-      "reports_scope": { "title": "Dimansyon rapò yo", "body": "Tanpri konfime egzakteman ki rapò ou bezwen ak pou ki antite yo." },
-      "franchise_territory": { "title": "Teritwa franchiz la", "body": "Tanpri konfime teritwa w ap aplike pou li a ak plan operasyon ou a." },
-      "custom": { "title": "Ekri pwòp kesyon ou" }
+      "missing_document": {
+        "title": "Dokiman ki manke",
+        "body": "Tanpri bay dokiman oswa prèv ki manke pou aplikasyon sa a, pou nou ka verifye li."
+      },
+      "clarify_answer": {
+        "title": "Klarifye yon repons",
+        "body": "Tanpri klarifye repons ou a pou nou ka verifye detay yo."
+      },
+      "identity_proof": {
+        "title": "Prèv idantite",
+        "body": "Tanpri bay yon prèv idantite ki koresponn ak non ki sou aplikasyon sa a."
+      },
+      "business_details": {
+        "title": "Detay biznis la",
+        "body": "Tanpri konfime detay biznis la: non legal la, adrès la, ak moun ki ka aji pou biznis la."
+      },
+      "payout_setup": {
+        "title": "Konfigirasyon peman",
+        "body": "Tanpri konplete konfigirasyon peman ou a pou nou ka peye ou si aplikasyon sa a apwouve."
+      },
+      "reports_scope": {
+        "title": "Dimansyon rapò yo",
+        "body": "Tanpri konfime egzakteman ki rapò ou bezwen ak pou ki antite yo."
+      },
+      "franchise_territory": {
+        "title": "Teritwa franchiz la",
+        "body": "Tanpri konfime teritwa w ap aplike pou li a ak plan operasyon ou a."
+      },
+      "custom": {
+        "title": "Ekri pwòp kesyon ou"
+      }
     },
     "choose": "Chwazi…",
     "decide": {
@@ -6777,7 +6800,18 @@
       "grantId": "Otorizasyon",
       "view": "Wè resi a",
       "hide": "Kache resi a",
-      "loadFailed": "Pa t kapab chaje resi a."
+      "loadFailed": "Pa t kapab chaje resi a.",
+      "credentialTitle": "Kredansyèl yo te bay",
+      "credentialFingerprint": "Anprent",
+      "credentialStatus": "Estati",
+      "credentialStatuses": {
+        "active": "Aktif",
+        "revoked": "Anile"
+      },
+      "credentialExpires": "Ekspire",
+      "credentialExpiryUnknown": "Enkoni",
+      "credentialLastUsed": "Dènye itilizasyon",
+      "credentialNeverUsed": "Pa janm itilize"
     },
     "reasons": {
       "review_complete": "Revizyon an fini.",
@@ -7466,7 +7500,6 @@
     "bidExpired": "Òf sa a ekspire.",
     "bidExpires": "Òf la ap ekspire {{date}}",
     "reviewChanges": "Revize chanjman travay la epi konfime òf ou ankò"
-
   },
   "quoteWorkspace": {
     "title": "Devi detaye",

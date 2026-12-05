@@ -180,6 +180,27 @@ function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
                   <dd className="text-content">{receipt.grantId}</dd>
                 </div>
               )}
+              {receipt.serviceAccountCredential && (
+                <div className="mt-2 border-t border-border pt-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.receipt.credentialTitle', { ns: NS })}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialFingerprint', { ns: NS })}</dt>
+                    <dd className="font-mono text-content">{receipt.serviceAccountCredential.fingerprintPrefix}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialStatus', { ns: NS })}</dt>
+                    <dd className="text-content">{t(`progressiveAccess.receipt.credentialStatuses.${receipt.serviceAccountCredential.status}`, { ns: NS, defaultValue: receipt.serviceAccountCredential.status })}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialExpires', { ns: NS })}</dt>
+                    <dd className="text-content">{receipt.serviceAccountCredential.expiresAt ? formatDate(receipt.serviceAccountCredential.expiresAt, language) : t('progressiveAccess.receipt.credentialExpiryUnknown', { ns: NS })}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialLastUsed', { ns: NS })}</dt>
+                    <dd className="text-content">{receipt.serviceAccountCredential.lastUsedAt ? formatDate(receipt.serviceAccountCredential.lastUsedAt, language) : t('progressiveAccess.receipt.credentialNeverUsed', { ns: NS })}</dd>
+                  </div>
+                </div>
+              )}
             </dl>
           )}
         </div>

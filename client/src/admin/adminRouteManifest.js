@@ -62,6 +62,10 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   mediaFlags: defineRoute('/admin/media-flags', { grant: 'moderate_content' }),
   // Progressive access (WP-012): reviewer queue; the server scopes it per capability.
   accessRequests: defineRoute('/admin/access-requests', { grant: 'review_access_requests' }),
+  // Group 19 slice 4 (961/G19-A8): service-account credential
+  // inventory; the server scopes the list to the reviewer's
+  // provisioning kinds, same grant as the access queue.
+  serviceAccounts: defineRoute('/admin/service-accounts', { grant: 'review_access_requests' }),
   // OxSteed Invest (Track 4): reviewer queue for participation
   // applications, opportunity publish reviews, closing, and proceeds.
   // No single manifest grant covers the four reviewer permissions, so

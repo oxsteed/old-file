@@ -21,6 +21,7 @@ const reviewService = require('./access/reviewService');
 const privateNotes = require('./access/privateNotes');
 const retention = require('./access/retention');
 const provisioningTeams = require('./access/provisioningTeams');
+const serviceAccountCredentials = require('./serviceAccountCredentials');
 
 // D-1029/D-1032: the kind list lives in triage.js (one definition shared
 // by the scope check, the priority derivation and this service).
@@ -94,6 +95,10 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     acknowledgedAt: row.acknowledged_at || null,
     acknowledgedBy: row.acknowledged_by ? String(row.acknowledged_by) : null,
     acknowledgementNote: row.acknowledgement_note || null,
+    // Group 19 slice 4, 961 (D-1371): the inventory row the issuance
+    // was recorded as, once issuance is reported. Null until then.
+    serviceAccountCredentialId: row.service_account_credential_id
+      ? String(row.service_account_credential_id) : null,
     canHandoff: canRoute && ['not_started', 'failed'].includes(row.issuance_status || 'not_started'),
     canReportIssuance: canRoute && row.issuance_status === 'pending',
     canAcknowledge: canRoute && row.issuance_status === 'issued' && !row.acknowledged_at,
@@ -778,6 +783,12 @@ async function getForReview({ reviewerId, id }) {
  * D-1054 (Group 17 slice 6, 876): the reason prefers the row's current
  * decision note, so a corrected note is the one the receipt quotes;
  * the reference stays the approve/decline history row.
+ *
+ * Group 19 slice 4, 961 (D-1371): once issuance is recorded, the
+ * receipt carries the inventory row id and its public summary, so the
+ * receipt is joinable to the credential inventory. grantId stays null:
+ * a grant is an access-control grant, a different concept from an
+ * issued credential; the linkage is serviceAccountCredentialId.
  */
 async function buildReceipt(row, db = pool) {
   const { rows } = await db.query(
@@ -788,6 +799,27 @@ async function buildReceipt(row, db = pool) {
     [row.id],
   );
   const decisionRow = rows[0] || null;
+  let serviceAccountCredential = null;
+  if (row.service_account_credential_id) {
+    const { rows: credRows } = await db.query(
+      'SELECT * FROM service_account_credentials WHERE id = $1',
+      [row.service_account_credential_id],
+    );
+    if (credRows[0]) {
+      const cred = serviceAccountCredentials.serialize(credRows[0]);
+      serviceAccountCredential = {
+        id: cred.id,
+        credentialType: cred.credentialType,
+        scope: cred.scope,
+        fingerprintPrefix: cred.fingerprintPrefix,
+        status: cred.status,
+        expiresAt: cred.expiresAt,
+        expiryUnknown: cred.expiryUnknown,
+        lastUsedAt: cred.lastUsedAt,
+        issuedAt: cred.issuedAt,
+      };
+    }
+  }
   return {
     reference: decisionRow ? String(decisionRow.id) : String(row.id),
     decision: row.status,
@@ -798,6 +830,9 @@ async function buildReceipt(row, db = pool) {
     reason: row.decision_note || (decisionRow ? decisionRow.decision_note : null) || null,
     policyVersion: null,
     grantId: null,
+    serviceAccountCredentialId: row.service_account_credential_id
+      ? String(row.service_account_credential_id) : null,
+    serviceAccountCredential,
   };
 }
 
@@ -985,6 +1020,21 @@ async function reportIssuance({ reviewerId, id, outcome, reference = null, note 
       [id, outcome, reviewerId, cleanReference, expectedVersion],
     );
     if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    // Group 19 slice 4, 961 (D-1371): an issued report records the
+    // credential in the inventory in the same transaction, and links
+    // the request row to it, so the receipt joins to the inventory
+    // row. A failed report records no credential: nothing was issued.
+    if (outcome === 'issued') {
+      const credential = await serviceAccountCredentials.createFromIssuance(client, {
+        request: rows[0], reference: cleanReference, reviewerId,
+      });
+      await client.query(
+        `UPDATE signup_provisioning_requests
+            SET service_account_credential_id = $2
+          WHERE id = $1`,
+        [id, credential.id],
+      );
+    }
     await writeHistory(client, rows[0], {
       action: 'issuance_reported', fromStatus: row.status, toStatus: row.status,
       actorId: reviewerId, actorType: 'reviewer', note: cleanNote,

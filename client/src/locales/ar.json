@@ -10549,7 +10549,7 @@
       "smsUpdateFailed": "فشل تحديث إعدادات SMS",
       "calendarSetupSaved": "تم حفظ طلب إعداد التقويم",
       "calendarSetupFailed": "فشل حفظ طلب إعداد التقويم",
-      "regenerateConfirm": "هل تريد إعادة إنشاء مفتاح API؟ سيتوقف المفتاح السابق عن العمل فوراً.",
+      "regenerateConfirm": "هل تريد إعادة إنشاء مفتاح API؟ يظل المفتاح السابق صالحاً لمدة 24 ساعة ثم يتوقف عن العمل.",
       "apiKeyRegenerated": "تمت إعادة إنشاء مفتاح API",
       "apiKeyRegenerateFailed": "فشل إعادة إنشاء مفتاح API",
       "cardNames": {
@@ -10589,7 +10589,7 @@
       "apiKeyHint": "استخدم مفتاحاً منشأً للوصول المباشر إلى API.",
       "noApiKey": "لم يتم إنشاء مفتاح API بعد",
       "regenerateApiKey": "إعادة إنشاء مفتاح API",
-      "regenerateApiKeyHint": "أنشئ مفتاح API جديداً. سيتم إبطال المفتاح القديم.",
+      "regenerateApiKeyHint": "أنشئ مفتاح API جديداً. يظل المفتاح السابق صالحاً لمدة 24 ساعة.",
       "regenerating": "جارٍ إعادة الإنشاء…",
       "regenerate": "إعادة الإنشاء",
       "events": {
@@ -10667,7 +10667,8 @@
       "deliveryIsTest": "تسليم تجريبي",
       "deliveryEvent": "الحدث",
       "signatureUnavailable": "التوقيع غير متوفر: لا يوجد سر توقيع",
-      "deliveryPage": "الصفحة {{page}}"
+      "deliveryPage": "الصفحة {{page}}",
+      "previousKeyValidUntil": "يظل المفتاح السابق {{key}} صالحاً حتى {{until}}."
     },
     "pricingRules": {
       "title": "قواعد التسعير",
@@ -39822,7 +39823,8 @@
     "unifiedDashboard": "لوحة التحكم الموحدة",
     "learnMentors": "مرشدو التعلّم",
     "supportCallbacks": "طلبات المعاودة",
-    "queueOversight": "الإشراف على القوائم"
+    "queueOversight": "الإشراف على القوائم",
+    "serviceAccounts": "حسابات الخدمة"
   },
   "adminProfileVisibility": {
     "title": "ظهور الملفات الشخصية",
@@ -52539,7 +52541,8 @@
           "accessControl": "التحكم في الوصول",
           "accessRequests": "طلبات الوصول",
           "investReviewQueue": "قائمة مراجعة المستثمرين",
-          "lenderOversight": "الإشراف على المقرضين"
+          "lenderOversight": "الإشراف على المقرضين",
+          "serviceAccounts": "حسابات الخدمة"
         }
       },
       "people": {
@@ -52904,5 +52907,43 @@
   },
   "wsReliability.releases.source": "المصدر",
   "wsReliability.releases.sourceAuto": "تلقائي",
-  "wsReliability.releases.sourceManual": "يدوي"
+  "wsReliability.releases.sourceManual": "يدوي",
+  "adminServiceAccountCredentials": {
+    "title": "بيانات اعتماد حسابات الخدمة",
+    "subtitle": "جميع بيانات اعتماد حسابات الخدمة الصادرة في مكان واحد. ألغِ بيان اعتماد لإيقاف عمله فوراً.",
+    "allStatuses": "جميع الحالات",
+    "statusActive": "نشطة",
+    "statusRevoked": "ملغاة",
+    "allTypes": "جميع الأنواع",
+    "typeFilter": "تصفية حسب النوع",
+    "statusFilter": "تصفية حسب الحالة",
+    "fingerprint": "البصمة",
+    "type": "النوع",
+    "scope": "النطاق",
+    "owner": "المالك",
+    "business": "النشاط التجاري {{id}}",
+    "status": "الحالة",
+    "expires": "تنتهي",
+    "lastUsed": "آخر استخدام",
+    "issued": "صادرة",
+    "actions": "إجراءات",
+    "revoke": "إلغاء",
+    "revokeDone": "تم إلغاء بيان الاعتماد.",
+    "actionFailed": "فشل هذا الإجراء. حاول مرة أخرى.",
+    "loading": "جارٍ تحميل بيانات الاعتماد…",
+    "empty": "لا توجد بيانات اعتماد مطابقة لهذه عوامل التصفية.",
+    "expiryUnknown": "غير معروفة",
+    "neverUsed": "أبداً",
+    "confirmRevokeTitle": "إلغاء بيان الاعتماد هذا؟",
+    "confirmRevokeMessage": "إلغاء بيان الاعتماد ذي البصمة {{fingerprint}}؟ يتوقف مفتاح API الخاص بالنشاط التجاري عن العمل فوراً.",
+    "revokeReason": "سبب الإلغاء",
+    "revokeReasonPlaceholder": "لماذا يتم إلغاء بيان الاعتماد هذا؟",
+    "types": {
+      "service_account": "حساب خدمة",
+      "device": "جهاز",
+      "partner": "شريك",
+      "staff_account": "حساب موظف",
+      "business_api_key": "مفتاح API للنشاط التجاري"
+    }
+  }
 }

@@ -10175,7 +10175,7 @@
       "smsUpdateFailed": "Echwe pou mete ajou paramèt SMS yo",
       "calendarSetupSaved": "Demann konfigirasyon kalandriye a sove",
       "calendarSetupFailed": "Echwe pou sove demann konfigirasyon kalandriye a",
-      "regenerateConfirm": "Jenere kle API sa a ankò? Ansyen kle a ap sispann travay touswit.",
+      "regenerateConfirm": "Jenere kle API sa a ankò? Ansyen kle a ap rete valab pandan 24 èdtan, apre sa li sispann travay.",
       "apiKeyRegenerated": "Kle API a jenere ankò",
       "apiKeyRegenerateFailed": "Echwe pou jenere kle API a ankò",
       "cardNames": {
@@ -10215,7 +10215,7 @@
       "apiKeyHint": "Sèvi ak yon kle jenere pou aksè API dirèk.",
       "noApiKey": "Poko gen kle API ki jenere",
       "regenerateApiKey": "Jenere kle API ankò",
-      "regenerateApiKeyHint": "Kreye yon nouvo kle API. Ansyen kle a ap anile.",
+      "regenerateApiKeyHint": "Kreye yon nouvo kle API. Ansyen kle a ap rete valab pandan 24 èdtan.",
       "regenerating": "Ap jenere ankò…",
       "regenerate": "Jenere ankò",
       "events": {
@@ -10293,7 +10293,8 @@
       "deliveryIsTest": "Livrezon tès",
       "deliveryEvent": "Evènman",
       "signatureUnavailable": "Siyati pa disponib: pa gen sekrè siyati",
-      "deliveryPage": "Paj {{page}}"
+      "deliveryPage": "Paj {{page}}",
+      "previousKeyValidUntil": "Ansyen kle {{key}} a rete valab jouk {{until}}."
     },
     "pricingRules": {
       "title": "Règ pri",
@@ -39711,7 +39712,8 @@
     "unifiedDashboard": "Tablodbò inifye",
     "learnMentors": "Mantò Learn",
     "supportCallbacks": "Rapèl",
-    "queueOversight": "Sipèvizyon ke yo"
+    "queueOversight": "Sipèvizyon ke yo",
+    "serviceAccounts": "Kont sèvis"
   },
   "adminProfileVisibility": {
     "title": "Vizibilite pwofil",
@@ -52425,7 +52427,8 @@
           "accessControl": "Kontwòl aksè",
           "accessRequests": "Demann aksè",
           "investReviewQueue": "Fil revizyon envestisè",
-          "lenderOversight": "Sipèvizyon pretè"
+          "lenderOversight": "Sipèvizyon pretè",
+          "serviceAccounts": "Kont sèvis"
         }
       },
       "people": {
@@ -52790,5 +52793,43 @@
   },
   "wsReliability.releases.source": "Sous",
   "wsReliability.releases.sourceAuto": "Oto",
-  "wsReliability.releases.sourceManual": "Manyèl"
+  "wsReliability.releases.sourceManual": "Manyèl",
+  "adminServiceAccountCredentials": {
+    "title": "Kredansyèl kont sèvis yo",
+    "subtitle": "Tout kredansyèl kont sèvis yo te bay nan yon sèl kote. Anile yon kredansyèl pou li sispann travay touswit.",
+    "allStatuses": "Tout estati yo",
+    "statusActive": "Aktif",
+    "statusRevoked": "Anile",
+    "allTypes": "Tout kalite yo",
+    "typeFilter": "Filtre pa kalite",
+    "statusFilter": "Filtre pa estati",
+    "fingerprint": "Anprent",
+    "type": "Kalite",
+    "scope": "Dimansyon",
+    "owner": "Pwopriyetè",
+    "business": "Biznis {{id}}",
+    "status": "Estati",
+    "expires": "Ekspire",
+    "lastUsed": "Dènye itilizasyon",
+    "issued": "Te bay",
+    "actions": "Aksyon",
+    "revoke": "Anile",
+    "revokeDone": "Kredansyèl la anile.",
+    "actionFailed": "Aksyon an echwe. Eseye ankò.",
+    "loading": "Ap chaje kredansyèl yo…",
+    "empty": "Okenn kredansyèl pa koresponn ak filtè sa yo.",
+    "expiryUnknown": "Enkoni",
+    "neverUsed": "Jamè",
+    "confirmRevokeTitle": "Anile kredansyèl sa a?",
+    "confirmRevokeMessage": "Anile kredansyèl ki gen anprent {{fingerprint}} la? Yon kle API biznis sispann travay touswit.",
+    "revokeReason": "Rezon anilasyon an",
+    "revokeReasonPlaceholder": "Poukisa yo anile kredansyèl sa a?",
+    "types": {
+      "service_account": "Kont sèvis",
+      "device": "Aparèy",
+      "partner": "Patnè",
+      "staff_account": "Kont anplwaye",
+      "business_api_key": "Kle API biznis"
+    }
+  }
 }

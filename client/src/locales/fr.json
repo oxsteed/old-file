@@ -10549,7 +10549,7 @@
       "smsUpdateFailed": "Impossible de mettre à jour les réglages SMS",
       "calendarSetupSaved": "Demande de configuration du calendrier enregistrée",
       "calendarSetupFailed": "Impossible d'enregistrer la demande de configuration du calendrier",
-      "regenerateConfirm": "Régénérer cette clé API ? L'ancienne clé cessera immédiatement de fonctionner.",
+      "regenerateConfirm": "Régénérer cette clé API ? L’ancienne clé reste valable 24 heures, puis cesse de fonctionner.",
       "apiKeyRegenerated": "Clé API régénérée",
       "apiKeyRegenerateFailed": "Impossible de régénérer la clé API",
       "cardNames": {
@@ -10589,7 +10589,7 @@
       "apiKeyHint": "Utilisez une clé générée pour accéder directement à l'API.",
       "noApiKey": "Aucune clé API générée",
       "regenerateApiKey": "Régénérer la clé API",
-      "regenerateApiKeyHint": "Créez une nouvelle clé API. L'ancienne sera invalidée.",
+      "regenerateApiKeyHint": "Créez une nouvelle clé API. L’ancienne clé reste valable 24 heures.",
       "regenerating": "Régénération…",
       "regenerate": "Régénérer",
       "events": {
@@ -10667,7 +10667,8 @@
       "deliveryIsTest": "Livraison de test",
       "deliveryEvent": "Événement",
       "signatureUnavailable": "Signature indisponible : aucun secret de signature",
-      "deliveryPage": "Page {{page}}"
+      "deliveryPage": "Page {{page}}",
+      "previousKeyValidUntil": "L’ancienne clé {{key}} reste valable jusqu’au {{until}}."
     },
     "pricingRules": {
       "title": "Règles de prix",
@@ -39711,7 +39712,8 @@
     "unifiedDashboard": "Tableau de bord unifié",
     "learnMentors": "Mentors Learn",
     "supportCallbacks": "Rappels",
-    "queueOversight": "Supervision des files"
+    "queueOversight": "Supervision des files",
+    "serviceAccounts": "Comptes de service"
   },
   "adminProfileVisibility": {
     "title": "Visibilité des profils",
@@ -52425,7 +52427,8 @@
           "accessControl": "Contrôle d’accès",
           "accessRequests": "Demandes d’accès",
           "investReviewQueue": "File de révision investisseurs",
-          "lenderOversight": "Supervision des prêteurs"
+          "lenderOversight": "Supervision des prêteurs",
+          "serviceAccounts": "Comptes de service"
         }
       },
       "people": {
@@ -52790,5 +52793,43 @@
   },
   "wsReliability.releases.source": "Source",
   "wsReliability.releases.sourceAuto": "Auto",
-  "wsReliability.releases.sourceManual": "Manuel"
+  "wsReliability.releases.sourceManual": "Manuel",
+  "adminServiceAccountCredentials": {
+    "title": "Identifiants des comptes de service",
+    "subtitle": "Tous les identifiants de comptes de service délivrés au même endroit. Révoquez un identifiant pour qu’il cesse immédiatement de fonctionner.",
+    "allStatuses": "Tous les statuts",
+    "statusActive": "Actif",
+    "statusRevoked": "Révoqué",
+    "allTypes": "Tous les types",
+    "typeFilter": "Filtrer par type",
+    "statusFilter": "Filtrer par statut",
+    "fingerprint": "Empreinte",
+    "type": "Type",
+    "scope": "Portée",
+    "owner": "Titulaire",
+    "business": "Entreprise {{id}}",
+    "status": "Statut",
+    "expires": "Expire",
+    "lastUsed": "Dernière utilisation",
+    "issued": "Délivré",
+    "actions": "Actions",
+    "revoke": "Révoquer",
+    "revokeDone": "Identifiant révoqué.",
+    "actionFailed": "Cette action a échoué. Réessayez.",
+    "loading": "Chargement des identifiants…",
+    "empty": "Aucun identifiant ne correspond à ces filtres.",
+    "expiryUnknown": "Inconnue",
+    "neverUsed": "Jamais",
+    "confirmRevokeTitle": "Révoquer cet identifiant ?",
+    "confirmRevokeMessage": "Révoquer l’identifiant avec l’empreinte {{fingerprint}} ? Une clé API professionnelle cesse immédiatement de fonctionner.",
+    "revokeReason": "Motif de la révocation",
+    "revokeReasonPlaceholder": "Pourquoi cet identifiant est-il révoqué ?",
+    "types": {
+      "service_account": "Compte de service",
+      "device": "Appareil",
+      "partner": "Partenaire",
+      "staff_account": "Compte du personnel",
+      "business_api_key": "Clé API professionnelle"
+    }
+  }
 }

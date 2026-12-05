@@ -298,9 +298,12 @@ export function BusinessIntegrations({ businessId }) {
       setNewApiKey(apiKey);
       // The full key is shown once (newApiKey). The persistent record only
       // ever carries the masked form, so refresh it from a re-fetch instead
-      // of storing the secret in component state.
+      // of storing the secret in component state. The re-fetch also
+      // carries the previous key's masked form and grace deadline
+      // (G19-A15), so the owner sees the overlap window.
       setIntegrations((current) => ({ ...current, api_key: undefined, api_key_masked: undefined }));
       toast.success(t('businessHub.integrations.apiKeyRegenerated'));
+      loadIntegrations();
     } catch (error) {
       toast.error(error.response?.data?.error || t('businessHub.integrations.apiKeyRegenerateFailed'));
     } finally {
@@ -872,6 +875,12 @@ export function BusinessIntegrations({ businessId }) {
           <div className="bi-setting-info">
             <h5>{t('businessHub.integrations.regenerateApiKey')}</h5>
             <p>{t('businessHub.integrations.regenerateApiKeyHint')}</p>
+            {integrations.previous_api_key_masked && integrations.previous_api_key_expires_at && (
+              <p>{t('businessHub.integrations.previousKeyValidUntil', {
+                key: integrations.previous_api_key_masked,
+                until: new Date(integrations.previous_api_key_expires_at).toLocaleString(),
+              })}</p>
+            )}
           </div>
           <button
             onClick={handleRegenerateApiKey}

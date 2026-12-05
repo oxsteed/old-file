@@ -146,6 +146,7 @@ const SupportBookingDetail = lazyWithRetry(() => import('./pages/SupportBookingD
 const QuoteRequestsInbox = lazyWithRetry(() => import('./pages/QuoteRequestsInbox'));
 const MediaFlags = lazyWithRetry(() => import('./pages/MediaFlags'));
 const AccessRequestsQueue = lazyWithRetry(() => import('./pages/AccessRequestsQueue'));
+const ServiceAccountCredentials = lazyWithRetry(() => import('./pages/ServiceAccountCredentials'));
 const InvestReviewQueue = lazyWithRetry(() => import('./pages/InvestReviewQueue'));
 const LenderOversight = lazyWithRetry(() => import('./pages/LenderOversight'));
 const RestaurantSupport = lazyWithRetry(() => import('./pages/RestaurantSupport'));
@@ -316,6 +317,7 @@ export default function AdminApp() {
           <Route path={adminRoute('contentRemovals').relative} element={<GrantGuard grant={adminRoute('contentRemovals').grant}><ContentRemovals /></GrantGuard>} />
           <Route path={adminRoute('mediaFlags').relative} element={<GrantGuard grant={adminRoute('mediaFlags').grant}><MediaFlags /></GrantGuard>} />
           <Route path={adminRoute('accessRequests').relative} element={<GrantGuard grant={adminRoute('accessRequests').grant}><AccessRequestsQueue /></GrantGuard>} />
+          <Route path={adminRoute('serviceAccounts').relative} element={<GrantGuard grant={adminRoute('serviceAccounts').grant}><ServiceAccountCredentials /></GrantGuard>} />
           <Route path={adminRoute('investReviewQueue').relative} element={<GrantGuard grants={adminRoute('investReviewQueue').grants}><InvestReviewQueue /></GrantGuard>} />
           <Route path={adminRoute('lenderOversight').relative} element={<GrantGuard grants={adminRoute('lenderOversight').grants}><LenderOversight /></GrantGuard>} />
           <Route path={adminRoute('restaurantSupport').relative} element={<GrantGuard grant={adminRoute('restaurantSupport').grant}><RestaurantSupport /></GrantGuard>} />

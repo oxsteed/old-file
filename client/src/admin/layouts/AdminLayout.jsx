@@ -120,6 +120,7 @@ export const REGULAR_NAV = [
   // nav, so they were URL-only. Same pattern as the dead-ends item-6 set.
   { group: 'trust', tabKey: 'mediaFlags', to: routePath('mediaFlags'), icon: Flag, labelKey: 'adminNav.mediaFlags', grant: adminRoute('mediaFlags').grant },
   { group: 'trust', tabKey: 'accessRequests', to: routePath('accessRequests'), icon: FileText, labelKey: 'progressiveAccess.admin.nav', grant: adminRoute('accessRequests').grant },
+  { group: 'trust', tabKey: 'serviceAccounts', to: routePath('serviceAccounts'), icon: Key, labelKey: 'adminNav.serviceAccounts', grant: adminRoute('serviceAccounts').grant },
   { group: 'trust', tabKey: 'investReviewQueue', to: routePath('investReviewQueue'), icon: FileText, labelKey: 'adminNav.investReviewQueue', grants: INVEST_REVIEW_GRANTS },
   { group: 'trust', tabKey: 'lenderOversight', to: routePath('lenderOversight'), icon: Scale, labelKey: 'adminNav.lenderOversight', grants: LENDER_OVERSIGHT_GRANTS },
   { group: 'trust', tabKey: 'disputeList', to: routePath('disputeList'), icon: ShieldAlert, labelKey: 'adminNav.disputes', grant: adminRoute('disputeList').grant },

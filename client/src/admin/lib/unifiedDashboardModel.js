@@ -15,6 +15,7 @@ export const DASHBOARD_GROUPS = Object.freeze([
   { key: 'access', sections: [
     { routeKey: 'accessControl', labelKey: 'unifiedDashboard.groups.access.sections.accessControl' },
     { routeKey: 'accessRequests', labelKey: 'unifiedDashboard.groups.access.sections.accessRequests' },
+    { routeKey: 'serviceAccounts', labelKey: 'unifiedDashboard.groups.access.sections.serviceAccounts' },
     { routeKey: 'investReviewQueue', labelKey: 'unifiedDashboard.groups.access.sections.investReviewQueue' },
     { routeKey: 'lenderOversight', labelKey: 'unifiedDashboard.groups.access.sections.lenderOversight' },
   ] },

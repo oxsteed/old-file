@@ -10549,7 +10549,7 @@
       "smsUpdateFailed": "Failed to update SMS settings",
       "calendarSetupSaved": "Calendar setup request saved",
       "calendarSetupFailed": "Failed to save calendar setup request",
-      "regenerateConfirm": "Regenerate this API key? The previous key will stop working immediately.",
+      "regenerateConfirm": "Regenerate this API key? The previous key stays valid for 24 hours, then stops working.",
       "apiKeyRegenerated": "API key regenerated",
       "apiKeyRegenerateFailed": "Failed to regenerate API key",
       "cardNames": {
@@ -10589,7 +10589,7 @@
       "apiKeyHint": "Use a generated key for direct API access.",
       "noApiKey": "No API key generated yet",
       "regenerateApiKey": "Regenerate API Key",
-      "regenerateApiKeyHint": "Create a new API key. Old key will be invalidated.",
+      "regenerateApiKeyHint": "Create a new API key. The previous key stays valid for 24 hours.",
       "regenerating": "Regenerating…",
       "regenerate": "Regenerate",
       "events": {
@@ -10667,7 +10667,8 @@
       "deliveryIsTest": "Test delivery",
       "deliveryEvent": "Event",
       "signatureUnavailable": "Signature unavailable: no signing secret",
-      "deliveryPage": "Page {{page}}"
+      "deliveryPage": "Page {{page}}",
+      "previousKeyValidUntil": "Previous key {{key}} stays valid until {{until}}."
     },
     "pricingRules": {
       "title": "Pricing Rules",
@@ -39711,7 +39712,8 @@
     "unifiedDashboard": "Unified dashboard",
     "learnMentors": "Learn mentors",
     "supportCallbacks": "Callback requests",
-    "queueOversight": "Queue oversight"
+    "queueOversight": "Queue oversight",
+    "serviceAccounts": "Service accounts"
   },
   "adminProfileVisibility": {
     "title": "Profile visibility",
@@ -52425,7 +52427,8 @@
           "accessControl": "Access control",
           "accessRequests": "Access requests",
           "investReviewQueue": "Investor review queue",
-          "lenderOversight": "Lender oversight"
+          "lenderOversight": "Lender oversight",
+          "serviceAccounts": "Service accounts"
         }
       },
       "people": {
@@ -52790,5 +52793,43 @@
   },
   "wsReliability.releases.source": "Source",
   "wsReliability.releases.sourceAuto": "Auto",
-  "wsReliability.releases.sourceManual": "Manual"
+  "wsReliability.releases.sourceManual": "Manual",
+  "adminServiceAccountCredentials": {
+    "title": "Service-account credentials",
+    "subtitle": "Every issued service-account credential in one place. Revoke a credential to stop it working at once.",
+    "allStatuses": "All statuses",
+    "statusActive": "Active",
+    "statusRevoked": "Revoked",
+    "allTypes": "All types",
+    "typeFilter": "Filter by type",
+    "statusFilter": "Filter by status",
+    "fingerprint": "Fingerprint",
+    "type": "Type",
+    "scope": "Scope",
+    "owner": "Owner",
+    "business": "Business {{id}}",
+    "status": "Status",
+    "expires": "Expires",
+    "lastUsed": "Last used",
+    "issued": "Issued",
+    "actions": "Actions",
+    "revoke": "Revoke",
+    "revokeDone": "Credential revoked.",
+    "actionFailed": "That action failed. Try again.",
+    "loading": "Loading credentials…",
+    "empty": "No credentials match these filters.",
+    "expiryUnknown": "Unknown",
+    "neverUsed": "Never",
+    "confirmRevokeTitle": "Revoke this credential?",
+    "confirmRevokeMessage": "Revoke the credential with fingerprint {{fingerprint}}? A business API key stops working immediately.",
+    "revokeReason": "Reason for revoking",
+    "revokeReasonPlaceholder": "Why is this credential being revoked?",
+    "types": {
+      "service_account": "Service account",
+      "device": "Device",
+      "partner": "Partner",
+      "staff_account": "Staff account",
+      "business_api_key": "Business API key"
+    }
+  }
 }

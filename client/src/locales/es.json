@@ -9874,7 +9874,7 @@
       "smsUpdateFailed": "No se pudieron actualizar los ajustes de SMS",
       "calendarSetupSaved": "Solicitud de configuración del calendario guardada",
       "calendarSetupFailed": "No se pudo guardar la solicitud de configuración del calendario",
-      "regenerateConfirm": "¿Regenerar esta clave API? La clave anterior dejará de funcionar de inmediato.",
+      "regenerateConfirm": "¿Regenerar esta clave API? La clave anterior seguirá siendo válida durante 24 horas y luego dejará de funcionar.",
       "apiKeyRegenerated": "Clave API regenerada",
       "apiKeyRegenerateFailed": "No se pudo regenerar la clave API",
       "cardNames": {
@@ -9914,7 +9914,7 @@
       "apiKeyHint": "Usa una clave generada para acceder a la API directamente.",
       "noApiKey": "Aún no se ha generado una clave API",
       "regenerateApiKey": "Regenerar clave API",
-      "regenerateApiKeyHint": "Crea una nueva clave API. La anterior se invalidará.",
+      "regenerateApiKeyHint": "Crea una nueva clave API. La clave anterior seguirá siendo válida durante 24 horas.",
       "regenerating": "Regenerando…",
       "regenerate": "Regenerar",
       "events": {
@@ -9992,7 +9992,8 @@
       "deliveryIsTest": "Entrega de prueba",
       "deliveryEvent": "Evento",
       "signatureUnavailable": "Firma no disponible: sin secreto de firma",
-      "deliveryPage": "Página {{page}}"
+      "deliveryPage": "Página {{page}}",
+      "previousKeyValidUntil": "La clave anterior {{key}} sigue siendo válida hasta {{until}}."
     },
     "pricingRules": {
       "title": "Reglas de precios",
@@ -39711,7 +39712,8 @@
     "unifiedDashboard": "Panel unificado",
     "learnMentors": "Mentores de Learn",
     "supportCallbacks": "Devoluciones de llamada",
-    "queueOversight": "Supervisión de colas"
+    "queueOversight": "Supervisión de colas",
+    "serviceAccounts": "Cuentas de servicio"
   },
   "adminProfileVisibility": {
     "title": "Visibilidad de perfiles",
@@ -52425,7 +52427,8 @@
           "accessControl": "Control de acceso",
           "accessRequests": "Solicitudes de acceso",
           "investReviewQueue": "Cola de revisión de inversionistas",
-          "lenderOversight": "Supervisión de prestamistas"
+          "lenderOversight": "Supervisión de prestamistas",
+          "serviceAccounts": "Cuentas de servicio"
         }
       },
       "people": {
@@ -52790,5 +52793,43 @@
   },
   "wsReliability.releases.source": "Origen",
   "wsReliability.releases.sourceAuto": "Automático",
-  "wsReliability.releases.sourceManual": "Manual"
+  "wsReliability.releases.sourceManual": "Manual",
+  "adminServiceAccountCredentials": {
+    "title": "Credenciales de cuentas de servicio",
+    "subtitle": "Todas las credenciales de cuentas de servicio emitidas en un solo lugar. Revoca una credencial para que deje de funcionar de inmediato.",
+    "allStatuses": "Todos los estados",
+    "statusActive": "Activa",
+    "statusRevoked": "Revocada",
+    "allTypes": "Todos los tipos",
+    "typeFilter": "Filtrar por tipo",
+    "statusFilter": "Filtrar por estado",
+    "fingerprint": "Huella",
+    "type": "Tipo",
+    "scope": "Alcance",
+    "owner": "Titular",
+    "business": "Negocio {{id}}",
+    "status": "Estado",
+    "expires": "Vence",
+    "lastUsed": "Último uso",
+    "issued": "Emitida",
+    "actions": "Acciones",
+    "revoke": "Revocar",
+    "revokeDone": "Credencial revocada.",
+    "actionFailed": "La acción falló. Inténtalo de nuevo.",
+    "loading": "Cargando credenciales…",
+    "empty": "Ninguna credencial coincide con estos filtros.",
+    "expiryUnknown": "Desconocida",
+    "neverUsed": "Nunca",
+    "confirmRevokeTitle": "¿Revocar esta credencial?",
+    "confirmRevokeMessage": "¿Revocar la credencial con huella {{fingerprint}}? Una clave API de negocio deja de funcionar de inmediato.",
+    "revokeReason": "Motivo de la revocación",
+    "revokeReasonPlaceholder": "¿Por qué se revoca esta credencial?",
+    "types": {
+      "service_account": "Cuenta de servicio",
+      "device": "Dispositivo",
+      "partner": "Socio",
+      "staff_account": "Cuenta de personal",
+      "business_api_key": "Clave API de negocio"
+    }
+  }
 }

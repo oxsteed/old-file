@@ -12,6 +12,8 @@ const {
   serializeDelivery,
 } = require('../services/businessWebhookDispatcher');
 const { createWebhookSecret } = require('../services/businessWebhookSecrets');
+const serviceAccountCredentials = require('../services/serviceAccountCredentials');
+const { notifyBusinessApiKeyRegenerated } = require('../services/businessApiKeyNotifications');
 const { attemptWebhookRedelivery, MAX_WEBHOOK_ATTEMPTS } = require('./opsActionsController');
 const { resolveWebhookSecret, buildDeliveryHeaders } = require('../services/businessWebhookSecrets');
 const { ERROR_CATEGORIES } = require('../services/businessWebhookErrorCategories');
@@ -182,6 +184,12 @@ function createApiKey() {
   return `oxs_live_${crypto.randomBytes(24).toString('hex')}`;
 }
 
+// Group 19 slice 4, G19-A15 (D-1375): the previous key stays usable
+// for 24 hours after a regeneration. Long enough to rotate a deployed
+// integration across timezones, short enough to bound a leaked old
+// key; the overlap is enforced in the API-key middleware, not only here.
+const API_KEY_GRACE_MS = 24 * 60 * 60 * 1000;
+
 // BO-4: only a SHA-256 digest and the last four characters are stored. The key
 // itself is shown once at generation and cannot be read back, so a database
 // read never yields a usable credential.
@@ -198,12 +206,13 @@ async function upsertIntegrationConfig({
   isEnabled = true,
   config = {},
   dropConfigKeys = [],
+  db = pool,
 }) {
   const droppedKeys = dropConfigKeys.reduce(
     (expression, key) => `${expression} - '${String(key).replace(/[^a-z_]/gi, '')}'`,
     "COALESCE(business_integrations.config_json, '{}'::jsonb)"
   );
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `INSERT INTO business_integrations
        (business_id, integration_type, integration_name, is_connected, is_enabled, config_json, created_by_id)
      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
@@ -271,6 +280,16 @@ async function getIntegrations(req, res, next) {
     // only ever see the masked form; the full key is returned once, at
     // (re)generation time, and the owner is told to store it securely.
     const apiKeyMasked = apiKeyLast4 ? `••••••••${apiKeyLast4}` : null;
+    // Group 19 slice 4, G19-A15 (D-1375): the superseded key's masked
+    // form and grace deadline ride the same response, so the hub can
+    // tell the owner the old key still works and until when. An expired
+    // grace reports null: the old key is already unusable.
+    const previousExpiresAt = apiConfig.previous_api_key_expires_at || null;
+    const previousInGrace = previousExpiresAt
+      && Number.isFinite(new Date(previousExpiresAt).getTime())
+      && new Date(previousExpiresAt).getTime() > Date.now();
+    const previousApiKeyMasked = previousInGrace && apiConfig.previous_api_key_last4
+      ? `••••••••${apiConfig.previous_api_key_last4}` : null;
     const businessStripe = getStripeBusinessStatus(businessRows[0] || {});
     const integrationStripeAccountId = (stripe.config_json && stripe.config_json.account_id) || null;
     const stripeAccountId = businessStripe.accountId || integrationStripeAccountId;
@@ -310,6 +329,8 @@ async function getIntegrations(req, res, next) {
       calendar_sync_enabled:  !!(calendar.is_enabled || calendar.is_connected),
       calendar_setup_status:  (calendar.config_json && calendar.config_json.setup_status) || null,
       api_key_masked:        apiKeyMasked,
+      previous_api_key_masked: previousApiKeyMasked,
+      previous_api_key_expires_at: previousInGrace ? previousExpiresAt : null,
       integrations_health: rows.map((row) => ({
         integration_type: row.integration_type,
         integration_name: row.integration_name,
@@ -333,40 +354,94 @@ async function getIntegrations(req, res, next) {
 
 /**
  * POST /businesses/:businessId/integrations/api-key/regenerate
- * Creates a new business API key and invalidates the previous key.
+ * Creates a new business API key. Group 19 slice 4, G19-A15 (D-1375):
+ * the previous key stays usable for a 24-hour grace window instead of
+ * dying immediately, and the business owner is notified of the
+ * rotation. The config upsert and the inventory rows commit in one
+ * transaction, so a key can never work without an inventory row (or
+ * vice versa). The owner notification and the audit row are
+ * best-effort-after-commit and after-the-fact respectively, never on
+ * the transaction: a notification failure must not undo a rotation.
  */
 async function regenerateApiKey(req, res, next) {
   const { businessId } = req.params;
 
   try {
     const apiKey = createApiKey();
-    await upsertIntegrationConfig({
-      businessId,
-      type: 'api_access',
-      name: TYPE_LABELS.api_access,
-      userId: req.user.id,
-      isConnected: true,
-      isEnabled: true,
-      dropConfigKeys: ['api_key'],
-      config: {
-        api_key_hash: hashApiKey(apiKey),
-        api_key_last4: apiKey.slice(-4),
-        regenerated_at: new Date().toISOString(),
-        regenerated_by: req.user.id,
-      },
-    });
+    const regeneratedAt = new Date();
+    const graceUntil = new Date(regeneratedAt.getTime() + API_KEY_GRACE_MS);
+    const { previousKeyHash, previousKeyLast4 } = await withTransaction(pool, async (client) => {
+      const { rows: businessRows } = await client.query(
+        'SELECT user_id FROM businesses WHERE id = $1',
+        [businessId],
+      );
+      if (!businessRows.length) {
+        throw new AppError('Business not found.', 404, 'not_found');
+      }
+      const { rows: existingRows } = await client.query(
+        `SELECT config_json FROM business_integrations
+          WHERE business_id = $1 AND integration_type = 'api_access'`,
+        [businessId],
+      );
+      const previousConfig = (existingRows[0] && existingRows[0].config_json) || {};
+      const previousHash = previousConfig.api_key_hash || null;
+      const previousLast4 = previousConfig.api_key_last4 || null;
+      const graceConfig = previousHash ? {
+        previous_api_key_hash: previousHash,
+        previous_api_key_last4: previousLast4,
+        previous_api_key_expires_at: graceUntil.toISOString(),
+      } : {};
+      await upsertIntegrationConfig({
+        businessId,
+        type: 'api_access',
+        name: TYPE_LABELS.api_access,
+        userId: req.user.id,
+        isConnected: true,
+        isEnabled: true,
+        dropConfigKeys: ['api_key', 'previous_api_key_hash', 'previous_api_key_last4', 'previous_api_key_expires_at'],
+        config: {
+          api_key_hash: hashApiKey(apiKey),
+          api_key_last4: apiKey.slice(-4),
+          ...graceConfig,
+          regenerated_at: regeneratedAt.toISOString(),
+          regenerated_by: req.user.id,
+        },
+        db: client,
+      });
+      await serviceAccountCredentials.recordBusinessApiKey(client, {
+        businessId: Number(businessId),
+        ownerUserId: businessRows[0].user_id,
+        keyHash: hashApiKey(apiKey),
+        keyLast4: apiKey.slice(-4),
+        actorId: req.user.id,
+        previousKeyHash: previousHash,
+        graceUntil: previousHash ? graceUntil : null,
+      });
+      return { previousKeyHash: previousHash, previousKeyLast4: previousLast4 };
+    }, 'regenerate_api_key');
     await logBusinessAction(req, {
       business_id: businessId,
       action: 'business.integration.api_key_regenerated',
       target_type: 'integration',
       target_id: 'api_access',
-      after_state: { api_key_last4: apiKey.slice(-4) },
+      after_state: {
+        api_key_last4: apiKey.slice(-4),
+        previous_api_key_last4: previousKeyLast4,
+        grace_until: previousKeyHash ? graceUntil.toISOString() : null,
+      },
     });
+    await notifyBusinessApiKeyRegenerated({ businessId: Number(businessId), regeneratedAt });
 
     res.json({
       success: true,
       api_key: apiKey,
-      message: 'API key regenerated. Store it securely; the previous key is no longer valid.',
+      grace_until: previousKeyHash ? graceUntil.toISOString() : null,
+      previous_api_key_masked: previousKeyHash && previousKeyLast4
+        ? `••••••••${previousKeyLast4}` : null,
+      previous_api_key_expires_at: previousKeyHash ? graceUntil.toISOString() : null,
+      message: previousKeyHash
+        ? 'API key regenerated. Store it securely; the previous key remains valid for 24 hours.'
+        : 'API key regenerated. Store it securely.',
     });
   } catch (err) {
     next(err);
