@@ -8,6 +8,8 @@ interface SectionCardProps {
   id?: string;
   /** Render an action in the header row */
   headerAction?: React.ReactNode;
+  /** Render only the children, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
 const SectionCard: React.FC<SectionCardProps> = ({
@@ -17,7 +19,16 @@ const SectionCard: React.FC<SectionCardProps> = ({
   className = '',
   id,
   headerAction,
-}) => (
+  bare = false,
+}) => {
+  if (bare) {
+    return (
+      <div id={id} className={className}>
+        {children}
+      </div>
+    );
+  }
+  return (
   <section
     id={id}
     aria-labelledby={id ? `${id}-heading` : undefined}
@@ -41,6 +52,7 @@ const SectionCard: React.FC<SectionCardProps> = ({
     )}
     <div className="px-6 py-5">{children}</div>
   </section>
-);
+  );
+};
 
 export default SectionCard;

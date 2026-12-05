@@ -12,6 +12,8 @@ import SectionCard from './ui/SectionCard';
 
 interface PoliciesSectionProps {
   policies: Policy[];
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
 const iconMap: Record<string, React.ElementType> = {
@@ -21,12 +23,12 @@ const iconMap: Record<string, React.ElementType> = {
   shield: Shield,
 };
 
-const PoliciesSection: React.FC<PoliciesSectionProps> = ({ policies }) => {
+const PoliciesSection: React.FC<PoliciesSectionProps> = ({ policies, bare = false }) => {
   const { t } = useTranslation();
   if (!policies || policies.length === 0) return null;
 
   return (
-  <SectionCard id="policies" title={t('helperProfile.policies.title')}>
+  <SectionCard id="policies" title={t('helperProfile.policies.title')} bare={bare}>
     <dl className="space-y-4">
       {policies.map((policy) => {
         const Icon = iconMap[policy.icon] ?? FileText;

@@ -6,6 +6,8 @@ import SectionCard from './ui/SectionCard';
 
 interface HoursSectionProps {
   hours: DayHours[];
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -13,7 +15,7 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 // Jan 1, 2023 was a Sunday - used as a stable reference date for day formatting
 const DAY_REFERENCE_DATE = new Date(2023, 0, 1);
 
-const HoursSection: React.FC<HoursSectionProps> = ({ hours }) => {
+const HoursSection: React.FC<HoursSectionProps> = ({ hours, bare = false }) => {
   const { t, i18n } = useTranslation();
   const todayName = DAY_NAMES[new Date().getDay()];
 
@@ -31,7 +33,7 @@ const HoursSection: React.FC<HoursSectionProps> = ({ hours }) => {
     : t('helperProfile.hours.closedToday');
 
   return (
-    <SectionCard id="hours" title={t('helperProfile.hours.title')}>
+    <SectionCard id="hours" title={t('helperProfile.hours.title')} bare={bare}>
       {/* Today's status pill */}
       <div
         className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium mb-4 ${

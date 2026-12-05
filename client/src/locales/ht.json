@@ -3189,7 +3189,17 @@
     "sectionLearnEarn": "Aprann epi genyen",
     "sectionAccount": "Kont",
     "household": "Kay",
-    "lender": "Prête"
+    "lender": "Prête",
+    "profile": "Pwofil",
+    "access": "Aksè",
+    "accessHint": "Debwoke plis sektè",
+    "appsHint": "bezwen atansyon ou",
+    "identityVerified": "Idantite verifye",
+    "changePhoto": "Chanje foto",
+    "personalAccount": "Kont pèsonèl",
+    "personalHint": "Kont kliyan ou",
+    "switchWorkspace": "Chanje espas",
+    "switch": "Chanje"
   },
   "superModeApprovals": {
     "allModes": "Tout mòd yo",
@@ -13218,6 +13228,109 @@
       "agreementRequiredScheduleNamed": "Aksepte \"{{title}}\" anvan ou pwograme.",
       "bookingCustomerCounterAction": "Aksepte pou konfime lè sa a, oswa refize ak yon nòt opsyonèl.",
       "bookingVerifyToRespond": "Verifye pou reponn"
+    },
+    "redesign": {
+      "sections": {
+        "about": "Konsènan",
+        "services": "Sèvis",
+        "availability": "Disponibilite",
+        "location": "Kote",
+        "gallery": "Foto",
+        "trust": "Konfyans",
+        "skills": "Konpetans",
+        "reviews": "Revizyon",
+        "reliability": "Fyab",
+        "faqs": "Kesyon yo poze souvan",
+        "policies": "Règleman"
+      },
+      "about": {
+        "emptySummary": "Pa gen byografi ankò",
+        "emptyBody": "{{name}} poko mete yon entwodiksyon. Mande sou eksperyans ak travay li te fè anvan ou rezève.",
+        "askExperience": "Mande sou eksperyans"
+      },
+      "services": {
+        "none": "0 ki liste",
+        "summary_one": "{{count}} sèvis, apati {{price}}",
+        "summary_other": "{{count}} sèvis, apati {{price}}",
+        "count_one": "{{count}} sèvis",
+        "count_other": "{{count}} sèvis",
+        "emptyTitle": "Pa gen sèvis ki liste ankò",
+        "emptyBody": "Voye yon mesaj bay {{name}} pou mande sa li ka fè epi jwenn yon pri anvan ou rezève."
+      },
+      "availability": {
+        "notAvailable": "Pa disponib kounye a"
+      },
+      "location": {
+        "notListed": "Pa endike"
+      },
+      "gallery": {
+        "none": "Pa gen foto ankò",
+        "count_one": "{{count}} foto",
+        "count_other": "{{count}} foto",
+        "emptyTitle": "Pa gen foto ankò",
+        "emptyBody": "Mande {{name}} pou pataje foto travay resan."
+      },
+      "trust": {
+        "idVerified": "ID verifye",
+        "idNotVerified": "ID poko verifye",
+        "licensed": "Gen lisans",
+        "insured": "Asire",
+        "idVerifiedBody": "ID gouvènman an verifye pa OxSteed.",
+        "idNotVerifiedBody": "Èd sa a poko verifye idantite li.",
+        "noLicenses": "Pa gen lisans ki liste sou pwofil sa a.",
+        "noInsurance": "Pa gen asirans ki liste sou pwofil sa a."
+      },
+      "skills": {
+        "none": "Pa gen konpetans ki liste",
+        "count_one": "{{count}} konpetans",
+        "count_other": "{{count}} konpetans",
+        "emptyTitle": "Pa gen konpetans ki liste ankò",
+        "emptyBody": "Mande {{name}} nan kisa li espesyalize."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} nan {{count}} revizyon",
+        "summary_other": "{{rating}} nan {{count}} revizyon",
+        "emptyTitle": "Pa gen revizyon ankò",
+        "emptyBody": "Revizyon parèt apre travay OxSteed ki fini, kidonk nouvo èd yo kòmanse san nòt."
+      },
+      "reliability": {
+        "none": "Pa gen istwa rezervasyon ankò",
+        "emptyTitle": "Pa gen istwa rezervasyon ankò",
+        "emptyBody": "Travay ki fini, anilasyon, ak istwa repons yo ap parèt isit la lè èd sa a kòmanse pran travay."
+      },
+      "faqs": {
+        "none": "Pa gen kesyon ki reponn",
+        "count": "{{count}} ki reponn",
+        "emptyTitle": "Pa gen kesyon ki reponn ankò",
+        "emptyBody": "Voye yon mesaj bay {{name}} ak kesyon ou epi repons lan ka parèt isit la."
+      },
+      "policies": {
+        "count_one": "{{count}} règleman",
+        "count_other": "{{count}} règleman"
+      },
+      "stats": {
+        "response": "Repons abityèl",
+        "replyRate": "{{rate}}% to repons",
+        "radius": "Reyon sèvis"
+      },
+      "hero": {
+        "newHelperTagline": "Nouvo èd sou OxSteed. Pwofil la ap ranpli toujou."
+      },
+      "rail": {
+        "contactForPricing": "Kontakte pou pri a",
+        "askForQuote": "Mande yon pri",
+        "identityPending": "ID poko verifye",
+        "servesWithin": "Sèvi nan {{radius}} otou {{place}}",
+        "servesWithinNoPlace": "Sèvi nan {{radius}}",
+        "otherWayTitle": "Bezwen li fèt yon lòt jan ?",
+        "otherWayBody": "Dekri travay la yon fwa epi kite èd yo vin jwenn ou, oswa poste li kòm yon travay ouvè."
+      },
+      "report": {
+        "footerLink": "Gen yon pwoblèm ak pwofil sa a ? Rapòte pwofil sa a"
+      },
+      "nav": {
+        "aria": "Seksyon pwofil yo"
+      }
     }
   },
   "disputes": {
@@ -38967,8 +39080,19 @@
   "adminPermissionGrantsTemplateLabel": "Modèl wòl (opsyonèl)",
   "adminPermissionGrantsTemplateNone": "Pèmisyon pèsonalize",
   "adminPermissionGrantsTemplateHint": "Yon modèl ranpli pèmisyon yo ak yon ekspirasyon kout pa defo. Ou ka toujou modifye tou de anvan ou bay aksè a.",
-  "adminHome": {"support": "Paj akèy sipò", "trust": "Paj akèy konfyans ak sekirite", "finance": "Paj akèy finans", "operations": "Paj akèy operasyon", "subtitle": "Paj otorizasyon ou yo pèmèt nan domèn sa a.", "empty": "Pa gen paj nan domèn sa a ki disponib pou kont ou."},
-  "helperWorkNotice": {"title": "Fini konfigirasyon èd ou pou itilize paj sa a", "body": "Òf, fakti ak kliyan debloke lè konfigirasyon èd ou fini: imèl verifye, kondisyon aksepte, pwofil konplè ak verifikasyon idantite ak Didit. Jiskaske sa fèt, demann nan paj sa a ka refize.", "cta": "Kontinye konfigirasyon"},
+  "adminHome": {
+    "support": "Paj akèy sipò",
+    "trust": "Paj akèy konfyans ak sekirite",
+    "finance": "Paj akèy finans",
+    "operations": "Paj akèy operasyon",
+    "subtitle": "Paj otorizasyon ou yo pèmèt nan domèn sa a.",
+    "empty": "Pa gen paj nan domèn sa a ki disponib pou kont ou."
+  },
+  "helperWorkNotice": {
+    "title": "Fini konfigirasyon èd ou pou itilize paj sa a",
+    "body": "Òf, fakti ak kliyan debloke lè konfigirasyon èd ou fini: imèl verifye, kondisyon aksepte, pwofil konplè ak verifikasyon idantite ak Didit. Jiskaske sa fèt, demann nan paj sa a ka refize.",
+    "cta": "Kontinye konfigirasyon"
+  },
   "adminPermissionGrantsTemplateDays": "(pa defo {{count}} jou)",
   "adminPermissionGrantsTemplate_support_agent": "Ajan sipò",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "Revizè konfyans ak sekirite",
@@ -39291,9 +39415,9 @@
     "internalAccess": "Aksè entèn",
     "jobs": "Travay",
     "learnAiSuggestions": "Sijesyon IA Learn",
-    "learnAssessments": "Evalyasyon Learn",
-    "learnCohorts": "Kowòt Learn",
-    "learnCorrections": "Koreksyon Learn",
+    "learnAssessments": "Evalyasyon konpetans",
+    "learnCohorts": "Kowòt aprantisaj",
+    "learnCorrections": "Koreksyon dosye fòmasyon",
     "learnProductLinks": "Lyen pwodui Learn",
     "learnSubmissions": "Soumisyon Learn",
     "legal": "Legal",
@@ -39411,11 +39535,6 @@
     "franchiseStatus": "Eta aplikasyon an",
     "customer360Ops": "Operasyon Customer 360",
     "lenderOversight": "Siveyans prête",
-    "disputes": "Diskisyon",
-    "learnAssessments": "Evalyasyon konpetans",
-    "learnCohorts": "Kowòt aprantisaj",
-    "learnCorrections": "Koreksyon dosye fòmasyon",
-    "franchiseRoyaltyFailures": "Echèk redevans franchiz",
     "superTag": "SIPERYÈ",
     "collapseGroup": "Fèmen {{group}}",
     "expandGroup": "Louvri {{group}}",
@@ -48404,7 +48523,7 @@
     "next": "Apre",
     "closeBooking": "Fèmen detay rezèvasyon an"
   },
-  "businessPermissionLabels":   {
+  "businessPermissionLabels": {
     "agreements": {
       "view": "Wè akò yo"
     },
@@ -51950,5 +52069,58 @@
         "short": "Ekip restoran"
       }
     }
+  },
+  "applications": {
+    "lead": "Swiv envitasyon ak demann ou yo pou w itilize OxSteed plis fason.",
+    "filter": {
+      "all": "Tout",
+      "action": "Bezwen aksyon",
+      "inReview": "An revizyon",
+      "approved": "Aksepte",
+      "closed": "Fèmen"
+    },
+    "group": {
+      "action": "Bezwen atansyon ou",
+      "inReview": "An revizyon",
+      "ready": "Pare pou itilize",
+      "closed": "Fèmen"
+    },
+    "status": {
+      "invited": "Envitasyon"
+    },
+    "steps": {
+      "start": "Kòmanse",
+      "submit": "Voye",
+      "review": "An revizyon",
+      "decision": "Desizyon",
+      "needs": "Bezwen enfòmasyon"
+    },
+    "whatNeeded": "Sa ki manke:",
+    "cta": {
+      "upload": "Voye yon dokiman",
+      "details": "Gade detay",
+      "openSector": "Louvri sektè a"
+    },
+    "emptyTitle": "Ou poko gen okenn demann.",
+    "emptyLead": "Gade zòn ou ka louvri kounye a, oswa fè yon demann pou youn ki bezwen kèk detay anplis.",
+    "emptyCta": "Ale nan Aksè",
+    "emptyFilter": "Pa gen anyen nan filtè sa a.",
+    "reapplyAfter": "Aplike ankò apre {{date}}",
+    "proofTitle": "Prèv idantite.",
+    "proofBody": "Tanpri bay yon prèv idantite ki koresponn ak non ki sou demann sa a.",
+    "responseDue": "Repons mande pou {{date}}",
+    "noFiles": "Poko gen fichye. PDF, imaj, oswa foto ID ou, jiska 10 MB.",
+    "afterSend": "Apre ou voye dokiman an",
+    "waitingOnYou": "Ap tann ou",
+    "toast": {
+      "uploaded": "Dokiman ajoute. Demann ou a kounye a an revizyon.",
+      "accepted": "Envitasyon aksepte. {{name}} pare pou itilize.",
+      "declined": "Envitasyon refize.",
+      "open": "Y ap ouvri {{name}}…"
+    },
+    "loadError": "Nou pa t ka chaje demann ou yo. Tanpri eseye ankò.",
+    "partialError": "Gen kèk demann nou pa t ka chaje.",
+    "photoUpdated": "Foto pwofil la mete ajou.",
+    "photoError": "Nou pa t ka mete foto a ajou. Tanpri eseye ankò."
   }
 }

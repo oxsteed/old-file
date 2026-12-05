@@ -18,13 +18,16 @@ test('mobile menu opens with a labeled search button that opens the palette', as
   assert.match(source, /data-track="ui\.0b9e115b87\.7"/);
   assert.match(source, /t\('commandPalette\.search'\)/);
   assert.match(source, /onClick=\{\(\) => \{ setMobileOpen\(false\); openCommandPalette\(\); \}\}/);
-  // The button sits inside the expanded mobile menu, before the
-  // preferences block, so signed-in and guest users both see it.
+  // The button sits inside the expanded mobile menu, before the primary
+  // links, so signed-in and guest users both see it. (The old
+  // preferences block is gone: language and theme live in the bar since
+  // the account-menu redesign, so there is no preferences block to
+  // precede anymore.)
   const menuIndex = source.indexOf('className="ox-nav-mobile-menu"');
   const buttonIndex = source.indexOf('ox-nav-mobile-search');
-  const prefsIndex = source.indexOf('ox-nav-mobile-preferences');
   assert.ok(menuIndex > -1 && buttonIndex > menuIndex, 'button is inside the mobile menu');
-  assert.ok(buttonIndex < prefsIndex, 'button precedes the preferences block');
+  assert.ok(buttonIndex < source.indexOf('navigation.primary.map', menuIndex), 'button precedes the primary links');
+  assert.ok(buttonIndex < source.indexOf('guestPrimaryLinks.map', menuIndex), 'button precedes the guest links');
 });
 
 test('mobile search button is full-width with a 44px target', async () => {

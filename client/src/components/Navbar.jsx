@@ -1,15 +1,17 @@
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { PageShellContext } from './PageShellContext';
 import useUnreadMessages from '../hooks/useUnreadMessages';
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
 import { useAuth } from '../context/AuthContext';
+import toast from 'react-hot-toast';
+import { uploadProfilePhoto } from '../api/uploads';
+import api from '../api/axios';
 import { useTranslation } from 'react-i18next';
 import ThemeToggle from './ThemeToggle';
 import LanguageSelector from './LanguageSelector';
 import BusinessSwitcher from './BusinessSwitcher';
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
-import { groupAccountItems } from '../utils/personaNavigation';
 import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
@@ -51,9 +53,7 @@ export default function Navbar() {
   const currentMode = navigation.mode;
   const authorizedOrganizations = accessProjection?.access?.organizations || [];
   const { open: mobileOpen, setOpen: setMobileOpen, containerRef: mobileRef, triggerRef: mobileTriggerRef, panelId: mobilePanelId } = useNavDisclosure(currentMode);
-  const showBusinessHub = !!user && navigation.showBusinessSwitcher;
-  const applicationItems = navigation.account.filter(isApplicationItem);
-  const accountItems = navigation.account.filter(item => !isApplicationItem(item));
+  const accountItems = navigation.account;
 
   const isActive = (path) => location.pathname === path;
   // N-16: the guest bar offers the same discovery destinations the footer's
@@ -167,8 +167,6 @@ export default function Navbar() {
                   </NavLink>
                 ))}
 
-                {applicationItems.length > 0 && <ApplicationsDisclosure items={applicationItems} mode={currentMode} />}
-                <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} />
               </>
             ) : (
               <>
@@ -187,7 +185,6 @@ export default function Navbar() {
                 </PrefetchLink>
               </>
             )}
-            {showBusinessHub && <BusinessSwitcher authorizedOrganizations={authorizedOrganizations} />}
             <LanguageSelector />
             <ThemeToggle />
             {/* UI gaps item 11: visible palette trigger (was hotkey-only).
@@ -206,6 +203,9 @@ export default function Navbar() {
               </svg>
               <kbd className="ox-nav-kbd-hint" style={{ fontSize: '0.7rem', opacity: 0.75 }}>Ctrl K</kbd>
             </button>
+            {user && (
+              <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} />
+            )}
           </div>
 
           {/* Mobile: keep persistent controls intentionally small. Account and
@@ -233,6 +233,9 @@ export default function Navbar() {
                 <line x1="21" y1="21" x2="16.5" y2="16.5" />
               </svg>
             </button>
+            {user && (
+              <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} mobile onNavigate={() => setMobileOpen(false)} />
+            )}
             <button
               ref={mobileTriggerRef}
               type="button"
@@ -274,11 +277,6 @@ export default function Navbar() {
               <span>{t('commandPalette.search')}</span>
               <kbd className="ox-nav-kbd-hint">Ctrl K</kbd>
             </button>
-            {(user || showBusinessHub) && (
-              <div className="ox-nav-mobile-preferences">
-                {showBusinessHub && <BusinessSwitcher compact authorizedOrganizations={authorizedOrganizations} />}
-              </div>
-            )}
             {user ? (
               <>
                 {navigation.primary.map(item => (
@@ -287,25 +285,6 @@ export default function Navbar() {
                     {item.id === 'messages' && <UnreadBadge count={unreadMsgs} />}
                   </MobileNavLink>
                 ))}
-                {applicationItems.length > 0 && <div className="ox-nav-account-section">
-                  <span className="ox-nav-section-label">{t('nav.myApplications')}</span>
-                  {applicationItems.map(item => (
-                    <MobileNavLink key={item.id} to={item.to} onClick={() => setMobileOpen(false)} active={navbarLinkActive(item, location.pathname, currentMode)}>
-                      {t(item.labelKey)}{item.count > 0 && <UnreadBadge count={item.count} />}
-                    </MobileNavLink>
-                  ))}
-                </div>}
-                {groupAccountItems(accountItems).map((group) => (
-                  <div key={group.id} className="ox-nav-account-section">
-                    {group.labelKey && <span className="ox-nav-section-label">{t(group.labelKey)}</span>}
-                    {group.items.map(item => (
-                      <MobileNavLink key={item.id} to={item.to} onClick={() => setMobileOpen(false)} active={navbarLinkActive(item, location.pathname, currentMode)}>
-                        {t(item.labelKey)}{item.count > 0 && <UnreadBadge count={item.count} />}
-                      </MobileNavLink>
-                    ))}
-                  </div>
-                ))}
-                <button type="button" className="ox-nav-signout" onClick={() => { logout(); setMobileOpen(false); }} data-track="ui.0b9e115b87.3">{t('nav.signOut')}</button>
               </>
             ) : (
               <>
@@ -439,34 +418,7 @@ function UnreadBadge({ count }) {
   return <span className="ox-nav-unread">{count}</span>;
 }
 
-function isApplicationItem(item) {
-  return item.id === 'applications'
-    || /(?:Setup|Application)$/i.test(item.id)
-    || item.to === '/settings/applications'
-    || item.to === '/business-launch-status';
-}
 
-function ApplicationsDisclosure({ items, mode }) {
-  const { t } = useTranslation();
-  const location = useLocation();
-  const { open, setOpen, containerRef, triggerRef, panelId } = useNavDisclosure(mode);
-  return (
-    <div ref={containerRef} data-nav-disclosure className="ox-nav-account">
-      <button ref={triggerRef} type="button" className="ox-btn ox-btn-ghost ox-btn-sm ox-nav-account-trigger" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)} data-track="ui.0b9e115b87.6">
-        {t('nav.myApplications')} <span aria-hidden="true">⌄</span>
-      </button>
-      {open && (
-        <div id={panelId} className="ox-nav-account-panel">
-          {items.map(item => (
-            <NavLink key={item.id} to={item.to} active={navbarLinkActive(item, location.pathname, mode)}>
-              {t(item.labelKey)}{item.count > 0 && <UnreadBadge count={item.count} />}
-            </NavLink>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // Identity shown at the top of the account menu. The /auth/me user shape
 // varies, so resolve defensively: name fields first, email as the fallback,
@@ -480,38 +432,229 @@ function accountIdentity(user) {
   return { name, email, initials };
 }
 
-function AccountDisclosure({ items, mode, logout, user }) {
+function AccountAvatar({ user, initials, className = '' }) {
+  const src = user?.profile_photo_url || '';
+  const [broken, setBroken] = useState(false);
+  if (src && !broken) {
+    return (
+      <span className={`ox-nav-account-avatar ${className}`.trim()}>
+        <img src={src} alt="" onError={() => setBroken(true)} />
+      </span>
+    );
+  }
+  return <span className={`ox-nav-account-avatar ${className}`.trim()} aria-hidden="true">{initials}</span>;
+}
+
+function useNeedsActionBadge(enabled) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) {
+      setCount(0);
+      return undefined;
+    }
+    let cancelled = false;
+    api.get('/me/applications')
+      .then((res) => {
+        if (!cancelled) setCount(Number(res?.data?.badgeCount || 0));
+      })
+      .catch(() => {
+        if (!cancelled) setCount(0);
+      });
+    return () => { cancelled = true; };
+  }, [enabled]);
+  return count;
+}
+
+function isSetupApplication(item) {
+  return /(?:Setup|Application)$/i.test(item.id) || item.to === '/business-launch-status';
+}
+
+function AccountDisclosure({ items, mode, logout, user, mobile = false, onNavigate, authorizedOrganizations = null, unreadMessages = 0 }) {
   const { t } = useTranslation();
   const location = useLocation();
   const { open, setOpen, containerRef, triggerRef, panelId } = useNavDisclosure(mode);
-  const groups = groupAccountItems(items);
-  const identity = accountIdentity(user);
+  const identity = accountIdentity(user) || { name: '', email: '', initials: '?' };
+  const fileRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
+  const { refreshUser } = useAuth();
+  const badge = useNeedsActionBadge(!!user);
+  const verified = String(user?.didit_status || '').toLowerCase() === 'verified';
+
+  const close = () => {
+    setOpen(false);
+    onNavigate?.();
+  };
+
+  // Spec 6.1: focus the first item when the menu opens. The camera control
+  // is the first focusable element in the panel, so one Tab from here lands
+  // on Profile in the customer menu (the workspace row is not focusable
+  // without organizations). Escape still returns focus to the avatar via
+  // useNavDisclosure.
+  useEffect(() => {
+    if (!open) return undefined;
+    const panel = containerRef.current?.querySelector('.ox-nav-account-panel');
+    panel?.querySelector('button:not([disabled]), a[href]')?.focus();
+    return undefined;
+  }, [open, containerRef]);
+
+  const onPhoto = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file || uploading) return;
+    setUploading(true);
+    try {
+      const data = await uploadProfilePhoto(file);
+      if (!data || !data.url) throw new Error('missing url');
+      await refreshUser?.();
+      toast.success(t('applications.photoUpdated'));
+    } catch {
+      toast.error(t('applications.photoError'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const byId = (id) => (items || []).find((item) => item.id === id);
+  const profile = byId('profile');
+  const applications = byId('applications');
+  const access = byId('access');
+  const messagesItem = { id: 'messages', to: '/messages', labelKey: 'nav.messages' };
+
+  const money = [];
+  const work = [];
+  const extra = [];
+  const seen = new Set(['dashboard', 'profile', 'applications', 'access', 'partner', 'learning', 'settings', 'help']);
+  for (const item of items || []) {
+    if (seen.has(item.id) || isSetupApplication(item)) continue;
+    seen.add(item.id);
+    if (item.section === 'money') money.push(item);
+    else if (item.section === 'ordersWork') work.push(item);
+    else if (item.id === 'settings' || item.id === 'help') continue;
+    else extra.push(item);
+  }
+  const settings = byId('settings');
+  const help = byId('help');
+
+  const row = (item, { badgeCount = 0, hint = null } = {}) => (
+    <PrefetchLink
+      key={item.id}
+      to={item.to}
+      className="ox-acct-row"
+      aria-current={navbarLinkActive(item, location.pathname, mode) ? 'page' : undefined}
+      onClick={close}
+    >
+      <span className="ox-acct-row-text">
+        <span>{t(item.labelKey)}</span>
+        {hint ? <span className="ox-acct-hint">{hint}</span> : null}
+      </span>
+      {badgeCount > 0 ? <span className="ox-nav-unread ox-acct-badge">{badgeCount}</span> : null}
+    </PrefetchLink>
+  );
+
+  const grid = (list, labelKey, cols) => {
+    if (!list.length) return null;
+    return (
+      <div className="ox-acct-group">
+        <span className="ox-nav-section-label">{t(labelKey)}</span>
+        <div className={`ox-acct-grid ox-acct-grid--${cols}`}>
+          {list.map((item) => (
+            <PrefetchLink
+              key={item.id}
+              to={item.to}
+              className="ox-acct-cell"
+              aria-current={navbarLinkActive(item, location.pathname, mode) ? 'page' : undefined}
+              onClick={close}
+            >
+              {t(item.labelKey)}
+            </PrefetchLink>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div ref={containerRef} data-nav-disclosure className="ox-nav-account">
-      <button ref={triggerRef} type="button" className="ox-btn ox-btn-ghost ox-btn-sm ox-nav-account-trigger" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)} data-track="ui.0b9e115b87.4">
-        {t('nav.account')} <span aria-hidden="true">⌄</span>
+    <div ref={containerRef} data-nav-disclosure className={`ox-nav-account${mobile ? ' ox-nav-account--mobile' : ''}`}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`ox-nav-avatar-btn${open ? ' open' : ''}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-haspopup="true"
+        aria-label={t('nav.account')}
+        onClick={() => setOpen((value) => !value)} data-track-private
+      >
+        <AccountAvatar user={user} initials={identity.initials} />
+        <span className="ox-nav-avatar-chevron" aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div id={panelId} className="ox-nav-account-panel">
-          {identity && (
+        <>
+          {mobile && <button type="button" className="ox-acct-scrim" aria-label={t('nav.closeMenu')} onClick={() => setOpen(false)} data-track="ui.0b9e115b87.9" />}
+          <div id={panelId} className={`ox-nav-account-panel ox-acct-panel${mobile ? ' ox-acct-panel--drawer' : ''}`}>
             <div className="ox-nav-account-identity">
-              <span className="ox-nav-account-avatar" aria-hidden="true">{identity.initials}</span>
+              <span className="ox-acct-avatar-wrap">
+                <AccountAvatar user={user} initials={identity.initials} className="ox-nav-account-avatar--lg" />
+                <button
+                  type="button"
+                  className="ox-acct-cam"
+                  aria-label={t('nav.changePhoto')}
+                  title={t('nav.changePhoto')}
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()} data-track="ui.0b9e115b87.10"
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 8.5 9.7 6.2h4.6L16 8.5" />
+                    <rect x="4.5" y="8.5" width="15" height="11" rx="2" />
+                    <circle cx="12" cy="14" r="3.1" />
+                  </svg>
+                </button>
+                <input ref={fileRef} type="file" accept="image/*" className="ox-acct-file" onChange={onPhoto} tabIndex={-1} />
+              </span>
               <span className="ox-nav-account-identity-text">
                 {identity.name && <span className="ox-nav-account-name">{identity.name}</span>}
                 {identity.email && <span className="ox-nav-account-email">{identity.email}</span>}
+                {verified && <span className="ox-acct-verified">{t('nav.identityVerified')}</span>}
               </span>
             </div>
-          )}
-          {groups.map((group) => (
-            <div key={group.id} className={group.id === 'lead' ? 'ox-nav-account-lead' : 'ox-nav-account-section'}>
-              {group.labelKey && <span className="ox-nav-section-label">{t(group.labelKey)}</span>}
-              {group.items.map(item => (
-                <NavLink key={item.id} to={item.to} active={navbarLinkActive(item, location.pathname, mode)}>{t(item.labelKey)}{item.count > 0 && <UnreadBadge count={item.count} />}</NavLink>
-              ))}
+
+            <div className="ox-acct-workspace">
+              {(authorizedOrganizations || []).length === 0 ? (
+                <div className="ox-acct-ws-personal">
+                  <span className="ox-acct-ws-avatar" aria-hidden="true">{identity.initials}</span>
+                  <span className="ox-acct-row-text">
+                    <span>{t('nav.personalAccount')}</span>
+                    <span className="ox-acct-hint">{t('nav.personalHint')}</span>
+                  </span>
+                </div>
+              ) : (
+                <BusinessSwitcher authorizedOrganizations={authorizedOrganizations} />
+              )}
             </div>
-          ))}
-          <button type="button" className="ox-nav-signout" onClick={logout} data-track="ui.0b9e115b87.5">{t('nav.signOut')}</button>
-        </div>
+
+            {profile && row(profile)}
+            {applications && row(applications, {
+              badgeCount: badge,
+              hint: badge > 0 ? `${badge} ${t('nav.appsHint')}` : null,
+            })}
+            {access && row(access, { hint: t('nav.accessHint') })}
+            {row(messagesItem, { badgeCount: unreadMessages })}
+
+            {grid(money, 'nav.sectionMoney', '2')}
+            {grid(work, 'nav.sectionOrdersWork', '3')}
+            {grid(extra, 'nav.sectionBusiness', '2')}
+
+            <div className="ox-acct-pair">
+              {settings && (
+                <PrefetchLink to={settings.to} className="ox-acct-row" aria-current={navbarLinkActive(settings, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(settings.labelKey)}</PrefetchLink>
+              )}
+              {help && (
+                <PrefetchLink to={help.to} className="ox-acct-row" aria-current={navbarLinkActive(help, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(help.labelKey)}</PrefetchLink>
+              )}
+            </div>
+            <button type="button" className="ox-nav-signout" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>
+          </div>
+        </>
       )}
     </div>
   );

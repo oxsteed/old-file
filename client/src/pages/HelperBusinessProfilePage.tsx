@@ -3,16 +3,21 @@
  *
  * Customer-facing helper/small-business profile page for OxSteed.
  *
- * Layout:
- *   - Desktop (lg+): 2-column grid. Left 7/12 = profile sections stacked.
- *                    Right 5/12 = sticky reputation + messenger invite card.
- *   - Mobile: single column, sticky mobile CTA bar at bottom.
+ * Layout (redesign, approved mockup 2026-12-04):
+ *   - Hero (cover, avatar, pills, actions, 4-stat strip) full width.
+ *   - Sticky section nav chips below the hero; a chip opens its accordion
+ *     section and scrolls to it.
+ *   - Desktop (lg+): 2-column grid. Left 7/12 = the ten sections as a
+ *     collapsed-by-default single-open accordion. Right 5/12 = sticky
+ *     booking rail. Mobile: single column, sticky mobile CTA bar at bottom.
+ *   - Every section carries a one-line summary in its header; empty sections
+ *     show an honest empty state with a next step instead of rendering blank.
  *   - Messenger dock (desktop panel / mobile sheet) shared by header CTA + launcher.
  *
  * API integration notes (see bottom of file).
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
@@ -20,7 +25,7 @@ import ProfileJsonLd from '../components/ProfileJsonLd';
 import JsonLd, { buildBreadcrumbList, buildFaqPage } from '../components/JsonLd';
 import { buildPublicProfileDescription, getPublicSiteUrl } from '../utils/seoDescription';
 import ProfileShareControls from '../components/helperProfile/ProfileShareControls';
-import { Award, Flag, GraduationCap, Shield, Wrench } from 'lucide-react';
+import { Flag, GraduationCap, Wrench } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import usePromotionVisitBeacon from '../hooks/usePromotionVisitBeacon';
@@ -28,7 +33,6 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import toast from 'react-hot-toast';
 import { recordView } from '../hooks/useRecentlyViewed';
 import { defaultProfileChatDestination } from '../components/helperProfile/chat/messengerDockState.js';
-import UserReputationCard from '../components/UserReputationCard';
 import ReportModal from '../components/ReportModal';
 import MediaProfilePreview from '../components/media/MediaProfilePreview';
 
@@ -39,11 +43,9 @@ import {
   ProfileSkeleton,
   ProfileError,
   BackToTopButton,
-  SectionNav,
 } from '../components/PublicProfilePageChrome';
 
 // Profile sections
-import BusinessHeader from '../components/helperProfile/BusinessHeader';
 import ServicesSection from '../components/helperProfile/ServicesSection';
 import GallerySection from '../components/helperProfile/GallerySection';
 import AvailabilitySection from '../components/helperProfile/AvailabilitySection';
@@ -52,7 +54,13 @@ import LocationSection from '../components/helperProfile/LocationSection';
 import PoliciesSection from '../components/helperProfile/PoliciesSection';
 import ReviewsSection from '../components/helperProfile/ReviewsSection';
 import FAQSection from '../components/helperProfile/FAQSection';
-import CTASection from '../components/helperProfile/CTASection';
+import ProfileAccordion from '../components/helperProfile/ProfileAccordion';
+import ProfileEmptyState from '../components/helperProfile/ProfileEmptyState';
+import ProfileSectionNav from '../components/helperProfile/ProfileSectionNav';
+import HelperProfileHero from '../components/helperProfile/HelperProfileHero';
+import BookingRail from '../components/helperProfile/BookingRail';
+import MobileProfileBar from '../components/helperProfile/MobileProfileBar';
+import TrustSection from '../components/helperProfile/TrustSection';
 
 // Chat
 import PublicProfileMessenger from '../components/helperProfile/chat/PublicProfileMessenger.jsx';
@@ -62,16 +70,47 @@ import { PricingBlock } from '../components/helperProfile/DynamicBlocks';
 
 // Types & API
 import type { HelperProfileData, LoadingState, Service } from '../types/helperProfile';
-import { fetchHelperProfile } from '../api/helpers';
+import { fetchHelperAvailabilitySummary, fetchHelperProfile, getHelperProfileQrPngUrl } from '../api/helpers';
+import type { HelperAvailabilitySummary } from '../api/helpers';
+import {
+  computeAboutSummary,
+  computeAvailabilitySummary,
+  computeAvailabilitySummaryFromHours,
+  computeFaqSummary,
+  computeGallerySummary,
+  computeLocationSummary,
+  computePoliciesSummary,
+  computeReliabilitySummary,
+  computeReviewsSummary,
+  computeServicesSummary,
+  computeSkillsSummary,
+  computeTrustSummary,
+  priceLineForServices,
+} from '../utils/helperPublicProfile';
 // Template system
 import { ProfileTemplateRenderer, getTemplateBehavior } from '../components/profileTemplates/index';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
+
+// Accordion section ids, in display order.
+const SECTION_IDS = [
+  'about',
+  'services',
+  'availability',
+  'location',
+  'gallery',
+  'trust',
+  'skills',
+  'reviews',
+  'reliability',
+  'faqs',
+  'policies',
+];
 
 // ── Main page component ───────────────────────────────────────────────────────
 const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData | null }> = ({ customerSnapshot = null }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   // Mobile/PWA M8: the sticky Book bar renders only below the shared 1024px
   // breakpoint (useIsMobile), not via the lg:hidden class, so it agrees with
@@ -89,10 +128,16 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [guestSignInModalOpen, setGuestSignInModalOpen] = useState(false);
   const [chatDestination, setChatDestination] = useState<'helper' | 'oxsteed'>(defaultProfileChatDestination()); // provider, not OxSteed AI
+  // Redesign: single-open accordion, all sections collapsed by default.
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  const pendingScrollRef = useRef<string | null>(null);
+  // Redesign: availability summary fetched once at page level (hero pill +
+  // accordion summary + section share it); null until it loads or on failure.
+  const [availabilitySummary, setAvailabilitySummary] = useState<HelperAvailabilitySummary | null>(null);
 
-  // Set scroll-padding-top so SectionNav anchor links don't hide under sticky bars
+  // Set scroll-padding-top so section anchor links don't hide under sticky bars
   useEffect(() => {
-    // Approximate: Navbar (~64px) + SectionNav (~40px) + a little breathing room
+    // Approximate: Navbar (~64px) + section nav (~40px) + a little breathing room
     const previous = document.documentElement.style.scrollPaddingTop;
     document.documentElement.style.scrollPaddingTop = '112px';
     return () => {
@@ -159,7 +204,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
   useEffect(() => {
     if (!helperUuid || !(data as any)?.helper?.id) return;
     let cancelled = false;
-    // Recipient's public QR pay link; the header shows a Pay button when present.
+    // Recipient's public QR pay link; the rail shows a Pay button when present.
     api
       .get(`/qr-payments/public/user/${encodeURIComponent(helperUuid)}/pay-code`)
       .then((res) => {
@@ -189,6 +234,22 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
     })();
     return () => { cancelled = true; };
   }, [helperUuid, user]);
+
+  // Redesign: fetch the availability summary once so the hero pill, the
+  // accordion summary, and the section share one request. The section
+  // fetches on its own when opened if this request failed (preloaded null).
+  useEffect(() => {
+    if (customerSnapshot || !helperUuid || !(data as any)?.helper?.id) return;
+    let cancelled = false;
+    fetchHelperAvailabilitySummary(helperUuid)
+      .then((result) => {
+        if (!cancelled) setAvailabilitySummary(result);
+      })
+      .catch(() => {
+        /* keep null; AvailabilitySection fetches on its own when opened */
+      });
+    return () => { cancelled = true; };
+  }, [customerSnapshot, helperUuid, data]);
 
   // Service selection - placeholder for routing to booking flow
   const handleSelectService = useCallback(
@@ -287,6 +348,30 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
   const handleOpenChat = useCallback(() => {
     openMessengerDock();
   }, [openMessengerDock]);
+
+  // ── Accordion open/scroll ──────────────────────────────────────────────────
+  const handleNavSelect = useCallback((sectionId: string) => {
+    pendingScrollRef.current = sectionId;
+    setOpenSection(sectionId);
+  }, []);
+
+  const toggleSection = useCallback((sectionId: string) => {
+    setOpenSection((current) => (current === sectionId ? null : sectionId));
+  }, []);
+
+  // Scroll to the section after the accordion body renders (nav chip or #hash).
+  useEffect(() => {
+    if (!openSection || pendingScrollRef.current !== openSection) return;
+    pendingScrollRef.current = null;
+    document.getElementById(openSection)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [openSection]);
+
+  // Deep link: #services (or any section id) opens that section on load.
+  useEffect(() => {
+    if (loadState !== 'success' || !data) return;
+    const hash = window.location.hash.replace('#', '');
+    if (hash && SECTION_IDS.includes(hash)) handleNavSelect(hash);
+  }, [loadState, data, handleNavSelect]);
 
   // ── Render states ──────────────────────────────────────────────────────────
   if (loadState === 'loading' || loadState === 'idle') {
@@ -393,6 +478,52 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
     );
   }
 
+  // ── Redesign derived values ────────────────────────────────────────────────
+  const locale = i18n.resolvedLanguage || i18n.language;
+  const displayName = helper.businessName || helper.ownerName;
+  const shareUrl = `${getPublicSiteUrl()}/helpers/${(helper as any).profileSlug || helperUuid}`;
+  const shareTitle = helper.businessName || helper.ownerName;
+  const qrImageUrl = getHelperProfileQrPngUrl(helperUuid!);
+  // Book shows when the helper accepts bookings and has a service to book,
+  // or the template allows booking without one (same rule CTASection used).
+  const showBook = bookingAllowed && ((services?.length ?? 0) > 0 || !!templateBehavior.allowPrimaryWithoutServices);
+  const mobilePriceLine = priceLineForServices(services, t, locale);
+
+  const summaries = {
+    about: computeAboutSummary(helper, t),
+    services: computeServicesSummary(services, t, locale),
+    availability: customerSnapshot
+      ? computeAvailabilitySummaryFromHours(data.hours || [], t)
+      : computeAvailabilitySummary(availabilitySummary, t, locale),
+    location: computeLocationSummary(location, t),
+    gallery: computeGallerySummary(gallery, t),
+    trust: computeTrustSummary(helper, t),
+    skills: computeSkillsSummary(helper, t),
+    reviews: computeReviewsSummary(helper, t),
+    reliability: computeReliabilitySummary(helper, t),
+    faqs: computeFaqSummary(faqs, t),
+    policies: computePoliciesSummary(policies, t),
+  };
+
+  // Section nav: the mockup's six chips (D-1229); the other sections are
+  // reached by scrolling the accordion.
+  const navItems = [
+    { id: 'about', label: t('helperProfile.redesign.sections.about') },
+    ...(visibility?.services
+      ? [{ id: 'services', label: t('helperProfile.redesign.sections.services'), count: (services || []).length }]
+      : []),
+    ...(visibility?.hours
+      ? [{ id: 'availability', label: t('helperProfile.redesign.sections.availability') }]
+      : []),
+    { id: 'location', label: t('helperProfile.redesign.sections.location') },
+    { id: 'trust', label: t('helperProfile.redesign.sections.trust') },
+    { id: 'reviews', label: t('helperProfile.redesign.sections.reviews'), count: helper.reviewCount },
+  ];
+
+  const skillCount = (helper.skills?.length ?? 0) + (helper.skillBadges?.length ?? 0);
+  const hasSkills = skillCount > 0;
+  const hasPolicies = (policies?.length ?? 0) > 0;
+
   return (
     <div className="min-h-screen bg-white dark:bg-gray-950 text-gray-900 dark:text-white">
       {!customerSnapshot && <PageMeta
@@ -421,278 +552,351 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
       {!customerSnapshot && <JsonLd data={helperSeoFaq} />}
       <Navbar />
 
-      {/* Helper hero — PublicProfileSummaryCard via BusinessHeader / PublicProfileHero */}
-      <BusinessHeader
-        helperId={helperUuid}
-        helper={helper}
-        onBookNow={bookingAllowed ? handleBookNow : undefined}
-        onPostJobPublic={handlePostJobPublic}
-        onToggleSaved={handleToggleSavedHelper}
-        isSaved={!!savedHelperId}
-        savingHelper={savingHelper}
-        payUrl={payUrl}
-        shareUrl={`${getPublicSiteUrl()}/helpers/${(helper as any).profileSlug || helperUuid}`}
-        shareTitle={helper.businessName || helper.ownerName}
-      />
-
-      {/* Sticky section nav — only tabs whose sections actually render */}
-      <SectionNav
-        visibleSections={[
-          // Review P1-207: a tab only appears when its section has content
-          // (empty gallery/faq/policy sections render nothing to scroll to).
-          ...(visibility?.services ? ['services'] : []),
-          ...(visibility?.gallery && (gallery?.length ?? 0) > 0 ? ['gallery'] : []),
-          'reviews',
-          ...(visibility?.faqs && (faqs?.length ?? 0) > 0 ? ['faqs'] : []),
-          ...(visibility?.policies && (policies?.length ?? 0) > 0 ? ['policies'] : []),
-        ]}
-      />
+      {/* Helper hero — cover, pills, actions, 4-stat strip */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <HelperProfileHero
+          helper={helper}
+          location={location}
+          isSaved={!!savedHelperId}
+          savingHelper={savingHelper}
+          showBook={showBook}
+          primaryCtaLabel={templateBehavior.primaryCta}
+          onMessageHelper={handleMessageHelper}
+          onBookNow={handleTemplatePrimaryAction}
+          onToggleSaved={handleToggleSavedHelper}
+        />
+      </div>
 
       {/* Page body */}
       <main
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
         id="main-content"
       >
-        <div className="flex flex-col lg:grid lg:grid-cols-12 gap-8">
-          {/* ── Left column: profile sections ──────────────── */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Bio callout - only render if bio exists */}
-            {helper.bio && (
-              <section
-                aria-labelledby="bio-heading"
-                className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-5"
-              >
-                <h2 id="bio-heading" className="text-base font-semibold text-white mb-2">
-                  {t('businessProfile.about', { name: helper.businessName })}
-                </h2>
+        {/* Sticky section nav */}
+        <ProfileSectionNav items={navItems} openId={openSection} onSelect={handleNavSelect} />
+
+        <div className="flex flex-col lg:grid lg:grid-cols-12 gap-8 mt-6">
+          {/* ── Left column: accordion sections ──────────────── */}
+          <div className="lg:col-span-7 space-y-4">
+            <ProfileAccordion
+              id="about"
+              title={t('helperProfile.redesign.sections.about')}
+              summary={summaries.about}
+              open={openSection === 'about'}
+              onToggle={toggleSection}
+            >
+              {helper.bio ? (
                 <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">{helper.bio}</p>
-              </section>
+              ) : (
+                <ProfileEmptyState
+                  title={t('helperProfile.redesign.about.emptySummary')}
+                  body={t('helperProfile.redesign.about.emptyBody', { name: displayName })}
+                  actionLabel={t('helperProfile.redesign.about.askExperience')}
+                  onAction={handleMessageHelper}
+                />
+              )}
+            </ProfileAccordion>
+
+            {visibility?.services && (
+              <ProfileAccordion
+                id="services"
+                title={t('helperProfile.redesign.sections.services')}
+                summary={summaries.services}
+                open={openSection === 'services'}
+                onToggle={toggleSection}
+              >
+                {(services?.length ?? 0) > 0 ? (
+                  <ServicesSection
+                    bare
+                    services={services}
+                    onSelectService={handleSelectService}
+                  />
+                ) : (
+                  <ProfileEmptyState
+                    title={t('helperProfile.redesign.services.emptyTitle')}
+                    body={t('helperProfile.redesign.services.emptyBody', { name: displayName })}
+                    actionLabel={t('helperProfile.header.message')}
+                    onAction={handleMessageHelper}
+                  />
+                )}
+                {/* ── Dynamic blocks (Issue #35) ── fetched client-side after page load ── */}
+                {!customerSnapshot && <div className="mt-5"><PricingBlock helperId={helperUuid!} /></div>}
+              </ProfileAccordion>
             )}
 
-            {/* ── Skill badges from Learn completions ── */}
-            {helper.skillBadges && helper.skillBadges.length > 0 && (
-              <section
-                aria-labelledby="skill-badges-heading"
-                className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-5"
+            {visibility?.hours && id && (
+              <ProfileAccordion
+                id="availability"
+                title={t('helperProfile.redesign.sections.availability')}
+                summary={summaries.availability}
+                open={openSection === 'availability'}
+                onToggle={toggleSection}
               >
-                <h2 id="skill-badges-heading" className="text-base font-semibold text-white mb-3 flex items-center gap-2">
-                  <GraduationCap size={16} className="text-orange-500" />
-                  {t('helperProfile.skillBadges')}
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {helper.skillBadges.map((b: { id: string; label: string; category: string }) => (
-                    <span
-                      key={b.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/25"
-                    >
-                      <GraduationCap size={12} />
-                      {b.label}
-                    </span>
-                  ))}
-                </div>
-              </section>
+                {customerSnapshot
+                  ? <HoursSection bare hours={data.hours || []} />
+                  : <AvailabilitySection bare helperId={helperUuid} preloaded={availabilitySummary} />}
+              </ProfileAccordion>
             )}
 
-            {/* ── Skills the helper listed themselves (item 156) ── */}
-            {helper.skills && helper.skills.length > 0 && (
-              <section
-                aria-labelledby="skills-heading"
-                className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-5"
+            <ProfileAccordion
+              id="location"
+              title={t('helperProfile.redesign.sections.location')}
+              summary={summaries.location}
+              open={openSection === 'location'}
+              onToggle={toggleSection}
+            >
+              <LocationSection bare location={location} customerSnapshot={Boolean(customerSnapshot)} />
+            </ProfileAccordion>
+
+            {visibility?.gallery && (
+              <ProfileAccordion
+                id="gallery"
+                title={t('helperProfile.redesign.sections.gallery')}
+                summary={summaries.gallery}
+                open={openSection === 'gallery'}
+                onToggle={toggleSection}
               >
-                <h2 id="skills-heading" className="text-base font-semibold text-white mb-3 flex items-center gap-2">
-                  <Wrench size={16} className="text-orange-500" />
-                  {t('helperProfile.skillsTitle')}
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {helper.skills.map((s: string) => (
-                    <span
-                      key={s}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-200 border border-gray-700"
-                    >
-                      {s}
-                      {(helper.skillEndorsements?.[s] ?? 0) > 0 && (
-                        <span className="text-gray-400 font-normal">
-                          {t('helperG4.endorsements.publicCount', { count: helper.skillEndorsements?.[s] ?? 0 })}
-                        </span>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </section>
+                {(gallery?.length ?? 0) > 0 ? (
+                  <GallerySection bare images={gallery} />
+                ) : (
+                  <ProfileEmptyState
+                    title={t('helperProfile.redesign.gallery.emptyTitle')}
+                    body={t('helperProfile.redesign.gallery.emptyBody', { name: displayName })}
+                    actionLabel={t('helperProfile.header.message')}
+                    onAction={handleMessageHelper}
+                  />
+                )}
+              </ProfileAccordion>
             )}
 
-            {/* ── Licenses and insurance (item 159) ── */}
-            {((helper.licenses && helper.licenses.length > 0) || (helper.insurance && helper.insurance.length > 0)) && (
-              <section
-                aria-labelledby="qualifications-heading"
-                className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-5"
-              >
-                <h2 id="qualifications-heading" className="text-base font-semibold text-white mb-3 flex items-center gap-2">
-                  <Award size={16} className="text-orange-500" />
-                  {t('helperProfile.licensesTitle')}
-                </h2>
-                <div className="space-y-4">
-                  {helper.licenses && helper.licenses.length > 0 && (
-                    <div>
-                      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{t('helperProfile.licensesTitle')}</p>
-                      <ul className="space-y-2">
-                        {helper.licenses.map((lic: { name: string; number?: string; issuer?: string; expires_at?: string; state?: string }, i: number) => (
-                          <li key={i} className="text-sm text-gray-300">
-                            <span className="font-medium text-white">{lic.name}</span>
-                            {[lic.number, lic.issuer, lic.state].filter(Boolean).join(' · ') && (
-                              <span className="text-gray-400"> — {[lic.number, lic.issuer, lic.state].filter(Boolean).join(' · ')}</span>
-                            )}
-                            {lic.expires_at && (
-                              <span className="block text-xs text-gray-500">{t('helperProfile.licenseExpires', { date: new Date(lic.expires_at).toLocaleDateString() })}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {helper.insurance && helper.insurance.length > 0 && (
+            <ProfileAccordion
+              id="trust"
+              title={t('helperProfile.redesign.sections.trust')}
+              summary={summaries.trust}
+              open={openSection === 'trust'}
+              onToggle={toggleSection}
+            >
+              <TrustSection helper={helper} />
+            </ProfileAccordion>
+
+            <ProfileAccordion
+              id="skills"
+              title={t('helperProfile.redesign.sections.skills')}
+              summary={summaries.skills}
+              open={openSection === 'skills'}
+              onToggle={toggleSection}
+            >
+              {hasSkills ? (
+                <div className="space-y-5">
+                  {helper.skillBadges && helper.skillBadges.length > 0 && (
                     <div>
                       <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                        <Shield size={12} className="text-orange-500" />
-                        {t('helperProfile.insuranceTitle')}
+                        <GraduationCap size={14} className="text-orange-500" />
+                        {t('helperProfile.skillBadges')}
                       </p>
-                      <ul className="space-y-2">
-                        {helper.insurance.map((ins: { name: string; number?: string; issuer?: string; expires_at?: string; state?: string }, i: number) => (
-                          <li key={i} className="text-sm text-gray-300">
-                            <span className="font-medium text-white">{ins.name}</span>
-                            {[ins.number, ins.issuer, ins.state].filter(Boolean).join(' · ') && (
-                              <span className="text-gray-400"> — {[ins.number, ins.issuer, ins.state].filter(Boolean).join(' · ')}</span>
-                            )}
-                          </li>
+                      <div className="flex flex-wrap gap-2">
+                        {helper.skillBadges.map((b: { id: string; label: string; category: string }) => (
+                          <span
+                            key={b.id}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/25"
+                          >
+                            <GraduationCap size={12} />
+                            {b.label}
+                          </span>
                         ))}
-                      </ul>
+                      </div>
+                    </div>
+                  )}
+                  {helper.skills && helper.skills.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <Wrench size={14} className="text-orange-500" />
+                        {t('helperProfile.skillsTitle')}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {helper.skills.map((s: string) => (
+                          <span
+                            key={s}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-200 border border-gray-700"
+                          >
+                            {s}
+                            {(helper.skillEndorsements?.[s] ?? 0) > 0 && (
+                              <span className="text-gray-400 font-normal">
+                                {t('helperG4.endorsements.publicCount', { count: helper.skillEndorsements?.[s] ?? 0 })}
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
-              </section>
+              ) : (
+                <ProfileEmptyState
+                  title={t('helperProfile.redesign.skills.emptyTitle')}
+                  body={t('helperProfile.redesign.skills.emptyBody', { name: displayName })}
+                  actionLabel={t('helperProfile.header.message')}
+                  onAction={handleMessageHelper}
+                />
+              )}
+            </ProfileAccordion>
+
+            <ProfileAccordion
+              id="reviews"
+              title={t('helperProfile.redesign.sections.reviews')}
+              summary={summaries.reviews}
+              open={openSection === 'reviews'}
+              onToggle={toggleSection}
+            >
+              <ReviewsSection
+                bare
+                reviews={reviews}
+                overallRating={helper.rating}
+                totalCount={helper.reviewCount}
+              />
+            </ProfileAccordion>
+
+            <ProfileAccordion
+              id="reliability"
+              title={t('helperProfile.redesign.sections.reliability')}
+              summary={summaries.reliability}
+              open={openSection === 'reliability'}
+              onToggle={toggleSection}
+            >
+              {/* Review P1-6-F01: key on the resolved helper UUID, never the
+                  vanity slug from the URL (the stats table is keyed by UUID). */}
+              {!customerSnapshot && id && (helper.jobsCompleted || 0) > 0 ? (
+                <CancellationStats
+                  userId={helperUuid}
+                  type="helper"
+                  showDetails={true}
+                />
+              ) : (helper.jobsCompleted || 0) > 0 ? (
+                // Snapshot preview: live panels are omitted, so the panel
+                // shows the same completion/reply figures as the summary.
+                <p className="text-sm text-gray-600 dark:text-gray-300">{summaries.reliability}</p>
+              ) : (
+                <ProfileEmptyState
+                  title={t('helperProfile.redesign.reliability.emptyTitle')}
+                  body={t('helperProfile.redesign.reliability.emptyBody')}
+                />
+              )}
+            </ProfileAccordion>
+
+            {visibility?.faqs && (
+              <ProfileAccordion
+                id="faqs"
+                title={t('helperProfile.redesign.sections.faqs')}
+                summary={summaries.faqs}
+                open={openSection === 'faqs'}
+                onToggle={toggleSection}
+              >
+                {(faqs?.length ?? 0) > 0 ? (
+                  <FAQSection bare faqs={faqs} />
+                ) : (
+                  <ProfileEmptyState
+                    title={t('helperProfile.redesign.faqs.emptyTitle')}
+                    body={t('helperProfile.redesign.faqs.emptyBody', { name: displayName })}
+                    actionLabel={t('helperProfile.header.message')}
+                    onAction={handleMessageHelper}
+                  />
+                )}
+              </ProfileAccordion>
             )}
 
-            {/* CTA Section - moved from right sidebar */}
-            <CTASection
-              helper={helper}
-              services={services}
-              onBookNow={handleTemplatePrimaryAction}
-              onMessageHelper={handleMessageHelper}
-              hasServices={bookingAllowed && services.length > 0}
-              primaryLabel={templateBehavior.primaryCta}
-              allowPrimaryWithoutServices={bookingAllowed && templateBehavior.allowPrimaryWithoutServices}
-            />
+            {hasPolicies && (
+              <ProfileAccordion
+                id="policies"
+                title={t('helperProfile.redesign.sections.policies')}
+                summary={summaries.policies}
+                open={openSection === 'policies'}
+                onToggle={toggleSection}
+              >
+                <PoliciesSection bare policies={policies} />
+              </ProfileAccordion>
+            )}
 
             <MediaProfilePreview
               handle={(helper as any).profile_slug || (helper as any).profileSlug || id || ''}
             />
 
-            {visibility?.services && (
-              <ServicesSection
-                services={services}
-                onSelectService={handleSelectService}
-              />
-            )}
-
-            {visibility?.gallery && (
-              <GallerySection images={gallery} />
-            )}
-
-            {/* True availability (one system) + Location */}
-            {visibility?.hours && id && (
-              customerSnapshot ? <HoursSection hours={data.hours || []} /> : <AvailabilitySection helperId={helperUuid} />
-            )}
-            <LocationSection location={location} customerSnapshot={Boolean(customerSnapshot)} />
-
-            {visibility?.policies && (
-              <PoliciesSection policies={policies} />
-            )}
-
-            {/* ── Dynamic blocks (Issue #35) ── fetched client-side after page load ── */}
-            {!customerSnapshot && <PricingBlock helperId={helperUuid!} />}
-
-            {/* Helper reliability & job acceptance history */}
-            {/* Review P1-6-F01: key on the resolved helper UUID, never the
-                vanity slug from the URL (the stats table is keyed by UUID). */}
-            {!customerSnapshot && id && (
-              <CancellationStats
-                userId={helperUuid}
-                type="helper"
-                showDetails={true}
-              />
-            )}
-
-            <ReviewsSection
-              reviews={reviews}
-              overallRating={helper.rating}
-              totalCount={helper.reviewCount}
-            />
-
-            {visibility?.faqs && (
-              <FAQSection faqs={faqs} />
-            )}
-
             {/*
               Bottom padding so mobile CTA bar + launcher + iOS home indicator
               don't obscure the last section. h-32 = 128px covers:
-                CTA bar ~64px + launcher ~80px + safe area ~34px
+                CTA bar ~92px + launcher ~80px + safe area ~34px
             */}
             <div className="h-32 lg:hidden" aria-hidden="true" />
           </div>
 
-          {/* ── Right column: Chat (desktop) ─────────── */}
+          {/* ── Right column: booking rail (desktop) ─────────── */}
           <aside
             className="hidden lg:flex lg:col-span-5 flex-col gap-5"
             aria-label={t('businessProfile.bookAndChatAria')}
           >
-            {/* Sticky wrapper: scroll internally so tall reputation card + chat fit below navbar */}
-            <div className="sticky top-[7.25rem] max-h-[calc(100vh-7.25rem)] flex flex-col gap-5 overflow-y-auto overscroll-contain">
+            {/* Sticky wrapper: scroll internally so a tall rail fits below navbar + nav */}
+            <div className="sticky top-[8rem] max-h-[calc(100vh-8rem)] flex flex-col gap-5 overflow-y-auto overscroll-contain">
               {customerSnapshot
                 ? <p className="text-sm text-gray-500 dark:text-gray-400">{t('adminProfileVisibility.customerLivePanelsOmitted')}</p>
-                : <UserReputationCard userId={helper.id} />}
-              {user && (
-                <button
-                  onClick={() => setReportModalOpen(true)}
-                  className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border border-red-600/30 text-red-400 font-medium text-sm hover:bg-red-950/20 transition-colors"
-                  aria-label={t('reportModal.reportUser', { name: helper.businessName })} data-track="ui.62d44cb5c8.1"
-                >
-                  <Flag size={16} />
-                  {t('reportModal.report')}
-                </button>
-              )}
+                : (
+                  <BookingRail
+                    helper={helper}
+                    services={services}
+                    location={location}
+                    shareUrl={shareUrl}
+                    shareTitle={shareTitle}
+                    qrImageUrl={qrImageUrl}
+                    payUrl={payUrl}
+                    isSaved={!!savedHelperId}
+                    savingHelper={savingHelper}
+                    showBook={showBook}
+                    primaryCtaLabel={templateBehavior.primaryCta}
+                    onMessageHelper={handleMessageHelper}
+                    onBookNow={handleTemplatePrimaryAction}
+                    onToggleSaved={handleToggleSavedHelper}
+                    onPostJobPublic={handlePostJobPublic}
+                  />
+                )}
             </div>
           </aside>
         </div>
+
+        {/* Quiet footer report link (signed-in visitors only, D-1225). */}
+        {user && (
+          <div className="mt-8 text-center">
+            <button
+              type="button"
+              onClick={() => setReportModalOpen(true)}
+              className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 underline underline-offset-2"
+              aria-label={t('reportModal.reportUser', { name: helper.businessName })} data-track="ui.62d44cb5c8.1"
+            >
+              <Flag size={14} className="inline-block mr-1.5 -mt-0.5" aria-hidden />
+              {t('helperProfile.redesign.report.footerLink')}
+            </button>
+          </div>
+        )}
       </main>
 
       <Footer />
 
       {/*
         ── Mobile: sticky bottom CTA bar ──────────────────────────
-        env(safe-area-inset-bottom) ensures buttons aren't hidden
-        behind the iPhone home indicator.
+        Brand-orange primary (green is reserved for verified/online/
+        available). When booking is not allowed the bar is Message only.
       */}
       {isMobile && (
-      <div
-        className="fixed bottom-0 inset-x-0 z-30 px-4 pt-3 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 flex items-center gap-3"
-        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
-        aria-label={t('businessProfile.quickActionsAria')}
-      >
-        <button
-          onClick={bookingAllowed ? handleBookNow : handleMessageHelper}
-          className="flex-1 py-3 min-h-[44px] rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm transition-colors shadow-lg shadow-green-600/20 active:bg-green-800"
-          aria-label={bookingAllowed ? t('businessProfile.bookBusinessAria') : t('helperProfile.cta.contactForPricing')} data-track="ui.62d44cb5c8.2"
-        >
-          {bookingAllowed ? t('businessProfile.bookNow') : t('helperProfile.cta.contactForPricing')}
-        </button>
-        <button
-          onClick={handleOpenChat}
-          className="flex-1 py-3 min-h-[44px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
-          aria-label={t('helperProfile.cta.messageHelperAria')} data-track="ui.62d44cb5c8.3"
-        >
-          {t('helperProfile.cta.contactForPricing')}
-        </button>
-      </div>
+        <MobileProfileBar
+          showBook={showBook}
+          primaryCtaLabel={templateBehavior.primaryCta}
+          priceMain={mobilePriceLine.main}
+          ratingText={
+            (helper.reviewCount || 0) > 0
+              ? `${(helper.rating || 0).toFixed(1)} · ${t('helperProfile.reviews.reviewCount', { count: helper.reviewCount })}`
+              : t('helperProfile.cta.noReviews')
+          }
+          onBookNow={handleTemplatePrimaryAction}
+          onMessageHelper={handleMessageHelper}
+          onOpenChat={handleOpenChat}
+        />
       )}
 
       {!customerSnapshot && <PublicProfileMessenger
@@ -743,7 +947,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-300" data-track="ui.62d44cb5c8.4"
+              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-300" data-track="ui.62d44cb5c8.2"
             >
               {t('common.cancel')}
             </button>

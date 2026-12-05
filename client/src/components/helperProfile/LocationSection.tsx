@@ -8,6 +8,8 @@ import SectionCard from './ui/SectionCard';
 interface LocationSectionProps {
   location: LocationInfo;
   customerSnapshot?: boolean;
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
 /** Resolve a public profile's city/state/zip through the shared geo provider. */
@@ -27,7 +29,7 @@ async function geocodeCityStateZip(
 
 const ServiceAreaMapLazy = React.lazy(() => import('./ServiceAreaMapAws'));
 
-const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSnapshot = false }) => {
+const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSnapshot = false, bare = false }) => {
   const { t } = useTranslation();
   const [center, setCenter] = useState<[number, number] | null>(null);
   const [geoFailed, setGeoFailed] = useState(false);
@@ -99,7 +101,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
     : t('helperProfile.location.serviceAreaMapAriaFallback');
 
   return (
-    <SectionCard id="location" title={t('helperProfile.location.title')}>
+    <SectionCard id="location" title={t('helperProfile.location.title')} bare={bare}>
       <div className="space-y-4">
         {/* Map */}
         <div

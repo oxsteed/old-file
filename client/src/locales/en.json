@@ -3189,7 +3189,17 @@
     "sectionLearnEarn": "Learn & earn",
     "sectionAccount": "Account",
     "household": "Household",
-    "lender": "Lender"
+    "lender": "Lender",
+    "profile": "Profile",
+    "access": "Access",
+    "accessHint": "Unlock more sectors",
+    "appsHint": "need your attention",
+    "identityVerified": "Identity verified",
+    "changePhoto": "Change photo",
+    "personalAccount": "Personal account",
+    "personalHint": "Your customer account",
+    "switchWorkspace": "Switch workspace",
+    "switch": "Switch"
   },
   "superModeApprovals": {
     "allModes": "All modes",
@@ -13218,6 +13228,109 @@
       "agreementRequiredScheduleNamed": "Accept \"{{title}}\" before scheduling.",
       "bookingCustomerCounterAction": "Accept to confirm this time, or decline with an optional note.",
       "bookingVerifyToRespond": "Verify to respond"
+    },
+    "redesign": {
+      "sections": {
+        "about": "About",
+        "services": "Services",
+        "availability": "Availability",
+        "location": "Location",
+        "gallery": "Photos",
+        "trust": "Trust",
+        "skills": "Skills",
+        "reviews": "Reviews",
+        "reliability": "Reliability",
+        "faqs": "FAQs",
+        "policies": "Policies"
+      },
+      "about": {
+        "emptySummary": "No bio yet",
+        "emptyBody": "{{name}} has not added an introduction yet. Ask about experience and past work before you book.",
+        "askExperience": "Ask about experience"
+      },
+      "services": {
+        "none": "0 listed",
+        "summary_one": "{{count}} service, from {{price}}",
+        "summary_other": "{{count}} services, from {{price}}",
+        "count_one": "{{count}} service",
+        "count_other": "{{count}} services",
+        "emptyTitle": "No services listed yet",
+        "emptyBody": "Message {{name}} to ask what they can do and get a quote before you book."
+      },
+      "availability": {
+        "notAvailable": "Not available right now"
+      },
+      "location": {
+        "notListed": "Not listed"
+      },
+      "gallery": {
+        "none": "No photos yet",
+        "count_one": "{{count}} photo",
+        "count_other": "{{count}} photos",
+        "emptyTitle": "No photos yet",
+        "emptyBody": "Ask {{name}} to share photos of recent work."
+      },
+      "trust": {
+        "idVerified": "ID verified",
+        "idNotVerified": "ID not verified yet",
+        "licensed": "Licensed",
+        "insured": "Insured",
+        "idVerifiedBody": "Government ID checked by OxSteed.",
+        "idNotVerifiedBody": "This helper has not verified their identity yet.",
+        "noLicenses": "No licenses listed on this profile.",
+        "noInsurance": "No insurance listed on this profile."
+      },
+      "skills": {
+        "none": "No skills listed",
+        "count_one": "{{count}} skill",
+        "count_other": "{{count}} skills",
+        "emptyTitle": "No skills listed yet",
+        "emptyBody": "Ask {{name}} what they specialize in."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} from {{count}} review",
+        "summary_other": "{{rating}} from {{count}} reviews",
+        "emptyTitle": "No reviews yet",
+        "emptyBody": "Reviews appear after completed OxSteed jobs, so new helpers start without a rating."
+      },
+      "reliability": {
+        "none": "No booking history yet",
+        "emptyTitle": "No booking history yet",
+        "emptyBody": "Completed jobs, cancellations, and reply history will appear here once this helper takes on work."
+      },
+      "faqs": {
+        "none": "No questions answered",
+        "count": "{{count}} answered",
+        "emptyTitle": "No questions answered yet",
+        "emptyBody": "Message {{name}} with your question and the answer may appear here."
+      },
+      "policies": {
+        "count_one": "{{count}} policy",
+        "count_other": "{{count}} policies"
+      },
+      "stats": {
+        "response": "Typical response",
+        "replyRate": "{{rate}}% reply rate",
+        "radius": "Service radius"
+      },
+      "hero": {
+        "newHelperTagline": "New helper on OxSteed. Profile still being filled in."
+      },
+      "rail": {
+        "contactForPricing": "Contact for pricing",
+        "askForQuote": "Ask for a quote",
+        "identityPending": "Identity not yet verified",
+        "servesWithin": "Serves within {{radius}} of {{place}}",
+        "servesWithinNoPlace": "Serves within {{radius}}",
+        "otherWayTitle": "Need it done another way?",
+        "otherWayBody": "Describe the job once and let helpers come to you, or post it as an open job."
+      },
+      "report": {
+        "footerLink": "Something wrong with this profile? Report this profile"
+      },
+      "nav": {
+        "aria": "Profile sections"
+      }
     }
   },
   "disputes": {
@@ -38967,8 +39080,19 @@
   "adminPermissionGrantsTemplateLabel": "Role template (optional)",
   "adminPermissionGrantsTemplateNone": "Custom permissions",
   "adminPermissionGrantsTemplateHint": "A template fills the permissions and a short default expiry. You can still edit both before granting.",
-  "adminHome": {"support": "Support home", "trust": "Trust and Safety home", "finance": "Finance home", "operations": "Operations home", "subtitle": "The pages your grants allow in this area.", "empty": "No pages in this area are available to your account."},
-  "helperWorkNotice": {"title": "Finish helper setup to use this page", "body": "Bids, invoices and clients unlock when your helper setup is complete: verified email, accepted terms, a finished profile and identity verification with Didit. Until then, requests on this page may be refused.", "cta": "Continue setup"},
+  "adminHome": {
+    "support": "Support home",
+    "trust": "Trust and Safety home",
+    "finance": "Finance home",
+    "operations": "Operations home",
+    "subtitle": "The pages your grants allow in this area.",
+    "empty": "No pages in this area are available to your account."
+  },
+  "helperWorkNotice": {
+    "title": "Finish helper setup to use this page",
+    "body": "Bids, invoices and clients unlock when your helper setup is complete: verified email, accepted terms, a finished profile and identity verification with Didit. Until then, requests on this page may be refused.",
+    "cta": "Continue setup"
+  },
   "adminPermissionGrantsTemplateDays": "(default {{count}} days)",
   "adminPermissionGrantsTemplate_support_agent": "Support agent",
   "adminPermissionGrantsTemplate_trust_safety_reviewer": "Trust and safety reviewer",
@@ -39291,9 +39415,9 @@
     "internalAccess": "Internal Access",
     "jobs": "Jobs",
     "learnAiSuggestions": "Learn AI Suggestions",
-    "learnAssessments": "Learn Assessments",
-    "learnCohorts": "Learn Cohorts",
-    "learnCorrections": "Learn Corrections",
+    "learnAssessments": "Skill assessments",
+    "learnCohorts": "Learn cohorts",
+    "learnCorrections": "Training record corrections",
     "learnProductLinks": "Learn Product Links",
     "learnSubmissions": "Learn Submissions",
     "legal": "Legal",
@@ -39411,11 +39535,6 @@
     "franchiseStatus": "Application status",
     "customer360Ops": "Customer 360 operations",
     "lenderOversight": "Lender oversight",
-    "disputes": "Disputes",
-    "learnAssessments": "Skill assessments",
-    "learnCohorts": "Learn cohorts",
-    "learnCorrections": "Training record corrections",
-    "franchiseRoyaltyFailures": "Franchise Royalty Failures",
     "superTag": "SUPER",
     "collapseGroup": "Collapse {{group}}",
     "expandGroup": "Expand {{group}}",
@@ -48404,7 +48523,7 @@
     "next": "Next",
     "closeBooking": "Close booking details"
   },
-  "businessPermissionLabels":   {
+  "businessPermissionLabels": {
     "agreements": {
       "view": "View agreements"
     },
@@ -51950,5 +52069,58 @@
         "short": "Restaurant team"
       }
     }
+  },
+  "applications": {
+    "lead": "Track your invitations and applications for more ways to use OxSteed.",
+    "filter": {
+      "all": "All",
+      "action": "Needs action",
+      "inReview": "In review",
+      "approved": "Approved",
+      "closed": "Closed"
+    },
+    "group": {
+      "action": "Needs your attention",
+      "inReview": "In review",
+      "ready": "Ready to use",
+      "closed": "Closed"
+    },
+    "status": {
+      "invited": "Invitation"
+    },
+    "steps": {
+      "start": "Started",
+      "submit": "Submitted",
+      "review": "In review",
+      "decision": "Decision",
+      "needs": "Needs info"
+    },
+    "whatNeeded": "What’s needed:",
+    "cta": {
+      "upload": "Upload document",
+      "details": "View details",
+      "openSector": "Open sector"
+    },
+    "emptyTitle": "You have no applications yet.",
+    "emptyLead": "Browse areas you can open now, or apply for one that needs a few more details.",
+    "emptyCta": "Go to Access",
+    "emptyFilter": "Nothing in this filter.",
+    "reapplyAfter": "Apply again after {{date}}",
+    "proofTitle": "Proof of identity.",
+    "proofBody": "Please provide proof of identity matching the name on this application.",
+    "responseDue": "Response due {{date}}",
+    "noFiles": "No files attached yet. PDF, images, or photos of your ID, up to 10 MB.",
+    "afterSend": "After you send the document",
+    "waitingOnYou": "Waiting on you",
+    "toast": {
+      "uploaded": "Document added. Your application is now in review.",
+      "accepted": "Invitation accepted. {{name}} is ready to use.",
+      "declined": "Invitation declined.",
+      "open": "Opening {{name}}…"
+    },
+    "loadError": "We couldn’t load your applications. Please try again.",
+    "partialError": "Some applications couldn’t be loaded.",
+    "photoUpdated": "Profile photo updated.",
+    "photoError": "We couldn’t update your photo. Please try again."
   }
 }

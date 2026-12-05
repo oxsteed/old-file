@@ -56,6 +56,21 @@ meRouter.post('/access-requests/:id/submit', authenticate, ctrl.requireRequestsF
 meRouter.post('/access-requests/:id/resubmit', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('resubmit'));
 meRouter.post('/access-requests/:id/withdraw', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('withdraw'));
 
+// Unified My applications inbox: sector applications, team invitations,
+// signup resumes, partner provisioning, credit and franchise, with one
+// canonical status vocabulary. Read-only; writes stay on existing routes.
+const myApplications = require('../services/access/myApplications');
+meRouter.get('/applications', authenticate, async (req, res) => {
+  try {
+    const filter = typeof req.query.filter === 'string' ? req.query.filter : 'all';
+    const payload = await myApplications.listMyApplications(req.user, { filter });
+    res.set('Cache-Control', 'private, no-store');
+    return res.json(payload);
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not load applications.', code: 'applications_unavailable' });
+  }
+});
+
 const adminRouter = express.Router();
 adminRouter.use(requireAdmin, ctrl.requireRequestsFlag);
 adminRouter.get('/', ctrl.reviewList);

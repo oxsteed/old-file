@@ -8,6 +8,8 @@ import { formatMoney } from '../../lib/format';
 interface ServicesSectionProps {
   services: Service[];
   onSelectService?: (service: Service) => void;
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
 function formatPrice(
@@ -32,12 +34,13 @@ function formatPrice(
 
 const categoryOrder = ['Landscaping', 'Cleaning', 'Painting', 'Home Repair'];
 
-const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onSelectService }) => {
+const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onSelectService, bare = false }) => {
   const { t } = useTranslation();
 
   if (!services || services.length === 0) {
     return (
       <SectionCard
+        bare={bare}
         id="services"
         title={t('helperProfile.services.title')}
         subtitle={t('helperProfile.services.subtitle')}
@@ -67,6 +70,7 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onSelectSer
 
   return (
     <SectionCard
+      bare={bare}
       id="services"
       title={t('helperProfile.services.title')}
       subtitle={t('helperProfile.services.subtitle')}

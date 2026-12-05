@@ -5,11 +5,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, BadgeCheck, FileText } from 'lucide-react';
+import { ArrowLeft, BadgeCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../../components/Navbar';
 import RequestEditor from '../../components/registration/AccessRequestEditor';
 import Footer from '../../components/Footer';
+import ApplicationsInbox from '../../components/applications/ApplicationsInbox';
 import { accessAPI } from '../../api/access';
 import api from '../../api/axios';
 import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest } from '../../api/signupProvisioning';
@@ -193,6 +194,7 @@ function RequestAttachments({ t, language, request, onChanged }) {
   const [failed, setFailed] = useState(false);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [inboxRefresh, setInboxRefresh] = useState(0);
   const [removing, setRemoving] = useState(null);
   const loadAttachments = useCallback(async () => {
     setLoading(true);
@@ -325,6 +327,9 @@ function AccountApplications({ accountId, epoch }) {
   const [detail, setDetail] = useState(null);
   const [withdrawTarget, setWithdrawTarget] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Inbox refresh key: bumping it reloads ApplicationsInbox after an
+  // invitation accept/decline, without a full page reload.
+  const [inboxRefresh, setInboxRefresh] = useState(0);
   const returnFocusRef = useRef(null);
 
   // WP-016: an approval or revocation while this page is open is picked up
@@ -473,15 +478,20 @@ function AccountApplications({ accountId, epoch }) {
         ...(resumingSignup ? { returnTo: access.signupResume.returnTo } : {}),
       }, resumingSignup ? `signup-${accountId}` : undefined);
       await load();
+      // A new draft belongs in the inbox too; without the bump the inbox
+      // keeps the empty state it loaded with until the next editor change.
+      setInboxRefresh((n) => n + 1);
       openRequest(result.request.id);
     } catch (err) {
       const code = errorCode(err);
       if (code === 'request_already_open') {
         toast(t('progressiveAccess.errors.alreadyOpen', { ns: NS }));
         await load();
+        setInboxRefresh((n) => n + 1);
       } else if (code === 'access_already_granted') {
         toast(t('progressiveAccess.errors.alreadyGranted', { ns: NS }));
         await load();
+        setInboxRefresh((n) => n + 1);
       } else {
         toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
       }
@@ -570,26 +580,22 @@ function AccountApplications({ accountId, epoch }) {
   // Silent reload: a non-silent load swaps the whole list for a loading
   // indicator and unmounts the open editor, which would wipe the typed
   // answers on exactly the version-conflict path AC-021 must preserve.
-  const onChanged = async () => { await load(true); notifyAccessChanged(); if (openId) setDetail(await accessAPI.getRequest(openId).catch(() => null)); };
+  // An upload or editor save can move the request (needs_information ->
+  // in_review, draft -> submitted), so reload the inbox too: its rows come
+  // from /me/applications, not from this page's own request list.
+  const onChanged = async () => { setInboxRefresh((n) => n + 1); await load(true); notifyAccessChanged(); if (openId) setDetail(await accessAPI.getRequest(openId).catch(() => null)); };
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-bg)] text-content">
       <Navbar />
       <main className="flex-1 px-4 py-10">
         <p className="sr-only" role="status" aria-live="polite">{announce}</p>
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto max-w-4xl">
           <Link to="/settings" className="mb-8 inline-flex items-center gap-2 text-sm text-muted transition hover:text-content" data-track="ui.access.applications.back">
             <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" /> {t('progressiveAccess.backToSettings', { ns: NS })}
           </Link>
 
           <div className="rounded-2xl border border-border bg-surface p-5 sm:p-8">
-            <div className="mb-6 flex items-center gap-3">
-              <FileText className="shrink-0 text-primary" size={28} aria-hidden="true" />
-              <div>
-                <h1 className="text-2xl font-bold text-content">{t('progressiveAccess.pageTitle', { ns: NS })}</h1>
-                <p className="text-sm text-muted">{t('progressiveAccess.pageSubtitle', { ns: NS })}</p>
-              </div>
-            </div>
 
             {loading ? (
               <p className="text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
@@ -604,6 +610,44 @@ function AccountApplications({ accountId, epoch }) {
               </div>
             ) : (
               <div className="space-y-8">
+                <ApplicationsInbox
+                  refreshKey={inboxRefresh}
+                  accountId={accountId}
+                  onContinue={(item, event) => {
+                    // The editor gives focus back to the control that opened
+                    // it when it closes, so the inbox passes the click along.
+                    if (event?.currentTarget) returnFocusRef.current = event.currentTarget;
+                    if (item.source === 'access_request') openRequest(item.sourceId);
+                    // A signup resume with a capability resumes in place: going
+                    // through its ?apply href would reload the page and drop
+                    // the signup context (returnTo and the idempotency key)
+                    // that startApplication needs to resume it as a signup.
+                    else if (item.source === 'signup_resume' && item.capability) startApplication(item.capability);
+                    else if (item.href) window.location.assign(item.href);
+                  }}
+                  onAccept={(item) => decideInvitation({ id: item.sourceId, business_name: item.title }, 'accept').then(() => setInboxRefresh((n) => n + 1))}
+                  onDecline={(item) => decideInvitation({ id: item.sourceId, business_name: item.title }, 'decline').then(() => setInboxRefresh((n) => n + 1))}
+                  onApplyAgain={(item) => { if (item.capability) startApplication(item.capability); }}
+                />
+                {openId && detail?.request && (
+                  <div className="rounded-xl border border-border p-4">
+                    <RequestHistory t={t} language={language} history={detail.history} />
+                    {EDITABLE.includes(detail.request.status) && (
+                      <RequestAttachments t={t} language={language} request={detail.request} onChanged={onChanged} />
+                    )}
+                    {EDITABLE.includes(detail.request.status) && (
+                      <RequestEditor
+                        key={detail.request.id}
+                        t={t}
+                        request={detail.request}
+                        policy={policyFor(detail.request.capability)}
+                        onChanged={onChanged}
+                        onClose={closeEditor}
+                      />
+                    )}
+                  </div>
+                )}
+                <div hidden>
                 {domainResumes.length > 0 && (
                   <section aria-labelledby="access-signup-resume-title" className="space-y-3">
                     <h2 id="access-signup-resume-title" className="text-lg font-semibold text-content">
@@ -939,6 +983,7 @@ function AccountApplications({ accountId, epoch }) {
                     </ul>
                   </section>
                 )}
+                </div>
               </div>
             )}
           </div>

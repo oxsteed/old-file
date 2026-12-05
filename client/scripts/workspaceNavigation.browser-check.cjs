@@ -31,6 +31,21 @@ test('workspace navigation defers inactive editors and remains usable during del
           subjectDisplay: { kind: 'new_business', name: business.business_name }, availableActions: [],
         }] };
         fixture.state.readResponses['/api/me/access-policies'] = { policies: [] };
+        // The inbox aggregates the same approved request; its Open sector
+        // link is the use-now route the old held section rendered.
+        fixture.state.readResponses['/api/me/applications'] = {
+          items: [{
+            id: 'app-owner-approval', source: 'access_request', sourceId: 'owner-approval',
+            capability: 'business.own', sector: 'business_owner', titleKey: 'access.areas.business_owner.title',
+            status: 'approved', sourceStatus: 'approved', group: 'approved', needsAction: false,
+            createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-05T15:30:00.000Z',
+            submittedAt: '2026-11-01T10:00:00.000Z', decidedAt: '2026-11-05T15:30:00.000Z',
+            reapplyAfter: null, canReapply: false, reviewerPrompt: null, responseDueAt: null,
+            href: '/settings/applications?request=owner-approval', openHref: '/business-hub', timeline: [],
+          }],
+          counts: { all: 1, action: 0, in_review: 0, approved: 1, closed: 0 },
+          badgeCount: 0,
+        };
       }
       const context = await browser.newContext({ viewport: { width, height: 900 } });
       await context.addInitScript(({ language }) => { localStorage.setItem('oxs:language', language); localStorage.setItem('theme', language === 'ar' ? 'dark' : 'light'); }, { language });
@@ -50,7 +65,9 @@ test('workspace navigation defers inactive editors and remains usable during del
         let start = Date.now();
         await page.goto(fixture.origin + (startFromApproval ? '/settings/applications' : '/business/4/workspace'));
         if (startFromApproval) {
-          await page.locator('[data-track="ui.access.applications.use_now"]').click();
+          // The approved row's Open sector link is the use-now route the
+          // old held section rendered for an approved application.
+          await page.getByRole('link', { name: 'Open sector', exact: true }).click();
           await page.waitForURL('**/business-hub');
         }
         await tabs.locator('.active').waitFor();

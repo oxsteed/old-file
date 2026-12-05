@@ -6,9 +6,11 @@ import SectionCard from './ui/SectionCard';
 
 interface GallerySectionProps {
   images: GalleryImage[];
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
-const GallerySection: React.FC<GallerySectionProps> = ({ images }) => {
+const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false }) => {
   const { t } = useTranslation();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -38,6 +40,7 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images }) => {
   return (
     <>
       <SectionCard
+        bare={bare}
         id="gallery"
         title={t('helperProfile.gallery.title')}
         subtitle={t('helperProfile.gallery.photoCount', { count: images.length })}
