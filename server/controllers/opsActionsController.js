@@ -306,6 +306,12 @@ async function retryWebhookDeliveryById({ deliveryId, actorId, req = null, audit
   if (row.completed_at) {
     throw codedError(409, 'already_completed', 'Webhook delivery is already completed');
   }
+  // G19-A1: never dispatch to a disabled webhook. The worker parks such
+  // rows; the admin retry refuses them the same way. (Only an explicit
+  // false refuses: rows built by older callers may carry no flag.)
+  if (row.webhook_is_active === false) {
+    throw codedError(409, 'webhook_not_active', 'Webhook is not active');
+  }
 
   const deliveryRow = {
     id: row.id,

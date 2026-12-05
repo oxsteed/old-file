@@ -51,6 +51,7 @@ export function BusinessIntegrations({ businessId }) {
   });
   const [savingIntegration, setSavingIntegration] = useState(null);
   const [newApiKey, setNewApiKey] = useState('');
+  const [testingWebhookId, setTestingWebhookId] = useState(null);
 
   useEffect(() => {
     loadIntegrations();
@@ -103,6 +104,21 @@ export function BusinessIntegrations({ businessId }) {
       loadIntegrations();
     } catch (error) {
       toast.error(t('businessHub.integrations.toastWebhookDeleteFail'));
+    }
+  };
+
+  const handleTestWebhook = async (webhookId) => {
+    try {
+      setTestingWebhookId(webhookId);
+      await api.post(
+        `/businesses/${businessId}/webhooks/${webhookId}/test`
+      );
+      toast.success(t('businessHub.integrations.testWebhookSent'));
+      loadIntegrations();
+    } catch (error) {
+      toast.error(t('businessHub.integrations.testWebhookFailed'));
+    } finally {
+      setTestingWebhookId(null);
     }
   };
 
@@ -434,9 +450,17 @@ export function BusinessIntegrations({ businessId }) {
                 </p>
               </div>
               <button
+                onClick={() => handleTestWebhook(webhook.id)}
+                className="bi-btn-test"
+                disabled={testingWebhookId === webhook.id}
+                aria-label={t('businessHub.integrations.testWebhook')} data-track="ui.f5d8f073bf.11"
+              >
+                {t('businessHub.integrations.testWebhook')}
+              </button>
+              <button
                 onClick={() => handleDeleteWebhook(webhook.id)}
                 className="bi-btn-delete"
-                aria-label={t('businessHub.integrations.deleteWebhook')} data-track="ui.f5d8f073bf.11"
+                aria-label={t('businessHub.integrations.deleteWebhook')} data-track="ui.f5d8f073bf.12"
               >
                 <Trash2 size={16} />
               </button>

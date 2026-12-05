@@ -252,7 +252,7 @@ describe('M6 createWebhook registration-time enforcement', () => {
   function reqDouble(url) {
     return {
       params: { businessId: '12' },
-      body: { url, events: ['order.created'] },
+      body: { url, events: ['review.received'] },
       user: { id: 'user-123' },
     };
   }
@@ -271,7 +271,7 @@ describe('M6 createWebhook registration-time enforcement', () => {
   test('stores pinned_ip from the first resolved address on success', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
     mockQuery.mockResolvedValue({
-      rows: [{ id: 'w-1', url: 'https://hooks.example.com/hook', events: ['order.created'], is_active: true }],
+      rows: [{ id: 'w-1', url: 'https://hooks.example.com/hook', events: ['review.received'], is_active: true }],
     });
     const res = responseDouble();
     await createWebhook(reqDouble('https://hooks.example.com/hook'), res, jest.fn());

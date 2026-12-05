@@ -6,6 +6,11 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { assertPublicWebhookTarget } = require('../utils/webhookUrlSafety');
 const { logBusinessAction } = require('../services/businessAuditLog');
+const {
+  WEBHOOK_EVENT_TYPES,
+  enqueueTestDelivery,
+  serializeDelivery,
+} = require('../services/businessWebhookDispatcher');
 
 const TYPE_LABELS = {
   api_access: 'API Access',
@@ -402,6 +407,20 @@ async function createWebhook(req, res, next) {
     return res.status(400).json({ error: 'url and events are required' });
   }
 
+  // G19-A1: only catalogued event types may be subscribed to. The catalog
+  // is the set the owner UI offers (businessWebhookDispatcher
+  // .WEBHOOK_EVENT_TYPES); an unknown type could never be emitted, so
+  // accepting it would silently promise deliveries that never happen.
+  const unknownEvents = events.filter(e => !WEBHOOK_EVENT_TYPES.includes(e));
+  if (unknownEvents.length > 0) {
+    return res.status(400).json({
+      error: 'Unknown webhook event type',
+      code: 'unknown_event_type',
+      events: unknownEvents,
+      known_events: WEBHOOK_EVENT_TYPES,
+    });
+  }
+
   // Basic URL validation
   try { new URL(url); } catch {
     return res.status(400).json({ error: 'Invalid URL format' });
@@ -475,6 +494,43 @@ async function deleteWebhook(req, res, next) {
     res.json({ success: true });
   } catch (err) {
     if (err.code === '42P01') return res.json({ success: true });
+    next(err);
+  }
+}
+
+/**
+ * POST /businesses/:businessId/webhooks/:webhookId/test
+ * Owner-scoped test-send (G19-A1): queues a synthetic webhook.test delivery
+ * for the webhook. The row is marked is_test and is delivered by the normal
+ * retry-worker path within ~2 minutes; this endpoint only queues it.
+ * The webhook must belong to this business and be active.
+ */
+async function testWebhook(req, res, next) {
+  const { businessId, webhookId } = req.params;
+  try {
+    const { rows: owned } = await pool.query(
+      `SELECT id FROM business_webhooks
+        WHERE id = $1 AND business_id::text = $2::text`,
+      [webhookId, businessId]
+    );
+    // WP-056: another business's (or an unknown) webhook id is a plain 404.
+    if (!owned.length) return res.status(404).json({ error: 'Not found' });
+    const delivery = await enqueueTestDelivery({ webhookId });
+    await logBusinessAction(req, {
+      business_id: businessId,
+      action: 'business.integration.webhook_test_sent',
+      target_type: 'webhook',
+      target_id: webhookId,
+      after_state: { delivery_id: delivery.id, event_type: delivery.event_type },
+    });
+    res.status(201).json({ success: true, delivery: serializeDelivery(delivery) });
+  } catch (err) {
+    if (err && err.code === 'webhook_not_active') {
+      return res.status(409).json({ error: 'Webhook is not active', code: 'webhook_not_active' });
+    }
+    if (err && err.code === 'webhook_not_found') {
+      return res.status(404).json({ error: 'Not found' });
+    }
     next(err);
   }
 }
@@ -783,6 +839,7 @@ module.exports = {
   listWebhooks,
   createWebhook,
   deleteWebhook,
+  testWebhook,
   regenerateApiKey,
   updateIntegration,
   stripeAuthUrl,

@@ -450,6 +450,24 @@
 
 .bi-btn-delete:hover { background: #fee2e2; }
 
+.bi-btn-test {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  background: transparent;
+  color: var(--app-text, #111827);
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bi-btn-test:hover { background: var(--app-bg, #f3f4f6); }
+.bi-btn-test:disabled { opacity: 0.5; cursor: default; }
+
 /* Dark mode */
 .dark .bi-integration-card {
   background: var(--card-bg, #1f2937);

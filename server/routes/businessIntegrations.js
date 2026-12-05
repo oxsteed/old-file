@@ -48,6 +48,15 @@ router.delete(
   ctrl.deleteWebhook
 );
 
+// POST /:businessId/webhooks/:webhookId/test — owner only (G19-A1 test-send)
+router.post(
+  '/:businessId/webhooks/:webhookId/test',
+  requireAuth,
+  rejectImpersonated,
+  requireBusinessAccess({ minRole: 'owner' }), requirePermission('settings.integrations'),
+  ctrl.testWebhook
+);
+
 // POST /:businessId/integrations/api-key/regenerate — owner only
 router.post(
   '/:businessId/integrations/api-key/regenerate',
