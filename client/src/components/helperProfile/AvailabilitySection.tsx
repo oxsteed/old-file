@@ -10,6 +10,10 @@ import { fetchHelperAvailabilitySummary } from '../../api/helpers';
 
 interface AvailabilitySectionProps {
   helperId: string;
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
+  /** Summary already fetched by the page (hero pill + accordion summary share one request). When omitted, the section fetches it itself. */
+  preloaded?: HelperAvailabilitySummary | null;
 }
 
 // Minutes (UTC) → locale time, e.g. "9:00 AM" / "9h00"
@@ -80,13 +84,18 @@ const DAY_STATUS_KEY: Record<HelperAvailabilitySummaryDay['status'], string> = {
  * One true-availability section for helper profiles.
  * Weekly template minus dated blocks minus appointments, summarized per day.
  */
-const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId }) => {
+const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bare = false, preloaded }) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
-  const [data, setData] = useState<HelperAvailabilitySummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<HelperAvailabilitySummary | null>(preloaded ?? null);
+  const [loading, setLoading] = useState(!preloaded);
 
   useEffect(() => {
+    if (preloaded) {
+      setData(preloaded);
+      setLoading(false);
+      return undefined;
+    }
     const controller = new AbortController();
     fetchHelperAvailabilitySummary(helperId, controller.signal)
       .then((result) => {
@@ -99,11 +108,11 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId }) =
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [helperId]);
+  }, [helperId, preloaded]);
 
   if (loading) {
     return (
-      <SectionCard id="availability" title={t('helperProfile.availability.title')}>
+      <SectionCard id="availability" title={t('helperProfile.availability.title')} bare={bare}>
         <div className="space-y-3" aria-label={t('helperProfile.availability.loading')}>
           <div className="h-6 bg-gray-800 rounded-full w-48 animate-pulse" />
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
@@ -176,7 +185,7 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId }) =
   };
 
   return (
-    <SectionCard id="availability" title={t('helperProfile.availability.title')}>
+    <SectionCard id="availability" title={t('helperProfile.availability.title')} bare={bare}>
       {/* Status banner */}
       <div
         className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-sm font-semibold border mb-2 ${headlineStyles[headlineTone]}`}
