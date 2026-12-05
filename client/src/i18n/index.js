@@ -257,7 +257,9 @@ const localeLoaders = {
     import('../locales/generated/th-2.json'),
     import('../locales/generated/th-3.json'),
     import('../locales/generated/th-4.json'),
-    import('../locales/generated/th-5.json'),
+    // Slice A (D-1112) pruned the Thai catalog below the 6-shard
+    // threshold, so the splitter now emits 5 Thai shards; th-5.json
+    // no longer exists and must not be imported.
     optionalLocaleModule(import('./locales/th/common.json')),
     optionalLocaleModule(import('./locales/th/translator.json')),
     optionalLocaleModule(import('./locales/th/credit.json')),
@@ -266,7 +268,7 @@ const localeLoaders = {
   ]),
 };
 
-const localeLegacyShardCounts = { en: 4, es: 5, fr: 5, ht: 4, ar: 6, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 6 };
+const localeLegacyShardCounts = { en: 4, es: 5, fr: 5, ht: 4, ar: 6, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 5 };
 
 const legalLocaleLoaders = {
   en: () => Promise.all([
