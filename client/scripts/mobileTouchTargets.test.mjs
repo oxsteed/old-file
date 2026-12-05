@@ -16,7 +16,11 @@ const count = (s, re) => [...s.matchAll(re)].length;
 test('sticky Book/message buttons are at least 44px tall', async () => {
   for (const [rel, buttons] of [
     ['src/pages/BusinessProfilePage.jsx', 3],
-    ['src/pages/HelperBusinessProfilePage.tsx', 2],
+    // Public helper profile redesign: the sticky bar lives in the extracted
+    // MobileProfileBar component, not the page. Three variants carry the
+    // 44px floor: Book + Message when booking is allowed, Message-only
+    // when it is not (only two render at a time).
+    ['src/components/helperProfile/MobileProfileBar.tsx', 3],
   ]) {
     const page = await src(rel);
     // No 40px (py-2.5) sticky-bar button left.
