@@ -191,6 +191,7 @@
       },
       "invites": {
         "title": "Invites",
+        "autoGrant": "Invited emails get access automatically once they verify their email. The code is only needed for people who already have an account.",
         "emails": "Emails to invite",
         "emailsPlaceholder": "name@example.com, another@example.com",
         "days": "Expires in (days)",

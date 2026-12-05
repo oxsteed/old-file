@@ -191,6 +191,7 @@
       },
       "invites": {
         "title": "Invitaciones",
+        "autoGrant": "Los correos invitados obtienen acceso automáticamente cuando verifican su correo. El código solo es necesario para quienes ya tienen cuenta.",
         "emails": "Correos para invitar",
         "emailsPlaceholder": "nombre@ejemplo.com, otro@ejemplo.com",
         "days": "Vence en (días)",

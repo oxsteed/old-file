@@ -15,6 +15,7 @@ export const removeFeatureLicense = (key, reason) => data(api.delete(`${A}/featu
 export const markFeatureRequiresLicense = (key, reason) => data(api.post(`${A}/features/${encodeURIComponent(key)}/requires-license`, { reason }));
 export const createFeatureInvites = (key, body) => data(api.post(`${A}/features/${encodeURIComponent(key)}/invites`, body));
 export const revokeFeatureInvite = (id, reason) => data(api.post(`${A}/invites/${id}/revoke`, { reason }));
+export const revokeInvestorInvitation = (id, reason) => data(api.post(`/investor-invitations/admin/${encodeURIComponent(id)}/revoke`, { reason }));
 export const revokeFeatureGrant = (id, reason) => data(api.post(`${A}/grants/${id}/revoke`, { reason }));
 export const fetchFeatureInvites = (params = {}) => data(api.get(`${A}/invites`, { params }));
 export const fetchInviteRequests = (params = {}) => data(api.get(`${A}/requests`, { params }));

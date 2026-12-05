@@ -19,7 +19,7 @@ import {
   approveAccessChange, approveInviteRequest, cancelAccessChange, createFeatureInvites,
   denyInviteRequest, fetchAccessAudit, fetchAccessFeature, fetchAccessFeatures,
   fetchFeatureInvites, fetchFeatureLicenses, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
-  removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, saveFeatureLicense,
+  removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, revokeInvestorInvitation, saveFeatureLicense,
   setAccessLevel,
 } from '../../api/accessControl';
 import {
@@ -647,12 +647,33 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
                 </div>
               ) : null}
               <InviteList invites={detail.invites} t={t} language={language} run={run} setConfirm={setConfirm} reload={load} />
+              <p className={`mt-2 text-xs ${muted}`}>{t(`${K}.invites.autoGrant`)}</p>
               {detail.legacyInvites?.length ? (
                 <div className="mt-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">{t(`${K}.invites.legacy`)}</p>
                   <ul className="mt-1 space-y-1 text-xs">
                     {detail.legacyInvites.slice(0, 20).map((i) => (
-                      <li key={i.id} className="flex justify-between gap-2"><span dir="ltr">{i.email}</span><span className={muted}>{t(`${K}.invites.status.${i.status}`, { defaultValue: i.status })}</span></li>
+                      <li key={i.id} className="flex items-center justify-between gap-2">
+                        <span dir="ltr">{i.email}</span>
+                        <span className="flex items-center gap-2">
+                          <span className={muted}>{t(`${K}.invites.status.${i.status}`, { defaultValue: i.status })}</span>
+                          {['sent', 'consumed'].includes(i.status) && i.source === 'investor' ? (
+                            <button
+                              type="button"
+                              className={btnDanger}
+                              onClick={() => setConfirm({
+                                title: t(`${K}.invites.revokeTitle`),
+                                body: i.status === 'consumed' ? t(`${K}.invites.revokeRedeemed`) : null,
+                                cta: t(`${K}.invites.revoke`),
+                                danger: true,
+                                onConfirm: (reason) => run(() => revokeInvestorInvitation(i.id, reason), `${K}.toast.inviteRevoked`).then(load),
+                              })}
+                            >
+                              {t(`${K}.invites.revoke`)}
+                            </button>
+                          ) : null}
+                        </span>
+                      </li>
                     ))}
                   </ul>
                 </div>

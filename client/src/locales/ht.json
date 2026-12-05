@@ -191,6 +191,7 @@
       },
       "invites": {
         "title": "Envitasyon",
+        "autoGrant": "Imèl yo envite yo jwenn aksè otomatikman lè yo verifye imèl yo. Kòd la nesesè sèlman pou moun ki deja gen yon kont.",
         "emails": "Imèl pou envite",
         "emailsPlaceholder": "non@egzanp.com, lot@egzanp.com",
         "days": "Ekspire nan (jou)",
