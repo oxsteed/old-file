@@ -50,14 +50,14 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
             <button
               onClick={onBookNow}
               className="flex-1 py-3 min-h-[44px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
-              aria-label={t('businessProfile.bookBusinessAria')}
+              aria-label={t('businessProfile.bookBusinessAria')} data-track="ui.b394ca37e7.1"
             >
               {primaryCtaLabel}
             </button>
             <button
               onClick={onOpenChat}
               className="flex-1 py-3 min-h-[44px] rounded-xl border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 font-semibold text-sm transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700"
-              aria-label={t('helperProfile.cta.messageHelperAria')}
+              aria-label={t('helperProfile.cta.messageHelperAria')} data-track="ui.b394ca37e7.2"
             >
               {t('helperProfile.header.message')}
             </button>
@@ -66,7 +66,7 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
           <button
             onClick={onMessageHelper}
             className="flex-1 py-3 min-h-[44px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
-            aria-label={t('helperProfile.cta.messageHelperAria')}
+            aria-label={t('helperProfile.cta.messageHelperAria')} data-track="ui.b394ca37e7.3"
           >
             {t('helperProfile.header.message')}
           </button>

@@ -104,7 +104,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
           <button
             type="button"
             onClick={onMessageHelper}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600" data-track="ui.08eb9952b6.1"
           >
             <MessageCircle className="h-4 w-4" aria-hidden />
             {t('helperProfile.header.message')}
@@ -113,7 +113,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
             <button
               type="button"
               onClick={onBookNow}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.08eb9952b6.2"
             >
               <CalendarCheck className="h-4 w-4" aria-hidden />
               {primaryCtaLabel}
@@ -124,7 +124,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
             onClick={onToggleSaved}
             disabled={savingHelper}
             aria-pressed={isSaved}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.08eb9952b6.3"
           >
             <Heart className={`h-4 w-4 ${isSaved ? 'fill-red-500 text-red-500' : ''}`} aria-hidden />
             {isSaved ? t('helperProfile.header.savedHelper') : t('helperProfile.header.saveHelper')}
@@ -132,7 +132,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
           {payUrl && (
             <a
               href={payUrl}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track-private
             >
               <Wallet className="h-4 w-4" aria-hidden />
               {t('helperProfile.header.pay')}
@@ -179,7 +179,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
         <button
           type="button"
           onClick={onPostJobPublic}
-          className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+          className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.08eb9952b6.4"
         >
           {t('helperProfile.header.postJobPublic')}
         </button>

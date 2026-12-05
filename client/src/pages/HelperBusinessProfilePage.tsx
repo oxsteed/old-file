@@ -867,7 +867,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
               type="button"
               onClick={() => setReportModalOpen(true)}
               className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 underline underline-offset-2"
-              aria-label={t('reportModal.reportUser', { name: helper.businessName })}
+              aria-label={t('reportModal.reportUser', { name: helper.businessName })} data-track="ui.62d44cb5c8.1"
             >
               <Flag size={14} className="inline-block mr-1.5 -mt-0.5" aria-hidden />
               {t('helperProfile.redesign.report.footerLink')}
@@ -947,7 +947,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-300"
+              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-300" data-track="ui.62d44cb5c8.2"
             >
               {t('common.cancel')}
             </button>

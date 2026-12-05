@@ -34,7 +34,7 @@ const ProfileAccordion: React.FC<ProfileAccordionProps> = ({
       onClick={() => onToggle(id)}
       aria-expanded={open}
       aria-controls={`${id}-panel`}
-      className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/50"
+      className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/50" data-track="ui.fce4a1f409.1"
     >
       <span className="min-w-0">
         <span className="block text-base font-semibold text-gray-900 dark:text-white">

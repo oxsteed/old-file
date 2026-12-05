@@ -24,7 +24,7 @@ const ProfileEmptyState: React.FC<ProfileEmptyStateProps> = ({
       <button
         type="button"
         onClick={onAction}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-600"
+        className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-600" data-track="ui.fe5c758171.1"
       >
         {actionLabel}
       </button>

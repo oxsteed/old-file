@@ -136,7 +136,7 @@ test('public helper profile redesign: collapsed accordion, honest empty states, 
             </ProfileAccordion>)}
           </div>
           <div data-testid="rail"><BookingRail helper={shownHelper} services={services} location={location} shareUrl="https://oxsteed.test/helpers/scoliare" shareTitle={displayName} payUrl={null} isSaved={saved} savingHelper={false} showBook={services.length > 0} primaryCtaLabel="Book service" onMessageHelper={onMessage} onBookNow={onBook} onToggleSaved={onSave} onPostJobPublic={onPostJob} /></div>
-          <div data-testid="bar"><MobileProfileBar showBook={services.length > 0} primaryCtaLabel="Book service" priceMain={priceLine.main} ratingText={ratingText} onBookNow={onBook} onMessageHelper={onMessage} onOpenChat={onOpenChat} /></div>
+          {window.innerWidth < 1024 && (<div data-testid="bar"><MobileProfileBar showBook={services.length > 0} primaryCtaLabel="Book service" priceMain={priceLine.main} ratingText={ratingText} onBookNow={onBook} onMessageHelper={onMessage} onOpenChat={onOpenChat} /></div>)}
         </div>);
       }
       createRoot(document.getElementById('root')).render(<I18nextProvider i18n={i18n}><App /></I18nextProvider>);
@@ -242,7 +242,7 @@ test('public helper profile redesign: collapsed accordion, honest empty states, 
     // ── Arabic renders the same sections RTL ─────────────────────────────
     await page.evaluate(() => window.arabic());
     assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
-    await page.getByText('نبذة', { exact: true }).waitFor();
+    await page.getByTestId('accordion').getByText('نبذة', { exact: true }).waitFor();
 
     // ── Mobile bar: orange primary, Message only when booking is off ─────
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -251,8 +251,8 @@ test('public helper profile redesign: collapsed accordion, honest empty states, 
     await mobile.goto(`http://127.0.0.1:${server.address().port}`);
     await mobile.getByText('scoliare', { exact: true }).waitFor();
     const bar = mobile.getByTestId('bar');
-    assert.equal(await bar.getByRole('button', { name: 'Book service', exact: true }).count(), 0, 'no Book button when nothing is listed');
-    const mobileMessage = bar.getByRole('button', { name: 'Message', exact: true });
+    assert.equal(await bar.getByRole('button', { name: 'Book this business', exact: true }).count(), 0, 'no Book button when nothing is listed');
+    const mobileMessage = bar.getByRole('button', { name: 'Send a message to this helper', exact: true });
     assert.equal(await mobileMessage.count(), 1, 'Message only when booking is not allowed');
     const messageClass = await mobileMessage.evaluate(el => el.className);
     assert.match(messageClass, /bg-brand-500/, 'mobile primary is brand orange');
@@ -260,14 +260,14 @@ test('public helper profile redesign: collapsed accordion, honest empty states, 
     await mobile.evaluate(() => window.switchProfile('filled'));
     await bar.getByText('From $65/hr', { exact: true }).waitFor();
     await bar.getByText('4.9 · 42 reviews', { exact: true }).waitFor();
-    const mobileBook = bar.getByRole('button', { name: 'Book service', exact: true });
+    const mobileBook = bar.getByRole('button', { name: 'Book this business', exact: true });
     await mobileBook.waitFor();
     const bookClass = await mobileBook.evaluate(el => el.className);
     assert.match(bookClass, /bg-brand-500/, 'mobile Book is brand orange');
     assert.doesNotMatch(bookClass, /bg-green-600/, 'mobile Book is never green');
     await mobileBook.click();
     assert.equal(await mobile.evaluate(() => window.clicks.book), 1);
-    await bar.getByRole('button', { name: 'Message', exact: true }).click();
+    await bar.getByRole('button', { name: 'Send a message to this helper', exact: true }).click();
     assert.equal(await mobile.evaluate(() => window.clicks.openChat), 1);
     const hasStyles = await mobile.evaluate(() => window.hasBaseStyles);
     if (hasStyles) {
