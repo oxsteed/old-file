@@ -548,7 +548,7 @@ function AccountApplications({ accountId, epoch }) {
       await acknowledgeProvisioningOwner(req.id, undefined, req.version);
       await load(true);
     } catch (err) {
-      toast.error(errorMessage(err));
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
       setProvisioningStepBusy(null);
     }
@@ -560,7 +560,7 @@ function AccountApplications({ accountId, epoch }) {
       await verifyProvisioningActivation(req.id, undefined, req.version);
       await load(true);
     } catch (err) {
-      toast.error(errorMessage(err));
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
       setProvisioningStepBusy(null);
     }

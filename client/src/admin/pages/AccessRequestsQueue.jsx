@@ -1180,23 +1180,6 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     } catch (err) { routeFail(err); } finally { setBusy(null); }
   };
 
-  // Group 19 second half, item 957 (D-1394): the escape hatch for a row
-  // handed off before any manifest was recorded. The manifest may be
-  // set any time before issuance; the report button stays disabled
-  // until one exists.
-  const doSetManifest = async () => {
-    if (busy === 'manifest') return;
-    const manifest = buildManifest();
-    if (!manifest) return;
-    setBusy('manifest');
-    try {
-      await adminSetProvisioningManifest(req.id, manifest, req.version);
-      setManifestCapabilities('');
-      setManifestNote('');
-      await loadDetail();
-      onChanged();
-    } catch (err) { routeFail(err); } finally { setBusy(null); }
-  };
   const doIssuance = async () => {
     if (busy === 'issuance') return;
     // D-1292 (G17-B7): an issued report requires a reference. Refuse
