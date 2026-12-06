@@ -16,6 +16,14 @@ const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const logger = require('../utils/logger');
 const service = require('../services/signupProvisioningService');
 const { notifyReviewCaseAssigned } = require('../services/reviewCaseAssignmentNotifications');
+// Group 19 second half, G19-A9 (D-1396): provisioning lifecycle notices.
+const {
+  notifyProvisioningHandedOff,
+  notifyProvisioningIssued,
+  notifyProvisioningIssuanceFailed,
+  notifyProvisioningOwnerReady,
+  notifyProvisioningComplete,
+} = require('../services/provisioningNotifications');
 
 function fail(res, e, ctx) {
   const status = e && (e.statusCode || e.status);
@@ -77,6 +85,12 @@ meRouter.post('/signup-provisioning-requests/:id/intake', authenticate, rejectIm
 // receipt of the issued credential, once-only, after issuance.
 meRouter.post('/signup-provisioning-requests/:id/acknowledge-owner', authenticate, rejectImpersonated, wrap('me.provisioning.acknowledgeOwner', async (req, res) => {
   const result = await service.acknowledgeOwner({ userId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  // Group 19 second half, G19-A9 (D-1396): when this ack completes the
+  // second of the two pre-close steps, the case owner is told the case
+  // is ready for final acknowledgment.
+  if (result.request.ownerAcknowledgedAt && result.request.activationVerifiedAt) {
+    await notifyProvisioningOwnerReady({ requestId: req.params.id, kind: result.request.kind, actorId: req.user.id, version: result.request.version });
+  }
   return res.json(result);
 }));
 
@@ -84,6 +98,10 @@ meRouter.post('/signup-provisioning-requests/:id/acknowledge-owner', authenticat
 // used the issued credential (applicant_attestation), once-only.
 meRouter.post('/signup-provisioning-requests/:id/verify-activation', authenticate, rejectImpersonated, wrap('me.provisioning.verifyActivation', async (req, res) => {
   const result = await service.verifyActivation({ userId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  // Group 19 second half, G19-A9 (D-1396): see acknowledge-owner above.
+  if (result.request.ownerAcknowledgedAt && result.request.activationVerifiedAt) {
+    await notifyProvisioningOwnerReady({ requestId: req.params.id, kind: result.request.kind, actorId: req.user.id, version: result.request.version });
+  }
   return res.json(result);
 }));
 
@@ -178,6 +196,13 @@ adminRouter.post('/:id/escalate', rejectImpersonated, wrap('admin.provisioning.e
 // completion, and file / resolve provisioning exceptions.
 adminRouter.post('/:id/handoff', rejectImpersonated, wrap('admin.provisioning.handoff', async (req, res) => {
   const result = await service.handoff({ reviewerId: req.user.id, id: req.params.id, team: req.body?.team, note: req.body?.note, expectedVersion: req.body?.expectedVersion, manifest: req.body?.manifest });
+  // Group 19 second half, G19-A9 (D-1396): tell the applicant and the
+  // kind's reviewers the case moved to its owning team. The notice
+  // fires after the handoff commits and never fails the response.
+  await notifyProvisioningHandedOff({
+    requestId: req.params.id, applicantId: result.request.userId, kind: result.request.kind,
+    team: result.request.owningTeam, actorId: req.user.id, version: result.request.version,
+  });
   return res.json(result);
 }));
 
@@ -192,11 +217,23 @@ adminRouter.post('/:id/manifest', rejectImpersonated, wrap('admin.provisioning.m
 
 adminRouter.post('/:id/issuance', rejectImpersonated, wrap('admin.provisioning.issuance', async (req, res) => {
   const result = await service.reportIssuance({ reviewerId: req.user.id, id: req.params.id, outcome: req.body?.outcome, reference: req.body?.reference, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  // Group 19 second half, G19-A9 (D-1396): the applicant is told either
+  // way. An issued credential asks them to acknowledge receipt and
+  // confirm it works; a failed one says the team will follow up.
+  if (result.request.issuanceStatus === 'issued') {
+    await notifyProvisioningIssued({ requestId: req.params.id, applicantId: result.request.userId, kind: result.request.kind, version: result.request.version });
+  } else if (result.request.issuanceStatus === 'failed') {
+    await notifyProvisioningIssuanceFailed({ requestId: req.params.id, applicantId: result.request.userId, kind: result.request.kind, version: result.request.version });
+  }
   return res.json(result);
 }));
 
 adminRouter.post('/:id/acknowledge', rejectImpersonated, wrap('admin.provisioning.acknowledge', async (req, res) => {
   const result = await service.acknowledge({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  // Group 19 second half, G19-A9 (D-1396): provisioning complete, tell
+  // the applicant. (Approve/decline notices are out of scope here: the
+  // Group 17 decide surface owns them; see the batch receipt.)
+  await notifyProvisioningComplete({ requestId: req.params.id, applicantId: result.request.userId, kind: result.request.kind, version: result.request.version });
   return res.json(result);
 }));
 
@@ -205,6 +242,12 @@ adminRouter.post('/:id/acknowledge', rejectImpersonated, wrap('admin.provisionin
 // alternative to the applicant's own attestation.
 adminRouter.post('/:id/verify-activation', rejectImpersonated, wrap('admin.provisioning.verifyActivation', async (req, res) => {
   const result = await service.verifyActivationByTeam({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  // Group 19 second half, G19-A9 (D-1396): the team's attestation can
+  // complete the second pre-close step; the owner-ready notice goes to
+  // the case owner, not back to this actor.
+  if (result.request.ownerAcknowledgedAt && result.request.activationVerifiedAt) {
+    await notifyProvisioningOwnerReady({ requestId: req.params.id, kind: result.request.kind, actorId: req.user.id, version: result.request.version });
+  }
   return res.json(result);
 }));
 
