@@ -51,6 +51,10 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   operations: defineRoute('/admin/operations', { grant: 'manage_operations' }),
   incidents: defineRoute('/admin/operations/incidents', { grant: 'manage_operations' }),
   providerHealth: defineRoute('/admin/operations/providers', { grant: 'manage_operations' }),
+  // Group 19 slice 5 (G19-A7): ops integrations console over the
+  // existing list/test/reconnect endpoints; same grant as the operations
+  // overview and provider health pages.
+  opsIntegrations: defineRoute('/admin/operations/integrations', { grant: 'manage_operations' }),
   serviceOps: defineRoute('/admin/super/service-ops', { grant: 'manage_operations' }),
   users: defineRoute('/admin/users', { grant: 'manage_users' }),
   jobs: defineRoute('/admin/jobs', { grant: 'manage_operations' }),
@@ -62,6 +66,10 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   mediaFlags: defineRoute('/admin/media-flags', { grant: 'moderate_content' }),
   // Progressive access (WP-012): reviewer queue; the server scopes it per capability.
   accessRequests: defineRoute('/admin/access-requests', { grant: 'review_access_requests' }),
+  // Group 19 slice 4 (961/G19-A8): service-account credential
+  // inventory; the server scopes the list to the reviewer's
+  // provisioning kinds, same grant as the access queue.
+  serviceAccounts: defineRoute('/admin/service-accounts', { grant: 'review_access_requests' }),
   // OxSteed Invest (Track 4): reviewer queue for participation
   // applications, opportunity publish reviews, closing, and proceeds.
   // No single manifest grant covers the four reviewer permissions, so

@@ -645,6 +645,10 @@ app.use('/api/businesses', businessCustomer360Routes);
 app.use('/api/businesses', businessLeadPipelineRoutes);
 app.use('/api/businesses', businessMsgTemplatesRoutes);
 app.use('/api/businesses', businessIntegrationsRoutes);
+// Group 19 slice 4, G19-A2: read-only v1 business surface for API-key
+// callers. Key-only auth; no session fallback.
+const businessApiV1Routes = require('./routes/businessApiV1');
+app.use('/api/v1/businesses', businessApiV1Routes);
 app.use('/api/businesses', businessProductPricingRoutes);
 app.use('/api/businesses', businessTeamRoutes);
 // Groups 5-6 (items 201-300): owner console + team member work.
@@ -667,6 +671,10 @@ app.use('/api/admin/access-requests', progressiveAccessRoutes.adminRouter);
 const signupProvisioningRoutes = require('./routes/signupProvisioning');
 app.use('/api/me', signupProvisioningRoutes.meRouter);
 app.use('/api/admin/signup-provisioning-requests', signupProvisioningRoutes.adminRouter);
+// Group 19 slice 4, 961/G19-A8: service-account credential inventory.
+const serviceAccountCredentialsRoutes = require('./routes/serviceAccountCredentials');
+app.use('/api/me/service-account-credentials', serviceAccountCredentialsRoutes.meRouter);
+app.use('/api/admin/service-account-credentials', serviceAccountCredentialsRoutes.adminRouter);
 app.use('/api/admin/corporate', corporateRolesRoutes);
 app.use('/api/internal/workspaces', internalWorkspaceRoutes);
 // OxSteed Logistics branch

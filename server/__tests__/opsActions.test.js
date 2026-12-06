@@ -74,6 +74,9 @@ const WEBHOOK_ROW = {
   custom_headers: { 'X-Custom': 'yes' },
   timeout_seconds: 10,
   is_active: true,
+  // Group 19 slice 2: every webhook row carries a signing secret; the
+  // shared send path signs from it (legacy plaintext fixture value).
+  webhook_secret: 'whsec_test',
 };
 
 const originalFetch = global.fetch;
@@ -249,6 +252,42 @@ describe('attemptWebhookRedelivery backoff math', () => {
     expect(updated.attempt_number).toBe(3);
     // 2^3 minutes = 8 minutes = 480 seconds
     expect(capturedParams[5]).toBe(480);
+  });
+
+  // Group 19 slice 2 (G19-A5): the shared send path itself refuses an
+  // inactive webhook without fetching, so a direct caller cannot dispatch.
+  test('never POSTs to an inactive webhook, even when called directly', async () => {
+    mockQuery.mockImplementation(async (sql) => {
+      if (String(sql).includes('UPDATE webhook_delivery_log')) {
+        return { rows: [{ ...DELIVERY_ROW, error_message: 'webhook deactivated', next_retry_at: null }] };
+      }
+      return { rows: [] };
+    });
+    const updated = await controller.attemptWebhookRedelivery(
+      DELIVERY_ROW,
+      { ...WEBHOOK_ROW, is_active: false }
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(updated.next_retry_at).toBeNull();
+    expect(updated.error_message).toBe('webhook deactivated');
+  });
+
+  // Group 19 slice 2 (G19-A3): a webhook with no resolvable secret is
+  // never sent unsigned; the attempt is recorded as failed instead.
+  test('refuses to send unsigned when the webhook has no signing secret', async () => {
+    mockQuery.mockImplementation(async (sql) => {
+      if (String(sql).includes('UPDATE webhook_delivery_log')) {
+        return { rows: [{ ...DELIVERY_ROW, attempt_number: 3, error_message: 'webhook secret unavailable; delivery refused without a signing secret' }] };
+      }
+      return { rows: [] };
+    });
+    const updated = await controller.attemptWebhookRedelivery(
+      DELIVERY_ROW,
+      { ...WEBHOOK_ROW, webhook_secret: undefined, webhook_secret_encrypted: undefined }
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(updated.attempt_number).toBe(3);
+    expect(updated.error_message).toMatch(/secret unavailable/);
   });
 });
 

@@ -524,6 +524,9 @@ const NOTIFICATION_TYPES = [
   { type: 'background_check_failed', group: 'account' },
   { type: 'background_check_passed', group: 'account' },
   { type: 'business_invite_expired', group: 'account' },
+  // Group 19 slice 4 (D-1376): the business owner is told when their
+  // API key is regenerated, so a rotation they did not make is visible.
+  { type: 'business_api_key_regenerated', group: 'account' },
   { type: 'credential_removed', group: 'account' },
   { type: 'planned_need_expired', group: 'account' },
   // G1-B3 (D-689): the customer is reminded once, the day before a

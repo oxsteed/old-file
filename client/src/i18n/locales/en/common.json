@@ -6669,14 +6669,37 @@
     "reviewerAsked": "The reviewer asked:",
     "infoDue": "The reviewer asked for a response by {{date}}.",
     "questionTemplates": {
-      "missing_document": { "title": "Missing document", "body": "Please provide the missing document or proof for this application, so we can verify it." },
-      "clarify_answer": { "title": "Clarify an answer", "body": "Please clarify your answer so we can verify the details." },
-      "identity_proof": { "title": "Proof of identity", "body": "Please provide proof of identity matching the name on this application." },
-      "business_details": { "title": "Business details", "body": "Please confirm the business details: the legal name, the address, and who may act for the business." },
-      "payout_setup": { "title": "Payout setup", "body": "Please complete your payout setup so we can pay you if this application is approved." },
-      "reports_scope": { "title": "Reports scope", "body": "Please confirm exactly which reports you need and for which entities." },
-      "franchise_territory": { "title": "Franchise territory", "body": "Please confirm the territory you are applying for and your operating plan." },
-      "custom": { "title": "Write your own question" }
+      "missing_document": {
+        "title": "Missing document",
+        "body": "Please provide the missing document or proof for this application, so we can verify it."
+      },
+      "clarify_answer": {
+        "title": "Clarify an answer",
+        "body": "Please clarify your answer so we can verify the details."
+      },
+      "identity_proof": {
+        "title": "Proof of identity",
+        "body": "Please provide proof of identity matching the name on this application."
+      },
+      "business_details": {
+        "title": "Business details",
+        "body": "Please confirm the business details: the legal name, the address, and who may act for the business."
+      },
+      "payout_setup": {
+        "title": "Payout setup",
+        "body": "Please complete your payout setup so we can pay you if this application is approved."
+      },
+      "reports_scope": {
+        "title": "Reports scope",
+        "body": "Please confirm exactly which reports you need and for which entities."
+      },
+      "franchise_territory": {
+        "title": "Franchise territory",
+        "body": "Please confirm the territory you are applying for and your operating plan."
+      },
+      "custom": {
+        "title": "Write your own question"
+      }
     },
     "choose": "Choose…",
     "decide": {
@@ -6777,7 +6800,18 @@
       "grantId": "Grant",
       "view": "View receipt",
       "hide": "Hide receipt",
-      "loadFailed": "Could not load the receipt."
+      "loadFailed": "Could not load the receipt.",
+      "credentialTitle": "Issued credential",
+      "credentialFingerprint": "Fingerprint",
+      "credentialStatus": "Status",
+      "credentialStatuses": {
+        "active": "Active",
+        "revoked": "Revoked"
+      },
+      "credentialExpires": "Expires",
+      "credentialExpiryUnknown": "Unknown",
+      "credentialLastUsed": "Last used",
+      "credentialNeverUsed": "Never used"
     },
     "reasons": {
       "review_complete": "Review complete.",
@@ -7466,7 +7500,6 @@
     "bidExpired": "This bid has expired.",
     "bidExpires": "Bid expires {{date}}",
     "reviewChanges": "Review job changes and reconfirm your bid"
-
   },
   "quoteWorkspace": {
     "title": "Itemized quotes",

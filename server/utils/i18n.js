@@ -5,6 +5,8 @@ const T = {
   ...require('./reviewLifecycleNotificationTemplates').reviewLifecycleNotifications,
   ...require('./mediaCreatorNotifications').creatorNotifications,
   ...require('./restaurantCreditOwnerNotifications').restaurantCreditOwnerNotifications,
+  // Group 19 slice 4 (D-1376): business API-key regeneration notice.
+  ...require('./businessApiKeyNotifications').businessApiKeyNotifications,
   ...require('./disputeNotificationTemplates').disputeNotifications,
   // Slice C (G18-A6/A7, Q11): escalation, callback, and queue notices.
   ...require('./sliceCNotificationTemplates').sliceCNotifications,

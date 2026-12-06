@@ -20,6 +20,13 @@ router.post(
   opsIntegrationsController.testIntegration
 );
 
+router.get(
+  '/:id/tests',
+  requireAdmin,
+  requirePermission('manage_operations'),
+  opsIntegrationsController.listIntegrationTests
+);
+
 router.post(
   '/:id/reconnect',
   requireAdmin,

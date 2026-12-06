@@ -23,7 +23,7 @@ const BATCH_SIZE = 50;
 
 async function runWebhookRetryWorker({ limit = BATCH_SIZE } = {}) {
   const boundedLimit = Math.min(BATCH_SIZE, Math.max(1, Number(limit) || BATCH_SIZE));
-  const result = { locked: false, inspected: 0, delivered: 0, failed: 0, exhausted: 0 };
+  const result = { locked: false, inspected: 0, delivered: 0, failed: 0, exhausted: 0, skipped: 0 };
 
   await withFencedJobLock(JOB_NAME, async (fence) => {
     fence.assertActive(); // E03: abort the run if the job lease was lost
@@ -42,17 +42,31 @@ async function runWebhookRetryWorker({ limit = BATCH_SIZE } = {}) {
 
     for (const delivery of due.rows) {
       const webhookResult = await fence.db.query(
-        `SELECT id, webhook_url, custom_headers, timeout_seconds, is_active, pinned_ip
+        `SELECT id, webhook_url, custom_headers, timeout_seconds, is_active, pinned_ip,
+                webhook_secret, webhook_secret_encrypted, webhook_secret_hash, webhook_secret_last4
            FROM business_webhooks
           WHERE id = $1`,
         [delivery.webhook_id]
       );
       const webhook = webhookResult.rows[0];
-      if (!webhook) {
-        logger.warn('Webhook retry skipped: parent webhook row missing', {
+      if (!webhook || !webhook.is_active) {
+        // G19-A1: never dispatch to a deleted or disabled webhook. Park the
+        // row (next_retry_at NULL, so the due query stops picking it up)
+        // instead of leaving it due forever or silently dropping it: the
+        // error_message records why it never delivered.
+        logger.warn('Webhook retry skipped: parent webhook missing or inactive', {
           deliveryId: delivery.id,
           webhookId: delivery.webhook_id,
         });
+        await fence.db.query(
+          `UPDATE webhook_delivery_log
+              SET error_message = $2,
+                  error_category = 'config',
+                  next_retry_at = NULL
+            WHERE id = $1`,
+          [delivery.id, webhook ? 'webhook deactivated' : 'webhook deleted']
+        );
+        result.skipped += 1;
         continue;
       }
 

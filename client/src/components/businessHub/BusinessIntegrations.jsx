@@ -39,6 +39,23 @@ const WEBHOOK_EVENTS = [
   { id: 'review.received', nameKey: 'reviewReceived', descriptionKey: 'reviewReceivedDesc' }
 ];
 
+// Group 19 slice 3: delivery status / error-category / health label keys.
+const STATUS_LABELS = { pending: 'statusPending', delivered: 'statusDelivered', failed: 'statusFailed' };
+const CATEGORY_LABELS = {
+  auth: 'categoryAuth',
+  provider: 'categoryProvider',
+  payload: 'categoryPayload',
+  timeout: 'categoryTimeout',
+  config: 'categoryConfig',
+};
+const HEALTH_LABELS = {
+  healthy: 'healthHealthy',
+  degraded: 'healthDegraded',
+  failing: 'healthFailing',
+  pending: 'healthPending',
+  never_delivered: 'healthNeverDelivered',
+};
+
 export function BusinessIntegrations({ businessId }) {
   const { t } = useTranslation();
   const [integrations, setIntegrations] = useState({});
@@ -51,6 +68,39 @@ export function BusinessIntegrations({ businessId }) {
   });
   const [savingIntegration, setSavingIntegration] = useState(null);
   const [newApiKey, setNewApiKey] = useState('');
+  const [newWebhookSecret, setNewWebhookSecret] = useState('');
+  const [testingWebhookId, setTestingWebhookId] = useState(null);
+  const [rotatingWebhookId, setRotatingWebhookId] = useState(null);
+  // Group 19 slice 3: owner delivery history (971), failed view (972),
+  // receipt (975), owner replay (973).
+  const [showHistory, setShowHistory] = useState(false);
+  const [deliveries, setDeliveries] = useState([]);
+  const [deliveryTotal, setDeliveryTotal] = useState(0);
+  const [deliveryPage, setDeliveryPage] = useState(1);
+  const [deliveryFilters, setDeliveryFilters] = useState({ status: '', category: '', webhookId: '', failedOnly: false });
+  const [deliveryLoading, setDeliveryLoading] = useState(false);
+  const [selectedDelivery, setSelectedDelivery] = useState(null);
+  const [loadingReceipt, setLoadingReceipt] = useState(false);
+  const [replayingDeliveryId, setReplayingDeliveryId] = useState(null);
+  // Group 19 slice 5: environments (965/966/970), promotion (969),
+  // config versions and compare (968), production owner (967).
+  const [members, setMembers] = useState([]);
+  const [webhookFormEnvironment, setWebhookFormEnvironment] = useState('production');
+  const [versionsType, setVersionsType] = useState('');
+  const [versionsEnvironment, setVersionsEnvironment] = useState('production');
+  const [versions, setVersions] = useState([]);
+  const [versionsTotal, setVersionsTotal] = useState(0);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [compareFrom, setCompareFrom] = useState('');
+  const [compareTo, setCompareTo] = useState('');
+  const [compareResult, setCompareResult] = useState(null);
+  const [comparing, setComparing] = useState(false);
+  const [checklist, setChecklist] = useState(null);
+  const [checklistLoading, setChecklistLoading] = useState(false);
+  const [promotingType, setPromotingType] = useState(null);
+  const [creatingTestType, setCreatingTestType] = useState(null);
+  const [ownerUserId, setOwnerUserId] = useState('');
+  const [settingOwnerType, setSettingOwnerType] = useState(null);
 
   useEffect(() => {
     loadIntegrations();
@@ -65,6 +115,14 @@ export function BusinessIntegrations({ businessId }) {
       ]);
       setIntegrations(intRes.data);
       setWebhooks(webhookRes.data || []);
+      // Best-effort member list for the production-owner picker; a hub
+      // user without team.view simply gets the manual user-id field.
+      try {
+        const memberRes = await api.get(`/businesses/${businessId}/memberships`);
+        setMembers(Array.isArray(memberRes.data?.data) ? memberRes.data.data : []);
+      } catch {
+        setMembers([]);
+      }
     } catch (error) {
       toast.error(t('businessHub.integrations.toastLoadFail'));
     } finally {
@@ -79,16 +137,41 @@ export function BusinessIntegrations({ businessId }) {
     }
 
     try {
-      await api.post(
+      const response = await api.post(
         `/businesses/${businessId}/webhooks`,
-        webhookForm
+        { ...webhookForm, environment: webhookFormEnvironment }
       );
+      // The webhook secret is shown once, like the API key: the server
+      // never returns it again, so keep it in state until dismissed.
+      setNewWebhookSecret(response.data?.webhook_secret || '');
       toast.success(t('businessHub.integrations.toastWebhookCreated'));
       setShowWebhookForm(false);
       setWebhookForm({ url: '', events: [] });
       loadIntegrations();
     } catch (error) {
-      toast.error(t('businessHub.integrations.toastWebhookCreateFail'));
+      if (error.response?.data?.code === 'webhook_duplicate') {
+        toast.error(t('businessHub.integrations.webhookDuplicate'));
+      } else {
+        toast.error(error.response?.data?.error || t('businessHub.integrations.toastWebhookCreateFail'));
+      }
+    }
+  };
+
+  const handleRotateWebhookSecret = async (webhookId) => {
+    if (!window.confirm(t('businessHub.integrations.confirmRotateWebhookSecret'))) return;
+
+    try {
+      setRotatingWebhookId(webhookId);
+      const response = await api.post(
+        `/businesses/${businessId}/webhooks/${webhookId}/rotate`
+      );
+      setNewWebhookSecret(response.data?.webhook_secret || '');
+      toast.success(t('businessHub.integrations.webhookSecretRotated'));
+      loadIntegrations();
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.toastWebhookRotateFail'));
+    } finally {
+      setRotatingWebhookId(null);
     }
   };
 
@@ -104,6 +187,96 @@ export function BusinessIntegrations({ businessId }) {
     } catch (error) {
       toast.error(t('businessHub.integrations.toastWebhookDeleteFail'));
     }
+  };
+
+  const handleTestWebhook = async (webhookId) => {
+    try {
+      setTestingWebhookId(webhookId);
+      await api.post(
+        `/businesses/${businessId}/webhooks/${webhookId}/test`
+      );
+      toast.success(t('businessHub.integrations.testWebhookSent'));
+      loadIntegrations();
+    } catch (error) {
+      toast.error(t('businessHub.integrations.testWebhookFailed'));
+    } finally {
+      setTestingWebhookId(null);
+    }
+  };
+
+  const loadDeliveries = async (page = 1, filters = deliveryFilters) => {
+    try {
+      setDeliveryLoading(true);
+      const params = new URLSearchParams({ page: String(page), limit: '20' });
+      if (filters.failedOnly) params.set('status', 'failed');
+      else if (filters.status) params.set('status', filters.status);
+      if (filters.category) params.set('category', filters.category);
+      if (filters.webhookId) params.set('webhook_id', filters.webhookId);
+      const res = await api.get(`/businesses/${businessId}/webhooks/deliveries?${params.toString()}`);
+      setDeliveries(res.data?.deliveries || []);
+      setDeliveryTotal(res.data?.total || 0);
+      setDeliveryPage(res.data?.page || 1);
+    } catch (error) {
+      toast.error(t('businessHub.integrations.deliveryLoadFail'));
+    } finally {
+      setDeliveryLoading(false);
+    }
+  };
+
+  const toggleHistory = () => {
+    const next = !showHistory;
+    setShowHistory(next);
+    if (next) loadDeliveries(1, deliveryFilters);
+  };
+
+  const applyDeliveryFilter = (patch) => {
+    const nextFilters = { ...deliveryFilters, ...patch };
+    setDeliveryFilters(nextFilters);
+    setSelectedDelivery(null);
+    loadDeliveries(1, nextFilters);
+  };
+
+  const openDeliveryReceipt = async (deliveryId) => {
+    try {
+      setLoadingReceipt(true);
+      const res = await api.get(`/businesses/${businessId}/webhooks/deliveries/${deliveryId}`);
+      setSelectedDelivery(res.data?.delivery || null);
+    } catch (error) {
+      toast.error(t('businessHub.integrations.deliveryLoadFail'));
+    } finally {
+      setLoadingReceipt(false);
+    }
+  };
+
+  const handleReplayDelivery = async (deliveryId) => {
+    try {
+      setReplayingDeliveryId(deliveryId);
+      await api.post(`/businesses/${businessId}/webhooks/deliveries/${deliveryId}/replay`);
+      toast.success(t('businessHub.integrations.deliveryReplayed'));
+      // Re-read the receipt so it shows the fresh attempt, signature
+      // headers, and status instead of the replay response, which
+      // carries no headers.
+      if (selectedDelivery && selectedDelivery.id === deliveryId) {
+        await openDeliveryReceipt(deliveryId);
+      }
+      loadDeliveries(deliveryPage, deliveryFilters);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.deliveryReplayFailed'));
+    } finally {
+      setReplayingDeliveryId(null);
+    }
+  };
+
+  // Last sync / last error for one business_integrations row (963).
+  const syncLineFor = (type) => {
+    const row = (integrations.integrations_health || []).find((item) => item.integration_type === type);
+    if (!row) return null;
+    const synced = row.last_sync_at
+      ? new Date(row.last_sync_at).toLocaleDateString()
+      : t('businessHub.integrations.syncNever');
+    return row.last_error
+      ? `${t('businessHub.integrations.lastSync')}: ${synced} - ${t('businessHub.integrations.lastError')}: ${row.last_error}`
+      : `${t('businessHub.integrations.lastSync')}: ${synced}`;
   };
 
   const handleToggleSms = async () => {
@@ -152,9 +325,12 @@ export function BusinessIntegrations({ businessId }) {
       setNewApiKey(apiKey);
       // The full key is shown once (newApiKey). The persistent record only
       // ever carries the masked form, so refresh it from a re-fetch instead
-      // of storing the secret in component state.
+      // of storing the secret in component state. The re-fetch also
+      // carries the previous key's masked form and grace deadline
+      // (G19-A15), so the owner sees the overlap window.
       setIntegrations((current) => ({ ...current, api_key: undefined, api_key_masked: undefined }));
       toast.success(t('businessHub.integrations.apiKeyRegenerated'));
+      loadIntegrations();
     } catch (error) {
       toast.error(error.response?.data?.error || t('businessHub.integrations.apiKeyRegenerateFailed'));
     } finally {
@@ -227,6 +403,140 @@ export function BusinessIntegrations({ businessId }) {
     }
   };
 
+  // Group 19 slice 5: test workspace, versions, compare, checklist,
+  // promote, production owner.
+  const healthRows = integrations.integrations_health || [];
+  const testRowFor = (type) => healthRows.find((row) => row.integration_type === type && row.environment === 'test');
+  const ownerOptions = [];
+  if (integrations.business_owner_id) {
+    ownerOptions.push({
+      id: integrations.business_owner_id,
+      role: 'owner',
+      label: t('businessHub.integrations.productionOwnerBusinessOwner'),
+    });
+  }
+  for (const member of members) {
+    if (member.status === 'active' && member.member_id) {
+      const name = `${member.first_name || ''} ${member.last_name || ''}`.trim();
+      ownerOptions.push({
+        id: member.member_id,
+        role: member.role,
+        label: name || member.user_email || member.invite_email || member.member_id,
+      });
+    }
+  }
+
+  const handleCreateTestWorkspace = async (type) => {
+    try {
+      setCreatingTestType(type);
+      await api.patch(`/businesses/${businessId}/integrations/${type}`, { enabled: true, environment: 'test', config: {} });
+      toast.success(t('businessHub.integrations.testWorkspaceCreated'));
+      await loadIntegrations();
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.testWorkspaceCreateFailed'));
+    } finally {
+      setCreatingTestType(null);
+    }
+  };
+
+  const handleLoadVersions = async (type, environment) => {
+    try {
+      setVersionsLoading(true);
+      setVersionsType(type);
+      setVersionsEnvironment(environment);
+      setCompareResult(null);
+      setCompareFrom('');
+      setCompareTo('');
+      const res = await api.get(`/businesses/${businessId}/integrations/${type}/config/versions`, { params: { environment, limit: 20 } });
+      setVersions(res.data?.versions || []);
+      setVersionsTotal(res.data?.total || 0);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.versionsLoadFailed'));
+    } finally {
+      setVersionsLoading(false);
+    }
+  };
+
+  const handleCompareVersions = async () => {
+    if (!compareFrom || !compareTo) return;
+    try {
+      setComparing(true);
+      const res = await api.get(`/businesses/${businessId}/integrations/${versionsType}/config/compare`, { params: { environment: versionsEnvironment, from: compareFrom, to: compareTo } });
+      setCompareResult(res.data || null);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.compareFailed'));
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const handleCompareEnvironments = async (type) => {
+    try {
+      setComparing(true);
+      const res = await api.get(`/businesses/${businessId}/integrations/${type}/config/compare`, { params: { mode: 'test-vs-production' } });
+      setCompareResult(res.data || null);
+      setVersionsType(type);
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.compareFailed'));
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const handleLoadChecklist = async (type) => {
+    try {
+      setChecklistLoading(true);
+      const res = await api.get(`/businesses/${businessId}/integrations/${type}/promote/checklist`);
+      setChecklist({ type, ...res.data });
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('businessHub.integrations.checklistLoadFailed'));
+    } finally {
+      setChecklistLoading(false);
+    }
+  };
+
+  const handlePromote = async (type) => {
+    if (!window.confirm(t('businessHub.integrations.confirmPromote'))) return;
+    try {
+      setPromotingType(type);
+      await api.post(`/businesses/${businessId}/integrations/${type}/promote`);
+      toast.success(t('businessHub.integrations.promoted'));
+      setChecklist(null);
+      await loadIntegrations();
+    } catch (error) {
+      if (error.response?.data?.code === 'promotion_checklist_failed') {
+        setChecklist({ type, checks: error.response.data.checks || [], promotable: false });
+        toast.error(t('businessHub.integrations.promoteBlocked'));
+      } else {
+        toast.error(error.response?.data?.error || t('businessHub.integrations.promoteFailed'));
+      }
+    } finally {
+      setPromotingType(null);
+    }
+  };
+
+  const handleSetProductionOwner = async (type) => {
+    if (!ownerUserId) {
+      toast.error(t('businessHub.integrations.productionOwnerRequired'));
+      return;
+    }
+    try {
+      setSettingOwnerType(type);
+      await api.post(`/businesses/${businessId}/integrations/${type}/production-owner`, { user_id: ownerUserId });
+      toast.success(t('businessHub.integrations.productionOwnerSet'));
+      setOwnerUserId('');
+      await loadIntegrations();
+    } catch (error) {
+      if (error.response?.data?.code === 'production_owner_already_set') {
+        toast.error(t('businessHub.integrations.productionOwnerAlreadySet'));
+      } else {
+        toast.error(error.response?.data?.error || t('businessHub.integrations.productionOwnerFailed'));
+      }
+    } finally {
+      setSettingOwnerType(null);
+    }
+  };
+
   if (loading) {
     return <div className="bi-loading">{t('businessHub.integrations.loading')}</div>;
   }
@@ -260,6 +570,9 @@ export function BusinessIntegrations({ businessId }) {
             <p className="bi-status-text">
               {t('businessHub.integrations.account')}: {integrations.stripe_account_id}
             </p>
+          )}
+          {syncLineFor('stripe') && (
+            <p className="bi-status-text">{syncLineFor('stripe')}</p>
           )}
           {integrations.stripe_connected && !integrations.stripe_ready_for_checkout && (
             <p className="bi-status-text bi-stripe-warning">
@@ -302,6 +615,11 @@ export function BusinessIntegrations({ businessId }) {
       <div className="bi-integrations-grid">
         {INTEGRATIONS.map(integration => {
           const isEnabled = integrations[integration.status_field];
+          const syncLine = integration.id === 'sms'
+            ? syncLineFor('sms_notifications')
+            : integration.id === 'calendar'
+              ? syncLineFor('google_calendar')
+              : null;
           return (
             <div key={integration.id} className={`bi-integration-card ${isEnabled ? 'enabled' : 'disabled'}`}>
               <div className="bi-integration-header">
@@ -313,12 +631,20 @@ export function BusinessIntegrations({ businessId }) {
                 </span>
               </div>
               <p className="bi-integration-desc">{t(`businessHub.integrations.cards.${integration.id}.description`, { defaultValue: integration.description })}</p>
+              {syncLine && (
+                <p className="bi-status-text">{syncLine}</p>
+              )}
 
               {integration.id === 'webhooks' && (
                 <div className="bi-integration-actions">
                   <p className="bi-status-text">
                     {t('businessHub.integrations.webhooksConfigured', { count: webhooks.length })}
                   </p>
+                  {integrations.webhook_health && (
+                    <p className="bi-status-text">
+                      {t('businessHub.integrations.failedLast24h', { count: integrations.webhook_health.failed_24h })}
+                    </p>
+                  )}
                   <button
                     onClick={() => setShowWebhookForm(!showWebhookForm)}
                     className="bi-btn-secondary" data-track="ui.f5d8f073bf.4"
@@ -364,13 +690,212 @@ export function BusinessIntegrations({ businessId }) {
         })}
       </div>
 
+      {/* Group 19 slice 5: environments, promotion, versions, production owner. */}
+      <div className="bi-settings-section">
+        <h4>{t('businessHub.integrations.environmentsTitle')}</h4>
+        <p className="bi-status-text">{t('businessHub.integrations.environmentsDescription')}</p>
+        {healthRows.length === 0 ? (
+          <p className="bi-status-text">{t('businessHub.integrations.environmentsEmpty')}</p>
+        ) : (
+          <div className="bi-webhooks-list">
+            {healthRows.map((row) => (
+              <div key={row.id} className="bi-webhook-item">
+                <div className="bi-webhook-info">
+                  <p className="bi-webhook-url">
+                    {row.integration_type}
+                    {' '}
+                    <span className={`bi-status-badge ${row.environment === 'test' ? 'inactive' : 'active'}`}>
+                      {t(`businessHub.integrations.environment${row.environment === 'test' ? 'Test' : 'Production'}`)}
+                    </span>
+                  </p>
+                  <p className="bi-webhook-status">
+                    {row.is_connected ? t('businessHub.integrations.connected') : t('businessHub.integrations.notConnected')}
+                    {row.last_test ? ` - ${t(`businessHub.integrations.${{ passed: 'testStatusPassed', failed: 'testStatusFailed', untestable: 'testStatusUntestable' }[row.last_test.status] || 'testStatusUntestable'}`)}` : ''}
+                  </p>
+                  <p className="bi-webhook-status">
+                    {row.production_owner_id
+                      ? t('businessHub.integrations.productionOwnerLine', { role: row.production_owner_role, id: row.production_owner_id })
+                      : t('businessHub.integrations.productionOwnerNotSet')}
+                  </p>
+                </div>
+                <div className="bi-integration-actions">
+                  {row.environment === 'production' && !testRowFor(row.integration_type) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCreateTestWorkspace(row.integration_type)}
+                      disabled={creatingTestType === row.integration_type}
+                      className="bi-btn-secondary" data-track="ui.f5d8f073bf.24"
+                    >
+                      {creatingTestType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.createTestWorkspace')}
+                    </button>
+                  )}
+                  {row.environment === 'production' && !row.production_owner_id && (
+                    <span className="bi-owner-picker">
+                      {ownerOptions.length > 0 ? (
+                        <select value={ownerUserId} onChange={(e) => setOwnerUserId(e.target.value)} aria-label={t('businessHub.integrations.productionOwnerPick')}>
+                          <option value="">{t('businessHub.integrations.productionOwnerPick')}</option>
+                          {ownerOptions.map((option) => (
+                            <option key={option.id} value={option.id}>{option.label} ({option.role})</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={ownerUserId}
+                          onChange={(e) => setOwnerUserId(e.target.value)}
+                          placeholder={t('businessHub.integrations.productionOwnerIdPlaceholder')}
+                          aria-label={t('businessHub.integrations.productionOwnerPick')}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSetProductionOwner(row.integration_type)}
+                        disabled={settingOwnerType === row.integration_type || !ownerUserId}
+                        className="bi-btn-secondary" data-track="ui.f5d8f073bf.25"
+                      >
+                        {settingOwnerType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.setProductionOwner')}
+                      </button>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleLoadVersions(row.integration_type, row.environment)}
+                    className="bi-btn-secondary" data-track="ui.f5d8f073bf.26"
+                  >
+                    {t('businessHub.integrations.viewVersions')}
+                  </button>
+                  {row.environment === 'test' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleLoadChecklist(row.integration_type)}
+                        disabled={checklistLoading}
+                        className="bi-btn-secondary" data-track="ui.f5d8f073bf.27"
+                      >
+                        {t('businessHub.integrations.viewChecklist')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePromote(row.integration_type)}
+                        disabled={promotingType === row.integration_type}
+                        className="bi-btn-primary" data-track="ui.f5d8f073bf.28"
+                      >
+                        {promotingType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.promote')}
+                      </button>
+                    </>
+                  )}
+                  {row.environment === 'production' && testRowFor(row.integration_type) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCompareEnvironments(row.integration_type)}
+                      disabled={comparing}
+                      className="bi-btn-secondary" data-track="ui.f5d8f073bf.29"
+                    >
+                      {t('businessHub.integrations.compareEnvironments')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {checklist && (
+          <div className="bi-webhook-form-container">
+            <h4>{t('businessHub.integrations.checklistTitle', { type: checklist.type })}</h4>
+            <ul className="bi-delivery-list">
+              {(checklist.checks || []).map((check) => (
+                <li key={check.key} className="bi-delivery-item">
+                  <span>{check.status === 'passed' ? '✓' : check.status === 'failed' ? '✗' : '○'}</span>
+                  <span>{t(`businessHub.integrations.checklist.${check.key}`)}</span>
+                  <span className="bi-delivery-meta">{check.detail}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="bi-status-text">
+              {checklist.promotable ? t('businessHub.integrations.checklistPass') : t('businessHub.integrations.checklistFail')}
+            </p>
+          </div>
+        )}
+        {versionsType && (
+          <div className="bi-webhook-form-container">
+            <h4>{t('businessHub.integrations.versionsTitle', { type: versionsType, environment: versionsEnvironment })}</h4>
+            {versionsLoading ? (
+              <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+            ) : versions.length === 0 ? (
+              <p className="bi-status-text">{t('businessHub.integrations.versionsEmpty')}</p>
+            ) : (
+              <>
+                <p className="bi-status-text">{t('businessHub.integrations.versionsCount', { count: versionsTotal })}</p>
+                <ul className="bi-delivery-list">
+                  {versions.map((version) => (
+                    <li key={version.version} className="bi-delivery-item">
+                      <span>v{version.version}</span>
+                      <span className="bi-delivery-meta">{new Date(version.created_at).toLocaleString()}</span>
+                      <pre className="bi-delivery-pre">{JSON.stringify(version.config)}</pre>
+                    </li>
+                  ))}
+                </ul>
+                <div className="bi-form-group">
+                  <label htmlFor="bi-compare-from">{t('businessHub.integrations.compareFrom')}</label>
+                  <select id="bi-compare-from" value={compareFrom} onChange={(e) => setCompareFrom(e.target.value)}>
+                    <option value="">{t('businessHub.integrations.comparePick')}</option>
+                    {versions.map((version) => (
+                      <option key={version.version} value={version.version}>v{version.version}</option>
+                    ))}
+                  </select>
+                  <label htmlFor="bi-compare-to">{t('businessHub.integrations.compareTo')}</label>
+                  <select id="bi-compare-to" value={compareTo} onChange={(e) => setCompareTo(e.target.value)}>
+                    <option value="">{t('businessHub.integrations.comparePick')}</option>
+                    {versions.map((version) => (
+                      <option key={version.version} value={version.version}>v{version.version}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleCompareVersions}
+                    disabled={!compareFrom || !compareTo || comparing}
+                    className="bi-btn-secondary" data-track="ui.f5d8f073bf.30"
+                  >
+                    {t('businessHub.integrations.compare')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {compareResult && (
+          <div className="bi-webhook-form-container">
+            <h4>{t('businessHub.integrations.compareTitle')}</h4>
+            <p className="bi-status-text">
+              {t('businessHub.integrations.compareFromTo', { from: compareResult.from.version, to: compareResult.to.version })}
+            </p>
+            {compareResult.diff.added.length === 0 && compareResult.diff.removed.length === 0 && compareResult.diff.changed.length === 0 ? (
+              <p className="bi-status-text">{t('businessHub.integrations.compareNoChanges')}</p>
+            ) : (
+              <div className="bi-delivery-list">
+                {compareResult.diff.added.map((entry) => (
+                  <p key={`added-${entry.key}`} className="bi-delivery-item">+ {entry.key}: {JSON.stringify(entry.value)}</p>
+                ))}
+                {compareResult.diff.removed.map((entry) => (
+                  <p key={`removed-${entry.key}`} className="bi-delivery-item">- {entry.key}: {JSON.stringify(entry.value)}</p>
+                ))}
+                {compareResult.diff.changed.map((entry) => (
+                  <p key={`changed-${entry.key}`} className="bi-delivery-item">~ {entry.key}: {JSON.stringify(entry.from)} → {JSON.stringify(entry.to)}</p>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {showWebhookForm && (
         <div className="bi-webhook-form-container">
           <h4>{t('businessHub.integrations.addWebhook')}</h4>
           
           <div className="bi-form-group">
-            <label>{t('businessHub.integrations.webhookUrlRequired')}</label>
+            <label htmlFor="bi-webhook-url">{t('businessHub.integrations.webhookUrlRequired')}</label>
             <input
+              id="bi-webhook-url"
               type="url"
               value={webhookForm.url}
               onChange={(e) => setWebhookForm({ ...webhookForm, url: e.target.value })}
@@ -378,6 +903,15 @@ export function BusinessIntegrations({ businessId }) {
               required
             />
             <small>{t('businessHub.integrations.webhookUrlHint')}</small>
+          </div>
+
+          <div className="bi-form-group">
+            <label htmlFor="bi-webhook-environment">{t('businessHub.integrations.webhookEnvironment')}</label>
+            <select id="bi-webhook-environment" value={webhookFormEnvironment} onChange={(e) => setWebhookFormEnvironment(e.target.value)}>
+              <option value="production">{t('businessHub.integrations.environmentProduction')}</option>
+              <option value="test">{t('businessHub.integrations.environmentTest')}</option>
+            </select>
+            <small>{t('businessHub.integrations.webhookEnvironmentHint')}</small>
           </div>
 
           <div className="bi-form-group">
@@ -410,6 +944,28 @@ export function BusinessIntegrations({ businessId }) {
         </div>
       )}
 
+      {newWebhookSecret && (
+        <div className="bi-webhook-form-container">
+          <h4>{t('businessHub.integrations.webhookSecretShownOnce')}</h4>
+          <p className="bi-status-text">{t('businessHub.integrations.webhookSecretHint')}</p>
+          <div className="bi-setting-value">
+            <code>{newWebhookSecret}</code>
+            <button
+              onClick={() => copyToClipboard(newWebhookSecret)}
+              className="bi-btn-copy"
+              aria-label={t('businessHub.integrations.copyUrl')} data-track="ui.f5d8f073bf.14"
+            >
+              <Copy size={14} />
+            </button>
+          </div>
+          <div className="bi-form-buttons">
+            <button onClick={() => setNewWebhookSecret('')} className="bi-btn-cancel" data-track="ui.f5d8f073bf.15">
+              {t('businessHub.integrations.hideWebhookSecret')}
+            </button>
+          </div>
+        </div>
+      )}
+
       {webhooks.length > 0 && (
         <div className="bi-webhooks-list">
           <h4>{t('businessHub.integrations.activeWebhooks')}</h4>
@@ -426,22 +982,243 @@ export function BusinessIntegrations({ businessId }) {
                     <Copy size={14} />
                   </button>
                 </p>
+                <p className="bi-webhook-status">
+                  {t(`businessHub.integrations.environment${webhook.environment === 'test' ? 'Test' : 'Production'}`)}
+                </p>
                 <p className="bi-webhook-events">
                   <strong>{t('businessHub.integrations.eventsLabel')}:</strong> {t('businessHub.integrations.subscribed', { count: webhook.events.length })}
                 </p>
+                {webhook.secret_last4 && (
+                  <p className="bi-webhook-status">
+                    {t('businessHub.integrations.webhookSecretMasked', { last4: webhook.secret_last4 })}
+                  </p>
+                )}
                 <p className="bi-webhook-status">
                   {t('businessHub.integrations.lastDelivery')}: {webhook.last_delivery_at ? new Date(webhook.last_delivery_at).toLocaleDateString() : t('businessHub.integrations.never')}
                 </p>
+                <p className="bi-webhook-status">
+                  {t(`businessHub.integrations.${HEALTH_LABELS[webhook.health] || 'healthNeverDelivered'}`)}
+                  {webhook.failed_count_24h > 0 ? ` - ${t('businessHub.integrations.failedLast24h', { count: webhook.failed_count_24h })}` : ''}
+                </p>
+                {webhook.last_error && (
+                  <p className="bi-webhook-status">
+                    {t('businessHub.integrations.lastError')}: {webhook.last_error}
+                  </p>
+                )}
+                {webhook.last_success_at && (
+                  <p className="bi-webhook-status">
+                    {t('businessHub.integrations.lastSuccess')}: {new Date(webhook.last_success_at).toLocaleDateString()}
+                  </p>
+                )}
               </div>
+              <button
+                onClick={() => handleRotateWebhookSecret(webhook.id)}
+                className="bi-btn-test"
+                disabled={rotatingWebhookId === webhook.id}
+                aria-label={t('businessHub.integrations.rotateWebhookSecret')} data-track="ui.f5d8f073bf.16"
+              >
+                <RefreshCw size={14} /> {t('businessHub.integrations.rotateWebhookSecret')}
+              </button>
+              <button
+                onClick={() => handleTestWebhook(webhook.id)}
+                className="bi-btn-test"
+                disabled={testingWebhookId === webhook.id}
+                aria-label={t('businessHub.integrations.testWebhook')} data-track="ui.f5d8f073bf.11"
+              >
+                {t('businessHub.integrations.testWebhook')}
+              </button>
               <button
                 onClick={() => handleDeleteWebhook(webhook.id)}
                 className="bi-btn-delete"
-                aria-label={t('businessHub.integrations.deleteWebhook')} data-track="ui.f5d8f073bf.11"
+                aria-label={t('businessHub.integrations.deleteWebhook')} data-track="ui.f5d8f073bf.12"
               >
                 <Trash2 size={16} />
               </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {webhooks.length > 0 && (
+        <div className="bi-webhooks-list">
+          <h4>{t('businessHub.integrations.deliveryHistory')}</h4>
+          <div className="bi-integration-actions">
+            <button onClick={toggleHistory} className="bi-btn-secondary" data-track="ui.f5d8f073bf.17">
+              {showHistory ? t('businessHub.integrations.hideDeliveryHistory') : t('businessHub.integrations.viewDeliveryHistory')}
+            </button>
+          </div>
+          {showHistory && (
+            <>
+              <div className="bi-delivery-filters">
+                <label>
+                  {t('businessHub.integrations.filterWebhook')}
+                  <select value={deliveryFilters.webhookId} onChange={(e) => applyDeliveryFilter({ webhookId: e.target.value })}>
+                    <option value="">{t('businessHub.integrations.filterAll')}</option>
+                    {webhooks.map((w) => (
+                      <option key={w.id} value={w.id}>{w.url}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t('businessHub.integrations.filterStatus')}
+                  <select
+                    value={deliveryFilters.status}
+                    onChange={(e) => applyDeliveryFilter({ status: e.target.value, failedOnly: false })}
+                    disabled={deliveryFilters.failedOnly}
+                  >
+                    <option value="">{t('businessHub.integrations.filterAll')}</option>
+                    <option value="pending">{t('businessHub.integrations.statusPending')}</option>
+                    <option value="delivered">{t('businessHub.integrations.statusDelivered')}</option>
+                    <option value="failed">{t('businessHub.integrations.statusFailed')}</option>
+                  </select>
+                </label>
+                <label>
+                  {t('businessHub.integrations.filterCategory')}
+                  <select value={deliveryFilters.category} onChange={(e) => applyDeliveryFilter({ category: e.target.value })}>
+                    <option value="">{t('businessHub.integrations.filterAll')}</option>
+                    <option value="auth">{t('businessHub.integrations.categoryAuth')}</option>
+                    <option value="provider">{t('businessHub.integrations.categoryProvider')}</option>
+                    <option value="payload">{t('businessHub.integrations.categoryPayload')}</option>
+                    <option value="timeout">{t('businessHub.integrations.categoryTimeout')}</option>
+                    <option value="config">{t('businessHub.integrations.categoryConfig')}</option>
+                  </select>
+                </label>
+                <label className="bi-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={deliveryFilters.failedOnly}
+                    onChange={(e) => applyDeliveryFilter({ failedOnly: e.target.checked, status: '' })} data-track="ui.f5d8f073bf.18"
+                  />
+                  <span>{t('businessHub.integrations.failedOnly')}</span>
+                </label>
+              </div>
+              {deliveryLoading ? (
+                <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+              ) : deliveries.length === 0 ? (
+                <p className="bi-status-text">{t('businessHub.integrations.deliveryEmpty')}</p>
+              ) : (
+                <div className="bi-delivery-list">
+                  {deliveries.map((delivery) => (
+                    <button
+                      key={delivery.id}
+                      type="button"
+                      className="bi-delivery-item"
+                      onClick={() => openDeliveryReceipt(delivery.id)} data-track="ui.f5d8f073bf.19"
+                    >
+                      <span className="bi-delivery-event">
+                        {delivery.event_type}
+                        {delivery.is_test ? ` (${t('businessHub.integrations.deliveryIsTest')})` : ''}
+                      </span>
+                      <span className="bi-delivery-url">{delivery.webhook_url}</span>
+                      <span className={`bi-status-badge ${delivery.status === 'delivered' ? 'active' : 'inactive'}`}>
+                        {t(`businessHub.integrations.${STATUS_LABELS[delivery.status] || 'statusPending'}`)}
+                      </span>
+                      <span className="bi-delivery-meta">
+                        {t('businessHub.integrations.deliveryAttempts', { count: delivery.attempt_number })} - {new Date(delivery.created_at).toLocaleDateString()}
+                        {delivery.http_status_code ? ` - ${delivery.http_status_code}` : ''}
+                      </span>
+                      {delivery.error_category && (
+                        <span className="bi-delivery-meta">
+                          {t(`businessHub.integrations.${CATEGORY_LABELS[delivery.error_category]}`)}
+                        </span>
+                      )}
+                      {delivery.error_message && (
+                        <span className="bi-delivery-error">{delivery.error_message}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="bi-form-buttons">
+                <span className="bi-status-text">{t('businessHub.integrations.deliveryPage', { page: deliveryPage })}</span>
+                <button
+                  className="bi-btn-secondary"
+                  disabled={deliveryPage <= 1 || deliveryLoading}
+                  onClick={() => loadDeliveries(deliveryPage - 1, deliveryFilters)} data-track="ui.f5d8f073bf.20"
+                >
+                  {t('businessHub.integrations.deliveryPrev')}
+                </button>
+                <button
+                  className="bi-btn-secondary"
+                  disabled={deliveries.length < 20 || deliveryTotal <= deliveryPage * 20 || deliveryLoading}
+                  onClick={() => loadDeliveries(deliveryPage + 1, deliveryFilters)} data-track="ui.f5d8f073bf.21"
+                >
+                  {t('businessHub.integrations.deliveryNext')}
+                </button>
+              </div>
+              {selectedDelivery && (
+                <div className="bi-webhook-form-container">
+                  <h4>{t('businessHub.integrations.deliveryReceipt')}</h4>
+                  {loadingReceipt ? (
+                    <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+                  ) : (
+                    <>
+                      <p className="bi-webhook-status">{t('businessHub.integrations.deliveryEvent')}: {selectedDelivery.event_type}</p>
+                      <p className="bi-webhook-status">{selectedDelivery.webhook_url}</p>
+                      <p className="bi-webhook-status">
+                        {t(`businessHub.integrations.${STATUS_LABELS[selectedDelivery.status] || 'statusPending'}`)} - {t('businessHub.integrations.deliveryAttempts', { count: selectedDelivery.attempt_number })}
+                      </p>
+                      <p className="bi-webhook-status">
+                        {t('businessHub.integrations.deliveryQueued')}: {new Date(selectedDelivery.created_at).toLocaleString()}
+                      </p>
+                      {selectedDelivery.completed_at && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryCompleted')}: {new Date(selectedDelivery.completed_at).toLocaleString()}
+                        </p>
+                      )}
+                      {selectedDelivery.next_retry_at && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryNextRetry')}: {new Date(selectedDelivery.next_retry_at).toLocaleString()}
+                        </p>
+                      )}
+                      {selectedDelivery.http_status_code !== null && selectedDelivery.http_status_code !== undefined && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryResponse')}: {selectedDelivery.http_status_code}
+                        </p>
+                      )}
+                      {selectedDelivery.response_body && (
+                        <pre className="bi-delivery-pre">{selectedDelivery.response_body}</pre>
+                      )}
+                      {selectedDelivery.error_message && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.deliveryError')}: {selectedDelivery.error_message}
+                        </p>
+                      )}
+                      {selectedDelivery.error_category && (
+                        <p className="bi-webhook-status">
+                          {t('businessHub.integrations.filterCategory')}: {t(`businessHub.integrations.${CATEGORY_LABELS[selectedDelivery.error_category]}`)}
+                        </p>
+                      )}
+                      {selectedDelivery.headers_sent ? (
+                        <>
+                          <p className="bi-webhook-status">{t('businessHub.integrations.deliveryHeaders')}:</p>
+                          <pre className="bi-delivery-pre">
+                            {Object.entries(selectedDelivery.headers_sent).map(([key, value]) => `${key}: ${value}`).join('\n')}
+                          </pre>
+                        </>
+                      ) : (
+                        <p className="bi-webhook-status">{t('businessHub.integrations.signatureUnavailable')}</p>
+                      )}
+                      <div className="bi-form-buttons">
+                        <button onClick={() => setSelectedDelivery(null)} className="bi-btn-cancel" data-track="ui.f5d8f073bf.22">
+                          {t('common.close')}
+                        </button>
+                        {selectedDelivery.status !== 'delivered' && (
+                          <button
+                            onClick={() => handleReplayDelivery(selectedDelivery.id)}
+                            className="bi-btn-save"
+                            disabled={replayingDeliveryId === selectedDelivery.id} data-track="ui.f5d8f073bf.23"
+                          >
+                            {t('businessHub.integrations.deliveryReplay')}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 
@@ -470,6 +1247,12 @@ export function BusinessIntegrations({ businessId }) {
           <div className="bi-setting-info">
             <h5>{t('businessHub.integrations.regenerateApiKey')}</h5>
             <p>{t('businessHub.integrations.regenerateApiKeyHint')}</p>
+            {integrations.previous_api_key_masked && integrations.previous_api_key_expires_at && (
+              <p>{t('businessHub.integrations.previousKeyValidUntil', {
+                key: integrations.previous_api_key_masked,
+                until: new Date(integrations.previous_api_key_expires_at).toLocaleString(),
+              })}</p>
+            )}
           </div>
           <button
             onClick={handleRegenerateApiKey}

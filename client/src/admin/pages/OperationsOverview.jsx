@@ -164,13 +164,22 @@ function SectionCard({ section, title, description, t, canLink }) {
             </Link>
           )}
           {section.key === 'integrations' && (
-            <Link
-              to={adminRoute('providerHealth').path}
-              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
-            >
-              {t('adminProviderHealth.title')}
-              <ExternalLink size={14} aria-hidden="true" />
-            </Link>
+            <>
+              <Link
+                to={adminRoute('providerHealth').path}
+                className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+              >
+                {t('adminProviderHealth.title')}
+                <ExternalLink size={14} aria-hidden="true" />
+              </Link>
+              <Link
+                to={adminRoute('opsIntegrations').path}
+                className="mt-3 ml-4 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+              >
+                {t('adminOperations.viewOpsIntegrations')}
+                <ExternalLink size={14} aria-hidden="true" />
+              </Link>
+            </>
           )}
         </>
       )}

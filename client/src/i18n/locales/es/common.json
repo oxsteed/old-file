@@ -6669,14 +6669,37 @@
     "reviewerAsked": "El revisor preguntó:",
     "infoDue": "El revisor pidió una respuesta antes del {{date}}.",
     "questionTemplates": {
-      "missing_document": { "title": "Documento faltante", "body": "Proporcione el documento o comprobante que falta para esta solicitud, para que podamos verificarla." },
-      "clarify_answer": { "title": "Aclarar una respuesta", "body": "Aclare su respuesta para que podamos verificar los detalles." },
-      "identity_proof": { "title": "Prueba de identidad", "body": "Proporcione una prueba de identidad que coincida con el nombre de esta solicitud." },
-      "business_details": { "title": "Datos de la empresa", "body": "Confirme los datos de la empresa: el nombre legal, la dirección y quién puede actuar en su nombre." },
-      "payout_setup": { "title": "Configuración de pagos", "body": "Complete la configuración de pagos para que podamos pagarle si se aprueba esta solicitud." },
-      "reports_scope": { "title": "Alcance de los informes", "body": "Confirme exactamente qué informes necesita y para qué entidades." },
-      "franchise_territory": { "title": "Territorio de franquicia", "body": "Confirme el territorio que solicita y su plan de operaciones." },
-      "custom": { "title": "Escribir su propia pregunta" }
+      "missing_document": {
+        "title": "Documento faltante",
+        "body": "Proporcione el documento o comprobante que falta para esta solicitud, para que podamos verificarla."
+      },
+      "clarify_answer": {
+        "title": "Aclarar una respuesta",
+        "body": "Aclare su respuesta para que podamos verificar los detalles."
+      },
+      "identity_proof": {
+        "title": "Prueba de identidad",
+        "body": "Proporcione una prueba de identidad que coincida con el nombre de esta solicitud."
+      },
+      "business_details": {
+        "title": "Datos de la empresa",
+        "body": "Confirme los datos de la empresa: el nombre legal, la dirección y quién puede actuar en su nombre."
+      },
+      "payout_setup": {
+        "title": "Configuración de pagos",
+        "body": "Complete la configuración de pagos para que podamos pagarle si se aprueba esta solicitud."
+      },
+      "reports_scope": {
+        "title": "Alcance de los informes",
+        "body": "Confirme exactamente qué informes necesita y para qué entidades."
+      },
+      "franchise_territory": {
+        "title": "Territorio de franquicia",
+        "body": "Confirme el territorio que solicita y su plan de operaciones."
+      },
+      "custom": {
+        "title": "Escribir su propia pregunta"
+      }
     },
     "choose": "Elige…",
     "decide": {
@@ -6777,7 +6800,18 @@
       "grantId": "Concesión",
       "view": "Ver recibo",
       "hide": "Ocultar recibo",
-      "loadFailed": "No se pudo cargar el recibo."
+      "loadFailed": "No se pudo cargar el recibo.",
+      "credentialTitle": "Credencial emitida",
+      "credentialFingerprint": "Huella",
+      "credentialStatus": "Estado",
+      "credentialStatuses": {
+        "active": "Activa",
+        "revoked": "Revocada"
+      },
+      "credentialExpires": "Vence",
+      "credentialExpiryUnknown": "Desconocida",
+      "credentialLastUsed": "Último uso",
+      "credentialNeverUsed": "Nunca usada"
     },
     "reasons": {
       "review_complete": "Revisión completada.",
@@ -7466,7 +7500,6 @@
     "bidExpired": "Esta oferta ha caducado.",
     "bidExpires": "La oferta caduca el {{date}}",
     "reviewChanges": "Revisar cambios del trabajo y reconfirmar la oferta"
-
   },
   "quoteWorkspace": {
     "title": "Presupuestos detallados",

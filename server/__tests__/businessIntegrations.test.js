@@ -83,24 +83,30 @@ describe('business integrations controls', () => {
             integration_type: 'api_access',
             is_connected: true,
             is_enabled: true,
+            environment: 'production',
             config_json: { api_key: 'oxs_live_existing' },
           },
           {
             integration_type: 'sms_notifications',
             is_connected: true,
             is_enabled: true,
+            environment: 'production',
             config_json: {},
           },
           {
             integration_type: 'google_calendar',
             is_connected: false,
             is_enabled: true,
+            environment: 'production',
             config_json: { setup_status: 'setup_requested' },
           },
         ],
       })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ cnt: '2' }] });
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ production_cnt: '2', test_cnt: '0' }] })
+      .mockResolvedValueOnce({ rows: [{ delivered_24h: '0', failed_24h: '0', last_delivery_at: null, last_error: null }] })
+      .mockResolvedValueOnce({ rows: [{ delivered_24h: '0', failed_24h: '0', last_delivery_at: null, last_error: null }] });
 
     const res = await request(buildApp()).get('/api/businesses/12/integrations');
 
@@ -112,6 +118,15 @@ describe('business integrations controls', () => {
     expect(res.body.calendar_sync_enabled).toBe(true);
     expect(res.body.calendar_setup_status).toBe('setup_requested');
     expect(res.body.webhooks_enabled).toBe(true);
+    // G19 slice 3 (962/963): per-integration health rows and the webhook
+    // delivery summary ride the same response.
+    expect(res.body.integrations_health).toHaveLength(3);
+    expect(res.body.webhook_health).toEqual({
+      delivered_24h: 0,
+      failed_24h: 0,
+      last_delivery_at: null,
+      last_error: null,
+    });
   });
 
   test('surfaces a business-status database failure instead of reporting disconnected integrations', async () => {
@@ -126,14 +141,24 @@ describe('business integrations controls', () => {
   });
 
   test('regenerates and persists a real API key', async () => {
-    mockQuery.mockResolvedValueOnce({
-      rows: [{
-        integration_type: 'api_access',
-        is_connected: true,
-        is_enabled: true,
-        config_json: {},
-      }],
-    });
+    // Group 19 slice 4, G19-A15: the regeneration runs in one
+    // transaction (owner read, previous-key read, config upsert,
+    // inventory insert), so the mock queues the two reads and the
+    // upsert row in call order; the inventory insert rides the
+    // default empty-rows implementation. (In this suite
+    // withTransaction is mocked to run the operation without
+    // BEGIN/COMMIT, so no queue slots are spent on them.)
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ user_id: 'user-123' }] })
+      .mockResolvedValueOnce({ rows: [{ config_json: {} }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          integration_type: 'api_access',
+          is_connected: true,
+          is_enabled: true,
+          config_json: {},
+        }],
+      });
 
     const res = await request(buildApp())
       .post('/api/businesses/12/integrations/api-key/regenerate')
@@ -142,9 +167,13 @@ describe('business integrations controls', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.api_key).toMatch(/^oxs_live_[a-f0-9]{48}$/);
+    // First regeneration has no previous key, so no grace window.
+    expect(res.body.grace_until).toBeNull();
+    expect(res.body.previous_api_key_masked).toBeNull();
 
-    const [sql, params] = mockQuery.mock.calls[0];
-    expect(sql).toMatch(/INSERT INTO business_integrations/);
+    const upsertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO business_integrations/.test(sql));
+    expect(upsertCall).toBeTruthy();
+    const [sql, params] = upsertCall;
     expect(params[1]).toBe('api_access');
     // BO-4: only a digest and the last four characters are stored; the key is
     // returned once and never written in plaintext.
@@ -152,10 +181,15 @@ describe('business integrations controls', () => {
     expect(stored.api_key).toBeUndefined();
     expect(stored.api_key_hash).toBe(require('crypto').createHash('sha256').update(res.body.api_key).digest('hex'));
     expect(stored.api_key_last4).toBe(res.body.api_key.slice(-4));
-    expect(sql).toMatch(/- 'api_key'\)/);
+    expect(sql).toMatch(/- 'api_key'/);
+    // The new key is recorded in the credential inventory in the same
+    // transaction, so it has a row to revoke and a last-used stamp.
+    const inventoryCall = mockQuery.mock.calls.find(([insertSql]) => /INSERT INTO service_account_credentials/.test(insertSql));
+    expect(inventoryCall).toBeTruthy();
     // BO-3: the regeneration is written to the business audit log.
-    expect(mockQuery.mock.calls[1][0]).toMatch(/INSERT INTO business_audit_log/);
-    expect(mockQuery.mock.calls[1][1][3]).toBe('business.integration.api_key_regenerated');
+    const auditCall = mockQuery.mock.calls.find(([auditSql]) => /INSERT INTO business_audit_log/.test(auditSql));
+    expect(auditCall).toBeTruthy();
+    expect(auditCall[1][3]).toBe('business.integration.api_key_regenerated');
   });
 
   test('updates lightweight integration flags', async () => {
