@@ -724,7 +724,7 @@ export function BusinessIntegrations({ businessId }) {
                       type="button"
                       onClick={() => handleCreateTestWorkspace(row.integration_type)}
                       disabled={creatingTestType === row.integration_type}
-                      className="bi-btn-secondary"
+                      className="bi-btn-secondary" data-track="ui.f5d8f073bf.24"
                     >
                       {creatingTestType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.createTestWorkspace')}
                     </button>
@@ -751,7 +751,7 @@ export function BusinessIntegrations({ businessId }) {
                         type="button"
                         onClick={() => handleSetProductionOwner(row.integration_type)}
                         disabled={settingOwnerType === row.integration_type || !ownerUserId}
-                        className="bi-btn-secondary"
+                        className="bi-btn-secondary" data-track="ui.f5d8f073bf.25"
                       >
                         {settingOwnerType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.setProductionOwner')}
                       </button>
@@ -760,7 +760,7 @@ export function BusinessIntegrations({ businessId }) {
                   <button
                     type="button"
                     onClick={() => handleLoadVersions(row.integration_type, row.environment)}
-                    className="bi-btn-secondary"
+                    className="bi-btn-secondary" data-track="ui.f5d8f073bf.26"
                   >
                     {t('businessHub.integrations.viewVersions')}
                   </button>
@@ -770,7 +770,7 @@ export function BusinessIntegrations({ businessId }) {
                         type="button"
                         onClick={() => handleLoadChecklist(row.integration_type)}
                         disabled={checklistLoading}
-                        className="bi-btn-secondary"
+                        className="bi-btn-secondary" data-track="ui.f5d8f073bf.27"
                       >
                         {t('businessHub.integrations.viewChecklist')}
                       </button>
@@ -778,7 +778,7 @@ export function BusinessIntegrations({ businessId }) {
                         type="button"
                         onClick={() => handlePromote(row.integration_type)}
                         disabled={promotingType === row.integration_type}
-                        className="bi-btn-primary"
+                        className="bi-btn-primary" data-track="ui.f5d8f073bf.28"
                       >
                         {promotingType === row.integration_type ? t('businessHub.integrations.saving') : t('businessHub.integrations.promote')}
                       </button>
@@ -789,7 +789,7 @@ export function BusinessIntegrations({ businessId }) {
                       type="button"
                       onClick={() => handleCompareEnvironments(row.integration_type)}
                       disabled={comparing}
-                      className="bi-btn-secondary"
+                      className="bi-btn-secondary" data-track="ui.f5d8f073bf.29"
                     >
                       {t('businessHub.integrations.compareEnvironments')}
                     </button>
@@ -854,7 +854,7 @@ export function BusinessIntegrations({ businessId }) {
                     type="button"
                     onClick={handleCompareVersions}
                     disabled={!compareFrom || !compareTo || comparing}
-                    className="bi-btn-secondary"
+                    className="bi-btn-secondary" data-track="ui.f5d8f073bf.30"
                   >
                     {t('businessHub.integrations.compare')}
                   </button>
