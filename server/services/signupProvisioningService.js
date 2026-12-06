@@ -111,6 +111,13 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     // was recorded as, once issuance is reported. Null until then.
     serviceAccountCredentialId: row.service_account_credential_id
       ? String(row.service_account_credential_id) : null,
+    // Group 19 second half, item 957 (D-1394): the approved scope
+    // manifest, recorded at approval or at handoff, and required before
+    // any issuance is reported. The reviewer may set it while the
+    // request is pending (in the approve step) or while approved when
+    // none is recorded yet (at handoff, for legacy rows).
+    approvedScope: row.approved_scope || null,
+    canSetManifest: !!reviewer && (row.status === 'pending' || (row.status === 'approved' && !row.approved_scope)),
     canHandoff: canRoute && ['not_started', 'failed'].includes(row.issuance_status || 'not_started'),
     canReportIssuance: canRoute && row.issuance_status === 'pending',
     canAcknowledge: canRoute && row.issuance_status === 'issued' && !row.acknowledged_at,
@@ -169,16 +176,59 @@ function conflictError(row, { reviewerId = null, scope = null } = {}) {
 }
 
 /**
- * Group 19 second half, items 951/953/954 (D-1391): the structured
- * intake. A provisioning request used to carry only kind/intent and a
- * free-text note, so the reviewer decided on a one-line ask. The intake
- * is the use case (what the account is for), the target system, the data
- * it will touch, the justification, the requested capability summary,
- * and the environment (test/production). Every field is optional and
- * length-capped; an empty string clears to NULL. The environment is the
- * applicant's declaration; the approved environment is recorded later
- * in the scope manifest (957), never silently derived from this one.
+ * Group 19 second half, item 957 (D-1394): the approved scope manifest.
+ * The manifest is what the reviewer records as granted: the approved
+ * environment, the granted capabilities (reviewer-entered lines, not an
+ * invented permission list — D-1371 refused to invent one, and the
+ * manifest is the reviewer's words), and a note. It is the receipt's
+ * proof of what was granted (958) and the gate before issuance: nothing
+ * may be reported issued without one. A manifest needs an environment
+ * or at least one capability; an empty manifest is refused, never
+ * stored as a blank approval.
  */
+function normalizeManifest(input) {
+  if (input == null) return null;
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    const error = err(400, 'validation_failed', 'Scope manifest must be an object.');
+    error.fields = { manifest: 'invalid' };
+    throw error;
+  }
+  let environment = null;
+  if (input.environment != null) {
+    if (!['test', 'production'].includes(input.environment)) {
+      const error = err(400, 'validation_failed', 'Manifest environment must be test or production.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    environment = input.environment;
+  }
+  let capabilities = [];
+  if (input.capabilities != null) {
+    if (!Array.isArray(input.capabilities) || input.capabilities.length > 20
+      || input.capabilities.some((c) => typeof c !== 'string' || !c.trim() || c.trim().length > 200)) {
+      const error = err(400, 'validation_failed', 'Manifest capabilities must be up to 20 non-empty lines.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    capabilities = input.capabilities.map((c) => c.trim());
+  }
+  let note = null;
+  if (input.note != null) {
+    if (typeof input.note !== 'string' || input.note.length > 2000) {
+      const error = err(400, 'validation_failed', 'Manifest note is too long.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    note = input.note.trim() || null;
+  }
+  if (!environment && !capabilities.length && !note) {
+    const error = err(400, 'validation_failed', 'A scope manifest needs an environment or at least one capability.');
+    error.fields = { manifest: 'empty' };
+    throw error;
+  }
+  return { environment, capabilities, note };
+}
+
 const INTAKE_LIMITS = Object.freeze({
   useCase: 2000,
   targetSystem: 200,
@@ -434,7 +484,7 @@ async function listQueue({ status = 'pending', kind = null, assigned = null, tea
  * current row instead of silently winning a race. D-1052 (874): the
  * decision writes one history row in the same transaction.
  */
-async function decide({ reviewerId, id, decision, note = null, expectedVersion = null }) {
+async function decide({ reviewerId, id, decision, note = null, expectedVersion = null, manifest = null }) {
   if (!['approved', 'declined'].includes(decision)) {
     throw err(400, 'validation_failed', 'Decision must be approved or declined.');
   }
@@ -471,14 +521,26 @@ async function decide({ reviewerId, id, decision, note = null, expectedVersion =
     // the guarded UPDATE, so a mutation between the read and the write
     // still 409s with the current row.
     if (existingRow.version !== expectedVersion) throw conflictError(existingRow, { reviewerId, scope });
+    // Group 19 second half, item 957 (D-1394): the approved scope
+    // manifest rides the approval. A manifest on a decline is refused:
+    // a decline grants nothing, so there is nothing to manifest.
+    if (decision === 'declined' && manifest != null) {
+      const error = err(400, 'validation_failed', 'A scope manifest can only be recorded on approval.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    const cleanManifest = decision === 'approved' ? normalizeManifest(manifest) : null;
     const cleanNote = note ? String(note).slice(0, 2000) : null;
     const { rows } = await client.query(
       `UPDATE signup_provisioning_requests
           SET status = $2, decision_note = $3, decided_by = $4, decided_at = NOW(),
               version = version + 1, updated_at = NOW()
+              ${cleanManifest ? ', approved_scope = $6' : ''}
         WHERE id = $1 AND status = 'pending' AND version = $5
         RETURNING *`,
-      [id, decision, cleanNote, reviewerId, expectedVersion],
+      cleanManifest
+        ? [id, decision, cleanNote, reviewerId, expectedVersion, JSON.stringify(cleanManifest)]
+        : [id, decision, cleanNote, reviewerId, expectedVersion],
     );
     if (!rows.length) {
       const current = (await client.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
@@ -952,6 +1014,14 @@ async function buildReceipt(row, db = pool) {
     reason: row.decision_note || (decisionRow ? decisionRow.decision_note : null) || null,
     policyVersion: null,
     grantId: null,
+    // Group 19 second half, items 954/957/958 (D-1394): the receipt
+    // carries what was asked for against what was granted. The requested
+    // side is the applicant's intake (capability summary + declared
+    // environment); the approved side is the reviewer's manifest. The
+    // two can differ, and the difference is the point of the receipt.
+    environment: row.environment || null,
+    capabilitySummary: row.capability_summary || null,
+    approvedScope: row.approved_scope || null,
     serviceAccountCredentialId: row.service_account_credential_id
       ? String(row.service_account_credential_id) : null,
     serviceAccountCredential,
@@ -1024,7 +1094,7 @@ async function editDecisionNote({ reviewerId, id, note, expectedVersion }) {
  * system mints no credential and creates no account; the owning team's
  * report is only recorded (G-4 still holds).
  */
-async function handoff({ reviewerId, id, team = null, note = null, expectedVersion }) {
+async function handoff({ reviewerId, id, team = null, note = null, expectedVersion, manifest = null }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
   return withTx(async (client) => {
     const row = await loadJoinedClient(client, id);
@@ -1059,19 +1129,80 @@ async function handoff({ reviewerId, id, team = null, note = null, expectedVersi
       error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
       throw error;
     }
+    // Group 19 second half, item 957 (D-1394): handoff carries the
+    // manifest when the reviewer records it here. The manifest may be
+    // set or replaced any time before issuance (see setManifest); the
+    // handoff rides the same UPDATE, so the row version bumps once.
+    const cleanManifest = normalizeManifest(manifest);
     const cleanNote = note ? String(note).slice(0, 2000) : null;
     const { rows } = await client.query(
       `UPDATE signup_provisioning_requests
           SET owning_team = $2, handoff_at = NOW(), handoff_by = $3, handoff_note = $4,
               issuance_status = 'pending', version = version + 1, updated_at = NOW()
+              ${cleanManifest ? ', approved_scope = $6' : ''}
         WHERE id = $1 AND version = $5
         RETURNING *`,
-      [id, cleanTeam, reviewerId, cleanNote, expectedVersion],
+      cleanManifest
+        ? [id, cleanTeam, reviewerId, cleanNote, expectedVersion, JSON.stringify(cleanManifest)]
+        : [id, cleanTeam, reviewerId, cleanNote, expectedVersion],
     );
     if (!rows.length) throw conflictError(row, { reviewerId, scope });
     await writeHistory(client, rows[0], {
       action: 'handoff', fromStatus: row.status, toStatus: row.status,
       actorId: reviewerId, actorType: 'reviewer', note: cleanNote,
+    });
+    return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
+  });
+}
+
+/**
+ * Group 19 second half, item 957 (D-1394): record (or replace) the
+ * approved scope manifest on an approved request. The manifest may be
+ * set any time between approval and issuance — at approve, at handoff,
+ * or here, which is the escape hatch for a row handed off before any
+ * manifest was recorded. Once issuance is reported, the manifest is
+ * the receipt's proof and freezes: a later change 409s. Every set bumps
+ * the version and writes a `manifest_recorded` history row.
+ */
+async function setManifest({ reviewerId, id, manifest, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const cleanManifest = normalizeManifest(manifest);
+  if (!cleanManifest) {
+    const error = err(400, 'validation_failed', 'A scope manifest is required.');
+    error.fields = { manifest: 'required' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const row = await loadJoinedClient(client, id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
+    if (row.status !== 'approved') {
+      const error = err(409, 'invalid_transition', 'Only an approved request can record a scope manifest.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    if (row.issuance_status === 'issued') {
+      const error = err(409, 'invalid_transition', 'The scope manifest is frozen once issuance is reported.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET approved_scope = $2, version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $3
+        RETURNING *`,
+      [id, JSON.stringify(cleanManifest), expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    await writeHistory(client, rows[0], {
+      action: 'manifest_recorded', fromStatus: row.status, toStatus: row.status,
+      actorId: reviewerId, actorType: 'reviewer',
     });
     return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
   });
@@ -1117,6 +1248,16 @@ async function reportIssuance({ reviewerId, id, outcome, reference = null, note 
     if (row.status !== 'approved' || row.issuance_status !== 'pending') {
       const error = err(409, 'invalid_transition', 'Only a handed-off request can report its issuance.');
       error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    // Group 19 second half, item 957 (D-1394): nothing may be reported
+    // issued without a recorded approved scope manifest. The manifest is
+    // the proof of what was granted; an issuance without one would leave
+    // the receipt proving a decision and nothing else (the G19-A16 gap).
+    // A failed report needs no manifest: nothing was granted.
+    if (outcome === 'issued' && !row.approved_scope) {
+      const error = err(400, 'manifest_required', 'A scope manifest is required before issuance can be reported.');
+      error.fields = { manifest: 'required' };
       throw error;
     }
     // D-1292 (G17-B7): an issued report requires a reference (the account
@@ -1483,4 +1624,4 @@ async function unlinkDuplicate({ reviewerId, id }) {
   });
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, completeIntake, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, reportIssuance, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };
+module.exports = { KINDS, STATUSES, isKind, createRequest, completeIntake, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, setManifest, reportIssuance, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };

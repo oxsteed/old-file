@@ -163,7 +163,16 @@ adminRouter.post('/:id/escalate', rejectImpersonated, wrap('admin.provisioning.e
 // its owning team, record the issuance the team reports, acknowledge
 // completion, and file / resolve provisioning exceptions.
 adminRouter.post('/:id/handoff', rejectImpersonated, wrap('admin.provisioning.handoff', async (req, res) => {
-  const result = await service.handoff({ reviewerId: req.user.id, id: req.params.id, team: req.body?.team, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  const result = await service.handoff({ reviewerId: req.user.id, id: req.params.id, team: req.body?.team, note: req.body?.note, expectedVersion: req.body?.expectedVersion, manifest: req.body?.manifest });
+  return res.json(result);
+}));
+
+// Group 19 second half, item 957 (D-1394): record or replace the
+// approved scope manifest on an approved request that has not been
+// issued yet. The escape hatch for a row handed off before any
+// manifest was recorded; issuance still requires one.
+adminRouter.post('/:id/manifest', rejectImpersonated, wrap('admin.provisioning.manifest', async (req, res) => {
+  const result = await service.setManifest({ reviewerId: req.user.id, id: req.params.id, manifest: req.body?.manifest, expectedVersion: req.body?.expectedVersion });
   return res.json(result);
 }));
 
@@ -191,13 +200,13 @@ adminRouter.post('/:id/approve', rejectImpersonated, wrap('admin.provisioning.ap
   // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked on
   // the version the reviewer opened; a stale read 409s with the current
   // row instead of silently winning a race.
-  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'approved', note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'approved', note: req.body?.note, expectedVersion: req.body?.expectedVersion, manifest: req.body?.manifest });
   return res.json(result);
 }));
 
 adminRouter.post('/:id/decline', rejectImpersonated, wrap('admin.provisioning.decline', async (req, res) => {
   // D-1050 (872): a decline requires a reason, enforced server-side.
-  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'declined', note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  const result = await service.decide({ reviewerId: req.user.id, id: req.params.id, decision: 'declined', note: req.body?.note, expectedVersion: req.body?.expectedVersion, manifest: req.body?.manifest });
   return res.json(result);
 }));
 

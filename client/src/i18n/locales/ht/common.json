@@ -6832,7 +6832,13 @@
       "credentialExpires": "Ekspire",
       "credentialExpiryUnknown": "Enkoni",
       "credentialLastUsed": "Dènye itilizasyon",
-      "credentialNeverUsed": "Pa janm itilize"
+      "credentialNeverUsed": "Pa janm itilize",
+      "environment": "Anviwònman",
+      "requestedCapabilitySummary": "Kapasite yo mande",
+      "approvedScopeTitle": "Dimansyon yo apwouve",
+      "approvedEnvironment": "Anviwònman yo apwouve",
+      "approvedCapabilities": "Kapasite yo bay",
+      "approvedNote": "Nòt dimansyon"
     },
     "reasons": {
       "review_complete": "Revizyon an fini.",
@@ -6976,6 +6982,17 @@
           "stalled": "Bloke nan emisyon an atant",
           "stalledFor": "{{days}} jou depi remiz la",
           "empty": "Anyen pa bloke: pa gen eksepsyon ki louvri ni dosye ki bloke."
+        },
+        "manifest": {
+          "title": "Dimansyon yo apwouve",
+          "help": "Anrejistre sa yo bay. Yo pa ka rapòte emisyon an toutotan yo poko anrejistre yon manifest.",
+          "environment": "Anviwònman yo apwouve",
+          "capabilities": "Kapasite yo bay",
+          "capabilitiesHelp": "Yon kapasite pa liy.",
+          "capabilitiesPlaceholder": "eg. Li lòd yo",
+          "note": "Nòt dimansyon",
+          "missing": "Poko gen okenn manifest dimansyon anrejistre. Anrejistre youn nan apwobasyon an oswa nan remiz la ; emisyon an mande l.",
+          "required": "Yo bezwen yon manifest dimansyon anvan yo ka rapòte emisyon an."
         }
       },
       "title": "Aplikasyon pou aksè",

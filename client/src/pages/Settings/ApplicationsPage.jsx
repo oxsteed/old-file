@@ -169,6 +169,53 @@ function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
                   </dd>
                 </div>
               )}
+              {receipt.environment && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.environment', { ns: NS })}</dt>
+                  <dd className="text-content">
+                    {receipt.environment === 'test'
+                      ? t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })
+                      : t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })}
+                  </dd>
+                </div>
+              )}
+              {receipt.capabilitySummary && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.requestedCapabilitySummary', { ns: NS })}</dt>
+                  <dd className="text-content"><span dir="auto">{receipt.capabilitySummary}</span></dd>
+                </div>
+              )}
+              {receipt.approvedScope && (
+                <div className="mt-2 border-t border-border pt-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.receipt.approvedScopeTitle', { ns: NS })}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.approvedEnvironment', { ns: NS })}</dt>
+                    <dd className="text-content">
+                      {receipt.approvedScope.environment === 'test'
+                        ? t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })
+                        : receipt.approvedScope.environment === 'production'
+                          ? t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })
+                          : t('progressiveAccess.provisioning.intake.environmentUndeclared', { ns: NS })}
+                    </dd>
+                  </div>
+                  {(receipt.approvedScope.capabilities || []).length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-x-2">
+                      <dt className="text-muted">{t('progressiveAccess.receipt.approvedCapabilities', { ns: NS })}</dt>
+                      <dd className="text-content">
+                        <ul className="list-disc pl-5">
+                          {receipt.approvedScope.capabilities.map((cap) => <li key={cap} dir="auto">{cap}</li>)}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
+                  {receipt.approvedScope.note && (
+                    <div className="flex flex-wrap gap-x-2">
+                      <dt className="text-muted">{t('progressiveAccess.receipt.approvedNote', { ns: NS })}</dt>
+                      <dd className="text-content"><span dir="auto">{receipt.approvedScope.note}</span></dd>
+                    </div>
+                  )}
+                </div>
+              )}
               {receipt.policyVersion && (
                 <div className="flex flex-wrap gap-x-2">
                   <dt className="text-muted">{t('progressiveAccess.receipt.policyVersion', { ns: NS })}</dt>

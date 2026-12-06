@@ -21,10 +21,11 @@ export const completeProvisioningIntake = (id, intake) =>
 export const adminListProvisioningRequests = (params = {}) =>
   api.get('/admin/signup-provisioning-requests', { params }).then((r) => r.data);
 
-export const adminDecideProvisioningRequest = (id, decision, note, expectedVersion) =>
+export const adminDecideProvisioningRequest = (id, decision, note, expectedVersion, manifest) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/${decision}`, {
     ...(note ? { note } : {}),
     ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+    ...(manifest ? { manifest } : {}),
   }).then((r) => r.data);
 
 // D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for a
@@ -84,10 +85,20 @@ export const adminGetProvisioningRetention = (id) =>
 // owning team, record the issuance the team reports, acknowledge
 // completion, and file / resolve provisioning exceptions. The tracker
 // lists open exceptions plus cases stalled in pending issuance.
-export const adminHandoffProvisioningRequest = (id, team, note, expectedVersion) =>
+export const adminHandoffProvisioningRequest = (id, team, note, expectedVersion, manifest) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/handoff`, {
     ...(team ? { team } : {}),
     ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+    ...(manifest ? { manifest } : {}),
+  }).then((r) => r.data);
+
+// Group 19 second half, item 957 (D-1394): record or replace the
+// approved scope manifest on an approved request that has not been
+// issued yet.
+export const adminSetProvisioningManifest = (id, manifest, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/manifest`, {
+    manifest,
     ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
   }).then((r) => r.data);
 

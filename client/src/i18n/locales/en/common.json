@@ -6832,7 +6832,13 @@
       "credentialExpires": "Expires",
       "credentialExpiryUnknown": "Unknown",
       "credentialLastUsed": "Last used",
-      "credentialNeverUsed": "Never used"
+      "credentialNeverUsed": "Never used",
+      "environment": "Environment",
+      "requestedCapabilitySummary": "Requested capabilities",
+      "approvedScopeTitle": "Approved scope",
+      "approvedEnvironment": "Approved environment",
+      "approvedCapabilities": "Granted capabilities",
+      "approvedNote": "Scope note"
     },
     "reasons": {
       "review_complete": "Review complete.",
@@ -6976,6 +6982,17 @@
           "stalled": "Stalled in pending issuance",
           "stalledFor": "{{days}} days since handoff",
           "empty": "Nothing stuck: no open exceptions and no stalled cases."
+        },
+        "manifest": {
+          "title": "Approved scope",
+          "help": "Record what is granted. Issuance cannot be reported until a manifest is recorded.",
+          "environment": "Approved environment",
+          "capabilities": "Granted capabilities",
+          "capabilitiesHelp": "One capability per line.",
+          "capabilitiesPlaceholder": "e.g. Read orders",
+          "note": "Scope note",
+          "missing": "No scope manifest recorded yet. Record one at approval or handoff; issuance requires it.",
+          "required": "A scope manifest is required before issuance can be reported."
         }
       },
       "title": "Access applications",

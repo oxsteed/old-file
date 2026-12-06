@@ -6832,7 +6832,13 @@
       "credentialExpires": "Expire",
       "credentialExpiryUnknown": "Inconnue",
       "credentialLastUsed": "Dernière utilisation",
-      "credentialNeverUsed": "Jamais utilisée"
+      "credentialNeverUsed": "Jamais utilisée",
+      "environment": "Environnement",
+      "requestedCapabilitySummary": "Capacités demandées",
+      "approvedScopeTitle": "Portée approuvée",
+      "approvedEnvironment": "Environnement approuvé",
+      "approvedCapabilities": "Capacités accordées",
+      "approvedNote": "Note de portée"
     },
     "reasons": {
       "review_complete": "Examen terminé.",
@@ -6976,6 +6982,17 @@
           "stalled": "Bloqués en émission en attente",
           "stalledFor": "{{days}} jours depuis la transmission",
           "empty": "Rien de bloqué : aucune exception ouverte ni aucun dossier bloqué."
+        },
+        "manifest": {
+          "title": "Portée approuvée",
+          "help": "Consignez ce qui est accordé. L'émission ne peut pas être signalée tant qu'aucun manifeste n'est enregistré.",
+          "environment": "Environnement approuvé",
+          "capabilities": "Capacités accordées",
+          "capabilitiesHelp": "Une capacité par ligne.",
+          "capabilitiesPlaceholder": "p. ex. Lire les commandes",
+          "note": "Note de portée",
+          "missing": "Aucun manifeste de portée enregistré pour l'instant. Enregistrez-en un à l'approbation ou à la remise ; l'émission l'exige.",
+          "required": "Un manifeste de portée est requis avant de pouvoir signaler l'émission."
         }
       },
       "title": "Demandes d'accès",

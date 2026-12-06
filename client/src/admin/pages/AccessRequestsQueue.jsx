@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { accessAPI } from '../../api/access';
-import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention, adminHandoffProvisioningRequest, adminReportProvisioningIssuance, adminAcknowledgeProvisioningRequest, adminFileProvisioningException, adminResolveProvisioningException, adminListProvisioningExceptions } from '../../api/signupProvisioning';
+import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention, adminHandoffProvisioningRequest, adminSetProvisioningManifest, adminReportProvisioningIssuance, adminAcknowledgeProvisioningRequest, adminFileProvisioningException, adminResolveProvisioningException, adminListProvisioningExceptions } from '../../api/signupProvisioning';
 
 const NS = 'common';
 const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
@@ -1043,10 +1043,22 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   // lives in the parent's provNotes) and shows what changed.
   const [confirmDecision, setConfirmDecision] = useState(null);
   const [conflict, setConflict] = useState(null);
+  // Group 19 second half, item 957 (D-1394): the approved scope
+  // manifest, recorded in the approve step (or at handoff when none was
+  // recorded). The environment defaults to the applicant's declaration;
+  // capabilities are one per line.
+  const [manifestEnv, setManifestEnv] = useState(req.environment || '');
+  const [manifestCapabilities, setManifestCapabilities] = useState('');
+  const [manifestNote, setManifestNote] = useState('');
+  const buildManifest = () => {
+    const capabilities = manifestCapabilities.split('\n').map((s) => s.trim()).filter(Boolean);
+    if (!manifestEnv && capabilities.length === 0 && !manifestNote.trim()) return undefined;
+    return { environment: manifestEnv || undefined, capabilities, note: manifestNote.trim() || undefined };
+  };
   const confirmDecide = async () => {
     if (!confirmDecision || busy === 'decide') return;
     setBusy('decide');
-    const result = await decideProvisioning(req, confirmDecision);
+    const result = await decideProvisioning(req, confirmDecision, confirmDecision === 'approved' ? buildManifest() : undefined);
     setBusy(null);
     if (result?.ok) { setConfirmDecision(null); setConflict(null); return; }
     setConfirmDecision(null);
@@ -1142,9 +1154,45 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'handoff') return;
     setBusy('handoff');
     try {
-      await adminHandoffProvisioningRequest(req.id, handoffTeam || undefined, handoffNote.trim() || undefined, req.version);
+      await adminHandoffProvisioningRequest(req.id, handoffTeam || undefined, handoffNote.trim() || undefined, req.version, req.approvedScope ? undefined : buildManifest());
       toast.success(t('progressiveAccess.admin.provisioning.routing.handedOff', { ns: NS }));
       setHandoffNote('');
+      await loadDetail();
+      onChanged();
+    } catch (err) { routeFail(err); } finally { setBusy(null); }
+  };
+
+  // Group 19 second half, item 957 (D-1394): the escape hatch for a row
+  // handed off before any manifest was recorded. The manifest may be
+  // set any time before issuance; the report button stays disabled
+  // until one exists.
+  const doSetManifest = async () => {
+    if (busy === 'manifest') return;
+    const manifest = buildManifest();
+    if (!manifest) return;
+    setBusy('manifest');
+    try {
+      await adminSetProvisioningManifest(req.id, manifest, req.version);
+      setManifestCapabilities('');
+      setManifestNote('');
+      await loadDetail();
+      onChanged();
+    } catch (err) { routeFail(err); } finally { setBusy(null); }
+  };
+
+  // Group 19 second half, item 957 (D-1394): the escape hatch for a row
+  // handed off before any manifest was recorded. The manifest may be
+  // set any time before issuance; the report button stays disabled
+  // until one exists.
+  const doSetManifest = async () => {
+    if (busy === 'manifest') return;
+    const manifest = buildManifest();
+    if (!manifest) return;
+    setBusy('manifest');
+    try {
+      await adminSetProvisioningManifest(req.id, manifest, req.version);
+      setManifestCapabilities('');
+      setManifestNote('');
       await loadDetail();
       onChanged();
     } catch (err) { routeFail(err); } finally { setBusy(null); }
@@ -1396,6 +1444,35 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   </div>
                 )}
               </dl>
+              {confirmDecision === 'approved' && (
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
+                  <label className="block text-sm text-gray-700 dark:text-gray-200">
+                    {t('progressiveAccess.admin.provisioning.manifest.environment', { ns: NS })}
+                    <select className={inputCls} value={manifestEnv} onChange={(e) => setManifestEnv(e.target.value)}>
+                      <option value="">{t('progressiveAccess.provisioning.intake.environmentUndeclared', { ns: NS })}</option>
+                      <option value="test">{t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })}</option>
+                      <option value="production">{t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })}</option>
+                    </select>
+                  </label>
+                  <label className="block text-sm text-gray-700 dark:text-gray-200">
+                    {t('progressiveAccess.admin.provisioning.manifest.capabilities', { ns: NS })}
+                    <textarea
+                      className={inputCls}
+                      rows={3}
+                      value={manifestCapabilities}
+                      placeholder={t('progressiveAccess.admin.provisioning.manifest.capabilitiesPlaceholder', { ns: NS })}
+                      onChange={(e) => setManifestCapabilities(e.target.value)}
+                    />
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
+                  </label>
+                  <label className="block text-sm text-gray-700 dark:text-gray-200">
+                    {t('progressiveAccess.admin.provisioning.manifest.note', { ns: NS })}
+                    <input className={inputCls} maxLength={2000} value={manifestNote} onChange={(e) => setManifestNote(e.target.value)} />
+                  </label>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -1728,6 +1805,26 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.routing.acknowledgeTitle', { ns: NS })}</dt>
                         <dd>{req.acknowledgedAt ? t('progressiveAccess.admin.provisioning.routing.acknowledgedLabel', { ns: NS }) : t('progressiveAccess.admin.provisioning.routing.notAcknowledged', { ns: NS })}</dd>
                       </div>
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</dt>
+                        <dd>
+                          {req.approvedScope ? (
+                            <>
+                              {req.approvedScope.environment === 'test'
+                                ? t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })
+                                : req.approvedScope.environment === 'production'
+                                  ? t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })
+                                  : t('progressiveAccess.provisioning.intake.environmentUndeclared', { ns: NS })}
+                              {(req.approvedScope.capabilities || []).length > 0 && (
+                                <ul className="mt-1 list-disc pl-5">
+                                  {req.approvedScope.capabilities.map((cap) => <li key={cap} dir="auto">{cap}</li>)}
+                                </ul>
+                              )}
+                              {req.approvedScope.note && <p className="mt-1" dir="auto">{req.approvedScope.note}</p>}
+                            </>
+                          ) : t('progressiveAccess.admin.provisioning.manifest.missing', { ns: NS })}
+                        </dd>
+                      </div>
                     </dl>
                     {req.canHandoff && (
                       <div className="mt-2 space-y-2">
@@ -1742,6 +1839,35 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                           {t('progressiveAccess.admin.provisioning.routing.handoffNote', { ns: NS })}
                           <input className={inputCls} maxLength={2000} value={handoffNote} placeholder={t('progressiveAccess.admin.provisioning.routing.handoffNotePlaceholder', { ns: NS })} onChange={(e) => setHandoffNote(e.target.value)} />
                         </label>
+                        {!req.approvedScope && (
+                          <>
+                            <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
+                            <label className="block text-sm text-gray-700 dark:text-gray-200">
+                              {t('progressiveAccess.admin.provisioning.manifest.environment', { ns: NS })}
+                              <select className={inputCls} value={manifestEnv} onChange={(e) => setManifestEnv(e.target.value)}>
+                                <option value="">{t('progressiveAccess.provisioning.intake.environmentUndeclared', { ns: NS })}</option>
+                                <option value="test">{t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })}</option>
+                                <option value="production">{t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })}</option>
+                              </select>
+                            </label>
+                            <label className="block text-sm text-gray-700 dark:text-gray-200">
+                              {t('progressiveAccess.admin.provisioning.manifest.capabilities', { ns: NS })}
+                              <textarea
+                                className={inputCls}
+                                rows={3}
+                                value={manifestCapabilities}
+                                placeholder={t('progressiveAccess.admin.provisioning.manifest.capabilitiesPlaceholder', { ns: NS })}
+                                onChange={(e) => setManifestCapabilities(e.target.value)}
+                              />
+                              <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
+                            </label>
+                            <label className="block text-sm text-gray-700 dark:text-gray-200">
+                              {t('progressiveAccess.admin.provisioning.manifest.note', { ns: NS })}
+                              <input className={inputCls} maxLength={2000} value={manifestNote} onChange={(e) => setManifestNote(e.target.value)} />
+                            </label>
+                          </>
+                        )}
                         <button
                           type="button"
                           disabled={busy === 'handoff'}
@@ -1753,8 +1879,49 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </button>
                       </div>
                     )}
+                    {req.status === 'approved' && !req.approvedScope && !req.canHandoff && (
+                      <div className="mt-2 space-y-2">
+                        <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.manifest.environment', { ns: NS })}
+                          <select className={inputCls} value={manifestEnv} onChange={(e) => setManifestEnv(e.target.value)}>
+                            <option value="">{t('progressiveAccess.provisioning.intake.environmentUndeclared', { ns: NS })}</option>
+                            <option value="test">{t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })}</option>
+                            <option value="production">{t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })}</option>
+                          </select>
+                        </label>
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.manifest.capabilities', { ns: NS })}
+                          <textarea
+                            className={inputCls}
+                            rows={3}
+                            value={manifestCapabilities}
+                            placeholder={t('progressiveAccess.admin.provisioning.manifest.capabilitiesPlaceholder', { ns: NS })}
+                            onChange={(e) => setManifestCapabilities(e.target.value)}
+                          />
+                          <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
+                        </label>
+                        <label className="block text-sm text-gray-700 dark:text-gray-200">
+                          {t('progressiveAccess.admin.provisioning.manifest.note', { ns: NS })}
+                          <input className={inputCls} maxLength={2000} value={manifestNote} onChange={(e) => setManifestNote(e.target.value)} />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={busy === 'manifest' || (!manifestEnv && !manifestCapabilities.trim() && !manifestNote.trim())}
+                          onClick={doSetManifest}
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          data-track="ui.admin.access_requests.provisioning_manifest_save"
+                        >
+                          {t('progressiveAccess.provisioning.intake.save', { ns: NS })}
+                        </button>
+                      </div>
+                    )}
                     {req.canReportIssuance && (
                       <div className="mt-2 space-y-2">
+                        {issuanceOutcome === 'issued' && !req.approvedScope && (
+                          <p className="text-xs text-amber-700 dark:text-amber-300">{t('progressiveAccess.admin.provisioning.manifest.required', { ns: NS })}</p>
+                        )}
                         <label className="block text-sm text-gray-700 dark:text-gray-200">
                           {t('progressiveAccess.admin.provisioning.routing.outcome', { ns: NS })}
                           <select className={inputCls} value={issuanceOutcome} onChange={(e) => setIssuanceOutcome(e.target.value)}>
@@ -1773,7 +1940,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </label>
                         <button
                           type="button"
-                          disabled={busy === 'issuance' || (issuanceOutcome === 'issued' && !issuanceReference.trim())}
+                          disabled={busy === 'issuance' || (issuanceOutcome === 'issued' && !issuanceReference.trim()) || (issuanceOutcome === 'issued' && !req.approvedScope)}
                           onClick={doIssuance}
                           className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_issuance_report"
@@ -3213,13 +3380,13 @@ export default function AccessRequestsQueue() {
 
   useEffect(() => { loadProvisioning(); }, [loadProvisioning]);
 
-  const decideProvisioning = async (request, decision) => {
+  const decideProvisioning = async (request, decision, manifest) => {
     setProvBusy(request.id);
     try {
       // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked
       // on the version the row rendered; a stale read 409s with the
       // current row, which the caller shows in a conflict banner.
-      await adminDecideProvisioningRequest(request.id, decision === 'approved' ? 'approve' : 'decline', (provNotes[request.id] || '').trim() || undefined, request.version);
+      await adminDecideProvisioningRequest(request.id, decision === 'approved' ? 'approve' : 'decline', (provNotes[request.id] || '').trim() || undefined, request.version, manifest);
       toast.success(t('progressiveAccess.admin.decided', { ns: NS }));
       setProvNotes((current) => ({ ...current, [request.id]: '' }));
       await loadProvisioning();

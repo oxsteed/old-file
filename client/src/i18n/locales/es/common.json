@@ -6832,7 +6832,13 @@
       "credentialExpires": "Vence",
       "credentialExpiryUnknown": "Desconocida",
       "credentialLastUsed": "Último uso",
-      "credentialNeverUsed": "Nunca usada"
+      "credentialNeverUsed": "Nunca usada",
+      "environment": "Entorno",
+      "requestedCapabilitySummary": "Capacidades solicitadas",
+      "approvedScopeTitle": "Alcance aprobado",
+      "approvedEnvironment": "Entorno aprobado",
+      "approvedCapabilities": "Capacidades concedidas",
+      "approvedNote": "Nota de alcance"
     },
     "reasons": {
       "review_complete": "Revisión completada.",
@@ -6976,6 +6982,17 @@
           "stalled": "Atascados en emisión pendiente",
           "stalledFor": "{{days}} días desde la entrega",
           "empty": "Nada atascado: no hay excepciones abiertas ni casos atascados."
+        },
+        "manifest": {
+          "title": "Alcance aprobado",
+          "help": "Registre lo que se concede. No se puede informar la emisión hasta registrar un manifiesto.",
+          "environment": "Entorno aprobado",
+          "capabilities": "Capacidades concedidas",
+          "capabilitiesHelp": "Una capacidad por línea.",
+          "capabilitiesPlaceholder": "p. ej., Leer pedidos",
+          "note": "Nota de alcance",
+          "missing": "Aún no hay un manifiesto de alcance registrado. Regístrelo en la aprobación o en la entrega; la emisión lo requiere.",
+          "required": "Se requiere un manifiesto de alcance antes de informar la emisión."
         }
       },
       "title": "Solicitudes de acceso",

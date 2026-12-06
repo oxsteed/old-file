@@ -6832,7 +6832,13 @@
       "credentialExpires": "تنتهي",
       "credentialExpiryUnknown": "غير معروفة",
       "credentialLastUsed": "آخر استخدام",
-      "credentialNeverUsed": "لم تُستخدم أبداً"
+      "credentialNeverUsed": "لم تُستخدم أبداً",
+      "environment": "البيئة",
+      "requestedCapabilitySummary": "القدرات المطلوبة",
+      "approvedScopeTitle": "النطاق المعتمد",
+      "approvedEnvironment": "البيئة المعتمدة",
+      "approvedCapabilities": "القدرات الممنوحة",
+      "approvedNote": "ملاحظة النطاق"
     },
     "reasons": {
       "review_complete": "اكتملت المراجعة.",
@@ -6976,6 +6982,17 @@
           "stalled": "متوقفة في إصدار معلّق",
           "stalledFor": "{{days}} أيام منذ التسليم",
           "empty": "لا شيء عالق: لا استثناءات مفتوحة ولا حالات متوقفة."
+        },
+        "manifest": {
+          "title": "النطاق المعتمد",
+          "help": "سجّل ما تم منحه. لا يمكن الإبلاغ عن الإصدار حتى يتم تسجيل بيان.",
+          "environment": "البيئة المعتمدة",
+          "capabilities": "القدرات الممنوحة",
+          "capabilitiesHelp": "قدرة واحدة في كل سطر.",
+          "capabilitiesPlaceholder": "مثال: قراءة الطلبات",
+          "note": "ملاحظة النطاق",
+          "missing": "لم يُسجَّل أي بيان نطاق بعد. سجّل واحدًا عند الموافقة أو عند التسليم؛ فالإصدار يتطلبه.",
+          "required": "يلزم بيان نطاق قبل الإبلاغ عن الإصدار."
         }
       },
       "title": "طلبات الوصول",
