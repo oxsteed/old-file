@@ -527,6 +527,14 @@ const NOTIFICATION_TYPES = [
   // Group 19 slice 4 (D-1376): the business owner is told when their
   // API key is regenerated, so a rotation they did not make is visible.
   { type: 'business_api_key_regenerated', group: 'account' },
+  // Group 19 second half, G19-A9 (D-1396): provisioning lifecycle
+  // notices (handoff, issuance, owner-ready, complete).
+  { type: 'provisioning_handed_off', group: 'account' },
+  { type: 'provisioning_team_handoff', group: 'account' },
+  { type: 'provisioning_issued', group: 'account' },
+  { type: 'provisioning_issuance_failed', group: 'account' },
+  { type: 'provisioning_owner_ready', group: 'account' },
+  { type: 'provisioning_complete', group: 'account' },
   { type: 'credential_removed', group: 'account' },
   { type: 'planned_need_expired', group: 'account' },
   // G1-B3 (D-689): the customer is reminded once, the day before a

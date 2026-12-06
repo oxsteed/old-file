@@ -6632,6 +6632,41 @@
         "pending": "Emisyon an atant",
         "issued": "Emèt",
         "failed": "Echwe"
+      },
+      "intake": {
+        "title": "Demann ka itilizasyon",
+        "help": "Di revizè a pou kisa kont sa a ye, pou desizyon an pran ak tout enfòmasyon an.",
+        "useCase": "Pou kisa kont sa a ye?",
+        "useCasePlaceholder": "eg. Senkronizasyon lòd lannwit soti nan sistèm depo nou an",
+        "targetSystem": "Sistèm sib la",
+        "targetSystemPlaceholder": "eg. Sistèm jesyon depo",
+        "dataAccessed": "Done li pral manyen",
+        "dataAccessedPlaceholder": "eg. Dosye lòd ak estati livrezon, lekti sèlman",
+        "justification": "Poukisa li nesesè?",
+        "justificationPlaceholder": "eg. Ekip nou an bezwen estati lòd yo san yo pa konekte kòm yon moun",
+        "capabilitySummary": "Kisa li ta dwe kapab fè?",
+        "capabilitySummaryPlaceholder": "eg. Li lòd yo, resevwa evènman lòd yo",
+        "environment": "Anviwònman",
+        "environmentUndeclared": "Poko deklare",
+        "environmentTest": "Tès",
+        "environmentProduction": "Pwodiksyon",
+        "save": "Anrejistre demann lan",
+        "saved": "Demann lan anrejistre.",
+        "empty": "Poko gen demann yo bay. Aplikan an ka toujou ajoute l pandan demann lan annatant."
+      },
+      "ownerAck": {
+        "title": "Konfimasyon resi",
+        "acknowledge": "Konfime resi a",
+        "acknowledged": "Resi a konfime",
+        "pending": "Resi a poko konfime"
+      },
+      "activation": {
+        "title": "Verifikasyon aktivasyon",
+        "verify": "Konfime aktivasyon an",
+        "verified": "Aplikan an verifye aktivasyon an",
+        "verifiedByTeam": "Ekip ki responsab la verifye aktivasyon an",
+        "pending": "Aktivasyon an poko verifye",
+        "teamHint": "Si ou verifye kalifikasyon an ou menm, anrejistre l isit la olye ou tann aplikan an."
       }
     },
     "resumes": {
@@ -6811,7 +6846,13 @@
       "credentialExpires": "Ekspire",
       "credentialExpiryUnknown": "Enkoni",
       "credentialLastUsed": "Dènye itilizasyon",
-      "credentialNeverUsed": "Pa janm itilize"
+      "credentialNeverUsed": "Pa janm itilize",
+      "environment": "Anviwònman",
+      "requestedCapabilitySummary": "Kapasite yo mande",
+      "approvedScopeTitle": "Dimansyon yo apwouve",
+      "approvedEnvironment": "Anviwònman yo apwouve",
+      "approvedCapabilities": "Kapasite yo bay",
+      "approvedNote": "Nòt dimansyon"
     },
     "reasons": {
       "review_complete": "Revizyon an fini.",
@@ -6932,7 +6973,9 @@
           "acknowledge": "Konfime konplèman an",
           "acknowledged": "Konplèman an konfime.",
           "acknowledgedLabel": "Konfime",
-          "notAcknowledged": "Poko konfime"
+          "notAcknowledged": "Poko konfime",
+          "acknowledgeBlockedOwner": "Yo pa ka konfime dosye a fini toutotan aplikan an poko konfime resi a.",
+          "acknowledgeBlockedActivation": "Yo pa ka konfime dosye a fini toutotan aktivasyon an poko verifye."
         },
         "exceptions": {
           "title": "Eksepsyon aprovizyonman",
@@ -6955,6 +6998,17 @@
           "stalled": "Bloke nan emisyon an atant",
           "stalledFor": "{{days}} jou depi remiz la",
           "empty": "Anyen pa bloke: pa gen eksepsyon ki louvri ni dosye ki bloke."
+        },
+        "manifest": {
+          "title": "Dimansyon yo apwouve",
+          "help": "Anrejistre sa yo bay. Yo pa ka rapòte emisyon an toutotan yo poko anrejistre yon manifest.",
+          "environment": "Anviwònman yo apwouve",
+          "capabilities": "Kapasite yo bay",
+          "capabilitiesHelp": "Yon kapasite pa liy.",
+          "capabilitiesPlaceholder": "eg. Li lòd yo",
+          "note": "Nòt dimansyon",
+          "missing": "Poko gen okenn manifest dimansyon anrejistre. Anrejistre youn nan apwobasyon an oswa nan remiz la ; emisyon an mande l.",
+          "required": "Yo bezwen yon manifest dimansyon anvan yo ka rapòte emisyon an."
         }
       },
       "title": "Aplikasyon pou aksè",
@@ -7380,8 +7434,11 @@
       "unrestrict_attachment": "Restriksyon fichye a retire",
       "decision_note_edited": "Nòt desizyon an korije",
       "handoff": "Remèt pou aprovizyonman",
+      "intake_completed": "Demann lan konplete",
       "issuance_reported": "Emisyon an rapòte",
-      "acknowledged": "Konplèman an konfime"
+      "acknowledged": "Konplèman an konfime",
+      "owner_acknowledged": "Aplikan an konfime resi a",
+      "activation_verified": "Aktivasyon an verifye"
     },
     "attachments": {
       "title": "Dokiman yo tache",

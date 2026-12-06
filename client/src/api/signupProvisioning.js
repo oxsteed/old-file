@@ -6,19 +6,41 @@ import api from './axios';
 export const listMyProvisioningRequests = () =>
   api.get('/me/signup-provisioning-requests').then((r) => r.data);
 
-export const createPartnerApplicationRequest = (note) =>
+export const createPartnerApplicationRequest = (note, intake) =>
   api.post('/me/signup-provisioning-requests', {
     kind: 'partner_application',
     ...(note ? { note } : {}),
+    ...(intake ? { intake } : {}),
+  }).then((r) => r.data);
+
+// Group 19 second half, item 951 (D-1391): the applicant completes the
+// structured intake on their own pending request.
+export const completeProvisioningIntake = (id, intake) =>
+  api.post(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/intake`, { intake }).then((r) => r.data);
+
+// Group 19 second half, items 959/960 (D-1395): the applicant
+// acknowledges receipt of the issued credential and attests they used
+// it. Both are once-only and only after issuance was reported.
+export const acknowledgeProvisioningOwner = (id, note, expectedVersion) =>
+  api.post(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/acknowledge-owner`, {
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
+export const verifyProvisioningActivation = (id, note, expectedVersion) =>
+  api.post(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/verify-activation`, {
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
   }).then((r) => r.data);
 
 export const adminListProvisioningRequests = (params = {}) =>
   api.get('/admin/signup-provisioning-requests', { params }).then((r) => r.data);
 
-export const adminDecideProvisioningRequest = (id, decision, note, expectedVersion) =>
+export const adminDecideProvisioningRequest = (id, decision, note, expectedVersion, manifest) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/${decision}`, {
     ...(note ? { note } : {}),
     ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+    ...(manifest ? { manifest } : {}),
   }).then((r) => r.data);
 
 // D-1053 (Group 17 slice 5, 875): the applicant's decision receipt for a
@@ -78,10 +100,20 @@ export const adminGetProvisioningRetention = (id) =>
 // owning team, record the issuance the team reports, acknowledge
 // completion, and file / resolve provisioning exceptions. The tracker
 // lists open exceptions plus cases stalled in pending issuance.
-export const adminHandoffProvisioningRequest = (id, team, note, expectedVersion) =>
+export const adminHandoffProvisioningRequest = (id, team, note, expectedVersion, manifest) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/handoff`, {
     ...(team ? { team } : {}),
     ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+    ...(manifest ? { manifest } : {}),
+  }).then((r) => r.data);
+
+// Group 19 second half, item 957 (D-1394): record or replace the
+// approved scope manifest on an approved request that has not been
+// issued yet.
+export const adminSetProvisioningManifest = (id, manifest, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/manifest`, {
+    manifest,
     ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
   }).then((r) => r.data);
 
@@ -95,6 +127,14 @@ export const adminReportProvisioningIssuance = (id, outcome, reference, note, ex
 
 export const adminAcknowledgeProvisioningRequest = (id, note, expectedVersion) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/acknowledge`, {
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
+// Group 19 second half, item 960 (D-1395): the owning team attests
+// they verified the issued credential works (team_attestation).
+export const adminVerifyProvisioningActivation = (id, note, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/verify-activation`, {
     ...(note ? { note } : {}),
     ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
   }).then((r) => r.data);
@@ -117,6 +157,9 @@ export default {
   listMyProvisioningRequests,
   getMyProvisioningReceipt,
   createPartnerApplicationRequest,
+  completeProvisioningIntake,
+  acknowledgeProvisioningOwner,
+  verifyProvisioningActivation,
   adminListProvisioningRequests,
   adminDecideProvisioningRequest,
   adminClaimProvisioningRequest,
@@ -131,7 +174,9 @@ export default {
   adminGetProvisioningDisclosurePreview,
   adminGetProvisioningRetention,
   adminHandoffProvisioningRequest,
+  adminSetProvisioningManifest,
   adminReportProvisioningIssuance,
+  adminVerifyProvisioningActivation,
   adminAcknowledgeProvisioningRequest,
   adminFileProvisioningException,
   adminResolveProvisioningException,

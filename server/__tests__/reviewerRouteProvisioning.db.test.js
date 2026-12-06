@@ -112,9 +112,10 @@ ddescribe('reviewer route provisioning (real database, mounted routes)', () => {
     const { rows } = await pool.query(
       `INSERT INTO signup_provisioning_requests
          (id, user_id, kind, intent, status, decided_by, decided_at, version,
-          issuance_status, owning_team, handoff_at)
+          issuance_status, owning_team, handoff_at, approved_scope)
        VALUES ($1, $2, $3, 'join_partner', 'approved', $4, NOW(), 1, $5, $6,
-         CASE WHEN $7::int IS NULL THEN NULL ELSE NOW() - ($7::int || ' days')::interval END)
+         CASE WHEN $7::int IS NULL THEN NULL ELSE NOW() - ($7::int || ' days')::interval END,
+         '{"environment":"production","capabilities":["Read orders"],"note":"Read-only scope."}'::jsonb)
        RETURNING id, version`,
       [id, applicant, kind, superAdmin, issuanceStatus, owningTeam, handoffDaysAgo],
     );
@@ -320,8 +321,25 @@ ddescribe('reviewer route provisioning (real database, mounted routes)', () => {
     const issued = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/issuance`, {
       outcome: 'issued', reference: 'partner-acct-9', expectedVersion: handed.body.request.version,
     });
+    // Group 19 second half (D-1395): the reviewer ack now waits for the
+    // applicant's receipt acknowledgment and activation verification.
+    const gated = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/acknowledge`, {
+      note: 'Done.', expectedVersion: issued.body.request.version,
+    });
+    expect(gated.status).toBe(409);
+    expect(gated.body.code).toBe('invalid_transition');
+
+    const ownerAcked = await as(seeded.applicantId).post(`/api/me/signup-provisioning-requests/${seeded.id}/acknowledge-owner`, {
+      expectedVersion: issued.body.request.version,
+    });
+    expect(ownerAcked.status).toBe(200);
+    const verified = await as(seeded.applicantId).post(`/api/me/signup-provisioning-requests/${seeded.id}/verify-activation`, {
+      expectedVersion: ownerAcked.body.request.version,
+    });
+    expect(verified.status).toBe(200);
+
     const acked = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/acknowledge`, {
-      note: 'Account verified in the partner workspace.', expectedVersion: issued.body.request.version,
+      note: 'Account verified in the partner workspace.', expectedVersion: verified.body.request.version,
     });
     expect(acked.status).toBe(200);
     expect(acked.body.request.acknowledgedAt).toBeTruthy();

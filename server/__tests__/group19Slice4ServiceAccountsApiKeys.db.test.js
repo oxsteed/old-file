@@ -145,9 +145,10 @@ ddescribe('Group 19 slice 4: service-account inventory + API-key auth', () => {
     const { rows } = await pool.query(
       `INSERT INTO signup_provisioning_requests
          (id, user_id, kind, intent, status, decided_by, decided_at, version,
-          issuance_status, owning_team, handoff_at)
+          issuance_status, owning_team, handoff_at, approved_scope)
        VALUES ($1, $2, $3, 'provision_service_account', 'approved', $4, NOW(), 2,
-               'pending', 'platform_credentials', NOW())
+               'pending', 'platform_credentials', NOW(),
+               '{"environment":"production","capabilities":["Read orders"],"note":"Read-only scope."}'::jsonb)
        RETURNING id, version`,
       [id, applicantIdLocal, kind, superAdminId],
     );

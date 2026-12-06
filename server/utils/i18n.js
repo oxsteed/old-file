@@ -641,6 +641,105 @@ const T = {
       ar: 'تم إسناد قضية {caseKind} {caseId} ({caseLabel}) إليك من قبل {actor}.',
     },
   },
+  // Group 19 second half, G19-A9 (D-1396): provisioning lifecycle
+  // notices. {caseId} is the request id, {caseLabel} the provisioning
+  // kind, {team} the owning team.
+  provisioning_handed_off: {
+    title: {
+      en: 'Your provisioning request was handed off',
+      fr: 'Votre demande d’approvisionnement a été transmise',
+      es: 'Tu solicitud de aprovisionamiento fue entregada',
+      ht: 'Demann apwovizyònman ou an te remèt',
+      ar: 'تم تسليم طلب التوفير الخاص بك',
+    },
+    body: {
+      en: 'Your {caseLabel} provisioning request was handed off to the {team} team.',
+      fr: 'Votre demande d’approvisionnement {caseLabel} a été transmise à l’équipe {team}.',
+      es: 'Tu solicitud de aprovisionamiento {caseLabel} fue entregada al equipo {team}.',
+      ht: 'Demann apwovizyònman {caseLabel} ou an te remèt bay ekip {team} la.',
+      ar: 'تم تسليم طلب التوفير {caseLabel} الخاص بك إلى فريق {team}.',
+    },
+  },
+  provisioning_team_handoff: {
+    title: {
+      en: 'Provisioning case handed off',
+      fr: 'Dossier d’approvisionnement transmis',
+      es: 'Caso de aprovisionamiento entregado',
+      ht: 'Ka apwovizyònman remèt',
+      ar: 'تم تسليم قضية التوفير',
+    },
+    body: {
+      en: 'A {caseLabel} provisioning request was handed off to the {team} team.',
+      fr: 'Une demande d’approvisionnement {caseLabel} a été transmise à l’équipe {team}.',
+      es: 'Una solicitud de aprovisionamiento {caseLabel} fue entregada al equipo {team}.',
+      ht: 'Yon demann apwovizyònman {caseLabel} te remèt bay ekip {team} la.',
+      ar: 'تم تسليم طلب توفير {caseLabel} إلى فريق {team}.',
+    },
+  },
+  provisioning_issued: {
+    title: {
+      en: 'Your credential was issued',
+      fr: 'Votre justificatif a été émis',
+      es: 'Tu credencial fue emitida',
+      ht: 'Kalifikasyon ou an te emèt',
+      ar: 'تم إصدار بيانات الاعتماد الخاصة بك',
+    },
+    body: {
+      en: 'Your {caseLabel} credential was issued. Please acknowledge receipt and confirm it works.',
+      fr: 'Votre justificatif {caseLabel} a été émis. Veuillez accuser réception et confirmer qu’il fonctionne.',
+      es: 'Tu credencial {caseLabel} fue emitida. Confirma la recepción y que funciona.',
+      ht: 'Kalifikasyon {caseLabel} ou an te emèt. Tanpri konfime resi a epi konfime li fonksyone.',
+      ar: 'تم إصدار بيانات اعتماد {caseLabel} الخاصة بك. يُرجى الإقرار بالاستلام وتأكيد أنها تعمل.',
+    },
+  },
+  provisioning_issuance_failed: {
+    title: {
+      en: 'Your credential could not be issued',
+      fr: 'Votre justificatif n’a pas pu être émis',
+      es: 'No se pudo emitir tu credencial',
+      ht: 'Kalifikasyon ou an pa t ka emèt',
+      ar: 'تعذّر إصدار بيانات الاعتماد الخاصة بك',
+    },
+    body: {
+      en: 'Issuance of your {caseLabel} credential failed. The owning team will follow up.',
+      fr: 'L’émission de votre justificatif {caseLabel} a échoué. L’équipe responsable assurera le suivi.',
+      es: 'La emisión de tu credencial {caseLabel} falló. El equipo responsable hará seguimiento.',
+      ht: 'Emisyon kalifikasyon {caseLabel} ou an echwe. Ekip ki responsab la ap fè swivi.',
+      ar: 'فشل إصدار بيانات اعتماد {caseLabel} الخاصة بك. وسيتابع الفريق المسؤول الأمر.',
+    },
+  },
+  provisioning_owner_ready: {
+    title: {
+      en: 'Provisioning case ready for final acknowledgment',
+      fr: 'Dossier d’approvisionnement prêt pour la confirmation finale',
+      es: 'Caso de aprovisionamiento listo para la confirmación final',
+      ht: 'Ka apwovizyònman pare pou konfimasyon final la',
+      ar: 'قضية التوفير جاهزة للتأكيد النهائي',
+    },
+    body: {
+      en: 'The applicant acknowledged receipt and activation was verified for the {caseLabel} provisioning request. It is ready for final acknowledgment.',
+      fr: 'Le demandeur a accusé réception et l’activation a été vérifiée pour la demande d’approvisionnement {caseLabel}. Elle est prête pour la confirmation finale.',
+      es: 'El solicitante confirmó la recepción y se verificó la activación de la solicitud de aprovisionamiento {caseLabel}. Está lista para la confirmación final.',
+      ht: 'Aplikan an konfime resi a epi aktivasyon an te verifye pou demann apwovizyònman {caseLabel} la. Li pare pou konfimasyon final la.',
+      ar: 'أقرّ مقدم الطلب بالاستلام وتم التحقق من التفعيل لطلب التوفير {caseLabel}. وهو جاهز للتأكيد النهائي.',
+    },
+  },
+  provisioning_complete: {
+    title: {
+      en: 'Your provisioning is complete',
+      fr: 'Votre approvisionnement est terminé',
+      es: 'Tu aprovisionamiento está completo',
+      ht: 'Apwovizyònman ou an fini',
+      ar: 'اكتمل التوفير الخاص بك',
+    },
+    body: {
+      en: 'Your {caseLabel} provisioning request is complete.',
+      fr: 'Votre demande d’approvisionnement {caseLabel} est terminée.',
+      es: 'Tu solicitud de aprovisionamiento {caseLabel} está completa.',
+      ht: 'Demann apwovizyònman {caseLabel} ou an fini.',
+      ar: 'اكتمل طلب التوفير {caseLabel} الخاص بك.',
+    },
+  },
   // Group 17 slice 4 (D-1048; 870): an applicant resubmitted on a case
   // owned by the recipient. {caseLabel} is the capability, {actor} the
   // applicant's email.

@@ -6632,6 +6632,41 @@
         "pending": "الإصدار معلّق",
         "issued": "تم الإصدار",
         "failed": "فشل"
+      },
+      "intake": {
+        "title": "طلب حالة الاستخدام",
+        "help": "أخبر المراجع بما يُستخدم هذا الحساب من أجله، ليُتخذ القرار بناءً على الطلب الكامل.",
+        "useCase": "ما الغرض من هذا الحساب؟",
+        "useCasePlaceholder": "مثال: مزامنة الطلبات ليلًا من نظام المستودع لدينا",
+        "targetSystem": "النظام المستهدف",
+        "targetSystemPlaceholder": "مثال: نظام إدارة المستودع",
+        "dataAccessed": "البيانات التي سيصل إليها",
+        "dataAccessedPlaceholder": "مثال: سجلات الطلبات وحالة التسليم، للقراءة فقط",
+        "justification": "لماذا هو مطلوب؟",
+        "justificationPlaceholder": "مثال: يحتاج فريقنا إلى حالة الطلبات دون تسجيل الدخول كشخص",
+        "capabilitySummary": "ما الذي ينبغي أن يكون قادرًا على فعله؟",
+        "capabilitySummaryPlaceholder": "مثال: قراءة الطلبات، واستلام أحداث الطلبات",
+        "environment": "البيئة",
+        "environmentUndeclared": "لم تُصرَّح بعد",
+        "environmentTest": "اختبار",
+        "environmentProduction": "إنتاج",
+        "save": "حفظ الطلب",
+        "saved": "تم حفظ الطلب.",
+        "empty": "لم يُقدَّم أي طلب بعد. يمكن لمقدّم الطلب إضافته ما دام الطلب قيد الانتظار."
+      },
+      "ownerAck": {
+        "title": "إقرار الاستلام",
+        "acknowledge": "الإقرار بالاستلام",
+        "acknowledged": "تم الإقرار بالاستلام",
+        "pending": "لم يتم الإقرار بالاستلام بعد"
+      },
+      "activation": {
+        "title": "التحقق من التفعيل",
+        "verify": "تأكيد التفعيل",
+        "verified": "تم التحقق من التفعيل بواسطة مقدم الطلب",
+        "verifiedByTeam": "تم التحقق من التفعيل بواسطة الفريق المسؤول",
+        "pending": "لم يتم التحقق من التفعيل بعد",
+        "teamHint": "إذا تحققت من بيانات الاعتماد بنفسك، فسجّل ذلك هنا بدلًا من انتظار مقدم الطلب."
       }
     },
     "resumes": {
@@ -6811,7 +6846,13 @@
       "credentialExpires": "تنتهي",
       "credentialExpiryUnknown": "غير معروفة",
       "credentialLastUsed": "آخر استخدام",
-      "credentialNeverUsed": "لم تُستخدم أبداً"
+      "credentialNeverUsed": "لم تُستخدم أبداً",
+      "environment": "البيئة",
+      "requestedCapabilitySummary": "القدرات المطلوبة",
+      "approvedScopeTitle": "النطاق المعتمد",
+      "approvedEnvironment": "البيئة المعتمدة",
+      "approvedCapabilities": "القدرات الممنوحة",
+      "approvedNote": "ملاحظة النطاق"
     },
     "reasons": {
       "review_complete": "اكتملت المراجعة.",
@@ -6932,7 +6973,9 @@
           "acknowledge": "تأكيد الإكمال",
           "acknowledged": "تم تأكيد الإكمال.",
           "acknowledgedLabel": "تم التأكيد",
-          "notAcknowledged": "لم يتم التأكيد بعد"
+          "notAcknowledged": "لم يتم التأكيد بعد",
+          "acknowledgeBlockedOwner": "لا يمكن تأكيد اكتمال الحالة حتى يُقرّ مقدم الطلب بالاستلام.",
+          "acknowledgeBlockedActivation": "لا يمكن تأكيد اكتمال الحالة حتى يتم التحقق من التفعيل."
         },
         "exceptions": {
           "title": "استثناءات التوفير",
@@ -6955,6 +6998,17 @@
           "stalled": "متوقفة في إصدار معلّق",
           "stalledFor": "{{days}} أيام منذ التسليم",
           "empty": "لا شيء عالق: لا استثناءات مفتوحة ولا حالات متوقفة."
+        },
+        "manifest": {
+          "title": "النطاق المعتمد",
+          "help": "سجّل ما تم منحه. لا يمكن الإبلاغ عن الإصدار حتى يتم تسجيل بيان.",
+          "environment": "البيئة المعتمدة",
+          "capabilities": "القدرات الممنوحة",
+          "capabilitiesHelp": "قدرة واحدة في كل سطر.",
+          "capabilitiesPlaceholder": "مثال: قراءة الطلبات",
+          "note": "ملاحظة النطاق",
+          "missing": "لم يُسجَّل أي بيان نطاق بعد. سجّل واحدًا عند الموافقة أو عند التسليم؛ فالإصدار يتطلبه.",
+          "required": "يلزم بيان نطاق قبل الإبلاغ عن الإصدار."
         }
       },
       "title": "طلبات الوصول",
@@ -7380,8 +7434,11 @@
       "unrestrict_attachment": "تم رفع تقييد الملف",
       "decision_note_edited": "تم تصحيح ملاحظة القرار",
       "handoff": "تم التسليم للتوفير",
+      "intake_completed": "اكتمل الطلب",
       "issuance_reported": "تم الإبلاغ عن الإصدار",
-      "acknowledged": "تم تأكيد الإكمال"
+      "acknowledged": "تم تأكيد الإكمال",
+      "owner_acknowledged": "أقرّ مقدم الطلب بالاستلام",
+      "activation_verified": "تم التحقق من التفعيل"
     },
     "attachments": {
       "title": "الملفات المرفقة",

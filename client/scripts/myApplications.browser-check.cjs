@@ -103,7 +103,7 @@ async function buildBundle() {
     '../api/businesses': `export const listBusinesses=async()=>[]; export const listManagedBusinesses=async()=>[];`,
     '../api/vortex': `export const getMyBusinesses=async()=>({items:window.fixtureBusinesses}); export const setWorkspaceContext=async id=>{window.fixtureWorkspace=id;};`,
     '../../api/access': accessApi,
-    '../../api/signupProvisioning': `export const listMyProvisioningRequests=async()=>({requests:[]}); export const getMyProvisioningReceipt=async()=>null; export const createPartnerApplicationRequest=async()=>({});`,
+    '../../api/signupProvisioning': `export const listMyProvisioningRequests=async()=>({requests:[]}); export const getMyProvisioningReceipt=async()=>null; export const createPartnerApplicationRequest=async()=>({}); export const completeProvisioningIntake=async()=>({}); export const acknowledgeProvisioningOwner=async()=>({}); export const verifyProvisioningActivation=async()=>({});`,
     './PrefetchLink': `export {Link as default} from 'react-router-dom';`,
     './OxSteedNetworkSwitcher': `export default ()=>null;`,
     '../../components/registration/AccessRequestEditor': `export default ()=>null;`,

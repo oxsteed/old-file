@@ -54,6 +54,18 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     intent: row.intent,
     status: row.status,
     note: row.note || null,
+    // Group 19 second half, items 951/953/954 (D-1391): the structured
+    // intake the reviewer decides on. Signup-created rows start empty
+    // (signup captures no use-case data) and the applicant completes
+    // them while the request is pending; the endpoint re-checks
+    // ownership, so canCompleteIntake is a render hint only.
+    useCase: row.use_case || null,
+    targetSystem: row.target_system || null,
+    dataAccessed: row.data_accessed || null,
+    justification: row.justification || null,
+    capabilitySummary: row.capability_summary || null,
+    environment: row.environment || null,
+    canCompleteIntake: row.status === 'pending',
     decisionNote: row.decision_note || null,
     decidedBy: row.decided_by ? String(row.decided_by) : null,
     decidedAt: row.decided_at || null,
@@ -95,13 +107,38 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     acknowledgedAt: row.acknowledged_at || null,
     acknowledgedBy: row.acknowledged_by ? String(row.acknowledged_by) : null,
     acknowledgementNote: row.acknowledgement_note || null,
+    // Group 19 second half, items 959/960 (D-1395): the applicant's
+    // acknowledgment of receipt and the activation verification. The
+    // reviewer may only acknowledge the case complete once both are
+    // recorded (see acknowledge); the applicant sees the same fields on
+    // their own list, so they know what is still missing.
+    ownerAcknowledgedAt: row.owner_acknowledged_at || null,
+    ownerAcknowledgedBy: row.owner_acknowledged_by ? String(row.owner_acknowledged_by) : null,
+    ownerAcknowledgementNote: row.owner_acknowledgement_note || null,
+    activationVerifiedAt: row.activation_verified_at || null,
+    activationVerifiedBy: row.activation_verified_by ? String(row.activation_verified_by) : null,
+    activationVerifiedMethod: row.activation_verification_method || null,
+    activationVerifiedNote: row.activation_verification_note || null,
     // Group 19 slice 4, 961 (D-1371): the inventory row the issuance
     // was recorded as, once issuance is reported. Null until then.
     serviceAccountCredentialId: row.service_account_credential_id
       ? String(row.service_account_credential_id) : null,
+    // Group 19 second half, item 957 (D-1394): the approved scope
+    // manifest, recorded at approval or at handoff, and required before
+    // any issuance is reported. The reviewer may set it while the
+    // request is pending (in the approve step) or while approved when
+    // none is recorded yet (at handoff, for legacy rows).
+    approvedScope: row.approved_scope || null,
+    canSetManifest: !!reviewer && (row.status === 'pending' || (row.status === 'approved' && !row.approved_scope)),
     canHandoff: canRoute && ['not_started', 'failed'].includes(row.issuance_status || 'not_started'),
     canReportIssuance: canRoute && row.issuance_status === 'pending',
-    canAcknowledge: canRoute && row.issuance_status === 'issued' && !row.acknowledged_at,
+    // Group 19 second half, items 959/960 (D-1395): the reviewer ack is
+    // the case-close step, so it waits for the applicant to acknowledge
+    // receipt AND for activation to be verified (by the applicant's
+    // attestation or the owning team's). The server re-checks both in
+    // acknowledge(); this flag is a render hint only.
+    canAcknowledge: canRoute && row.issuance_status === 'issued' && !row.acknowledged_at
+      && !!row.owner_acknowledged_at && !!row.activation_verified_at,
   };
 }
 
@@ -157,22 +194,126 @@ function conflictError(row, { reviewerId = null, scope = null } = {}) {
 }
 
 /**
+ * Group 19 second half, item 957 (D-1394): the approved scope manifest.
+ * The manifest is what the reviewer records as granted: the approved
+ * environment, the granted capabilities (reviewer-entered lines, not an
+ * invented permission list — D-1371 refused to invent one, and the
+ * manifest is the reviewer's words), and a note. It is the receipt's
+ * proof of what was granted (958) and the gate before issuance: nothing
+ * may be reported issued without one. A manifest needs an environment
+ * or at least one capability; an empty manifest is refused, never
+ * stored as a blank approval.
+ */
+function normalizeManifest(input) {
+  if (input == null) return null;
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    const error = err(400, 'validation_failed', 'Scope manifest must be an object.');
+    error.fields = { manifest: 'invalid' };
+    throw error;
+  }
+  let environment = null;
+  if (input.environment != null) {
+    if (!['test', 'production'].includes(input.environment)) {
+      const error = err(400, 'validation_failed', 'Manifest environment must be test or production.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    environment = input.environment;
+  }
+  let capabilities = [];
+  if (input.capabilities != null) {
+    if (!Array.isArray(input.capabilities) || input.capabilities.length > 20
+      || input.capabilities.some((c) => typeof c !== 'string' || !c.trim() || c.trim().length > 200)) {
+      const error = err(400, 'validation_failed', 'Manifest capabilities must be up to 20 non-empty lines.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    capabilities = input.capabilities.map((c) => c.trim());
+  }
+  let note = null;
+  if (input.note != null) {
+    if (typeof input.note !== 'string' || input.note.length > 2000) {
+      const error = err(400, 'validation_failed', 'Manifest note is too long.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    note = input.note.trim() || null;
+  }
+  if (!environment && !capabilities.length && !note) {
+    const error = err(400, 'validation_failed', 'A scope manifest needs an environment or at least one capability.');
+    error.fields = { manifest: 'empty' };
+    throw error;
+  }
+  return { environment, capabilities, note };
+}
+
+const INTAKE_LIMITS = Object.freeze({
+  useCase: 2000,
+  targetSystem: 200,
+  dataAccessed: 2000,
+  justification: 2000,
+  capabilitySummary: 2000,
+});
+
+const INTAKE_COLUMNS = Object.freeze({
+  useCase: 'use_case',
+  targetSystem: 'target_system',
+  dataAccessed: 'data_accessed',
+  justification: 'justification',
+  capabilitySummary: 'capability_summary',
+});
+
+function normalizeIntake(input) {
+  if (input == null) return {};
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    const error = err(400, 'validation_failed', 'Intake must be an object.');
+    error.fields = { intake: 'invalid' };
+    throw error;
+  }
+  const out = {};
+  for (const [key, limit] of Object.entries(INTAKE_LIMITS)) {
+    if (!(key in input) || input[key] == null) continue;
+    if (typeof input[key] !== 'string' || input[key].length > limit) {
+      const error = err(400, 'validation_failed', `Intake field ${key} is too long.`);
+      error.fields = { [key]: 'too_long' };
+      throw error;
+    }
+    out[key] = input[key].trim() || null;
+  }
+  if ('environment' in input && input.environment != null) {
+    if (!['test', 'production'].includes(input.environment)) {
+      const error = err(400, 'validation_failed', 'Environment must be test or production.');
+      error.fields = { environment: 'invalid' };
+      throw error;
+    }
+    out.environment = input.environment;
+  }
+  return out;
+}
+
+/**
  * Create a pending request. Idempotent per (user, kind): a second create
  * while one is pending returns the open row instead of a duplicate.
  */
-async function createRequest(userId, { kind, intent, note = null } = {}) {
+async function createRequest(userId, { kind, intent, note = null, intake = null } = {}) {
   if (!isKind(kind)) throw err(400, 'validation_failed', 'Unknown provisioning kind.');
   const normalizedIntent = typeof intent === 'string' && intent ? intent.slice(0, 80) : kind;
   const cleanNote = note ? String(note).slice(0, 2000) : null;
+  const cleanIntake = normalizeIntake(intake);
   // D-1052: the creation is itself a history event, written in the
   // same transaction as the row, so a request is never history-less.
   return withTx(async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO signup_provisioning_requests (user_id, kind, intent, note)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO signup_provisioning_requests
+         (user_id, kind, intent, note, use_case, target_system, data_accessed,
+          justification, capability_summary, environment)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (user_id, kind) WHERE status = 'pending' DO NOTHING
        RETURNING *`,
-      [userId, kind, normalizedIntent, cleanNote],
+      [userId, kind, normalizedIntent, cleanNote,
+        cleanIntake.useCase ?? null, cleanIntake.targetSystem ?? null,
+        cleanIntake.dataAccessed ?? null, cleanIntake.justification ?? null,
+        cleanIntake.capabilitySummary ?? null, cleanIntake.environment ?? null],
     );
     if (rows.length) {
       await writeHistory(client, rows[0], { action: 'create', fromStatus: null, toStatus: 'pending', actorId: userId, actorType: 'applicant', note: cleanNote });
@@ -185,6 +326,55 @@ async function createRequest(userId, { kind, intent, note = null } = {}) {
       [userId, kind],
     );
     return { request: formatRow(existing.rows[0]), created: false };
+  });
+}
+
+/**
+ * Group 19 second half, item 951 (D-1391): the applicant completes (or
+ * corrects) the structured intake on their own pending request.
+ * Signup-created rows start with no intake at all, so without this the
+ * reviewer would decide on kind/intent alone forever. Owner-only (a
+ * non-owner gets the same 404 as a missing row), pending-only, and each
+ * completion writes an `intake_completed` history row under the row lock,
+ * so the timeline shows when the reviewer got the full ask.
+ */
+async function completeIntake({ userId, id, intake }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const cleanIntake = normalizeIntake(intake);
+  return withTx(async (client) => {
+    const { rows: locked } = await client.query(
+      'SELECT * FROM signup_provisioning_requests WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    const row = locked[0];
+    if (!row || String(row.user_id) !== String(userId)) throw err(404, 'not_found', 'Provisioning request not found.');
+    if (row.status !== 'pending') {
+      const error = err(409, 'invalid_transition', 'Only a pending request can update its intake.');
+      error.current = formatRow(row);
+      throw error;
+    }
+    const sets = [];
+    const params = [id];
+    for (const [key, column] of Object.entries(INTAKE_COLUMNS)) {
+      if (!(key in cleanIntake)) continue;
+      params.push(cleanIntake[key]);
+      sets.push(`${column} = $${params.length}`);
+    }
+    if ('environment' in cleanIntake) {
+      params.push(cleanIntake.environment);
+      sets.push(`environment = $${params.length}`);
+    }
+    if (!sets.length) return { request: formatRow(row) };
+    sets.push('version = version + 1', 'updated_at = NOW()');
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+      params,
+    );
+    await writeHistory(client, rows[0], {
+      action: 'intake_completed', fromStatus: 'pending', toStatus: 'pending',
+      actorId: userId, actorType: 'applicant',
+    });
+    return { request: formatRow(rows[0]) };
   });
 }
 
@@ -312,7 +502,7 @@ async function listQueue({ status = 'pending', kind = null, assigned = null, tea
  * current row instead of silently winning a race. D-1052 (874): the
  * decision writes one history row in the same transaction.
  */
-async function decide({ reviewerId, id, decision, note = null, expectedVersion = null }) {
+async function decide({ reviewerId, id, decision, note = null, expectedVersion = null, manifest = null }) {
   if (!['approved', 'declined'].includes(decision)) {
     throw err(400, 'validation_failed', 'Decision must be approved or declined.');
   }
@@ -349,14 +539,26 @@ async function decide({ reviewerId, id, decision, note = null, expectedVersion =
     // the guarded UPDATE, so a mutation between the read and the write
     // still 409s with the current row.
     if (existingRow.version !== expectedVersion) throw conflictError(existingRow, { reviewerId, scope });
+    // Group 19 second half, item 957 (D-1394): the approved scope
+    // manifest rides the approval. A manifest on a decline is refused:
+    // a decline grants nothing, so there is nothing to manifest.
+    if (decision === 'declined' && manifest != null) {
+      const error = err(400, 'validation_failed', 'A scope manifest can only be recorded on approval.');
+      error.fields = { manifest: 'invalid' };
+      throw error;
+    }
+    const cleanManifest = decision === 'approved' ? normalizeManifest(manifest) : null;
     const cleanNote = note ? String(note).slice(0, 2000) : null;
     const { rows } = await client.query(
       `UPDATE signup_provisioning_requests
           SET status = $2, decision_note = $3, decided_by = $4, decided_at = NOW(),
               version = version + 1, updated_at = NOW()
+              ${cleanManifest ? ', approved_scope = $6' : ''}
         WHERE id = $1 AND status = 'pending' AND version = $5
         RETURNING *`,
-      [id, decision, cleanNote, reviewerId, expectedVersion],
+      cleanManifest
+        ? [id, decision, cleanNote, reviewerId, expectedVersion, JSON.stringify(cleanManifest)]
+        : [id, decision, cleanNote, reviewerId, expectedVersion],
     );
     if (!rows.length) {
       const current = (await client.query('SELECT * FROM signup_provisioning_requests WHERE id = $1', [id])).rows[0];
@@ -830,6 +1032,14 @@ async function buildReceipt(row, db = pool) {
     reason: row.decision_note || (decisionRow ? decisionRow.decision_note : null) || null,
     policyVersion: null,
     grantId: null,
+    // Group 19 second half, items 954/957/958 (D-1394): the receipt
+    // carries what was asked for against what was granted. The requested
+    // side is the applicant's intake (capability summary + declared
+    // environment); the approved side is the reviewer's manifest. The
+    // two can differ, and the difference is the point of the receipt.
+    environment: row.environment || null,
+    capabilitySummary: row.capability_summary || null,
+    approvedScope: row.approved_scope || null,
     serviceAccountCredentialId: row.service_account_credential_id
       ? String(row.service_account_credential_id) : null,
     serviceAccountCredential,
@@ -902,7 +1112,7 @@ async function editDecisionNote({ reviewerId, id, note, expectedVersion }) {
  * system mints no credential and creates no account; the owning team's
  * report is only recorded (G-4 still holds).
  */
-async function handoff({ reviewerId, id, team = null, note = null, expectedVersion }) {
+async function handoff({ reviewerId, id, team = null, note = null, expectedVersion, manifest = null }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
   return withTx(async (client) => {
     const row = await loadJoinedClient(client, id);
@@ -937,19 +1147,80 @@ async function handoff({ reviewerId, id, team = null, note = null, expectedVersi
       error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
       throw error;
     }
+    // Group 19 second half, item 957 (D-1394): handoff carries the
+    // manifest when the reviewer records it here. The manifest may be
+    // set or replaced any time before issuance (see setManifest); the
+    // handoff rides the same UPDATE, so the row version bumps once.
+    const cleanManifest = normalizeManifest(manifest);
     const cleanNote = note ? String(note).slice(0, 2000) : null;
     const { rows } = await client.query(
       `UPDATE signup_provisioning_requests
           SET owning_team = $2, handoff_at = NOW(), handoff_by = $3, handoff_note = $4,
               issuance_status = 'pending', version = version + 1, updated_at = NOW()
+              ${cleanManifest ? ', approved_scope = $6' : ''}
         WHERE id = $1 AND version = $5
         RETURNING *`,
-      [id, cleanTeam, reviewerId, cleanNote, expectedVersion],
+      cleanManifest
+        ? [id, cleanTeam, reviewerId, cleanNote, expectedVersion, JSON.stringify(cleanManifest)]
+        : [id, cleanTeam, reviewerId, cleanNote, expectedVersion],
     );
     if (!rows.length) throw conflictError(row, { reviewerId, scope });
     await writeHistory(client, rows[0], {
       action: 'handoff', fromStatus: row.status, toStatus: row.status,
       actorId: reviewerId, actorType: 'reviewer', note: cleanNote,
+    });
+    return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
+  });
+}
+
+/**
+ * Group 19 second half, item 957 (D-1394): record (or replace) the
+ * approved scope manifest on an approved request. The manifest may be
+ * set any time between approval and issuance — at approve, at handoff,
+ * or here, which is the escape hatch for a row handed off before any
+ * manifest was recorded. Once issuance is reported, the manifest is
+ * the receipt's proof and freezes: a later change 409s. Every set bumps
+ * the version and writes a `manifest_recorded` history row.
+ */
+async function setManifest({ reviewerId, id, manifest, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const cleanManifest = normalizeManifest(manifest);
+  if (!cleanManifest) {
+    const error = err(400, 'validation_failed', 'A scope manifest is required.');
+    error.fields = { manifest: 'required' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const row = await loadJoinedClient(client, id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
+    if (row.status !== 'approved') {
+      const error = err(409, 'invalid_transition', 'Only an approved request can record a scope manifest.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    if (row.issuance_status === 'issued') {
+      const error = err(409, 'invalid_transition', 'The scope manifest is frozen once issuance is reported.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET approved_scope = $2, version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $3
+        RETURNING *`,
+      [id, JSON.stringify(cleanManifest), expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    await writeHistory(client, rows[0], {
+      action: 'manifest_recorded', fromStatus: row.status, toStatus: row.status,
+      actorId: reviewerId, actorType: 'reviewer',
     });
     return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
   });
@@ -995,6 +1266,16 @@ async function reportIssuance({ reviewerId, id, outcome, reference = null, note 
     if (row.status !== 'approved' || row.issuance_status !== 'pending') {
       const error = err(409, 'invalid_transition', 'Only a handed-off request can report its issuance.');
       error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    // Group 19 second half, item 957 (D-1394): nothing may be reported
+    // issued without a recorded approved scope manifest. The manifest is
+    // the proof of what was granted; an issuance without one would leave
+    // the receipt proving a decision and nothing else (the G19-A16 gap).
+    // A failed report needs no manifest: nothing was granted.
+    if (outcome === 'issued' && !row.approved_scope) {
+      const error = err(400, 'manifest_required', 'A scope manifest is required before issuance can be reported.');
+      error.fields = { manifest: 'required' };
       throw error;
     }
     // D-1292 (G17-B7): an issued report requires a reference (the account
@@ -1058,6 +1339,166 @@ async function reportIssuance({ reviewerId, id, outcome, reference = null, note 
  * Once only: a second acknowledgment 409s, so the completion record can
  * never be overwritten by a later click.
  */
+/**
+ * Group 19 second half, item 959 (D-1395): the applicant acknowledges
+ * receipt of the issued credential. Applicant-only (a non-owner 404s,
+ * so the row's existence does not leak), once-only, and only once
+ * issuance was reported. The reviewer ack in acknowledge() waits for
+ * this step, so a case cannot close while the applicant never saw the
+ * credential.
+ */
+async function acknowledgeOwner({ userId, id, note = null, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  if (note != null && (typeof note !== 'string' || note.length > 2000)) {
+    const error = err(400, 'validation_failed', 'Note too long.');
+    error.fields = { note: 'too_long' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const { rows: locked } = await client.query(
+      'SELECT * FROM signup_provisioning_requests WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    const row = locked[0];
+    if (!row || String(row.user_id) !== String(userId)) throw err(404, 'not_found', 'Provisioning request not found.');
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row);
+    if (row.issuance_status !== 'issued') {
+      const error = err(409, 'invalid_transition', 'Only a request whose issuance was reported can be acknowledged.');
+      error.current = formatRow(row);
+      throw error;
+    }
+    if (row.owner_acknowledged_at) {
+      const error = err(409, 'invalid_transition', 'Receipt has already been acknowledged.');
+      error.current = formatRow(row);
+      throw error;
+    }
+    const cleanNote = note ? String(note).slice(0, 2000) : null;
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET owner_acknowledged_at = NOW(), owner_acknowledged_by = $2, owner_acknowledgement_note = $3,
+              version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $4
+        RETURNING *`,
+      [id, userId, cleanNote, expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row);
+    await writeHistory(client, rows[0], {
+      action: 'owner_acknowledged', fromStatus: row.status, toStatus: row.status,
+      actorId: userId, actorType: 'applicant', note: cleanNote,
+    });
+    return { request: formatRow(rows[0]) };
+  });
+}
+
+/**
+ * Group 19 second half, item 960 (D-1395): activation verification.
+ * The credential itself cannot be probed (D-1373: provisioning-issued
+ * credentials have no presenting auth path yet), so verification is a
+ * recorded attestation, not a silent pass: the applicant attests they
+ * used the credential (method applicant_attestation), or the owning
+ * team attests they verified it (method team_attestation). Once-only;
+ * the reviewer ack waits for this step alongside the owner ack.
+ */
+async function verifyActivation({ userId, id, note = null, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  if (note != null && (typeof note !== 'string' || note.length > 2000)) {
+    const error = err(400, 'validation_failed', 'Note too long.');
+    error.fields = { note: 'too_long' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const { rows: locked } = await client.query(
+      'SELECT * FROM signup_provisioning_requests WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    const row = locked[0];
+    if (!row || String(row.user_id) !== String(userId)) throw err(404, 'not_found', 'Provisioning request not found.');
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row);
+    if (row.issuance_status !== 'issued') {
+      const error = err(409, 'invalid_transition', 'Only a request whose issuance was reported can be verified.');
+      error.current = formatRow(row);
+      throw error;
+    }
+    if (row.activation_verified_at) {
+      const error = err(409, 'invalid_transition', 'Activation has already been verified.');
+      error.current = formatRow(row);
+      throw error;
+    }
+    const cleanNote = note ? String(note).slice(0, 2000) : null;
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET activation_verified_at = NOW(), activation_verified_by = $2,
+              activation_verification_method = 'applicant_attestation', activation_verification_note = $3,
+              version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $4
+        RETURNING *`,
+      [id, userId, cleanNote, expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row);
+    await writeHistory(client, rows[0], {
+      action: 'activation_verified', fromStatus: row.status, toStatus: row.status,
+      actorId: userId, actorType: 'applicant', note: cleanNote,
+    });
+    return { request: formatRow(rows[0]) };
+  });
+}
+
+async function verifyActivationByTeam({ reviewerId, id, note = null, expectedVersion }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  if (note != null && (typeof note !== 'string' || note.length > 2000)) {
+    const error = err(400, 'validation_failed', 'Note too long.');
+    error.fields = { note: 'too_long' };
+    throw error;
+  }
+  return withTx(async (client) => {
+    const row = await loadJoinedClient(client, id);
+    if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
+    const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    if (!Number.isInteger(expectedVersion)) {
+      const error = err(400, 'validation_failed', 'expectedVersion is required.');
+      error.fields = { expectedVersion: 'required' };
+      throw error;
+    }
+    if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
+    if (row.status !== 'approved' || row.issuance_status !== 'issued') {
+      const error = err(409, 'invalid_transition', 'Only a request whose issuance was reported can be verified.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    if (row.activation_verified_at) {
+      const error = err(409, 'invalid_transition', 'Activation has already been verified.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    const cleanNote = note ? String(note).slice(0, 2000) : null;
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests
+          SET activation_verified_at = NOW(), activation_verified_by = $2,
+              activation_verification_method = 'team_attestation', activation_verification_note = $3,
+              version = version + 1, updated_at = NOW()
+        WHERE id = $1 AND version = $4
+        RETURNING *`,
+      [id, reviewerId, cleanNote, expectedVersion],
+    );
+    if (!rows.length) throw conflictError(row, { reviewerId, scope });
+    await writeHistory(client, rows[0], {
+      action: 'activation_verified', fromStatus: row.status, toStatus: row.status,
+      actorId: reviewerId, actorType: 'reviewer', note: cleanNote,
+    });
+    return { request: formatRow(await loadJoinedClient(client, id), { reviewer: { id: reviewerId }, scope }) };
+  });
+}
+
 async function acknowledge({ reviewerId, id, note = null, expectedVersion }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
   if (note != null && (typeof note !== 'string' || note.length > 2000)) {
@@ -1077,6 +1518,18 @@ async function acknowledge({ reviewerId, id, note = null, expectedVersion }) {
     if (row.version !== expectedVersion) throw conflictError(row, { reviewerId, scope });
     if (row.status !== 'approved' || row.issuance_status !== 'issued') {
       const error = err(409, 'invalid_transition', 'Only a request whose issuance was reported can be acknowledged.');
+      error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
+      throw error;
+    }
+    // Group 19 second half, items 959/960 (D-1395): the reviewer ack
+    // closes the case, so it waits for the applicant to acknowledge
+    // receipt AND for activation to be verified. Either step missing
+    // 409s with the current row, so the queue can say which one.
+    if (!row.owner_acknowledged_at || !row.activation_verified_at) {
+      const missing = !row.owner_acknowledged_at
+        ? 'the applicant has not acknowledged receipt yet'
+        : 'activation has not been verified yet';
+      const error = err(409, 'invalid_transition', `This request cannot be acknowledged complete: ${missing}.`);
       error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
       throw error;
     }
@@ -1361,4 +1814,4 @@ async function unlinkDuplicate({ reviewerId, id }) {
   });
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, reportIssuance, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };
+module.exports = { KINDS, STATUSES, isKind, createRequest, completeIntake, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, setManifest, reportIssuance, acknowledgeOwner, verifyActivation, verifyActivationByTeam, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };
