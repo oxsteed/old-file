@@ -18,6 +18,21 @@ export const createPartnerApplicationRequest = (note, intake) =>
 export const completeProvisioningIntake = (id, intake) =>
   api.post(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/intake`, { intake }).then((r) => r.data);
 
+// Group 19 second half, items 959/960 (D-1395): the applicant
+// acknowledges receipt of the issued credential and attests they used
+// it. Both are once-only and only after issuance was reported.
+export const acknowledgeProvisioningOwner = (id, note, expectedVersion) =>
+  api.post(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/acknowledge-owner`, {
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
+export const verifyProvisioningActivation = (id, note, expectedVersion) =>
+  api.post(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/verify-activation`, {
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
 export const adminListProvisioningRequests = (params = {}) =>
   api.get('/admin/signup-provisioning-requests', { params }).then((r) => r.data);
 
@@ -116,6 +131,14 @@ export const adminAcknowledgeProvisioningRequest = (id, note, expectedVersion) =
     ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
   }).then((r) => r.data);
 
+// Group 19 second half, item 960 (D-1395): the owning team attests
+// they verified the issued credential works (team_attestation).
+export const adminVerifyProvisioningActivation = (id, note, expectedVersion) =>
+  api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/verify-activation`, {
+    ...(note ? { note } : {}),
+    ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
+  }).then((r) => r.data);
+
 export const adminFileProvisioningException = (id, reason, detail) =>
   api.post(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/exceptions`, {
     reason,
@@ -134,6 +157,9 @@ export default {
   listMyProvisioningRequests,
   getMyProvisioningReceipt,
   createPartnerApplicationRequest,
+  completeProvisioningIntake,
+  acknowledgeProvisioningOwner,
+  verifyProvisioningActivation,
   adminListProvisioningRequests,
   adminDecideProvisioningRequest,
   adminClaimProvisioningRequest,
@@ -148,7 +174,9 @@ export default {
   adminGetProvisioningDisclosurePreview,
   adminGetProvisioningRetention,
   adminHandoffProvisioningRequest,
+  adminSetProvisioningManifest,
   adminReportProvisioningIssuance,
+  adminVerifyProvisioningActivation,
   adminAcknowledgeProvisioningRequest,
   adminFileProvisioningException,
   adminResolveProvisioningException,

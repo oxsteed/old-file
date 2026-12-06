@@ -73,6 +73,20 @@ meRouter.post('/signup-provisioning-requests/:id/intake', authenticate, rejectIm
   return res.json(result);
 }));
 
+// Group 19 second half, item 959 (D-1395): the applicant acknowledges
+// receipt of the issued credential, once-only, after issuance.
+meRouter.post('/signup-provisioning-requests/:id/acknowledge-owner', authenticate, rejectImpersonated, wrap('me.provisioning.acknowledgeOwner', async (req, res) => {
+  const result = await service.acknowledgeOwner({ userId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+// Group 19 second half, item 960 (D-1395): the applicant attests they
+// used the issued credential (applicant_attestation), once-only.
+meRouter.post('/signup-provisioning-requests/:id/verify-activation', authenticate, rejectImpersonated, wrap('me.provisioning.verifyActivation', async (req, res) => {
+  const result = await service.verifyActivation({ userId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
 const adminRouter = express.Router();
 adminRouter.use(authenticate, requireAdmin);
 
@@ -183,6 +197,14 @@ adminRouter.post('/:id/issuance', rejectImpersonated, wrap('admin.provisioning.i
 
 adminRouter.post('/:id/acknowledge', rejectImpersonated, wrap('admin.provisioning.acknowledge', async (req, res) => {
   const result = await service.acknowledge({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
+  return res.json(result);
+}));
+
+// Group 19 second half, item 960 (D-1395): the owning team attests
+// they verified the issued credential works (team_attestation), the
+// alternative to the applicant's own attestation.
+adminRouter.post('/:id/verify-activation', rejectImpersonated, wrap('admin.provisioning.verifyActivation', async (req, res) => {
+  const result = await service.verifyActivationByTeam({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion });
   return res.json(result);
 }));
 

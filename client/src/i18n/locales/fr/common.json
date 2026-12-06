@@ -6653,6 +6653,20 @@
         "save": "Enregistrer la demande",
         "saved": "Demande enregistrée.",
         "empty": "Aucune demande fournie pour l’instant. Le demandeur peut encore l’ajouter tant que la demande est en attente."
+      },
+      "ownerAck": {
+        "title": "Accusé de réception",
+        "acknowledge": "Accuser réception",
+        "acknowledged": "Réception confirmée",
+        "pending": "Réception pas encore confirmée"
+      },
+      "activation": {
+        "title": "Vérification de l’activation",
+        "verify": "Confirmer l'activation",
+        "verified": "Activation vérifiée par le demandeur",
+        "verifiedByTeam": "Activation vérifiée par l'équipe responsable",
+        "pending": "Activation pas encore vérifiée",
+        "teamHint": "Si vous avez vérifié le justificatif vous-même, consignez-le ici au lieu d’attendre le demandeur."
       }
     },
     "resumes": {
@@ -6959,7 +6973,9 @@
           "acknowledge": "Confirmer l'achèvement",
           "acknowledged": "Achèvement confirmé.",
           "acknowledgedLabel": "Confirmé",
-          "notAcknowledged": "Pas encore confirmé"
+          "notAcknowledged": "Pas encore confirmé",
+          "acknowledgeBlockedOwner": "Le dossier ne peut pas être confirmé comme terminé tant que le demandeur n’a pas accusé réception.",
+          "acknowledgeBlockedActivation": "Le dossier ne peut pas être confirmé comme terminé tant que l’activation n’est pas vérifiée."
         },
         "exceptions": {
           "title": "Exceptions d'approvisionnement",
@@ -7420,7 +7436,9 @@
       "handoff": "Transmis pour approvisionnement",
       "intake_completed": "Demande complétée",
       "issuance_reported": "Émission signalée",
-      "acknowledged": "Achèvement confirmé"
+      "acknowledged": "Achèvement confirmé",
+      "owner_acknowledged": "Réception confirmée par le demandeur",
+      "activation_verified": "Activation vérifiée"
     },
     "attachments": {
       "title": "Pièces jointes",

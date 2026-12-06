@@ -6653,6 +6653,20 @@
         "save": "Guardar solicitud",
         "saved": "Solicitud guardada.",
         "empty": "Aún no se proporcionó la solicitud. El solicitante puede añadirla mientras la solicitud siga pendiente."
+      },
+      "ownerAck": {
+        "title": "Confirmación de recepción",
+        "acknowledge": "Confirmar recepción",
+        "acknowledged": "Recepción confirmada",
+        "pending": "Recepción aún no confirmada"
+      },
+      "activation": {
+        "title": "Verificación de activación",
+        "verify": "Confirmar activación",
+        "verified": "Activación verificada por el solicitante",
+        "verifiedByTeam": "Activación verificada por el equipo responsable",
+        "pending": "Activación aún no verificada",
+        "teamHint": "Si verificó la credencial usted mismo, regístrelo aquí en lugar de esperar al solicitante."
       }
     },
     "resumes": {
@@ -6959,7 +6973,9 @@
           "acknowledge": "Confirmar finalización",
           "acknowledged": "Finalización confirmada.",
           "acknowledgedLabel": "Confirmado",
-          "notAcknowledged": "Aún no confirmado"
+          "notAcknowledged": "Aún no confirmado",
+          "acknowledgeBlockedOwner": "El caso no puede confirmarse como completo hasta que el solicitante confirme la recepción.",
+          "acknowledgeBlockedActivation": "El caso no puede confirmarse como completo hasta que se verifique la activación."
         },
         "exceptions": {
           "title": "Excepciones de aprovisionamiento",
@@ -7420,7 +7436,9 @@
       "handoff": "Entregado para aprovisionamiento",
       "intake_completed": "Solicitud completada",
       "issuance_reported": "Emisión reportada",
-      "acknowledged": "Finalización confirmada"
+      "acknowledged": "Finalización confirmada",
+      "owner_acknowledged": "Recepción confirmada por el solicitante",
+      "activation_verified": "Activación verificada"
     },
     "attachments": {
       "title": "Archivos adjuntos",

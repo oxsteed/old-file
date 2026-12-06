@@ -6653,6 +6653,20 @@
         "save": "Save intake",
         "saved": "Intake saved.",
         "empty": "No intake provided yet. The applicant can still add it while the request is pending."
+      },
+      "ownerAck": {
+        "title": "Receipt acknowledgment",
+        "acknowledge": "Acknowledge receipt",
+        "acknowledged": "Receipt acknowledged",
+        "pending": "Receipt not acknowledged yet"
+      },
+      "activation": {
+        "title": "Activation verification",
+        "verify": "Confirm activation",
+        "verified": "Activation verified by the applicant",
+        "verifiedByTeam": "Activation verified by the owning team",
+        "pending": "Activation not verified yet",
+        "teamHint": "If you verified the credential yourself, record it here instead of waiting for the applicant."
       }
     },
     "resumes": {
@@ -6959,7 +6973,9 @@
           "acknowledge": "Acknowledge completion",
           "acknowledged": "Completion acknowledged.",
           "acknowledgedLabel": "Acknowledged",
-          "notAcknowledged": "Not yet acknowledged"
+          "notAcknowledged": "Not yet acknowledged",
+          "acknowledgeBlockedOwner": "The case cannot be acknowledged complete until the applicant acknowledges receipt.",
+          "acknowledgeBlockedActivation": "The case cannot be acknowledged complete until activation is verified."
         },
         "exceptions": {
           "title": "Provisioning exceptions",
@@ -7420,7 +7436,9 @@
       "handoff": "Handed off for provisioning",
       "intake_completed": "Intake completed",
       "issuance_reported": "Issuance reported",
-      "acknowledged": "Completion acknowledged"
+      "acknowledged": "Completion acknowledged",
+      "owner_acknowledged": "Receipt acknowledged by the applicant",
+      "activation_verified": "Activation verified"
     },
     "attachments": {
       "title": "Supporting files",

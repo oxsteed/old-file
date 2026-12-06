@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { accessAPI } from '../../api/access';
-import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention, adminHandoffProvisioningRequest, adminSetProvisioningManifest, adminReportProvisioningIssuance, adminAcknowledgeProvisioningRequest, adminFileProvisioningException, adminResolveProvisioningException, adminListProvisioningExceptions } from '../../api/signupProvisioning';
+import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention, adminHandoffProvisioningRequest, adminSetProvisioningManifest, adminReportProvisioningIssuance, adminVerifyProvisioningActivation, adminAcknowledgeProvisioningRequest, adminFileProvisioningException, adminResolveProvisioningException, adminListProvisioningExceptions } from '../../api/signupProvisioning';
 
 const NS = 'common';
 const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
@@ -1226,6 +1226,18 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
       onChanged();
     } catch (err) { routeFail(err); } finally { setBusy(null); }
   };
+  // Group 19 second half, item 960 (D-1395): the owning team attests
+  // they verified the issued credential works, the alternative to the
+  // applicant's own attestation.
+  const doVerifyActivation = async () => {
+    if (busy === 'verify-activation') return;
+    setBusy('verify-activation');
+    try {
+      await adminVerifyProvisioningActivation(req.id, ackNote.trim() || undefined, req.version);
+      await loadDetail();
+      onChanged();
+    } catch (err) { routeFail(err); } finally { setBusy(null); }
+  };
   const doFileException = async () => {
     if (busy === 'exception' || !exReason.trim()) return;
     setBusy('exception');
@@ -1806,6 +1818,20 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         <dd>{req.acknowledgedAt ? t('progressiveAccess.admin.provisioning.routing.acknowledgedLabel', { ns: NS }) : t('progressiveAccess.admin.provisioning.routing.notAcknowledged', { ns: NS })}</dd>
                       </div>
                       <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.provisioning.ownerAck.title', { ns: NS })}</dt>
+                        <dd>{req.ownerAcknowledgedAt ? t('progressiveAccess.provisioning.ownerAck.acknowledged', { ns: NS }) : t('progressiveAccess.provisioning.ownerAck.pending', { ns: NS })}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.provisioning.activation.title', { ns: NS })}</dt>
+                        <dd>
+                          {req.activationVerifiedAt
+                            ? req.activationVerifiedMethod === 'team_attestation'
+                              ? t('progressiveAccess.provisioning.activation.verifiedByTeam', { ns: NS })
+                              : t('progressiveAccess.provisioning.activation.verified', { ns: NS })
+                            : t('progressiveAccess.provisioning.activation.pending', { ns: NS })}
+                        </dd>
+                      </div>
+                      <div>
                         <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</dt>
                         <dd>
                           {req.approvedScope ? (
@@ -1948,6 +1974,27 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                           {t('progressiveAccess.admin.provisioning.routing.report', { ns: NS })}
                         </button>
                       </div>
+                    )}
+                    {req.status === 'approved' && req.issuanceStatus === 'issued' && !req.activationVerifiedAt && (
+                      <div className="mt-2 space-y-2">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.provisioning.activation.teamHint', { ns: NS })}</p>
+                        <button
+                          type="button"
+                          disabled={busy === 'verify-activation'}
+                          onClick={doVerifyActivation}
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          data-track="ui.admin.access_requests.provisioning_verify_activation"
+                        >
+                          {t('progressiveAccess.provisioning.activation.verify', { ns: NS })}
+                        </button>
+                      </div>
+                    )}
+                    {req.status === 'approved' && req.issuanceStatus === 'issued' && !req.acknowledgedAt && !req.canAcknowledge && (
+                      <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                        {!req.ownerAcknowledgedAt
+                          ? t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedOwner', { ns: NS })
+                          : t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedActivation', { ns: NS })}
+                      </p>
                     )}
                     {req.canAcknowledge && (
                       <div className="mt-2 space-y-2">

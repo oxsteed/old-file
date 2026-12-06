@@ -6653,6 +6653,20 @@
         "save": "Anrejistre demann lan",
         "saved": "Demann lan anrejistre.",
         "empty": "Poko gen demann yo bay. Aplikan an ka toujou ajoute l pandan demann lan annatant."
+      },
+      "ownerAck": {
+        "title": "Konfimasyon resi",
+        "acknowledge": "Konfime resi a",
+        "acknowledged": "Resi a konfime",
+        "pending": "Resi a poko konfime"
+      },
+      "activation": {
+        "title": "Verifikasyon aktivasyon",
+        "verify": "Konfime aktivasyon an",
+        "verified": "Aplikan an verifye aktivasyon an",
+        "verifiedByTeam": "Ekip ki responsab la verifye aktivasyon an",
+        "pending": "Aktivasyon an poko verifye",
+        "teamHint": "Si ou verifye kalifikasyon an ou menm, anrejistre l isit la olye ou tann aplikan an."
       }
     },
     "resumes": {
@@ -6959,7 +6973,9 @@
           "acknowledge": "Konfime konplèman an",
           "acknowledged": "Konplèman an konfime.",
           "acknowledgedLabel": "Konfime",
-          "notAcknowledged": "Poko konfime"
+          "notAcknowledged": "Poko konfime",
+          "acknowledgeBlockedOwner": "Yo pa ka konfime dosye a fini toutotan aplikan an poko konfime resi a.",
+          "acknowledgeBlockedActivation": "Yo pa ka konfime dosye a fini toutotan aktivasyon an poko verifye."
         },
         "exceptions": {
           "title": "Eksepsyon aprovizyonman",
@@ -7420,7 +7436,9 @@
       "handoff": "Remèt pou aprovizyonman",
       "intake_completed": "Demann lan konplete",
       "issuance_reported": "Emisyon an rapòte",
-      "acknowledged": "Konplèman an konfime"
+      "acknowledged": "Konplèman an konfime",
+      "owner_acknowledged": "Aplikan an konfime resi a",
+      "activation_verified": "Aktivasyon an verifye"
     },
     "attachments": {
       "title": "Dokiman yo tache",
