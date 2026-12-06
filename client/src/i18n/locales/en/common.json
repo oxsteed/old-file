@@ -6632,6 +6632,27 @@
         "pending": "Pending issuance",
         "issued": "Issued",
         "failed": "Failed"
+      },
+      "intake": {
+        "title": "Use-case intake",
+        "help": "Tell the reviewer what this account is for, so the decision is made on the full ask.",
+        "useCase": "What is this account for?",
+        "useCasePlaceholder": "e.g. Nightly order sync from our warehouse system",
+        "targetSystem": "Target system",
+        "targetSystemPlaceholder": "e.g. Warehouse management system",
+        "dataAccessed": "Data it will touch",
+        "dataAccessedPlaceholder": "e.g. Order records and delivery status, read-only",
+        "justification": "Why is it needed?",
+        "justificationPlaceholder": "e.g. Our team needs order status without signing in as a person",
+        "capabilitySummary": "What should it be able to do?",
+        "capabilitySummaryPlaceholder": "e.g. Read orders, receive order events",
+        "environment": "Environment",
+        "environmentUndeclared": "Not declared yet",
+        "environmentTest": "Test",
+        "environmentProduction": "Production",
+        "save": "Save intake",
+        "saved": "Intake saved.",
+        "empty": "No intake provided yet. The applicant can still add it while the request is pending."
       }
     },
     "resumes": {
@@ -7380,6 +7401,7 @@
       "unrestrict_attachment": "File restriction lifted",
       "decision_note_edited": "Decision note corrected",
       "handoff": "Handed off for provisioning",
+      "intake_completed": "Intake completed",
       "issuance_reported": "Issuance reported",
       "acknowledged": "Completion acknowledged"
     },

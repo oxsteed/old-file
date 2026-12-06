@@ -6632,6 +6632,27 @@
         "pending": "Émission en attente",
         "issued": "Émis",
         "failed": "Échoué"
+      },
+      "intake": {
+        "title": "Demande de cas d'usage",
+        "help": "Indiquez au réviseur à quoi sert ce compte, pour que la décision soit prise en connaissance de cause.",
+        "useCase": "À quoi sert ce compte ?",
+        "useCasePlaceholder": "p. ex. Synchronisation nocturne des commandes depuis notre système d’entrepôt",
+        "targetSystem": "Système cible",
+        "targetSystemPlaceholder": "p. ex. Système de gestion d’entrepôt",
+        "dataAccessed": "Données concernées",
+        "dataAccessedPlaceholder": "p. ex. Commandes et statut de livraison, lecture seule",
+        "justification": "Pourquoi est-ce nécessaire ?",
+        "justificationPlaceholder": "p. ex. Notre équipe a besoin du statut des commandes sans se connecter en tant que personne",
+        "capabilitySummary": "Que devrait-il pouvoir faire ?",
+        "capabilitySummaryPlaceholder": "p. ex. Lire les commandes, recevoir les événements de commande",
+        "environment": "Environnement",
+        "environmentUndeclared": "Pas encore déclaré",
+        "environmentTest": "Test",
+        "environmentProduction": "Production",
+        "save": "Enregistrer la demande",
+        "saved": "Demande enregistrée.",
+        "empty": "Aucune demande fournie pour l’instant. Le demandeur peut encore l’ajouter tant que la demande est en attente."
       }
     },
     "resumes": {
@@ -7380,6 +7401,7 @@
       "unrestrict_attachment": "Restriction du fichier levée",
       "decision_note_edited": "Note de décision corrigée",
       "handoff": "Transmis pour approvisionnement",
+      "intake_completed": "Demande complétée",
       "issuance_reported": "Émission signalée",
       "acknowledged": "Achèvement confirmé"
     },

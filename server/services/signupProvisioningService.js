@@ -54,6 +54,18 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     intent: row.intent,
     status: row.status,
     note: row.note || null,
+    // Group 19 second half, items 951/953/954 (D-1391): the structured
+    // intake the reviewer decides on. Signup-created rows start empty
+    // (signup captures no use-case data) and the applicant completes
+    // them while the request is pending; the endpoint re-checks
+    // ownership, so canCompleteIntake is a render hint only.
+    useCase: row.use_case || null,
+    targetSystem: row.target_system || null,
+    dataAccessed: row.data_accessed || null,
+    justification: row.justification || null,
+    capabilitySummary: row.capability_summary || null,
+    environment: row.environment || null,
+    canCompleteIntake: row.status === 'pending',
     decisionNote: row.decision_note || null,
     decidedBy: row.decided_by ? String(row.decided_by) : null,
     decidedAt: row.decided_at || null,
@@ -157,22 +169,83 @@ function conflictError(row, { reviewerId = null, scope = null } = {}) {
 }
 
 /**
+ * Group 19 second half, items 951/953/954 (D-1391): the structured
+ * intake. A provisioning request used to carry only kind/intent and a
+ * free-text note, so the reviewer decided on a one-line ask. The intake
+ * is the use case (what the account is for), the target system, the data
+ * it will touch, the justification, the requested capability summary,
+ * and the environment (test/production). Every field is optional and
+ * length-capped; an empty string clears to NULL. The environment is the
+ * applicant's declaration; the approved environment is recorded later
+ * in the scope manifest (957), never silently derived from this one.
+ */
+const INTAKE_LIMITS = Object.freeze({
+  useCase: 2000,
+  targetSystem: 200,
+  dataAccessed: 2000,
+  justification: 2000,
+  capabilitySummary: 2000,
+});
+
+const INTAKE_COLUMNS = Object.freeze({
+  useCase: 'use_case',
+  targetSystem: 'target_system',
+  dataAccessed: 'data_accessed',
+  justification: 'justification',
+  capabilitySummary: 'capability_summary',
+});
+
+function normalizeIntake(input) {
+  if (input == null) return {};
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    const error = err(400, 'validation_failed', 'Intake must be an object.');
+    error.fields = { intake: 'invalid' };
+    throw error;
+  }
+  const out = {};
+  for (const [key, limit] of Object.entries(INTAKE_LIMITS)) {
+    if (!(key in input) || input[key] == null) continue;
+    if (typeof input[key] !== 'string' || input[key].length > limit) {
+      const error = err(400, 'validation_failed', `Intake field ${key} is too long.`);
+      error.fields = { [key]: 'too_long' };
+      throw error;
+    }
+    out[key] = input[key].trim() || null;
+  }
+  if ('environment' in input && input.environment != null) {
+    if (!['test', 'production'].includes(input.environment)) {
+      const error = err(400, 'validation_failed', 'Environment must be test or production.');
+      error.fields = { environment: 'invalid' };
+      throw error;
+    }
+    out.environment = input.environment;
+  }
+  return out;
+}
+
+/**
  * Create a pending request. Idempotent per (user, kind): a second create
  * while one is pending returns the open row instead of a duplicate.
  */
-async function createRequest(userId, { kind, intent, note = null } = {}) {
+async function createRequest(userId, { kind, intent, note = null, intake = null } = {}) {
   if (!isKind(kind)) throw err(400, 'validation_failed', 'Unknown provisioning kind.');
   const normalizedIntent = typeof intent === 'string' && intent ? intent.slice(0, 80) : kind;
   const cleanNote = note ? String(note).slice(0, 2000) : null;
+  const cleanIntake = normalizeIntake(intake);
   // D-1052: the creation is itself a history event, written in the
   // same transaction as the row, so a request is never history-less.
   return withTx(async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO signup_provisioning_requests (user_id, kind, intent, note)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO signup_provisioning_requests
+         (user_id, kind, intent, note, use_case, target_system, data_accessed,
+          justification, capability_summary, environment)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (user_id, kind) WHERE status = 'pending' DO NOTHING
        RETURNING *`,
-      [userId, kind, normalizedIntent, cleanNote],
+      [userId, kind, normalizedIntent, cleanNote,
+        cleanIntake.useCase ?? null, cleanIntake.targetSystem ?? null,
+        cleanIntake.dataAccessed ?? null, cleanIntake.justification ?? null,
+        cleanIntake.capabilitySummary ?? null, cleanIntake.environment ?? null],
     );
     if (rows.length) {
       await writeHistory(client, rows[0], { action: 'create', fromStatus: null, toStatus: 'pending', actorId: userId, actorType: 'applicant', note: cleanNote });
@@ -185,6 +258,55 @@ async function createRequest(userId, { kind, intent, note = null } = {}) {
       [userId, kind],
     );
     return { request: formatRow(existing.rows[0]), created: false };
+  });
+}
+
+/**
+ * Group 19 second half, item 951 (D-1391): the applicant completes (or
+ * corrects) the structured intake on their own pending request.
+ * Signup-created rows start with no intake at all, so without this the
+ * reviewer would decide on kind/intent alone forever. Owner-only (a
+ * non-owner gets the same 404 as a missing row), pending-only, and each
+ * completion writes an `intake_completed` history row under the row lock,
+ * so the timeline shows when the reviewer got the full ask.
+ */
+async function completeIntake({ userId, id, intake }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
+  const cleanIntake = normalizeIntake(intake);
+  return withTx(async (client) => {
+    const { rows: locked } = await client.query(
+      'SELECT * FROM signup_provisioning_requests WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    const row = locked[0];
+    if (!row || String(row.user_id) !== String(userId)) throw err(404, 'not_found', 'Provisioning request not found.');
+    if (row.status !== 'pending') {
+      const error = err(409, 'invalid_transition', 'Only a pending request can update its intake.');
+      error.current = formatRow(row);
+      throw error;
+    }
+    const sets = [];
+    const params = [id];
+    for (const [key, column] of Object.entries(INTAKE_COLUMNS)) {
+      if (!(key in cleanIntake)) continue;
+      params.push(cleanIntake[key]);
+      sets.push(`${column} = $${params.length}`);
+    }
+    if ('environment' in cleanIntake) {
+      params.push(cleanIntake.environment);
+      sets.push(`environment = $${params.length}`);
+    }
+    if (!sets.length) return { request: formatRow(row) };
+    sets.push('version = version + 1', 'updated_at = NOW()');
+    const { rows } = await client.query(
+      `UPDATE signup_provisioning_requests SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+      params,
+    );
+    await writeHistory(client, rows[0], {
+      action: 'intake_completed', fromStatus: 'pending', toStatus: 'pending',
+      actorId: userId, actorType: 'applicant',
+    });
+    return { request: formatRow(rows[0]) };
   });
 }
 
@@ -1361,4 +1483,4 @@ async function unlinkDuplicate({ reviewerId, id }) {
   });
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, reportIssuance, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };
+module.exports = { KINDS, STATUSES, isKind, createRequest, completeIntake, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, reportIssuance, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };

@@ -60,8 +60,17 @@ meRouter.post('/signup-provisioning-requests', authenticate, rejectImpersonated,
     kind: 'partner_application',
     intent: 'join_partner',
     note: body.note,
+    intake: body.intake,
   });
   return res.status(result.created ? 201 : 200).json(result);
+}));
+
+// Group 19 second half, item 951 (D-1391): the applicant completes the
+// structured intake on their own pending request. Signup-created rows
+// start with no intake, so this is how the reviewer gets the full ask.
+meRouter.post('/signup-provisioning-requests/:id/intake', authenticate, rejectImpersonated, wrap('me.provisioning.intake', async (req, res) => {
+  const result = await service.completeIntake({ userId: req.user.id, id: req.params.id, intake: (req.body || {}).intake });
+  return res.json(result);
 }));
 
 const adminRouter = express.Router();

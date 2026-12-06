@@ -6632,6 +6632,27 @@
         "pending": "Pendiente de emisión",
         "issued": "Emitido",
         "failed": "Fallido"
+      },
+      "intake": {
+        "title": "Solicitud de caso de uso",
+        "help": "Cuéntele al revisor para qué es esta cuenta, para que la decisión se tome con toda la información.",
+        "useCase": "¿Para qué es esta cuenta?",
+        "useCasePlaceholder": "p. ej., sincronización nocturna de pedidos desde nuestro sistema de almacén",
+        "targetSystem": "Sistema de destino",
+        "targetSystemPlaceholder": "p. ej., Sistema de gestión de almacén",
+        "dataAccessed": "Datos a los que accederá",
+        "dataAccessedPlaceholder": "p. ej., registros de pedidos y estado de entrega, solo lectura",
+        "justification": "¿Por qué es necesaria?",
+        "justificationPlaceholder": "p. ej., Nuestro equipo necesita el estado de los pedidos sin iniciar sesión como persona",
+        "capabilitySummary": "¿Qué debería poder hacer?",
+        "capabilitySummaryPlaceholder": "p. ej., leer pedidos, recibir eventos de pedidos",
+        "environment": "Entorno",
+        "environmentUndeclared": "Aún no declarado",
+        "environmentTest": "Pruebas",
+        "environmentProduction": "Producción",
+        "save": "Guardar solicitud",
+        "saved": "Solicitud guardada.",
+        "empty": "Aún no se proporcionó la solicitud. El solicitante puede añadirla mientras la solicitud siga pendiente."
       }
     },
     "resumes": {
@@ -7380,6 +7401,7 @@
       "unrestrict_attachment": "Restricción del archivo retirada",
       "decision_note_edited": "Nota de decisión corregida",
       "handoff": "Entregado para aprovisionamiento",
+      "intake_completed": "Solicitud completada",
       "issuance_reported": "Emisión reportada",
       "acknowledged": "Finalización confirmada"
     },

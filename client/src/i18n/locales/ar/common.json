@@ -6632,6 +6632,27 @@
         "pending": "الإصدار معلّق",
         "issued": "تم الإصدار",
         "failed": "فشل"
+      },
+      "intake": {
+        "title": "طلب حالة الاستخدام",
+        "help": "أخبر المراجع بما يُستخدم هذا الحساب من أجله، ليُتخذ القرار بناءً على الطلب الكامل.",
+        "useCase": "ما الغرض من هذا الحساب؟",
+        "useCasePlaceholder": "مثال: مزامنة الطلبات ليلًا من نظام المستودع لدينا",
+        "targetSystem": "النظام المستهدف",
+        "targetSystemPlaceholder": "مثال: نظام إدارة المستودع",
+        "dataAccessed": "البيانات التي سيصل إليها",
+        "dataAccessedPlaceholder": "مثال: سجلات الطلبات وحالة التسليم، للقراءة فقط",
+        "justification": "لماذا هو مطلوب؟",
+        "justificationPlaceholder": "مثال: يحتاج فريقنا إلى حالة الطلبات دون تسجيل الدخول كشخص",
+        "capabilitySummary": "ما الذي ينبغي أن يكون قادرًا على فعله؟",
+        "capabilitySummaryPlaceholder": "مثال: قراءة الطلبات، واستلام أحداث الطلبات",
+        "environment": "البيئة",
+        "environmentUndeclared": "لم تُصرَّح بعد",
+        "environmentTest": "اختبار",
+        "environmentProduction": "إنتاج",
+        "save": "حفظ الطلب",
+        "saved": "تم حفظ الطلب.",
+        "empty": "لم يُقدَّم أي طلب بعد. يمكن لمقدّم الطلب إضافته ما دام الطلب قيد الانتظار."
       }
     },
     "resumes": {
@@ -7380,6 +7401,7 @@
       "unrestrict_attachment": "تم رفع تقييد الملف",
       "decision_note_edited": "تم تصحيح ملاحظة القرار",
       "handoff": "تم التسليم للتوفير",
+      "intake_completed": "اكتمل الطلب",
       "issuance_reported": "تم الإبلاغ عن الإصدار",
       "acknowledged": "تم تأكيد الإكمال"
     },

@@ -6,11 +6,17 @@ import api from './axios';
 export const listMyProvisioningRequests = () =>
   api.get('/me/signup-provisioning-requests').then((r) => r.data);
 
-export const createPartnerApplicationRequest = (note) =>
+export const createPartnerApplicationRequest = (note, intake) =>
   api.post('/me/signup-provisioning-requests', {
     kind: 'partner_application',
     ...(note ? { note } : {}),
+    ...(intake ? { intake } : {}),
   }).then((r) => r.data);
+
+// Group 19 second half, item 951 (D-1391): the applicant completes the
+// structured intake on their own pending request.
+export const completeProvisioningIntake = (id, intake) =>
+  api.post(`/me/signup-provisioning-requests/${encodeURIComponent(id)}/intake`, { intake }).then((r) => r.data);
 
 export const adminListProvisioningRequests = (params = {}) =>
   api.get('/admin/signup-provisioning-requests', { params }).then((r) => r.data);

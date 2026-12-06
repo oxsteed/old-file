@@ -1517,6 +1517,55 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   </ol>
                 </div>
                 <div>
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.provisioning.intake.title', { ns: NS })}</p>
+                  {!(req.useCase || req.targetSystem || req.dataAccessed || req.justification || req.capabilitySummary || req.environment) ? (
+                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.provisioning.intake.empty', { ns: NS })}</p>
+                  ) : (
+                    <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
+                      {req.useCase && (
+                        <div>
+                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.useCase', { ns: NS })}</dt>
+                          <dd dir="auto">{req.useCase}</dd>
+                        </div>
+                      )}
+                      {req.targetSystem && (
+                        <div>
+                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.targetSystem', { ns: NS })}</dt>
+                          <dd dir="auto">{req.targetSystem}</dd>
+                        </div>
+                      )}
+                      {req.dataAccessed && (
+                        <div>
+                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.dataAccessed', { ns: NS })}</dt>
+                          <dd dir="auto">{req.dataAccessed}</dd>
+                        </div>
+                      )}
+                      {req.justification && (
+                        <div>
+                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.justification', { ns: NS })}</dt>
+                          <dd dir="auto">{req.justification}</dd>
+                        </div>
+                      )}
+                      {req.capabilitySummary && (
+                        <div>
+                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.capabilitySummary', { ns: NS })}</dt>
+                          <dd dir="auto">{req.capabilitySummary}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.environment', { ns: NS })}</dt>
+                        <dd>
+                          {req.environment === 'test'
+                            ? t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })
+                            : req.environment === 'production'
+                              ? t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })
+                              : t('progressiveAccess.provisioning.intake.environmentUndeclared', { ns: NS })}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                </div>
+                <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.duplicates.title', { ns: NS })}</p>
                   {provDetail.duplicateOf && (
                     <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">

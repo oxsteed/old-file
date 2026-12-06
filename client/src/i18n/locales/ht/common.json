@@ -6632,6 +6632,27 @@
         "pending": "Emisyon an atant",
         "issued": "Emèt",
         "failed": "Echwe"
+      },
+      "intake": {
+        "title": "Demann ka itilizasyon",
+        "help": "Di revizè a pou kisa kont sa a ye, pou desizyon an pran ak tout enfòmasyon an.",
+        "useCase": "Pou kisa kont sa a ye?",
+        "useCasePlaceholder": "eg. Senkronizasyon lòd lannwit soti nan sistèm depo nou an",
+        "targetSystem": "Sistèm sib la",
+        "targetSystemPlaceholder": "eg. Sistèm jesyon depo",
+        "dataAccessed": "Done li pral manyen",
+        "dataAccessedPlaceholder": "eg. Dosye lòd ak estati livrezon, lekti sèlman",
+        "justification": "Poukisa li nesesè?",
+        "justificationPlaceholder": "eg. Ekip nou an bezwen estati lòd yo san yo pa konekte kòm yon moun",
+        "capabilitySummary": "Kisa li ta dwe kapab fè?",
+        "capabilitySummaryPlaceholder": "eg. Li lòd yo, resevwa evènman lòd yo",
+        "environment": "Anviwònman",
+        "environmentUndeclared": "Poko deklare",
+        "environmentTest": "Tès",
+        "environmentProduction": "Pwodiksyon",
+        "save": "Anrejistre demann lan",
+        "saved": "Demann lan anrejistre.",
+        "empty": "Poko gen demann yo bay. Aplikan an ka toujou ajoute l pandan demann lan annatant."
       }
     },
     "resumes": {
@@ -7380,6 +7401,7 @@
       "unrestrict_attachment": "Restriksyon fichye a retire",
       "decision_note_edited": "Nòt desizyon an korije",
       "handoff": "Remèt pou aprovizyonman",
+      "intake_completed": "Demann lan konplete",
       "issuance_reported": "Emisyon an rapòte",
       "acknowledged": "Konplèman an konfime"
     },

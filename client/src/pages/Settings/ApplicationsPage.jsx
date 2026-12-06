@@ -14,6 +14,7 @@ import ApplicationsInbox from '../../components/applications/ApplicationsInbox';
 import { accessAPI } from '../../api/access';
 import api from '../../api/axios';
 import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest } from '../../api/signupProvisioning';
+import ProvisioningIntakeForm from './ProvisioningIntakeForm';
 import { listMyInvitations, acceptInvitation, declineInvitation } from '../../api/businesses';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { useAuth } from '../../context/AuthContext';
@@ -753,6 +754,9 @@ function AccountApplications({ accountId, epoch }) {
                           )}
                           {req.decisionNote && (
                             <p className="mt-1 text-xs text-muted">{req.decisionNote}</p>
+                          )}
+                          {req.status === 'pending' && (
+                            <ProvisioningIntakeForm t={t} request={req} onSaved={() => load(true)} />
                           )}
                           {['approved', 'declined'].includes(req.status) && (
                             <RequestReceipt t={t} language={language} kind="provisioning" requestId={req.id} loadReceipt={getMyProvisioningReceipt} />
