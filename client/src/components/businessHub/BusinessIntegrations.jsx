@@ -836,15 +836,15 @@ export function BusinessIntegrations({ businessId }) {
                   ))}
                 </ul>
                 <div className="bi-form-group">
-                  <label>{t('businessHub.integrations.compareFrom')}</label>
-                  <select value={compareFrom} onChange={(e) => setCompareFrom(e.target.value)}>
+                  <label htmlFor="bi-compare-from">{t('businessHub.integrations.compareFrom')}</label>
+                  <select id="bi-compare-from" value={compareFrom} onChange={(e) => setCompareFrom(e.target.value)}>
                     <option value="">{t('businessHub.integrations.comparePick')}</option>
                     {versions.map((version) => (
                       <option key={version.version} value={version.version}>v{version.version}</option>
                     ))}
                   </select>
-                  <label>{t('businessHub.integrations.compareTo')}</label>
-                  <select value={compareTo} onChange={(e) => setCompareTo(e.target.value)}>
+                  <label htmlFor="bi-compare-to">{t('businessHub.integrations.compareTo')}</label>
+                  <select id="bi-compare-to" value={compareTo} onChange={(e) => setCompareTo(e.target.value)}>
                     <option value="">{t('businessHub.integrations.comparePick')}</option>
                     {versions.map((version) => (
                       <option key={version.version} value={version.version}>v{version.version}</option>
@@ -893,8 +893,9 @@ export function BusinessIntegrations({ businessId }) {
           <h4>{t('businessHub.integrations.addWebhook')}</h4>
           
           <div className="bi-form-group">
-            <label>{t('businessHub.integrations.webhookUrlRequired')}</label>
+            <label htmlFor="bi-webhook-url">{t('businessHub.integrations.webhookUrlRequired')}</label>
             <input
+              id="bi-webhook-url"
               type="url"
               value={webhookForm.url}
               onChange={(e) => setWebhookForm({ ...webhookForm, url: e.target.value })}
@@ -905,8 +906,8 @@ export function BusinessIntegrations({ businessId }) {
           </div>
 
           <div className="bi-form-group">
-            <label>{t('businessHub.integrations.webhookEnvironment')}</label>
-            <select value={webhookFormEnvironment} onChange={(e) => setWebhookFormEnvironment(e.target.value)}>
+            <label htmlFor="bi-webhook-environment">{t('businessHub.integrations.webhookEnvironment')}</label>
+            <select id="bi-webhook-environment" value={webhookFormEnvironment} onChange={(e) => setWebhookFormEnvironment(e.target.value)}>
               <option value="production">{t('businessHub.integrations.environmentProduction')}</option>
               <option value="test">{t('businessHub.integrations.environmentTest')}</option>
             </select>
