@@ -27,6 +27,7 @@
 const crypto = require('crypto');
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { markGate } = require('./scopeGates');
 const serviceAccountCredentials = require('../services/serviceAccountCredentials');
 
 const API_KEY_RE = /^oxs_live_[0-9a-f]{48}$/;
@@ -100,5 +101,15 @@ async function authenticateApiKey(req, res, next) {
     return next(e);
   }
 }
+
+// Route-scope gate marker (Group 19 slice 4 follow-up): the v1 business
+// surface authenticates by API key, not a user session, so the shared
+// user-session gates do not apply. This marker tells the route scope guard
+// the :businessId routes are gated: authenticateApiKey binds the request
+// to exactly one business (req.apiKey.businessId), and the v1 router's
+// ownBusiness check refuses any :businessId that is not the key's own.
+// Kind 'api-key' is deliberately not a user-session kind, so the guard's
+// session-ordering test does not apply to these routes.
+markGate(authenticateApiKey, 'api-key', 'business-api-key');
 
 module.exports = { authenticateApiKey, hashApiKey, API_KEY_RE };

@@ -556,6 +556,7 @@ describe('webhook retry action', () => {
     attempt_number: 2,
     completed_at: null,
     webhook_url: 'https://hooks.example.test/deliver',
+    webhook_secret: 'whsec_test_connector_retry',
     custom_headers: {},
     timeout_seconds: 10,
     webhook_is_active: true,
