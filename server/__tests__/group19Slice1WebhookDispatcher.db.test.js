@@ -188,7 +188,7 @@ ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
     const rows = await dispatcher.enqueueBusinessWebhookEvent({
       businessId,
       eventType: 'review.received',
-      payload: { event: 'review.received', review_id: 1 },
+      payload: { event: 'review.received', review_id: 900001 },
     });
     expect(rows).toHaveLength(1);
     expect(rows[0].webhook_id).toBe(webhookId);
@@ -200,7 +200,7 @@ ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
 
     const { rows: all } = await pool.query(
       `SELECT webhook_id FROM webhook_delivery_log
-        WHERE event_type = 'review.received' AND payload->>'review_id' = '1'`,
+        WHERE event_type = 'review.received' AND payload->>'review_id' = '900001'`,
     );
     expect(all.map(r => r.webhook_id)).toEqual([webhookId]);
   });
