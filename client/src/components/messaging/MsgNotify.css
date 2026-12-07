@@ -1,0 +1,280 @@
+/* Slice H (items 71-80): presence dots, notification settings, toasts.
+   Uses the shared --messages-* tokens with light fallbacks so the panel
+   matches the shell in both themes. No inline styles anywhere. */
+
+.msg-notify-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.msg-notify-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.msg-notify-avatar-wrap .msg-notify-presence {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  line-height: 0;
+}
+
+.msg-notify-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--messages-surface, #ffffff);
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.msg-notify-dot.online {
+  background: #22c55e;
+}
+
+.msg-notify-dot.offline {
+  background: #94a3b8;
+}
+
+.msg-notify-last-seen {
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+  white-space: nowrap;
+}
+
+.msg-notify-reply-time {
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+  margin: 2px 0 0;
+}
+
+.msg-notify-panel {
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 12px;
+  background: var(--messages-surface, #ffffff);
+  color: var(--messages-text, #0f172a);
+  padding: 12px;
+  margin: 8px 0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.msg-notify-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.msg-notify-panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0;
+}
+
+.msg-notify-panel-head button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.msg-notify-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.msg-notify-panel-loading {
+  font-size: 13px;
+  color: var(--messages-text-muted, #5b6678);
+  margin: 0;
+}
+
+.msg-notify-fieldset {
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msg-notify-fieldset legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 0 4px;
+}
+
+.msg-notify-radio,
+.msg-notify-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.msg-notify-radio input,
+.msg-notify-check input {
+  margin-top: 2px;
+  accent-color: #16a34a;
+}
+
+.msg-notify-check small {
+  display: block;
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-notify-hint {
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+  margin: 0;
+}
+
+.msg-notify-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.msg-notify-time-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-notify-time-row input,
+.msg-notify-time-row select {
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 13px;
+  background: var(--messages-surface, #ffffff);
+  color: var(--messages-text, #0f172a);
+}
+
+.msg-notify-text-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.msg-notify-text-label textarea {
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 13px;
+  resize: vertical;
+  background: var(--messages-surface, #ffffff);
+  color: var(--messages-text, #0f172a);
+}
+
+.msg-notify-sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 8px;
+  background: var(--messages-surface-muted, #f6f8fb);
+  color: var(--messages-text, #0f172a);
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.msg-notify-toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 60;
+  max-width: min(360px, calc(100vw - 32px));
+}
+
+.msg-notify-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 12px;
+  background: var(--messages-surface, #ffffff);
+  color: var(--messages-text, #0f172a);
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.msg-notify-toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.msg-notify-toast-sender {
+  font-size: 13px;
+  font-weight: 650;
+  margin: 0 0 2px;
+}
+
+.msg-notify-toast-preview {
+  font-size: 13px;
+  color: var(--messages-text-muted, #5b6678);
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.msg-notify-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.msg-notify-toast-reply {
+  border: 0;
+  border-radius: 8px;
+  background: #16a34a;
+  color: #ffffff;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-notify-toast-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .msg-notify-toasts {
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+    max-width: none;
+  }
+}

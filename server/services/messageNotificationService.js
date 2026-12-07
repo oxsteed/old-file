@@ -23,10 +23,21 @@ async function enqueueMessageNotification({
 }) {
   if (!messageId || !conversationId || !recipientId) return false;
 
+  // Slice H (item 74): a per-conversation email digest holds the outbox row
+  // for 1 hour; the worker then sends only if the message is still unread.
+  // The lookup is best-effort so a prefs failure never blocks the enqueue.
+  let delayMinutes = 0;
+  try {
+    const { getDigestDelayMinutes } = require('./msgNotifyService');
+    delayMinutes = await getDigestDelayMinutes(dbClient, recipientId, conversationId);
+  } catch {
+    delayMinutes = 0;
+  }
+
   await dbClient.query(
     `INSERT INTO message_notification_outbox
-       (message_id, conversation_id, recipient_id, payload)
-     VALUES ($1, $2, $3, $4::jsonb)
+       (message_id, conversation_id, recipient_id, payload, next_attempt_at)
+     VALUES ($1, $2, $3, $4::jsonb, NOW() + ($5::integer * INTERVAL '1 minute'))
      ON CONFLICT (message_id, recipient_id) DO NOTHING`,
     [
       messageId,
@@ -38,7 +49,9 @@ async function enqueueMessageNotification({
         senderName: senderName || 'OxSteed',
         body: String(body || '').slice(0, 280),
         actionUrl: actionUrl || `/messages/${conversationId}`,
+        digestDelayed: delayMinutes > 0,
       }),
+      delayMinutes,
     ]
   );
   return true;

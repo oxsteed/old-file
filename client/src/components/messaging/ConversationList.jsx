@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { MessageSquare, RotateCcw } from 'lucide-react';
 import { formatInboxTime } from '../../utils/inboxTimeFormat';
 import { conversationDisplayName, conversationPreview } from './messengerShellState';
+import PresenceDot from './PresenceDot';
 
 /**
  * Shared conversation list for /messages and Business Hub Deals.
@@ -20,6 +21,9 @@ export default function ConversationList({
   restorePendingId = null,
   restoreLabel = null,
   className = '',
+  // Slice H (item 71): presence map keyed by user id; default rows show a
+  // dot on the avatar when the counterpart id is known.
+  presence = null,
 }) {
   const { t } = useTranslation();
 
@@ -72,8 +76,13 @@ export default function ConversationList({
             className={`messages-row sms-conversation-row${unread ? ' unread' : ''}${isActive ? ' active' : ''}`}
             aria-current={isActive ? 'page' : undefined} data-track="ui.dbc4186eb0.1"
           >
-            <div className="messages-avatar">
-              {(name || '?').charAt(0).toUpperCase()}
+            <div className="msg-notify-avatar-wrap">
+              <div className="messages-avatar">
+                {(name || '?').charAt(0).toUpperCase()}
+              </div>
+              {conv.other_user_id && presence ? (
+                <PresenceDot presence={presence[String(conv.other_user_id)]} />
+              ) : null}
             </div>
             <div className="messages-row-main">
               <div className="messages-row-top">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
@@ -21,6 +21,10 @@ import PartsListPanel from './PartsListPanel';
 import SharedCartCard from './SharedCartCard.jsx';
 import ProviderMessengerToolbar from './ProviderMessengerToolbar';
 import MessageBubbleActions from './MessageBubbleActions';
+import PresenceDot, { LastSeenText } from './PresenceDot';
+import NotificationSettingsPanel from './NotificationSettingsPanel';
+import { usePresence } from './usePresence';
+import { formatReplyDuration } from '../../utils/msgNotify';
 import ReportModal from '../ReportModal';
 import ConversationContactDrawer from './ConversationContactDrawer';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
@@ -99,6 +103,10 @@ export default function ConversationThread({
   const [showCreditRefund, setShowCreditRefund] = useState(false);
   const [refundTarget, setRefundTarget] = useState(null);
   const [showContactDrawer, setShowContactDrawer] = useState(false);
+  // Slice H (items 71-73): presence, reply-time line, per-conversation
+  // notification settings.
+  const [showNotifyPanel, setShowNotifyPanel] = useState(false);
+  const [replyStats, setReplyStats] = useState(null);
   const [showQuoteSchedule, setShowQuoteSchedule] = useState(false);
   const [schedulingQuote, setSchedulingQuote] = useState(null);
   const [proposingBookingId, setProposingBookingId] = useState(null);
@@ -132,6 +140,26 @@ export default function ConversationThread({
     handleInputChange, handleBlur, sendMessage, retryMessage,
     handleThreadScroll, scrollToLatest, user,
   } = chat;
+
+  // Slice H (item 71): presence for the counterpart, refreshed on the
+  // shared socket. Slice H (item 72): median first-reply latency for the
+  // provider side, shown only to the customer side of the thread.
+  const threadPresence = usePresence(otherUserId ? [otherUserId] : []);
+  useEffect(() => {
+    if (!conversationId || isBusinessConversation || role === 'helper' || !otherUserId) {
+      setReplyStats(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api.get(`/messages/notify/conversations/${conversationId}/reply-stats`)
+      .then(({ data }) => { if (!cancelled) setReplyStats(data || null); })
+      .catch(() => { if (!cancelled) setReplyStats(null); });
+    return () => { cancelled = true; };
+  }, [conversationId, isBusinessConversation, role, otherUserId]);
+
+  const replyDuration = replyStats?.medianMinutes != null
+    ? formatReplyDuration(replyStats.medianMinutes)
+    : null;
 
   const artifactConversationId = isBusinessConversation ? legacyConversationId : conversationId;
   const isBusinessCustomerConversation = !isBusinessConversation || businessConversationType === 'customer';
@@ -299,8 +327,13 @@ export default function ConversationThread({
           {t('common.back')}
         </button>
         <div className="messages-thread-person">
-          <div className={`messages-avatar${role === 'helper' ? ' helper' : ''}`}>
-            {(otherName || '?').charAt(0).toUpperCase()}
+          <div className="msg-notify-avatar-wrap">
+            <div className={`messages-avatar${role === 'helper' ? ' helper' : ''}`}>
+              {(otherName || '?').charAt(0).toUpperCase()}
+            </div>
+            {otherUserId ? (
+              <PresenceDot presence={threadPresence[String(otherUserId)]} />
+            ) : null}
           </div>
           <div className="min-w-0">
             {profileHref ? (
@@ -312,6 +345,16 @@ export default function ConversationThread({
                 {otherName || (role === 'helper' ? t('messages.customer') : t('common.helper'))}
               </h1>
             )}
+            {otherUserId ? (
+              <LastSeenText presence={threadPresence[String(otherUserId)]} />
+            ) : null}
+            {replyDuration ? (
+              <p className="msg-notify-reply-time">
+                {replyDuration.unit === 'minutes' && t('msgNotify.typicallyRepliesMinutes', { count: replyDuration.value })}
+                {replyDuration.unit === 'hours' && t('msgNotify.typicallyRepliesHours', { count: replyDuration.value })}
+                {replyDuration.unit === 'days' && t('msgNotify.typicallyRepliesDays', { count: replyDuration.value })}
+              </p>
+            ) : null}
             {helperBusiness && (
               <p className="messages-business">
                 {role === 'helper' ? t('messages.via', { name: helperBusiness }) : helperBusiness}
@@ -328,6 +371,20 @@ export default function ConversationThread({
           </div>
         </div>
         <div className="messages-thread-actions">
+          {/* Slice H (item 73): per-conversation notification settings. */}
+          {!isBusinessConversation ? (
+            <button
+              type="button"
+              className={`messages-thread-action-icon${showNotifyPanel ? ' on' : ''}`}
+              onClick={() => setShowNotifyPanel((value) => !value)}
+              aria-pressed={showNotifyPanel}
+              aria-label={t('msgNotify.conversationNotifications')}
+              title={t('msgNotify.conversationNotifications')} data-track="ui.5e3226263f.5a"
+            >
+              <Bell size={16} aria-hidden />
+              <span className="messages-thread-action-label">{t('msgNotify.notifications')}</span>
+            </button>
+          ) : null}
           {archiveAction ? (
             <button
               type="button"
@@ -381,6 +438,14 @@ export default function ConversationThread({
           </button>
         </div>
       </header>
+
+      {showNotifyPanel && !isBusinessConversation ? (
+        <NotificationSettingsPanel
+          mode="conversation"
+          conversationId={conversationId}
+          onClose={() => setShowNotifyPanel(false)}
+        />
+      ) : null}
 
       {loadError && (
         <div className="messages-inline-alert" role="alert">
