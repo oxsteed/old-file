@@ -1,0 +1,375 @@
+/* Message search styles (slice G, items 61-70). Imported by
+   ConversationSearch and ConversationListSearch. Uses the shared messenger
+   theme tokens; no inline styles. */
+
+.msg-search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.msg-search-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.msg-search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+  border-radius: 0.6rem;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #0f172a);
+}
+
+.msg-search-input-wrap:focus-within {
+  border-color: var(--color-primary, #ea580c);
+  outline: 2px solid var(--color-primary, #ea580c);
+  outline-offset: 1px;
+}
+
+.msg-search-input-wrap svg {
+  flex: none;
+  color: var(--color-text-muted, #64748b);
+}
+
+.msg-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.msg-search-input::placeholder {
+  color: var(--color-text-muted, #64748b);
+}
+
+.msg-search-count {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #64748b);
+  white-space: nowrap;
+}
+
+.msg-search-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
+
+.msg-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+  border-radius: 0.5rem;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #0f172a);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.msg-search-btn:hover {
+  background: var(--color-surface-2, #f1f5f9);
+}
+
+.msg-search-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.msg-search-btn.active {
+  border-color: var(--color-primary, #ea580c);
+  background: var(--color-primary-bg, rgba(234, 88, 12, 0.08));
+  color: var(--color-primary, #ea580c);
+}
+
+.msg-search-icon-btn {
+  padding: 0.3rem 0.45rem;
+}
+
+.msg-search-kbd {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+  border-bottom-width: 2px;
+  border-radius: 0.35rem;
+  background: var(--color-surface-2, #f1f5f9);
+  color: var(--color-text-muted, #64748b);
+  white-space: nowrap;
+}
+
+/* In-thread search panel (item 61) */
+.msg-thread-search {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+  background: var(--color-surface, #fff);
+}
+
+.msg-thread-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 12rem;
+  overflow-y: auto;
+  margin-top: 0.25rem;
+}
+
+.msg-thread-search-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-text, #0f172a);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.msg-thread-search-result:hover {
+  background: var(--color-surface-2, #f1f5f9);
+}
+
+.msg-thread-search-result.active {
+  border-color: var(--color-primary, #ea580c);
+  background: var(--color-primary-bg, rgba(234, 88, 12, 0.08));
+}
+
+.msg-thread-search-result mark,
+.msg-list-search-result mark {
+  background: #fde68a;
+  color: inherit;
+  border-radius: 0.2rem;
+  padding: 0 0.1rem;
+}
+
+.msg-thread-search-meta {
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #64748b);
+}
+
+/* List search filters (items 62, 63, 67, 68) */
+.msg-list-search {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+}
+
+.msg-search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.msg-search-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--color-text, #0f172a);
+  cursor: pointer;
+}
+
+.msg-search-filter input[type="checkbox"] {
+  accent-color: var(--color-primary, #ea580c);
+}
+
+.msg-search-date,
+.msg-search-select {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+  border-radius: 0.5rem;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #0f172a);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.msg-search-date-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--color-text-muted, #64748b);
+}
+
+.msg-search-toggle {
+  margin-left: auto;
+}
+
+/* Saved searches (item 65) */
+.msg-saved-searches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.msg-saved-searches-label {
+  font-size: 0.82rem;
+  color: var(--color-text-muted, #64748b);
+}
+
+.msg-saved-search-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.msg-saved-search-delete {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted, #64748b);
+  font: inherit;
+  cursor: pointer;
+  padding: 0 0.1rem;
+}
+
+.msg-saved-search-delete:hover {
+  color: #dc2626;
+}
+
+.msg-save-search-form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.msg-save-search-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+  border-radius: 0.5rem;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #0f172a);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+/* Global search results (item 66) and counts / empty state (item 69) */
+.msg-list-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.msg-list-search-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--color-border, rgba(148, 163, 184, 0.35));
+  border-radius: 0.6rem;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #0f172a);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.msg-list-search-result:hover {
+  border-color: var(--color-primary, #ea580c);
+}
+
+.msg-list-search-result-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.msg-list-search-result-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-list-search-result-time {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #64748b);
+}
+
+.msg-list-search-result-snippet {
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--color-text, #0f172a);
+}
+
+.msg-list-search-result-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #64748b);
+}
+
+.msg-list-search-result-flag {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--color-surface-2, #f1f5f9);
+}
+
+.msg-search-empty {
+  padding: 0.9rem 0.6rem;
+  text-align: center;
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.88rem;
+}
+
+.msg-search-empty p {
+  margin: 0.25rem 0;
+}
+
+.msg-search-empty-suggestion {
+  color: var(--color-text, #0f172a);
+}
+
+/* Active-match bubble highlight (item 61, D-1519) */
+.messages-bubble-wrap.msg-search-match {
+  outline: 2px solid var(--color-primary, #ea580c);
+  outline-offset: 2px;
+  border-radius: 0.6rem;
+}
+
+.messages-bubble-wrap.msg-search-active {
+  outline: 2px solid var(--color-primary, #ea580c);
+  outline-offset: 2px;
+  border-radius: 0.6rem;
+  background: var(--color-primary-bg, rgba(234, 88, 12, 0.08));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-search-btn,
+  .msg-thread-search-result,
+  .msg-list-search-result {
+    transition: none;
+  }
+}

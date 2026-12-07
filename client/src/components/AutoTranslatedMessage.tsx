@@ -17,6 +17,8 @@ interface AutoTranslatedMessageProps {
   className?: string;
   /** Bubble text color inherits from parent; this is for the translation bar only */
   compact?: boolean;
+  /** Slice I (item 84): per-conversation target language; falls back to the UI language. */
+  targetLanguage?: string | null;
 }
 
 // In-memory cache of translation results, keyed by message id + target language.
@@ -88,9 +90,14 @@ export default function AutoTranslatedMessage({
   isOwnMessage = false,
   className = '',
   compact = false,
+  targetLanguage = null,
 }: AutoTranslatedMessageProps) {
   const { t, i18n } = useTranslation();
-  const target = primaryLanguageTag(i18n.language);
+  // Slice I (item 84): a per-conversation target language overrides the UI
+  // language; 'auto' (or null) follows the UI language.
+  const target = primaryLanguageTag(
+    targetLanguage && targetLanguage !== 'auto' ? targetLanguage : i18n.language
+  );
 
   const shouldFetch = Boolean(
     enabled &&

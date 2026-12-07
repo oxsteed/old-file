@@ -29,6 +29,11 @@ export default function BookingRequestCard({
   onAccepted = null,
   onDeclined = null,
   onProposeTime,
+  // Slice E (item 49): one-tap Reschedule opens the availability picker
+  // prefilled with the current slot. Optional like onAccepted/onDeclined:
+  // callers without a reschedule flow (helper profile chat) omit it and
+  // the button stays hidden behind the typeof guard below.
+  onReschedule = null,
   readOnly = false,
   compact = false,
 }) {
@@ -292,6 +297,20 @@ export default function BookingRequestCard({
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> : <X className="w-3.5 h-3.5" aria-hidden />}
             {t('helperProfile.messenger.bookingCancel')}
+          </button>
+        </div>
+      ) : null}
+
+      {!readOnly && status === 'accepted' && typeof onReschedule === 'function' ? (
+        <div className="messenger-booking-card__actions">
+          <button
+            type="button"
+            className="messenger-booking-card__btn messenger-booking-card__btn--ghost"
+            disabled={busy}
+            onClick={() => onReschedule({ booking })} data-track-private
+          >
+            <Calendar className="w-3.5 h-3.5" aria-hidden />
+            {t('msgMoney.booking.reschedule')}
           </button>
         </div>
       ) : null}

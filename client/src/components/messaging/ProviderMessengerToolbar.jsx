@@ -65,10 +65,12 @@ export default function ProviderMessengerToolbar({
           <span className="hide-sm">{t('messages.creditRefund.button')}</span>
         </button>
       ) : null}
-      <button type="button" className="messages-quote-share-btn" onClick={onContact} title={t('messages.contactDrawer.title')} data-track="ui.8e7101cbfa.8">
-        <UserRound size={14} aria-hidden />
-        <span className="hide-sm">{t('messages.contactDrawer.button')}</span>
-      </button>
+      {onContact ? (
+        <button type="button" className="messages-quote-share-btn" onClick={onContact} title={t('messages.contactDrawer.title')} data-track="ui.8e7101cbfa.8">
+          <UserRound size={14} aria-hidden />
+          <span className="hide-sm">{t('messages.contactDrawer.button')}</span>
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -25,13 +25,19 @@ export async function restoreBusinessConversation(businessId, conversationId) {
   return response.data;
 }
 
-export async function uploadBusinessMessageAttachment(businessId, conversationId, file) {
+// Slice D (item 34): options.onUploadProgress receives axios progress
+// events and options.signal (AbortController) cancels the upload.
+export async function uploadBusinessMessageAttachment(businessId, conversationId, file, options = {}) {
   const form = new FormData();
   form.append('file', file);
   const response = await api.post(
     `/businesses/${businessId}/messages/${conversationId}/attachments`,
     form,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      ...(options.onUploadProgress ? { onUploadProgress: options.onUploadProgress } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+    },
   );
   return response.data;
 }

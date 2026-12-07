@@ -143,6 +143,14 @@ function buildSchedule() {
     ['lenderMaturitySweep',
       (options) => require('../services/lender/workerJobs').matureCommitments(options),
       24 * 60 * 60 * 1000, { limit: 200 }],
+    // Slice C (msg 26, D-1474): deliver due scheduled messages every
+    // minute. Each pass is fenced and claims rows with SKIP LOCKED, so
+    // replicas never double-send; the thread-load due-check in
+    // getMessages is the backstop when the worker is down.
+    ['deliverScheduledMessages',
+      (options) => require('../services/scheduledMessageDelivery')
+        .deliverDueScheduledMessages(require('../db'), options),
+      60 * 1000, { limit: 50 }],
   ];
 }
 

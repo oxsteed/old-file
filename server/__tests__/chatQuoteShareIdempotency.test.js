@@ -82,6 +82,7 @@ test('replays a quick-built quote without creating another quote or message', as
     .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: 'customer-1', helper_id: 'provider-1', business_id: null, job_id: null }] }) // message participant check
     .mockResolvedValueOnce({ rows: [message] }) // message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
+    .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
     .mockResolvedValueOnce({ rows: [] }) // message notification outbox (inside message transaction)
     .mockResolvedValueOnce({ rows: [share] }) // share audit insert
     .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: 'customer-1', helper_id: 'provider-1', business_id: null, job_id: null }] }) // retry participant check
@@ -159,6 +160,7 @@ test('share audit ON CONFLICT predicate matches migration 547 partial index pred
     .mockResolvedValueOnce({ rows: [conversation] }) // message participant check
     .mockResolvedValueOnce({ rows: [message] }) // message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
+    .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
     .mockResolvedValueOnce({ rows: [] }) // message notification outbox (inside message transaction)
     .mockResolvedValueOnce({ rows: [share] }); // share audit insert
 

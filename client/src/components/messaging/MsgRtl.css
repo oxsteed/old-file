@@ -1,0 +1,52 @@
+/* Slice I (item 86): RTL layout support for Arabic in bubbles, list rows,
+   and the composer. Applied through dir="rtl" on the thread, list, and
+   composer elements, never a global document flip. */
+
+/* Flip the bubble alignment axis under RTL. */
+[dir="rtl"] .messages-bubble-wrap.mine {
+  align-items: flex-end;
+}
+
+[dir="rtl"] .messages-bubble-wrap.theirs {
+  align-items: flex-start;
+}
+
+[dir="rtl"] .messages-bubble {
+  text-align: right;
+}
+
+/* List rows read right to left: avatar on the right, time on the left. */
+[dir="rtl"] .messages-row {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .messages-row-main {
+  text-align: right;
+}
+
+[dir="rtl"] .messages-row-top {
+  flex-direction: row-reverse;
+}
+
+/* Composer: text and tools read right to left. */
+[dir="rtl"] .messages-composer-row {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .messages-composer textarea {
+  text-align: right;
+  direction: rtl;
+}
+
+[dir="rtl"] .messages-composer-tools {
+  flex-direction: row-reverse;
+}
+
+/* Thread header keeps the back control on the reading-start side. */
+[dir="rtl"] .messages-thread-head {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .messages-thread-actions {
+  flex-direction: row-reverse;
+}
