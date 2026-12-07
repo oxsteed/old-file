@@ -418,6 +418,12 @@ async function requestLevelChange({ key, level, reason, adminId, req }) {
   return result;
 }
 
+function assertSecondStage(stage) {
+  if (stage !== 'second') {
+    throw new AppError('This request has no recorded proposer, so it cannot be approved. Request it again.', 409, 'access_control_first_approval_required');
+  }
+}
+
 async function lockPendingChange(client, changeId) {
   const { rows } = await client.query(
     `SELECT * FROM platform_feature_level_changes WHERE id = $1 FOR UPDATE`,
@@ -452,7 +458,12 @@ async function approveChange({ changeId, adminId, note, req }) {
       first_approved_by: change.first_approved_by || change.requested_by,
       second_approved_by: change.second_approved_by || null,
     };
-    const { fields } = approvalFieldsFor(approvalRecord, adminId);
+    const { stage, fields } = approvalFieldsFor(approvalRecord, adminId);
+    // Fail closed: with no proposer on record (requested_by cleared when that
+    // admin was deleted) the shared helper resolves the FIRST stage and returns
+    // no second-approval fields, which would apply this with no recorded
+    // second approver. Dual approval means two people; refuse instead.
+    assertSecondStage(stage);
     const def = requireDefinition(change.feature_key);
     const row = await lockFeatureRow(client, change.feature_key);
     if (row.access_level !== change.from_level) {
@@ -675,7 +686,12 @@ async function approveLegalHoldClear({ clearId, adminId, note, req }) {
       first_approved_by: clear.first_approved_by || clear.requested_by,
       second_approved_by: clear.second_approved_by || null,
     };
-    const { fields } = approvalFieldsFor(approvalRecord, adminId);
+    const { stage, fields } = approvalFieldsFor(approvalRecord, adminId);
+    // Fail closed: with no proposer on record (requested_by cleared when that
+    // admin was deleted) the shared helper resolves the FIRST stage and returns
+    // no second-approval fields, which would apply this with no recorded
+    // second approver. Dual approval means two people; refuse instead.
+    assertSecondStage(stage);
     if (note) {
       await client.query('UPDATE platform_feature_legal_hold_clears SET decision_note = $2 WHERE id = $1', [clearId, String(note).slice(0, 1000)]);
     }
