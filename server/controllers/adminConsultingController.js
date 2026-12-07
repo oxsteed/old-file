@@ -350,6 +350,16 @@ exports.updateSessionDetails = async (req, res) => {
   const { id } = req.params;
   const { status, consultant_assigned_id, scheduled_at, notes, meeting_url } = req.body;
 
+  // Group 10 Slice E (G10-30 residual, D-1427): the engagement date moves
+  // only through an approved engagement-deadline change request. A silent
+  // admin edit here used to rewrite scheduled_at with no approval, no
+  // notice, and no history row, so it is refused outright. Initial
+  // scheduling still lives on PATCH /admin/requests/:id/status (the admin
+  // scheduler UI) and on session creation.
+  if (scheduled_at !== undefined && scheduled_at !== null) {
+    return res.status(400).json({ error: 'Move the engagement date through an approved change request', code: 'scheduled_at_change_request_only' });
+  }
+
   try {
     // Verify session exists
     const sessionCheck = await db.query(
@@ -419,12 +429,6 @@ exports.updateSessionDetails = async (req, res) => {
       }
     }
 
-    if (scheduled_at) {
-      updates.push(`scheduled_at = $${paramIndex}`);
-      values.push(scheduled_at);
-      paramIndex++;
-    }
-
     if (meeting_url !== undefined) {
       updates.push(`meeting_url = $${paramIndex}`);
       values.push(meeting_url);
@@ -471,7 +475,7 @@ exports.updateSessionDetails = async (req, res) => {
     logger.info('Consulting session updated', {
       adminId: req.user?.id,
       sessionId: id,
-      updates: { status, consultant_assigned_id, scheduled_at },
+      updates: { status, consultant_assigned_id },
     });
 
     return res.json(result.rows[0]);
@@ -845,6 +849,38 @@ exports.listPurchases = async (req, res) => {
   } catch (err) {
     logger.error('Error listing consulting purchases', { err });
     return res.status(500).json({ error: 'Failed to fetch purchases' });
+  }
+};
+
+/**
+ * List session payments for the admin payments page
+ * GET /api/consulting/admin/payments
+ * Group 10 Slice E (G10-39 residual, D-1430): POST /consulting/refund
+ * existed server-side with no admin UI calling it. The refund action on
+ * the payments page needs the consulting_payments rows themselves (the
+ * purchases tab lists consulting_purchases, a different table), so this
+ * endpoint lists them with the payer attached. Refunds stay on the
+ * existing refund endpoint, which requires the issue_refunds grant and
+ * refuses anything that is not a completed Stripe payment.
+ */
+exports.listPayments = async (req, res) => {
+  try {
+    const result = await db.query(`
+      SELECT cp.id, cp.session_scheduled_id, cp.amount_cents, cp.service_tier,
+             cp.status, cp.stripe_payment_intent_id, cp.refund_reason,
+             cp.refunded_at, cp.created_at,
+             cs.user_id AS payer_user_id, cs.email AS payer_email,
+             cs.first_name AS payer_first_name, cs.last_name AS payer_last_name
+        FROM consulting_payments cp
+        LEFT JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
+        LEFT JOIN consulting_sessions cs ON cs.id = css.session_id
+       ORDER BY cp.created_at DESC
+       LIMIT 100
+    `);
+    return res.json(result.rows);
+  } catch (err) {
+    logger.error('Error listing consulting payments', { err });
+    return res.status(500).json({ error: 'Failed to fetch payments' });
   }
 };
 

@@ -29418,7 +29418,8 @@
     "types": {
       "scope_revision": "Revizyon dimansyon",
       "deadline_adjustment": "Ajisteman dat limit",
-      "additional_fee": "Frè anplis"
+      "additional_fee": "Frè anplis",
+      "engagement_deadline": "Dat limit angajman an"
     },
     "milestone": "Etap",
     "wholeEngagement": "Tout travay la",
@@ -42505,7 +42506,19 @@
     "statActivePackages": "Pakè aktif",
     "statPendingPayments": "Peman annatant",
     "statRefundsIssued": "Ranbousman yo bay",
-    "toastUpdateFailed": "Pa t kapab mete pake a ajou"
+    "toastUpdateFailed": "Pa t kapab mete pake a ajou",
+    "tabPayments": "Peman sesyon yo",
+    "noPayments": "Pa gen peman sesyon pou kounye a",
+    "noPaymentsSub": "Peman sesyon ki konplete yo ap parèt isit la lè kliyan yo peye pou yon sesyon ki pwograme.",
+    "thPaymentId": "Peman",
+    "refund": "Ranbouse",
+    "refundConfirm": "Bay ranbousman an",
+    "refundReasonPlaceholder": "Rezon ranbousman an (obligatwa)",
+    "refundDone": "Ranbousman an bay",
+    "refundFailed": "Nou pa t ka bay ranbousman an",
+    "refundPending": "Ranbousman an ap trete",
+    "statusRefunded": "ranbouse",
+    "statusProcessing": "ap trete"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reklamasyon an mete ajou",

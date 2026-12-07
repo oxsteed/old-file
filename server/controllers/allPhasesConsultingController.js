@@ -180,39 +180,11 @@ exports.addSessionNote = async (req, res) => {
   }
 };
 
-// PHASE 3: Update Session Phase
-exports.updateSessionPhase = async (req, res) => {
-  const { session_id, current_phase, progress_pct } = req.body;
-  try {
-    const result = await db.query(
-      `INSERT INTO consulting_session_phases (session_id, current_phase, progress_pct)
-       VALUES ($1, $2, $3) ON CONFLICT (session_id) DO UPDATE SET current_phase=$2, progress_pct=$3, updated_at=NOW()
-       RETURNING *`,
-      [session_id, current_phase, progress_pct || 0]
-    );
-    logger.info('Session phase updated', { session_id, current_phase });
-    res.json(result.rows[0]);
-  } catch (err) {
-    logger.error('Error updating session phase', { error: err.message });
-    res.status(500).json({ error: 'Failed to update phase' });
-  }
-};
-
-// PHASE 3: Add Deliverable
-exports.addDeliverable = async (req, res) => {
-  const { session_id, name, description, deliverable_type, due_date } = req.body;
-  try {
-    const result = await db.query(
-      `INSERT INTO consulting_deliverables (session_id, name, description, deliverable_type, due_date)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [session_id, name, description, deliverable_type, due_date]
-    );
-    res.json(result.rows[0]);
-  } catch (err) {
-    logger.error('Error adding deliverable', { error: err.message });
-    res.status(500).json({ error: 'Failed to add deliverable' });
-  }
-};
+// Group 10 Slice E (G10-B2, D-1431): the legacy admin addDeliverable
+// endpoint is deleted (see consultingAllPhases.js) — it bypassed the Slice E
+// deliverable flow with no proposal link, no notification, and no history
+// row. (G10-39 residual, D-1430): updateSessionPhase is deleted too — the
+// phase integer is superseded by the milestone board. Both had zero UI callers.
 
 // PHASE 3: Add Action Item
 exports.addActionItem = async (req, res) => {

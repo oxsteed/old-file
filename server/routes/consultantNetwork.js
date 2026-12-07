@@ -19,9 +19,10 @@ router.put('/profile', authenticate, controller.upsertMyConsultantProfile);
 router.get('/dashboard', authenticate, controller.getMyConsultantDashboard);
 router.patch('/referrals/:requestId', authenticate, controller.updateMyReferral);
 
-// Group 10 Slice A (501-510).
-router.get('/readiness', authenticate, controller.getMyConsultantReadiness);
-router.get('/pricing-summary', authenticate, controller.getMyConsultantPricingSummary);
+// Group 10 Slice A (501-510). Group 10 Slice E (G10-39 residual,
+// D-1430): the standalone /readiness and /pricing-summary endpoints are
+// deleted — zero UI callers; the dashboard payload already embeds both
+// (readiness + pricingSummary), and the tests now assert them there.
 router.get('/portfolio', authenticate, controller.listMyPortfolio);
 router.post('/portfolio', authenticate, controller.createPortfolioItem);
 router.put('/portfolio/:itemId', authenticate, controller.updatePortfolioItem);

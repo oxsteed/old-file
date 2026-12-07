@@ -15,7 +15,9 @@ router.get('/packages', generalLimiter, consultingPaymentController.getPackages)
 // Review P2-7-F07: consulting payment intent/confirm are checkout surfaces.
 router.post('/payment-intent', strictLimiter, authenticate, checkRestrictions('checkout'), consultingPaymentController.createPaymentIntent);
 router.post('/confirm-payment', strictLimiter, authenticate, checkRestrictions('checkout'), consultingPaymentController.confirmPayment);
-router.get('/payment/:paymentId/status', authenticate, consultingPaymentController.getPaymentStatus);
+// Group 10 Slice E (G10-39 residual, D-1430): GET /payment/:paymentId/status
+// (getPaymentStatus) is deleted — zero UI callers; the only wrapper lived
+// in client/src/api/consultingPayment.js.
 // T25-F01: consulting refunds require the issue_refunds grant, like all other
 // refund paths, not just an admin role.
 // ADM-040: impersonated sessions cannot issue refunds.

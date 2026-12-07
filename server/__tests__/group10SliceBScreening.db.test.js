@@ -181,10 +181,13 @@ describeDb('Group 10 Slice B: screen inquiries', () => {
     expect(unaddressed.body.consultant_assigned_id).toBeNull();
   });
 
-  test('511: sessions intake accepts consultant_id and stores it', async () => {
+  test('511: the legacy POST /consulting/submit intake route is deleted (G10-39 residual, D-1430)', async () => {
+    // The live intake is POST /consulting/business-launch/submit (covered
+    // above); the legacy route that created a consulting_session directly
+    // had zero UI callers, so it 404s now.
     const consultant = await addApprovedConsultant();
     const client = await addUser();
-    const res = await request(app)
+    await request(app)
       .post('/api/consulting/submit')
       .set('x-test-user', client)
       .send({
@@ -192,12 +195,7 @@ describeDb('Group 10 Slice B: screen inquiries', () => {
         first_name: 'Casey', last_name: 'Client',
         consultant_id: consultant,
       })
-      .expect(201);
-    expect(res.body.consultant_assigned_id).toBe(consultant);
-    const stored = await db.query(
-      'SELECT consultant_assigned_id FROM consulting_sessions WHERE id = $1', [res.body.id],
-    );
-    expect(stored.rows[0].consultant_assigned_id).toBe(consultant);
+      .expect(404);
   });
 
   test('512: fit assessment saves, updates, validates, and is scoped to the assignee', async () => {

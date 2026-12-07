@@ -740,7 +740,8 @@ app.use('/api/qr-codes',     qrCodesRoutes);
 // CONSULTING_ENABLED=false still 503s.
 const requireConsultingLaunched = require('./middleware/featureFlags').requireFeatureEnabled('Consulting', 'CONSULTING_ENABLED', true);
 // NOTE: specific /api/consulting routers must mount before consultingRoutes,
-// whose GET /:id would otherwise swallow /consultants, /packages, /analytics.
+// whose routes would otherwise shadow more specific mounts. (Group 10
+// Slice E, D-1430: the old GET /:id catch-all is deleted.)
 app.use('/api/consulting',   requireConsultingLaunched, consultingPaymentRoutes);
 app.use('/api/quote-requests', quoteRequestsRoutes);
 app.use('/api/consulting',   requireConsultingLaunched, consultingAllPhasesRoutes);

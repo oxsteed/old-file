@@ -9,6 +9,7 @@ const { csvCell } = require('../utils/csv');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess } = require('../services/access/consultantGate');
 const { getCutFloorBps, effectiveCutBps, clampCutBps } = require('../services/consultantCutService');
+const { checkConsultantCapacity } = require('../utils/consultingCapacity');
 const {
   createPayoutForCompletedRequest,
   attemptPayout,
@@ -631,6 +632,23 @@ async function assignConsultant(req, res) {
         return res.status(409).json({ error: 'Consultant minimum package requirement is higher than this launch package.' });
       }
 
+      // Group 10 Slice E (G10-31 residual, D-1429): the referral-limit
+      // count is not a capacity check. The consultant must also have
+      // bookable time: an active recurring-availability row with at
+      // least one unblocked day inside the next 14 days. A consultant
+      // with no availability configured (or fully blocked) cannot be
+      // assigned, or the client is matched with someone they can never
+      // book. Fail closed: an unavailable consultant is a 409, and the
+      // admin picks someone with open time.
+      const capacity = await checkConsultantCapacity(client, consultant_user_id);
+      if (!capacity.available) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This consultant has no bookable availability in the next 14 days.',
+          code: 'consultant_no_availability',
+        });
+      }
+
       // G10-8 (D-938, D-963): an explicit admin-assigned cut is an
       // audited admin action (referral log below) and stands as written;
       // the fallback to the consultant's default is floored unless an
@@ -706,20 +724,11 @@ async function assignConsultant(req, res) {
         logger.warn('Failed to send consultant assignment email', { id, consultant_user_id, err: err.message });
       });
 
-      sendEmail({
-        to: launchRequest.email,
-        subject: 'OxSteed matched you with a local consultant',
-        html: `
-          <p>Hi ${escapeHtml(launchRequest.first_name)},</p>
-          <p>OxSteed has matched your business-launch request with ${escapeHtml(consultant.first_name)} ${escapeHtml(consultant.last_name)}${consultant.home_city ? ` in ${escapeHtml(consultant.home_city)}` : ''}.</p>
-          <p>Your consultant will continue the introduction and next-step planning through the platform.</p>
-          <p><strong>Consultant:</strong> ${escapeHtml(consultant.first_name)} ${escapeHtml(consultant.last_name)}</p>
-          <p><strong>Specialties:</strong> ${escapeHtml((consultant.specialties || []).join(', ') || 'Business launch support')}</p>
-        `,
-      }).catch((err) => {
-        logger.warn('Failed to send client consultant intro email', { id, err: err.message });
-      });
-
+      // Group 10 Slice E (G10-31 residual, D-1428): the client is NOT
+      // emailed here. At assignment the consultant has not accepted yet,
+      // and a decline would strand an already-introduced client. The
+      // introduction goes out when the consultant accepts (intro_pending)
+      // in updateMyReferral, which also stamps consultant_intro_sent_at.
       return res.json({
         message: 'Consultant assigned successfully.',
         request: updateResult.rows[0],

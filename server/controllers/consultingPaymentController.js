@@ -314,42 +314,8 @@ exports.confirmPayment = async (req, res) => {
   }
 };
 
-// Get payment status - restricted to payment owner or admin.
-exports.getPaymentStatus = async (req, res) => {
-  try {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-
-    const { paymentId } = req.params;
-
-    const { rows } = await db.query(
-      `SELECT cp.id, cp.session_scheduled_id, cp.amount_cents, cp.service_tier,
-              cp.status, cp.created_at, cs.user_id
-       FROM consulting_payments cp
-       JOIN consulting_sessions_scheduled css ON cp.session_scheduled_id = css.id
-       JOIN consulting_sessions cs ON css.session_id = cs.id
-       WHERE cp.id = $1`,
-      [paymentId]
-    );
-
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Payment not found' });
-    }
-
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
-    if (rows[0].user_id !== req.user.id && !isAdmin) {
-      return res.status(403).json({ error: 'Not authorized for this payment' });
-    }
-
-    // Strip user_id from response - internal field, not for client.
-    const { user_id: _omit, ...paymentResponse } = rows[0];
-    res.json(paymentResponse);
-  } catch (err) {
-    logger.error('Failed to get payment status', { error: err.message });
-    res.status(500).json({ error: 'Failed to fetch payment' });
-  }
-};
+// Group 10 Slice E (G10-39 residual, D-1430): getPaymentStatus deleted —
+// zero UI callers; the only wrapper lived in client/src/api/consultingPayment.js.
 
 // Refund payment - admin only.
 exports.refundPayment = async (req, res) => {
