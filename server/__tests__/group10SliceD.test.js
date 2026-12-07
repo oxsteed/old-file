@@ -68,7 +68,9 @@ describe('item 16: admin consultant revenue SUMs payments', () => {
           currencies: ['USD'],
         }] };
       }
-      if (text.includes("DATE_TRUNC('month', css.completed_at)")) {
+      // G10-1 (D-1449): the monthly query groups on css.updated_at, the
+      // completion timestamp; completed_at does not exist on the row.
+      if (text.includes("DATE_TRUNC('month', css.updated_at)")) {
         return { rows: [{ month: '2026-11-01', sessions_count: 2, service_tier: 'initial', gross_cents: '50000' }] };
       }
       return { rows: [{ service_tier: 'initial', count: '2' }] };
