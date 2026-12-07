@@ -53083,4 +53083,45 @@
     "confirmReconnect": "Click again to confirm",
     "reconnectFailed": "Reconnect failed."
   }
+,
+
+  "msgSearch": {
+    "listPlaceholder": "Search all messages",
+    "inThreadPlaceholder": "Search in this conversation",
+    "inThreadSearch": "Search in conversation",
+    "search": "Search",
+    "searching": "Searching...",
+    "matchOf": "{{current}} of {{total}}",
+    "noMatches": "No matches",
+    "noMatchesHint": "Try a different word or phrase.",
+    "previousMatch": "Previous match",
+    "nextMatch": "Next match",
+    "closeSearch": "Close search",
+    "searchFailed": "Search failed. Try again.",
+    "filters": "Filters",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "sender": "Sender",
+    "senderAll": "Anyone",
+    "senderMe": "Me",
+    "senderOther": "Other person",
+    "hasAttachment": "Has attachment",
+    "hasFiles": "Has files",
+    "needsAttention": "Needs attention",
+    "clearSearch": "Clear search",
+    "clearFilters": "Clear filters",
+    "savedSearches": "Saved searches",
+    "saveSearch": "Save search",
+    "saveNamePlaceholder": "Name this search",
+    "save": "Save",
+    "saveNameRequired": "Give the search a name first.",
+    "saveFailed": "Could not save this search. Try again.",
+    "deleteSaved": "Delete saved search",
+    "resultsCount": "{{messages}} messages in {{conversations}} conversations",
+    "noResults": "No results found",
+    "noResultsHint": "Try a different name or job.",
+    "jumpToMessage": "Jump to message",
+    "conversation": "Conversation"
+  }
+
 }

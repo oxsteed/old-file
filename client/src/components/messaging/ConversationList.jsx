@@ -1,11 +1,17 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquare, RotateCcw } from 'lucide-react';
 import { formatInboxTime } from '../../utils/inboxTimeFormat';
 import { conversationDisplayName, conversationPreview } from './messengerShellState';
+import ConversationListSearch from './ConversationListSearch';
 
 /**
  * Shared conversation list for /messages and Business Hub Deals.
  * Pass `renderItem` for surface-specific row chrome; default row is deal-friendly.
+ * Slice G: renders ConversationListSearch above the rows (items 62-69) and
+ * narrows the rows to the server search matches while a search is active.
+ * `onSelect` may receive a second `{ messageId }` argument for jump-to-message
+ * (item 64); the workspace appends the #msg-<id> deep link.
  */
 export default function ConversationList({
   items = [],
@@ -26,8 +32,19 @@ export default function ConversationList({
   onFocusIndexChange = null,
   listRef = null,
   onListKeyDown = null,
+  // Slice G: hide the list search panel on surfaces that provide their own.
+  showSearch = true,
 }) {
   const { t } = useTranslation();
+  // Slice G: server search state from ConversationListSearch. While active,
+  // only the matching conversations render below the search panel.
+  const [serverSearch, setServerSearch] = useState(null);
+  const visibleItems = serverSearch?.active
+    ? items.filter((conv) => serverSearch.conversationIds.includes(String(conv.id)))
+    : items;
+  const handleJumpToMessage = (conversationId, messageId) => {
+    onSelect?.({ id: conversationId }, { messageId });
+  };
 
   if (loading) {
     return (
@@ -56,7 +73,17 @@ export default function ConversationList({
       aria-activedescendant={focusedIndex != null && items[focusedIndex] ? `msg-conv-${items[focusedIndex].id}` : undefined}
       onKeyDown={onListKeyDown}
     >
-      {items.map((conv, index) => {
+      {showSearch ? (
+        <ConversationListSearch
+          onSearchStateChange={setServerSearch}
+          onJumpToMessage={handleJumpToMessage}
+        />
+      ) : null}
+      {serverSearch?.active && visibleItems.length === 0 ? null : visibleItems.map((conv) => {
+        // Index in the full items array (not the filtered view) so the
+        // slice-I keyboard nav (focusedIndex, aria-activedescendant) stays
+        // correct while a slice-G search narrows the rows.
+        const index = items.findIndex((item) => String(item.id) === String(conv.id));
         const isActive = String(selectedId) === String(conv.id);
         const unread = typeof getUnread === 'function'
           ? getUnread(conv)

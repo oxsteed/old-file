@@ -53197,4 +53197,45 @@
     "confirmReconnect": "انقر مرة أخرى للتأكيد",
     "reconnectFailed": "فشلت إعادة الاتصال."
   }
+,
+
+  "msgSearch": {
+    "listPlaceholder": "ابحث في جميع الرسائل",
+    "inThreadPlaceholder": "ابحث في هذه المحادثة",
+    "inThreadSearch": "بحث في المحادثة",
+    "search": "بحث",
+    "searching": "جارٍ البحث...",
+    "matchOf": "{{current}} من {{total}}",
+    "noMatches": "لا توجد نتائج",
+    "noMatchesHint": "جرّب كلمة أو عبارة مختلفة.",
+    "previousMatch": "النتيجة السابقة",
+    "nextMatch": "النتيجة التالية",
+    "closeSearch": "إغلاق البحث",
+    "searchFailed": "فشل البحث. حاول مرة أخرى.",
+    "filters": "عوامل التصفية",
+    "dateFrom": "من",
+    "dateTo": "إلى",
+    "sender": "المرسل",
+    "senderAll": "أي شخص",
+    "senderMe": "أنا",
+    "senderOther": "الشخص الآخر",
+    "hasAttachment": "يحتوي على مرفق",
+    "hasFiles": "يحتوي على ملفات",
+    "needsAttention": "يحتاج إلى انتباه",
+    "clearSearch": "مسح البحث",
+    "clearFilters": "مسح عوامل التصفية",
+    "savedSearches": "عمليات البحث المحفوظة",
+    "saveSearch": "حفظ البحث",
+    "saveNamePlaceholder": "سمِّ هذا البحث",
+    "save": "حفظ",
+    "saveNameRequired": "أعطِ البحث اسمًا أولاً.",
+    "saveFailed": "تعذّر حفظ هذا البحث. حاول مرة أخرى.",
+    "deleteSaved": "حذف البحث المحفوظ",
+    "resultsCount": "{{messages}} رسالة في {{conversations}} محادثة",
+    "noResults": "لم يتم العثور على نتائج",
+    "noResultsHint": "جرّب اسمًا أو عملًا مختلفًا.",
+    "jumpToMessage": "الانتقال إلى الرسالة",
+    "conversation": "محادثة"
+  }
+
 }

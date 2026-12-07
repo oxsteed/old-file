@@ -53083,4 +53083,45 @@
     "confirmReconnect": "Haz clic de nuevo para confirmar",
     "reconnectFailed": "No se pudo reconectar."
   }
+,
+
+  "msgSearch": {
+    "listPlaceholder": "Buscar en todos los mensajes",
+    "inThreadPlaceholder": "Buscar en esta conversación",
+    "inThreadSearch": "Buscar en la conversación",
+    "search": "Buscar",
+    "searching": "Buscando...",
+    "matchOf": "{{current}} de {{total}}",
+    "noMatches": "Sin coincidencias",
+    "noMatchesHint": "Prueba con otra palabra o frase.",
+    "previousMatch": "Coincidencia anterior",
+    "nextMatch": "Siguiente coincidencia",
+    "closeSearch": "Cerrar búsqueda",
+    "searchFailed": "La búsqueda falló. Inténtalo de nuevo.",
+    "filters": "Filtros",
+    "dateFrom": "Desde",
+    "dateTo": "Hasta",
+    "sender": "Remitente",
+    "senderAll": "Cualquiera",
+    "senderMe": "Yo",
+    "senderOther": "La otra persona",
+    "hasAttachment": "Con archivo adjunto",
+    "hasFiles": "Con archivos",
+    "needsAttention": "Necesita atención",
+    "clearSearch": "Limpiar búsqueda",
+    "clearFilters": "Limpiar filtros",
+    "savedSearches": "Búsquedas guardadas",
+    "saveSearch": "Guardar búsqueda",
+    "saveNamePlaceholder": "Ponle un nombre a esta búsqueda",
+    "save": "Guardar",
+    "saveNameRequired": "Ponle un nombre a la búsqueda primero.",
+    "saveFailed": "No se pudo guardar esta búsqueda. Inténtalo de nuevo.",
+    "deleteSaved": "Eliminar búsqueda guardada",
+    "resultsCount": "{{messages}} mensajes en {{conversations}} conversaciones",
+    "noResults": "No se encontraron resultados",
+    "noResultsHint": "Prueba con otro nombre o trabajo.",
+    "jumpToMessage": "Ir al mensaje",
+    "conversation": "Conversación"
+  }
+
 }

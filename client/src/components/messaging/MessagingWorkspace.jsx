@@ -28,6 +28,7 @@ import {
 } from '../../utils/inboxRole';
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
+import useMessageShortcuts from '../../hooks/useMessageShortcuts';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
@@ -128,6 +129,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     : null);
   const selectedId = selectedGuestId ? `guest-${selectedGuestId}` : conversationId || null;
   const hasThread = Boolean(conversationId || selectedInquiryId);
+  // Slice G (item 70): Ctrl/Cmd+K focuses the list search, Ctrl/Cmd+F
+  // opens in-thread search (dispatched as an event; the thread owns its
+  // panel). The hook finds the list input by id, so no ref is threaded.
+  useMessageShortcuts({
+    threadOpen: hasThread,
+    onOpenThreadSearch: () => window.dispatchEvent(new CustomEvent('oxs:msg-open-thread-search')),
+  });
   const userId = user?.id || null;
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
   const dualRole = showHelperInbox && conversations.some((conv) => conversationSide(userId, conv) === 'customer');
@@ -460,8 +468,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return items;
   }, [conversations]);
 
-  const handleOpen = (conv) => {
+  // Slice G (item 64): opts.messageId opens the thread at that bubble via
+  // the shared #msg-<messageId> deep link (slice B renders the element id).
+  const handleOpen = (conv, opts = {}) => {
     const convId = conv.id;
+    const messageId = opts?.messageId || null;
     setNewInbound((prev) => {
       const next = new Set(prev);
       next.delete(String(convId));
@@ -486,8 +497,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     if (embedded) {
       setEmbeddedInquiryId(null);
       setEmbeddedConversationId(String(convId));
+      if (messageId) {
+        try { window.history.replaceState(null, '', `#msg-${messageId}`); } catch { /* hash is best-effort */ }
+      }
     } else {
-      navigate(`${basePath}/${convId}`);
+      navigate(`${basePath}/${convId}${messageId ? `#msg-${messageId}` : ''}`);
     }
   };
 

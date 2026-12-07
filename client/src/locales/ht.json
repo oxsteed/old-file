@@ -53083,4 +53083,45 @@
     "confirmReconnect": "Klike ankò pou konfime",
     "reconnectFailed": "Rekoneksyon an echwe."
   }
+,
+
+  "msgSearch": {
+    "listPlaceholder": "Chèche nan tout mesaj yo",
+    "inThreadPlaceholder": "Chèche nan konvèsasyon sa a",
+    "inThreadSearch": "Chèche nan konvèsasyon an",
+    "search": "Chèche",
+    "searching": "N ap chèche...",
+    "matchOf": "{{current}} sou {{total}}",
+    "noMatches": "Pa gen rezilta",
+    "noMatchesHint": "Eseye yon lòt mo oswa fraz.",
+    "previousMatch": "Rezilta anvan an",
+    "nextMatch": "Rezilta apre a",
+    "closeSearch": "Fèmen rechèch la",
+    "searchFailed": "Rechèch la echwe. Eseye ankò.",
+    "filters": "Filtè",
+    "dateFrom": "Depi",
+    "dateTo": "Jiska",
+    "sender": "Moun ki voye l",
+    "senderAll": "Nenpòt moun",
+    "senderMe": "Mwen",
+    "senderOther": "Lòt moun nan",
+    "hasAttachment": "Gen fichye tache",
+    "hasFiles": "Gen fichye",
+    "needsAttention": "Bezwen atansyon",
+    "clearSearch": "Efase rechèch la",
+    "clearFilters": "Efase filtè yo",
+    "savedSearches": "Rechèch yo anrejistre",
+    "saveSearch": "Anrejistre rechèch la",
+    "saveNamePlaceholder": "Bay rechèch sa a yon non",
+    "save": "Anrejistre",
+    "saveNameRequired": "Bay rechèch la yon non anvan.",
+    "saveFailed": "Nou pa t kapab anrejistre rechèch sa a. Eseye ankò.",
+    "deleteSaved": "Efase rechèch ki anrejistre a",
+    "resultsCount": "{{messages}} mesaj nan {{conversations}} konvèsasyon",
+    "noResults": "Pa gen rezilta yo jwenn",
+    "noResultsHint": "Eseye yon lòt non oswa yon lòt travay.",
+    "jumpToMessage": "Ale nan mesaj la",
+    "conversation": "Konvèsasyon"
+  }
+
 }
