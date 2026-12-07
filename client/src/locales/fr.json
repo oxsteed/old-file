@@ -17050,7 +17050,8 @@
     "directRecordSaved": "Enregistrement de paiement sauvegardé.",
     "directRecordFailed": "Impossible d'enregistrer le paiement.",
     "confirmFailed": "Impossible de confirmer le reçu de paiement.",
-    "confirmed": "Reçu confirmé."
+    "confirmed": "Reçu confirmé.",
+    "consultingChargeFallback": "Votre consultant travaille en {{requested}}, mais ce forfait est facturé en {{currency}}."
   },
   "invoices": {
     "title": "Mes Factures",
@@ -42585,7 +42586,30 @@
     "thSettlement": "Règlement",
     "thCreated": "Créé",
     "statusVoid": "annulé",
-    "settlementManual": "Règlement manuel"
+    "settlementManual": "Règlement manuel",
+    "pricesHeading": "Prix dans d’autres devises",
+    "pricesHelp": "Un client est facturé dans la devise de son consultant seulement si ce forfait a un prix dans cette devise. Sinon, le prix en USD est facturé. Les prix ne sont jamais convertis.",
+    "pricesCurrency": "Code de devise",
+    "pricesAmount": "Prix",
+    "pricesRemove": "Retirer",
+    "pricesAdd": "Ajouter une devise",
+    "pricesSave": "Enregistrer les prix",
+    "pricesInvalidCurrency": "Utilisez un code de devise de trois lettres autre que USD, une seule fois chacun.",
+    "pricesInvalidAmount": "Saisissez un prix positif en {{currency}}.",
+    "backfillPayout": "Créer le versement",
+    "backfillCreated": "Versement créé. Il faut encore deux approbations avant de le marquer payé.",
+    "backfillAlreadyExists": "Cette séance a déjà un versement.",
+    "backfillFailed": "Impossible de créer le versement.",
+    "missingPayoutsTitle": "Séances sans versement",
+    "missingPayoutsNote": "Ces séances ont été terminées avant que leur paiement ne passe, donc aucun versement n’a été enregistré. En créer un enregistre la part du consultant pour règlement ; rien n’est encore payé.",
+    "thLastPayment": "Payé le",
+    "mixedCurrencies": "Plusieurs devises ({{currencies}})",
+    "otherCurrenciesTitle": "Autres devises (les totaux ci-dessus sont en USD)",
+    "seeByCurrency": "Voir par devise ci-dessous",
+    "blockedForReview": "Retenu pour vérification",
+    "chargeFallback_currency_not_supported": "Facturé en USD : la devise du consultant ne peut pas être facturée",
+    "chargeFallback_no_price_in_currency": "Facturé en USD : aucun prix du forfait dans la devise du consultant",
+    "chargeFallback_stripe_rejected_currency": "Facturé en USD : le processeur de carte a refusé la devise du consultant"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Réclamation mise à jour",

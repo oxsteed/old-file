@@ -6,6 +6,9 @@ import axios from './axios';
 
 const getPackages = () => axios.get('/consulting/packages');
 
+// D-1450: packages priced in the currency this session would be charged in.
+const getSessionPricing = (sessionId) => axios.get(`/consulting/sessions/${encodeURIComponent(sessionId)}/pricing`);
+
 const createPaymentIntent = (sessionId, packageId) =>
   axios.post('/consulting/payment-intent', {
     sessionId,
@@ -25,6 +28,7 @@ const refundPayment = (paymentId, reason) =>
 
 export default {
   getPackages,
+  getSessionPricing,
   createPaymentIntent,
   confirmPayment,
   refundPayment,

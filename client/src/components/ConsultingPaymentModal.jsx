@@ -5,9 +5,10 @@ import consultingPaymentApi from '../api/consultingPayment';
 import ConsultingCardPay from './ConsultingCardPay';
 import DirectPaymentRecordModal from './DirectPaymentRecordModal';
 import { X } from 'lucide-react';
+import { moneyMinor } from '../lib/moneyExact';
 
 export default function ConsultingPaymentModal({ sessionId, isOpen, onClose, onSuccess }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [packages, setPackages] = useState([]);
   const [selectedPackage, setSelectedPackage] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -21,8 +22,17 @@ export default function ConsultingPaymentModal({ sessionId, isOpen, onClose, onS
   const loadPackages = async () => {
     try {
       setLoading(true);
-      const response = await consultingPaymentApi.getPackages();
-      const nextPackages = response.data || [];
+      // D-1450: with a session, price the packages in the currency the
+      // session is charged in (the consultant's currency, or USD with a
+      // reason); without one, the USD list.
+      let nextPackages;
+      if (sessionId) {
+        const response = await consultingPaymentApi.getSessionPricing(sessionId);
+        nextPackages = response.data?.packages || [];
+      } else {
+        const response = await consultingPaymentApi.getPackages();
+        nextPackages = (response.data || []).map((pkg) => ({ ...pkg, amount_minor: pkg.base_price, currency: 'USD' }));
+      }
       setPackages(nextPackages);
       setSelectedPackage((current) => current || nextPackages[0]?.id || null);
     } catch (err) {
@@ -121,7 +131,7 @@ export default function ConsultingPaymentModal({ sessionId, isOpen, onClose, onS
                     >
                       <div style={{ fontWeight: 700, color: 'var(--color-text)' }}>{pkg.package_name}</div>
                       <div style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)', marginTop: '0.3rem' }}>
-                        ${(pkg.base_price / 100).toFixed(2)}
+                        {moneyMinor(Number(pkg.amount_minor ?? pkg.base_price) || 0, pkg.currency || 'USD', i18n.language || 'en')}
                       </div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.3rem' }}>
                         {pkg.duration_hours} {t('payment.hours')}
@@ -132,6 +142,11 @@ export default function ConsultingPaymentModal({ sessionId, isOpen, onClose, onS
               )}
             </div>
 
+            {selectedPkg?.fallback_reason && (
+              <div role="note" style={{ marginBottom: '0.75rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+                {t('payment.consultingChargeFallback', { requested: selectedPkg.requested_currency, currency: selectedPkg.currency })}
+              </div>
+            )}
             {selectedPkg && (
               <div style={{ padding: '1rem', background: 'var(--color-bg)', borderRadius: '8px' }}>
                 <div style={{ fontSize: '0.95rem', color: 'var(--color-text)', lineHeight: 1.5 }}>
@@ -206,8 +221,8 @@ export default function ConsultingPaymentModal({ sessionId, isOpen, onClose, onS
         sourceType="other"
         sourceId={sessionId}
         sourceLabel={selectedPkg ? t('payment.consultingPackageLabel', { name: selectedPkg.package_name }) : t('payment.consultingPackage')}
-        amountCents={selectedPkg?.base_price || 0}
-        currencyCode="USD"
+        amountCents={Number(selectedPkg?.amount_minor ?? selectedPkg?.base_price) || 0}
+        currencyCode={selectedPkg?.currency || 'USD'}
         payerId={null}
         payeeId={null}
         businessId={null}

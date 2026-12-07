@@ -17050,7 +17050,8 @@
     "directRecordSaved": "Registro de pago guardado.",
     "directRecordFailed": "No se pudo guardar el registro de pago.",
     "confirmFailed": "No se pudo confirmar el recibo de pago.",
-    "confirmed": "Recibo confirmado."
+    "confirmed": "Recibo confirmado.",
+    "consultingChargeFallback": "Tu consultor trabaja en {{requested}}, pero este paquete se cobra en {{currency}}."
   },
   "invoices": {
     "title": "Mis Facturas",
@@ -42585,7 +42586,30 @@
     "thSettlement": "Liquidación",
     "thCreated": "Creado",
     "statusVoid": "anulado",
-    "settlementManual": "Liquidación manual"
+    "settlementManual": "Liquidación manual",
+    "pricesHeading": "Precios en otras monedas",
+    "pricesHelp": "Al cliente se le cobra en la moneda de su consultor solo si este paquete tiene un precio en esa moneda. Si no, se cobra el precio en USD. Los precios nunca se convierten.",
+    "pricesCurrency": "Código de moneda",
+    "pricesAmount": "Precio",
+    "pricesRemove": "Quitar",
+    "pricesAdd": "Agregar una moneda",
+    "pricesSave": "Guardar precios",
+    "pricesInvalidCurrency": "Usa un código de moneda de tres letras distinto de USD, una sola vez cada uno.",
+    "pricesInvalidAmount": "Ingresa un precio positivo en {{currency}}.",
+    "backfillPayout": "Crear pago",
+    "backfillCreated": "Pago creado. Aún necesita dos aprobaciones antes de marcarse como pagado.",
+    "backfillAlreadyExists": "Esta sesión ya tiene un pago.",
+    "backfillFailed": "No se pudo crear el pago.",
+    "missingPayoutsTitle": "Sesiones sin pago",
+    "missingPayoutsNote": "Estas sesiones se completaron antes de que se procesara su pago, así que no se registró ningún pago al consultor. Crearlo registra la parte del consultor para liquidarla; todavía no se paga nada.",
+    "thLastPayment": "Pagado el",
+    "mixedCurrencies": "Varias monedas ({{currencies}})",
+    "otherCurrenciesTitle": "Otras monedas (los totales de arriba están en USD)",
+    "seeByCurrency": "Ver por moneda abajo",
+    "blockedForReview": "Retenido para revisión",
+    "chargeFallback_currency_not_supported": "Cobrado en USD: no se puede cobrar en la moneda del consultor",
+    "chargeFallback_no_price_in_currency": "Cobrado en USD: el paquete no tiene precio en la moneda del consultor",
+    "chargeFallback_stripe_rejected_currency": "Cobrado en USD: el procesador de tarjetas rechazó la moneda del consultor"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reclamación actualizada",
