@@ -315,7 +315,7 @@ export default function RestaurantCreditManager({ restaurant }) {
             { value: 'both', label: t('food.creditCenter.manager.loadPolicyBoth'), detail: t('food.creditCenter.manager.loadPolicyBothDetail'), disabled: !loadPolicyApproved },
           ].map((option) => (
             <label key={option.value} className="fd-credit-policy-option">
-              <input type="radio" name="credit-load-policy" value={option.value} checked={loadPolicy === option.value} disabled={option.disabled || savingPolicy} onChange={() => changeLoadPolicy(option.value)} />
+              <input type="radio" name="credit-load-policy" value={option.value} checked={loadPolicy === option.value} disabled={option.disabled || savingPolicy} onChange={() => changeLoadPolicy(option.value)} data-track-private />
               <span><strong>{option.label}</strong><small>{option.detail}</small></span>
             </label>
           ))}

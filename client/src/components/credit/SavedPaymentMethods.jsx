@@ -47,7 +47,7 @@ export default function SavedPaymentMethods({ methods, selectedId, onSelect, onC
       {(methods || []).map((method) => (
         <div key={method.id} className="ox-pay-method">
           <label className="ox-pay-method-pick">
-            <input type="radio" name="credit-pay-method" value={method.id} checked={String(selectedId) === String(method.id)} onChange={() => onSelect?.(String(method.id))} />
+            <input type="radio" name="credit-pay-method" value={method.id} checked={String(selectedId) === String(method.id)} onChange={() => onSelect?.(String(method.id))} data-track-private />
             <span className="ox-pay-method-label">
               <strong>{methodTitle(t, method)}</strong>
               {methodDetail(t, method) && <small>{methodDetail(t, method)}</small>}
@@ -60,7 +60,7 @@ export default function SavedPaymentMethods({ methods, selectedId, onSelect, onC
       ))}
       <div className="ox-pay-method">
         <label className="ox-pay-method-pick">
-          <input type="radio" name="credit-pay-method" value="" checked={!selectedId} onChange={() => onSelect?.('')} />
+          <input type="radio" name="credit-pay-method" value="" checked={!selectedId} onChange={() => onSelect?.('')} data-track-private />
           <span className="ox-pay-method-label">
             <strong>{t('creditPay.newMethod')}</strong>
             <small>{t('creditPay.newMethodDetail')}</small>
