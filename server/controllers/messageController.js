@@ -239,6 +239,60 @@ async function isBlockExpired(db, conversationId, userId) {
 /** Server-enforced window during which a message may be edited. */
 const MESSAGE_EDIT_WINDOW_MS = 15 * 60 * 1000;
 
+// ── Slice B thread reading (items 11-20) ────────────────────────────────
+// Shared reader check for the slice-B endpoints (stars, edit history,
+// gallery). Mirrors the participant clause getMessages uses, including the
+// booking site-contact clause and the job-crew fallback.
+async function assertThreadReader(conversationId, userId) {
+  const result = await pool.query(
+    `SELECT c.id FROM conversations c
+     WHERE c.id = $1 AND (
+       c.customer_id = $2
+       OR c.helper_id = $2
+       OR (c.business_id IS NOT NULL AND EXISTS(
+         SELECT 1 FROM business_members bm
+         WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
+       ))
+       OR (c.business_id IS NOT NULL AND EXISTS(
+         SELECT 1 FROM businesses b
+         WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+       ))
+       ${bookingSiteContactClause('$1', '$2')}
+     )`,
+    [conversationId, userId]
+  );
+  if (result.rows.length > 0) return true;
+  return isCrewMessengerForJobConversation(pool, conversationId, userId);
+}
+
+// Links embedded in message text, for the thread gallery (item 20).
+// Markers (quote/payment/booking cards) can carry URLs too; the gallery
+// dedupes them, and a tap jumps to the message that contains the link.
+const MESSAGE_LINK_PATTERN = /https?:\/\/[^\s<>"')]+/gi;
+
+function extractMessageLinks(content) {
+  if (typeof content !== 'string' || !content) return [];
+  const found = [];
+  const seen = new Set();
+  for (const match of content.match(MESSAGE_LINK_PATTERN) || []) {
+    const url = match.replace(/[.,;!?]+$/, '');
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    found.push(url);
+  }
+  return found;
+}
+
+function isGalleryImageAttachment(att) {
+  const type = typeof att?.type === 'string' ? att.type.toLowerCase() : '';
+  if (type.startsWith('image/')) return true;
+  const name = typeof att?.filename === 'string'
+    ? att.filename
+    : typeof att?.name === 'string' ? att.name : '';
+  return /\.(jpe?g|png|gif|webp|avif|bmp|svg)$/i.test(name || '');
+}
+
+
 function isUuid(value) {
   return typeof value === 'string'
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -735,6 +789,18 @@ const getMessages = async (req, res, next) => {
 
     // Mark inbound messages as read only when explicitly requested, get count
     // so we only emit when needed
+    // Slice B (D-1464): capture the first unread inbound message BEFORE
+    // the mark-read update below, so the thread can draw the "New messages"
+    // divider at the right bubble even though this fetch marks them read.
+    let firstUnreadId = null;
+    const unreadResult = await pool.query(
+      `SELECT id FROM messages
+       WHERE conversation_id = $1 AND sender_id != $2 AND is_read = FALSE AND deleted_at IS NULL
+       ORDER BY created_at ASC LIMIT 1`,
+      [conversationId, userId]
+    );
+    firstUnreadId = unreadResult.rows[0]?.id || null;
+
     if (shouldMarkRead) {
       const readResult = await pool.query(
         `UPDATE messages
@@ -754,22 +820,63 @@ const getMessages = async (req, res, next) => {
       }
     }
 
+    // Slice B (D-1465): delivery is separate from read. Any fetch by the
+    // recipient means their client received the messages, so stamp
+    // delivered_at for inbound messages that lack it, even on background
+    // refetches that must not mark messages read.
+    await pool.query(
+      `UPDATE messages
+       SET delivered_at = NOW()
+       WHERE conversation_id = $1 AND sender_id != $2 AND delivered_at IS NULL AND deleted_at IS NULL`,
+      [conversationId, userId]
+    );
+
     const result = await pool.query(
-      `SELECT m.*, u.first_name || ' ' || u.last_name AS sender_name
+      `SELECT m.*, u.first_name || ' ' || u.last_name AS sender_name,
+              rm.id AS reply_id, rm.content AS reply_content,
+              rm.sender_id AS reply_sender_id,
+              ru.first_name || ' ' || ru.last_name AS reply_sender_name,
+              rm.created_at AS reply_created_at,
+              EXISTS (
+                SELECT 1 FROM message_stars s
+                WHERE s.message_id = m.id AND s.user_id = $2
+              ) AS starred_by_me
        FROM messages m
        LEFT JOIN users u ON m.sender_id = u.id
+       LEFT JOIN messages rm ON rm.id = m.reply_to_message_id AND rm.deleted_at IS NULL
+       LEFT JOIN users ru ON ru.id = rm.sender_id
        WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
        ORDER BY m.created_at ASC
-       LIMIT $2 OFFSET $3`,
-      [conversationId, limit, offset]
+       LIMIT $3 OFFSET $4`,
+      [conversationId, userId, limit, offset]
     );
 
     // Re-sign attachment URLs on every read; stored keys make the 1h expiry
     // a non-issue. Legacy rows without keys keep their original URL.
-    const rows = await Promise.all(result.rows.map(async (row) => ({
-      ...row,
-      attachments: await refreshAttachmentUrls(row.attachments, conversationId),
-    })));
+    const rows = await Promise.all(result.rows.map(async (row) => {
+      const {
+        reply_id, reply_content, reply_sender_id, reply_sender_name, reply_created_at,
+        ...rest
+      } = row;
+      return {
+        ...rest,
+        attachments: await refreshAttachmentUrls(row.attachments, conversationId),
+        // Slice B (D-1464): the divider anchor travels on the row so the
+        // response stays a plain array.
+        is_first_unread: firstUnreadId !== null && String(row.id) === String(firstUnreadId),
+        // Slice B (D-1466): the quoted message, or a deleted marker when
+        // the original was removed after the reply was sent.
+        reply_to: reply_id
+          ? {
+            id: reply_id,
+            content: reply_content,
+            sender_id: reply_sender_id,
+            sender_name: reply_sender_name,
+            created_at: reply_created_at,
+          }
+          : (row.reply_to_message_id ? { id: row.reply_to_message_id, deleted: true } : null),
+      };
+    }));
     res.json(rows);
   } catch (error) {
     next(error);
@@ -1023,6 +1130,7 @@ const sendMessage = async (req, res, next) => {
       replayed,
       repIds = [],
       senderName: resultSenderName,
+      replyTarget = null,
     } = await withTransaction(pool, async (client) => {
       // Verify user is part of conversation and fetch metadata
       const convResult = await client.query(
@@ -1108,10 +1216,37 @@ const sendMessage = async (req, res, next) => {
         ? conv.business_name
         : `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim();
 
+      // Slice B (D-1466): a reply must quote a live message from this same
+      // conversation. The target is fetched here so the response and the
+      // socket broadcast can carry the inline quote with the reply.
+      const replyToMessageId = req.body.replyToMessageId || req.body.reply_to_message_id || null;
+      let replyTarget = null;
+      if (replyToMessageId) {
+        if (!isUuid(replyToMessageId)) {
+          throw new AppError('Invalid reply target', 400, 'validation_failed', {
+            replyToMessageId: 'Must be a valid UUID',
+          });
+        }
+        const replyResult = await client.query(
+          `SELECT m.id, m.content, m.sender_id,
+                  u.first_name || ' ' || u.last_name AS sender_name, m.created_at
+           FROM messages m
+           LEFT JOIN users u ON u.id = m.sender_id
+           WHERE m.id = $1 AND m.conversation_id = $2 AND m.deleted_at IS NULL`,
+          [replyToMessageId, conversationId]
+        );
+        if (replyResult.rows.length === 0) {
+          throw new AppError('Reply target not found in this conversation', 400, 'validation_failed', {
+            replyToMessageId: 'Must reference a message in this conversation',
+          });
+        }
+        replyTarget = replyResult.rows[0];
+      }
+
       // Insert message
       const msgResult = await client.query(
-        `INSERT INTO messages (conversation_id, sender_id, content, message_type, attachments, metadata, client_message_id)
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)
+        `INSERT INTO messages (conversation_id, sender_id, content, message_type, attachments, metadata, client_message_id, reply_to_message_id)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8)
          ON CONFLICT (conversation_id, client_message_id)
          WHERE client_message_id IS NOT NULL DO NOTHING
          RETURNING *`,
@@ -1123,6 +1258,7 @@ const sendMessage = async (req, res, next) => {
           JSON.stringify(attachments),
           JSON.stringify(metadata),
           clientMessageId,
+          replyToMessageId,
         ]
       );
 
@@ -1135,7 +1271,19 @@ const sendMessage = async (req, res, next) => {
         if (!replayResult.rows.length) {
           throw new Error('Failed to create message');
         }
-        return { messagePayload: replayResult.rows[0], conv, replayed: true, senderName };
+        let replayReplyTarget = null;
+        if (replayResult.rows[0].reply_to_message_id) {
+          const targetResult = await client.query(
+            `SELECT m.id, m.content, m.sender_id,
+                    u.first_name || ' ' || u.last_name AS sender_name, m.created_at
+             FROM messages m
+             LEFT JOIN users u ON u.id = m.sender_id
+             WHERE m.id = $1 AND m.deleted_at IS NULL`,
+            [replayResult.rows[0].reply_to_message_id]
+          );
+          replayReplyTarget = targetResult.rows[0] || null;
+        }
+        return { messagePayload: replayResult.rows[0], conv, replayed: true, senderName, replyTarget: replayReplyTarget };
       }
 
       // Update conversation last_message_at (atomic within transaction)
@@ -1189,6 +1337,7 @@ const sendMessage = async (req, res, next) => {
         repIds,
         notificationRecipients: [...notificationRecipients],
         senderName,
+        replyTarget,
       };
     }, 'send_message');
 
@@ -1202,7 +1351,24 @@ const sendMessage = async (req, res, next) => {
     const senderName = resultSenderName || ((business_id && business_name)
       ? business_name
       : `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim());
-    const fullMessagePayload = { ...messagePayload, sender_name: senderName, warnings };
+    const fullMessagePayload = {
+      ...messagePayload,
+      sender_name: senderName,
+      warnings,
+      // Slice B (D-1466): the inline quote travels with the message so the
+      // recipient's thread can render it without a refetch.
+      reply_to: replyTarget
+        ? {
+          id: replyTarget.id,
+          content: replyTarget.content,
+          sender_id: replyTarget.sender_id,
+          sender_name: replyTarget.sender_name,
+          created_at: replyTarget.created_at,
+        }
+        : (messagePayload.reply_to_message_id
+          ? { id: messagePayload.reply_to_message_id, deleted: true }
+          : null),
+    };
 
     // Keep the Business Hub copy durable as well as realtime. Profile-chat
     // creation already uses this bridge, but ordinary customer messages can
@@ -1410,7 +1576,7 @@ const editMessage = async (req, res) => {
 
     // Verify message exists and user is the sender
     const msgResult = await pool.query(
-      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.created_at
+      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.created_at, m.content
        FROM messages m
        WHERE m.id = $1 AND m.conversation_id = $2`,
       [messageId, conversationId]
@@ -1440,17 +1606,23 @@ const editMessage = async (req, res) => {
       return res.status(403).json({ error: 'Access denied', code: 'blocked_by_user' });
     }
 
-    // Update the message with edited_at timestamp - safeguard sender_id
-    const result = await pool.query(
-      `UPDATE messages SET content = $1, edited_at = NOW() WHERE id = $2 AND sender_id = $3 AND deleted_at IS NULL RETURNING *`,
-      [content, messageId, userId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(403).json({ error: 'Cannot edit this message' });
-    }
-
-    const updatedMessage = result.rows[0];
+    // Slice B (D-1467): archive the previous text before replacing it, in
+    // the same transaction as the update, so an edit never loses history.
+    const updatedMessage = await withTransaction(pool, async (client) => {
+      await client.query(
+        `INSERT INTO message_edit_history (message_id, user_id, previous_content)
+         VALUES ($1, $2, $3)`,
+        [messageId, userId, message.content]
+      );
+      const result = await client.query(
+        `UPDATE messages SET content = $1, edited_at = NOW() WHERE id = $2 AND sender_id = $3 AND deleted_at IS NULL RETURNING *`,
+        [content, messageId, userId]
+      );
+      if (result.rows.length === 0) {
+        throw new AppError('Cannot edit this message', 403, 'edit_failed');
+      }
+      return result.rows[0];
+    }, 'edit_message_with_history');
 
     // Broadcast edit event to the conversation room
     socketService.broadcastToConversation(conversationId, 'message:updated', {
@@ -1461,6 +1633,11 @@ const editMessage = async (req, res) => {
     res.json(updatedMessage);
   } catch (error) {
     logger.error('Error editing message', { err: error.message });
+    // Slice B: the history transaction surfaces AppError (for example a
+    // lost update race) with its own status instead of a generic 500.
+    if (error && error.status) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
     res.status(500).json({ error: 'Failed to edit message' });
   }
 };
@@ -2120,6 +2297,182 @@ const replyGuestInquiryMessage = async (req, res) => {
   }
 };
 
+// ── Slice B thread reading: stars, edit history, gallery (items 16, 19, 20) ──
+
+// POST /api/messages/conversations/:conversationId/:messageId/star
+// Star a message for the requesting user only (D-1468).
+const starMessage = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { conversationId, messageId } = req.params;
+    if (!(await assertThreadReader(conversationId, userId))) {
+      return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
+    }
+    const msgResult = await pool.query(
+      'SELECT id FROM messages WHERE id = $1 AND conversation_id = $2 AND deleted_at IS NULL',
+      [messageId, conversationId]
+    );
+    if (msgResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Message not found' });
+    }
+    await pool.query(
+      `INSERT INTO message_stars (message_id, user_id) VALUES ($1, $2)
+       ON CONFLICT (message_id, user_id) DO NOTHING`,
+      [messageId, userId]
+    );
+    res.status(201).json({ success: true, starred: true });
+  } catch (error) {
+    logger.error('Error starring message', { err: error.message });
+    res.status(500).json({ error: 'Failed to star message' });
+  }
+};
+
+// DELETE /api/messages/conversations/:conversationId/:messageId/star
+const unstarMessage = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { conversationId, messageId } = req.params;
+    if (!(await assertThreadReader(conversationId, userId))) {
+      return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
+    }
+    await pool.query(
+      'DELETE FROM message_stars WHERE message_id = $1 AND user_id = $2',
+      [messageId, userId]
+    );
+    res.json({ success: true, starred: false });
+  } catch (error) {
+    logger.error('Error unstarring message', { err: error.message });
+    res.status(500).json({ error: 'Failed to unstar message' });
+  }
+};
+
+// GET /api/messages/conversations/:conversationId/stars
+// The viewer's starred messages in this thread, newest star first.
+const listStarredMessages = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { conversationId } = req.params;
+    if (!(await assertThreadReader(conversationId, userId))) {
+      return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
+    }
+    const { rows } = await pool.query(
+      `SELECT m.*, u.first_name || ' ' || u.last_name AS sender_name,
+              s.created_at AS starred_at
+       FROM message_stars s
+       JOIN messages m ON m.id = s.message_id AND m.deleted_at IS NULL
+       LEFT JOIN users u ON u.id = m.sender_id
+       WHERE s.user_id = $1 AND m.conversation_id = $2
+       ORDER BY s.created_at DESC
+       LIMIT 100`,
+      [userId, conversationId]
+    );
+    const starred = await Promise.all(rows.map(async (row) => ({
+      ...row,
+      starred_by_me: true,
+      attachments: await refreshAttachmentUrls(row.attachments, conversationId),
+    })));
+    res.json(starred);
+  } catch (error) {
+    logger.error('Error listing starred messages', { err: error.message });
+    res.status(500).json({ error: 'Failed to load starred messages' });
+  }
+};
+
+// GET /api/messages/conversations/:conversationId/:messageId/edit-history
+// Previous versions of an edited message, oldest first after the current
+// text. Both participants may read it: the original text was already
+// visible to both before the edit (D-1467).
+const getEditHistory = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { conversationId, messageId } = req.params;
+    if (!(await assertThreadReader(conversationId, userId))) {
+      return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
+    }
+    const msgResult = await pool.query(
+      `SELECT m.id, m.content, m.edited_at, m.created_at
+       FROM messages m
+       WHERE m.id = $1 AND m.conversation_id = $2 AND m.deleted_at IS NULL`,
+      [messageId, conversationId]
+    );
+    if (msgResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Message not found' });
+    }
+    const { rows } = await pool.query(
+      `SELECT previous_content, edited_at
+       FROM message_edit_history
+       WHERE message_id = $1
+       ORDER BY edited_at DESC`,
+      [messageId]
+    );
+    res.json({
+      messageId,
+      currentContent: msgResult.rows[0].content,
+      editedAt: msgResult.rows[0].edited_at,
+      createdAt: msgResult.rows[0].created_at,
+      history: rows,
+    });
+  } catch (error) {
+    logger.error('Error loading edit history', { err: error.message });
+    res.status(500).json({ error: 'Failed to load edit history' });
+  }
+};
+
+// GET /api/messages/conversations/:conversationId/gallery
+// Thread-level media, links and files (D-1469): scans every non-deleted
+// message in the conversation, not just the loaded page. Each item carries
+// its message id so the thread can jump to the source bubble.
+const getThreadGallery = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { conversationId } = req.params;
+    if (!(await assertThreadReader(conversationId, userId))) {
+      return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
+    }
+    const { rows } = await pool.query(
+      `SELECT m.id, m.content, m.attachments, m.created_at
+       FROM messages m
+       WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
+       ORDER BY m.created_at DESC`,
+      [conversationId]
+    );
+    const media = [];
+    const files = [];
+    const links = [];
+    const rawAttachments = [];
+    for (const row of rows) {
+      const attachments = Array.isArray(row.attachments) ? row.attachments : [];
+      for (const att of attachments) {
+        if (att && typeof att === 'object' && att.url) {
+          rawAttachments.push({ ...att, _messageId: row.id, _createdAt: row.created_at });
+        }
+      }
+      for (const url of extractMessageLinks(row.content)) {
+        links.push({ url, messageId: row.id, createdAt: row.created_at });
+      }
+    }
+    // Re-sign keyed attachment URLs exactly like the thread read does, and
+    // never leak storage keys to the client.
+    const refreshed = await refreshAttachmentUrls(rawAttachments, conversationId);
+    for (const att of refreshed) {
+      if (!att.url) continue;
+      const { _messageId, _createdAt, key, ...rest } = att;
+      const item = {
+        ...rest,
+        filename: att.filename || att.name || null,
+        messageId: _messageId,
+        createdAt: _createdAt,
+      };
+      if (isGalleryImageAttachment(att)) media.push(item);
+      else files.push(item);
+    }
+    res.json({ media, files, links });
+  } catch (error) {
+    logger.error('Error loading thread gallery', { err: error.message });
+    res.status(500).json({ error: 'Failed to load gallery' });
+  }
+};
+
 module.exports = {
   getOrCreateJobConversation,
   getConversations,
@@ -2144,6 +2497,12 @@ module.exports = {
   uploadAttachment,
   // Slice I (item 90): exported for unit tests of alt-text passthrough.
   normalizeMessageAttachments,
+  // Slice B thread reading (items 15, 16, 19, 20).
+  starMessage,
+  unstarMessage,
+  listStarredMessages,
+  getEditHistory,
+  getThreadGallery,
 };
 
 /**

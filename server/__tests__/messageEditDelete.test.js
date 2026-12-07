@@ -47,10 +47,13 @@ beforeEach(() => {
 describe('editMessage', () => {
   test('edits within the 15-minute window', async () => {
     const updated = { ...recentMessage(), content: 'hello edited', edited_at: new Date().toISOString() };
+    // setup.js runs withTransaction inline (no BEGIN/COMMIT), so the calls
+    // are: lookup, block check, INSERT history (slice B), UPDATE.
     mockQuery
       .mockResolvedValueOnce({ rows: [recentMessage()] })
       .mockResolvedValueOnce({ rows: [] }) // no blocks
-      .mockResolvedValueOnce({ rows: [updated] });
+      .mockResolvedValueOnce({ rows: [] }) // INSERT edit history
+      .mockResolvedValueOnce({ rows: [updated] }); // UPDATE
 
     const res = await request(buildApp())
       .put('/api/messages/conversations/conv-1/msg-1')
@@ -93,14 +96,15 @@ describe('editMessage', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [recentMessage()] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [updated] });
+      .mockResolvedValueOnce({ rows: [] }) // INSERT edit history (slice B)
+      .mockResolvedValueOnce({ rows: [updated] }); // UPDATE
 
     const res = await request(buildApp())
       .put('/api/messages/conversations/conv-1/msg-1')
       .send({ content: 'call 5551234' });
 
     expect(res.status).toBe(200);
-    expect(mockQuery.mock.calls[2][1][0]).toBe('call ·······');
+    expect(mockQuery.mock.calls[3][1][0]).toBe('call ·······');
   });
 });
 

@@ -5,8 +5,17 @@
 import { draftStorageKey, loadMessageDraft } from '../../utils/messageDrafts.js';
 
 /** Build the available actions; moderation is presented in the overflow menu. */
-export function buildMessageActionItems({ canEdit = false, canDelete = false, canModerate = false } = {}) {
+export function buildMessageActionItems({ canEdit = false, canDelete = false, canModerate = false, canReply = false, canStar = false, showHistory = false, isStarred = false } = {}) {
   const items = [{ id: 'copy', kind: 'action' }];
+  if (canReply) {
+    items.push({ id: 'reply', kind: 'action' });
+  }
+  if (canStar) {
+    items.push({ id: isStarred ? 'unstar' : 'star', kind: 'action' });
+  }
+  if (showHistory) {
+    items.push({ id: 'history', kind: 'action' });
+  }
   if (canModerate) {
     items.push(
       { id: 'sep-report', kind: 'sep' },

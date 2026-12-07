@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert } from 'lucide-react';
+import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Images, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
@@ -16,6 +16,18 @@ import MentionText from './MentionText';
 import useLiveLocationUpdater from './useLiveLocationUpdater';
 import { isVoiceAttachment } from './msgComposerUtils';
 import { parseInlineAttachments, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
+import MessageStarView from './MessageStarView';
+import ThreadGallery from './ThreadGallery';
+import {
+  buildThreadBlocks,
+  threadDateOptions,
+  dayKeyOf,
+  receiptForMessage,
+  messageDomId,
+  quoteSnippet,
+  resolveReplyQuote,
+} from './msgThreadHelpers';
+import './MsgThread.css';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
 import PopSharePanel from '../helperProfile/chat/PopSharePanel';
@@ -212,7 +224,7 @@ export default function ConversationThread({
     legacyConversationId, businessConversationType,
     newMessage, loading, loadError, sending, notFound, sendBlocked, counterpartInactive,
     conversationBlocked, resetSendBlocked,
-    otherTyping, showSeen, lastSentByMe,
+    otherTyping, lastReadAt,
     stickToBottom, messagesEndRef, threadRef, inputRef, isArchived,
     handleInputChange, handleBlur, sendMessage, retryMessage,
     handleThreadScroll, scrollToLatest, user,
@@ -368,6 +380,207 @@ export default function ConversationThread({
     }
   };
 
+  // ── Slice B thread reading (items 11-20) ──────────────────────────────
+  const [replyTo, setReplyTo] = useState(null);
+  const [showStarred, setShowStarred] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
+  const [starOverrides, setStarOverrides] = useState(() => new Map());
+  const [historyFor, setHistoryFor] = useState(null);
+  const [historyData, setHistoryData] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [highlightId, setHighlightId] = useState(null);
+  const [jumpDate, setJumpDate] = useState('');
+  const highlightTimerRef = useRef(null);
+  const deepLinkPendingRef = useRef(false);
+  const deepLinkTriedRef = useRef(new Set());
+  const prevConversationIdRef = useRef(conversationId);
+
+  const isStarred = useCallback((message) => {
+    if (starOverrides.has(message.id)) return starOverrides.get(message.id);
+    return Boolean(message.starred_by_me);
+  }, [starOverrides]);
+
+  const hiddenMessages = useMemo(
+    () => (messages || []).filter((msg) => containsMutedWord(msg.content || '', muteWords)),
+    [messages, muteWords]
+  );
+  const visibleMessages = useMemo(() => {
+    if (showHidden || muteWords.length === 0) return messages;
+    const hiddenIds = new Set(hiddenMessages.map((msg) => msg.id));
+    return (messages || []).filter((msg) => !hiddenIds.has(msg.id));
+  }, [messages, hiddenMessages, showHidden, muteWords]);
+  // Render blocks: date separators, the unread divider, sender groups.
+  const threadBlocks = useMemo(
+    () => buildThreadBlocks(visibleMessages, { viewerId: user?.id, now: new Date() }),
+    [visibleMessages, user?.id],
+  );
+  const firstUnreadId = useMemo(
+    () => visibleMessages.find((item) => item?.is_first_unread)?.id || null,
+    [visibleMessages],
+  );
+  const dateOptions = useMemo(() => threadDateOptions(visibleMessages), [visibleMessages]);
+
+  const dayLabel = useCallback((block) => {
+    const shortDate = block.date.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+    if (block.isToday) return `${t('msgThread.today')}, ${shortDate}`;
+    if (block.isYesterday) return `${t('msgThread.yesterday')}, ${shortDate}`;
+    return block.date.toLocaleDateString(i18n.language, {
+      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+    });
+  }, [i18n.language, t]);
+
+  const scrollToMessageId = useCallback((messageId) => {
+    if (!messageId || typeof document === 'undefined') return false;
+    const el = document.getElementById(messageDomId(messageId));
+    if (!el) return false;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightId(messageId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => setHighlightId(null), 2600);
+    return true;
+  }, []);
+
+  const handleJumpToMessage = useCallback((messageId) => {
+    if (!messageId) return;
+    setShowStarred(false);
+    setShowGallery(false);
+    if (scrollToMessageId(messageId)) return;
+    // Not loaded yet: point the hash at it and let the deep-link resolver
+    // load older pages until it appears (D-1471).
+    try {
+      window.location.hash = messageDomId(messageId);
+    } catch { /* ignore */ }
+    deepLinkPendingRef.current = true;
+    deepLinkTriedRef.current = new Set();
+  }, [scrollToMessageId]);
+
+  const handleReplyTo = useCallback((message) => {
+    setReplyTo(message);
+    inputRef.current?.focus();
+  }, [inputRef]);
+
+  const handleToggleStar = useCallback(async (message) => {
+    const starred = isStarred(message);
+    setStarOverrides((prev) => new Map(prev).set(message.id, !starred));
+    try {
+      if (starred) {
+        await api.delete(`/messages/conversations/${conversationId}/${message.id}/star`);
+      } else {
+        await api.post(`/messages/conversations/${conversationId}/${message.id}/star`);
+      }
+    } catch (error) {
+      console.error('Failed to toggle star:', error);
+      setStarOverrides((prev) => new Map(prev).set(message.id, starred));
+      toast.error(t('msgThread.starFailed'));
+    }
+  }, [conversationId, isStarred, t]);
+
+  const handleViewHistory = useCallback(async (messageId) => {
+    if (historyFor === messageId) {
+      setHistoryFor(null);
+      setHistoryData(null);
+      return;
+    }
+    setHistoryFor(messageId);
+    setHistoryData(null);
+    setHistoryLoading(true);
+    setHistoryError(false);
+    try {
+      const { data } = await api.get(`/messages/conversations/${conversationId}/${messageId}/edit-history`);
+      setHistoryData(data);
+    } catch (error) {
+      console.error('Failed to load edit history:', error);
+      setHistoryError(true);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [conversationId, historyFor]);
+
+  // The composer is owned by another slice: the reply target rides along
+  // as extra send fields instead (D-1473).
+  const handleComposerSend = useCallback((payload) => {
+    const result = sendMessage({
+      ...payload,
+      replyToMessageId: replyTo?.id || null,
+      replyTo: replyTo ? {
+        id: replyTo.id,
+        content: replyTo.content,
+        sender_id: replyTo.sender_id,
+        sender_name: replyTo.sender_name,
+        created_at: replyTo.created_at,
+      } : null,
+    });
+    setReplyTo(null);
+    return result;
+  }, [replyTo, sendMessage]);
+
+  const handleJumpToDate = useCallback((dayKey) => {
+    setJumpDate('');
+    if (!dayKey) return;
+    const first = messages.find((item) => dayKeyOf(item.created_at) === dayKey);
+    if (first) scrollToMessageId(first.id);
+  }, [messages, scrollToMessageId]);
+
+  // Reset slice-B state when the thread changes. A #msg- hash belongs to
+  // the previous thread, so it is dropped on switch; on first load it arms
+  // the deep-link resolver below.
+  useEffect(() => {
+    setReplyTo(null);
+    setShowStarred(false);
+    setShowGallery(false);
+    setHistoryFor(null);
+    setHistoryData(null);
+    setHighlightId(null);
+    setJumpDate('');
+    if (prevConversationIdRef.current && prevConversationIdRef.current !== conversationId) {
+      try {
+        if (window.location.hash.startsWith('#msg-')) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } catch { /* ignore */ }
+      deepLinkPendingRef.current = false;
+    } else if (parseMessageHash(window.location.hash || '')) {
+      deepLinkPendingRef.current = true;
+    }
+    prevConversationIdRef.current = conversationId;
+    deepLinkTriedRef.current = new Set();
+  }, [conversationId]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (parseMessageHash(window.location.hash || '')) {
+        deepLinkPendingRef.current = true;
+        deepLinkTriedRef.current = new Set();
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Deep-link resolver (D-1471): scroll to the hashed message once it is
+  // loaded, loading older pages until it appears or history is exhausted.
+  useEffect(() => {
+    if (!deepLinkPendingRef.current || loading) return;
+    const targetId = parseMessageHash(window.location.hash || '');
+    if (!targetId) {
+      deepLinkPendingRef.current = false;
+      return;
+    }
+    if (messages.some((item) => String(item.id) === String(targetId))) {
+      deepLinkPendingRef.current = false;
+      scrollToMessageId(targetId);
+      return;
+    }
+    if (hasMoreMessages && !olderLoading && !deepLinkTriedRef.current.has(messages.length)) {
+      deepLinkTriedRef.current.add(messages.length);
+      loadMoreMessages();
+    } else if (!hasMoreMessages) {
+      deepLinkPendingRef.current = false;
+      toast.error(t('msgThread.messageNotFound'));
+    }
+  }, [messages, loading, hasMoreMessages, olderLoading, loadMoreMessages, scrollToMessageId, t]);
+
   // Dec 1 audit batch (C2, D-1158): the thread offers Unblock when the
   // viewer already blocked the other party (loaded from the blocked list
   // once per thread; a block refuses the blocker's own sends too, so
@@ -429,15 +642,6 @@ export default function ConversationThread({
     return (messages || []).find((msg) => msg.sender_id !== user?.id && isScamRisk(msg.content || '', false)) || null;
   }, [messages, verifiedCounterpart, user?.id]);
   const muteWords = trust?.muteWords?.enabled ? (trust.muteWords.words || []) : [];
-  const hiddenMessages = useMemo(
-    () => (messages || []).filter((msg) => containsMutedWord(msg.content || '', muteWords)),
-    [messages, muteWords]
-  );
-  const visibleMessages = useMemo(() => {
-    if (showHidden || muteWords.length === 0) return messages;
-    const hiddenIds = new Set(hiddenMessages.map((msg) => msg.id));
-    return (messages || []).filter((msg) => !hiddenIds.has(msg.id));
-  }, [messages, hiddenMessages, showHidden, muteWords]);
   const paused = Boolean(trust?.pause);
 
   const handleResumePause = async () => {
@@ -683,6 +887,64 @@ export default function ConversationThread({
           <BookingTimeline stage={money.data.bookingStage.stage} />
         </div>
       ) : null}
+      {/* Slice B thread tools: jump-to-date, first-unread, starred, gallery. */}
+      <div className="msg-thread-tools">
+        <label className="msg-jump-date">
+          {t('msgThread.jumpToDate')}
+          <select
+            value={jumpDate}
+            onChange={(event) => handleJumpToDate(event.target.value)}
+            aria-label={t('msgThread.jumpToDate')}
+          >
+            <option value="">{t('msgThread.jumpToDatePlaceholder')}</option>
+            {dateOptions.map((option) => (
+              <option key={option.dayKey} value={option.dayKey}>{dayLabel(option)}</option>
+            ))}
+          </select>
+        </label>
+        {firstUnreadId && (
+          <button type="button" className="msg-tool-btn unread" onClick={() => handleJumpToMessage(firstUnreadId)}>
+            {t('msgThread.scrollToFirstUnread')}
+          </button>
+        )}
+        {!isBusinessConversation && (
+          <>
+            <button
+              type="button"
+              className={`msg-tool-btn${showStarred ? ' on' : ''}`}
+              onClick={() => { setShowStarred((value) => !value); setShowGallery(false); }}
+              aria-pressed={showStarred}
+            >
+              <Star size={14} aria-hidden />
+              {t('msgThread.starred')}
+            </button>
+            <button
+              type="button"
+              className={`msg-tool-btn${showGallery ? ' on' : ''}`}
+              onClick={() => { setShowGallery((value) => !value); setShowStarred(false); }}
+              aria-pressed={showGallery}
+            >
+              <Images size={14} aria-hidden />
+              {t('msgThread.gallery')}
+            </button>
+          </>
+        )}
+      </div>
+
+      {showStarred && !isBusinessConversation && (
+        <MessageStarView
+          conversationId={conversationId}
+          onClose={() => setShowStarred(false)}
+          onJumpToMessage={handleJumpToMessage}
+        />
+      )}
+      {showGallery && !isBusinessConversation && (
+        <ThreadGallery
+          conversationId={conversationId}
+          onClose={() => setShowGallery(false)}
+          onJumpToMessage={handleJumpToMessage}
+        />
+      )}
 
       {loadError && (
         <div className="messages-inline-alert" role="alert">
@@ -758,20 +1020,48 @@ export default function ConversationThread({
             {role === 'helper' ? t('messages.noMessagesReply') : t('messages.noMessagesStart')}
           </p>
         )}
-        {visibleMessages.map((msg) => {
-          const isMe = msg.sender_id === user?.id;
-          const isLastFromMe = showSeen && msg.id === lastSentByMe?.id;
-          const isEditing = editingId === msg.id;
-          const parsed = parseInlineAttachments(msg.content);
-          const attachments = [
-            ...(Array.isArray(msg.attachments) ? msg.attachments : []),
-            ...parsed.attachments,
-          ];
-          return (
-            <div key={msg.id} className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}${msg.id === threadSearchActiveId ? ' msg-search-active' : ''}`}>
-              {!isMe && msg.sender_name && (
-                <span className="messages-bubble-author">{msg.sender_name}</span>
-              )}
+        {threadBlocks.map((block) => {
+          if (block.kind === 'date') {
+            return (
+              <div key={block.dayKey} className="msg-date-separator">
+                <span>{dayLabel(block)}</span>
+              </div>
+            );
+          }
+          if (block.kind === 'unread') {
+            return (
+              <div key="msg-unread-divider" className="msg-unread-divider">
+                <span>{t('msgThread.newMessages', { count: block.count })}</span>
+              </div>
+            );
+          }
+          return block.messages.map((msg, index) => {
+            const isMe = msg.sender_id === user?.id;
+            const isEditing = editingId === msg.id;
+            const parsed = parseInlineAttachments(msg.content);
+            const attachments = [
+              ...(Array.isArray(msg.attachments) ? msg.attachments : []),
+              ...parsed.attachments,
+            ];
+            const quote = resolveReplyQuote(msg, messages);
+            const receipt = isMe
+              ? receiptForMessage(msg, { viewerId: user?.id, lastReadAt })
+              : null;
+            const isLastInGroup = index === block.messages.length - 1;
+            return (
+              <div
+                key={msg.id}
+                id={messageDomId(msg.id)}
+                className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}${index === 0 ? ' msg-group-first' : ' msg-group-next'}${highlightId === msg.id ? ' msg-highlight' : ''}`}
+              >
+                {!isMe && index === 0 && msg.sender_name && (
+                  <span className="msg-group-author">
+                    <span className="msg-bubble-avatar" aria-hidden>
+                      {(msg.sender_name || '?').charAt(0).toUpperCase()}
+                    </span>
+                    <span className="messages-bubble-author">{msg.sender_name}</span>
+                  </span>
+                )}
               {isEditing ? (
                 <div className="messages-edit-box">
                   <textarea
@@ -809,6 +1099,24 @@ export default function ConversationThread({
                       if (bookingReqParsed) displayText = stripBookingRequestMarkers(displayText);
                       return (
                         <>
+                          {quote && (
+                            <button
+                              type="button"
+                              className="msg-reply-quote"
+                              onClick={() => handleJumpToMessage(quote.id)}
+                            >
+                              <span className="msg-reply-quote-name">
+                                {quote.senderName || t('msgThread.unknownSender')}
+                              </span>
+                              {quote.deleted ? (
+                                <span className="msg-reply-quote-deleted">{t('msgThread.originalDeleted')}</span>
+                              ) : (
+                                <span className="msg-reply-quote-text">
+                                  {quoteSnippet(parseInlineAttachments(quote.content).text || quote.content || '')}
+                                </span>
+                              )}
+                            </button>
+                          )}
                           {msg.metadata?.kind === 'location' ? (
                             <LocationMessageCard
                               metadata={msg.metadata}
@@ -902,8 +1210,10 @@ export default function ConversationThread({
                       );
                     })()}
                     <MessageAttachments attachments={attachments} metadata={msg.metadata} />
-                    {msg.updated_at && msg.updated_at > msg.created_at && (
-                      <span className="messages-edited">{t('messages.edited')}</span>
+                    {msg.edited_at && (
+                      <button type="button" className="messages-edited" onClick={() => handleViewHistory(msg.id)}>
+                        {t('messages.edited')}
+                      </button>
                     )}
                   </div>
                   {!isBusinessConversation && !msg._pending && !msg._failed && (
@@ -925,9 +1235,19 @@ export default function ConversationThread({
                         )}
                       </span>
                     )}
-                    {!msg._pending && !msg._failed && <span>{formatTime(msg.created_at)}</span>}
-                    {isLastFromMe && !msg._pending && !msg._failed && (
-                      <span className="seen">{t('messages.seen')}</span>
+                    {!msg._pending && !msg._failed && isLastInGroup && <span>{formatTime(msg.created_at)}</span>}
+                    {isMe && !msg._pending && !msg._failed && receipt && (
+                      <span className={`msg-receipt${receipt.status === 'seen' ? ' seen' : ''}`}>
+                        {receipt.status === 'seen' && receipt.time
+                          ? t('msgThread.seenAt', { time: formatTime(receipt.time) })
+                          : receipt.status === 'seen'
+                            ? t('msgThread.seen')
+                            : receipt.status === 'delivered'
+                              ? t('msgThread.deliveredAt', { time: formatTime(receipt.time) })
+                              : receipt.status === 'sending'
+                                ? t('msgThread.sending')
+                                : t('msgThread.sent')}
+                      </span>
                     )}
                     <MessageBubbleActions
                       onCopy={() => navigator.clipboard.writeText(parsed.text || msg.content || '')}
@@ -936,17 +1256,46 @@ export default function ConversationThread({
                       onReport={() => setReportMessage({ id: msg.id, preview: parsed.text || msg.content || '' })}
                       onBlock={handleBlockUser}
                       onUnblock={handleUnblockUser}
+                      onReply={() => handleReplyTo(msg)}
+                      onToggleStar={() => handleToggleStar(msg)}
+                      onViewHistory={() => handleViewHistory(msg.id)}
                       isBlockedByMe={blockedByMe}
+                      isStarred={isStarred(msg)}
                       canEdit={isMe && !isBusinessConversation}
                       canDelete={isMe && !isBusinessConversation}
                       canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
+                      canReply={!isBusinessConversation && !msg._pending && !msg._failed}
+                      canStar={!isBusinessConversation && !msg._pending && !msg._failed}
+                      showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
                     />
                     <ReadAloudButton text={parsed.text || msg.content || ''} lang={translateTarget} />
                   </div>
                 </>
               )}
-            </div>
-          );
+              {historyFor === msg.id && (
+                <div className="msg-edit-history" role="region" aria-label={t('msgThread.editHistoryTitle')}>
+                  <h3>{t('msgThread.editHistoryTitle')}</h3>
+                  {historyLoading ? (
+                    <p>{t('msgThread.loading')}</p>
+                  ) : historyError ? (
+                    <p className="msg-inline-alert" role="alert">{t('msgThread.failedToLoadHistory')}</p>
+                  ) : historyData?.history?.length ? (
+                    <ul>
+                      {historyData.history.map((entry, entryIndex) => (
+                        <li key={entryIndex}>
+                          <span>{entry.previous_content}</span>
+                          <span className="msg-edit-history-time">{formatTime(entry.edited_at)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>{t('msgThread.editHistoryEmpty')}</p>
+                  )}
+                </div>
+              )}
+              </div>
+            );
+          });
         })}
         {otherTyping && (
           <div className="messages-bubble-wrap theirs" aria-live="polite">
@@ -1217,26 +1566,41 @@ export default function ConversationThread({
           ) : null}
         </div>
       ) : (
-        <ConversationComposer
-          conversationId={conversationId}
-          value={newMessage}
-          onChange={handleInputChange}
-          onBlur={handleBlur}
-          onSend={sendMessage}
-          sending={sending}
-          inputRef={inputRef}
-          starters={starters}
-          showStarters={messages.length === 0}
-          quickReplies={quickReplies}
-          placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
-          disabled={composerDisabled}
-          dir={threadDir}
-          reducedMotion={reducedMotion}
-          enableTemplates={role === 'helper' || Boolean(workspaceBusinessId)}
-          uploadAttachment={isBusinessConversation
-            ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
-            : undefined}
-        />
+        <>
+          {replyTo && (
+            <div className="msg-reply-banner">
+              <span className="msg-reply-banner-text">
+                {t('msgThread.replyingTo', {
+                  name: replyTo.sender_name || t('msgThread.unknownSender'),
+                  text: quoteSnippet(parseInlineAttachments(replyTo.content).text || replyTo.content || '', 80),
+                })}
+              </span>
+              <button type="button" onClick={() => setReplyTo(null)}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          )}
+          <ConversationComposer
+            conversationId={conversationId}
+            value={newMessage}
+            onChange={handleInputChange}
+            onBlur={handleBlur}
+            onSend={handleComposerSend}
+            sending={sending}
+            inputRef={inputRef}
+            starters={starters}
+            showStarters={messages.length === 0}
+            quickReplies={quickReplies}
+            placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+            disabled={composerDisabled}
+            dir={threadDir}
+            reducedMotion={reducedMotion}
+            enableTemplates={role === 'helper' || Boolean(workspaceBusinessId)}
+            uploadAttachment={isBusinessConversation
+              ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
+              : undefined}
+          />
+        </>
       )}
 
       <FinancialAdvisorPanel isOpen={showAdvisor} onClose={() => setShowAdvisor(false)} />
