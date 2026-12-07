@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquare, RotateCcw } from 'lucide-react';
 import { formatInboxTime } from '../../utils/inboxTimeFormat';
-import { conversationDisplayName, conversationPreview } from './messengerShellState';
+import {
+  conversationDisplayName,
+  conversationRowPreview,
+  formatDraftRowPreview,
+} from './messengerShellState';
 import ConversationListSearch from './ConversationListSearch';
 
 /**
@@ -12,6 +16,8 @@ import ConversationListSearch from './ConversationListSearch';
  * narrows the rows to the server search matches while a search is active.
  * `onSelect` may receive a second `{ messageId }` argument for jump-to-message
  * (item 64); the workspace appends the #msg-<id> deep link.
+ * Pass `getDraftPreview` (conv => draft text) to show a "Draft: ..." preview
+ * on rows with an unsent draft (slice C, msg 29).
  */
 export default function ConversationList({
   items = [],
@@ -22,6 +28,7 @@ export default function ConversationList({
   ariaLabel,
   renderItem = null,
   getUnread = null,
+  getDraftPreview = null,
   onRestore = null,
   restorePendingId = null,
   restoreLabel = null,
@@ -89,6 +96,10 @@ export default function ConversationList({
           ? getUnread(conv)
           : parseInt(conv.unread_count, 10) > 0;
         const isFocused = focusedIndex === index;
+        // Slice C (msg 29): an unsent draft wins the row preview.
+        const draftPreview = typeof getDraftPreview === 'function'
+          ? formatDraftRowPreview(getDraftPreview(conv))
+          : '';
         if (typeof renderItem === 'function') {
           return renderItem(conv, {
             isActive,
@@ -100,10 +111,12 @@ export default function ConversationList({
             index,
             isFocused,
             onRowFocus: () => onFocusIndexChange?.(index),
+            draftPreview,
           });
         }
         const name = conversationDisplayName(conv, t('messages.customer'));
-        const preview = conversationPreview(conv) || t('messages.noMessages');
+        const rowPreview = conversationRowPreview(conv, draftPreview);
+        const preview = rowPreview.text || t('messages.noMessages');
         const time = formatInboxTime(conv.last_message_at || conv.created_at);
         const row = (
           <button
@@ -127,7 +140,11 @@ export default function ConversationList({
                 <strong>{name}</strong>
                 {time ? <span>{time}</span> : null}
               </div>
-              <p className="messages-preview">{preview}</p>
+              <p className={`messages-preview${rowPreview.isDraft ? ' draft' : ''}`}>
+                {rowPreview.isDraft
+                  ? t('msgComposer.draftPrefix', { text: preview })
+                  : preview}
+              </p>
             </div>
             {unread ? (
               <span className="messages-unread">

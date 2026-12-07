@@ -34,7 +34,7 @@ import './MsgMoney.css';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
-import { resolveShellChrome, applyIncomingConversationUpdate } from './messengerShellState';
+import { resolveShellChrome, applyIncomingConversationUpdate, loadConversationDraftPreview } from './messengerShellState';
 import { useMessageKeyboardNav } from './useMessageKeyboardNav';
 import { useMessageDisplayPrefs } from './useMessageDisplayPrefs';
 import MessageSettingsPanel from './MessageSettingsPanel';
@@ -820,6 +820,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     items={filteredArchivedConversations}
                     selectedId={selectedId}
                     onSelect={handleOpen}
+                    getDraftPreview={(conv) => loadConversationDraftPreview({
+                      userId, conversationId: conv.id, businessId,
+                    })}
                     onRestore={(conversation) => restoreArchived(conversation.id)}
                     restorePendingId={archiveActionId}
                     restoreLabel={t('messages.restore')}
@@ -878,7 +881,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   listRef={keyboardNav.listRef}
                   onListKeyDown={keyboardNav.handleListKeyDown}
                   getUnread={(conv) => parseInt(conv.unread_count, 10) > 0 || newInbound.has(String(conv.id))}
-                renderItem={(conv, { isActive, unread, index, isFocused, onRowFocus }) => {
+                  getDraftPreview={(conv) => loadConversationDraftPreview({
+                    userId, conversationId: conv.id, businessId,
+                  })}
+                renderItem={(conv, { isActive, unread, index, isFocused, onRowFocus, draftPreview }) => {
                   const isNew = newInbound.has(String(conv.id));
                   const badge = isNew && !parseInt(conv.unread_count, 10) ? t('messages.newBadge') : conv.unread_count;
                   const isGuestRow = isGuestConversation(conv);
@@ -924,7 +930,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                         {conv.job_title && (
                           <p className="messages-job">{t('messages.re', { title: conv.job_title })}</p>
                         )}
-                        <p className="messages-preview">{conv.last_message || t('messages.noMessages')}</p>
+                        <p className={`messages-preview${draftPreview ? ' draft' : ''}`}>
+                          {draftPreview
+                            ? t('msgComposer.draftPrefix', { text: draftPreview })
+                            : (conv.last_message || t('messages.noMessages'))}
+                        </p>
                       </div>
                       {unread && <span className="messages-unread">{badge}</span>}
                     </button>

@@ -5,6 +5,10 @@ const logger        = require('../utils/logger');
 const { sanitizeMessage, detectOffPlatformContact } = require('../utils/messageSanitizer');
 const { logAdminAction } = require('../services/auditService');
 const { diditVerifiedSql } = require('../utils/diditGate');
+// Slice C (msg 22/24/25/27): structured per-message metadata, and the
+// scheduled-message due-check that runs when a thread loads.
+const { sanitizeMessageMetadata } = require('../utils/messageMetadata');
+const { deliverDueScheduledMessages } = require('../services/scheduledMessageDelivery');
 const contactMasking = require('../services/contactMaskingService');
 const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile } = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
@@ -694,6 +698,19 @@ const getMessages = async (req, res, next) => {
       throw new AppError('Access denied', 403, 'access_denied');
     }
 
+    // Slice C (msg 26, D-1474): deliver any due scheduled messages for this
+    // thread before returning history, so they land even when the worker
+    // process is down. Best effort: a delivery failure must never break
+    // loading the thread.
+    try {
+      await deliverDueScheduledMessages(pool, { conversationId, limit: 10 });
+    } catch (err) {
+      logger.warn('Scheduled message due-check failed on thread load', {
+        conversationId,
+        error: err.message,
+      });
+    }
+
     // Mark inbound messages as read only when explicitly requested, get count
     // so we only emit when needed
     if (shouldMarkRead) {
@@ -947,6 +964,9 @@ const sendMessage = async (req, res, next) => {
     const { conversationId } = req.params;
     const rawContent = (req.body.content || '').trim();
     const attachments = normalizeMessageAttachments(req.body.attachments, { conversationId });
+    // Slice C: structured metadata (voice duration, location, GIF flag,
+    // @mentions) is sanitized to the known keys before storage.
+    const metadata = sanitizeMessageMetadata(req.body.metadata);
     const clientMessageId = req.get('Idempotency-Key')
       || req.body.clientMessageId
       || req.body.client_message_id
@@ -1068,8 +1088,8 @@ const sendMessage = async (req, res, next) => {
 
       // Insert message
       const msgResult = await client.query(
-        `INSERT INTO messages (conversation_id, sender_id, content, message_type, attachments, client_message_id)
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+        `INSERT INTO messages (conversation_id, sender_id, content, message_type, attachments, metadata, client_message_id)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)
          ON CONFLICT (conversation_id, client_message_id)
          WHERE client_message_id IS NOT NULL DO NOTHING
          RETURNING *`,
@@ -1079,6 +1099,7 @@ const sendMessage = async (req, res, next) => {
           content,
           attachments.length > 0 && !content ? 'attachment' : 'text',
           JSON.stringify(attachments),
+          JSON.stringify(metadata),
           clientMessageId,
         ]
       );

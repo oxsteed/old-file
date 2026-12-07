@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert } from 'lucide-react';
@@ -10,6 +10,11 @@ import ConversationComposer from './ConversationComposer';
 import ConversationSearch from './ConversationSearch';
 import { parseMessageHash } from './msgSearchUtils';
 import './MsgSearch.css';
+import VoiceNotePlayer from './VoiceNotePlayer';
+import LocationMessageCard from './LocationMessageCard';
+import MentionText from './MentionText';
+import useLiveLocationUpdater from './useLiveLocationUpdater';
+import { isVoiceAttachment } from './msgComposerUtils';
 import { parseInlineAttachments, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
@@ -72,13 +77,20 @@ function formatTime(ts) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function MessageAttachments({ attachments }) {
+function MessageAttachments({ attachments, metadata }) {
   if (!attachments?.length) return null;
   return (
     <div className="messages-bubble-files">
       {attachments.map((att) => (
         att?.type === 'shared_cart' ? (
           <SharedCartCard key={att.share_token || att.url || 'shared-cart'} att={att} />
+        ) : isVoiceAttachment(att) ? (
+          <VoiceNotePlayer
+            key={att.url}
+            src={att.url}
+            durationSeconds={metadata?.kind === 'voice' ? metadata.durationSeconds : undefined}
+            label={attachmentLabel(att)}
+          />
         ) : isImageAttachment(att) ? (
           <a key={att.url} href={att.url} target="_blank" rel="noopener noreferrer" data-track="ui.5e3226263f.1">
             <img src={att.url} alt={altTextForAttachment(att)} />
@@ -287,6 +299,28 @@ export default function ConversationThread({
     const id = money.data?.unpaidPaymentRequest?.id;
     if (!id) return;
     document.getElementById(`msg-payreq-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  // Slice C (msg 25): keep the viewer's own live location shares updating
+  // while the thread is open, and let the sender stop one from its bubble.
+  const refreshAfterLocation = useCallback(
+    () => fetchMessages({ markRead: false }),
+    [fetchMessages],
+  );
+  useLiveLocationUpdater({
+    conversationId,
+    messages,
+    userId: user?.id,
+    onUpdated: refreshAfterLocation,
+  });
+
+  const handleStopLocation = async (messageId) => {
+    try {
+      await api.patch(`/messages/conversations/${conversationId}/${messageId}/location`, { stop: true });
+      fetchMessages({ markRead: false });
+    } catch {
+      toast.error(t('msgComposer.locationStopFailed'));
+    }
   };
 
   const canUseProviderTools = providerMode
@@ -775,15 +809,25 @@ export default function ConversationThread({
                       if (bookingReqParsed) displayText = stripBookingRequestMarkers(displayText);
                       return (
                         <>
-                          {displayText ? (
-                            <AutoTranslatedMessage
-                              text={displayText}
-                              messageId={msg.id}
-                              enabled={effectiveTranslateEnabled}
-                              incomingOnly={!translatePrefs.translateAll}
-                              isOwnMessage={isMe}
-                              targetLanguage={translateTarget}
+                          {msg.metadata?.kind === 'location' ? (
+                            <LocationMessageCard
+                              metadata={msg.metadata}
+                              isOwn={isMe}
+                              onStop={() => handleStopLocation(msg.id)}
                             />
+                          ) : displayText ? (
+                            msg.metadata?.mentions?.length && (!effectiveTranslateEnabled || isMe) ? (
+                              <MentionText text={displayText} mentions={msg.metadata.mentions} />
+                            ) : (
+                              <AutoTranslatedMessage
+                                text={displayText}
+                                messageId={msg.id}
+                                enabled={effectiveTranslateEnabled}
+                                incomingOnly={!translatePrefs.translateAll}
+                                isOwnMessage={isMe}
+                                targetLanguage={translateTarget}
+                              />
+                            )
                           ) : null}
                           {quoteParsed ? (
                             <QuoteCard
@@ -857,7 +901,7 @@ export default function ConversationThread({
                         </>
                       );
                     })()}
-                    <MessageAttachments attachments={attachments} />
+                    <MessageAttachments attachments={attachments} metadata={msg.metadata} />
                     {msg.updated_at && msg.updated_at > msg.created_at && (
                       <span className="messages-edited">{t('messages.edited')}</span>
                     )}
@@ -1188,6 +1232,7 @@ export default function ConversationThread({
           disabled={composerDisabled}
           dir={threadDir}
           reducedMotion={reducedMotion}
+          enableTemplates={role === 'helper' || Boolean(workspaceBusinessId)}
           uploadAttachment={isBusinessConversation
             ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
             : undefined}

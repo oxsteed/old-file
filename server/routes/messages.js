@@ -33,6 +33,9 @@ const {
   getArchivedConversations,
   uploadAttachment,
 } = require('../controllers/messageController');
+// Slice C (msg 26/27/28): composer templates, scheduled messages, @mention
+// members, live-location updates.
+const messageComposer = require('../controllers/messageComposerController');
 
 const {
   getDisplayPrefs,
@@ -143,6 +146,28 @@ router.post('/conversations/:conversationId/restore', userChatLimiter, restoreCo
 // POST /api/messages/conversations/:conversationId/attachments - Upload a file/image attachment
 // Accepts a single file under the field name "file" (max 10 MB, images + docs)
 router.post('/conversations/:conversationId/attachments', userUploadLimiter, conversationMessageLimiter, upload.single('file'), validateFileUpload, uploadAttachment);
+
+// ── Slice C: composer (msg 26/27/28) ────────────────────────────────────────
+
+// Message templates: per-user saved replies, owned by the caller.
+router.get('/templates', messageComposer.listTemplates);
+router.post('/templates', userChatLimiter, messageComposer.createTemplate);
+router.put('/templates/:templateId', userChatLimiter, messageComposer.updateTemplate);
+router.delete('/templates/:templateId', userChatLimiter, messageComposer.deleteTemplate);
+router.post('/templates/:templateId/use', userChatLimiter, messageComposer.incrementTemplateUse);
+
+// Scheduled messages: create/list/edit/cancel, plus an explicit due-check.
+router.get('/conversations/:conversationId/scheduled', messageComposer.listScheduled);
+router.post('/conversations/:conversationId/scheduled', userChatLimiter, conversationMessageLimiter, messageComposer.createScheduled);
+router.patch('/conversations/:conversationId/scheduled/:scheduledId', userChatLimiter, conversationMessageLimiter, messageComposer.updateScheduled);
+router.delete('/conversations/:conversationId/scheduled/:scheduledId', userChatLimiter, conversationMessageLimiter, messageComposer.cancelScheduled);
+router.post('/conversations/:conversationId/scheduled/deliver-due', userChatLimiter, messageComposer.deliverDue);
+
+// @mention members for a conversation (customer, helper, active business reps).
+router.get('/conversations/:conversationId/members', messageComposer.listMembers);
+
+// Live location updates on a message the caller sent.
+router.patch('/conversations/:conversationId/:messageId/location', userChatLimiter, conversationMessageLimiter, messageComposer.updateLocation);
 
 // ── User blocking (Guideline 1.2) ────────────────────────────────────────────
 
