@@ -53168,5 +53168,52 @@
     "reconnecting": "جارٍ إعادة الاتصال…",
     "confirmReconnect": "انقر مرة أخرى للتأكيد",
     "reconnectFailed": "فشلت إعادة الاتصال."
+  },
+  "msgList": {
+    "filterNeedsReply": "يحتاج إلى رد",
+    "filterBookings": "الحجوزات",
+    "filterGuestLeads": "زوار",
+    "group": {
+      "pinned": "مثبتة",
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "thisWeek": "هذا الأسبوع",
+      "older": "أقدم"
+    },
+    "booking": {
+      "quoted": "عرض سعر",
+      "accepted": "مقبول",
+      "scheduled": "مجدول",
+      "completed": "مكتمل"
+    },
+    "pin": "تثبيت",
+    "unpin": "إلغاء التثبيت",
+    "mute": "كتم",
+    "unmute": "إلغاء الكتم",
+    "markRead": "تعليم كمقروءة",
+    "archive": "أرشفة",
+    "muted": "مكتومة",
+    "select": "تحديد",
+    "selectDone": "تم",
+    "bulk": {
+      "selected_one": "{{count}} محددة",
+      "selected_other": "{{count}} محددة",
+      "markedRead": "تم التعليم كمقروءة",
+      "archived": "تمت الأرشفة",
+      "muted": "تم الكتم",
+      "failed": "تعذر إكمال بعض الإجراءات"
+    },
+    "filteredEmpty": {
+      "title": "لا توجد محادثات تطابق هذا المرشح",
+      "text": "جرّب مرشحًا آخر أو امسح البحث."
+    },
+    "pinnedToast": "تم تثبيت المحادثة",
+    "unpinnedToast": "تم إلغاء تثبيت المحادثة",
+    "mutedToast": "تم كتم المحادثة",
+    "unmutedToast": "تم إلغاء كتم المحادثة",
+    "rowActions": "إجراءات لـ {{name}}",
+    "bulkActions": "إجراءات جماعية",
+    "selected": "محددة",
+    "notSelected": "غير محددة"
   }
 }
