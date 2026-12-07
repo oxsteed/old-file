@@ -3017,7 +3017,10 @@
       "credit_setup_incomplete": "Ese método de pago aún no está configurado. Intenta guardarlo de nuevo.",
       "proof_upload_in_use": "Ese recibo ya está adjunto a otra solicitud.",
       "proof_upload_not_found": "No se pudo encontrar ese recibo. Súbelo de nuevo.",
-      "proof_upload_failed": "La subida del recibo falló. Revisa el archivo e inténtalo de nuevo."
+      "proof_upload_failed": "La subida del recibo falló. Revisa el archivo e inténtalo de nuevo.",
+  "credit_currency_unresolved": "No pudimos determinar qué moneda usar. Verifica que tu país esté verificado e inténtalo de nuevo.",
+  "credit_currency_mismatch": "La moneda de esta recarga no coincide con tu país verificado. Actualiza e inténtalo de nuevo.",
+  "restaurant_topup_currency_unresolved": "Este restaurante no tiene una moneda configurada para las recargas. Pídele al restaurante que configure una e inténtalo de nuevo."
     }
   },
   "walletTopup": {

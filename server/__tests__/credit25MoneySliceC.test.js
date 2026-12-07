@@ -127,7 +127,8 @@ describe('D-1567 explicit payment methods', () => {
       payment_method_types: ['card', 'us_bank_account'],
       payment_method_options: { us_bank_account: { verification_method: 'instant' } },
     });
-    expect(methods.intentMethodParams('EUR')).toEqual({ payment_method_types: ['card'] });
+    expect(methods.intentMethodParams('EUR')).toEqual({ payment_method_types: ['card', 'sepa_debit'] });
+    expect(methods.intentMethodParams('EUR', 'NL')).toEqual({ payment_method_types: ['card', 'sepa_debit', 'ideal'] });
     expect(methods.paymentMethodOptionsFor('usd', { verification: 'automatic' }).us_bank_account.verification_method).toBe('automatic');
   });
 
@@ -308,7 +309,7 @@ describe('D-1570 saved payment methods', () => {
 
   test('setup is refused once five methods are saved', async () => {
     route([{ match: 'COUNT(*)::int AS n FROM credit_saved_payment_methods', rows: [{ n: 5 }] }]);
-    await expect(savedMethods.createSetupIntent(USER, { getStripe: stripeWith({}) })).rejects.toMatchObject({ code: 'credit_saved_methods_full' });
+    await expect(savedMethods.createSetupIntent(USER, { currency: 'USD', getStripe: stripeWith({}) })).rejects.toMatchObject({ code: 'credit_saved_methods_full' });
   });
 
   test('removing another member\'s method is not found', async () => {

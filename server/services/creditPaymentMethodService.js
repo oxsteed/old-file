@@ -3,11 +3,15 @@
 /**
  * Saved payment methods for one-tap Credit reloads (#5, D-1570).
  *
- * A member saves a card or US bank account through a Stripe SetupIntent
+ * A member saves a card or a bank debit through a Stripe SetupIntent
  * (PaymentElement on the client). The server keeps one Stripe Customer per
  * member and a display row per saved method (brand/last4/bank name only;
- * no card data ever touches OxSteed). A saved bank account also keeps the
+ * no card data ever touches OxSteed). A saved bank debit also keeps the
  * mandate Stripe created during setup so later debits reuse it.
+ *
+ * D-1582: any bank debit in the method table can be saved, not just ACH;
+ * the stored method_type is the Stripe type (sepa_debit, acss_debit,
+ * bacs_debit, au_becs_debit), never re-labelled as card.
  *
  * Every mutation is scoped to the signed-in member: a method id that is
  * not theirs is "not found".
@@ -16,7 +20,7 @@
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
-const { paymentMethodTypesFor, paymentMethodOptionsFor } = require('./stripePaymentMethodTypes');
+const { BANK_DEBIT_TYPES, paymentMethodTypesFor, paymentMethodOptionsFor } = require('./stripePaymentMethodTypes');
 
 const MAX_SAVED_METHODS = 5;
 
@@ -74,7 +78,17 @@ async function listMethods(userId, { client = pool } = {}) {
   return rows.map(toPublic);
 }
 
-async function createSetupIntent(userId, { currency = 'usd', getStripe = defaultGetStripe } = {}) {
+async function createSetupIntent(userId, { currency, countryCode = null, getStripe = defaultGetStripe } = {}) {
+  // D-1581: the currency is resolved by the caller from the member's
+  // verified country (creditCurrencyResolver); a missing currency must
+  // never silently become USD here.
+  if (currency == null || String(currency).trim() === '') {
+    throw new AppError(
+      'We could not determine the currency for this payment method. Check that your country is verified and try again.',
+      400,
+      'credit_currency_unresolved',
+    );
+  }
   const { rows } = await pool.query(
     `SELECT COUNT(*)::int AS n FROM credit_saved_payment_methods
       WHERE user_id = $1 AND removed_at IS NULL`,
@@ -89,11 +103,32 @@ async function createSetupIntent(userId, { currency = 'usd', getStripe = default
   const intent = await stripe.setupIntents.create({
     customer,
     usage: 'off_session',
-    payment_method_types: paymentMethodTypesFor(currency),
+    payment_method_types: paymentMethodTypesFor(currency, countryCode),
     ...(options ? { payment_method_options: options } : {}),
     metadata: { oxsteed_user_id: String(userId), purpose: 'credit_saved_method' },
   });
   return { clientSecret: intent.client_secret, setupIntentId: intent.id };
+}
+
+/** Display fields for a saved method, by Stripe payment method type. */
+function savedMethodDisplay(pm, type) {
+  if (type === 'card') {
+    return {
+      brand: pm.card?.brand || null,
+      last4: pm.card?.last4 || null,
+      bankName: null,
+      expMonth: pm.card?.exp_month || null,
+      expYear: pm.card?.exp_year || null,
+    };
+  }
+  const detail = pm[type] || {};
+  return {
+    brand: null,
+    last4: detail.last4 || null,
+    bankName: detail.bank_name || null,
+    expMonth: null,
+    expYear: null,
+  };
 }
 
 /** Records the method once Stripe reports the SetupIntent succeeded. */
@@ -113,8 +148,12 @@ async function confirmSetupIntent(userId, setupIntentId, { getStripe = defaultGe
   }
   const pmId = typeof intent.payment_method === 'string' ? intent.payment_method : intent.payment_method?.id;
   const pm = await stripe.paymentMethods.retrieve(pmId);
-  const type = pm.type === 'us_bank_account' ? 'us_bank_account' : 'card';
+  // D-1582: the stored type is the Stripe type. A SEPA/ACSS/Bacs/BECS
+  // debit saved here must not be re-labelled as a card, or a later
+  // one-tap reload would try to charge it as one.
+  const type = BANK_DEBIT_TYPES.has(pm.type) ? pm.type : 'card';
   const mandate = typeof intent.mandate === 'string' ? intent.mandate : intent.mandate?.id || null;
+  const display = savedMethodDisplay(pm, type);
   const { rows } = await pool.query(
     `INSERT INTO credit_saved_payment_methods
        (user_id, stripe_customer_id, stripe_payment_method_id, method_type, brand, last4,
@@ -126,11 +165,11 @@ async function confirmSetupIntent(userId, setupIntentId, { getStripe = defaultGe
      RETURNING *`,
     [
       userId, customer, pm.id, type,
-      type === 'card' ? pm.card?.brand || null : null,
-      (type === 'card' ? pm.card?.last4 : pm.us_bank_account?.last4) || null,
-      type === 'us_bank_account' ? pm.us_bank_account?.bank_name || null : null,
-      type === 'card' ? pm.card?.exp_month || null : null,
-      type === 'card' ? pm.card?.exp_year || null : null,
+      display.brand,
+      display.last4,
+      display.bankName,
+      display.expMonth,
+      display.expYear,
       mandate,
     ],
   );

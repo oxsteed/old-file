@@ -3017,7 +3017,10 @@
       "credit_setup_incomplete": "Mwayen peman sa a poko pare. Eseye anrejistre l ankò.",
       "proof_upload_in_use": "Resi sa a deja tache ak yon lòt demann.",
       "proof_upload_not_found": "Nou pa t ka jwenn resi sa a. Voye l ankò.",
-      "proof_upload_failed": "Voye resi a echwe. Tcheke fichye a epi eseye ankò."
+      "proof_upload_failed": "Voye resi a echwe. Tcheke fichye a epi eseye ankò.",
+  "credit_currency_unresolved": "Nou pa t ka konnen ki lajan pou nou itilize. Tcheke si peyi ou verifye epi eseye ankò.",
+  "credit_currency_mismatch": "Lajan rechaj sa a pa koresponn ak peyi verifye ou. Aktualize epi eseye ankò.",
+  "restaurant_topup_currency_unresolved": "Restoran sa a pa gen okenn lajan defini pou rechaj. Mande restoran an pou l defini youn epi eseye ankò."
     }
   },
   "walletTopup": {
