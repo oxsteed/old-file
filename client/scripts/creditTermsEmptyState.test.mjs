@@ -56,3 +56,21 @@ test('empty-state string exists in all five locales', () => {
     }
   }
 });
+
+// #70 (D-1561): approval state ("Pending legal approval" note, "Draft"
+// badges) is staff information. Members read the terms as they are; only
+// admins see the pending note and the draft badges.
+test('pending-legal note and Draft badges render for staff only', () => {
+  assert.match(src, /const isStaff = STAFF_ROLES\.has\(user\?\.role\)/, 'page must derive staff from the signed-in role');
+  assert.match(
+    src,
+    /\{isStaff && state\.status === 'ready' && pending && \(/,
+    'pending-legal note must be gated on isStaff',
+  );
+  assert.match(
+    src,
+    /\{isStaff && \(item\.placeholder \|\| !item\.approved_reference\) && /,
+    'Draft badge must be gated on isStaff',
+  );
+  assert.match(src, /new Set\(\['admin', 'super_admin'\]\)/, 'staff is admin and super_admin only');
+});

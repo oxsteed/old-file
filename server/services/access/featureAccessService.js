@@ -100,7 +100,7 @@ function licenseSummary(license) {
 async function countsByFeature() {
   const { rows } = await pool.query(`
     SELECT f.key,
-      (SELECT COUNT(*)::int FROM platform_feature_grants g WHERE g.feature_key = f.key AND g.revoked_at IS NULL) AS grants,
+      (SELECT COUNT(*)::int FROM platform_feature_grants g WHERE g.feature_key = f.key AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > NOW())) AS grants,
       (SELECT COUNT(*)::int FROM platform_feature_invites i WHERE i.feature_key = f.key AND i.status = 'sent' AND i.expires_at > NOW()) AS open_invites,
       (SELECT COUNT(*)::int FROM platform_feature_invite_requests r WHERE r.feature_key = f.key AND r.status IN ('pending', 'pending_second_approval', 'awaiting_identity')) AS pending_requests
     FROM platform_features f`);
@@ -236,9 +236,10 @@ async function getFeature(key) {
        WHERE c.feature_key = $1
        ORDER BY c.created_at DESC LIMIT 50`, [def.key]),
     pool.query(`
-      SELECT g.id, g.user_id, g.source, g.created_at, u.email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
+      SELECT g.id, g.user_id, g.source, g.created_at, g.expires_at, u.email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
         FROM platform_feature_grants g JOIN users u ON u.id = g.user_id
        WHERE g.feature_key = $1 AND g.revoked_at IS NULL
+         AND (g.expires_at IS NULL OR g.expires_at > NOW())
        ORDER BY g.created_at DESC LIMIT 200`, [def.key]),
     listInvites({ featureKey: def.key, limit: 100 }),
     listRequests({ featureKey: def.key, status: 'pending' }),
@@ -1035,15 +1036,63 @@ async function createInvites({ key, emails = [], userIds = [], expiresInDays, ad
   return { invites };
 }
 
-async function grantAccess(client, { key, userId, source, sourceId = null, grantedBy = null }) {
-  const { rows } = await client.query(
-    `INSERT INTO platform_feature_grants (feature_key, user_id, source, source_id, granted_by)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (feature_key, user_id) WHERE revoked_at IS NULL DO NOTHING
-     RETURNING id`,
-    [key, userId, source, sourceId, grantedBy],
+async function grantAccess(client, { key, userId, source, sourceId = null, grantedBy = null, expiresAt = null }) {
+  // #71 (D-1563): an expired grant no longer counts; retire it so a new
+  // grant can take its place under the one-active-grant index.
+  await client.query(
+    `UPDATE platform_feature_grants SET revoked_at = NOW()
+      WHERE feature_key = $1 AND user_id = $2 AND revoked_at IS NULL
+        AND expires_at IS NOT NULL AND expires_at <= NOW()`,
+    [key, userId],
   );
-  return rows[0]?.id || null;
+  const { rows } = await client.query(
+    expiresAt
+      ? `INSERT INTO platform_feature_grants (feature_key, user_id, source, source_id, granted_by, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (feature_key, user_id) WHERE revoked_at IS NULL DO NOTHING
+         RETURNING id`
+      : `INSERT INTO platform_feature_grants (feature_key, user_id, source, source_id, granted_by)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (feature_key, user_id) WHERE revoked_at IS NULL DO NOTHING
+         RETURNING id`,
+    expiresAt ? [key, userId, source, sourceId, grantedBy, expiresAt] : [key, userId, source, sourceId, grantedBy],
+  );
+  const grantId = rows[0]?.id || null;
+  // #67 (D-1562): a bundle parent (the Credit program invite) also mints
+  // its children, linked to the parent grant so revoking the parent
+  // revokes the bundle. Existing child grants are kept as they are.
+  const def = getFeatureDefinition(key);
+  if (grantId && Array.isArray(def?.bundle)) {
+    for (const child of def.bundle) {
+      if (!getFeatureDefinition(child)) continue;
+      // eslint-disable-next-line no-await-in-loop
+      await client.query(
+        `UPDATE platform_feature_grants SET revoked_at = NOW()
+          WHERE feature_key = $1 AND user_id = $2 AND revoked_at IS NULL
+            AND expires_at IS NOT NULL AND expires_at <= NOW()`,
+        [child, userId],
+      );
+      // eslint-disable-next-line no-await-in-loop
+      await client.query(
+        `INSERT INTO platform_feature_grants (feature_key, user_id, source, source_id, granted_by, expires_at)
+         VALUES ($1, $2, 'bundle', $3, $4, $5)
+         ON CONFLICT (feature_key, user_id) WHERE revoked_at IS NULL DO NOTHING`,
+        [child, userId, grantId, grantedBy, expiresAt || null],
+      );
+    }
+  }
+  return grantId;
+}
+
+/** Revoke the bundle children minted from one parent grant (#67). */
+async function revokeBundleChildren(client, { parentGrantId, adminId }) {
+  if (!parentGrantId) return 0;
+  const { rowCount } = await client.query(
+    `UPDATE platform_feature_grants SET revoked_at = NOW(), revoked_by = $2
+      WHERE source = 'bundle' AND source_id = $1 AND revoked_at IS NULL`,
+    [parentGrantId, adminId],
+  );
+  return rowCount || 0;
 }
 
 async function revokeInvite({ inviteId, adminId, reason, req }) {
@@ -1062,10 +1111,11 @@ async function revokeInvite({ inviteId, adminId, reason, req }) {
       const { rows: g } = await client.query(
         `UPDATE platform_feature_grants SET revoked_at = NOW(), revoked_by = $3
           WHERE feature_key = $1 AND user_id = $2 AND revoked_at IS NULL AND source = 'invite'
-          RETURNING user_id`,
+          RETURNING id, user_id`,
         [invite.feature_key, invite.redeemed_by, adminId],
       );
       revokedGrantUser = g[0]?.user_id || null;
+      if (g[0]?.id) await revokeBundleChildren(client, { parentGrantId: g[0].id, adminId });
     }
     await logAdminAction({
       adminId,
@@ -1093,6 +1143,8 @@ async function revokeGrant({ grantId, adminId, reason, req }) {
       [grantId, adminId],
     );
     if (!rows[0]) throw new AppError('Access not found.', 404, 'grant_not_found');
+    const bundleRevoked = await revokeBundleChildren(client, { parentGrantId: grantId, adminId });
+    if (bundleRevoked) rows[0].bundleRevoked = bundleRevoked;
     await logAdminAction({
       adminId,
       action: 'access_control.access_removed',
@@ -1249,7 +1301,8 @@ async function listRequests({ featureKey = null, status = 'pending' } = {}) {
            -- such rows instead of another invite.
            EXISTS (SELECT 1 FROM platform_feature_grants g
                     WHERE g.feature_key = r.feature_key AND g.user_id = r.user_id
-                      AND g.revoked_at IS NULL) AS has_active_grant,
+                      AND g.revoked_at IS NULL
+                      AND (g.expires_at IS NULL OR g.expires_at > NOW())) AS has_active_grant,
            (SELECT CASE WHEN i.status = 'sent' AND i.expires_at <= NOW() THEN 'expired' ELSE i.status END
               FROM platform_feature_invites i
              WHERE i.feature_key = r.feature_key
@@ -1468,6 +1521,7 @@ module.exports = {
     rowLicense,
     applyLevel,
     grantAccess,
+    revokeBundleChildren,
     assertLegalHoldForGraduation,
   },
 };

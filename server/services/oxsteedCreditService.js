@@ -1105,7 +1105,12 @@ async function assertCustomerTransferCapacity(client, { customerId, amountCents,
   );
   const transferCount = Number(rows[0]?.transfer_count || 0);
   const transferredCents = Number(rows[0]?.total_cents || 0);
-  const maxDailyTransfer = resolveLimitMinor('daily_customer_transfer', { currency });
+  // #73 (D-1564): the daily transfer limit grows with tenure/verification.
+  const starterLimits = require('./creditCompliance/starterLimits');
+  const maxDailyTransfer = starterLimits.scaleLimit(
+    resolveLimitMinor('daily_customer_transfer', { currency }),
+    await starterLimits.tierFor(client, customerId),
+  );
   if (transferCount >= MAX_DAILY_CUSTOMER_TRANSFER_COUNT
     || transferredCents + amountCents > maxDailyTransfer) {
     throw new AppError('Daily OxSteed Credit transfer limit reached for this customer', 409, 'credit_daily_transfer_limit', {

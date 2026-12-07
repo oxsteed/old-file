@@ -890,6 +890,8 @@ exports.createMyWalletLoadRequest = async (req, res, next) => {
     // Phase 6 revocation path: a revoked or suspended restaurant (or one that
     // was never approved) cannot take new credit requests. Fail closed.
     await revocationService.assertNewRestaurantCreditAllowed(pool, restaurantId);
+    // #76 (D-1566): the money-in direction can be paused on its own.
+    await require('../services/creditDirectionFreezeService').assertDirectionOpen(pool, 'money_in');
     const amountCents = parsePositiveMoneyCents(req.body);
     const idempotencyKey = normalizeString(req.body?.idempotencyKey || req.body?.idempotency_key, 120);
     if (!idempotencyKey) {
@@ -1559,6 +1561,10 @@ exports.approveCustomerWalletLoadRequest = async (req, res, next) => {
     // Phase 6 revocation path: cannot approve new credit while the
     // restaurant's platform approval is revoked/suspended. Fail closed.
     await revocationService.assertNewRestaurantCreditAllowed(pool, restaurantId);
+    // #76 (D-1566): approving a load request moves money in, so the
+    // money-in pause applies here too (a request created before the
+    // freeze cannot be approved until the freeze lifts).
+    await require('../services/creditDirectionFreezeService').assertDirectionOpen(pool, 'money_in');
     const approvalNote = normalizeString(req.body?.approvalNote || req.body?.approval_note, 500);
     const result = await withTransaction(pool, async (client) => {
       const { rows: [requestRow] } = await client.query(
