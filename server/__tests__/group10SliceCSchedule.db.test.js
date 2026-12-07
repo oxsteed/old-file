@@ -491,11 +491,13 @@ describeDb('Group 10 Slice C: schedule sessions', () => {
       .set('x-test-user', client)
       .expect(409);
 
+    // D-1444: GET /sessions/:sessionId/attendance is deleted (D-1430);
+    // the appointment detail endpoint returns the same confirmations.
     const listed = await request(app)
-      .get(`/api/scheduling/sessions/${past.scheduledId}/attendance`)
+      .get(`/api/scheduling/sessions/${past.scheduledId}`)
       .set('x-test-user', consultant)
       .expect(200);
-    expect(listed.body.map(({ role }) => role).sort()).toEqual(['client', 'consultant']);
+    expect(listed.body.attendance.map(({ role }) => role).sort()).toEqual(['client', 'consultant']);
   });
 
   test('520: admin complete refuses a future-dated session and allows a past one', async () => {

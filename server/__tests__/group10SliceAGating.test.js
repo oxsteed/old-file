@@ -77,6 +77,12 @@ describe('G10-2 assignConsultant', () => {
       if (text.includes('COUNT(*)::int AS active_referrals')) {
         return { rows: [{ active_referrals: 0 }] };
       }
+      // D-1444: slice E's D-1429 capacity check reads recurring
+      // availability; one active row for today's weekday makes the
+      // consultant bookable inside the 14-day window.
+      if (text.includes('FROM consultant_availability')) {
+        return { rows: [{ day_of_week: new Date().getUTCDay(), is_active: true }] };
+      }
       if (text.includes('UPDATE consulting_requests')) {
         return { rows: [{ id: 'req-1', consultant_assigned_id: 'cons-1' }] };
       }
