@@ -1,11 +1,17 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquare, RotateCcw } from 'lucide-react';
 import { formatInboxTime } from '../../utils/inboxTimeFormat';
 import { conversationDisplayName, conversationPreview } from './messengerShellState';
+import ConversationListSearch from './ConversationListSearch';
 
 /**
  * Shared conversation list for /messages and Business Hub Deals.
  * Pass `renderItem` for surface-specific row chrome; default row is deal-friendly.
+ * Slice G: renders ConversationListSearch above the rows (items 62-69) and
+ * narrows the rows to the server search matches while a search is active.
+ * `onSelect` may receive a second `{ messageId }` argument for jump-to-message
+ * (item 64); the workspace appends the #msg-<id> deep link.
  */
 export default function ConversationList({
   items = [],
@@ -20,8 +26,18 @@ export default function ConversationList({
   restorePendingId = null,
   restoreLabel = null,
   className = '',
+  showSearch = true,
 }) {
   const { t } = useTranslation();
+  // Slice G: server search state from ConversationListSearch. While active,
+  // only the matching conversations render below the search panel.
+  const [serverSearch, setServerSearch] = useState(null);
+  const visibleItems = serverSearch?.active
+    ? items.filter((conv) => serverSearch.conversationIds.includes(String(conv.id)))
+    : items;
+  const handleJumpToMessage = (conversationId, messageId) => {
+    onSelect?.({ id: conversationId }, { messageId });
+  };
 
   if (loading) {
     return (
@@ -46,7 +62,13 @@ export default function ConversationList({
       className={`messages-panel sms-conversation-list ${className}`.trim()}
       aria-label={ariaLabel || t('messages.conversationListAriaLabel')}
     >
-      {items.map((conv) => {
+      {showSearch ? (
+        <ConversationListSearch
+          onSearchStateChange={setServerSearch}
+          onJumpToMessage={handleJumpToMessage}
+        />
+      ) : null}
+      {serverSearch?.active && visibleItems.length === 0 ? null : visibleItems.map((conv) => {
         const isActive = String(selectedId) === String(conv.id);
         const unread = typeof getUnread === 'function'
           ? getUnread(conv)

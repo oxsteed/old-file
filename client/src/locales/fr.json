@@ -53055,4 +53055,45 @@
     "confirmReconnect": "Cliquez à nouveau pour confirmer",
     "reconnectFailed": "La reconnexion a échoué."
   }
+,
+
+  "msgSearch": {
+    "listPlaceholder": "Rechercher dans tous les messages",
+    "inThreadPlaceholder": "Rechercher dans cette conversation",
+    "inThreadSearch": "Rechercher dans la conversation",
+    "search": "Rechercher",
+    "searching": "Recherche...",
+    "matchOf": "{{current}} sur {{total}}",
+    "noMatches": "Aucun résultat",
+    "noMatchesHint": "Essayez un autre mot ou une autre phrase.",
+    "previousMatch": "Résultat précédent",
+    "nextMatch": "Résultat suivant",
+    "closeSearch": "Fermer la recherche",
+    "searchFailed": "La recherche a échoué. Réessayez.",
+    "filters": "Filtres",
+    "dateFrom": "Du",
+    "dateTo": "Au",
+    "sender": "Expéditeur",
+    "senderAll": "Tout le monde",
+    "senderMe": "Moi",
+    "senderOther": "L'autre personne",
+    "hasAttachment": "Avec pièce jointe",
+    "hasFiles": "Avec fichiers",
+    "needsAttention": "Nécessite une attention",
+    "clearSearch": "Effacer la recherche",
+    "clearFilters": "Effacer les filtres",
+    "savedSearches": "Recherches enregistrées",
+    "saveSearch": "Enregistrer la recherche",
+    "saveNamePlaceholder": "Nommer cette recherche",
+    "save": "Enregistrer",
+    "saveNameRequired": "Donnez d'abord un nom à la recherche.",
+    "saveFailed": "Impossible d'enregistrer cette recherche. Réessayez.",
+    "deleteSaved": "Supprimer la recherche enregistrée",
+    "resultsCount": "{{messages}} messages dans {{conversations}} conversations",
+    "noResults": "Aucun résultat trouvé",
+    "noResultsHint": "Essayez un autre nom ou un autre travail.",
+    "jumpToMessage": "Aller au message",
+    "conversation": "Conversation"
+  }
+
 }

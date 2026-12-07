@@ -746,6 +746,17 @@ const searchMessages = async (req, res) => {
     const sender = (req.query.sender || 'all').toLowerCase();
     const limit = Math.min(parseInt(req.query.limit) || 50, 100);
     const offset = Math.max(parseInt(req.query.offset) || 0, 0);
+    // Slice G (items 61, 63): in-thread search also filters by date range
+    // and by whether the message carries an attachment. Dates are
+    // YYYY-MM-DD; an invalid value is a 400, never a silent ignore.
+    const dateFrom = (req.query.date_from || '').trim();
+    const dateTo = (req.query.date_to || '').trim();
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    if ((dateFrom && !datePattern.test(dateFrom)) || (dateTo && !datePattern.test(dateTo))
+      || (dateFrom && dateTo && dateFrom > dateTo)) {
+      return res.status(400).json({ error: 'Invalid date filter (use YYYY-MM-DD)' });
+    }
+    const hasAttachment = req.query.has_attachment === 'true' || req.query.has_attachment === '1';
 
     // Verify user is part of conversation
     let conv = await pool.query(
@@ -798,6 +809,19 @@ const searchMessages = async (req, res) => {
       const otherId = userId === customer_id ? helper_id : customer_id;
       params.push(otherId);
       whereClause += ` AND m.sender_id = $${params.length}`;
+    }
+
+    // Slice G (item 63): date range and has-attachment filters.
+    if (dateFrom) {
+      params.push(dateFrom);
+      whereClause += ` AND m.created_at >= $${params.length}::timestamptz`;
+    }
+    if (dateTo) {
+      params.push(dateTo);
+      whereClause += ` AND m.created_at < ($${params.length}::date + INTERVAL '1 day')`;
+    }
+    if (hasAttachment) {
+      whereClause += ` AND (COALESCE(jsonb_array_length(m.attachments), 0) > 0 OR m.message_type = 'attachment')`;
     }
 
     // Combine count + select into one query using a CTE (Common Table Expression)

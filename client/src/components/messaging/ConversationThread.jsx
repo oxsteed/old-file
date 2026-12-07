@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw } from 'lucide-react';
+import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw, Search } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
 import FinancialAdvisorPanel from '../FinancialAdvisorPanel';
 import ConversationComposer from './ConversationComposer';
+import ConversationSearch from './ConversationSearch';
+import { parseMessageHash } from './msgSearchUtils';
+import './MsgSearch.css';
 import { parseInlineAttachments, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
@@ -135,6 +138,78 @@ export default function ConversationThread({
 
   const artifactConversationId = isBusinessConversation ? legacyConversationId : conversationId;
   const isBusinessCustomerConversation = !isBusinessConversation || businessConversationType === 'customer';
+
+  // Slice G (items 61, 64, 70): in-thread search and deep-link jump.
+  // The bubble element id msg-<messageId> is slice B's thread side (D-1520);
+  // this side only navigates with the #msg-<id> hash and scrolls to the
+  // element when it exists. D-1523: a match that is not loaded yet pages
+  // older messages in (bounded) until the bubble appears.
+  const [showThreadSearch, setShowThreadSearch] = useState(false);
+  const [threadSearchActiveId, setThreadSearchActiveId] = useState(null);
+  const threadSearchInputRef = useRef(null);
+  const pendingJumpRef = useRef(null);
+  const jumpAttemptsRef = useRef(0);
+  const deepLinkAttemptedRef = useRef(false);
+
+  const scrollToThreadMessage = (messageId) => {
+    const element = document.getElementById(`msg-${messageId}`);
+    if (!element) return false;
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return true;
+  };
+
+  const jumpToThreadMessage = (messageId) => {
+    if (!messageId) return;
+    setThreadSearchActiveId(messageId);
+    try { window.history.replaceState(null, '', `#msg-${messageId}`); } catch { /* hash is best-effort */ }
+    pendingJumpRef.current = messageId;
+    jumpAttemptsRef.current = 0;
+    if (scrollToThreadMessage(messageId)) {
+      pendingJumpRef.current = null;
+      return;
+    }
+    if (hasMoreMessages) loadMoreMessages();
+  };
+
+  // Resolve a pending jump once older pages land; give up after 10 pages
+  // and leave the hash set so the deep link can resolve it.
+  useEffect(() => {
+    const target = pendingJumpRef.current;
+    if (!target) return;
+    if (scrollToThreadMessage(target)) {
+      pendingJumpRef.current = null;
+      jumpAttemptsRef.current = 0;
+      return;
+    }
+    if (hasMoreMessages && jumpAttemptsRef.current < 10) {
+      jumpAttemptsRef.current += 1;
+      loadMoreMessages();
+    } else {
+      pendingJumpRef.current = null;
+      jumpAttemptsRef.current = 0;
+    }
+  }, [messages, hasMoreMessages, loadMoreMessages]);
+
+  // Open the thread search from the Ctrl/Cmd+F shortcut (the workspace
+  // owns the useMessageShortcuts hook and dispatches this event).
+  useEffect(() => {
+    const open = () => {
+      setShowThreadSearch(true);
+      setTimeout(() => threadSearchInputRef.current?.focus(), 0);
+    };
+    window.addEventListener('oxs:msg-open-thread-search', open);
+    return () => window.removeEventListener('oxs:msg-open-thread-search', open);
+  }, []);
+
+  // Deep-link entry: a #msg-<id> hash on the thread URL scrolls to the
+  // bubble once the first page of messages has loaded.
+  useEffect(() => {
+    if (deepLinkAttemptedRef.current || loading) return;
+    const messageId = parseMessageHash(window.location.hash);
+    if (!messageId) return;
+    deepLinkAttemptedRef.current = true;
+    jumpToThreadMessage(messageId);
+  }, [loading, conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
   const canUseProviderTools = providerMode
     && !isArchived
     && isBusinessCustomerConversation
@@ -357,6 +432,22 @@ export default function ConversationThread({
           ) : null}
           <button
             type="button"
+            className={`messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
+            onClick={() => {
+              setShowThreadSearch((value) => {
+                if (!value) setTimeout(() => threadSearchInputRef.current?.focus(), 0);
+                return !value;
+              });
+            }}
+            aria-label={t('msgSearch.inThreadSearch')}
+            title={t('msgSearch.inThreadSearch')}
+            aria-pressed={showThreadSearch} data-track="ui.5e3226263f.7"
+          >
+            <Search size={16} aria-hidden />
+            <span className="messages-thread-action-label">{t('msgSearch.search')}</span>
+          </button>
+          <button
+            type="button"
             className={`messages-thread-action-icon${translateEnabled ? ' on' : ''}`}
             onClick={toggleTranslate}
             aria-pressed={translateEnabled}
@@ -381,6 +472,16 @@ export default function ConversationThread({
           </button>
         </div>
       </header>
+
+      {showThreadSearch && (
+        <ConversationSearch
+          conversationId={conversationId}
+          inputRef={threadSearchInputRef}
+          activeMatchId={threadSearchActiveId}
+          onJump={jumpToThreadMessage}
+          onClose={() => setShowThreadSearch(false)}
+        />
+      )}
 
       {loadError && (
         <div className="messages-inline-alert" role="alert">
@@ -439,7 +540,7 @@ export default function ConversationThread({
             ...parsed.attachments,
           ];
           return (
-            <div key={msg.id} className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}`}>
+            <div key={msg.id} className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}${msg.id === threadSearchActiveId ? ' msg-search-active' : ''}`}>
               {!isMe && msg.sender_name && (
                 <span className="messages-bubble-author">{msg.sender_name}</span>
               )}
