@@ -1969,6 +1969,8 @@ module.exports = {
   restoreConversation,
   getArchivedConversations,
   uploadAttachment,
+  // Slice I (item 90): exported for unit tests of alt-text passthrough.
+  normalizeMessageAttachments,
 };
 
 /**

@@ -12,21 +12,24 @@ export default function MessageAnnouncer({ messages = [], otherTyping = false, o
   const { t } = useTranslation();
   const [assertiveText, setAssertiveText] = useState('');
   const [politeText, setPoliteText] = useState('');
-  const seenCountRef = useRef(0);
-  const initializedRef = useRef(false);
+  // Only messages created after the thread was opened count as "new": the
+  // initial history load and "load earlier" pages are older than this and
+  // must never be read out.
+  const openedAtRef = useRef(Date.now());
+  const announcedIdsRef = useRef(new Set());
 
   useEffect(() => {
-    // The first render seeds the baseline so opening a thread does not read
-    // out its whole history.
-    if (!initializedRef.current) {
-      seenCountRef.current = messages.length;
-      initializedRef.current = true;
-      return;
-    }
-    if (messages.length <= seenCountRef.current) return;
-    const fresh = messages.slice(seenCountRef.current);
-    seenCountRef.current = messages.length;
-    const inbound = [...fresh].reverse().find((msg) => String(msg?.sender_id) !== String(userId));
+    const fresh = messages.filter((msg) => {
+      if (!msg || announcedIdsRef.current.has(msg.id)) return false;
+      announcedIdsRef.current.add(msg.id);
+      return true;
+    });
+    if (!fresh.length) return;
+    const inbound = [...fresh].reverse().find((msg) => {
+      if (String(msg?.sender_id) === String(userId)) return false;
+      const created = new Date(msg?.created_at || 0).getTime();
+      return Number.isFinite(created) && created >= openedAtRef.current;
+    });
     if (!inbound) return;
     const text = announceTextForMessage({
       senderName: inbound.sender_name || otherName,

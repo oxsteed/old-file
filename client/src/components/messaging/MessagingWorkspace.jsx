@@ -693,7 +693,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               onClick={() => setShowWorkspaceSettings((value) => !value)}
               aria-pressed={showWorkspaceSettings}
               aria-label={t('msgA11y.settingsButton')}
-              title={t('msgA11y.settingsButton')} data-track="ui.ff5a46a66a.7"
+              title={t('msgA11y.settingsButton')} data-track="ui.ff5a46a66a.16"
             >
               <Settings size={15} />
               {t('msgA11y.settingsButton')}

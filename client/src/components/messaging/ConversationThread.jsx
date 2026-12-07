@@ -399,7 +399,7 @@ export default function ConversationThread({
             onClick={() => setShowSettings((value) => !value)}
             aria-pressed={showSettings}
             aria-label={t('msgA11y.settingsButton')}
-            title={t('msgA11y.settingsButton')} data-track="ui.5e3226263f.7"
+            title={t('msgA11y.settingsButton')} data-track="ui.5e3226263f.16"
           >
             <Settings size={16} aria-hidden />
             <span className="messages-thread-action-label">
