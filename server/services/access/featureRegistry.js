@@ -40,6 +40,7 @@ const { envFlagEnabled } = require('../../middleware/featureFlags');
 const { hasProAccess } = require('../../utils/trial');
 const { FEATURES, LEVELS, getFeatureDefinition } = require('./featureCatalog');
 const { identityGateForContext } = require('./inviteIdentityGate');
+const { countryAllows, verifiedCountryOf } = require('./countryRules');
 const {
   SECTORS,
   RECOMMENDED_STARTER,
@@ -63,6 +64,7 @@ let seeded = false;
 let started = false;
 let sectorSnapshot = null; // Map sectorKey -> { level, updatedAt, updatedBy }
 let starterConfig = null; // { enabled, sectorKeys:string[], newUserDays, updatedAt, updatedBy }
+let countryRules = new Map(); // featureKey -> string[] (empty / missing = everywhere), D-1554
 const userCache = new Map(); // `${userId}` -> { at, grants:Set, sectorGrants:Set, pro, createdAt, role, bridges:Map }
 
 function defaultSectorSnapshot() {
@@ -178,9 +180,33 @@ async function loadSnapshot() {
     logger.warn?.('featureRegistry: load failed, using catalog defaults', { error: err.message });
     if (snapshot) return snapshot;
   }
+  await loadCountryRules();
   snapshot = next;
   snapshotAt = Date.now();
   return snapshot;
+}
+
+// D-1554: admin-set allowed countries per feature. Missing rows mean
+// everywhere. A failed read keeps the last good rules (never silently
+// widens a feature that was restricted on this instance).
+async function loadCountryRules() {
+  try {
+    const { rows } = await pool.query('SELECT feature_key, countries FROM platform_feature_countries');
+    const next = new Map();
+    for (const row of rows || []) {
+      if (!row || !row.feature_key || !getFeatureDefinition(row.feature_key)) continue;
+      const list = Array.isArray(row.countries) ? row.countries.filter((c) => /^[A-Z]{2}$/.test(String(c))) : [];
+      if (list.length) next.set(row.feature_key, list);
+    }
+    countryRules = next;
+  } catch (err) {
+    logger.warn?.('featureRegistry: country rules load failed', { error: err.message });
+  }
+}
+
+/** Current allowed-country rules (Map featureKey -> string[]). */
+function getCountryRulesSync() {
+  return countryRules;
 }
 
 async function getRegistry() {
@@ -384,15 +410,19 @@ async function userContext(userId) {
   let createdAt = null;
   let diditStatus = null;
   let diditVerifiedAt = null;
+  let documentCountry = null;
+  let profileCountry = null;
+  let profileCountryConfirmed = false;
+  let countryExceptions = new Map();
   try {
-    const [grantRes, userRes, sectorRes] = await Promise.all([
+    const [grantRes, userRes, sectorRes, exceptionRes] = await Promise.all([
       pool.query(
         'SELECT feature_key FROM platform_feature_grants WHERE user_id = $1 AND revoked_at IS NULL',
         [userId],
       ),
       pool.query(
         `SELECT role, tier, membership_tier, subscription_status, trial_ends_at, created_at,
-                didit_status, didit_verified_at
+                didit_status, didit_verified_at, didit_document_country, country, country_confirmed
            FROM users WHERE id = $1`,
         [userId],
       ),
@@ -404,6 +434,17 @@ async function userContext(userId) {
         logger.warn?.('featureRegistry: sector grants failed', { error: err.message });
         return { rows: [] };
       }),
+      // D-1556: active country exceptions. Expired rows never load; a
+      // failed read loads none (fails closed for restricted features).
+      pool.query(
+        `SELECT feature_key, expires_at FROM platform_country_exceptions
+           WHERE user_id = $1 AND status = 'active'
+             AND (expires_at IS NULL OR expires_at > NOW())`,
+        [userId],
+      ).catch((err) => {
+        logger.warn?.('featureRegistry: country exceptions failed', { error: err.message });
+        return { rows: [] };
+      }),
     ]);
     grants = new Set((grantRes.rows || []).map((r) => r.feature_key));
     sectorGrants = new Set((sectorRes?.rows || []).map((r) => r.sector_key).filter(Boolean));
@@ -411,10 +452,19 @@ async function userContext(userId) {
     createdAt = userRes.rows?.[0]?.created_at || null;
     diditStatus = userRes.rows?.[0]?.didit_status || null;
     diditVerifiedAt = userRes.rows?.[0]?.didit_verified_at || null;
+    documentCountry = userRes.rows?.[0]?.didit_document_country || null;
+    profileCountry = userRes.rows?.[0]?.country || null;
+    profileCountryConfirmed = userRes.rows?.[0]?.country_confirmed === true;
+    countryExceptions = new Map((exceptionRes?.rows || [])
+      .filter((r) => r && r.feature_key)
+      .map((r) => [r.feature_key, { expiresAt: r.expires_at || null }]));
   } catch (err) {
     logger.warn?.('featureRegistry: user context failed', { error: err.message });
   }
-  const ctx = { at: Date.now(), grants, sectorGrants, pro, createdAt, diditStatus, diditVerifiedAt, bridges: new Map() };
+  const ctx = {
+    at: Date.now(), grants, sectorGrants, pro, createdAt, diditStatus, diditVerifiedAt,
+    documentCountry, profileCountry, profileCountryConfirmed, countryExceptions, bridges: new Map(),
+  };
   if (userCache.size >= USER_CACHE_MAX) userCache.delete(userCache.keys().next().value);
   userCache.set(cacheKey, ctx);
   return ctx;
@@ -474,7 +524,9 @@ function gateInvited(ctx, decision) {
 }
 
 /**
- * Decide access for one person.
+ * Decide access for one person, level only. resolveAccess wraps this with
+ * the country rule (D-1557); callers that need the full decision use
+ * resolveAccess, never this directly.
  * @param {string} key feature key
  * @param {object|null} user req.user (null/undefined = guest)
  * @param {object} [opts] { params, previewAs } previewAs is honored only for
@@ -482,7 +534,7 @@ function gateInvited(ctx, decision) {
  * @returns {Promise<{key, level, sector, sectorLevel, allowed, reason, audience}>}
  *   reason: ok | off | pro_required | invite_only | sign_in
  */
-async function resolveAccess(key, user, opts = {}) {
+async function resolveLevelAccess(key, user, opts = {}) {
   const def = getFeatureDefinition(key);
   const registry = await getRegistry();
   const sector = def ? sectorKeyForFeature(key) : null;
@@ -538,6 +590,44 @@ async function resolveAccess(key, user, opts = {}) {
   }
   const failing = !featureOk ? featureLevel : sectorLevel;
   return result(false, denyReason(failing), ctx.pro ? 'pro' : 'free');
+}
+
+function parentChain(key) {
+  const keys = [];
+  const seen = new Set();
+  let cur = key;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    keys.push(cur);
+    cur = getFeatureDefinition(cur)?.parent || null;
+  }
+  return keys;
+}
+
+/**
+ * Decide access for one person: the level decision, then the country rule
+ * (D-1557). A person outside a feature's countries, without an active
+ * exception, gets exactly the "off" decision so every surface (route gate,
+ * nav, launch visibility, client payloads) treats the feature as absent.
+ * Admins operating the feature are not country-restricted; an admin
+ * preview shows the audience's level view.
+ */
+async function resolveAccess(key, user, opts = {}) {
+  const decision = await resolveLevelAccess(key, user, opts);
+  if (!decision.allowed) return decision;
+  const keys = parentChain(key);
+  if (!keys.some((k) => (countryRules.get(k) || []).length)) return decision;
+  const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
+  if (isAdmin) return decision;
+  const ctx = user?.id ? await userContext(user.id) : null;
+  if (countryAllows(countryRules, keys, ctx)) return decision;
+  return { ...decision, allowed: false, reason: 'off' };
+}
+
+/** The verified country for one user (D-1555), from the cached context. */
+async function verifiedCountry(userId) {
+  if (!userId) return { country: null, source: null };
+  return verifiedCountryOf(await userContext(userId));
 }
 
 /**
@@ -656,6 +746,7 @@ function _resetForTests() {
   started = false;
   sectorSnapshot = null;
   starterConfig = null;
+  countryRules = new Map();
   userCache.clear();
 }
 
@@ -672,7 +763,11 @@ module.exports = {
   effectiveLevel,
   effectiveLevelSync,
   resolveAccess,
+  resolveLevelAccess,
   resolveAll,
+  verifiedCountry,
+  getCountryRulesSync,
+  parentChain,
   resolveSectorAccess,
   resolveSectors,
   userContext,

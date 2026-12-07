@@ -69,6 +69,16 @@ router.post('/sector-invites/:id/revoke', rejectImpersonated, manage, ctrl.revok
 router.post('/sector-grants/:id/revoke', rejectImpersonated, manage, ctrl.revokeSectorGrant);
 
 router.get('/licenses', manage, ctrl.listLicenses);
+// Country access (D-1554..D-1558): allowed countries per feature and
+// per-person exceptions. Exceptions on money features need a second,
+// distinct admin (approve_settings), enforced again in the service.
+router.get('/countries', manage, ctrl.listCountryRules);
+router.put('/features/:key/countries', rejectImpersonated, manage, ctrl.setCountryRule);
+router.get('/country-exceptions', manage, ctrl.listCountryExceptions);
+router.post('/country-exceptions', rejectImpersonated, manage, ctrl.createCountryException);
+router.post('/country-exceptions/:id/approve', rejectImpersonated, approve, ctrl.approveCountryException);
+router.post('/country-exceptions/:id/reject', rejectImpersonated, approve, ctrl.rejectCountryException);
+router.post('/country-exceptions/:id/revoke', rejectImpersonated, manage, ctrl.revokeCountryException);
 router.get('/audit', manage, ctrl.listAudit);
 
 // Control-state slice 2: minimal-visibility Didit summary + email-age flag
