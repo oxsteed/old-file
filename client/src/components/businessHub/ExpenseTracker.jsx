@@ -3,6 +3,7 @@ import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, Edit2, TrendingDown, DollarSign } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import QuickReceiptSnap from '../quick/QuickReceiptSnap';
 
 const CATEGORIES = ['materials','labor','vehicle','software','marketing','equipment','utilities','other'];
 const CAT_COLORS = { materials:'#f97316', labor:'#8b5cf6', vehicle:'#06b6d4', software:'#10b981', marketing:'#f59e0b', equipment:'#ef4444', utilities:'#6366f1', other:'#94a3b8' };
@@ -113,6 +114,14 @@ export function ExpenseTracker({ businessId }) {
       {showForm && (
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.75rem', padding: '1.5rem', marginBottom: '1.5rem' }}>
           <h4 style={{ margin: '0 0 1rem' }}>{editing ? t('businessHub.expenseTracker.edit') : t('businessHub.expenseTracker.add')} {t('businessHub.expenseTracker.expense')}</h4>
+          {!editing && (
+            <QuickReceiptSnap onResult={({ vendor, amount, date }) => setForm((f) => ({
+              ...f,
+              description: f.description || vendor,
+              amount_cents: amount != null ? String(amount) : f.amount_cents,
+              expense_date: date || f.expense_date,
+            }))} />
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.25rem', color: 'var(--muted-text)' }}>{t('businessHub.expenseTracker.categoryRequired')}</label>

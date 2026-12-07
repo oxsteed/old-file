@@ -10,7 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 // real progress (terms record, profile, Didit identity, background check).
 export default function HelperOnboardingChecklist() {
   const { t } = useTranslation();
-  const { refreshUser } = useAuth();
+  const { refreshUser, user } = useAuth();
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [profile, setProfile] = useState({ phone: '', city: '', state: '', zip_code: '', bio: '' });
@@ -25,6 +25,18 @@ export default function HelperOnboardingChecklist() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Quick create Q6 part A: start from what signup already collected.
+  useEffect(() => {
+    if (!user) return;
+    setProfile((p) => ({
+      ...p,
+      phone: p.phone || user.phone || '',
+      city: p.city || user.city || '',
+      state: p.state || user.state || '',
+      zip_code: p.zip_code || user.zip_code || '',
+    }));
+  }, [user]);
 
   // Hide only on the server-derived 'active' step (derived complete AND
   // the flag), never on the raw onboarding_completed flag: general
