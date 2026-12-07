@@ -157,7 +157,10 @@ describe('createPayoutForCompletedSession (D-1449)', () => {
   test('the paid notice formats the amount in the payout currency', () => {
     expect(formatPayoutAmount(40000, 'USD')).toBe('$400.00');
     expect(formatPayoutAmount(40000, 'EUR')).toBe('€400.00');
-    expect(formatPayoutAmount(40000, 'zzz?')).toBe('400.00 ZZZ?');
+    // Zero-decimal currency: 40000 minor units are 40,000 yen, not 400.
+    expect(formatPayoutAmount(40000, 'JPY')).toBe('¥40,000');
+    // Locale-aware: French formatting for a French-speaking consultant.
+    expect(formatPayoutAmount(40000, 'EUR', 'fr')).toMatch(/^400,00\s€$/);
   });
 
   test('no completed payment creates no payable', async () => {
@@ -346,11 +349,32 @@ describe('listSessionPayouts / getSettlementTotals', () => {
     mockQuery.mockImplementation(async (sql) => {
       const t = String(sql);
       if (t.includes('FROM consulting_session_payouts')) {
-        return { rows: [{ settled_count: 1, settled_cents: '40000', pending_count: 2, pending_cents: '90000' }] };
+        return { rows: [{ currency_code: 'USD', settled_count: 1, settled_cents: '40000', pending_count: 2, pending_cents: '90000' }] };
       }
       return { rows: [] };
     });
     const totals = await getSettlementTotals({});
-    expect(totals).toEqual({ settled_count: 1, settled_cents: 40000, pending_count: 2, pending_cents: 90000 });
+    expect(totals).toEqual({
+      settled_count: 1, settled_cents: 40000, pending_count: 2, pending_cents: 90000, currency: 'USD',
+      by_currency: [{ currency: 'USD', settled_count: 1, settled_cents: 40000, pending_count: 2, pending_cents: 90000 }],
+    });
+  });
+
+  test('settlement totals are never summed across currencies (D-1450)', async () => {
+    mockQuery.mockImplementation(async (sql) => {
+      if (String(sql).includes('FROM consulting_session_payouts')) {
+        return { rows: [
+          { currency_code: 'EUR', settled_count: 1, settled_cents: '9000', pending_count: 0, pending_cents: '0' },
+          { currency_code: 'USD', settled_count: 1, settled_cents: '40000', pending_count: 1, pending_cents: '5000' },
+        ] };
+      }
+      return { rows: [] };
+    });
+    const totals = await getSettlementTotals({});
+    expect(totals.currency).toBeNull();
+    expect(totals.settled_cents).toBeNull();
+    expect(totals.pending_cents).toBeNull();
+    expect(totals.settled_count).toBe(2);
+    expect(totals.by_currency.map((r) => [r.currency, r.settled_cents])).toEqual([['EUR', 9000], ['USD', 40000]]);
   });
 });

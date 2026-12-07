@@ -2377,6 +2377,10 @@ exports.getMoneyOverview = async (req, res) => {
             COALESCE(SUM(CASE WHEN status = 'refunded' AND updated_at >= now() - $1::interval THEN amount_cents ELSE 0 END), 0) AS refunded_period_cents,
             COUNT(*) FILTER (WHERE status = 'completed') AS completed_count
           FROM consulting_payments
+          -- D-1450: consulting is charged in several currencies now; this
+          -- platform KPI block is USD (like the rest of this dashboard), so
+          -- amounts are never summed across currencies.
+          WHERE currency = 'USD'
         `, [interval]),
         db.query(`
           SELECT
@@ -2391,6 +2395,7 @@ exports.getMoneyOverview = async (req, res) => {
             status AS description
           FROM consulting_payments
           WHERE created_at >= now() - $1::interval
+            AND currency = 'USD'
           ORDER BY created_at DESC
           LIMIT 8
         `, [interval]),

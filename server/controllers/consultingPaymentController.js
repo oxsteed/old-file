@@ -6,6 +6,13 @@ const { completeConsultingPaymentFromIntent } = require('../services/consultingP
 const { logAdminAction } = require('../services/auditService');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess, bookingDenial } = require('../services/access/consultantGate');
+const {
+  BASE_CURRENCY,
+  FALLBACK_REASONS,
+  resolveSessionCharge,
+  stripeCurrency,
+  isStripeCurrencyRejection,
+} = require('../services/consultingCurrency');
 
 function usablePaymentIntent(intent) {
   const id = typeof intent?.id === 'string' ? intent.id.trim() : '';
@@ -32,17 +39,73 @@ async function cancelIntentQuietly(intentId) {
 exports.getPackages = async (req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, service_tier, package_name, description, base_price, duration_hours,
-              includes_deliverables, max_revisions
-       FROM consulting_packages
-       WHERE COALESCE(is_active, TRUE) = TRUE
-       ORDER BY base_price ASC`
+      `SELECT p.id, p.service_tier, p.package_name, p.description, p.base_price, p.duration_hours,
+              p.includes_deliverables, p.max_revisions,
+              'USD' AS currency,
+              COALESCE((
+                SELECT json_agg(json_build_object('currency', pp.currency, 'amount_minor', pp.amount_minor) ORDER BY pp.currency)
+                  FROM consulting_package_prices pp WHERE pp.package_id = p.id
+              ), '[]'::json) AS prices
+       FROM consulting_packages p
+       WHERE COALESCE(p.is_active, TRUE) = TRUE
+       ORDER BY p.base_price ASC`
     );
 
     res.json(rows);
   } catch (err) {
     logger.error('Failed to get packages', { error: err.message });
     res.status(500).json({ error: 'Failed to fetch packages' });
+  }
+};
+
+// D-1450: the packages priced in the currency this session would be charged
+// in (the assigned consultant's home currency when the package has a price in
+// it, else USD with the fallback reason), so the client shows what will
+// actually be charged. Owner or admin only, like createPaymentIntent.
+// GET /consulting/sessions/:sessionId/pricing
+exports.getSessionPricing = async (req, res) => {
+  try {
+    const sessionId = String(req.params.sessionId || '');
+    if (!/^\d{1,18}$/.test(sessionId)) return res.status(404).json({ error: 'Session not found' });
+    const { rows: sessionRows } = await db.query(
+      `SELECT cs.id, cs.user_id,
+              COALESCE(css.consultant_assigned_id, cs.consultant_assigned_id) AS assigned_consultant_id
+         FROM consulting_sessions cs
+         LEFT JOIN consulting_sessions_scheduled css ON cs.id = css.session_id
+        WHERE cs.id = $1
+        ORDER BY css.id DESC NULLS LAST
+        LIMIT 1`,
+      [sessionId]
+    );
+    const session = sessionRows[0];
+    if (!session) return res.status(404).json({ error: 'Session not found' });
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+    if (!isAdmin && String(session.user_id) !== String(req.user.id)) {
+      return res.status(403).json({ error: 'Not authorized for this session' });
+    }
+    const { rows: packages } = await db.query(
+      `SELECT id, service_tier, package_name, description, base_price, duration_hours,
+              includes_deliverables, max_revisions
+         FROM consulting_packages
+        WHERE COALESCE(is_active, TRUE) = TRUE
+        ORDER BY base_price ASC`
+    );
+    const priced = [];
+    for (const pkg of packages) {
+      // eslint-disable-next-line no-await-in-loop
+      const charge = await resolveSessionCharge(db, { consultantId: session.assigned_consultant_id, pkg });
+      priced.push({
+        ...pkg,
+        amount_minor: charge.amountMinor,
+        currency: charge.currency,
+        requested_currency: charge.requestedCurrency,
+        fallback_reason: charge.fallbackReason,
+      });
+    }
+    return res.json({ packages: priced });
+  } catch (err) {
+    logger.error('Failed to get consulting session pricing', { error: err.message });
+    return res.status(500).json({ error: 'Failed to load pricing' });
   }
 };
 
@@ -153,24 +216,55 @@ exports.createPaymentIntent = async (req, res) => {
 
     const pkg = packageRows[0];
 
+    // D-1450: charge in the consultant's home currency when it is chargeable
+    // and the package has an admin-set price in it; otherwise the USD base
+    // price, with the fallback reason returned and stored. Never converted.
+    let charge = await resolveSessionCharge(db, {
+      consultantId: session.assigned_consultant_id,
+      pkg,
+    });
+
     // Create Stripe payment intent.
-    // The idempotency key is deterministic per (scheduled session, package), so a
-    // retried or double-submitted request replays the same PaymentIntent on
-    // Stripe's side instead of creating a duplicate charge.
-    createdPaymentIntent = await stripe.paymentIntents.create(
+    // The idempotency key is deterministic per (scheduled session, package,
+    // currency), so a retried or double-submitted request replays the same
+    // PaymentIntent on Stripe's side instead of creating a duplicate charge.
+    // The USD key keeps its original shape so in-flight retries still match.
+    const createIntent = (c) => stripe.paymentIntents.create(
       {
-        amount: pkg.base_price,
-        currency: 'usd',
+        amount: c.amountMinor,
+        currency: stripeCurrency(c.currency),
         metadata: {
           sessionId: String(session.id),
           sessionScheduledId: String(session.scheduled_id),
           packageId: String(pkg.id),
           userId: String(req.user.id),
           consulting_payment: 'true',
+          charge_currency: c.currency,
         },
       },
-      { idempotencyKey: `consulting:${session.scheduled_id}:${pkg.id}` }
+      {
+        idempotencyKey: c.currency === BASE_CURRENCY
+          ? `consulting:${session.scheduled_id}:${pkg.id}`
+          : `consulting:${session.scheduled_id}:${pkg.id}:${c.currency}`,
+      }
     );
+    try {
+      createdPaymentIntent = await createIntent(charge);
+    } catch (stripeErr) {
+      // The account cannot present this currency: fall back to USD with a
+      // clear reason rather than failing the booking.
+      if (charge.currency === BASE_CURRENCY || !isStripeCurrencyRejection(stripeErr)) throw stripeErr;
+      logger.warn('Stripe rejected consulting charge currency; falling back to USD', {
+        currency: charge.currency, sessionScheduledId: session.scheduled_id, error: stripeErr.message,
+      });
+      charge = {
+        amountMinor: Number(pkg.base_price),
+        currency: BASE_CURRENCY,
+        requestedCurrency: charge.requestedCurrency,
+        fallbackReason: FALLBACK_REASONS.STRIPE_REJECTED_CURRENCY,
+      };
+      createdPaymentIntent = await createIntent(charge);
+    }
     const usable = usablePaymentIntent(createdPaymentIntent);
     createdPaymentIntent = { ...createdPaymentIntent, id: usable.id, client_secret: usable.clientSecret };
 
@@ -178,15 +272,15 @@ exports.createPaymentIntent = async (req, res) => {
     // index on (session_scheduled_id) WHERE status IN ('pending','processing')
     // (migration 622) serializes concurrent requests here, so the early SELECT
     // above is only a fast-path UX check.
-    // G10-C3 (item 20, D-1422): the currency is written from the intent
-    // just created ('usd'), not left to a default, so the earnings
-    // report can return the payment's own currency.
+    // G10-C3 (item 20, D-1422) / D-1450: the currency is written from the
+    // intent just created, not left to a default, so every later step
+    // (webhook check, refund, payout, invoice) uses the payment's own currency.
     const { rows: paymentRows } = await db.query(
-      `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, stripe_payment_intent_id, currency)
-       VALUES ($1, $2, $3, 'processing', $4, 'USD')
+      `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, stripe_payment_intent_id, currency, charge_currency_fallback)
+       VALUES ($1, $2, $3, 'processing', $4, $5, $6)
        ON CONFLICT (session_scheduled_id) WHERE status IN ('pending', 'processing') DO NOTHING
-       RETURNING id, session_scheduled_id, amount_cents, service_tier, status, created_at`,
-      [session.scheduled_id, pkg.base_price, pkg.service_tier, createdPaymentIntent.id]
+       RETURNING id, session_scheduled_id, amount_cents, currency, service_tier, status, created_at`,
+      [session.scheduled_id, charge.amountMinor, pkg.service_tier, createdPaymentIntent.id, charge.currency, charge.fallbackReason]
     );
 
     if (paymentRows.length === 0) {
@@ -214,12 +308,14 @@ exports.createPaymentIntent = async (req, res) => {
         action: 'consulting_payment_intent_created',
         targetType: 'consulting_payment',
         targetId: String(paymentRows[0].id),
-        description: `Consulting payment intent created for session ${session.id} (${pkg.base_price} usd)`,
+        description: `Consulting payment intent created for session ${session.id} (${charge.amountMinor} ${charge.currency})`,
         before: { status: null },
         after: {
           status: 'processing',
-          amount_cents: pkg.base_price,
-          currency: 'usd',
+          amount_cents: charge.amountMinor,
+          currency: charge.currency,
+          requested_currency: charge.requestedCurrency,
+          currency_fallback: charge.fallbackReason,
           service_tier: pkg.service_tier,
           stripe_payment_intent_id: createdPaymentIntent.id,
         },
@@ -234,6 +330,12 @@ exports.createPaymentIntent = async (req, res) => {
       clientSecret: createdPaymentIntent.client_secret,
       payment: paymentRows[0],
       package: pkg,
+      charge: {
+        amount_minor: charge.amountMinor,
+        currency: charge.currency,
+        requested_currency: charge.requestedCurrency,
+        fallback_reason: charge.fallbackReason,
+      },
     });
   } catch (err) {
     if (!paymentPersisted && createdPaymentIntent?.id) await cancelIntentQuietly(createdPaymentIntent.id);
@@ -309,12 +411,12 @@ exports.confirmPayment = async (req, res) => {
           action: 'consulting_payment_completed',
           targetType: 'consulting_payment',
           targetId: String(paymentId),
-          description: `Consulting payment ${paymentId} completed (${result.row.amount_cents} usd)`,
+          description: `Consulting payment ${paymentId} completed (${result.row.amount_cents} ${result.row.currency || BASE_CURRENCY})`,
           before: { status: 'processing' },
           after: {
             status: 'completed',
             amount_cents: result.row.amount_cents,
-            currency: 'usd',
+            currency: result.row.currency || BASE_CURRENCY,
             stripe_payment_intent_id: owned.stripe_payment_intent_id,
           },
           throwOnError: true,
@@ -352,7 +454,7 @@ exports.refundPayment = async (req, res) => {
     }
 
     const { rows: paymentRows } = await db.query(
-      `SELECT cp.id, cp.status, cp.amount_cents, cp.stripe_payment_intent_id, cs.user_id AS payer_user_id
+      `SELECT cp.id, cp.status, cp.amount_cents, cp.currency, cp.stripe_payment_intent_id, cs.user_id AS payer_user_id
          FROM consulting_payments cp
          LEFT JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
          LEFT JOIN consulting_sessions cs ON cs.id = css.session_id
@@ -380,8 +482,10 @@ exports.refundPayment = async (req, res) => {
       rail: 'consulting',
       referenceId: payment.id,
       paymentIntentId: payment.stripe_payment_intent_id,
+      // D-1450: the refund goes back in the currency the payment was made
+      // in; amount_cents is already Stripe's smallest unit for it.
       amountCents: Number(payment.amount_cents),
-      currency: 'USD',
+      currency: payment.currency || BASE_CURRENCY,
       reason: reason || 'requested_by_customer',
       actorUserId: req.user.id,
       requestId: `consulting-payment-refund-${payment.id}`,
@@ -424,12 +528,12 @@ exports.refundPayment = async (req, res) => {
         action: 'consulting_payment_refunded',
         targetType: 'consulting_payment',
         targetId: String(paymentId),
-        description: `Consulting payment ${paymentId} refunded (${payment.amount_cents} usd): ${reason || 'requested_by_customer'}`,
+        description: `Consulting payment ${paymentId} refunded (${payment.amount_cents} ${payment.currency || BASE_CURRENCY}): ${reason || 'requested_by_customer'}`,
         before: { status: 'completed', amount_cents: Number(payment.amount_cents) },
         after: {
           status: 'refunded',
           amount_cents: Number(payment.amount_cents),
-          currency: 'usd',
+          currency: payment.currency || BASE_CURRENCY,
           refund_reason: reason || 'requested_by_customer',
         },
         throwOnError: true,

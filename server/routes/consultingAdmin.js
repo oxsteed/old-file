@@ -42,6 +42,12 @@ router.get('/payments', ...auth, requirePermission('view_financials'), adminCons
 // by a two-approver mark-paid. Writes need manage_operations and reject
 // impersonated sessions (money mutations); the list is a financial read.
 router.get('/session-payouts', ...auth, requirePermission('view_financials'), adminConsultingController.listSessionPayouts);
+// D-1451: sessions whose payment completed after the session have no payout
+// row; an admin lists them and backfills the payable (a money-record write,
+// so manage_operations and no impersonation). Settlement is still the
+// two-approver mark-paid below.
+router.get('/session-payouts/missing', ...auth, requirePermission('view_financials'), adminConsultingController.listMissingSessionPayouts);
+router.post('/sessions/:sessionId/payout-backfill', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.backfillSessionPayout);
 router.post('/session-payouts/:payoutId/approve-mark-paid', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.approveSessionPayoutMarkPaid);
 router.patch('/session-payouts/:payoutId/mark-paid', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.markSessionPayoutPaid);
 // T25-F01: package changes alter what customers pay; require the grant.

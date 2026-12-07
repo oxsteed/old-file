@@ -18,12 +18,21 @@ const { sessionStartInstant } = require('../utils/consultingTimezone');
 // payable; settlement is a two-approver mark-paid, never automatic.
 const {
   createPayoutForCompletedSession,
+  backfillSessionPayout,
+  listSessionsMissingPayout,
   getSessionPayoutById,
   getSettlementTotals,
   listSessionPayouts,
   notifyConsultantPaid,
 } = require('../services/consultantSessionPayoutService');
 const { withTransaction } = require('../utils/transaction');
+const {
+  BASE_CURRENCY,
+  parsePriceMap,
+  chargeAmountError,
+  isChargeableCurrency,
+  formatConsultingMoney,
+} = require('../services/consultingCurrency');
 // G10-3 (Dec 6 slice A, D-1398): legacy assignment routes through
 // contractor-profile eligibility (approval + paying-client grant).
 const { consultantEnforcement } = require('../services/access/flags');
@@ -977,9 +986,10 @@ exports.getEnhancedDashboardStats = async (req, res) => {
         (SELECT COUNT(*) FROM consulting_sessions WHERE status = 'cancelled') as cancelled_sessions,
         (SELECT COUNT(DISTINCT email) FROM consulting_sessions WHERE status IN ('scheduled','completed')) as total_clients,
         (SELECT AVG(nps_score) FROM consulting_session_feedback WHERE nps_score IS NOT NULL) as avg_nps, -- registry: consulting_avg_nps (feedback_trends is a rating trend, NOT an NPS source)
-        (SELECT COALESCE(SUM(amount_cents),0) FROM consulting_payments WHERE status = 'completed') as total_revenue_cents,
-        (SELECT COALESCE(SUM(amount_cents),0) FROM consulting_payments WHERE status IN ('pending','processing')) as pending_revenue_cents,
-        (SELECT COALESCE(SUM(amount_cents),0) FROM consulting_payments WHERE status = 'refunded') as refunded_cents,
+        (SELECT COALESCE(SUM(amount_cents),0) FROM consulting_payments WHERE status = 'completed' AND currency = 'USD') as total_revenue_cents,
+        (SELECT COALESCE(SUM(amount_cents),0) FROM consulting_payments WHERE status IN ('pending','processing') AND currency = 'USD') as pending_revenue_cents,
+        (SELECT COALESCE(SUM(amount_cents),0) FROM consulting_payments WHERE status = 'refunded' AND currency = 'USD') as refunded_cents,
+        (SELECT COUNT(*) FROM consulting_payments WHERE access_blocked_at IS NOT NULL AND status IN ('pending','processing')) as blocked_payments,
         (SELECT COUNT(*) FROM consulting_purchases WHERE status = 'completed') as active_packages
     `);
 
@@ -993,8 +1003,30 @@ exports.getEnhancedDashboardStats = async (req, res) => {
     // shares, split into paid (two admins marked paid) and pending
     // (computed, not yet settled).
     const settlement = await getSettlementTotals();
+    // D-1450: the *_cents revenue fields above are USD only (labelled USD in
+    // the UI); every currency, USD included, is listed in revenue_by_currency
+    // so nothing is summed across currencies.
+    const { rows: revenueByCurrency } = await db.query(`
+      SELECT currency,
+             COALESCE(SUM(amount_cents) FILTER (WHERE status = 'completed'), 0)::bigint AS total_revenue_cents,
+             COALESCE(SUM(amount_cents) FILTER (WHERE status IN ('pending','processing')), 0)::bigint AS pending_revenue_cents,
+             COALESCE(SUM(amount_cents) FILTER (WHERE status = 'refunded'), 0)::bigint AS refunded_cents
+        FROM consulting_payments
+       GROUP BY currency
+       ORDER BY currency
+    `);
+    const toInt = (v) => parseInt(v || 0, 10) || 0;
     return res.json({
       ...s,
+      revenue_currency: BASE_CURRENCY,
+      revenue_by_currency: (revenueByCurrency || []).map((row) => ({
+        currency: String(row.currency || BASE_CURRENCY).trim().toUpperCase(),
+        total_revenue_cents: toInt(row.total_revenue_cents),
+        pending_revenue_cents: toInt(row.pending_revenue_cents),
+        refunded_cents: toInt(row.refunded_cents),
+      })),
+      session_payout_currency: settlement.currency,
+      session_payouts_by_currency: settlement.by_currency,
       cancellation_rate: cancellationRate,
       settled_session_payout_cents: settlement.settled_cents,
       settled_session_payout_count: settlement.settled_count,
@@ -1042,15 +1074,19 @@ exports.listPurchases = async (req, res) => {
 exports.listPayments = async (req, res) => {
   try {
     const result = await db.query(`
-      SELECT cp.id, cp.session_scheduled_id, cp.amount_cents, cp.service_tier,
+      SELECT cp.id, cp.session_scheduled_id, cp.amount_cents, cp.currency, cp.service_tier,
              cp.status, cp.stripe_payment_intent_id, cp.refund_reason,
              cp.refunded_at, cp.created_at,
+             cp.access_blocked_at, cp.access_blocked_reason, cp.charge_currency_fallback,
              cs.user_id AS payer_user_id, cs.email AS payer_email,
              cs.first_name AS payer_first_name, cs.last_name AS payer_last_name
         FROM consulting_payments cp
         LEFT JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
         LEFT JOIN consulting_sessions cs ON cs.id = css.session_id
-       ORDER BY cp.created_at DESC
+       -- D-1452: payments held by the paying-access gate stay listed first
+       -- for admin review, however old they are.
+       ORDER BY (cp.access_blocked_at IS NOT NULL AND cp.status IN ('pending','processing')) DESC,
+                cp.created_at DESC
        LIMIT 100
     `);
     return res.json(result.rows);
@@ -1185,14 +1221,15 @@ exports.markInvoicePaid = async (req, res) => {
       );
     }
     if (invoice.session_scheduled_id && !invoice.consulting_payment_id) {
-      // G10-C3 (item 20, D-1422): off-platform invoice payments are
-      // recorded in USD, the currency the invoice amounts are priced
-      // in; written explicitly so the row carries its own currency.
+      // G10-C3 (item 20, D-1422) / D-1450: off-platform invoice payments
+      // are recorded in the invoice's own currency; written explicitly so
+      // the row carries its own currency.
       const { rows: pay } = await client.query(
         `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, payment_method, currency)
-         VALUES ($1, $2, COALESCE($3, 'off_platform'), 'completed', $4, 'USD')
+         VALUES ($1, $2, COALESCE($3, 'off_platform'), 'completed', $4, $5)
          RETURNING id`,
-        [invoice.session_scheduled_id, invoice.amount_cents, invoice.service_tier, `off_platform_${method}`]
+        [invoice.session_scheduled_id, invoice.amount_cents, invoice.service_tier, `off_platform_${method}`,
+          String(invoice.currency || BASE_CURRENCY).trim().toUpperCase()]
       );
       await client.query('UPDATE consulting_invoices SET consulting_payment_id = $2 WHERE id = $1', [invoice.id, pay[0].id]);
       invoice.consulting_payment_id = pay[0].id;
@@ -1231,6 +1268,68 @@ exports.listSessionPayouts = async (req, res) => {
   } catch (err) {
     logger.error('Error listing consulting session payouts', { err });
     return res.status(500).json({ error: 'Failed to fetch session payouts' });
+  }
+};
+
+/**
+ * D-1451: completed sessions that have a completed payment but no payout
+ * row (the payment completed after the session did).
+ * GET /api/consulting/admin/session-payouts/missing
+ */
+exports.listMissingSessionPayouts = async (req, res) => {
+  try {
+    return res.json(await listSessionsMissingPayout({ limit: req.query?.limit }));
+  } catch (err) {
+    logger.error('Error listing sessions missing a payout', { err });
+    return res.status(500).json({ error: 'Failed to fetch sessions missing a payout' });
+  }
+};
+
+/**
+ * D-1451: admin backfill of a missing session payout. Creates the payable
+ * with created_by = the acting admin, in one transaction with its audit row.
+ * Idempotent: a session that already has a payout returns it (200,
+ * created: false). Nothing is paid here; settlement stays the two-approver
+ * mark-paid (D-1449).
+ * POST /api/consulting/admin/sessions/:sessionId/payout-backfill
+ */
+exports.backfillSessionPayout = async (req, res) => {
+  const sessionId = String(req.params.sessionId || '');
+  const adminId = req.user?.id || null;
+  if (!/^\d{1,18}$/.test(sessionId)) return res.status(400).json({ error: 'Invalid session id' });
+  if (!adminId) return res.status(401).json({ error: 'Authentication required' });
+  try {
+    const result = await withTransaction(db, async (client) => {
+      const outcome = await backfillSessionPayout(client, { sessionId, adminUserId: adminId });
+      if (outcome.created) {
+        await logAdminAction({
+          adminId,
+          action: 'consulting_session_payout_backfilled',
+          targetType: 'consulting_session_payout',
+          targetId: String(outcome.payout.id),
+          description: `Backfilled the missing payout for consulting session ${sessionId}`,
+          before: { payout: null },
+          after: {
+            session_id: outcome.payout.session_id,
+            consultant_user_id: outcome.payout.consultant_user_id,
+            gross_cents: outcome.payout.gross_cents,
+            consultant_share_cents: outcome.payout.consultant_share_cents,
+            currency_code: outcome.payout.currency_code,
+            status: outcome.payout.status,
+          },
+          req,
+          client,
+        });
+      }
+      return outcome;
+    }, 'backfill_consulting_session_payout');
+    return res.status(result.created ? 201 : 200).json(result);
+  } catch (err) {
+    if (err.status && err.status < 500) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
+    logger.error('Error backfilling consulting session payout', { sessionId, err });
+    return res.status(500).json({ error: 'Failed to backfill the session payout' });
   }
 };
 
@@ -1393,7 +1492,13 @@ exports.listInvoices = async (req, res) => {
  * POST /api/consulting/admin/invoices/generate-manual
  */
 exports.generateManualInvoice = async (req, res) => {
-  const { client_email, client_name, package_tier, amount_cents, notes, idempotency_key } = req.body;
+  const { client_email, client_name, package_tier, amount_cents, notes, idempotency_key, currency: rawCurrency } = req.body;
+  // D-1450: a manual invoice may be priced in any chargeable consulting
+  // currency (default USD); amount_cents is in that currency's minor units.
+  const invoiceCurrency = String(rawCurrency || BASE_CURRENCY).trim().toUpperCase();
+  if (!isChargeableCurrency(invoiceCurrency)) {
+    return res.status(400).json({ error: `${invoiceCurrency} cannot be used for a consulting invoice` });
+  }
   if (!client_email || !client_name) {
     return res.status(400).json({ error: 'Client email and name required' });
   }
@@ -1401,6 +1506,9 @@ exports.generateManualInvoice = async (req, res) => {
   if (amount_cents === undefined || amount_cents === null || typeof amount_cents !== 'number' ||
       !Number.isInteger(amount_cents) || amount_cents < 0) {
     return res.status(400).json({ error: 'amount_cents must be a non-negative integer' });
+  }
+  if (amount_cents > 0 && chargeAmountError(amount_cents, invoiceCurrency)) {
+    return res.status(400).json({ error: `Invalid ${invoiceCurrency} amount (${chargeAmountError(amount_cents, invoiceCurrency)})` });
   }
   try {
     // Idempotency guard: a repeated request with the same key returns the
@@ -1426,9 +1534,9 @@ exports.generateManualInvoice = async (req, res) => {
     const result = await db.query(
       `INSERT INTO consulting_invoices (
          user_id, invoice_number, amount_cents, status, issued_date, due_date,
-         notes, idempotency_key, customer_email, customer_name, service_tier
+         notes, idempotency_key, customer_email, customer_name, service_tier, currency
        )
-       VALUES ($1, $2, $3, 'sent', CURRENT_DATE, CURRENT_DATE + INTERVAL '30 days', $4, $5, $6, $7, $8)
+       VALUES ($1, $2, $3, 'sent', CURRENT_DATE, CURRENT_DATE + INTERVAL '30 days', $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         linkedUserId,
@@ -1439,6 +1547,7 @@ exports.generateManualInvoice = async (req, res) => {
         client_email.trim(),
         client_name.trim(),
         package_tier || null,
+        invoiceCurrency,
       ]
     );
 
@@ -1451,7 +1560,7 @@ exports.generateManualInvoice = async (req, res) => {
       intro: `Dear ${client_name}, please find your invoice for consulting services attached. Please contact us if you have any questions.`,
       details: [
         { label: 'Invoice #', value: invoiceNumber },
-        { label: 'Amount', value: `$${(amount_cents / 100).toFixed(2)}` },
+        { label: 'Amount', value: formatConsultingMoney(amount_cents, invoiceCurrency, 'en') },
       ],
       logContext: { kind: 'manual_invoice', invoice_number: invoiceNumber },
     });
@@ -1484,7 +1593,7 @@ exports.downloadInvoice = async (req, res) => {
   const { invoiceId } = req.params;
   try {
     const result = await db.query(
-      `SELECT ci.id, ci.purchase_id, ci.user_id, ci.invoice_number, ci.amount_cents, ci.issued_date, ci.due_date, ci.status, ci.notes, ci.created_at,
+      `SELECT ci.id, ci.purchase_id, ci.user_id, ci.invoice_number, ci.amount_cents, ci.currency, ci.issued_date, ci.due_date, ci.status, ci.notes, ci.created_at,
               pkg.name AS package_name, u.email, u.first_name, u.last_name
        FROM consulting_invoices ci
        LEFT JOIN consulting_purchases cp ON cp.id = ci.purchase_id
@@ -1503,11 +1612,12 @@ exports.downloadInvoice = async (req, res) => {
     // ADM-152: every cell goes through csvRow so formula-injection prefixes
     // (=, +, -, @) in admin-supplied notes/name fields are neutralized.
     const csv = [
-      csvRow(['invoice_id', 'invoice_number', 'amount_cents', 'issued_date', 'due_date', 'status', 'package_name', 'customer_name', 'customer_email', 'notes', 'created_at']),
+      csvRow(['invoice_id', 'invoice_number', 'amount_cents', 'currency', 'issued_date', 'due_date', 'status', 'package_name', 'customer_name', 'customer_email', 'notes', 'created_at']),
       csvRow([
         invoice.id,
         invoice.invoice_number || '',
         invoice.amount_cents || 0,
+        String(invoice.currency || BASE_CURRENCY).trim().toUpperCase(),
         invoice.issued_date ? new Date(invoice.issued_date).toISOString() : '',
         invoice.due_date ? new Date(invoice.due_date).toISOString() : '',
         invoice.status || '',
@@ -1537,8 +1647,17 @@ exports.downloadInvoice = async (req, res) => {
  */
 exports.updatePackage = async (req, res) => {
   const { id } = req.params;
-  const { name, description, base_price, session_count, is_active } = req.body;
+  const { name, description, base_price, session_count, is_active, prices } = req.body;
   try {
+    // D-1450: per-currency prices, in each currency's minor units. A
+    // non-USD consultant's session is charged in their currency only when
+    // the package has a price in it; nothing is converted.
+    let priceEntries = null;
+    if (prices !== undefined) {
+      const parsed = parsePriceMap(prices);
+      if (parsed.error) return res.status(400).json({ error: parsed.error, code: 'invalid_package_prices' });
+      priceEntries = parsed.entries;
+    }
     const updates = [];
     const values = [];
     let idx = 1;
@@ -1551,16 +1670,67 @@ exports.updatePackage = async (req, res) => {
     if (session_count !== undefined) { updates.push(`duration_hours = $${idx++}`); values.push(session_count); }
     if (is_active !== undefined) { updates.push(`is_active = $${idx++}`); values.push(is_active); }
 
-    if (updates.length === 0) return res.status(400).json({ error: 'No fields to update' });
+    if (updates.length === 0 && !priceEntries) return res.status(400).json({ error: 'No fields to update' });
 
     values.push(id);
-    const result = await db.query(
-      `UPDATE consulting_packages SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
-      values
-    );
+    if (!priceEntries) {
+      const result = await db.query(
+        `UPDATE consulting_packages SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
+        values
+      );
 
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Package not found' });
-    return res.json(result.rows[0]);
+      if (result.rows.length === 0) return res.status(404).json({ error: 'Package not found' });
+      return res.json(result.rows[0]);
+    }
+
+    const updated = await withTransaction(db, async (client) => {
+      const locked = await client.query('SELECT * FROM consulting_packages WHERE id = $1 FOR UPDATE', [id]);
+      if (!locked.rows.length) return null;
+      let pkgRow = locked.rows[0];
+      if (updates.length) {
+        const result = await client.query(
+          `UPDATE consulting_packages SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
+          values
+        );
+        pkgRow = result.rows[0];
+      }
+      const { rows: beforePrices } = await client.query(
+        'SELECT currency, amount_minor FROM consulting_package_prices WHERE package_id = $1 ORDER BY currency',
+        [id]
+      );
+      for (const entry of priceEntries) {
+        if (entry.amountMinor === null) {
+          await client.query('DELETE FROM consulting_package_prices WHERE package_id = $1 AND currency = $2', [id, entry.currency]);
+        } else {
+          await client.query(
+            `INSERT INTO consulting_package_prices (package_id, currency, amount_minor, updated_by)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (package_id, currency)
+             DO UPDATE SET amount_minor = EXCLUDED.amount_minor, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
+            [id, entry.currency, entry.amountMinor, req.user?.id || null]
+          );
+        }
+      }
+      const { rows: afterPrices } = await client.query(
+        'SELECT currency, amount_minor FROM consulting_package_prices WHERE package_id = $1 ORDER BY currency',
+        [id]
+      );
+      await logAdminAction({
+        adminId: req.user?.id,
+        action: 'consulting_package_prices_updated',
+        targetType: 'consulting_package',
+        targetId: String(id),
+        description: `Consulting package ${id} currency prices updated`,
+        before: { prices: beforePrices },
+        after: { prices: afterPrices },
+        req,
+        client,
+      });
+      return { ...pkgRow, prices: afterPrices.map((p) => ({ currency: p.currency, amount_minor: Number(p.amount_minor) })) };
+    }, 'update_consulting_package_prices');
+
+    if (!updated) return res.status(404).json({ error: 'Package not found' });
+    return res.json(updated);
   } catch (err) {
     logger.error('Error updating consulting package', { id, err });
     return res.status(500).json({ error: 'Failed to update package' });

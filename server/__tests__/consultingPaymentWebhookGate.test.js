@@ -32,10 +32,11 @@ beforeEach(() => {
 function route({ status = 'processing', consultantId = 'c1' } = {}) {
   mockQuery.mockImplementation(async (sql) => {
     const q = String(sql);
-    if (q.includes('SELECT id, amount_cents, status FROM consulting_payments')) {
+    if (q.includes('SELECT id, amount_cents, currency, status FROM consulting_payments')) {
       return { rows: [{ id: 7, amount_cents: 10000, status }] };
     }
     if (q.includes('AS consultant_id')) return { rows: [{ consultant_id: consultantId }] };
+    if (q.includes('access_blocked_at')) return { rows: [] };
     if (q.includes('UPDATE consulting_payments')) {
       return { rows: status === 'completed' ? [] : [{ id: 7, status: 'completed', session_scheduled_id: 3 }] };
     }
@@ -52,7 +53,10 @@ test('webhook does not complete a payment when the consultant is no longer eligi
   const r = await svc.completeConsultingPaymentFromIntent(pi());
   expect(r.status).toBe('blocked');
   expect(checkPayingAccess).toHaveBeenCalledWith('c1');
-  expect(mockQuery.mock.calls.some(([sql]) => /UPDATE consulting_payments/.test(sql))).toBe(false);
+  expect(mockQuery.mock.calls.some(([sql]) => /SET status = 'completed'/.test(sql))).toBe(false);
+  // Flagged for the admin payments view (D-1452).
+  const flag = mockQuery.mock.calls.find(([sql]) => /access_blocked_at = COALESCE/.test(sql));
+  expect(flag[1]).toEqual([7, 'revoked']);
 });
 
 test('an eligible consultant lets the payment complete', async () => {
@@ -82,4 +86,18 @@ test('an already-completed payment is not re-gated', async () => {
   checkPayingAccess.mockResolvedValue({ allowed: false });
   const r = await svc.completeConsultingPaymentFromIntent(pi());
   expect(r.status).toBe('already');
+});
+
+test('a payment charged in EUR completes only when the intent is in EUR (D-1450)', async () => {
+  mockQuery.mockImplementation(async (sql) => {
+    const q = String(sql);
+    if (q.includes('SELECT id, amount_cents, currency, status FROM consulting_payments')) {
+      return { rows: [{ id: 7, amount_cents: 9000, currency: 'EUR', status: 'processing' }] };
+    }
+    if (q.includes('AS consultant_id')) return { rows: [{ consultant_id: null }] };
+    if (q.includes('UPDATE consulting_payments')) return { rows: [{ id: 7, status: 'completed', currency: 'EUR' }] };
+    return { rows: [] };
+  });
+  expect((await svc.completeConsultingPaymentFromIntent(pi({ amount: 9000, amount_received: 9000, currency: 'usd' }))).status).toBe('mismatch');
+  expect((await svc.completeConsultingPaymentFromIntent(pi({ amount: 9000, amount_received: 9000, currency: 'eur' }))).status).toBe('completed');
 });
