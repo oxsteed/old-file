@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Loader2, Mic, Paperclip, Send, Smile, Square, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Image, Loader2, Mic, Paperclip, Send, Smile, Square, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { uploadMessageAttachment } from '../../api/chat';
 import { toStoredAttachment, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
@@ -45,6 +45,7 @@ export default function MobileComposerSheet({
   const [pendingAttachment, setPendingAttachment] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const fileInputRef = useRef(null);
@@ -65,7 +66,7 @@ export default function MobileComposerSheet({
   const autoResize = (el) => {
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, expanded ? 320 : 160)}px`;
   };
 
   const handleChange = (event) => {
@@ -236,8 +237,20 @@ export default function MobileComposerSheet({
     && !sending && !uploading && !recording;
 
   return (
-    <div className="msg-mobile-sheet" aria-label={t('msgMobile.composerSheet')}>
-      <div className="msg-mobile-sheet-handle" aria-hidden="true" />
+    <div className={`msg-mobile-sheet${expanded ? ' msg-mobile-sheet--expanded' : ''}`} aria-label={t('msgMobile.composerSheet')}>
+      <div className="msg-mobile-sheet-header">
+        <div className="msg-mobile-sheet-handle" aria-hidden="true" />
+        <button
+          type="button"
+          className="msg-mobile-sheet-expand"
+          onClick={() => setExpanded((value) => !value)}
+          aria-expanded={expanded}
+          aria-label={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
+          title={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
+        >
+          {expanded ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
+        </button>
+      </div>
       {showStarters && starters.length > 0 && (
         <div className="messages-starters" aria-label={t('messages.starters.title')}>
           <p>{t('messages.starters.title')}</p>

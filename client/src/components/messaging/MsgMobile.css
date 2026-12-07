@@ -184,12 +184,32 @@
   display: none;
 }
 
+.msg-mobile-sheet-header {
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+}
+
 .msg-mobile-sheet-handle {
   width: 40px;
   height: 4px;
   margin: 8px auto 4px;
   border-radius: 2px;
   background: var(--messenger-border);
+}
+
+.msg-mobile-sheet-expand {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--messenger-text);
+  cursor: pointer;
 }
 
 .msg-mobile-action-bar {
@@ -320,6 +340,11 @@
 
   .msg-mobile-sheet .msg-mobile-sheet-row {
     padding: 4px 8px;
+  }
+
+  .msg-mobile-sheet--expanded {
+    max-height: 85dvh;
+    overflow-y: auto;
   }
 
   .msg-desktop-composer {

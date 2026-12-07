@@ -233,3 +233,29 @@ test('item 98: triggerHaptic vibrates when supported', () => {
   if (saved === undefined) delete globalThis.navigator;
   else globalThis.navigator = saved;
 });
+
+// ── Item 91: msgMobile locale parity ──────────────────────────
+test('item 91: msgMobile keys are identical across all five locales', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { fileURLToPath } = await import('node:url');
+  const { dirname, join } = await import('node:path');
+  const here = dirname(fileURLToPath(import.meta.url));
+  const expected = [
+    'attachFile', 'attachPhoto', 'backToInbox', 'cancelRecording',
+    'collapseComposer', 'comfortableList', 'compactList', 'composerSheet',
+    'emojiPicker', 'expandComposer', 'loadEarlierMessages', 'pullToRefresh',
+    'queuedMessages', 'recording', 'refreshing', 'releaseToRefresh',
+    'sendVoiceNote', 'startRecording', 'stopRecording', 'voiceNotSupported',
+    'voiceNote', 'voiceTooShort', 'waitingForConnection',
+  ];
+  for (const locale of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(
+      await readFile(join(here, '..', 'src', 'locales', `${locale}.json`), 'utf8'),
+    );
+    assert.deepEqual(Object.keys(catalog.msgMobile).sort(), expected);
+    for (const key of expected) {
+      assert.equal(typeof catalog.msgMobile[key], 'string');
+      assert.equal(catalog.msgMobile[key].includes('—'), false, `${locale}.${key} has an em dash`);
+    }
+  }
+});
