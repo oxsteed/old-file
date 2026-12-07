@@ -752,7 +752,17 @@ const searchMessages = async (req, res) => {
     const dateFrom = (req.query.date_from || '').trim();
     const dateTo = (req.query.date_to || '').trim();
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-    if ((dateFrom && !datePattern.test(dateFrom)) || (dateTo && !datePattern.test(dateTo))
+    // A YYYY-MM-DD shape is not enough: 2026-13-01 matches the pattern
+    // but is not a calendar date.
+    const isCalendarDate = (value) => {
+      if (!datePattern.test(value)) return false;
+      const [year, month, day] = value.split('-').map(Number);
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+      return parsed.getUTCFullYear() === year
+        && parsed.getUTCMonth() === month - 1
+        && parsed.getUTCDate() === day;
+    };
+    if ((dateFrom && !isCalendarDate(dateFrom)) || (dateTo && !isCalendarDate(dateTo))
       || (dateFrom && dateTo && dateFrom > dateTo)) {
       return res.status(400).json({ error: 'Invalid date filter (use YYYY-MM-DD)' });
     }
