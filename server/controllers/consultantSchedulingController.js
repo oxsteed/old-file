@@ -5,6 +5,7 @@ const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { sendNotification } = require('../services/notificationService');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
+const { logAdminAction } = require('../services/auditService');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess, bookingDenial } = require('../services/access/consultantGate');
 // Group 10 item 517: canonical zone is the consultant's profile timezone;
@@ -525,7 +526,25 @@ exports.bookTimeSlot = async (req, res) => {
     // Platform-approval gate: an unapproved consultant cannot have a paid
     // booking pinned to their calendar. We check the *consultant* (not the
     // caller) — they're the one who needs OxSteed sign-off. Admins bypass.
-    if (!isAdmin) {
+    // G10-13 (Dec 6 Group 10 audit): the bypass stays — admins book on
+    // behalf of clients as a real flow (D-1404) — but every bypass is now
+    // written to the admin audit log with actor, session, and consultant,
+    // so a silent override of the money gate is visible. The audit write
+    // fails closed (throwOnError): a booking that cannot be audited does
+    // not proceed.
+    if (isAdmin) {
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'consulting_booking_admin_bypass_grant',
+        targetType: 'consulting_session',
+        targetId: String(sessionId),
+        description: `Admin ${req.user.id} bypassed the paying-access gate booking session ${session.id} with consultant ${consultantId}`,
+        before: { grant_check: 'required' },
+        after: { grant_check: 'bypassed_by_admin', consultant_id: String(consultantId) },
+        req,
+        throwOnError: true,
+      });
+    } else {
       const consultantCheck = await checkPayingAccess(consultantId);
       if (!consultantCheck.allowed) {
         return res.status(409).json(bookingDenial(consultantCheck));
@@ -535,7 +554,19 @@ exports.bookTimeSlot = async (req, res) => {
     // Review P3-1069: every consulting package is paid; the slot is only
     // booked once the session has a completed payment (Stripe or an
     // admin-recorded off-platform payment). Admins may book on credit.
-    if (!isAdmin && !(await isScheduledSessionPaid(session.id))) {
+    if (isAdmin) {
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'consulting_booking_admin_bypass_payment',
+        targetType: 'consulting_session',
+        targetId: String(sessionId),
+        description: `Admin ${req.user.id} bypassed the payment gate booking session ${session.id} with consultant ${consultantId}`,
+        before: { payment_check: 'required' },
+        after: { payment_check: 'bypassed_by_admin', consultant_id: String(consultantId) },
+        req,
+        throwOnError: true,
+      });
+    } else if (!(await isScheduledSessionPaid(session.id))) {
       return res.status(402).json({
         error: 'payment_required',
         message: 'Pay for this consulting session before booking a time slot.',
