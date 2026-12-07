@@ -1485,9 +1485,10 @@ exports.downloadInvoice = async (req, res) => {
   try {
     const result = await db.query(
       `SELECT ci.id, ci.purchase_id, ci.user_id, ci.invoice_number, ci.amount_cents, ci.issued_date, ci.due_date, ci.status, ci.notes, ci.created_at,
-              cp.package_name, u.email, u.first_name, u.last_name
+              pkg.name AS package_name, u.email, u.first_name, u.last_name
        FROM consulting_invoices ci
        LEFT JOIN consulting_purchases cp ON cp.id = ci.purchase_id
+       LEFT JOIN consulting_packages pkg ON pkg.id = cp.package_id
        LEFT JOIN users u ON u.id = ci.user_id
        WHERE ci.id = $1`,
       [invoiceId]
@@ -1542,7 +1543,9 @@ exports.updatePackage = async (req, res) => {
     const values = [];
     let idx = 1;
 
-    if (name !== undefined) { updates.push(`package_name = $${idx++}`); values.push(name); }
+    // Both name columns are kept in step: listings and invoices read
+    // consulting_packages.name, newer checkout code reads package_name.
+    if (name !== undefined) { updates.push(`name = $${idx}`, `package_name = $${idx}`); values.push(name); idx++; }
     if (description !== undefined) { updates.push(`description = $${idx++}`); values.push(description); }
     if (base_price !== undefined) { updates.push(`base_price = $${idx++}`); values.push(base_price); }
     if (session_count !== undefined) { updates.push(`duration_hours = $${idx++}`); values.push(session_count); }
