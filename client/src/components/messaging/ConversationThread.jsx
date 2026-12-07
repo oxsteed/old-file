@@ -346,7 +346,7 @@ export default function ConversationThread({
             onClick={() => setShowSharedFiles((value) => !value)}
             aria-label={t('msgMedia.sharedFiles.title')}
             title={t('msgMedia.sharedFiles.title')}
-            aria-pressed={showSharedFiles} data-track="ui.5e3226263f.7"
+            aria-pressed={showSharedFiles} data-track="ui.5e3226263f.18"
           >
             <Files size={16} aria-hidden />
             <span className="messages-thread-action-label">{t('msgMedia.sharedFiles.title')}</span>
