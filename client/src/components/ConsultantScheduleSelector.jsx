@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { schedulingApi } from '../api/scheduling';
 import logger from '../utils/logger';
+import { groupTimeZones, prettifyTimeZone } from '../utils/consultingSessionTime';
 import './ConsultantScheduleSelector.css';
 
 // Restored replacement for the deleted ConsultantScheduleSelector (3 steps:
@@ -44,7 +45,20 @@ export default function ConsultantScheduleSelector({
   const [durationMinutes, setDurationMinutes] = useState(120);
   const [loading, setLoading] = useState(false);
   const [meetingLink, setMeetingLink] = useState('');
-  const [timezone, setTimezone] = useState('America/New_York');
+  // G10-12: default to the viewer's own zone when it is a valid IANA
+  // zone, so a Tokyo client is not silently offered New York times; the
+  // old America/New_York default stays the fallback.
+  const [timezone, setTimezone] = useState(() => {
+    try {
+      const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (browserZone) {
+        // Throws for an unknown zone name.
+        new Intl.DateTimeFormat('en-US', { timeZone: browserZone });
+        return browserZone;
+      }
+    } catch { /* fall through to the platform default */ }
+    return 'America/New_York';
+  });
   // Group 10 item 507: engagement format picker. Defaults to zoom; the
   // chosen format is plumbed through book-slot and stored on the row.
   const [meetingType, setMeetingType] = useState('zoom');
@@ -172,7 +186,12 @@ export default function ConsultantScheduleSelector({
     else if (step === 'confirm') handleConfirmSchedule();
   };
 
-  const timezoneOptions = [
+  // G10-12: the picker used to offer only 6 zones while the server
+  // accepts any IANA zone, so a Tokyo/Sydney client had no correct
+  // option. The 6 common zones stay first (translated labels); the full
+  // IANA list follows, grouped by region with prettified city names.
+  // Region names are proper nouns and need no translation.
+  const commonTimezoneOptions = [
     { value: 'America/New_York', label: t('scheduling.timezones.eastern') },
     { value: 'America/Chicago', label: t('scheduling.timezones.central') },
     { value: 'America/Denver', label: t('scheduling.timezones.mountain') },
@@ -180,6 +199,16 @@ export default function ConsultantScheduleSelector({
     { value: 'Europe/London', label: t('scheduling.timezones.london') },
     { value: 'Europe/Paris', label: t('scheduling.timezones.paris') },
   ];
+  const timezoneOptions = commonTimezoneOptions;
+  const allTimezoneGroups = useMemo(() => {
+    try {
+      const zones = typeof Intl.supportedValuesOf === 'function'
+        ? Intl.supportedValuesOf('timeZone')
+        : [];
+      const common = new Set(commonTimezoneOptions.map((o) => o.value));
+      return groupTimeZones(zones.filter((z) => !common.has(z)));
+    } catch { return {}; }
+  }, []);
   const meetingTypeOptions = [
     { value: 'zoom', label: t('scheduling.meetingTypes.zoom') },
     { value: 'google_meet', label: t('scheduling.meetingTypes.googleMeet') },
@@ -241,6 +270,13 @@ export default function ConsultantScheduleSelector({
             <select value={timezone} onChange={(e) => handleTimezoneChange(e.target.value)} className="css-input">
               {timezoneOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+              {Object.entries(allTimezoneGroups).sort(([a], [b]) => a.localeCompare(b)).map(([region, zones]) => (
+                <optgroup key={region} label={region}>
+                  {zones.map((zone) => (
+                    <option key={zone} value={zone}>{prettifyTimeZone(zone)}</option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>

@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { schedulingApi } from '../api/scheduling';
+import { formatSessionDateTime, sessionStartHasPassed } from '../utils/consultingSessionTime';
 import { deliverablesApi } from '../api/consultantDeliverables';
 import { confidentialityApi, downloadEngagementRecord } from '../api/consultantConfidentiality';
 import { useAuth } from '../context/AuthContext';
@@ -200,9 +201,18 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
   // sessions with no scheduled row fall back to the legacy scheduled_at.
   const hasScheduledRow = session.scheduled_id != null;
   const isConfirmedSchedule = ['confirmed', 'completed'].includes(session.scheduled_status);
-  const nextSession = isConfirmedSchedule && session.scheduled_date
-    ? `${session.scheduled_date}T${session.scheduled_time || '09:00'}`
-    : (!hasScheduledRow ? session.scheduled_at : null);
+  // G10-12: the stored date/time is a wall clock in the stored zone, so
+  // the instant is computed in that zone and rendered in the viewer's
+  // local zone (the 517 slot-picker convention), with the stored zone
+  // named next to it — never the wall clock read as local time. A
+  // session with no scheduled row falls back to the legacy scheduled_at
+  // instant, which is absolute and renders locally as before.
+  // nextSessionLabel is already a display string in the wall-clock case,
+  // so the render site must not re-parse it.
+  const nextSessionLabel = isConfirmedSchedule && session.scheduled_date
+    ? formatSessionDateTime(session.scheduled_date, session.scheduled_time, session.timezone, undefined)
+      + (session.timezone ? ` · ${session.timezone}` : '')
+    : (!hasScheduledRow && session.scheduled_at ? fmtDate(session.scheduled_at) : null);
 
   return (
     <Card padding={6} className="overflow-hidden" style={{ background: 'radial-gradient(circle at top left, rgba(249,115,22,0.18), transparent 35%), radial-gradient(circle at top right, rgba(56,189,248,0.12), transparent 30%), var(--color-surface)' }}>
@@ -230,12 +240,12 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
         </div>
         <div className="flex flex-col items-end gap-3 flex-shrink-0">
           <PhaseRing pct={pct} />
-          {nextSession && (
+          {nextSessionLabel && (
             <div className="rounded-lg border px-3 py-2 text-right" style={{ borderColor: 'rgba(148,163,184,0.2)' }}>
               <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--color-text-muted)' }}>
                 {t('consultingPortal.nextSession', { defaultValue: 'Next session' })}
               </div>
-              <div className="text-sm font-semibold mt-0.5">{fmtDate(nextSession)}</div>
+              <div className="text-sm font-semibold mt-0.5">{nextSessionLabel}</div>
               {session.meeting_link ? (
                 <a
                   href={session.meeting_link}
@@ -295,7 +305,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
   const clientConfirmed = attendance.some((a) => a.role === 'client');
   const consultantConfirmed = attendance.some((a) => a.role === 'consultant');
   const startPassed = scheduled.scheduled_date
-    ? new Date(`${scheduled.scheduled_date}T${scheduled.scheduled_time || '00:00'}`).getTime() <= Date.now()
+    ? sessionStartHasPassed(scheduled.scheduled_date, scheduled.scheduled_time, scheduled.timezone)
     : false;
   const cancellable = ['confirmed', 'pending_confirmation'].includes(scheduled.status);
   const canConfirmAttendance = startPassed && !clientConfirmed && ['confirmed', 'completed'].includes(scheduled.status);
@@ -331,7 +341,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
               <li key={p.id} className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="text-xs">
                   <span className="font-semibold">
-                    {fmtDate(`${p.proposed_date}T${p.proposed_time}`)}
+                    {formatSessionDateTime(p.proposed_date, p.proposed_time, scheduled.timezone, undefined)}
                   </span>
                   {' · '}
                   {p.proposed_by_role === 'client'
@@ -1165,7 +1175,8 @@ export default function ConsultingFullPortal() {
                           {s.scheduled_status === 'pending_confirmation'
                             ? t('consultingPortal.tba', { defaultValue: 'TBA' })
                             : (s.scheduled_date
-                              ? fmtDate(`${s.scheduled_date}T${s.scheduled_time || '09:00'}`)
+                              ? formatSessionDateTime(s.scheduled_date, s.scheduled_time, s.timezone, undefined)
+                                + (s.timezone ? ` · ${s.timezone}` : '')
                               : (s.scheduled_at ? fmtDate(s.scheduled_at) : t('consultingPortal.tba', { defaultValue: 'TBA' })))}
                         </div>
                       </div>

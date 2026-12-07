@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { schedulingApi } from '../api/scheduling';
+import { formatSessionDateTime, formatSessionTime } from '../utils/consultingSessionTime';
 import './ConsultantSessionDialogs.css';
 
 // Group 10 Slice C, item 518: propose a new time for a confirmed
@@ -107,9 +108,11 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
         <p className="text-sm mb-4 csd-muted">
           {t('scheduling.rescheduleCurrent', {
             date: scheduledSession?.scheduled_date
-              ? new Date(`${scheduledSession.scheduled_date}T${scheduledSession.scheduled_time || '09:00'}`).toLocaleDateString(dateLocale, { weekday: 'long', month: 'long', day: 'numeric' })
+              ? formatSessionDateTime(scheduledSession.scheduled_date, scheduledSession.scheduled_time, scheduledSession.timezone, dateLocale, { includeTime: false })
               : '',
-            time: String(scheduledSession?.scheduled_time || '').slice(0, 5),
+            time: scheduledSession?.scheduled_date
+              ? formatSessionTime(scheduledSession.scheduled_date, scheduledSession.scheduled_time, scheduledSession.timezone, dateLocale)
+              : '',
           })}
         </p>
 

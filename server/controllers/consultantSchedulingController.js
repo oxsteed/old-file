@@ -464,8 +464,23 @@ exports.bookTimeSlot = async (req, res) => {
       return res.status(400).json({ error: 'Duration must be between 1 and 480 minutes' });
     }
 
-    // Validate date is not in the past and not too far in the future
-    const bookingDate = new Date(`${date}T${startTime}`);
+    // Validate date is not in the past and not too far in the future.
+    // G10-B1: the slot is a wall-clock time in a zone, so the guard must
+    // compare its instant in that zone — the old code parsed
+    // `new Date(`${date}T${startTime}`)` in the server's local zone, which
+    // 400'd a 09:00 New York slot booked at 06:00 ET (09:00 UTC is before
+    // 11:00 UTC) and falsely accepted lapsed slots east of UTC. The zone
+    // is the posted one when it is a valid IANA zone (the widget posts
+    // the canonical zone), otherwise the consultant's canonical zone —
+    // the same instant the reschedule, attendance, and admin-complete
+    // paths compute via sessionStartInstant.
+    if (!isDateStr(date) || !isTimeStr(startTime)) {
+      return res.status(400).json({ error: 'Invalid date or time format' });
+    }
+    const guardZone = isValidIanaZone(timezone)
+      ? timezone
+      : await getConsultantTimezone(db, consultantId);
+    const bookingDate = sessionStartInstant(date, startTime, guardZone);
     if (Number.isNaN(bookingDate.getTime())) {
       return res.status(400).json({ error: 'Invalid date or time format' });
     }
