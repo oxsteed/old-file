@@ -411,6 +411,10 @@ export default function ConversationThread({
     return Boolean(message.starred_by_me);
   }, [starOverrides]);
 
+  // Slice F (item 55): mute words come from the trust state (declared line 141),
+  // so this must sit above the memos that read it (TDZ: dependency arrays
+  // evaluate during render).
+  const muteWords = trust?.muteWords?.enabled ? (trust.muteWords.words || []) : [];
   const hiddenMessages = useMemo(
     () => (messages || []).filter((msg) => containsMutedWord(msg.content || '', muteWords)),
     [messages, muteWords]
@@ -651,7 +655,6 @@ export default function ConversationThread({
     if (verifiedCounterpart) return null;
     return (messages || []).find((msg) => msg.sender_id !== user?.id && isScamRisk(msg.content || '', false)) || null;
   }, [messages, verifiedCounterpart, user?.id]);
-  const muteWords = trust?.muteWords?.enabled ? (trust.muteWords.words || []) : [];
   const paused = Boolean(trust?.pause);
 
   const handleResumePause = async () => {
