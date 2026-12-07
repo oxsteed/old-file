@@ -72,6 +72,7 @@ describe('getMessages read receipts', () => {
   test('does not mark messages read by default', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
       .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithKey] });
@@ -91,6 +92,7 @@ describe('getMessages read receipts', () => {
   test('marks messages read only when mark_read=true', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [{ id: 'msg-1' }] }) // first unread
       .mockResolvedValueOnce({ rows: [{ id: 'msg-1' }] }) // marked rows
       .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
@@ -110,6 +112,7 @@ describe('getMessages read receipts', () => {
   test('mark_read=false leaves read state alone', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
       .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithKey] });
@@ -126,6 +129,7 @@ describe('getMessages attachment re-signing', () => {
   test('re-signs attachment URLs that carry a storage key', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
       .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithKey] });
@@ -144,6 +148,7 @@ describe('getMessages attachment re-signing', () => {
   test('keeps legacy attachment URLs without a key untouched', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
       .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [legacyMessage] });
@@ -160,6 +165,7 @@ describe('getMessages pagination sanity', () => {
   test('clamps negative limits to the minimum instead of passing them through', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
       .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [] });
