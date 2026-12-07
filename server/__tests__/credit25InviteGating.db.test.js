@@ -90,7 +90,7 @@ dbDescribe('credit 25 slice B invite gating (real DB)', () => {
        ON CONFLICT (key) DO NOTHING`,
     );
     adminId = await createUser('super_admin');
-    memberId = await createUser('member');
+    memberId = await createUser('customer');
     freeze = require('../services/creditDirectionFreezeService');
     featureAccess = require('../services/access/featureAccessService');
     pilot = require('../services/access/pilotGrants');
