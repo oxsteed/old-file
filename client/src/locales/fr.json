@@ -29288,6 +29288,21 @@
       "label": "Missions",
       "title": "Tableau des jalons",
       "description": "Travail en cours avec vos clients : jalons, brouillons et documents."
+    },
+    "sessionPayouts": {
+      "label": "Paiements de session",
+      "title": "Paiements de session, réglés manuellement",
+      "description": "Quand une session se termine, votre part est enregistrée comme montant à payer. Un administrateur la règle manuellement après l'approbation de deux administrateurs ; rien ne bouge automatiquement. Une part en attente est calculée, pas réglée.",
+      "settledTotal": "Réglé à ce jour",
+      "loading": "Chargement des paiements de session…",
+      "unknownSession": "Session de conseil",
+      "pendingNote": "Votre part est enregistrée et attend qu'un administrateur la règle manuellement.",
+      "emptyTitle": "Aucun paiement de session pour l'instant",
+      "emptyDescription": "Les sessions terminées enregistrent votre part ici, et un administrateur la règle manuellement.",
+      "status": {
+        "pending": "En attente de règlement",
+        "paid": "Réglé"
+      }
     }
   },
   "consultantProposal": {
@@ -42556,7 +42571,21 @@
     "refundFailed": "Impossible d’émettre le remboursement",
     "refundPending": "Le remboursement est en cours de traitement",
     "statusRefunded": "remboursé",
-    "statusProcessing": "en cours"
+    "statusProcessing": "en cours",
+    "tabSessionPayouts": "Paiements de session",
+    "statSettledPayouts": "Versé aux consultants",
+    "statAwaitingSettlement": "En attente de règlement",
+    "sessionPayoutsNote": "La fin d'une session enregistre un montant à payer pour la part du consultant. Le règlement est manuel : deux administrateurs approuvent, puis marquent payé avec une référence. Rien ne bouge automatiquement.",
+    "noSessionPayouts": "Aucun paiement de session pour l'instant",
+    "noSessionPayoutsSub": "Les sessions terminées enregistreront un paiement ici une fois le paiement du client réglé.",
+    "thConsultant": "Consultant",
+    "thGross": "Brut",
+    "thCut": "Commission",
+    "thShare": "Part du consultant",
+    "thSettlement": "Règlement",
+    "thCreated": "Créé",
+    "statusVoid": "annulé",
+    "settlementManual": "Règlement manuel"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Réclamation mise à jour",

@@ -28,6 +28,12 @@ function routeComplete(deliverables, sessionStatus = 'scheduled') {
     if (t.includes('SELECT id, status, user_id, email, first_name, consultant_assigned_id FROM consulting_sessions')) {
       return { rows: [{ id: 55, status: sessionStatus }] };
     }
+    // G10-1 manual settlement leg (D-1449): completeSession now selects
+    // consultant_assigned_id for the payable leg. This test's session has
+    // no consultant, so the leg is a no-op (fail closed, no row).
+    if (t.includes('SELECT id, status, consultant_assigned_id FROM consulting_sessions')) {
+      return { rows: [{ id: 55, status: sessionStatus }] };
+    }
     if (t.includes('SELECT id, status FROM consulting_sessions')) {
       return { rows: [{ id: 55, status: sessionStatus }] };
     }

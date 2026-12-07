@@ -1,5 +1,8 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+// G10-1 manual settlement leg (D-1449): the revenue report splits the
+// consultant's share into settled vs computed-but-unsettled.
+const { getSettlementTotals } = require('../services/consultantSessionPayoutService');
 
 // Group 10 Slice E (G10-39 residual, D-1430): the dead analytics legs
 // are deleted — getConsultantPerformance, getServiceTierAnalytics, and
@@ -161,9 +164,12 @@ exports.getConsultantRevenue = async (req, res) => {
     );
 
     // Get historical revenue (if payments table exists)
+    // G10-1 (D-1449): the scheduled row has no completed_at column; the
+    // month groups on updated_at, which completeSession sets when it marks
+    // the session completed.
     const { rows: monthlyRevenue } = await db.query(
       `SELECT
-        DATE_TRUNC('month', css.completed_at)::DATE as month,
+        DATE_TRUNC('month', css.updated_at)::DATE as month,
         COUNT(*) as sessions_count,
         cs.service_tier,
         COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'completed'), 0)::bigint AS gross_cents
@@ -171,7 +177,7 @@ exports.getConsultantRevenue = async (req, res) => {
        JOIN consulting_sessions cs ON css.session_id = cs.id
        LEFT JOIN consulting_payments cp ON cp.session_scheduled_id = css.id
        WHERE css.consultant_assigned_id = $1 AND css.status = 'completed'
-       GROUP BY DATE_TRUNC('month', css.completed_at)::DATE, cs.service_tier
+       GROUP BY DATE_TRUNC('month', css.updated_at)::DATE, cs.service_tier
        ORDER BY month DESC`,
       [consultantId]
     );
@@ -195,6 +201,13 @@ exports.getConsultantRevenue = async (req, res) => {
     const currencies = (totals.currencies || []).filter(Boolean);
     const cents = (value) => parseInt(value || 0, 10) || 0;
 
+    // G10-1 manual settlement leg (D-1449): the earnings report stays
+    // honest about what is settled vs merely computed. totals above are
+    // gross client payments; settlement below is the consultant's share,
+    // split into paid (two admins marked paid) and pending (computed,
+    // not yet settled). A pending share is not earnings.
+    const settlement = await getSettlementTotals({ consultantId });
+
     res.json({
       consultant_id: consultantId,
       tier_breakdown: tierBreakdown,
@@ -210,6 +223,7 @@ exports.getConsultantRevenue = async (req, res) => {
         refunded_payments: totals.refunded_payments || 0,
         refunded_revenue_cents: cents(totals.refunded_revenue_cents),
       },
+      settlement,
       currency: currencies.length === 1 ? currencies[0] : null,
       currencies,
     });

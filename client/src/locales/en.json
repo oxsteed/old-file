@@ -29288,6 +29288,21 @@
       "label": "Engagements",
       "title": "Milestone board",
       "description": "Work in progress with your clients: milestones, drafts, and documents."
+    },
+    "sessionPayouts": {
+      "label": "Session payouts",
+      "title": "Session payouts, settled manually",
+      "description": "When a session completes, your share is recorded as a payable. An admin settles it manually after two admins approve it; nothing moves automatically. A pending share is computed, not settled.",
+      "settledTotal": "Settled to date",
+      "loading": "Loading session payouts…",
+      "unknownSession": "Consulting session",
+      "pendingNote": "Your share is recorded and waiting for an admin to settle it manually.",
+      "emptyTitle": "No session payouts yet",
+      "emptyDescription": "Completed sessions record your share here, and an admin settles it manually.",
+      "status": {
+        "pending": "Awaiting settlement",
+        "paid": "Settled"
+      }
     }
   },
   "consultantProposal": {
@@ -42556,7 +42571,21 @@
     "refundFailed": "Could not issue the refund",
     "refundPending": "Refund is being processed",
     "statusRefunded": "refunded",
-    "statusProcessing": "processing"
+    "statusProcessing": "processing",
+    "tabSessionPayouts": "Session Payouts",
+    "statSettledPayouts": "Settled to Consultants",
+    "statAwaitingSettlement": "Awaiting Settlement",
+    "sessionPayoutsNote": "Session completion records a payable for the consultant's share. Settlement is manual: two admins approve, then mark paid with a reference. Nothing moves automatically.",
+    "noSessionPayouts": "No session payouts yet",
+    "noSessionPayoutsSub": "Completed sessions record a payable here once the client payment has settled.",
+    "thConsultant": "Consultant",
+    "thGross": "Gross",
+    "thCut": "Cut",
+    "thShare": "Consultant share",
+    "thSettlement": "Settlement",
+    "thCreated": "Created",
+    "statusVoid": "void",
+    "settlementManual": "Manual settlement"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Claim updated",

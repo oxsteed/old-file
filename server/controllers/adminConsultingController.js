@@ -14,6 +14,16 @@ const { sendNotification } = require('../services/notificationService');
 // in the future is refused; the start instant is computed in the row's
 // stored zone.
 const { sessionStartInstant } = require('../utils/consultingTimezone');
+// G10-1 session settlement leg, MANUAL (D-1449): completion creates the
+// payable; settlement is a two-approver mark-paid, never automatic.
+const {
+  createPayoutForCompletedSession,
+  getSessionPayoutById,
+  getSettlementTotals,
+  listSessionPayouts,
+  notifyConsultantPaid,
+} = require('../services/consultantSessionPayoutService');
+const { withTransaction } = require('../utils/transaction');
 // G10-3 (Dec 6 slice A, D-1398): legacy assignment routes through
 // contractor-profile eligibility (approval + paying-client grant).
 const { consultantEnforcement } = require('../services/access/flags');
@@ -604,7 +614,7 @@ exports.completeSession = async (req, res) => {
     // sessions, so it cannot be a precondition — and the mirror table must
     // not be the only thing updated.
     const existing = await db.query(
-      'SELECT id, status FROM consulting_sessions WHERE id = $1',
+      'SELECT id, status, consultant_assigned_id FROM consulting_sessions WHERE id = $1',
       [sessionId]
     );
     if (existing.rows.length === 0) {
@@ -668,31 +678,48 @@ exports.completeSession = async (req, res) => {
       });
     }
 
-    // Mark session as completed
-    const result = await db.query(
-      `UPDATE consulting_sessions
-       SET status = 'completed', updated_at = NOW()
-       WHERE id = $1
-       RETURNING *`,
-      [sessionId]
-    );
+    // G10-1 manual settlement leg (D-1449): completion and the payable
+    // commit atomically. The session is never completed without its leg
+    // and a leg is never created without the completion; the payable
+    // itself moves nothing (no sweeper, no rail attempt) until an admin
+    // marks it paid under the two-approver discipline. createPayout
+    // returns null when there is nothing to pay (no consultant assigned,
+    // no completed payment, non-positive share) — fail closed, no row.
+    const { session, sessionPayout } = await withTransaction(db, async (client) => {
+      // Mark session as completed
+      const result = await client.query(
+        `UPDATE consulting_sessions
+         SET status = 'completed', updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [sessionId]
+      );
 
-    // Keep the scheduler mirror row consistent when one exists.
-    await db.query(
-      `UPDATE consulting_sessions_scheduled
-       SET status = 'completed', updated_at = NOW()
-       WHERE session_id = $1`,
-      [sessionId]
-    );
+      // Keep the scheduler mirror row consistent when one exists.
+      await client.query(
+        `UPDATE consulting_sessions_scheduled
+         SET status = 'completed', updated_at = NOW()
+         WHERE session_id = $1`,
+        [sessionId]
+      );
+
+      const payout = await createPayoutForCompletedSession(client, {
+        session: existing.rows[0],
+        adminUserId: req.user?.id || null,
+      });
+      return { session: result.rows[0], sessionPayout: payout };
+    });
 
     logger.info('Consulting session marked as completed', {
       adminId: req.user?.id,
       sessionId,
+      sessionPayoutId: sessionPayout?.id || null,
     });
 
     return res.json({
       message: 'Session marked as completed. Post-session follow-up email will be sent automatically.',
-      session: result.rows[0],
+      session,
+      sessionPayout,
     });
   } catch (err) {
     logger.error('Error completing consulting session', { sessionId, err });
@@ -960,7 +987,20 @@ exports.getEnhancedDashboardStats = async (req, res) => {
     const total = parseInt(s.completed_sessions) + parseInt(s.cancelled_sessions);
     const cancellationRate = total > 0 ? Math.round((parseInt(s.cancelled_sessions) / total) * 100) : 0;
 
-    return res.json({ ...s, cancellation_rate: cancellationRate });
+    // G10-1 manual settlement leg (D-1449): the earnings report stays
+    // honest about what is settled vs merely computed. total_revenue_cents
+    // is gross client payments; the session-payout totals are consultant
+    // shares, split into paid (two admins marked paid) and pending
+    // (computed, not yet settled).
+    const settlement = await getSettlementTotals();
+    return res.json({
+      ...s,
+      cancellation_rate: cancellationRate,
+      settled_session_payout_cents: settlement.settled_cents,
+      settled_session_payout_count: settlement.settled_count,
+      pending_session_payout_cents: settlement.pending_cents,
+      pending_session_payout_count: settlement.pending_count,
+    });
   } catch (err) {
     logger.error('Error fetching enhanced dashboard stats', { err });
     return res.status(500).json({ error: 'Failed to fetch stats' });
@@ -1172,6 +1212,155 @@ exports.markInvoicePaid = async (req, res) => {
     if (client) await client.query('ROLLBACK').catch(() => {});
     logger.error('markInvoicePaid error', { error: err.message });
     return res.status(500).json({ error: 'Failed to mark invoice paid' });
+  } finally {
+    if (client) client.release();
+  }
+};
+
+/**
+ * List session payout legs for the admin payments page
+ * GET /api/consulting/admin/session-payouts
+ * G10-1 manual settlement leg (D-1449): the payable created at session
+ * completion, settled only by a two-approver mark-paid. No sweeper, no
+ * rail attempt, no auto-correction touches these rows.
+ */
+exports.listSessionPayouts = async (req, res) => {
+  try {
+    const rows = await listSessionPayouts({ status: req.query?.status, consultantId: req.query?.consultantId });
+    return res.json(rows);
+  } catch (err) {
+    logger.error('Error listing consulting session payouts', { err });
+    return res.status(500).json({ error: 'Failed to fetch session payouts' });
+  }
+};
+
+/**
+ * Record one admin's approval of a session-payout mark-paid. Mirrors
+ * approveMarkPaid (G10-7) exactly: first call records the first
+ * approver, the second must be a different admin and completes the
+ * approval, a repeat call once both exist replays the state.
+ * POST /api/consulting/admin/session-payouts/:payoutId/approve-mark-paid
+ */
+exports.approveSessionPayoutMarkPaid = async (req, res) => {
+  const payoutId = String(req.params.payoutId || '');
+  const adminId = req.user?.id || null;
+  if (!payoutId) return res.status(400).json({ error: 'Invalid payout id' });
+  if (!adminId) return res.status(401).json({ error: 'Authentication required' });
+  let client;
+  try {
+    client = await db.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, status, mark_paid_first_approver, mark_paid_second_approver
+       FROM consulting_session_payouts WHERE id = $1 FOR UPDATE`,
+      [payoutId]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Session payout not found' });
+    }
+    const payout = rows[0];
+    if (payout.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: `Session payout is ${payout.status}`, code: 'invalid_payout_status', status: payout.status });
+    }
+    if (payout.mark_paid_first_approver && payout.mark_paid_second_approver) {
+      await client.query('ROLLBACK');
+      return res.json({ payoutId, approvals: 2, status: payout.status });
+    }
+    if (!payout.mark_paid_first_approver) {
+      await client.query(
+        `UPDATE consulting_session_payouts SET mark_paid_first_approver = $2, mark_paid_first_approved_at = NOW(), updated_at = NOW() WHERE id = $1`,
+        [payoutId, adminId]
+      );
+      await logAdminAction({
+        adminId, action: 'consulting_session_payout_mark_paid_approved', targetType: 'consulting_session_payout',
+        targetId: String(payoutId), req, client,
+        before: { approvals: 0 }, after: { approvals: 1 },
+      });
+      await client.query('COMMIT');
+      return res.json({ payoutId, approvals: 1, status: payout.status });
+    }
+    if (payout.mark_paid_first_approver === adminId) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'A second, different admin must approve this mark-paid', code: 'second_approver_required', approvals: 1 });
+    }
+    await client.query(
+      `UPDATE consulting_session_payouts SET mark_paid_second_approver = $2, mark_paid_second_approved_at = NOW(), updated_at = NOW() WHERE id = $1`,
+      [payoutId, adminId]
+    );
+    await logAdminAction({
+      adminId, action: 'consulting_session_payout_mark_paid_approved', targetType: 'consulting_session_payout',
+      targetId: String(payoutId), req, client,
+      before: { approvals: 1 }, after: { approvals: 2 },
+    });
+    await client.query('COMMIT');
+    return res.json({ payoutId, approvals: 2, status: payout.status });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logger.error('approveSessionPayoutMarkPaid error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to approve mark-paid' });
+  } finally {
+    if (client) client.release();
+  }
+};
+
+/**
+ * Mark a session payout paid. Mirrors markInvoicePaid (G10-7): the
+ * UPDATE predicate requires the row pending AND both approvers present
+ * and different, so a single admin can never conjure a completed
+ * payment; the reference is required; the method is allowlisted; the
+ * audit write rides inside the transaction. Nothing moves money: this
+ * records an off-platform settlement the admin performed elsewhere.
+ * PATCH /api/consulting/admin/session-payouts/:payoutId/mark-paid
+ */
+exports.markSessionPayoutPaid = async (req, res) => {
+  const payoutId = String(req.params.payoutId || '');
+  const method = String(req.body?.method || '');
+  const reference = req.body?.reference ? String(req.body.reference).trim().slice(0, 200) : null;
+  if (!payoutId) return res.status(400).json({ error: 'Invalid payout id' });
+  if (!INVOICE_PAID_METHODS.has(method)) return res.status(400).json({ error: 'Invalid payment method', code: 'invalid_method' });
+  if (!reference) return res.status(400).json({ error: 'Payment reference is required', code: 'reference_required' });
+  let client;
+  try {
+    client = await db.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE consulting_session_payouts
+       SET status = 'paid', paid_at = NOW(), paid_method = $2, paid_reference = $3, paid_by = $4, updated_at = NOW()
+       WHERE id = $1 AND status = 'pending'
+         AND mark_paid_first_approver IS NOT NULL
+         AND mark_paid_second_approver IS NOT NULL
+         AND mark_paid_first_approver <> mark_paid_second_approver
+       RETURNING *`,
+      [payoutId, method, reference, req.user?.id || null]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      const payout = await getSessionPayoutById(payoutId);
+      if (!payout) return res.status(404).json({ error: 'Session payout not found' });
+      if (payout.status === 'pending') {
+        return res.status(409).json({ error: 'Two distinct admins must approve this mark-paid first', code: 'mark_paid_not_approved', approvals: payout.approvals });
+      }
+      return res.status(409).json({ error: `Session payout is ${payout.status}`, code: 'invalid_payout_status', status: payout.status });
+    }
+    const payout = rows[0];
+    await logAdminAction({
+      adminId: req.user?.id,
+      action: 'consulting_session_payout_marked_paid',
+      targetType: 'consulting_session_payout',
+      targetId: String(payout.id),
+      req, client,
+      before: { status: 'pending' },
+      after: { status: 'paid', method, reference, consultant_share_cents: payout.consultant_share_cents },
+    });
+    await client.query('COMMIT');
+    await notifyConsultantPaid(payout);
+    return res.json(payout);
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logger.error('markSessionPayoutPaid error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to mark session payout paid' });
   } finally {
     if (client) client.release();
   }

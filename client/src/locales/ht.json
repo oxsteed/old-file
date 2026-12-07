@@ -29288,6 +29288,21 @@
       "label": "Angajman",
       "title": "Tablo etap yo",
       "description": "Travay an kou ak kliyan ou yo: etap, bouyon ak dokiman."
+    },
+    "sessionPayouts": {
+      "label": "Peman sesyon",
+      "title": "Peman sesyon, regle manyèlman",
+      "description": "Lè yon sesyon fini, pati ou a anrejistre kòm yon peman. Yon administratè regle li manyèlman apre de administratè apwouve li; anyen pa deplase otomatikman. Yon pati k ap tann se kalkile, pa regle.",
+      "settledTotal": "Regle jiska prezan",
+      "loading": "Ap chaje peman sesyon yo…",
+      "unknownSession": "Sesyon konsiltasyon",
+      "pendingNote": "Pati ou a anrejistre epi l ap tann yon administratè pou regle li manyèlman.",
+      "emptyTitle": "Pa gen peman sesyon pou kounye a",
+      "emptyDescription": "Sesyon ki fini yo anrejistre pati ou a isit la, epi yon administratè regle li manyèlman.",
+      "status": {
+        "pending": "Ap tann règleman",
+        "paid": "Regle"
+      }
     }
   },
   "consultantProposal": {
@@ -42556,7 +42571,21 @@
     "refundFailed": "Nou pa t ka bay ranbousman an",
     "refundPending": "Ranbousman an ap trete",
     "statusRefunded": "ranbouse",
-    "statusProcessing": "ap trete"
+    "statusProcessing": "ap trete",
+    "tabSessionPayouts": "Peman sesyon",
+    "statSettledPayouts": "Peye konsiltan yo",
+    "statAwaitingSettlement": "Ap tann règleman",
+    "sessionPayoutsNote": "Lè yon sesyon fini, yo anrejistre yon peman pou pati konsiltan an. Règleman an manyèl: de administratè apwouve, apre yo make li peye ak yon referans. Anyen pa deplase otomatikman.",
+    "noSessionPayouts": "Pa gen peman sesyon pou kounye a",
+    "noSessionPayoutsSub": "Sesyon ki fini yo pral anrejistre yon peman isit la yon fwa peman kliyan an regle.",
+    "thConsultant": "Konsiltan",
+    "thGross": "Brit",
+    "thCut": "Komisyon",
+    "thShare": "Pati konsiltan an",
+    "thSettlement": "Règleman",
+    "thCreated": "Kreye",
+    "statusVoid": "anile",
+    "settlementManual": "Règleman manyèl"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reklamasyon an mete ajou",

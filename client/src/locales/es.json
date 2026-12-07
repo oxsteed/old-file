@@ -29288,6 +29288,21 @@
       "label": "Compromisos",
       "title": "Tablero de hitos",
       "description": "Trabajo en curso con tus clientes: hitos, borradores y documentos."
+    },
+    "sessionPayouts": {
+      "label": "Pagos de sesión",
+      "title": "Pagos de sesión, liquidados manualmente",
+      "description": "Cuando se completa una sesión, tu parte se registra como pago pendiente. Un administrador lo liquida manualmente después de que dos administradores lo aprueben; nada se mueve automáticamente. Una parte pendiente está calculada, no liquidada.",
+      "settledTotal": "Liquidado hasta la fecha",
+      "loading": "Cargando pagos de sesión…",
+      "unknownSession": "Sesión de consultoría",
+      "pendingNote": "Tu parte está registrada y esperando que un administrador la liquide manualmente.",
+      "emptyTitle": "Aún no hay pagos de sesión",
+      "emptyDescription": "Las sesiones completadas registran tu parte aquí, y un administrador la liquida manualmente.",
+      "status": {
+        "pending": "Pendiente de liquidación",
+        "paid": "Liquidado"
+      }
     }
   },
   "consultantProposal": {
@@ -42556,7 +42571,21 @@
     "refundFailed": "No se pudo emitir el reembolso",
     "refundPending": "El reembolso se está procesando",
     "statusRefunded": "reembolsado",
-    "statusProcessing": "procesando"
+    "statusProcessing": "procesando",
+    "tabSessionPayouts": "Pagos de sesión",
+    "statSettledPayouts": "Pagado a consultores",
+    "statAwaitingSettlement": "Pendiente de liquidación",
+    "sessionPayoutsNote": "Al completar una sesión se registra un pago pendiente por la parte del consultor. La liquidación es manual: dos administradores aprueban y luego marcan pagado con una referencia. Nada se mueve automáticamente.",
+    "noSessionPayouts": "Aún no hay pagos de sesión",
+    "noSessionPayoutsSub": "Las sesiones completadas registrarán un pago aquí una vez que el pago del cliente se haya liquidado.",
+    "thConsultant": "Consultor",
+    "thGross": "Bruto",
+    "thCut": "Comisión",
+    "thShare": "Parte del consultor",
+    "thSettlement": "Liquidación",
+    "thCreated": "Creado",
+    "statusVoid": "anulado",
+    "settlementManual": "Liquidación manual"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reclamación actualizada",

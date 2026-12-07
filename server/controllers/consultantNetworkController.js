@@ -22,6 +22,9 @@ const { consultantEnforcement, requestsEnabled } = require('../services/access/f
 const { checkPayingAccess } = require('../services/access/consultantGate');
 const { notifySupportStaff } = require('../services/supportNotificationService');
 const { listPayoutsForConsultant } = require('../services/consultantPayoutService');
+// G10-1 manual settlement leg (D-1449): the consultant's session
+// payouts (manual settlement, nothing automatic) ride the dashboard too.
+const { listSessionPayoutsForConsultant } = require('../services/consultantSessionPayoutService');
 
 const REFERRAL_STATUSES = [
   'assigned',
@@ -377,7 +380,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
       return res.status(404).json({ error: 'User not found.' });
     }
 
-    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts, cutFloorBps, pendingCutRequest, minPackagePriceFloorCents, activeReferralLimitCap] = await Promise.all([
+    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts, sessionPayouts, cutFloorBps, pendingCutRequest, minPackagePriceFloorCents, activeReferralLimitCap] = await Promise.all([
       db.query(
         `SELECT
            COUNT(*) FILTER (WHERE consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')) AS active_referrals,
@@ -441,6 +444,12 @@ exports.getMyConsultantDashboard = async (req, res) => {
         logger.warn('getMyConsultantDashboard payouts lookup failed', { err: err.message });
         return [];
       }),
+      // G10-1 manual settlement leg (D-1449): session payouts settle
+      // manually by an admin; same degrade-to-empty as the Credit leg.
+      listSessionPayoutsForConsultant(req.user.id).catch((err) => {
+        logger.warn('getMyConsultantDashboard session payouts lookup failed', { err: err.message });
+        return [];
+      }),
       getCutFloorBps(),
       getPendingCutRequest(db, req.user.id),
       getMinPackagePriceFloorCents(),
@@ -461,6 +470,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
       referrals: referralRows,
       activity: activityRows,
       payouts,
+      sessionPayouts,
       referralStatuses: REFERRAL_STATUSES,
       ...(payingReferralAccess && { payingReferralAccess }),
     });
