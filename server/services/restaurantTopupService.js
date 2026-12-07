@@ -499,6 +499,8 @@ async function createTopupIntent({ userId, restaurantId, amountCents, idempotenc
     const restaurant = await assertRestaurantActiveForTopups(client, parsedRestaurantId);
     const currency = normalizeCurrency(restaurant.currency_code);
     assertSupportedCreditCurrency(currency);
+    // #76 (D-1566): the money-in direction can be paused on its own.
+    await require('./creditDirectionFreezeService').assertDirectionOpen(client, 'money_in');
     const eligibility = await getEligibility(client, parsedRestaurantId);
     if (!isEligibilityApproved(eligibility)) {
       fail(

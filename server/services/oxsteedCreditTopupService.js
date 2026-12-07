@@ -322,6 +322,18 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
   // asserts the rail kill switch itself before any persistent side effect.
   const { row: insertedOrExisting, created } = await withTransaction(pool, async (client) => {
     await assertCreditRailEnabled(client);
+    // #76 (D-1566): the money-in direction can be paused on its own.
+    await require('./creditDirectionFreezeService').assertDirectionOpen(client, 'money_in');
+    const { rows: priorRows } = await client.query(
+      'SELECT id FROM oxsteed_credit_topups WHERE idempotency_key = $1',
+      [normalizedKey],
+    );
+    // #73 (D-1564): a new self-service load must fit today's personal
+    // limit (tenure x verification tier). Replays of an existing key are
+    // not counted twice.
+    if (!fundedBy && !retriedFromTopupId && !priorRows[0]) {
+      await require('./creditCompliance/starterLimits').assertTopupWithinPersonalLimit(client, { customerId, amountCents: amount, currencyCode: currency });
+    }
     if (fundedBy) {
       const { rows: [method] } = await client.query(
         `SELECT id, business_id, payment_provider, is_enabled

@@ -231,6 +231,10 @@ function startRegistry() {
   if (started) return;
   started = true;
   getRegistry().catch(() => {});
+  // #71 (D-1563): env pilot lists become expiring grants (idempotent).
+  require('./pilotGrants').backfillPilotGrants().catch((err) => {
+    logger.warn('[access] pilot grant backfill failed', { error: err.message });
+  });
 }
 
 function invalidate() {
@@ -361,21 +365,45 @@ const BRIDGES = {
     );
   },
   async creditCustomer(userId) {
+    // #66 (D-1559): helpers who already cash out (payout destinations or
+    // cash-out history) keep cash-out when the gate covers
+    // /api/payment-layers/cashout.
     return exists(
       `SELECT 1 FROM oxsteed_credit_accounts WHERE account_type = 'customer_wallet' AND customer_id = $1
        UNION ALL
        SELECT 1 FROM oxsteed_credit_customer_entitlements WHERE customer_id = $1 AND status = 'active'
+       UNION ALL
+       SELECT 1 FROM credit_payout_destinations WHERE user_id = $1
+       UNION ALL
+       SELECT 1 FROM credit_cashout_requests WHERE user_id = $1
        LIMIT 1`,
       [userId],
     );
   },
   async restaurantCreditPartner(userId, params) {
+    // #66 (D-1559): a restaurant keeps Restaurant Credit when it applied
+    // for card top-ups, holds a credit approval, or already runs customer
+    // food wallets. Paths without a restaurant id (merchant credit
+    // approval, reserve) admit an owner of any such restaurant.
     const restaurantId = numericId(params?.id);
-    if (!restaurantId) return false;
+    if (!restaurantId) {
+      if (!userId) return false;
+      return exists(
+        `SELECT 1 FROM food_restaurants r
+          WHERE r.owner_user_id = $1
+            AND (EXISTS (SELECT 1 FROM restaurant_topup_eligibility e WHERE e.restaurant_id = r.id AND e.status <> 'not_applied')
+              OR EXISTS (SELECT 1 FROM restaurant_credit_approvals a WHERE a.restaurant_id = r.id)
+              OR EXISTS (SELECT 1 FROM food_customer_wallet_load_requests w WHERE w.restaurant_id = r.id))
+          LIMIT 1`,
+        [userId],
+      );
+    }
     return exists(
       `SELECT 1 FROM restaurant_topup_eligibility WHERE restaurant_id = $1 AND status <> 'not_applied'
        UNION ALL
        SELECT 1 FROM restaurant_credit_approvals WHERE restaurant_id = $1
+       UNION ALL
+       SELECT 1 FROM food_customer_wallet_load_requests WHERE restaurant_id = $1
        LIMIT 1`,
       [restaurantId],
     );
@@ -398,7 +426,7 @@ const BRIDGES = {
 
 // Restaurant-scoped features: a grant held by the restaurant's owner covers
 // the restaurant's team on that restaurant's paths.
-const RESTAURANT_SCOPED = new Set(['restaurantCredit', 'restaurantPayroll']);
+const RESTAURANT_SCOPED = new Set(['restaurantCredit', 'restaurantCreditCustomer', 'restaurantPayroll']);
 
 async function userContext(userId) {
   const cacheKey = String(userId);
@@ -417,7 +445,9 @@ async function userContext(userId) {
   try {
     const [grantRes, userRes, sectorRes, exceptionRes] = await Promise.all([
       pool.query(
-        'SELECT feature_key FROM platform_feature_grants WHERE user_id = $1 AND revoked_at IS NULL',
+        // D-1563: grants may expire (pilot backfill, time-boxed invites).
+        `SELECT feature_key FROM platform_feature_grants WHERE user_id = $1 AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at > NOW())`,
         [userId],
       ),
       pool.query(
@@ -487,18 +517,33 @@ async function restaurantOwnerHasGrant(key, params) {
     `SELECT 1 FROM food_restaurants r
        JOIN platform_feature_grants g ON g.user_id = r.owner_user_id
       WHERE r.id = $1 AND g.feature_key = $2 AND g.revoked_at IS NULL
+        AND (g.expires_at IS NULL OR g.expires_at > NOW())
       LIMIT 1`,
     [restaurantId, key],
   );
 }
 
-async function hasInvite(key, def, userId, params) {
+/**
+ * How this person is admitted to a non-public feature, or null.
+ *   'personal'   their own grant (or the parent's), or a bridge on their
+ *                own history
+ *   'restaurant' a restaurant-scoped customer feature admitted through the
+ *                restaurant (its partner bridge or its owner's grant)
+ */
+async function admissionKind(key, def, userId, params) {
   const ctx = await userContext(userId);
-  if (ctx.grants.has(key)) return true;
-  if (def.parent && ctx.grants.has(def.parent)) return true;
-  if (await bridgeAllows(def, userId, params)) return true;
-  if (RESTAURANT_SCOPED.has(key) && await restaurantOwnerHasGrant(key, params)) return true;
-  return false;
+  if (ctx.grants.has(key)) return 'personal';
+  if (def.parent && ctx.grants.has(def.parent)) return 'personal';
+  if (await bridgeAllows(def, userId, params)) return def.restaurantScopedCustomer ? 'restaurant' : 'personal';
+  if (RESTAURANT_SCOPED.has(key)) {
+    if (await restaurantOwnerHasGrant(key, params)) return def.restaurantScopedCustomer ? 'restaurant' : 'personal';
+    if (def.restaurantScopedCustomer && def.parent && await restaurantOwnerHasGrant(def.parent, params)) return 'restaurant';
+  }
+  return null;
+}
+
+async function hasInvite(key, def, userId, params) {
+  return (await admissionKind(key, def, userId, params)) !== null;
 }
 
 function normalizePreview(value) {
@@ -576,15 +621,21 @@ async function resolveLevelAccess(key, user, opts = {}) {
   if (isAdmin) return result(true, 'ok', 'admin');
 
   const ctx = await userContext(user.id);
-  const featureAdmitted = featureLevel === 'public' && sectorLevel === 'public'
-    ? true
-    : await hasInvite(key, def, user.id, opts.params);
+  const kind = featureLevel === 'public' && sectorLevel === 'public'
+    ? 'public'
+    : await admissionKind(key, def, user.id, opts.params);
+  const featureAdmitted = kind !== null;
   const sectorAdmitted = featureAdmitted || ctx.sectorGrants.has(sector);
   const featureOk = passes(featureLevel, featureAdmitted, ctx.pro);
   const sectorOk = passes(sectorLevel, sectorAdmitted, ctx.pro);
   if (featureOk && sectorOk) {
     const viaInvite = (featureLevel !== 'public' && !(featureLevel === 'pro' && ctx.pro))
       || (sectorLevel !== 'public' && !(sectorLevel === 'pro' && ctx.pro));
+    // D-1559: a customer admitted only through the restaurant (its partner
+    // status or its owner's grant) is the restaurant's customer, not an
+    // invitee: the restaurant already passed Didit and maker-checker, so
+    // the personal identity gate does not apply to buying its Credit.
+    if (viaInvite && kind === 'restaurant' && !ctx.sectorGrants.has(sector)) return result(true, 'ok', 'invited');
     if (viaInvite) return gateInvited(ctx, result(true, 'ok', 'invited'));
     return result(true, 'ok', ctx.pro ? 'pro' : 'free');
   }

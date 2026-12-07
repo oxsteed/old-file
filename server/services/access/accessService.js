@@ -182,7 +182,13 @@ async function getProjection(userId, db = pool) {
   // investor.participate, and ACCESS_INVESTOR_ENFORCEMENT is never read
   // as a participation gate.
   projection.invest = require('../invest/flags').clientFlags(userId);
-  projection.lender = require('../lender/flags').clientFlags(userId);
+  // #69 (D-1560): Lender appears in the projection only for someone who can
+  // use it; everyone else gets no lender key at all.
+  const lenderProjection = require('../lender/flags').clientFlags(userId, {
+    canParticipate: Array.isArray(projection.personal) && projection.personal.includes('lender.participate'),
+  });
+  if (lenderProjection) projection.lender = lenderProjection;
+  else delete projection.lender;
   if (projection.personal.includes('investor.reporting')) {
     const audience = await getInvestorAudience(userId, db);
     if (audience) {

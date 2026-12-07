@@ -6,7 +6,8 @@ import useAccessProjection from '../../hooks/useAccessProjection';
 import PageShell from '../../components/PageShell';
 import { listLenderRaises } from '../../api/lender';
 import { lenderAccessFromProjection } from '../../utils/lender';
-import { formatUsdCents, LenderNotice } from './LenderShared';
+import NotFoundPage from '../NotFoundPage';
+import { formatUsdCents } from './LenderShared';
 
 export default function LenderRaisesPage() {
   const { user } = useAuth();
@@ -19,13 +20,15 @@ export default function LenderRaisesPage() {
     if (access.lenderEnabled && access.canParticipate) {
       listLenderRaises().then((d) => setRaises(d.raises || [])).catch(() => setRaises([]));
     }
-  }, [access]);
+  }, [access.lenderEnabled, access.canParticipate]);
+
+  // #69 (D-1560): a closed Lender page is absent, not explained.
+  if (access.settled && !(access.lenderEnabled && access.canParticipate)) return <NotFoundPage />;
 
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('lender.dashboard.viewRaises')}</h1>
-        {!access.canParticipate ? <LenderNotice tone="warn">{t('lender.common.inviteRequired')}</LenderNotice> : null}
         <ul className="mt-6 space-y-3">
           {raises.map((r) => (
             <li key={r.id} className="rounded-xl border border-gray-700 bg-gray-900 p-4">
