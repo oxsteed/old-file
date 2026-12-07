@@ -120,7 +120,9 @@ describe('S8-C2: franchise.js mutations reject impersonated sessions', () => {
 describe('S8-C3: consultantNetwork.js mutations reject impersonated sessions', () => {
   test('every consultant-network mutation carries the guard', () => {
     const routes = mutationRoutes(consultantNetworkRouter);
-    expect(routes.length).toBe(35);
+    // D-1444: 36, not 35 — slice D added POST /sessions/:sessionId/deliverables
+    // (consultant-only add-milestone), guarded like the other 35.
+    expect(routes.length).toBe(36);
     const unguarded = routes.filter((r) => !r.handlers.includes(rejectImpersonated));
     expect(unguarded).toEqual([]);
   });

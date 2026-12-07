@@ -63,6 +63,12 @@ async function getActiveReferralLimitCap() {
 function effectiveMinPackagePriceCents(askedCents, floorCents) {
   const asked = clampNonNegativeInt(askedCents) ?? 0;
   const floor = clampNonNegativeInt(floorCents) ?? DEFAULT_MIN_PACKAGE_PRICE_FLOOR_CENTS;
+  // D-1445: zero means "no minimum set", not a price below the floor.
+  // The readiness gate (pricing_set) needs 0 to stay representable as
+  // unset, or a consultant could never clear their minimum price and
+  // readiness could never flip back. Only a positive price below the
+  // floor is raised to it.
+  if (asked === 0) return 0;
   return Math.max(floor, asked);
 }
 
