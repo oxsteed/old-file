@@ -1951,7 +1951,11 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // payout_status against the Stripe transfer. Events without our
         // settlement metadata are not ours.
         const handled = await topupService.applyCreditTopupWebhookEvent({ type: event.type, object: event.data.object });
-        if (!handled) {
+        if (handled) break;
+        // #47 (D-1577): lender payout and withdrawal transfers.
+        const lenderTransfer = await require('../services/lender/transferWebhookService')
+          .applyLenderTransferWebhookEvent({ type: event.type, transfer: event.data.object });
+        if (!lenderTransfer.handled) {
           logger.info(`Unhandled Stripe event: ${event.type}`);
         }
         break;

@@ -12,6 +12,7 @@ import {
   fetchLenderAudit,
   fetchLenderDirectory,
   fetchLenderOversight,
+  fetchLenderPayoutSweepFailures,
   proposeLenderInvite,
   queueLenderPayoutRelease,
   rejectLenderPayoutRelease,
@@ -71,6 +72,8 @@ export default function LenderOversight() {
   const [snapshot, setSnapshot] = useState(null);
   const [lenders, setLenders] = useState(null);
   const [audit, setAudit] = useState([]);
+  const [sweepFailures, setSweepFailures] = useState([]);
+  const [sweepRequesterConfigured, setSweepRequesterConfigured] = useState(true);
   const [error, setError] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
   const [message, setMessage] = useState(null);
@@ -95,6 +98,10 @@ export default function LenderOversight() {
     const side = [
       fetchLenderDirectory().then(setLenders).catch(() => setLenders([])),
       fetchLenderAudit().then(setAudit).catch(() => setAudit([])),
+      fetchLenderPayoutSweepFailures().then((d) => {
+        setSweepFailures(d.failures || []);
+        setSweepRequesterConfigured(d.requesterConfigured !== false);
+      }).catch(() => setSweepFailures([])),
     ];
     return Promise.all([fetchLenderOversight().then(setSnapshot).catch((e) => setError(e?.response?.data?.error || e.message)), ...side]);
   }, []);
@@ -552,6 +559,32 @@ export default function LenderOversight() {
                 <li key={e.id} className="flex justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs last:border-0 dark:border-gray-800">
                   <span>{e.event_type}<span className={`block ${faint}`}>{e.actor_name || shortId(e.actor_user_id)}</span></span>
                   <span className={`shrink-0 ${faint}`}>{when(e.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section aria-labelledby="ov-sweep-failures" className="mt-6">
+        <h2 id="ov-sweep-failures" className="text-base font-semibold">{t(`${OV}.sweepFailures.title`)}</h2>
+        {!sweepRequesterConfigured && (
+          <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{t(`${OV}.sweepFailures.notConfigured`)}</p>
+        )}
+        <div className={`${panel} mt-2`}>
+          {sweepFailures.length === 0 ? <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.sweepFailures.empty`)}</p> : (
+            <ul>
+              {sweepFailures.map((f) => (
+                <li key={f.id} className="flex flex-wrap justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs last:border-0 dark:border-gray-800">
+                  <span>
+                    <span className="font-semibold">{shortId(f.scheduled_payout_id)}</span>
+                    {` · ${t(`${OV}.sweepFailures.dueOn`, { date: day(f.due_date) })}`}
+                    {f.amount_cents != null && ` · ${cents(f.amount_cents)}`}
+                    <span className={`block ${faint}`}>{f.error_code}: {f.error_message || '—'}</span>
+                  </span>
+                  <span className={`shrink-0 ${faint}`}>
+                    {t(`${OV}.sweepFailures.attempts`, { count: f.attempts })} · {when(f.last_failed_at)}
+                  </span>
                 </li>
               ))}
             </ul>

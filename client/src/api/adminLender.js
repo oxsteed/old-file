@@ -64,6 +64,12 @@ export async function fetchLenderAudit() {
   return data.events || [];
 }
 
+// #45 (D-1576): open payout sweep failures, so nothing due goes unseen.
+export async function fetchLenderPayoutSweepFailures() {
+  const { data } = await api.get('/admin/lender/payout-sweep-failures');
+  return data;
+}
+
 export async function revokeLenderInvite(invitationId) {
   const { data } = await api.post(`/admin/lender/invites/${invitationId}/revoke`);
   return data;

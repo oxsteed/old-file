@@ -52363,6 +52363,13 @@
           "active": "Aktif",
           "pending_activation": "Ap tann",
           "suspended": "Sispann"
+        },
+        "sweepFailures": {
+          "title": "Echèk bale peman yo",
+          "empty": "Pa gen okenn echèk bale ki louvri. Chak peman ki te dwe te antre nan fil la kòrèkteman.",
+          "notConfigured": "Pa gen okenn moun ki mande peman ki konfigure, kidonk peman enterè ki dwe yo pa antre nan fil la. Mete LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Dwe {{date}}",
+          "attempts": "{{count}} tantativ"
         }
       }
     },

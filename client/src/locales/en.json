@@ -52363,6 +52363,13 @@
           "active": "Active",
           "pending_activation": "Pending",
           "suspended": "Suspended"
+        },
+        "sweepFailures": {
+          "title": "Payout sweep failures",
+          "empty": "No open sweep failures. Every due payout queued cleanly.",
+          "notConfigured": "No payout requester is configured, so due interest payouts are not being queued. Set LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Due {{date}}",
+          "attempts": "{{count}} attempt(s)"
         }
       }
     },
