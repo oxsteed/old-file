@@ -14,6 +14,8 @@ export const CREDIT_PAY_ERROR_CODES = Object.freeze([
   'credit_currency_unresolved',
   'credit_currency_mismatch',
   'restaurant_topup_currency_unresolved',
+  'credit_payout_destination_unsupported',
+  'credit_payout_destination_currency_mismatch',
   'proof_upload_in_use',
   'proof_upload_not_found',
   'proof_upload_failed',

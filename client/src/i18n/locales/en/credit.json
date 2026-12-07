@@ -3020,7 +3020,9 @@
       "proof_upload_failed": "The receipt upload failed. Check the file and try again.",
   "credit_currency_unresolved": "We could not work out which currency to use. Check that your country is verified and try again.",
   "credit_currency_mismatch": "This top-up's currency does not match your verified country. Refresh and try again.",
-  "restaurant_topup_currency_unresolved": "This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again."
+  "restaurant_topup_currency_unresolved": "This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again.",
+  "credit_payout_destination_unsupported": "We cannot pay out to a bank account in that country yet. Choose an account in a country we support.",
+  "credit_payout_destination_currency_mismatch": "That currency does not match the account's country. Use the currency for that country and try again."
     }
   },
   "walletTopup": {

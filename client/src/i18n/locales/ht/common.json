@@ -2885,6 +2885,8 @@
       "destination_bank_required": "Antre non labank lan.",
       "destination_account_invalid": "Antre yon nimewo kont ki valab (lèt ak chif).",
       "destination_bank_code_invalid": "Tcheke kòd labank lan.",
+      "credit_payout_destination_unsupported": "Nou poko ka peye nan yon kont labank nan peyi sa a. Chwazi yon kont nan yon peyi nou sipòte.",
+      "credit_payout_destination_currency_mismatch": "Lajan sa a pa koresponn ak peyi kont lan. Sèvi ak lajan peyi sa a epi eseye ankò.",
       "credit_stepup_challenge_invalid": "Kòd sa a pa bon.",
       "credit_stepup_challenge_expired": "Kòd la ekspire. Mande yon lòt.",
       "credit_stepup_challenge_required": "Antre kòd nou voye ba ou a.",
