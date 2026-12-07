@@ -48390,6 +48390,8 @@
       "destination_bank_required": "Enter the bank name.",
       "destination_account_invalid": "Enter a valid account number (letters and digits).",
       "destination_bank_code_invalid": "Check the bank code.",
+      "credit_payout_destination_unsupported": "We cannot pay out to a bank account in that country yet. Choose an account in a country we support.",
+      "credit_payout_destination_currency_mismatch": "That currency does not match the account's country. Use the currency for that country and try again.",
       "credit_stepup_challenge_invalid": "That code is not right.",
       "credit_stepup_challenge_expired": "The code expired. Ask for a new one.",
       "credit_stepup_challenge_required": "Enter the code we sent you.",
