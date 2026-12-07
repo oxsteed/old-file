@@ -79,19 +79,21 @@ export function filterMembers(members, query) {
 /**
  * Resolve @Name tokens in the sent text against the member list, so the
  * server stores durable member ids instead of bare display names.
+ * Matches each known display name as a whole token (case-insensitive),
+ * so "@Mary Jane can you check?" resolves to Mary Jane, not to the whole
+ * sentence.
  */
 export function extractMentions(text, members) {
   if (typeof text !== 'string' || !Array.isArray(members)) return [];
-  const found = new Map();
-  const tokens = text.match(/@([\p{L}\p{N} _-]+)/gu) || [];
-  for (const token of tokens) {
-    const name = token.slice(1).trim().replace(/\s+$/, '');
-    const member = members.find(
-      (item) => (item?.name || '').toLowerCase() === name.toLowerCase(),
-    );
-    if (member) found.set(String(member.id), { userId: String(member.id), name: member.name });
+  const found = [];
+  for (const member of members) {
+    const name = member?.name;
+    if (!name) continue;
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`@${escaped}(?![\\p{L}\\p{N}_-])`, 'iu');
+    if (pattern.test(text)) found.push({ userId: String(member.id), name });
   }
-  return [...found.values()];
+  return found;
 }
 
 // ── GIF catalog (msg 24) ────────────────────────────────────────────
@@ -143,7 +145,7 @@ export function normalizeGiphyResult(item) {
 export function isVoiceAttachment(att) {
   if (!att) return false;
   const name = (att.filename || att.name || '').toLowerCase();
-  if (name.startsWith('voice-note.')) return true;
+  if (name.startsWith('voice-note')) return true;
   const type = (att.type || att.mimeType || '').toLowerCase();
   return type.startsWith('audio/');
 }

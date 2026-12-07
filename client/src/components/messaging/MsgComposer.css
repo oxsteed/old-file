@@ -309,6 +309,12 @@
   border-radius: 2px;
 }
 
+.msg-voice-bar-1 { height: 5px; }
+.msg-voice-bar-2 { height: 9px; }
+.msg-voice-bar-3 { height: 14px; }
+.msg-voice-bar-4 { height: 18px; }
+.msg-voice-bar-5 { height: 22px; }
+
 .msg-voice-error {
   font-size: 0.8rem;
   color: #c0392b;

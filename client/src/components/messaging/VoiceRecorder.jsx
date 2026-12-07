@@ -181,7 +181,7 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel }) 
       </button>
       <span className="msg-voice-waveform" aria-hidden>
         {peaks.map((peak, index) => (
-          <span key={index} style={{ height: `${Math.round(peak * 22)}px` }} />
+          <span key={index} className={`msg-voice-bar-${Math.max(1, Math.min(5, Math.ceil(peak * 5)))}`} />
         ))}
       </span>
       <span className="msg-voice-time">{formatVoiceDuration(seconds)}</span>
