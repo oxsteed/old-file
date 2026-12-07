@@ -291,7 +291,7 @@ export default function MobileComposerSheet({
       {showEmoji && !recording && (
         <div className="msg-emoji-grid" role="group" aria-label={t('msgMobile.emojiPicker')}>
           {COMMON_EMOJIS.map((emoji) => (
-            <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={emoji}>
+            <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={emoji} data-track="ui.4aa71a6c2b.12">
               {emoji}
             </button>
           ))}
