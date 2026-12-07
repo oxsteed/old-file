@@ -5,7 +5,7 @@ Keep this file updated with every commit. Another agent should be able to finish
 - **Repo / branch:** `oxsteed/old-file`, branch `feat/credit-country-gating`
 - **Base:** `old-files-claude` at `2d1f25bfe` (merge of PR #906). Never force-push. Do not touch PR #809's branch or `feat/quick-create`.
 - **Worktree used so far:** `/workspace/wt/credit-gating` (not /tmp)
-- **PR:** PR_LINK_PLACEHOLDER (one PR into `old-files-claude`, ready for review)
+- **PR:** https://github.com/oxsteed/old-file/pull/908 (one PR into `old-files-claude`, ready for review)
 - **Decisions:** D-1466 … D-1490 in `persona-roadmap-decisions.md` (section "Credit country gating…").
 
 ## Status of the 25 items
