@@ -294,7 +294,7 @@ exports.confirmPayment = async (req, res) => {
     }
 
     const paymentIntent = await stripe.paymentIntents.retrieve(owned.stripe_payment_intent_id);
-    const result = await completeConsultingPaymentFromIntent(paymentIntent, { paymentId });
+    const result = await completeConsultingPaymentFromIntent(paymentIntent, { paymentId, skipAccessGate: true });
     if (result.status === 'not_succeeded') return res.status(400).json({ error: 'Payment not completed' });
     if (result.status === 'mismatch') return res.status(409).json({ error: 'Payment amount or currency does not match this consulting payment.' });
     if (result.status === 'not_found') return res.status(404).json({ error: 'Payment not found' });
