@@ -30,7 +30,10 @@ test('the admin page approves first and only offers mark-paid at two approvals',
 
 test('the reference input is required, not optional', () => {
   assert.match(page, /reference\.trim\(\)/);
-  assert.match(page, /required style/);
+  // b092abcd1 converted the reference input's inline style to the
+  // .consulting-mark-paid-input CSS class (no-new-inline-styles gate);
+  // the input is still required, now styled via the class.
+  assert.match(page, /required className="consulting-mark-paid-input"/);
   for (const { lang, json } of locales) {
     const ns = json.adminConsultingPayments;
     assert.equal(typeof ns.markPaidReference, 'string', lang);

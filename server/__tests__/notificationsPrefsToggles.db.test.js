@@ -581,6 +581,10 @@ ddescribe('Track C preference toggles (DB)', () => {
         // Group 10 Slice G: notifyUser fan-out in the confidentiality
         // controller; the two types are the only ones its callers pass.
         { file: 'controllers/consultantConfidentialityController.js', name: 'type', expansions: ['consulting_participant_added', 'consulting_confidentiality_acknowledged'] },
+        // Group 10 Slice B: notifyConsultantOfDecision fan-out in the
+        // network controller; the four types are the only ones its
+        // callers pass (profile decision, G10-A2 cut decision).
+        { file: 'controllers/consultantNetworkController.js', name: 'type', expansions: ['consultant_profile_approved', 'consultant_profile_declined', 'consultant_cut_approved', 'consultant_cut_denied'] },
         { file: 'controllers/calendarNotificationController.js', name: 'notification_type', expansions: ['appointment_requested', 'appointment_confirmed', 'appointment_cancelled', 'appointment_rescheduled', 'reminder_24h', 'reminder_2h', 'reminder_same_day'] },
         { file: 'controllers/mediaController.js', name: 'type', expansions: ['media_reply', 'media_like', 'media_follow'] },
         { file: 'controllers/superAdminController.js', name: 'type', expansions: ['account_deletion_scheduled', 'account_restored', 'account_suspended', 'account_restricted', 'admin_warning'] },

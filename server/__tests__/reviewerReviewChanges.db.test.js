@@ -216,7 +216,7 @@ ddescribe('reviewer review changes (real database, mounted routes)', () => {
     expect(invPreview.body.effects.investorAudience.datasets).toEqual(['overview', 'revenue']);
   });
 
-  test('888: the queue lists grants past expiry and expiring soon; expire flips the status, writes a change row, and enqueues no notice (D-1066)', async () => {
+  test('888: the queue lists grants past expiry and expiring soon; expire flips the status, writes a change row, and enqueues the expired notice (D-1066, D-1434)', async () => {
     const past = await seedGrant({ expiresAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString() });
     const soon = await seedGrant({ expiresAt: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString() });
     const far = await seedGrant({ expiresAt: new Date(Date.now() + 90 * 24 * 3600 * 1000).toISOString() });
@@ -242,10 +242,18 @@ ddescribe('reviewer review changes (real database, mounted routes)', () => {
     );
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ action: 'expire', from_status: 'active', to_status: 'expired' });
+    // D-1434 (G17-B1) supersedes D-1066's no-notice clause: expire now
+    // notifies the holder, because it also unpublishes their tool
+    // listings. Exactly one access_grant.expired row is enqueued.
     const outboxAfter = await pool.query(
       "SELECT COUNT(*)::int AS n FROM access_outbox WHERE grant_id = $1", [past.id],
     );
-    expect(outboxAfter.rows[0].n).toBe(outboxBefore.rows[0].n);
+    expect(outboxAfter.rows[0].n).toBe(outboxBefore.rows[0].n + 1);
+    const { rows: notices } = await pool.query(
+      'SELECT event_type FROM access_outbox WHERE grant_id = $1 ORDER BY id DESC LIMIT 1', [past.id],
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0].event_type).toBe('access_grant.expired');
 
     // Expire is not a way out of revoked: a revoked grant cannot expire.
     const revoked = await seedGrant({ status: 'revoked' });

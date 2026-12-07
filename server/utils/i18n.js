@@ -2961,6 +2961,26 @@ const T = {
       ar: 'دفع OxSteed مبلغ {amount} برصيد OxSteed عن {business}. افتح لوحة التحكم لعرض الدفعة.',
     },
   },
+  // G10-11 (D-1449): the manual session-payout mark-paid notifies the
+  // consultant. Unlike the G10-1 leg above, this payout is settled
+  // off-platform (bank transfer, check, cash, card terminal), so the
+  // copy says "marked paid", never "paid in OxSteed Credit".
+  consultant_session_payout_paid: {
+    title: {
+      en: 'Your consulting session payout was paid',
+      fr: 'Le paiement de votre session de consultation a été effectué',
+      es: 'El pago de tu sesión de consultoría fue marcado como pagado',
+      ht: 'Peman sesyon konsiltasyon ou an te peye',
+      ar: 'تم دفع مستحقات جلسة الاستشارة الخاصة بك',
+    },
+    body: {
+      en: 'Your consulting session payout of {amount} was marked paid. Open your contractor dashboard to see the payout.',
+      fr: 'Le paiement de {amount} pour votre session de consultation a été marqué comme payé. Ouvrez votre tableau de bord pour voir le paiement.',
+      es: 'El pago de {amount} por tu sesión de consultoría fue marcado como pagado. Abre tu panel para ver el pago.',
+      ht: 'Peman {amount} pou sesyon konsiltasyon ou an te make kòm peye. Louvri tablodbò ou pou wè peman an.',
+      ar: 'تم تحديد دفعة جلستك الاستشارية البالغة {amount} كمدفوعة. افتح لوحة التحكم لعرض الدفعة.',
+    },
+  },
   consultant_payout_parked: {
     title: {
       en: 'Your consulting payout is waiting',
@@ -3999,6 +4019,14 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض المدفوعات',
     },
     consultant_payout_failed: {
+      en: 'View Payouts',
+      fr: 'Voir les paiements',
+      es: 'Ver pagos',
+      ht: 'Gade peman yo',
+      ar: 'عرض المدفوعات',
+    },
+    // G10-11 (D-1449): manual session-payout mark-paid notice.
+    consultant_session_payout_paid: {
       en: 'View Payouts',
       fr: 'Voir les paiements',
       es: 'Ver pagos',

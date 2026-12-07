@@ -112,6 +112,9 @@ const NOTIFICATION_TYPES = [
   { type: 'consultant_payout_failed', group: 'credit' },
   { type: 'consultant_payout_paid', group: 'credit' },
   { type: 'consultant_payout_parked', group: 'credit' },
+  // G10-11 (D-1449): the manual session-payout mark-paid notifies the
+  // consultant. Grouped with the G10-1 payout-leg types.
+  { type: 'consultant_session_payout_paid', group: 'credit' },
   { type: 'consulting_session_scheduled', group: 'work' },
   // Group 10 Slice B (511/514): inquiry addressed to a consultant, and
   // a consultant declining a referral handoff.
