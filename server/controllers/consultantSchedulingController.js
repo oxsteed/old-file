@@ -18,6 +18,12 @@ const {
   getConsultantTimezone,
 } = require('../utils/consultingTimezone');
 
+// G10-17 (Dec 6 slice A, D-1400): the unauthenticated slot endpoints must
+// not leak availability for a consultant who was never approved or whose
+// profile is not approved/active. The contractor profile is a required,
+// unconditional gate alongside the user flags; the paying-client grant
+// stays enforce-conditional, preserving the off-mode behaviour the 517
+// tests pin (profile + default_mode, no grant).
 async function publicConsultantExists(consultantId) {
   const enforce = consultantEnforcement() === 'enforce';
   const { rows } = await db.query(
@@ -28,7 +34,13 @@ async function publicConsultantExists(consultantId) {
         AND u.deleted_at IS NULL
         AND u.is_active = TRUE
         AND u.email_verified = TRUE
-        AND u.onboarding_completed = TRUE`,
+        AND u.onboarding_completed = TRUE
+        AND EXISTS (
+          SELECT 1 FROM consultant_contractor_profiles p
+          WHERE p.user_id = u.id
+            AND p.approval_status = 'approved'
+            AND p.is_active = TRUE
+        )`,
     [consultantId]
   );
   return rows.length > 0 && (!enforce || (await checkPayingAccess(consultantId)).allowed);

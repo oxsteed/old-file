@@ -16832,6 +16832,7 @@
     "step3": "Step 3 of 3: Confirm details",
     "noAvailability": "No available dates found",
     "noSlots": "No available times on this date",
+    "consultantUnavailable": "This consultant is no longer available for booking",
     "duration": "Session Duration",
     "duration60": "1 hour",
     "duration90": "1.5 hours",

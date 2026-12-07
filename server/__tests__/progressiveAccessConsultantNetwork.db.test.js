@@ -296,6 +296,14 @@ describeDb('progressive consultant and business launch access', () => {
       }).expect(200);
     }
     expect((await shortlist().expect(200)).body.consultants.map(({ user_id }) => user_id)).not.toContain(advisor);
+    // G10-2 (Dec 6 slice A, D-1397): a pending profile is refused at the
+    // lookup before the grant check runs.
+    await assign(advisor).expect(404);
+    // Profile approved but grant still missing: the grant gate refuses
+    // with the access code.
+    await request(app).post(`/api/consulting/contractor/admin/profiles/${advisor}/decision`)
+      .set('x-test-user', reviewer).send({ action: 'approve' }).expect(200);
+    expect((await shortlist().expect(200)).body.consultants.map(({ user_id }) => user_id)).not.toContain(advisor);
     const denied = await assign(advisor).expect(409);
     expect(denied.body.code).toBe('consultant_access_inactive');
     await approve(advisor, reviewer);
@@ -376,6 +384,12 @@ describeDb('progressive consultant and business launch access', () => {
       .send({ dayOfWeek: slotDate.getUTCDay(), startTime: '09:00', endTime: '13:00' }).expect(200);
     await slots().expect(404);
     await schedule(firstId).expect(409);
+    // G10-17 (Dec 6 slice A, D-1400): the slot endpoints now require an
+    // approved contractor profile as well as the grant, so the fixture
+    // creates one; approve() approves it alongside the grant.
+    await request(app).put('/api/consulting/contractor/profile').set('x-test-user', consultant).send({
+      coverage_countries: ['US'], coverage_regions: ['OH'],
+    }).expect(200);
     const grantId = await approve(consultant, reviewer);
 
     const availability = await slots().expect(200);

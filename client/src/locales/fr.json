@@ -16832,6 +16832,7 @@
     "step3": "Étape 3 sur 3 : Confirmez les détails",
     "noAvailability": "Aucune date disponible trouvée",
     "noSlots": "Aucune heure disponible ce jour",
+    "consultantUnavailable": "Ce consultant n'est plus disponible pour une réservation",
     "duration": "Durée de la session",
     "duration60": "1 heure",
     "duration90": "1.5 heures",

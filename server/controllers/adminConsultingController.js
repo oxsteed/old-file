@@ -14,6 +14,10 @@ const { sendNotification } = require('../services/notificationService');
 // in the future is refused; the start instant is computed in the row's
 // stored zone.
 const { sessionStartInstant } = require('../utils/consultingTimezone');
+// G10-3 (Dec 6 slice A, D-1398): legacy assignment routes through
+// contractor-profile eligibility (approval + paying-client grant).
+const { consultantEnforcement } = require('../services/access/flags');
+const { checkPayingAccess } = require('../services/access/consultantGate');
 
 const VALID_CONSULTING_STATUSES = ['pending', 'contacted', 'scheduled', 'in_progress', 'completed', 'cancelled', 'archived'];
 
@@ -106,6 +110,33 @@ exports.assignConsultantToRequest = async (req, res) => {
       [consultant_id]
     );
     if (!consultant.rows.length) return res.status(404).json({ error: 'Consultant not found' });
+
+    // G10-3 (Dec 6 slice A, D-1398): the legacy row alone is not
+    // eligibility. The consultant's user must hold an approved, active
+    // contractor profile (same predicate as the intake addressing check,
+    // D-104), and in enforce mode the paying-client grant must allow
+    // new referrals (same code as the business-launch assignment).
+    const consultantUserId = consultant.rows[0].user_id;
+    const { rows: [profile] } = await db.query(
+      `SELECT user_id FROM consultant_contractor_profiles
+        WHERE user_id = $1 AND approval_status = 'approved' AND is_active = TRUE`,
+      [consultantUserId]
+    );
+    if (!profile) {
+      return res.status(409).json({
+        error: 'This consultant does not have an approved profile and cannot be assigned.',
+        code: 'consultant_profile_not_approved',
+      });
+    }
+    if (consultantEnforcement() === 'enforce') {
+      const decision = await checkPayingAccess(consultantUserId);
+      if (!decision.allowed) {
+        return res.status(409).json({
+          error: 'This consultant is not eligible for a new referral.',
+          code: 'consultant_access_inactive',
+        });
+      }
+    }
 
     const result = await db.query(
       `UPDATE consulting_sessions SET consultant_id = $1, assigned_at = NOW(), status = 'scheduled'

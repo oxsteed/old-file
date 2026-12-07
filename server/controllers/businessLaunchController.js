@@ -480,7 +480,6 @@ async function getMatchedConsultants(req, res) {
   const country = sanitizeCountry(req.query.country);
   const region = String(req.query.region || '').trim();
   const packagePriceCents = Math.max(0, Math.round(Number(req.query.package_price || 0) * 100));
-  const enforce = consultantEnforcement() === 'enforce';
 
   try {
     const result = await db.query(
@@ -521,7 +520,6 @@ async function getMatchedConsultants(req, res) {
        WHERE p.is_active = TRUE
          AND p.approval_status = 'approved'
          AND p.accepts_new_referrals = TRUE
-         ${enforce ? `
          AND u.is_active = TRUE AND u.deleted_at IS NULL AND NOT COALESCE(u.is_banned, FALSE)
          AND (NOT COALESCE(u.is_suspended, FALSE) OR u.suspended_until <= NOW())
          AND EXISTS (
@@ -530,7 +528,7 @@ async function getMatchedConsultants(req, res) {
              AND ag.capability = 'consultant.accept_paying_clients'
              AND ag.subject_key = 'self' AND ag.status = 'active'
              AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
-         )` : ''}
+         )
          AND ($3::integer = 0 OR p.minimum_package_price_cents <= $3)
          AND (
            $1::text IS NULL
@@ -592,6 +590,7 @@ async function assignConsultant(req, res) {
          JOIN users u ON u.id = p.user_id
          WHERE p.user_id = $1
            AND p.is_active = TRUE
+           AND p.approval_status = 'approved'
            AND p.accepts_new_referrals = TRUE
          FOR UPDATE OF p`,
         [consultant_user_id]

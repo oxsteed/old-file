@@ -28,6 +28,10 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  // G10-17 (Dec 6 slice A, D-1400/D-1401): the slot endpoints 404 when
+  // the consultant lost approval or the paying-client grant. Show that
+  // inline instead of an empty date list plus a generic load error.
+  const [consultantUnavailable, setConsultantUnavailable] = useState(false);
 
   // The viewer's own zone: slots convert to it, the proposal posts
   // canonical times.
@@ -43,8 +47,12 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
         const res = await schedulingApi.getNextAvailableDates(consultantId, 30, durationMinutes, clientTimezone);
         const payload = res.data;
         if (!cancelled) setDates(Array.isArray(payload) ? payload : (payload.dates || []));
-      } catch {
-        toast.error(t('common.errorLoading'));
+      } catch (err) {
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -65,8 +73,12 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
         if (cancelled) return;
         setSlotsMeta(Array.isArray(payload) ? null : { timezone: payload.timezone, client_timezone: payload.client_timezone });
         setSlots(Array.isArray(payload) ? payload : (payload.slots || []));
-      } catch {
-        toast.error(t('common.errorLoading'));
+      } catch (err) {
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -144,7 +156,9 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
             </button>
           ))}
         </div>
-        {dates.length === 0 && !loading && (
+        {consultantUnavailable ? (
+          <p className="text-sm text-center mb-4 csd-muted">{t('scheduling.consultantUnavailable')}</p>
+        ) : dates.length === 0 && !loading && (
           <p className="text-sm text-center mb-4 csd-muted">{t('scheduling.noAvailability')}</p>
         )}
 
