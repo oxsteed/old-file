@@ -145,7 +145,9 @@ test('rejects an upload reported as infected', async () => {
   await validateFileUpload(req, res, jest.fn());
 
   expect(res.status).toHaveBeenCalledWith(400);
-  expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('rejected') });
+  // Slice D (item 40): the rejection now carries a machine-readable code so
+  // the composer can show a specific virus notice instead of a generic failure.
+  expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('rejected'), code: 'attachment_virus_detected' });
 });
 
 test('fails closed when the configured scanner is unavailable', async () => {
@@ -156,7 +158,8 @@ test('fails closed when the configured scanner is unavailable', async () => {
   await validateFileUpload(req, res, jest.fn());
 
   expect(res.status).toHaveBeenCalledWith(503);
-  expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('scanning is temporarily unavailable') });
+  // Slice D (item 40): scanner outages carry a code for the client notice.
+  expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('scanning is temporarily unavailable'), code: 'attachment_scan_unavailable' });
 });
 
 test('fails closed when a scanner returns a malformed result', async () => {
@@ -167,5 +170,5 @@ test('fails closed when a scanner returns a malformed result', async () => {
   await validateFileUpload(req, res, jest.fn());
 
   expect(res.status).toHaveBeenCalledWith(503);
-  expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('scanning is temporarily unavailable') });
+  expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('scanning is temporarily unavailable'), code: 'attachment_scan_unavailable' });
 });
