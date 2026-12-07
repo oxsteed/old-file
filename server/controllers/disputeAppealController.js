@@ -29,6 +29,12 @@ function isUuid(value) {
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+// disputes.id is a SERIAL integer. A non-numeric id would reach Postgres as a
+// cast error (500) and an out-of-range one as an overflow error.
+function isDisputeId(value) {
+  return typeof value === 'string' && /^[1-9]\d{0,9}$/.test(value) && Number(value) <= 2147483647;
+}
+
 // ─── PARTY: FILE AN APPEAL ON A RESOLVED DISPUTE ────────────────────
 // POST /disputes/:disputeId/appeal
 async function submitAppeal(req, res, next) {
@@ -37,6 +43,9 @@ async function submitAppeal(req, res, next) {
     const { disputeId } = req.params;
     const reason = String(req.body?.reason || '').trim();
 
+    if (!isDisputeId(String(disputeId))) {
+      throw new AppError('Dispute not found', 404, 'not_found');
+    }
     if (reason.length < APPEAL_REASON_MIN || reason.length > APPEAL_REASON_MAX) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
         reason: `Appeal reason must be ${APPEAL_REASON_MIN}-${APPEAL_REASON_MAX} characters.`,
@@ -54,6 +63,12 @@ async function submitAppeal(req, res, next) {
         throw new AppError('Dispute not found', 404, 'not_found');
       }
       const dispute = disputeRows[0];
+      // Authorize before saying anything about the dispute's state, so a
+      // stranger cannot probe whether a dispute is resolved or under appeal.
+      if (!isDisputeParty(dispute, userId)
+        && !(await isBusinessDisputeParty(userId, dispute.client_id))) {
+        throw new AppError('Not authorized', 403, 'forbidden');
+      }
       // Check the pending appeal first: a dispute in appeal_pending
       // status always has one, and the caller deserves the specific
       // reason ("already pending") rather than "not appealable".
@@ -71,10 +86,6 @@ async function submitAppeal(req, res, next) {
           409,
           'dispute_not_appealable'
         );
-      }
-      if (!isDisputeParty(dispute, userId)
-        && !(await isBusinessDisputeParty(userId, dispute.client_id))) {
-        throw new AppError('Not authorized', 403, 'forbidden');
       }
       const { rows } = await client.query(
         `INSERT INTO dispute_appeals (dispute_id, appellant_id, reason)
@@ -241,7 +252,13 @@ async function decideAppeal(req, res) {
       logger.error('Failed to log appeal decision', { err: logErr });
     }
 
-    await notifyDisputeParties(result.disputeId, 'dispute_appeal_decided', { decision });
+    // The decision is committed; a notification failure must not turn it
+    // into a 500 that invites the admin to retry a decided appeal.
+    try {
+      await notifyDisputeParties(result.disputeId, 'dispute_appeal_decided', { decision });
+    } catch (notifErr) {
+      logger.warn('Dispute appeal decision notification failed', { disputeId: result.disputeId, error: notifErr.message });
+    }
 
     return res.json({
       appeal: result.appeal,

@@ -346,7 +346,7 @@ describe('legal hold (slice 4, D-1258/D-1259)', () => {
   });
 
   test('a hold clear with no recorded proposer is refused', async () => {
-    const calls = route([[/FROM platform_feature_legal_hold_clears WHERE id/, { rows: [{ ...clearRow, requested_by: null }] }]]);
+    const calls = route([[/FROM platform_feature_legal_hold_clears WHERE id/, { rows: [{ ...clearRow, requested_by: null, first_approved_by: null }] }]]);
     await expect(service.approveLegalHoldClear({ clearId: 'clr-1', adminId: A2 }))
       .rejects.toMatchObject({ code: 'access_control_first_approval_required', statusCode: 409 });
     expect(calls.some((c) => /SET legal_hold = FALSE/.test(c.sql))).toBe(false);
