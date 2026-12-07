@@ -1,0 +1,549 @@
+/* Slice C (msg 21-30): composer styles. Tokens match SharedMessengerShell.css. */
+
+.msg-composer-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: 22rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+  background: var(--messenger-surface-raised, var(--color-surface));
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-md);
+  color: var(--messenger-text, var(--color-text));
+}
+
+.msg-composer-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.msg-composer-popover-head > button {
+  padding: 0.1rem 0.45rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--messenger-muted, var(--color-text-muted));
+  background: transparent;
+  border: 0;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.msg-composer-popover input[type="search"],
+.msg-composer-popover input[type="text"],
+.msg-composer-popover textarea,
+.msg-composer-popover select {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  color: var(--messenger-text, var(--color-text));
+  background: var(--messenger-surface, var(--color-surface-2));
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+.msg-composer-popover-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--messenger-muted, var(--color-text-muted));
+}
+
+.msg-composer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.msg-composer-tabs button {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--messenger-muted, var(--color-text-muted));
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.msg-composer-tabs button.active {
+  color: var(--messenger-text, var(--color-text));
+  border-color: var(--messenger-border, var(--color-border));
+  background: var(--messenger-surface, var(--color-surface-2));
+}
+
+.msg-composer-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.15rem;
+}
+
+.msg-composer-emoji {
+  padding: 0.3rem 0;
+  font-size: 1.25rem;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.msg-composer-emoji:hover {
+  background: var(--messenger-surface, var(--color-surface-2));
+}
+
+.msg-composer-gif-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+
+.msg-composer-gif {
+  padding: 0;
+  overflow: hidden;
+  background: var(--messenger-surface, var(--color-surface-2));
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.msg-composer-gif img {
+  display: block;
+  width: 100%;
+  height: 5rem;
+  object-fit: cover;
+}
+
+.msg-composer-mention-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.msg-composer-mention-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  color: var(--messenger-text, var(--color-text));
+  background: transparent;
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.msg-composer-mention-list button.active,
+.msg-composer-mention-list button:hover {
+  background: var(--messenger-surface, var(--color-surface-2));
+}
+
+.msg-composer-mention-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  font-weight: 600;
+  color: var(--color-surface);
+  background: var(--messenger-accent, var(--color-primary));
+  border-radius: 50%;
+}
+
+.msg-composer-mention-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-composer-mention-role {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--messenger-muted, var(--color-text-muted));
+}
+
+.msg-composer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.msg-composer-radio-row {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.85rem;
+}
+
+.msg-composer-radio-row label {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.msg-composer-primary-button {
+  align-self: flex-start;
+  padding: 0.45rem 0.9rem;
+  font-weight: 600;
+  color: var(--color-surface);
+  background: var(--messenger-accent, var(--color-primary));
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.msg-composer-primary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Pending attachments strip (msg 23): thumbnails with per-item remove. */
+.msg-pending-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.msg-pending-attachment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 12rem;
+  padding: 0.3rem 0.4rem;
+  background: var(--messenger-surface, var(--color-surface-2));
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.msg-pending-attachment img {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: cover;
+  border-radius: 0.375rem;
+}
+
+.msg-pending-attachment span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-pending-attachment button {
+  display: inline-flex;
+  flex: none;
+  padding: 0.15rem;
+  color: var(--messenger-muted, var(--color-text-muted));
+  background: transparent;
+  border: 0;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.msg-pending-attachment button:hover {
+  color: var(--messenger-text, var(--color-text));
+}
+
+/* Voice notes (msg 22). */
+.msg-voice-recorder {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.msg-voice-recorder button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  color: var(--messenger-text, var(--color-text));
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.msg-voice-recorder button:hover {
+  background: var(--messenger-surface, var(--color-surface-2));
+}
+
+.msg-voice-recorder.active .msg-voice-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  background: #c0392b;
+  border-radius: 50%;
+  animation: msg-voice-pulse 1s ease-in-out infinite;
+}
+
+@keyframes msg-voice-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.msg-voice-time {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-voice-waveform {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 1.5rem;
+}
+
+.msg-voice-waveform span {
+  width: 3px;
+  background: var(--messenger-accent, var(--color-primary));
+  border-radius: 2px;
+}
+
+.msg-voice-error {
+  font-size: 0.8rem;
+  color: #c0392b;
+}
+
+.msg-voice-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.msg-voice-note audio {
+  max-width: 14rem;
+  height: 2rem;
+}
+
+.msg-voice-note-duration {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--messenger-muted, var(--color-text-muted));
+}
+
+/* Location (msg 25). */
+.msg-location-share {
+  position: relative;
+  display: inline-flex;
+}
+
+.msg-location-card {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.6rem;
+  background: var(--messenger-surface, var(--color-surface-2));
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.75rem;
+}
+
+.msg-location-card-icon {
+  display: inline-flex;
+  flex: none;
+  padding: 0.35rem;
+  color: var(--color-surface);
+  background: var(--messenger-accent, var(--color-primary));
+  border-radius: 50%;
+}
+
+.msg-location-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.msg-location-coords {
+  font-variant-numeric: tabular-nums;
+  color: var(--messenger-muted, var(--color-text-muted));
+}
+
+.msg-location-live {
+  font-weight: 600;
+  color: #1e7d32;
+}
+
+.msg-location-expired {
+  color: var(--messenger-muted, var(--color-text-muted));
+}
+
+.msg-location-card-body a {
+  color: var(--messenger-accent, var(--color-primary));
+}
+
+.msg-location-stop {
+  align-self: flex-start;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--messenger-text, var(--color-text));
+  background: transparent;
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* Mentions (msg 27). */
+.msg-mention {
+  padding: 0 0.15rem;
+  font-weight: 600;
+  color: var(--messenger-accent, var(--color-primary));
+  background: var(--color-primary-bg, var(--messenger-surface));
+  border-radius: 0.25rem;
+}
+
+/* Scheduled tray (msg 26). */
+.msg-scheduled-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0;
+}
+
+.msg-scheduled-tray-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.msg-scheduled-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--messenger-surface, var(--color-surface-2));
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.msg-scheduled-item-time {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-scheduled-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-scheduled-item button {
+  flex: none;
+  padding: 0.2rem 0.5rem;
+  color: var(--messenger-text, var(--color-text));
+  background: transparent;
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.msg-scheduled-item button:hover {
+  background: var(--messenger-surface-raised, var(--color-surface));
+}
+
+/* Templates (msg 28). */
+.msg-templates-panel {
+  width: min(26rem, calc(100vw - 2rem));
+}
+
+.msg-templates-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.msg-templates-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--messenger-border, var(--color-border));
+}
+
+.msg-templates-use {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--messenger-text, var(--color-text));
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.msg-templates-use strong {
+  display: block;
+}
+
+.msg-templates-use span {
+  display: block;
+  overflow: hidden;
+  font-size: 0.85rem;
+  color: var(--messenger-muted, var(--color-text-muted));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-templates-item-actions {
+  display: flex;
+  flex: none;
+  gap: 0.35rem;
+}
+
+.msg-templates-item-actions button {
+  padding: 0.2rem 0.4rem;
+  font-size: 0.8rem;
+  color: var(--messenger-muted, var(--color-text-muted));
+  background: transparent;
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.msg-templates-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.msg-templates-form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.msg-templates-form-actions button:last-child {
+  padding: 0.45rem 0.9rem;
+  color: var(--messenger-text, var(--color-text));
+  background: transparent;
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+/* Composer extras. */
+.msg-composer-extra-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.msg-draft-saved {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--messenger-muted, var(--color-text-muted));
+}

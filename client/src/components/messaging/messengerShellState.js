@@ -2,6 +2,8 @@
  * Pure helpers for Shared Messenger Shell layout decisions (unit-tested).
  */
 
+import { draftStorageKey, loadMessageDraft } from '../../utils/messageDrafts.js';
+
 /** Build the available actions; moderation is presented in the overflow menu. */
 export function buildMessageActionItems({ canEdit = false, canDelete = false, canModerate = false } = {}) {
   const items = [{ id: 'copy', kind: 'action' }];
@@ -73,6 +75,35 @@ export function conversationDisplayName(conv, fallback = 'Conversation') {
 export function conversationPreview(conv) {
   if (!conv) return '';
   return conv.last_message_preview || conv.last_message || '';
+}
+
+/**
+ * Slice C (msg 29, D-1481): draft preview for a conversation list row.
+ * Drafts live in localStorage under the same key useConversationChat
+ * writes; an unsent draft wins the row preview so the user sees it at a
+ * glance. Returns '' when there is no draft (or storage is unavailable).
+ */
+export function loadConversationDraftPreview({ userId, conversationId, businessId = null } = {}) {
+  const key = draftStorageKey(userId, conversationId, businessId);
+  return loadMessageDraft(key);
+}
+
+/** Short draft preview for a row; '' when there is no draft. */
+export function formatDraftRowPreview(draftText, maxLength = 60) {
+  const clean = (draftText || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxLength) return clean;
+  return `${clean.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+}
+
+/**
+ * Row preview: the draft wins over the last message when one exists.
+ * Returns { text, isDraft } with text already truncated for the row.
+ */
+export function conversationRowPreview(conv, draftText) {
+  const draft = formatDraftRowPreview(draftText);
+  if (draft) return { text: draft, isDraft: true };
+  return { text: conversationPreview(conv), isDraft: false };
 }
 
 /**

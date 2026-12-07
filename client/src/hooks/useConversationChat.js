@@ -524,7 +524,7 @@ export function useConversationChat(
   const handleBlur = () => stopTypingEmit();
 
   // ── Send ──────────────────────────────────────────────────────
-  const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId) => {
+  const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId, metadata = null) => {
     try {
       const businessAttachments = attachments.map((attachment) => ({
         file_url: attachment.url,
@@ -542,6 +542,8 @@ export function useConversationChat(
           content,
           attachments,
           clientMessageId,
+          // Slice C: voice/location/GIF/mention metadata rides with the send.
+          ...(metadata && Object.keys(metadata).length ? { metadata } : {}),
         }).then((response) => response.data);
       pendingTempRef.current.delete(tempId);
       replaceTempMessage(tempId, workspaceBusinessId
@@ -597,7 +599,7 @@ export function useConversationChat(
     }
   }, [conversationId, replaceTempMessage, workspaceBusinessId, t]);
 
-  const sendMessage = useCallback(async ({ content, attachments } = {}) => {
+  const sendMessage = useCallback(async ({ content, attachments, metadata } = {}) => {
     // Terminal states: the composer is disabled, so never attempt a send.
     if (sendBlocked || counterpartInactive || conversationBlocked) return;
     const storedAttachments = (attachments || []).map(toStoredAttachment).filter(Boolean);
@@ -617,6 +619,7 @@ export function useConversationChat(
       id: tempId,
       content: text,
       attachments: storedAttachments,
+      metadata: metadata || null,
       sender_id: user?.id,
       sender_name: `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.name || '',
       created_at: new Date().toISOString(),
@@ -631,7 +634,7 @@ export function useConversationChat(
     setSending(false);
     inputRef.current?.focus();
 
-    await sendContent(text, tempId, storedAttachments, clientMessageId);
+    await sendContent(text, tempId, storedAttachments, clientMessageId, metadata || null);
   }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
 
   const handleSend = useCallback(async (e) => {
@@ -660,7 +663,7 @@ export function useConversationChat(
           : item));
       }
       pendingClientMessageRef.current.set(clientMessageId, tempId);
-      await sendContent(msg.content || '', tempId, msg.attachments || [], clientMessageId);
+      await sendContent(msg.content || '', tempId, msg.attachments || [], clientMessageId, msg.metadata || null);
     }
   }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
 

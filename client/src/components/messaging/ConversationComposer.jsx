@@ -1,12 +1,39 @@
-import { useRef, useState } from 'react';
-import { Image, Loader2, Paperclip, Send, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CalendarClock, Clock, Image, Loader2, MessageSquareText, Paperclip, Send, Smile, X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { uploadMessageAttachment } from '../../api/chat';
+import api from '../../api/axios';
 import { toStoredAttachment, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
+import EmojiPicker from './EmojiPicker';
+import GifPicker from './GifPicker';
+import MentionPicker from './MentionPicker';
+import MessageTemplates from './MessageTemplates';
+import VoiceRecorder from './VoiceRecorder';
+import LocationShare from './LocationShare';
+import {
+  buildSendMetadata,
+  defaultScheduleTime,
+  extractMentions,
+  filterMembers,
+  fromLocalInputValue,
+  insertAtCaret,
+  parseMentionQuery,
+  toLocalInputValue,
+  voiceNoteFileName,
+} from './msgComposerUtils';
+import './MsgComposer.css';
 
 const MAX_CHARS = 4000;
 
+/**
+ * Slice C (msg 21-30): composer with emoji, GIFs, voice notes, location
+ * sharing, scheduled send, @mentions, templates, multi-attach, and
+ * paste-to-attach. The controlled draft value still lives in the parent
+ * (useConversationChat), so drafts, typing emits, and send stay in sync.
+ */
 export default function ConversationComposer({
   conversationId,
   value,
@@ -21,13 +48,51 @@ export default function ConversationComposer({
   placeholder,
   disabled = false,
   uploadAttachment = uploadMessageAttachment,
+  enableTemplates = false,
 }) {
   const { t } = useTranslation();
-  const [pendingAttachment, setPendingAttachment] = useState(null);
-  const [uploading, setUploading] = useState(false);
+  // Slice C (msg 23): several pending attachments, each uploaded on pick,
+  // with a thumbnail strip and per-item remove.
+  const [pendingAttachments, setPendingAttachments] = useState([]);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const [popover, setPopover] = useState(null); // emoji | gif | templates | schedule | null
+  const [mention, setMention] = useState(null); // { query, start, activeIndex }
+  const [members, setMembers] = useState(null);
+  const [scheduled, setScheduled] = useState([]);
+  const [scheduleText, setScheduleText] = useState('');
+  const [scheduleTime, setScheduleTime] = useState('');
+  const [editingScheduledId, setEditingScheduledId] = useState(null);
+  const [scheduleSaving, setScheduleSaving] = useState(false);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
   const textareaRef = inputRef;
+  const uploading = uploadingCount > 0;
+
+  const closePopovers = useCallback(() => {
+    setPopover(null);
+    setMention(null);
+  }, []);
+
+  // Scheduled tray (msg 26): the sender's pending scheduled messages.
+  const loadScheduled = useCallback(async () => {
+    if (!conversationId) {
+      setScheduled([]);
+      return;
+    }
+    try {
+      const { data } = await api.get(`/messages/conversations/${conversationId}/scheduled`);
+      setScheduled(Array.isArray(data) ? data : []);
+    } catch {
+      setScheduled([]);
+    }
+  }, [conversationId]);
+
+  useEffect(() => {
+    setPendingAttachments([]);
+    setMembers(null);
+    closePopovers();
+    loadScheduled();
+  }, [conversationId, loadScheduled, closePopovers]);
 
   const autoResize = (el) => {
     if (!el) return;
@@ -35,16 +100,73 @@ export default function ConversationComposer({
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   };
 
+  const setValueAndCaret = (next, caret) => {
+    onChange({ target: { value: next } });
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+      setTimeout(() => {
+        if (!textareaRef.current) return;
+        textareaRef.current.setSelectionRange(caret, caret);
+        autoResize(textareaRef.current);
+      }, 0);
+    }
+  };
+
   const handleChange = (event) => {
     onChange(event);
     autoResize(event.target);
+    const caret = event.target.selectionStart;
+    const found = parseMentionQuery(event.target.value, caret);
+    if (found) {
+      setMention({ ...found, activeIndex: 0 });
+      if (members === null && conversationId) {
+        api.get(`/messages/conversations/${conversationId}/members`)
+          .then(({ data }) => setMembers(Array.isArray(data) ? data : []))
+          .catch(() => setMembers([]));
+      }
+    } else {
+      setMention(null);
+    }
   };
 
   const handleKeyDown = (event) => {
+    if (mention) {
+      const filtered = filterMembers(members, mention.query);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (!filtered.length) return;
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        setMention((prev) => ({
+          ...prev,
+          activeIndex: (prev.activeIndex + delta + filtered.length) % filtered.length,
+        }));
+        return;
+      }
+      if ((event.key === 'Enter' || event.key === 'Tab') && filtered.length) {
+        event.preventDefault();
+        selectMention(filtered[mention.activeIndex] || filtered[0]);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMention(null);
+        return;
+      }
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       submit();
     }
+  };
+
+  const selectMention = (member) => {
+    if (!member || !mention) return;
+    const current = value || '';
+    const caret = textareaRef.current?.selectionStart ?? current.length;
+    const insertion = `@${member.name} `;
+    const { text, caret: nextCaret } = insertAtCaret(current, mention.start, caret, insertion);
+    setMention(null);
+    setValueAndCaret(text, nextCaret);
   };
 
   const handleFocus = () => {
@@ -53,33 +175,101 @@ export default function ConversationComposer({
     }, 300);
   };
 
-  const handleFileChange = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const addPendingFile = async (file) => {
     if (!conversationId) {
       toast.error(t('messages.attachNeedsConversation'));
       return;
     }
-    setUploading(true);
+    setUploadingCount((count) => count + 1);
     try {
       const meta = await uploadAttachment(conversationId, file);
-      setPendingAttachment(toStoredAttachment(meta) || meta);
+      const stored = toStoredAttachment(meta) || meta;
+      if (stored) setPendingAttachments((prev) => [...prev, stored]);
     } catch {
       toast.error(t('messages.attachUploadFailed'));
     } finally {
-      setUploading(false);
+      setUploadingCount((count) => Math.max(0, count - 1));
     }
+  };
+
+  const handleFileChange = async (event) => {
+    const files = [...(event.target.files || [])];
+    event.target.value = '';
+    for (const file of files) {
+      await addPendingFile(file);
+    }
+  };
+
+  // Slice C (msg 30): pasting an image attaches it directly.
+  const handlePaste = async (event) => {
+    const items = [...(event.clipboardData?.items || [])];
+    const images = items
+      .filter((item) => item.type?.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .filter(Boolean);
+    if (!images.length || !conversationId) return;
+    event.preventDefault();
+    for (const file of images) {
+      await addPendingFile(file);
+    }
+  };
+
+  const handleVoiceAttach = async (blob, durationSeconds) => {
+    const file = new File([blob], voiceNoteFileName(), { type: 'video/webm' });
+    if (!conversationId) {
+      toast.error(t('messages.attachNeedsConversation'));
+      return;
+    }
+    setUploadingCount((count) => count + 1);
+    try {
+      const meta = await uploadAttachment(conversationId, file);
+      const stored = toStoredAttachment(meta) || meta;
+      if (stored) {
+        setPendingAttachments((prev) => [
+          ...prev,
+          { ...stored, durationSeconds, filename: stored.filename || 'voice-note.webm' },
+        ]);
+      }
+    } catch {
+      toast.error(t('messages.attachUploadFailed'));
+    } finally {
+      setUploadingCount((count) => Math.max(0, count - 1));
+    }
+  };
+
+  const handleGifInsert = (gif) => {
+    setPendingAttachments((prev) => [
+      ...prev,
+      { url: gif.url, type: 'image/gif', filename: `${gif.title || 'GIF'}.gif` },
+    ]);
+    setPopover(null);
+    textareaRef.current?.focus();
+  };
+
+  const handleLocationShare = ({ latitude, longitude, label, live, liveUntil }) => {
+    onSend({
+      content: label,
+      attachments: [],
+      metadata: {
+        kind: 'location',
+        location: { latitude, longitude, label, live, liveUntil },
+      },
+    });
   };
 
   const submit = () => {
     const trimmed = (value || '').trim();
-    if (disabled || (!trimmed && !pendingAttachment) || sending || uploading) return;
+    if (disabled || (!trimmed && pendingAttachments.length === 0) || sending || uploading) return;
+    const metadata = buildSendMetadata({
+      attachments: pendingAttachments,
+      mentions: extractMentions(value || '', members || []),
+    });
     onSend({
       content: trimmed,
-      attachments: pendingAttachment ? [pendingAttachment] : [],
+      attachments: pendingAttachments,
+      metadata,
     });
-    setPendingAttachment(null);
+    setPendingAttachments([]);
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
   };
 
@@ -87,7 +277,6 @@ export default function ConversationComposer({
     if (disabled || sending || uploading) return;
     const current = value || '';
     const next = current.trim() ? `${current.trimEnd()} ${text}` : text;
-    // Reuse the controlled onChange path so drafts and the parent stay in sync.
     onChange({ target: { value: next } });
     if (textareaRef.current) {
       textareaRef.current.focus();
@@ -95,8 +284,98 @@ export default function ConversationComposer({
     }
   };
 
+  const insertTemplateBody = (body) => {
+    const current = value || '';
+    const next = current.trim() ? `${current.trimEnd()} ${body}` : body;
+    setPopover(null);
+    setValueAndCaret(next, next.length);
+  };
+
+  const insertEmoji = (emoji) => {
+    const current = value || '';
+    const caret = textareaRef.current?.selectionStart ?? current.length;
+    const { text, caret: nextCaret } = insertAtCaret(
+      current,
+      textareaRef.current?.selectionStart ?? current.length,
+      textareaRef.current?.selectionEnd ?? caret,
+      emoji,
+    );
+    setPopover(null);
+    setValueAndCaret(text, nextCaret);
+  };
+
+  // ── Scheduled send (msg 26) ──────────────────────────────────────
+
+  const openSchedule = (item = null) => {
+    if (item) {
+      setEditingScheduledId(item.id);
+      setScheduleText(item.content || '');
+      setScheduleTime(toLocalInputValue(new Date(item.scheduled_for)));
+    } else {
+      setEditingScheduledId(null);
+      setScheduleText(value || '');
+      setScheduleTime(toLocalInputValue(defaultScheduleTime()));
+    }
+    setPopover('schedule');
+  };
+
+  const saveScheduled = async () => {
+    const when = fromLocalInputValue(scheduleTime);
+    if (!scheduleText.trim() && pendingAttachments.length === 0 && !editingScheduledId) {
+      toast.error(t('msgComposer.scheduleNeedsText'));
+      return;
+    }
+    if (!when || when.getTime() <= Date.now() + 30 * 1000) {
+      toast.error(t('msgComposer.scheduleNeedsFuture'));
+      return;
+    }
+    setScheduleSaving(true);
+    try {
+      if (editingScheduledId) {
+        await api.patch(
+          `/messages/conversations/${conversationId}/scheduled/${editingScheduledId}`,
+          { content: scheduleText.trim(), scheduled_for: when.toISOString() },
+        );
+        toast.success(t('msgComposer.scheduleUpdated'));
+      } else {
+        await api.post(`/messages/conversations/${conversationId}/scheduled`, {
+          content: scheduleText.trim(),
+          attachments: pendingAttachments,
+          metadata: buildSendMetadata({
+            attachments: pendingAttachments,
+            mentions: extractMentions(scheduleText, members || []),
+          }),
+          scheduled_for: when.toISOString(),
+        });
+        onChange({ target: { value: '' } });
+        setPendingAttachments([]);
+        toast.success(t('msgComposer.scheduleCreated'));
+      }
+      setPopover(null);
+      setEditingScheduledId(null);
+      loadScheduled();
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('msgComposer.scheduleFailed'));
+    } finally {
+      setScheduleSaving(false);
+    }
+  };
+
+  const cancelScheduled = async (item) => {
+    try {
+      await api.delete(`/messages/conversations/${conversationId}/scheduled/${item.id}`);
+      loadScheduled();
+      toast.success(t('msgComposer.scheduleCancelled'));
+    } catch {
+      toast.error(t('msgComposer.scheduleCancelFailed'));
+    }
+  };
+
   const remaining = MAX_CHARS - (value || '').length;
-  const canSend = !disabled && Boolean((value || '').trim() || pendingAttachment) && !sending && !uploading;
+  const canSend = !disabled
+    && Boolean((value || '').trim() || pendingAttachments.length > 0)
+    && !sending && !uploading;
+  const mentionResults = mention ? filterMembers(members, mention.query) : [];
 
   return (
     <div className="messages-composer">
@@ -132,21 +411,51 @@ export default function ConversationComposer({
         </div>
       )}
 
-      {pendingAttachment && (
-        <div className="messages-pending-attachment">
-          {isImageAttachment(pendingAttachment) ? (
-            <img src={pendingAttachment.url} alt={attachmentLabel(pendingAttachment)} />
-          ) : (
-            <Paperclip size={16} aria-hidden />
-          )}
-          <span>{attachmentLabel(pendingAttachment)}</span>
-          <button
-            type="button"
-            onClick={() => setPendingAttachment(null)}
-            aria-label={t('common.remove')} data-track="ui.ed6bf3c432.3"
-          >
-            <X size={14} />
-          </button>
+      {scheduled.length > 0 && (
+        <div className="msg-scheduled-tray" aria-label={t('msgComposer.scheduledTitle')}>
+          <p className="msg-scheduled-tray-title">{t('msgComposer.scheduledTitle')}</p>
+          {scheduled.map((item) => (
+            <div key={item.id} className="msg-scheduled-item">
+              <Clock size={14} aria-hidden />
+              <span className="msg-scheduled-item-time">
+                {new Date(item.scheduled_for).toLocaleString([], {
+                  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                })}
+              </span>
+              <span className="msg-scheduled-item-text">{item.content || t('msgComposer.scheduledAttachmentOnly')}</span>
+              {item.status === 'failed' && (
+                <span className="msg-voice-error">{t('msgComposer.scheduledFailed')}</span>
+              )}
+              <button type="button" onClick={() => openSchedule(item)}>
+                {t('msgComposer.scheduledEdit')}
+              </button>
+              <button type="button" onClick={() => cancelScheduled(item)}>
+                {t('msgComposer.scheduledCancel')}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pendingAttachments.length > 0 && (
+        <div className="msg-pending-attachments" aria-label={t('msgComposer.pendingAttachments')}>
+          {pendingAttachments.map((att, index) => (
+            <div key={`${att.url}-${index}`} className="msg-pending-attachment">
+              {isImageAttachment(att) ? (
+                <img src={att.url} alt={attachmentLabel(att)} />
+              ) : (
+                <Paperclip size={16} aria-hidden />
+              )}
+              <span>{attachmentLabel(att)}</span>
+              <button
+                type="button"
+                onClick={() => setPendingAttachments((prev) => prev.filter((_, i) => i !== index))}
+                aria-label={t('msgComposer.removeAttachment', { name: attachmentLabel(att) })}
+              >
+                <X size={14} aria-hidden />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -154,6 +463,7 @@ export default function ConversationComposer({
         ref={fileInputRef}
         type="file"
         accept=".pdf,.doc,.docx"
+        multiple
         className="hidden"
         onChange={handleFileChange}
         aria-hidden="true"
@@ -162,6 +472,7 @@ export default function ConversationComposer({
         ref={imageInputRef}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={handleFileChange}
         aria-hidden="true"
@@ -186,7 +497,111 @@ export default function ConversationComposer({
         >
           <Paperclip size={16} />
         </button>
+        <span className="msg-composer-extra-tools">
+          <button
+            type="button"
+            onClick={() => setPopover(popover === 'emoji' ? null : 'emoji')}
+            disabled={disabled}
+            aria-label={t('msgComposer.emojiPickerTitle')}
+            title={t('msgComposer.emojiPickerTitle')}
+            aria-expanded={popover === 'emoji'}
+          >
+            <Smile size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => setPopover(popover === 'gif' ? null : 'gif')}
+            disabled={disabled}
+            aria-label={t('msgComposer.gifPickerTitle')}
+            title={t('msgComposer.gifPickerTitle')}
+            aria-expanded={popover === 'gif'}
+          >
+            <span aria-hidden>GIF</span>
+          </button>
+          <VoiceRecorder disabled={disabled || uploading || !conversationId} onAttach={handleVoiceAttach} />
+          <LocationShare disabled={disabled || !conversationId} onShare={handleLocationShare} />
+          <button
+            type="button"
+            onClick={() => openSchedule(null)}
+            disabled={disabled || !conversationId}
+            aria-label={t('msgComposer.scheduleSend')}
+            title={t('msgComposer.scheduleSend')}
+            aria-expanded={popover === 'schedule'}
+          >
+            <CalendarClock size={16} aria-hidden />
+          </button>
+          {enableTemplates && (
+            <button
+              type="button"
+              onClick={() => setPopover(popover === 'templates' ? null : 'templates')}
+              disabled={disabled}
+              aria-label={t('msgComposer.templatesTitle')}
+              title={t('msgComposer.templatesTitle')}
+              aria-expanded={popover === 'templates'}
+            >
+              <MessageSquareText size={16} aria-hidden />
+            </button>
+          )}
+          {popover === 'emoji' && <EmojiPicker onInsert={insertEmoji} onClose={() => setPopover(null)} />}
+          {popover === 'gif' && <GifPicker onInsert={handleGifInsert} onClose={() => setPopover(null)} />}
+          {popover === 'templates' && (
+            <MessageTemplates onUse={insertTemplateBody} onClose={() => setPopover(null)} />
+          )}
+          {popover === 'schedule' && (
+            <div className="msg-composer-popover" role="dialog" aria-label={t('msgComposer.scheduleSend')}>
+              <div className="msg-composer-popover-head">
+                <strong>
+                  {editingScheduledId
+                    ? t('msgComposer.scheduleEditTitle')
+                    : t('msgComposer.scheduleSend')}
+                </strong>
+                <button type="button" onClick={() => setPopover(null)} aria-label={t('common.close')}>
+                  ×
+                </button>
+              </div>
+              <label className="msg-composer-field">
+                <span>{t('msgComposer.scheduleText')}</span>
+                <textarea
+                  value={scheduleText}
+                  maxLength={MAX_CHARS}
+                  rows={2}
+                  onChange={(event) => setScheduleText(event.target.value)}
+                  placeholder={t('msgComposer.scheduleTextPlaceholder')}
+                />
+              </label>
+              <label className="msg-composer-field">
+                <span>{t('msgComposer.scheduleTime')}</span>
+                <input
+                  type="datetime-local"
+                  value={scheduleTime}
+                  onChange={(event) => setScheduleTime(event.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="msg-composer-primary-button"
+                onClick={saveScheduled}
+                disabled={scheduleSaving}
+              >
+                {editingScheduledId
+                  ? t('msgComposer.scheduleUpdate')
+                  : t('msgComposer.scheduleCreate')}
+              </button>
+            </div>
+          )}
+          {mention && mentionResults.length > 0 && (
+            <MentionPicker
+              members={mentionResults}
+              activeIndex={mention.activeIndex}
+              onSelect={selectMention}
+              onClose={() => setMention(null)}
+            />
+          )}
+        </span>
         <span>{t('messages.shiftEnter')}</span>
+        {(value || '').trim() && (
+          <span className="msg-draft-saved">{t('msgComposer.draftSaved')}</span>
+        )}
         {remaining < 500 && (
           <span className={remaining < 0 ? 'over' : ''}>
             {t('messages.characterCount', { count: remaining })}
@@ -208,6 +623,7 @@ export default function ConversationComposer({
           onKeyDown={handleKeyDown}
           onBlur={onBlur}
           onFocus={handleFocus}
+          onPaste={handlePaste}
           placeholder={placeholder}
           maxLength={MAX_CHARS}
           rows={1}
