@@ -31,6 +31,11 @@ const {
   restoreConversation,
   getArchivedConversations,
   uploadAttachment,
+  starMessage,
+  unstarMessage,
+  listStarredMessages,
+  getEditHistory,
+  getThreadGallery,
 } = require('../controllers/messageController');
 
 // All routes require authentication
@@ -67,6 +72,15 @@ router.get('/conversations/:conversationId', getMessages);
 
 // GET /api/messages/conversations/:conversationId/search - Search messages in conversation
 router.get('/conversations/:conversationId/search', searchMessages);
+
+// ── Slice B thread reading (items 15, 16, 19, 20) ────────────────────────
+// Stars are per-user; edit history and the gallery are readable by any
+// participant of the conversation (same access check as getMessages).
+router.post('/conversations/:conversationId/:messageId/star', userChatLimiter, starMessage);
+router.delete('/conversations/:conversationId/:messageId/star', userChatLimiter, unstarMessage);
+router.get('/conversations/:conversationId/stars', listStarredMessages);
+router.get('/conversations/:conversationId/:messageId/edit-history', getEditHistory);
+router.get('/conversations/:conversationId/gallery', getThreadGallery);
 
 // POST /api/messages/conversations/:conversationId - Send a message
 // Apply both user-level (global) and conversation-level rate limits
