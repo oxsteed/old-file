@@ -2316,6 +2316,13 @@ exports.diditWebhook = async (req, res, next) => {
       if (rows.length) {
         const userId = rows[0].user_id;
 
+        // D-1555: keep the issuing country of the verified document. It is
+        // the first input to country access; it only counts while Didit
+        // stays verified (a duplicate or declined identity never does).
+        await require('../services/access/verifiedCountry').recordDocumentCountry(db, {
+          userId, sessionId: session_id, idVerification,
+        });
+
         // Build identity hash from document number + DOB
         const docNumber = idVerification.document_number || '';
         const dob = idVerification.date_of_birth || '';

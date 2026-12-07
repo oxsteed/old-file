@@ -961,7 +961,7 @@ async function sendInviteEmail({ email, code, featureKey, language }) {
  * Bulk invite by email and/or user id. Codes are returned once (and emailed);
  * only an HMAC is stored.
  */
-async function createInvites({ key, emails = [], userIds = [], expiresInDays, adminId, req, requestId = null }) {
+async function createInvites({ key, emails = [], userIds = [], expiresInDays, adminId, req, requestId = null, countryException = null }) {
   const def = requireDefinition(key);
   const days = expiresInDays == null ? INVITE_TTL_DAYS_DEFAULT : Number(expiresInDays);
   if (!Number.isInteger(days) || days < 1 || days > INVITE_TTL_DAYS_MAX) {
@@ -1010,6 +1010,25 @@ async function createInvites({ key, emails = [], userIds = [], expiresInDays, ad
          RETURNING id, email, user_id, expires_at`,
         [def.key, target.email, target.userId, hashCode(def.key, code), expiresAt, adminId, requestId],
       );
+      // D-1556: an invite can carry a country exception for this person
+      // (reason required; money features wait for a second admin). The
+      // exception is addressed to the account when known, else the email,
+      // so an email-only invite still carries it.
+      if (countryException && countryException.reason) {
+        // eslint-disable-next-line no-await-in-loop
+        await require('./countryAccessService').createException({
+          key: def.key,
+          userId: target.userId,
+          email: target.email,
+          reason: countryException.reason,
+          expiresAt: countryException.expiresAt || null,
+          source: 'invite',
+          sourceId: rows[0].id,
+          adminId,
+          req,
+          client,
+        });
+      }
       out.push({ ...rows[0], code, language: target.language });
     }
     await logAdminAction({
@@ -1169,6 +1188,7 @@ async function redeemInvite({ key, code, user }) {
       [match.id, user.id],
     );
     await grantAccess(client, { key: def.key, userId: user.id, source: 'invite', sourceId: match.id });
+    await require('./countryAccessService').bindEmailExceptions(client, { userId: user.id, email });
     return { ok: true };
   }, 'access_control.redeem_invite');
   if (!outcome.ok) throw generic();
