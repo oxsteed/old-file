@@ -30,6 +30,8 @@ const TABLES = ['users', 'conversations', 'messages', 'message_notification_outb
 
 const customerId = crypto.randomUUID();
 const helperId = crypto.randomUUID();
+const helperId2 = crypto.randomUUID();
+const helperId3 = crypto.randomUUID();
 const strangerId = crypto.randomUUID();
 const conversationId = crypto.randomUUID();
 const otherConversationId = crypto.randomUUID();
@@ -39,9 +41,9 @@ const user = (id, firstName) => db.query(
    VALUES($1, $2, 'x', $3, 'U', 'customer', 'en')`,
   [id, `${id}@example.test`, firstName]
 );
-const conversation = (id) => db.query(
+const conversation = (id, helper = helperId) => db.query(
   'INSERT INTO conversations(id, customer_id, helper_id) VALUES($1, $2, $3)',
-  [id, customerId, helperId]
+  [id, customerId, helper]
 );
 const message = (id, convId, senderId, content, createdAt, isRead = false) => db.query(
   `INSERT INTO messages(id, conversation_id, sender_id, content, is_read, created_at)
@@ -55,9 +57,11 @@ const message = (id, convId, senderId, content, createdAt, isRead = false) => db
     for (const t of TABLES) await db.query(`CREATE TABLE ${schema}.${t} (LIKE public.${t} INCLUDING ALL)`);
     await user(customerId, 'Cleo');
     await user(helperId, 'Maria');
+    await user(helperId2, 'Nadia');
+    await user(helperId3, 'Omar');
     await user(strangerId, 'Sam');
-    await conversation(conversationId);
-    await conversation(otherConversationId);
+    await conversation(conversationId, helperId);
+    await conversation(otherConversationId, helperId2);
   });
   afterAll(async () => { await db.query(`DROP SCHEMA ${schema} CASCADE`); await db.end(); });
 
@@ -131,12 +135,12 @@ const message = (id, convId, senderId, content, createdAt, isRead = false) => db
 
   test('reply stats median from real timestamps', async () => {
     const conv = crypto.randomUUID();
-    await conversation(conv);
+    await conversation(conv, helperId3);
     await message(crypto.randomUUID(), conv, customerId, 'q1', '2026-12-07T10:00:00Z');
-    await message(crypto.randomUUID(), conv, helperId, 'a1', '2026-12-07T10:30:00Z');
+    await message(crypto.randomUUID(), conv, helperId3, 'a1', '2026-12-07T10:30:00Z');
     await message(crypto.randomUUID(), conv, customerId, 'q2', '2026-12-07T11:00:00Z');
-    await message(crypto.randomUUID(), conv, helperId, 'a2', '2026-12-07T12:00:00Z');
-    const stats = await svc.getReplyStats(db, conv, helperId);
+    await message(crypto.randomUUID(), conv, helperId3, 'a2', '2026-12-07T12:00:00Z');
+    const stats = await svc.getReplyStats(db, conv, helperId3);
     expect(stats).toEqual({ medianMinutes: 45, samples: 2 });
   });
 
