@@ -159,12 +159,17 @@ describe('message attachments', () => {
     expect(res.status).toBe(201);
     expect(res.body.attachments).toEqual([storedAttachment]);
     expect(mockQuery.mock.calls[3][0]).toContain('attachments');
+    // Merged INSERT column order (slice C metadata + slice B reply):
+    // [conversation, sender, content, type, attachments, metadata,
+    //  client_message_id, reply_to_message_id].
     expect(mockQuery.mock.calls[3][1]).toEqual([
       'conv-1',
       'user-123',
       '',
       'attachment',
-      JSON.stringify([{ url: attachment.url, key: null, type: 'image/jpeg', filename: 'photo.jpg' }]),
+      JSON.stringify([{ url: attachment.url, key: null, type: 'image/jpeg', filename: 'photo.jpg', size: null, caption: null }]),
+      '{}',
+      null,
       null,
     ]);
   });
@@ -225,7 +230,8 @@ describe('message attachments', () => {
       });
 
     expect(res.status).toBe(201);
-    expect(mockQuery.mock.calls[3][1][4]).toBe(JSON.stringify([stored]));
+    // Slice D normalizes stored attachments with explicit size/caption.
+    expect(mockQuery.mock.calls[3][1][4]).toBe(JSON.stringify([{ ...stored, size: null, caption: null }]));
   });
 
   test('POST /messages/conversations/:id persists the storage key for later re-signing', async () => {
