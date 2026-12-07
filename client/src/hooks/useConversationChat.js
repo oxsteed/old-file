@@ -524,7 +524,7 @@ export function useConversationChat(
   const handleBlur = () => stopTypingEmit();
 
   // ── Send ──────────────────────────────────────────────────────
-  const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId) => {
+  const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId, reply = null) => {
     try {
       const businessAttachments = attachments.map((attachment) => ({
         file_url: attachment.url,
@@ -542,6 +542,10 @@ export function useConversationChat(
           content,
           attachments,
           clientMessageId,
+          // Slice B (D-1473): reply target rides with the send; the
+          // business inbox endpoint has no reply field, so it stays
+          // non-business only.
+          ...(reply?.replyToMessageId ? { replyToMessageId: reply.replyToMessageId } : {}),
         }).then((response) => response.data);
       pendingTempRef.current.delete(tempId);
       replaceTempMessage(tempId, workspaceBusinessId
@@ -597,7 +601,7 @@ export function useConversationChat(
     }
   }, [conversationId, replaceTempMessage, workspaceBusinessId, t]);
 
-  const sendMessage = useCallback(async ({ content, attachments } = {}) => {
+  const sendMessage = useCallback(async ({ content, attachments, replyToMessageId = null, replyTo = null } = {}) => {
     // Terminal states: the composer is disabled, so never attempt a send.
     if (sendBlocked || counterpartInactive || conversationBlocked) return;
     const storedAttachments = (attachments || []).map(toStoredAttachment).filter(Boolean);
@@ -623,6 +627,16 @@ export function useConversationChat(
       _pending: true,
       _failed: false,
       _clientMessageId: clientMessageId,
+      // Slice B (D-1473): the quote renders immediately; the server echo
+      // replaces it with the stored reply target.
+      reply_to_message_id: !workspaceBusinessId && replyToMessageId ? replyToMessageId : null,
+      reply_to: !workspaceBusinessId && replyTo ? {
+        id: replyTo.id,
+        content: replyTo.content,
+        sender_id: replyTo.sender_id,
+        sender_name: replyTo.sender_name,
+        created_at: replyTo.created_at,
+      } : null,
     };
     messageIdsRef.current.add(tempId);
     pendingTempRef.current.add(tempId);
@@ -631,7 +645,7 @@ export function useConversationChat(
     setSending(false);
     inputRef.current?.focus();
 
-    await sendContent(text, tempId, storedAttachments, clientMessageId);
+    await sendContent(text, tempId, storedAttachments, clientMessageId, { replyToMessageId, replyTo });
   }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
 
   const handleSend = useCallback(async (e) => {
@@ -660,7 +674,10 @@ export function useConversationChat(
           : item));
       }
       pendingClientMessageRef.current.set(clientMessageId, tempId);
-      await sendContent(msg.content || '', tempId, msg.attachments || [], clientMessageId);
+      await sendContent(msg.content || '', tempId, msg.attachments || [], clientMessageId, {
+        replyToMessageId: msg.reply_to_message_id || null,
+        replyTo: msg.reply_to || null,
+      });
     }
   }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
 
@@ -703,6 +720,7 @@ export function useConversationChat(
     otherTyping,
     showSeen,
     lastSentByMe,
+    lastReadAt,
     stickToBottom,
     isArchived,
     isBusinessConversation: Boolean(workspaceBusinessId),
