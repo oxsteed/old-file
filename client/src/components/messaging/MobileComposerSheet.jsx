@@ -247,6 +247,7 @@ export default function MobileComposerSheet({
           aria-expanded={expanded}
           aria-label={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
           title={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
+          data-track="ui.4aa71a6c2b.13"
         >
           {expanded ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
         </button>
