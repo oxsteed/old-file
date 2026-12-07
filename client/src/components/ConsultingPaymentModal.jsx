@@ -143,7 +143,7 @@ export default function ConsultingPaymentModal({ sessionId, isOpen, onClose, onS
             </div>
 
             {selectedPkg?.fallback_reason && (
-              <div role="note" style={{ marginBottom: '0.75rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+              <div role="note" className="mb-3 text-[0.85rem] text-[var(--color-text-muted)]">
                 {t('payment.consultingChargeFallback', { requested: selectedPkg.requested_currency, currency: selectedPkg.currency })}
               </div>
             )}

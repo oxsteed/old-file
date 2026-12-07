@@ -281,21 +281,20 @@ function PackagePricesEditor({ pkg, onSave }) {
       setSaving(false);
     }
   }
-  const inputStyle = { padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.85rem' };
   return (
     <div className="consulting-package-prices">
-      <p style={{ fontWeight: 600, fontSize: '0.8rem', margin: '0.75rem 0 0.25rem' }}>{t(`${NS}.pricesHeading`)}</p>
-      <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', margin: '0 0 0.5rem' }}>{t(`${NS}.pricesHelp`)}</p>
+      <p className="consulting-package-prices-heading">{t(`${NS}.pricesHeading`)}</p>
+      <p className="consulting-package-prices-help">{t(`${NS}.pricesHelp`)}</p>
       {rows.map((row, i) => (
-        <div key={i} style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.4rem' }}>
-          <input aria-label={t(`${NS}.pricesCurrency`)} placeholder="EUR" maxLength={3} style={{ ...inputStyle, width: '4.5rem', textTransform: 'uppercase' }} value={row.currency} onChange={(e) => update(i, { currency: e.target.value.toUpperCase() })} />
-          <input aria-label={t(`${NS}.pricesAmount`)} inputMode="decimal" style={{ ...inputStyle, flex: 1 }} value={row.amount} onChange={(e) => update(i, { amount: e.target.value })} />
-          <button type="button" onClick={() => setRows((r) => r.filter((_, idx) => idx !== i))} style={{ ...inputStyle, cursor: 'pointer' }}>{t(`${NS}.pricesRemove`)}</button>
+        <div key={i} className="consulting-package-prices-row">
+          <input aria-label={t(`${NS}.pricesCurrency`)} placeholder="EUR" maxLength={3} className="consulting-price-control consulting-price-currency" value={row.currency} onChange={(e) => update(i, { currency: e.target.value.toUpperCase() })} />
+          <input aria-label={t(`${NS}.pricesAmount`)} inputMode="decimal" className="consulting-price-control consulting-price-amount" value={row.amount} onChange={(e) => update(i, { amount: e.target.value })} />
+          <button type="button" onClick={() => setRows((r) => r.filter((_, idx) => idx !== i))} className="consulting-price-control consulting-price-button">{t(`${NS}.pricesRemove`)}</button>
         </div>
       ))}
-      <div style={{ display: 'flex', gap: '0.5rem' }}>
-        <button type="button" onClick={() => setRows((r) => [...r, { currency: '', amount: '' }])} style={{ ...inputStyle, cursor: 'pointer' }}>{t(`${NS}.pricesAdd`)}</button>
-        <button type="button" onClick={save} disabled={saving} style={{ ...inputStyle, cursor: 'pointer', fontWeight: 600 }}>{saving ? t(`${NS}.savingEllipsis`) : t(`${NS}.pricesSave`)}</button>
+      <div className="consulting-package-prices-actions">
+        <button type="button" onClick={() => setRows((r) => [...r, { currency: '', amount: '' }])} className="consulting-price-control consulting-price-button">{t(`${NS}.pricesAdd`)}</button>
+        <button type="button" onClick={save} disabled={saving} className="consulting-price-control consulting-price-button is-primary">{saving ? t(`${NS}.savingEllipsis`) : t(`${NS}.pricesSave`)}</button>
       </div>
     </div>
   );
@@ -321,8 +320,8 @@ function MissingPayoutsPanel({ rows, onDone }) {
     }
   }
   return (
-    <div className="consulting-missing-payouts" style={{ marginBottom: '1.5rem' }}>
-      <h3 style={{ margin: '0 0 0.25rem', fontSize: '1rem' }}>{t(`${NS}.missingPayoutsTitle`)}</h3>
+    <div className="consulting-missing-payouts">
+      <h3 className="consulting-missing-payouts-title">{t(`${NS}.missingPayoutsTitle`)}</h3>
       <p className="consulting-payments-note">{t(`${NS}.missingPayoutsNote`)}</p>
       <div className="consulting-payments-table-wrap">
         <table className="consulting-payments-table">
@@ -362,9 +361,9 @@ function OtherCurrencyTotals({ revenueStats }) {
   const payoutOthers = (revenueStats?.session_payouts_by_currency || []).filter((r) => r.currency !== 'USD');
   if (!others.length && !payoutOthers.length) return null;
   return (
-    <div className="consulting-other-currencies" style={{ marginBottom: '2rem', fontSize: '0.85rem' }}>
-      <p style={{ margin: '0 0 0.5rem', fontWeight: 600 }}>{t(`${NS}.otherCurrenciesTitle`)}</p>
-      <ul style={{ margin: 0, paddingInlineStart: '1.25rem' }}>
+    <div className="consulting-other-currencies">
+      <p className="consulting-other-currencies-title">{t(`${NS}.otherCurrenciesTitle`)}</p>
+      <ul className="consulting-other-currencies-list">
         {others.map((r) => (
           <li key={`rev-${r.currency}`}>
             {r.currency}: {t(`${NS}.statTotalRevenue`)} {formatMoney(r.total_revenue_cents, r.currency)} · {t(`${NS}.statPendingPayments`)} {formatMoney(r.pending_revenue_cents, r.currency)} · {t(`${NS}.statRefundsIssued`)} {formatMoney(r.refunded_cents, r.currency)}
@@ -448,7 +447,7 @@ function PackageCard({ pkg, onEdit, onToggle }) {
             <span style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--color-primary)' }}>{formatMoney(pkg.base_price)}</span>
           </div>
           {(pkg.prices || []).length > 0 && (
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem', margin: '0 0 0.25rem' }}>
+            <p className="consulting-package-other-prices">
               {(pkg.prices || []).map((p) => formatMoney(p.amount_minor, p.currency)).join(' · ')}
             </p>
           )}
