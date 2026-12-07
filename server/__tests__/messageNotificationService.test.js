@@ -31,6 +31,7 @@ test('enqueues a durable notification with a bounded payload', async () => {
       'conversation-1',
       'user-1',
       expect.any(String),
+      'conversation-1',
     ]
   );
   const payload = JSON.parse(db.query.mock.calls[0][1][3]);
@@ -105,5 +106,5 @@ test('muted recipients are skipped by the outbox insert (slice A, D-1457)', asyn
   expect(sql).toContain('INSERT INTO message_notification_outbox');
   expect(sql).toContain('NOT EXISTS');
   expect(sql).toContain('conversation_mutes');
-  expect(params).toEqual(['message-9', 'conversation-9', 'user-9', expect.any(String)]);
+  expect(params).toEqual(['message-9', 'conversation-9', 'user-9', expect.any(String), 'conversation-9']);
 });

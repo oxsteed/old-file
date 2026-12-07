@@ -25,14 +25,16 @@ async function enqueueMessageNotification({
 
   // Slice A (item 4, D-1457): a muted conversation enqueues no notification
   // for that recipient. The guard lives in the INSERT so the check and the
-  // write stay one statement; a muted row simply inserts zero rows.
+  // write stay one statement; a muted row simply inserts zero rows. The
+  // conversation id is passed twice: $2 for the UUID column and $5 for the
+  // TEXT mute key, because one parameter cannot be cast to two types.
   await dbClient.query(
     `INSERT INTO message_notification_outbox
        (message_id, conversation_id, recipient_id, payload)
      SELECT $1, $2, $3, $4::jsonb
       WHERE NOT EXISTS (
         SELECT 1 FROM conversation_mutes
-         WHERE user_id = $3 AND conversation_key = $2::text
+         WHERE user_id = $3 AND conversation_key = $5
       )
      ON CONFLICT (message_id, recipient_id) DO NOTHING`,
     [
@@ -46,6 +48,7 @@ async function enqueueMessageNotification({
         body: String(body || '').slice(0, 280),
         actionUrl: actionUrl || `/messages/${conversationId}`,
       }),
+      String(conversationId),
     ]
   );
   return true;

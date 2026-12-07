@@ -118,9 +118,10 @@ describeDatabase('message list triage', () => {
       [convByJob.accepted.conv, helper, customer]
     );
 
+    // Migration 099: a waiting_for_helper session must carry a response deadline.
     const { rows: [guest] } = await pool.query(
-      `INSERT INTO guest_profile_chat_inbound (helper_id, guest_name, guest_email, message)
-       VALUES ($1, 'Guest Visitor', 'guest@example.invalid', 'Do you fix sinks?') RETURNING id`,
+      `INSERT INTO guest_profile_chat_inbound (helper_id, guest_name, guest_email, message, session_status, helper_response_deadline)
+       VALUES ($1, 'Guest Visitor', 'guest@example.invalid', 'Do you fix sinks?', 'waiting_for_helper', NOW() + interval '24 hours') RETURNING id`,
       [helper]
     );
     guestInquiryId = guest.id;
