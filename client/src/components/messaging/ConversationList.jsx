@@ -20,6 +20,12 @@ export default function ConversationList({
   restorePendingId = null,
   restoreLabel = null,
   className = '',
+  // Slice I (item 81): keyboard navigation. focusedIndex is owned by the
+  // workspace hook; rows are roving-tabindex options in a listbox.
+  focusedIndex = null,
+  onFocusIndexChange = null,
+  listRef = null,
+  onListKeyDown = null,
 }) {
   const { t } = useTranslation();
 
@@ -43,14 +49,19 @@ export default function ConversationList({
 
   return (
     <section
+      ref={listRef}
       className={`messages-panel sms-conversation-list ${className}`.trim()}
       aria-label={ariaLabel || t('messages.conversationListAriaLabel')}
+      role="listbox"
+      aria-activedescendant={focusedIndex != null && items[focusedIndex] ? `msg-conv-${items[focusedIndex].id}` : undefined}
+      onKeyDown={onListKeyDown}
     >
-      {items.map((conv) => {
+      {items.map((conv, index) => {
         const isActive = String(selectedId) === String(conv.id);
         const unread = typeof getUnread === 'function'
           ? getUnread(conv)
           : parseInt(conv.unread_count, 10) > 0;
+        const isFocused = focusedIndex === index;
         if (typeof renderItem === 'function') {
           return renderItem(conv, {
             isActive,
@@ -59,6 +70,9 @@ export default function ConversationList({
             onRestore,
             restoreLabel,
             restorePending: String(restorePendingId) === String(conv.id),
+            index,
+            isFocused,
+            onRowFocus: () => onFocusIndexChange?.(index),
           });
         }
         const name = conversationDisplayName(conv, t('messages.customer'));
@@ -67,8 +81,14 @@ export default function ConversationList({
         const row = (
           <button
             key={conv.id}
+            id={`msg-conv-${conv.id}`}
+            data-conv-index={index}
+            role="option"
+            aria-selected={isActive}
+            tabIndex={focusedIndex == null ? 0 : (isFocused ? 0 : -1)}
             type="button"
             onClick={() => onSelect?.(conv)}
+            onFocus={() => onFocusIndexChange?.(index)}
             className={`messages-row sms-conversation-row${unread ? ' unread' : ''}${isActive ? ' active' : ''}`}
             aria-current={isActive ? 'page' : undefined} data-track="ui.dbc4186eb0.1"
           >

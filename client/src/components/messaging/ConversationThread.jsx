@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw } from 'lucide-react';
+import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw, Settings } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
@@ -21,6 +21,11 @@ import PartsListPanel from './PartsListPanel';
 import SharedCartCard from './SharedCartCard.jsx';
 import ProviderMessengerToolbar from './ProviderMessengerToolbar';
 import MessageBubbleActions from './MessageBubbleActions';
+import MessageSettingsPanel from './MessageSettingsPanel';
+import MessageAnnouncer from './MessageAnnouncer';
+import ReadAloudButton from './ReadAloudButton';
+import { altTextForAttachment, resolveThreadRtl, resolveTranslateTarget } from './messageKeyboardNav';
+import './MsgRtl.css';
 import ReportModal from '../ReportModal';
 import ConversationContactDrawer from './ConversationContactDrawer';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
@@ -64,7 +69,7 @@ function MessageAttachments({ attachments }) {
           <SharedCartCard key={att.share_token || att.url || 'shared-cart'} att={att} />
         ) : isImageAttachment(att) ? (
           <a key={att.url} href={att.url} target="_blank" rel="noopener noreferrer" data-track="ui.5e3226263f.1">
-            <img src={att.url} alt={attachmentLabel(att)} />
+            <img src={att.url} alt={altTextForAttachment(att)} />
           </a>
         ) : (
           <a key={att.url} href={att.url} target="_blank" rel="noopener noreferrer" data-track="ui.5e3226263f.2">
@@ -85,6 +90,9 @@ export default function ConversationThread({
   onArchive,
   onRestore,
   businessId: workspaceBusinessId = null,
+  // Slice I (items 83, 88): display prefs owned by the workspace.
+  displayPrefs = null,
+  onDisplayPrefsChange,
 }) {
   const { t, i18n } = useTranslation();
   const isBusinessConversation = Boolean(workspaceBusinessId);
@@ -115,6 +123,35 @@ export default function ConversationThread({
       return next;
     });
   };
+
+  // Slice I (items 84, 85, 86): per-conversation translate prefs, loaded
+  // from the server. translateAll translates the whole thread view at once,
+  // including the viewer's own messages; the target language drives RTL.
+  const [showSettings, setShowSettings] = useState(false);
+  const [translatePrefs, setTranslatePrefs] = useState({ targetLanguage: 'auto', translateAll: false });
+  useEffect(() => {
+    if (!conversationId) return undefined;
+    let cancelled = false;
+    api.get(`/messages/conversations/${conversationId}/translate-prefs`)
+      .then(({ data }) => {
+        if (!cancelled && data?.prefs) setTranslatePrefs(data.prefs);
+      })
+      .catch(() => { /* non-fatal: auto target, per-message translate */ });
+    return () => { cancelled = true; };
+  }, [conversationId]);
+  const translateTarget = resolveTranslateTarget({
+    prefLanguage: translatePrefs.targetLanguage,
+    uiLanguage: i18n.language,
+  });
+  const threadRtl = resolveThreadRtl({
+    prefLanguage: translatePrefs.targetLanguage,
+    uiLanguage: i18n.language,
+  });
+  const threadDir = threadRtl ? 'rtl' : 'ltr';
+  // Translate-all overrides the global toggle for this thread and covers
+  // own messages too; otherwise the global toggle and incoming-only apply.
+  const effectiveTranslateEnabled = translatePrefs.translateAll || translateEnabled;
+  const reducedMotion = Boolean(displayPrefs?.reducedMotion);
 
   const chat = useConversationChat(conversationId, {
     listenProfileChat: providerMode,
@@ -291,7 +328,8 @@ export default function ConversationThread({
   const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked;
 
   return (
-    <section className="messages-thread" aria-label={t('messages.chatWith', { name: otherName || '...' })}>
+    <section className="messages-thread" dir={threadDir} aria-label={t('messages.chatWith', { name: otherName || '...' })}>
+      <MessageAnnouncer messages={messages} otherTyping={otherTyping} otherName={otherName} userId={user?.id} />
       {confirmDialog}
       <header className="messages-thread-head">
         <button type="button" className="messages-back mobile-only" onClick={onBack} data-track="ui.5e3226263f.4">
@@ -357,6 +395,19 @@ export default function ConversationThread({
           ) : null}
           <button
             type="button"
+            className={`messages-thread-action-icon${showSettings ? ' on' : ''}`}
+            onClick={() => setShowSettings((value) => !value)}
+            aria-pressed={showSettings}
+            aria-label={t('msgA11y.settingsButton')}
+            title={t('msgA11y.settingsButton')} data-track="ui.5e3226263f.7"
+          >
+            <Settings size={16} aria-hidden />
+            <span className="messages-thread-action-label">
+              {t('msgA11y.settingsButton')}
+            </span>
+          </button>
+          <button
+            type="button"
             className={`messages-thread-action-icon${translateEnabled ? ' on' : ''}`}
             onClick={toggleTranslate}
             aria-pressed={translateEnabled}
@@ -381,6 +432,18 @@ export default function ConversationThread({
           </button>
         </div>
       </header>
+
+      {showSettings && (
+        <MessageSettingsPanel
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          conversationId={conversationId}
+          displayPrefs={displayPrefs}
+          onDisplayPrefsChange={onDisplayPrefsChange}
+          translatePrefs={translatePrefs}
+          onTranslatePrefsChange={setTranslatePrefs}
+        />
+      )}
 
       {loadError && (
         <div className="messages-inline-alert" role="alert">
@@ -484,9 +547,10 @@ export default function ConversationThread({
                             <AutoTranslatedMessage
                               text={displayText}
                               messageId={msg.id}
-                              enabled={translateEnabled}
-                              incomingOnly
+                              enabled={effectiveTranslateEnabled}
+                              incomingOnly={!translatePrefs.translateAll}
                               isOwnMessage={isMe}
+                              targetLanguage={translateTarget}
                             />
                           ) : null}
                           {quoteParsed ? (
@@ -595,6 +659,7 @@ export default function ConversationThread({
                       canDelete={isMe && !isBusinessConversation}
                       canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
                     />
+                    <ReadAloudButton text={parsed.text || msg.content || ''} lang={translateTarget} />
                   </div>
                 </>
               )}
@@ -622,7 +687,7 @@ export default function ConversationThread({
       )}
 
       {!stickToBottom && (
-        <button type="button" className="messages-jump-latest" onClick={() => scrollToLatest('smooth')} data-track="ui.5e3226263f.14">
+        <button type="button" className="messages-jump-latest" onClick={() => scrollToLatest(reducedMotion ? 'auto' : 'smooth')} data-track="ui.5e3226263f.14">
           <ChevronDown size={16} aria-hidden />
           {t('messages.jumpToLatest')}
         </button>
@@ -859,6 +924,8 @@ export default function ConversationThread({
           quickReplies={quickReplies}
           placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
           disabled={composerDisabled}
+          dir={threadDir}
+          reducedMotion={reducedMotion}
           uploadAttachment={isBusinessConversation
             ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
             : undefined}

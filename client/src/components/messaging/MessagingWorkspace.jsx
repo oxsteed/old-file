@@ -9,6 +9,7 @@ import {
   MessageSquare,
   RefreshCw,
   Search,
+  Settings,
   UserCheck,
   UserRoundCheck,
 } from 'lucide-react';
@@ -31,6 +32,12 @@ import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
 import { resolveShellChrome, applyIncomingConversationUpdate } from './messengerShellState';
+import { useMessageKeyboardNav } from './useMessageKeyboardNav';
+import { useMessageDisplayPrefs } from './useMessageDisplayPrefs';
+import MessageSettingsPanel from './MessageSettingsPanel';
+import { displayPrefClasses, isRtlLanguage } from './messageKeyboardNav';
+import './MsgA11y.css';
+import './MsgRtl.css';
 import {
   archiveBusinessConversation,
   getBusinessConversations,
@@ -66,7 +73,7 @@ function normalizeBusinessConversation(conversation) {
 }
 
 export default function MessagingWorkspace({ role = 'auto', businessId = null, embedded = false }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, hasHelperAccess } = useAuth();
   const location = useLocation();
   const helperRoute = Boolean(businessId) || location.pathname.startsWith('/helper/messages') || role === 'helper';
@@ -102,6 +109,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [sideFilter, setSideFilter] = useState('all');
   const [newInbound, setNewInbound] = useState(new Set());
   const [showQuoteHistory, setShowQuoteHistory] = useState(false);
+  // Slice I (item 83): server-persisted display prefs; the workspace root
+  // carries the pref classes and the settings panel lives in the toolbar.
+  const { prefs: displayPrefs, savePrefs: saveDisplayPrefs } = useMessageDisplayPrefs();
+  const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
@@ -550,6 +561,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     }
     else navigate(basePath);
   };
+
+  // Slice I (item 81): arrow keys move between conversations, Enter opens,
+  // Esc returns to the list. Owned by useMessageKeyboardNav; Ctrl/Cmd+K and
+  // Ctrl/Cmd+F stay with slice G's shortcuts hook.
+  const keyboardNav = useMessageKeyboardNav({
+    items: filteredConversations,
+    selectedId,
+    hasThread,
+    onSelect: handleOpen,
+    onCloseThread: closeThread,
+  });
+  const workspaceDir = isRtlLanguage(i18n.language) ? 'rtl' : 'ltr';
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
   const threadRole = conversationSide(userId, selectedConversation);
@@ -557,7 +580,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
 
   const workspaceContent = (
-    <div className={`messages-page workspace${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''}`}>
+    <div
+      className={`messages-page workspace${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
+      dir={workspaceDir}
+    >
         <header className="messages-hero compact shell-compact">
           <div>
             <p className="messages-kicker">
@@ -664,6 +690,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           <div className="messages-actions shell-demoted">
             <button
               type="button"
+              onClick={() => setShowWorkspaceSettings((value) => !value)}
+              aria-pressed={showWorkspaceSettings}
+              aria-label={t('msgA11y.settingsButton')}
+              title={t('msgA11y.settingsButton')} data-track="ui.ff5a46a66a.7"
+            >
+              <Settings size={15} />
+              {t('msgA11y.settingsButton')}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 const next = !showArchived;
                 setShowArchived(next);
@@ -691,6 +727,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             </details>
           </div>
         </section>
+
+        {showWorkspaceSettings && (
+          <MessageSettingsPanel
+            open={showWorkspaceSettings}
+            onClose={() => setShowWorkspaceSettings(false)}
+            displayPrefs={displayPrefs}
+            onDisplayPrefsChange={saveDisplayPrefs}
+          />
+        )}
 
         <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}`}>
           {showStandaloneEmpty ? (
@@ -807,12 +852,17 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </div>
             ) : (
               <>
+                <p className="msg-a11y-sr-only">{t('msgA11y.keyboardHint')}</p>
                 <ConversationList
                   items={filteredConversations}
                   selectedId={selectedId}
                   onSelect={handleOpen}
+                  focusedIndex={keyboardNav.focusedIndex}
+                  onFocusIndexChange={keyboardNav.setFocusedIndex}
+                  listRef={keyboardNav.listRef}
+                  onListKeyDown={keyboardNav.handleListKeyDown}
                   getUnread={(conv) => parseInt(conv.unread_count, 10) > 0 || newInbound.has(String(conv.id))}
-                renderItem={(conv, { isActive, unread }) => {
+                renderItem={(conv, { isActive, unread, index, isFocused, onRowFocus }) => {
                   const isNew = newInbound.has(String(conv.id));
                   const badge = isNew && !parseInt(conv.unread_count, 10) ? t('messages.newBadge') : conv.unread_count;
                   const isGuestRow = isGuestConversation(conv);
@@ -821,8 +871,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   return (
                     <button
                       key={conv.id}
+                      id={`msg-conv-${conv.id}`}
+                      data-conv-index={index}
+                      role="option"
+                      aria-selected={isActive}
+                      tabIndex={isFocused ? 0 : -1}
                       type="button"
                       onClick={() => handleOpen(conv)}
+                      onFocus={onRowFocus}
                       className={`messages-row sms-conversation-row${unread ? ' unread' : ''}${isActive ? ' active' : ''}`}
                       aria-current={isActive ? 'page' : undefined} data-track="ui.ff5a46a66a.13"
                     >
@@ -875,7 +931,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             )}
           </div>
 
-          <div className="messages-thread-pane">
+          <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
             {inquiryId || selectedGuestId ? (
               <GuestInquiryPanel
                 inquiryId={selectedGuestId}
@@ -891,6 +947,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 onArchive={() => archiveConversation(conversationId)}
                 onRestore={() => restoreArchived(conversationId)}
                 businessId={businessId}
+                displayPrefs={displayPrefs}
+                onDisplayPrefsChange={saveDisplayPrefs}
               />
             ) : (
               <div className="messages-thread-empty desktop-only">

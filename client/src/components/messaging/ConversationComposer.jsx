@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { uploadMessageAttachment } from '../../api/chat';
 import { toStoredAttachment, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
+import './MsgA11y.css';
 
 const MAX_CHARS = 4000;
+const MAX_ALT_TEXT = 200;
 
 export default function ConversationComposer({
   conversationId,
@@ -21,9 +23,15 @@ export default function ConversationComposer({
   placeholder,
   disabled = false,
   uploadAttachment = uploadMessageAttachment,
+  // Slice I (item 86): thread direction; 'rtl' for Arabic threads.
+  dir = 'ltr',
+  // Slice I (item 88): instant scroll when reduced motion is on.
+  reducedMotion = false,
 }) {
   const { t } = useTranslation();
   const [pendingAttachment, setPendingAttachment] = useState(null);
+  // Slice I (item 90): screen-reader description for a pending image.
+  const [altText, setAltText] = useState('');
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -49,7 +57,7 @@ export default function ConversationComposer({
 
   const handleFocus = () => {
     setTimeout(() => {
-      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      textareaRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
     }, 300);
   };
 
@@ -65,6 +73,7 @@ export default function ConversationComposer({
     try {
       const meta = await uploadAttachment(conversationId, file);
       setPendingAttachment(toStoredAttachment(meta) || meta);
+      setAltText('');
     } catch {
       toast.error(t('messages.attachUploadFailed'));
     } finally {
@@ -75,11 +84,15 @@ export default function ConversationComposer({
   const submit = () => {
     const trimmed = (value || '').trim();
     if (disabled || (!trimmed && !pendingAttachment) || sending || uploading) return;
+    const attachment = pendingAttachment
+      ? { ...pendingAttachment, ...(altText.trim() && isImageAttachment(pendingAttachment) ? { altText: altText.trim().slice(0, MAX_ALT_TEXT) } : {}) }
+      : null;
     onSend({
       content: trimmed,
-      attachments: pendingAttachment ? [pendingAttachment] : [],
+      attachments: attachment ? [attachment] : [],
     });
     setPendingAttachment(null);
+    setAltText('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
   };
 
@@ -99,7 +112,7 @@ export default function ConversationComposer({
   const canSend = !disabled && Boolean((value || '').trim() || pendingAttachment) && !sending && !uploading;
 
   return (
-    <div className="messages-composer">
+    <div className="messages-composer" dir={dir}>
       {showStarters && starters.length > 0 && (
         <div className="messages-starters" aria-label={t('messages.starters.title')}>
           <p>{t('messages.starters.title')}</p>
@@ -135,18 +148,32 @@ export default function ConversationComposer({
       {pendingAttachment && (
         <div className="messages-pending-attachment">
           {isImageAttachment(pendingAttachment) ? (
-            <img src={pendingAttachment.url} alt={attachmentLabel(pendingAttachment)} />
+            <img src={pendingAttachment.url} alt={pendingAttachment.altText || attachmentLabel(pendingAttachment)} />
           ) : (
             <Paperclip size={16} aria-hidden />
           )}
           <span>{attachmentLabel(pendingAttachment)}</span>
           <button
             type="button"
-            onClick={() => setPendingAttachment(null)}
+            onClick={() => { setPendingAttachment(null); setAltText(''); }}
             aria-label={t('common.remove')} data-track="ui.ed6bf3c432.3"
           >
             <X size={14} />
           </button>
+        </div>
+      )}
+
+      {pendingAttachment && isImageAttachment(pendingAttachment) && (
+        <div className="msg-a11y-alt-text-field">
+          <label htmlFor="msg-a11y-alt-text">{t('msgA11y.altTextLabel')}</label>
+          <input
+            id="msg-a11y-alt-text"
+            type="text"
+            value={altText}
+            maxLength={MAX_ALT_TEXT}
+            onChange={(event) => setAltText(event.target.value)}
+            placeholder={t('msgA11y.altTextPlaceholder')}
+          />
         </div>
       )}
 

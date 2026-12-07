@@ -5,10 +5,14 @@ export function toStoredAttachment(meta) {
   if (!meta || typeof meta !== 'object') return null;
   const url = typeof meta.url === 'string' ? meta.url.trim() : '';
   if (!url) return null;
+  // Slice I (item 90): keep the author-supplied screen-reader alt text on
+  // the stored attachment so it survives the send and renders as img alt.
+  const altText = typeof meta.altText === 'string' ? meta.altText.trim().slice(0, 200) : '';
   return {
     url,
     type: meta.type || meta.mimeType || null,
     filename: meta.filename || meta.name || null,
+    ...(altText ? { altText } : {}),
   };
 }
 

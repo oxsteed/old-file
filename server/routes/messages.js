@@ -33,8 +33,22 @@ const {
   uploadAttachment,
 } = require('../controllers/messageController');
 
+const {
+  getDisplayPrefs,
+  putDisplayPrefs,
+  getTranslatePrefs,
+  putTranslatePrefs,
+} = require('../controllers/messageDisplayPrefsController');
+
 // All routes require authentication
 router.use(authenticate);
+
+// Slice I (items 83-85): server-persisted display prefs and per-conversation
+// translate prefs.
+router.get('/display-prefs', getDisplayPrefs);
+router.put('/display-prefs', userChatLimiter, putDisplayPrefs);
+router.get('/conversations/:conversationId/translate-prefs', getTranslatePrefs);
+router.put('/conversations/:conversationId/translate-prefs', userChatLimiter, putTranslatePrefs);
 
 // GET /api/messages/guest-inquiries - profile visitors without accounts (helper inbox)
 router.get('/guest-inquiries', getGuestInquiries);
