@@ -51,7 +51,7 @@ const T = Object.freeze({
   // D-1574: a new payout account starts a 24 h cash-out cool-down. The
   // owner is told at once so a change they did not make can be reported.
   payout_security_hold: {
-    en: ['Cash-outs pause for a day after a new payout account', 'A payout account ending in {last4} was added to your OxSteed Credit balance. For your safety, cash-outs to it open {hours} hours after it was added. If you did not add this account, contact OxSteed support right away.'],
+    en: ['Payouts pause for a day after a new payout account', 'A payout account ending in {last4} was added to your OxSteed Credit balance. For your safety, payouts to it open {hours} hours after it was added. If you did not add this account, contact OxSteed support right away.'],
     es: ['Los retiros se pausan un día tras agregar una cuenta de pago', 'Se agregó una cuenta de pago terminada en {last4} a tu saldo de Crédito OxSteed. Por tu seguridad, los retiros a esa cuenta se habilitan {hours} horas después de agregarla. Si no agregaste esta cuenta, contacta de inmediato al soporte de OxSteed.'],
     fr: ['Les retraits sont suspendus un jour après l’ajout d’un compte de versement', 'Un compte de versement se terminant par {last4} a été ajouté à votre solde Crédit OxSteed. Pour votre sécurité, les retraits vers ce compte s’ouvrent {hours} heures après son ajout. Si vous n’avez pas ajouté ce compte, contactez immédiatement le support OxSteed.'],
     ht: ['Y ap kanpe rale lajan pandan yon jou apre yo ajoute yon nouvo kont peman', 'Yo ajoute yon kont peman ki fini ak {last4} nan balans Kredi OxSteed ou. Pou sekirite ou, ou ka rale lajan sou li {hours} èdtan apre yo te ajoute l. Si se pa ou ki te ajoute kont sa a, kontakte sipò OxSteed touswit.'],

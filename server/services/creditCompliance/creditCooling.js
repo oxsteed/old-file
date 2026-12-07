@@ -74,7 +74,7 @@ async function factsFor(client, userId) {
     const { rows: cb } = await db.query(
       `SELECT COUNT(*)::int AS n FROM oxsteed_credit_disputes
         WHERE customer_id = $1 AND dispute_type = 'chargeback'
-          AND created_at > NOW() - ($2::int * INTERVAL '1 day')`,
+          AND opened_at > NOW() - ($2::int * INTERVAL '1 day')`,
       [userId, config().chargebackLookbackDays],
     );
     recentChargebacks = Number(cb[0]?.n || 0);
@@ -139,6 +139,11 @@ async function assertLoadCooled(client, { customerId, amountCents, currencyCode 
 /**
  * D-1574: after a new payout destination is added, every cash-out waits a
  * security cool-down (the owner is alerted at once and can react).
+ * Direct guard for callers that need a hard rejection. The cash-out
+ * request path enforces the same window as an availability delay on the
+ * first payout instead (loadPayableDestination), so the unverified
+ * destination error keeps precedence and a new destination never freezes
+ * cash-outs to proven ones.
  */
 async function assertPayoutSecurityCooldown(client, { userId }) {
   const hours = config().securityCooldownHours;

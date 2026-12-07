@@ -72,7 +72,7 @@ async function factsFor(client, userId) {
     const { rows: cb } = await db.query(
       `SELECT COUNT(*)::int AS n FROM oxsteed_credit_disputes
         WHERE customer_id = $1 AND dispute_type = 'chargeback'
-          AND created_at > NOW() - ($2::int * INTERVAL '1 day')`,
+          AND opened_at > NOW() - ($2::int * INTERVAL '1 day')`,
       [userId, config().chargebackLookbackDays],
     );
     recentChargebacks = Number(cb[0]?.n || 0);

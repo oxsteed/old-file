@@ -207,10 +207,11 @@ async function requestCashout({ user, amountMinor, destinationId, idempotencyKey
 
   // #76 (D-1566): the cash-out direction can be paused on its own.
   await require('./creditDirectionFreezeService').assertDirectionOpen(pool, 'cash_out');
-  // D-1574: cash-out waits a security cool-down after a payout account
-  // is added. Checked before step-up so a held request never demands a
-  // challenge for money that cannot move yet.
-  await require('./creditCompliance/creditCooling').assertPayoutSecurityCooldown(pool, { userId: user.id });
+  // D-1574: the 24 h security cool-down after a payout account is added
+  // is enforced as an availability delay on the first payout inside
+  // loadPayableDestination, not as a rejection here, so an unverified
+  // destination still reports cashout_destination_unverified and a
+  // newly added destination never freezes cash-outs to proven ones.
 
   // Step-up for large amounts, in the payout currency.
   const pre = await getEligibility(pool, user.id);
