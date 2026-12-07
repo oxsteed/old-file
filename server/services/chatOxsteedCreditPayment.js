@@ -232,6 +232,9 @@ function toPublicPaymentRequestCard(row) {
     credit_txn_id: row.credit_txn_id,
     expires_at: row.expires_at || null,
     created_at: row.created_at,
+    // Slice E (item 45): a customer-created tip is a payment request of
+    // type tip paid through the existing credit-pay path.
+    request_type: row.request_type || 'payment',
   };
 }
 
