@@ -199,6 +199,9 @@ router.get('/quotes/history', chatLimiter, authenticate, chatQuotes.listHistory)
 router.get('/quotes/guest-history', chatLimiter, optionalAuth, chatQuotes.listGuestHistory);
 router.post('/quotes/share', chatLimiter, authenticate, requireHelperQuoteCapability, chatQuotes.shareQuote);
 router.get('/quotes/:kind/:id', chatLimiter, optionalAuth, chatQuotes.getQuote);
+// Slice E (item 48): price-change history walks the quote revision chain.
+const msgMoney = require('../controllers/msgMoneyController');
+router.get('/quotes/:kind/:id/price-history', chatLimiter, authenticate, msgMoney.getQuotePriceHistory);
 router.post('/quotes/:kind/:id/respond', chatLimiter, optionalAuth, chatQuotes.respondQuote);
 router.post('/quotes/:kind/:id/revise', chatLimiter, authenticate, requireHelperQuoteCapability, chatQuotes.reviseQuote);
 router.post('/quotes/:kind/:id/schedule', chatLimiter, optionalAuth, chatQuotes.scheduleFromQuote);

@@ -53196,6 +53196,94 @@
     "reconnecting": "جارٍ إعادة الاتصال…",
     "confirmReconnect": "انقر مرة أخرى للتأكيد",
     "reconnectFailed": "فشلت إعادة الاتصال."
+  },
+  "msgMoney": {
+    "timeline": {
+      "label": "الجدول الزمني للحجز",
+      "quoted": "تم إرسال عرض السعر",
+      "accepted": "مقبول",
+      "scheduled": "مجدول",
+      "in_progress": "قيد التنفيذ",
+      "completed": "مكتمل"
+    },
+    "panel": {
+      "title": "تفاصيل المحادثة",
+      "contact": "جهة الاتصال",
+      "booking": "الحجز",
+      "totals": "إجماليات عرض السعر والدفع",
+      "payout": "الدفعة",
+      "unknownContact": "جهة اتصال غير معروفة",
+      "noJob": "لا توجد مهمة مرتبطة بهذه المحادثة.",
+      "noBookingYet": "لا يوجد حجز بعد.",
+      "quoted": "عرض السعر",
+      "accepted": "مقبول",
+      "paid": "مدفوع",
+      "open": "مفتوح",
+      "unpaid": "غير مدفوع: {{amount}}",
+      "loadFailed": "تعذر تحميل تفاصيل المحادثة."
+    },
+    "pay": {
+      "shortcut": "ادفع {{amount}}"
+    },
+    "payout": {
+      "none": "لا توجد دفعة لهذه المحادثة بعد.",
+      "payable_created": "تم إنشاء الدفعة: {{amount}}",
+      "marked_paid": "تم وضع علامة مدفوع: {{amount}}",
+      "void": "الدفعة ملغاة"
+    },
+    "tip": {
+      "title": "إضافة إكرامية",
+      "hint": "اشكر مساعدك على مهمة مكتملة. تدفع الإكرامية برصيد أوكستيد.",
+      "amountLabel": "مبلغ الإكرامية (دولار أمريكي)",
+      "add": "أضف الإكرامية",
+      "invalidAmount": "أدخل إكرامية بين 1 و1000 دولار.",
+      "failed": "تعذر إضافة الإكرامية. حاول مرة أخرى.",
+      "requestEyebrow": "طلب إكرامية"
+    },
+    "quote": {
+      "expiresInDays": "ينتهي خلال {{count}} أيام",
+      "expiresInHours": "ينتهي خلال {{count}} ساعات",
+      "expiresInMinutes": "ينتهي خلال {{count}} دقائق"
+    },
+    "refund": {
+      "label": "استرداد",
+      "refunded": "تم الاسترداد",
+      "partially_refunded": "تم الاسترداد جزئيا",
+      "failed": "فشل الاسترداد"
+    },
+    "checklist": {
+      "title": "قائمة المهام",
+      "progress": "{{done}} من {{total}} مكتملة",
+      "empty": "لا توجد عناصر بعد. أضف العنصر الأول أدناه.",
+      "loadFailed": "تعذر تحميل القائمة.",
+      "saveFailed": "تعذر الحفظ. حاول مرة أخرى.",
+      "toggle": "تبديل {{label}}",
+      "kinds": {
+        "parts_ordered": "القطع المطلوبة",
+        "arrival_time": "وقت الوصول",
+        "completion_photo": "صور الإنجاز",
+        "note": "ملاحظة"
+      },
+      "kindLabel": "النوع",
+      "labelLabel": "العنصر",
+      "labelPlaceholder": "مثال: تم طلب صمام بديل",
+      "detailLabel": "التفاصيل",
+      "detailPlaceholder": "تفاصيل اختيارية",
+      "add": "أضف عنصرا",
+      "sharedNote": "مرئية لكلا طرفي هذه المحادثة."
+    },
+    "priceHistory": {
+      "show": "سجل الأسعار",
+      "failed": "تعذر تحميل سجل الأسعار.",
+      "version": "الإصدار {{version}}",
+      "original": "الأصلي"
+    },
+    "booking": {
+      "reschedule": "إعادة الجدولة",
+      "rescheduleProposed": "تم اقتراح موعد جديد. سيؤكد الطرف الآخر.",
+      "currentSlot": "الموعد الحالي: {{date}} {{start}} إلى {{end}}",
+      "currentSlotOption": "الموعد الحالي"
+    }
   }
 ,
 

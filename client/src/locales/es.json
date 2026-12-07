@@ -53082,6 +53082,94 @@
     "reconnecting": "Reconectando…",
     "confirmReconnect": "Haz clic de nuevo para confirmar",
     "reconnectFailed": "No se pudo reconectar."
+  },
+  "msgMoney": {
+    "timeline": {
+      "label": "Cronologia de la reserva",
+      "quoted": "Cotizado",
+      "accepted": "Aceptado",
+      "scheduled": "Programado",
+      "in_progress": "En curso",
+      "completed": "Completado"
+    },
+    "panel": {
+      "title": "Detalles de la conversacion",
+      "contact": "Contacto",
+      "booking": "Reserva",
+      "totals": "Totales de cotizacion y pago",
+      "payout": "Pago al proveedor",
+      "unknownContact": "Contacto desconocido",
+      "noJob": "No hay trabajo vinculado a esta conversacion.",
+      "noBookingYet": "Aun no hay reserva.",
+      "quoted": "Cotizado",
+      "accepted": "Aceptado",
+      "paid": "Pagado",
+      "open": "Pendiente",
+      "unpaid": "Pendiente: {{amount}}",
+      "loadFailed": "No se pudieron cargar los detalles de la conversacion."
+    },
+    "pay": {
+      "shortcut": "Pagar {{amount}}"
+    },
+    "payout": {
+      "none": "Aun no hay pago para esta conversacion.",
+      "payable_created": "Pago creado: {{amount}}",
+      "marked_paid": "Marcado como pagado: {{amount}}",
+      "void": "Pago anulado"
+    },
+    "tip": {
+      "title": "Agregar propina",
+      "hint": "Agradece a tu ayudante por un trabajo completado. La propina se paga con Credito OxSteed.",
+      "amountLabel": "Monto de la propina (USD)",
+      "add": "Agregar propina",
+      "invalidAmount": "Ingresa una propina entre $1 y $1,000.",
+      "failed": "No se pudo agregar la propina. Intentalo de nuevo.",
+      "requestEyebrow": "Solicitud de propina"
+    },
+    "quote": {
+      "expiresInDays": "Vence en {{count}} dias",
+      "expiresInHours": "Vence en {{count}} horas",
+      "expiresInMinutes": "Vence en {{count}} minutos"
+    },
+    "refund": {
+      "label": "Reembolso",
+      "refunded": "Reembolsado",
+      "partially_refunded": "Parcialmente reembolsado",
+      "failed": "El reembolso fallo"
+    },
+    "checklist": {
+      "title": "Lista del trabajo",
+      "progress": "{{done}} de {{total}} listos",
+      "empty": "Aun no hay elementos. Agrega el primero abajo.",
+      "loadFailed": "No se pudo cargar la lista.",
+      "saveFailed": "No se pudo guardar. Intentalo de nuevo.",
+      "toggle": "Marcar {{label}}",
+      "kinds": {
+        "parts_ordered": "Piezas pedidas",
+        "arrival_time": "Hora de llegada",
+        "completion_photo": "Fotos de finalizacion",
+        "note": "Nota"
+      },
+      "kindLabel": "Tipo",
+      "labelLabel": "Elemento",
+      "labelPlaceholder": "p. ej., valvula de repuesto pedida",
+      "detailLabel": "Detalle",
+      "detailPlaceholder": "Detalle opcional",
+      "add": "Agregar elemento",
+      "sharedNote": "Visible para ambas partes de esta conversacion."
+    },
+    "priceHistory": {
+      "show": "Historial de precios",
+      "failed": "No se pudo cargar el historial de precios.",
+      "version": "Version {{version}}",
+      "original": "original"
+    },
+    "booking": {
+      "reschedule": "Reprogramar",
+      "rescheduleProposed": "Reprogramacion propuesta. La otra parte confirmara.",
+      "currentSlot": "Horario actual: {{date}} {{start}} a {{end}}",
+      "currentSlotOption": "Horario actual"
+    }
   }
 ,
 

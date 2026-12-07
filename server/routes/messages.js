@@ -76,6 +76,15 @@ router.post('/jobs/:jobId/conversation', userChatLimiter, getOrCreateJobConversa
 // GET /api/messages/conversations/:conversationId/meta - conversation name, job title, business
 router.get('/conversations/:conversationId/meta', getConversationMeta);
 
+// Slice E (message page, items 41-50): money-and-booking context, shared
+// job checklist, and customer tips. All handlers are participant-checked.
+const msgMoney = require('../controllers/msgMoneyController');
+router.get('/conversations/:conversationId/money-context', msgMoney.getMoneyContext);
+router.get('/conversations/:conversationId/checklist', msgMoney.listChecklist);
+router.post('/conversations/:conversationId/checklist', userChatLimiter, msgMoney.addChecklistItem);
+router.patch('/conversations/:conversationId/checklist/:itemId', userChatLimiter, msgMoney.updateChecklistItem);
+router.post('/conversations/:conversationId/tip', userChatLimiter, msgMoney.requestTip);
+
 // GET /api/messages/conversations/:conversationId - Get messages for a conversation
 router.get('/conversations/:conversationId', getMessages);
 

@@ -53082,6 +53082,94 @@
     "reconnecting": "Reconnecting…",
     "confirmReconnect": "Click again to confirm",
     "reconnectFailed": "Reconnect failed."
+  },
+  "msgMoney": {
+    "timeline": {
+      "label": "Booking timeline",
+      "quoted": "Quoted",
+      "accepted": "Accepted",
+      "scheduled": "Scheduled",
+      "in_progress": "In progress",
+      "completed": "Completed"
+    },
+    "panel": {
+      "title": "Conversation details",
+      "contact": "Contact",
+      "booking": "Booking",
+      "totals": "Quote and payment totals",
+      "payout": "Payout",
+      "unknownContact": "Unknown contact",
+      "noJob": "No job linked to this conversation.",
+      "noBookingYet": "No booking yet.",
+      "quoted": "Quoted",
+      "accepted": "Accepted",
+      "paid": "Paid",
+      "open": "Open",
+      "unpaid": "Unpaid: {{amount}}",
+      "loadFailed": "Could not load conversation details."
+    },
+    "pay": {
+      "shortcut": "Pay {{amount}}"
+    },
+    "payout": {
+      "none": "No payout for this conversation yet.",
+      "payable_created": "Payable created: {{amount}}",
+      "marked_paid": "Marked paid: {{amount}}",
+      "void": "Payout void"
+    },
+    "tip": {
+      "title": "Add a tip",
+      "hint": "Thank your helper for a completed booking. The tip is paid with OxSteed Credit.",
+      "amountLabel": "Tip amount (USD)",
+      "add": "Add tip",
+      "invalidAmount": "Enter a tip between $1 and $1,000.",
+      "failed": "Could not add the tip. Try again.",
+      "requestEyebrow": "Tip request"
+    },
+    "quote": {
+      "expiresInDays": "Expires in {{count}} days",
+      "expiresInHours": "Expires in {{count}} hours",
+      "expiresInMinutes": "Expires in {{count}} minutes"
+    },
+    "refund": {
+      "label": "Refund",
+      "refunded": "Refunded",
+      "partially_refunded": "Partially refunded",
+      "failed": "Refund failed"
+    },
+    "checklist": {
+      "title": "Job checklist",
+      "progress": "{{done}} of {{total}} done",
+      "empty": "No checklist items yet. Add the first one below.",
+      "loadFailed": "Could not load the checklist.",
+      "saveFailed": "Could not save. Try again.",
+      "toggle": "Toggle {{label}}",
+      "kinds": {
+        "parts_ordered": "Parts ordered",
+        "arrival_time": "Arrival time",
+        "completion_photo": "Completion photos",
+        "note": "Note"
+      },
+      "kindLabel": "Type",
+      "labelLabel": "Item",
+      "labelPlaceholder": "e.g. Replacement valve ordered",
+      "detailLabel": "Detail",
+      "detailPlaceholder": "Optional detail",
+      "add": "Add item",
+      "sharedNote": "Visible to both sides of this conversation."
+    },
+    "priceHistory": {
+      "show": "Price history",
+      "failed": "Could not load price history.",
+      "version": "Version {{version}}",
+      "original": "original"
+    },
+    "booking": {
+      "reschedule": "Reschedule",
+      "rescheduleProposed": "Reschedule proposed. The other side will confirm.",
+      "currentSlot": "Current slot: {{date}} {{start}} to {{end}}",
+      "currentSlotOption": "Current slot"
+    }
   }
 ,
 

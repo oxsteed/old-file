@@ -29,6 +29,8 @@ import {
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
 import useMessageShortcuts from '../../hooks/useMessageShortcuts';
+import MessageContextPanel from './MessageContextPanel';
+import './MsgMoney.css';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
@@ -751,7 +753,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}`}>
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId ? ' has-context-panel' : ''}`}>
           {showStandaloneEmpty ? (
             loadError ? (
               <section className="messages-empty messages-empty--error" role="alert">
@@ -972,6 +974,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </div>
             )}
           </div>
+
+          {/* Slice E (item 41): persistent right-hand context panel. */}
+          {hasThread && conversationId && !selectedGuestId ? (
+            <MessageContextPanel conversationId={conversationId} role={threadRole} />
+          ) : null}
             </>
           )}
         </div>
