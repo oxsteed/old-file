@@ -1,5 +1,8 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
+const { sendNotification } = require('../services/notificationService');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
 const {
@@ -32,6 +35,54 @@ const REFERRAL_STATUSES = [
 
 const PAYING_STATUSES = new Set(['engaged', 'won']);
 const isAdmin = (user) => ['admin', 'super_admin'].includes(user.role);
+
+// G10-19 / G10-A2 (Dec 6 Group 10 audit): a consultant decision notice is
+// best-effort and fires only after the decision transaction commits, so a
+// delivery failure never fails or rolls back the decision. Mirrors the
+// proposal-decision notifications in consultantProposalController.js.
+async function notifyConsultantOfDecision({ userId, type, data, actionUrl, idempotencyKey }) {
+  if (!userId) return;
+  try {
+    const result = await sendNotification({
+      userId, type, data, action_url: actionUrl, idempotencyKey,
+    });
+    if (result && result.success !== true) {
+      logger.warn('Failed to notify consultant of decision', { type, userId, error: result.error || 'send_failed' });
+    }
+  } catch (err) {
+    logger.warn('Failed to notify consultant of decision', { type, userId, error: err.message });
+  }
+}
+
+async function emailConsultantOfDecision({ email, firstName, subject, intro, lines }) {
+  if (!email) return;
+  try {
+    const rendered = renderOxSteedEmail({
+      language: 'en',
+      preheader: subject,
+      eyebrow: 'OXSTEED CONSULTING',
+      title: subject,
+      intro,
+      details: lines,
+      footerText: 'The OxSteed Team',
+    });
+    await sendEmail({ to: email, subject, html: rendered.html, text: rendered.text });
+  } catch (err) {
+    logger.warn('Failed to email consultant decision notice', { email, error: err.message });
+  }
+}
+
+async function loadConsultantContact(userId) {
+  const { rows } = await db.query(
+    `SELECT email, first_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
+    [userId]
+  );
+  return rows[0] || null;
+}
+
+function consultantDashboardUrl() {
+  return '/consulting/contractor-dashboard';
+}
 
 function splitList(value) {
   if (Array.isArray(value)) {
@@ -731,19 +782,78 @@ exports.decideConsultantProfileApproval = async (req, res) => {
     }
     const note = req.body?.note == null ? null : String(req.body.note).trim().slice(0, 1000) || null;
     const status = action === 'approve' ? 'approved' : 'declined';
-    const { rows } = await db.query(
-      `UPDATE consultant_contractor_profiles
-       SET approval_status = $2,
-           approval_decided_at = NOW(),
-           approval_decided_by = $3,
-           approval_note = $4,
-           updated_at = NOW()
-       WHERE user_id = $1
-       RETURNING *`,
-      [req.params.userId, status, req.user.id, note]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Consultant profile not found.' });
-    return res.json({ profile: rows[0] });
+
+    // G10-19 (Dec 6 Group 10 audit): decisions are locked to pending
+    // profiles (D-1405), and the decision plus its audit row commit
+    // together — an unaudited approval is a 500, never a silent state
+    // change. The row is locked so two admins cannot decide the same
+    // profile concurrently.
+    const outcome = await withTransaction(db, async (client) => {
+      const { rows: [current] } = await client.query(
+        `SELECT approval_status FROM consultant_contractor_profiles WHERE user_id = $1 FOR UPDATE`,
+        [req.params.userId]
+      );
+      if (!current) return { notFound: true };
+      if (current.approval_status !== 'pending') {
+        return { conflict: true, status: current.approval_status };
+      }
+      const { rows } = await client.query(
+        `UPDATE consultant_contractor_profiles
+           SET approval_status = $2,
+               approval_decided_at = NOW(),
+               approval_decided_by = $3,
+               approval_note = $4,
+               updated_at = NOW()
+         WHERE user_id = $1
+         RETURNING *`,
+        [req.params.userId, status, req.user.id, note]
+      );
+      await logAdminAction({
+        adminId: req.user.id,
+        action: action === 'approve' ? 'consultant_profile_approved' : 'consultant_profile_declined',
+        targetType: 'consultant',
+        targetId: req.params.userId,
+        description: action === 'approve'
+          ? `Approved consultant profile for ${req.params.userId}`
+          : `Declined consultant profile for ${req.params.userId}`,
+        before: { approval_status: 'pending' },
+        after: { approval_status: status, note },
+        req,
+        client,
+        throwOnError: true,
+      });
+      return { profile: rows[0] };
+    });
+
+    if (outcome.notFound) return res.status(404).json({ error: 'Consultant profile not found.' });
+    if (outcome.conflict) return res.status(409).json({ error: `Consultant profile is already ${outcome.status}.` });
+
+    // Notify after the transaction commits: the consultant hears the
+    // decision in-app and by email, with the admin's note when present.
+    const contact = await loadConsultantContact(req.params.userId);
+    const type = action === 'approve' ? 'consultant_profile_approved' : 'consultant_profile_declined';
+    await notifyConsultantOfDecision({
+      userId: req.params.userId,
+      type,
+      data: { approval_status: status, ...(note ? { decision_note: note } : {}) },
+      actionUrl: consultantDashboardUrl(),
+      idempotencyKey: `consultant-profile-${action}:${req.params.userId}`,
+    });
+    await emailConsultantOfDecision({
+      email: contact?.email,
+      firstName: contact?.first_name,
+      subject: action === 'approve'
+        ? 'Your consultant profile was approved'
+        : 'Your consultant profile was declined',
+      intro: action === 'approve'
+        ? `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile was approved. You can now be matched to paying referrals.`
+        : `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile was declined. See the note below for what to change, then update your profile and apply again.`,
+      lines: [
+        { label: 'Decision', value: action === 'approve' ? 'Approved' : 'Declined' },
+        ...(note ? [{ label: 'Note from OxSteed', value: note }] : []),
+      ],
+    });
+    return res.json({ profile: outcome.profile });
   } catch (err) {
     logger.error('decideConsultantProfileApproval error', { err });
     return res.status(500).json({ error: 'Failed to decide consultant profile.' });
@@ -780,6 +890,13 @@ exports.decideCutRequest = async (req, res) => {
         [requestId]
       );
       if (!request) return { notFound: true };
+      // G10-A1 (Dec 6 Group 10 audit): an admin who is also a consultant
+      // cannot approve or deny their own below-floor cut request. A
+      // self-granted 0 bps cut would pay 0% OxSteed share on every future
+      // referral, single-party and invisible in the trail (D-1407).
+      if (String(request.consultant_id) === String(req.user.id)) {
+        return { selfDecision: true, consultantId: request.consultant_id };
+      }
       if (request.status !== 'pending') {
         return { conflict: true, status: request.status };
       }
@@ -841,7 +958,55 @@ exports.decideCutRequest = async (req, res) => {
     });
 
     if (result.notFound) return res.status(404).json({ error: 'Cut request not found.' });
+    if (result.selfDecision) {
+      // The blocked attempt is audit-visible even though no decision
+      // happened: best-effort row, never blocks the 409 itself.
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'consultant_cut_self_decision_blocked',
+        targetType: 'consultant',
+        targetId: result.consultantId,
+        targetBigint: Number(requestId),
+        description: `Admin ${req.user.id} attempted to decide their own below-floor cut request ${requestId}`,
+        before: { status: 'pending' },
+        after: { status: 'pending', blocked: 'self_decision' },
+        req,
+      });
+      return res.status(409).json({ error: 'You cannot decide your own cut request.', code: 'cut_self_decision' });
+    }
     if (result.conflict) return res.status(409).json({ error: `Cut request already ${result.status}.` });
+
+    // G10-A2 (Dec 6 Group 10 audit): notify the consultant after the
+    // transaction commits, with the decision and the admin's note.
+    const contact = await loadConsultantContact(result.decided.consultant_id);
+    const cutType = action === 'approve' ? 'consultant_cut_approved' : 'consultant_cut_denied';
+    await notifyConsultantOfDecision({
+      userId: result.decided.consultant_id,
+      type: cutType,
+      data: {
+        request_id: Number(requestId),
+        requested_cut_bps: result.decided.requested_cut_bps,
+        ...(note ? { decision_note: note } : {}),
+      },
+      actionUrl: consultantDashboardUrl(),
+      idempotencyKey: `consultant-cut-${action}:${requestId}`,
+    });
+    const requestedPct = ((Number(result.decided.requested_cut_bps) || 0) / 100).toFixed(2);
+    await emailConsultantOfDecision({
+      email: contact?.email,
+      firstName: contact?.first_name,
+      subject: action === 'approve'
+        ? 'Your below-floor cut request was approved'
+        : 'Your below-floor cut request was denied',
+      intro: action === 'approve'
+        ? `Hi ${contact?.first_name || 'there'}, your request for a ${requestedPct}% OxSteed cut was approved. It now applies to your future referrals.`
+        : `Hi ${contact?.first_name || 'there'}, your request for a ${requestedPct}% OxSteed cut was denied. Your current cut stays in place.`,
+      lines: [
+        { label: 'Decision', value: action === 'approve' ? 'Approved' : 'Denied' },
+        { label: 'Requested cut', value: `${requestedPct}%` },
+        ...(note ? [{ label: 'Note from OxSteed', value: note }] : []),
+      ],
+    });
     return res.json({ request: result.decided, profile: result.updatedProfile || undefined });
   } catch (err) {
     logger.error('decideCutRequest error', { err });

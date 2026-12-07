@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
-const { requireAdmin } = require('../middleware/adminAuth');
+const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const controller = require('../controllers/consultantNetworkController');
 const screeningController = require('../controllers/consultantScreeningController');
@@ -106,11 +106,15 @@ router.get('/practice/support', authenticate, practiceController.listSupportInta
 // Public specialty profile (506). No auth: only approved, active profiles
 // are ever returned; anything else 404s.
 router.get('/public/:userId', controller.getPublicConsultantProfile);
-// Admin profile approval workflow (504).
+// Admin profile approval workflow (504). G10-19 (Dec 6 Group 10 audit):
+// deciding a profile is a review action, so it needs the
+// review_access_requests grant on top of admin (D-1406).
 router.get('/admin/profiles', authenticate, requireAdmin, controller.listConsultantProfilesForReview);
-router.post('/admin/profiles/:userId/decision', authenticate, requireAdmin, rejectImpersonated, controller.decideConsultantProfileApproval);
+router.post('/admin/profiles/:userId/decision', authenticate, requireAdmin, rejectImpersonated, requirePermission('review_access_requests'), controller.decideConsultantProfileApproval);
 // G10-8 (D-938, D-963): admin queue for below-floor cut requests.
+// G10-A1 (Dec 6 Group 10 audit): deciding a cut is a money decision, so
+// it needs the manage_operations grant (D-1408).
 router.get('/admin/cut-requests', authenticate, requireAdmin, controller.listPendingCutRequests);
-router.post('/admin/cut-requests/:requestId/decision', authenticate, requireAdmin, rejectImpersonated, controller.decideCutRequest);
+router.post('/admin/cut-requests/:requestId/decision', authenticate, requireAdmin, rejectImpersonated, requirePermission('manage_operations'), controller.decideCutRequest);
 
 module.exports = router;

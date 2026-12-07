@@ -258,7 +258,8 @@ exports.confirmPayment = async (req, res) => {
     }
 
     const { rows: ownership } = await db.query(
-      `SELECT cs.user_id, cp.amount_cents, cp.stripe_payment_intent_id
+      `SELECT cs.user_id, cp.amount_cents, cp.stripe_payment_intent_id,
+              COALESCE(css.consultant_assigned_id, cs.consultant_assigned_id) AS assigned_consultant_id
        FROM consulting_payments cp
        JOIN consulting_sessions_scheduled css ON cp.session_scheduled_id = css.id
        JOIN consulting_sessions cs ON css.session_id = cs.id
@@ -274,6 +275,19 @@ exports.confirmPayment = async (req, res) => {
     const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
     if (owned.user_id !== req.user.id && !isAdmin) {
       return res.status(403).json({ error: 'Not authorized for this payment' });
+    }
+
+    // G10-11 (Dec 6 Group 10 audit): re-run the paying-access gate here,
+    // before completing the charge. A grant revoked (or a profile declined)
+    // between intent creation and confirmation must block completion, or
+    // the client pays for a booking the consultant may no longer accept.
+    // Mirrors createPaymentIntent: admin callers bypass, and the gate only
+    // applies while enforcement is on. A blocked confirmation leaves the
+    // payment in 'processing' (the Stripe intent already succeeded
+    // client-side); it is not auto-refunded — see D-1403.
+    if (!isAdmin && owned.assigned_consultant_id && consultantEnforcement() === 'enforce') {
+      const decision = await checkPayingAccess(owned.assigned_consultant_id);
+      if (!decision.allowed) return res.status(409).json(bookingDenial(decision));
     }
 
     const paymentIntent = await stripe.paymentIntents.retrieve(owned.stripe_payment_intent_id);
