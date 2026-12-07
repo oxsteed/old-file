@@ -27,10 +27,15 @@ import {
 } from '../../utils/inboxRole';
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
+// Slice J (items 92, 95, 96, 99): pull-to-refresh, skeleton rows,
+// optimistic re-sort on send, compact list mode.
+import MobilePullToRefresh from './MobilePullToRefresh';
+import SkeletonRows from './SkeletonRows';
+import './MsgMobile.css';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
-import { resolveShellChrome, applyIncomingConversationUpdate } from './messengerShellState';
+import { resolveShellChrome, applyIncomingConversationUpdate, applySentConversationUpdate } from './messengerShellState';
 import {
   archiveBusinessConversation,
   getBusinessConversations,
@@ -105,6 +110,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
+  // Slice J, item 99: compact list mode, persisted per browser.
+  const [compactListMode, setCompactListMode] = useState(() => {
+    try { return localStorage.getItem('oxs:msg-compact-list') === 'on'; } catch { return false; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('oxs:msg-compact-list', compactListMode ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [compactListMode]);
 
   // Dependencies are evaluated during render, so initialize the list state
   // before registering its ref mirror effect.
@@ -265,6 +278,23 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     window.addEventListener('oxsteed:messages-read', refreshAfterRead);
     return () => window.removeEventListener('oxsteed:messages-read', refreshAfterRead);
   }, [fetchConversations]);
+
+  // Slice J, item 96: optimistic re-sort on send. The thread dispatches
+  // oxs:conversation-sent the moment the user sends; the list jumps to
+  // the top immediately instead of waiting for the socket echo.
+  useEffect(() => {
+    const handleSent = (event) => {
+      const id = String(event?.detail?.conversationId || '');
+      if (!id) return;
+      const updated = applySentConversationUpdate(conversationsRef.current, id, {
+        lastMessage: event?.detail?.message?.content,
+        lastMessageAt: event?.detail?.message?.created_at,
+      });
+      if (updated) setConversations(updated);
+    };
+    window.addEventListener('oxs:conversation-sent', handleSent);
+    return () => window.removeEventListener('oxs:conversation-sent', handleSent);
+  }, []);
 
   // Targeted list update for an inbound socket message: refresh the
   // conversation's snippet/timestamp and re-sort. Falls back to a full
@@ -679,6 +709,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               <RefreshCw size={15} />
               {t('messages.refresh')}
             </button>
+            {/* Slice J, item 99: compact list mode for many conversations. */}
+            <button
+              type="button"
+              onClick={() => setCompactListMode((value) => !value)}
+              aria-pressed={compactListMode}
+              title={compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')} data-track="ui.ff5a46a66a.16"
+            >
+              {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
+            </button>
             <details className="messages-more-details">
               <summary>{t('messages.shell.moreActions')}</summary>
               <div className="messages-more-menu" role="menu">
@@ -759,6 +798,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     items={filteredArchivedConversations}
                     selectedId={selectedId}
                     onSelect={handleOpen}
+                    className={compactListMode ? 'msg-compact' : ''}
                     onRestore={(conversation) => restoreArchived(conversation.id)}
                     restorePendingId={archiveActionId}
                     restoreLabel={t('messages.restore')}
@@ -777,10 +817,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 </>
               )
             ) : loading || starting ? (
-              <div className="messages-loading" role="status">
-                <div className="messages-spinner" aria-hidden="true" />
-                <p>{starting ? t('messages.startingConversation') : t('common.loading')}</p>
-              </div>
+              starting ? (
+                <div className="messages-loading" role="status">
+                  <div className="messages-spinner" aria-hidden="true" />
+                  <p>{t('messages.startingConversation')}</p>
+                </div>
+              ) : (
+                /* Slice J, item 95: skeleton rows while the first page loads. */
+                <SkeletonRows count={6} />
+              )
             ) : conversations.length === 0 && loadError ? (
               <div className="messages-empty compact">
                 <MessageSquare size={30} />
@@ -807,10 +852,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </div>
             ) : (
               <>
+                {/* Slice J, item 92: pull-to-refresh on the conversation list. */}
+                <MobilePullToRefresh
+                  onRefresh={() => fetchConversations()}
+                  refreshing={loading}
+                >
                 <ConversationList
                   items={filteredConversations}
                   selectedId={selectedId}
                   onSelect={handleOpen}
+                  className={compactListMode ? 'msg-compact' : ''}
                   getUnread={(conv) => parseInt(conv.unread_count, 10) > 0 || newInbound.has(String(conv.id))}
                 renderItem={(conv, { isActive, unread }) => {
                   const isNew = newInbound.has(String(conv.id));
@@ -859,6 +910,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   );
                 }}
               />
+                </MobilePullToRefresh>
               {convHasMore && (
                 <button
                   type="button"

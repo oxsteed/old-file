@@ -53054,5 +53054,31 @@
     "reconnecting": "Reconnecting…",
     "confirmReconnect": "Click again to confirm",
     "reconnectFailed": "Reconnect failed."
+  },
+  "msgMobile": {
+    "backToInbox": "Back to inbox",
+    "compactList": "Compact list",
+    "comfortableList": "Comfortable list",
+    "loadEarlierMessages": "Load earlier messages",
+    "pullToRefresh": "Pull down to refresh",
+    "releaseToRefresh": "Release to refresh",
+    "refreshing": "Refreshing...",
+    "waitingForConnection": "Waiting for connection",
+    "queuedMessages": "{{count}} message waiting to send",
+    "queuedMessages_plural": "{{count}} messages waiting to send",
+    "emojiPicker": "Emoji",
+    "attachPhoto": "Attach a photo",
+    "attachFile": "Attach a file",
+    "voiceNote": "Voice note",
+    "startRecording": "Record a voice note",
+    "stopRecording": "Stop recording",
+    "cancelRecording": "Cancel recording",
+    "recording": "Recording",
+    "voiceNotSupported": "Voice recording is not supported on this device.",
+    "voiceTooShort": "Voice note too short to send.",
+    "composerSheet": "Message composer",
+    "expandComposer": "Expand composer",
+    "collapseComposer": "Collapse composer",
+    "sendVoiceNote": "Send voice note"
   }
 }

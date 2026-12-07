@@ -53054,5 +53054,31 @@
     "reconnecting": "Reconnexion…",
     "confirmReconnect": "Cliquez à nouveau pour confirmer",
     "reconnectFailed": "La reconnexion a échoué."
+  },
+  "msgMobile": {
+    "backToInbox": "Retour à la boîte de réception",
+    "compactList": "Liste compacte",
+    "comfortableList": "Liste confortable",
+    "loadEarlierMessages": "Charger les messages précédents",
+    "pullToRefresh": "Tirez vers le bas pour actualiser",
+    "releaseToRefresh": "Relâchez pour actualiser",
+    "refreshing": "Actualisation...",
+    "waitingForConnection": "En attente de connexion",
+    "queuedMessages": "{{count}} message en attente d'envoi",
+    "queuedMessages_plural": "{{count}} messages en attente d'envoi",
+    "emojiPicker": "Emoji",
+    "attachPhoto": "Joindre une photo",
+    "attachFile": "Joindre un fichier",
+    "voiceNote": "Message vocal",
+    "startRecording": "Enregistrer un message vocal",
+    "stopRecording": "Arrêter l'enregistrement",
+    "cancelRecording": "Annuler l'enregistrement",
+    "recording": "Enregistrement",
+    "voiceNotSupported": "L'enregistrement vocal n'est pas pris en charge sur cet appareil.",
+    "voiceTooShort": "Message vocal trop court pour être envoyé.",
+    "composerSheet": "Rédacteur de message",
+    "expandComposer": "Agrandir le rédacteur",
+    "collapseComposer": "Réduire le rédacteur",
+    "sendVoiceNote": "Envoyer le message vocal"
   }
 }

@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw } from 'lucide-react';
+import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw, WifiOff } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
 import FinancialAdvisorPanel from '../FinancialAdvisorPanel';
 import ConversationComposer from './ConversationComposer';
+// Slice J (items 91-100): mobile sheet composer and virtualized list.
+import MobileComposerSheet from './MobileComposerSheet';
+import VirtualizedMessageList from './VirtualizedMessageList';
+import './MsgMobile.css';
 import { parseInlineAttachments, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
@@ -131,6 +135,8 @@ export default function ConversationThread({
     stickToBottom, messagesEndRef, threadRef, inputRef, isArchived,
     handleInputChange, handleBlur, sendMessage, retryMessage,
     handleThreadScroll, scrollToLatest, user,
+    // Slice J, item 93: offline outbox state for the waiting banner.
+    outboxPending, isOnline,
   } = chat;
 
   const artifactConversationId = isBusinessConversation ? legacyConversationId : conversationId;
@@ -288,6 +294,182 @@ export default function ConversationThread({
     );
   }
 
+  // Slice J, item 94: one bubble renderer, shared with the
+  // virtualized list so only visible bubbles mount.
+  const renderMessage = (msg) => {
+    const isMe = msg.sender_id === user?.id;
+    const isLastFromMe = showSeen && msg.id === lastSentByMe?.id;
+    const isEditing = editingId === msg.id;
+    const parsed = parseInlineAttachments(msg.content);
+    const attachments = [
+      ...(Array.isArray(msg.attachments) ? msg.attachments : []),
+      ...parsed.attachments,
+    ];
+    return (
+      <div className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}`}>
+        {!isMe && msg.sender_name && (
+          <span className="messages-bubble-author">{msg.sender_name}</span>
+        )}
+        {isEditing ? (
+          <div className="messages-edit-box">
+            <textarea
+              value={editText}
+              onChange={(event) => setEditText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault();
+                  handleSaveEdit(msg.id);
+                }
+                if (event.key === 'Escape') setEditingId(null);
+              }}
+              rows={2}
+              autoFocus
+            />
+            <div>
+              <button type="button" onClick={() => handleSaveEdit(msg.id)} data-track="ui.5e3226263f.11">{t('common.save')}</button>
+              <button type="button" onClick={() => setEditingId(null)} data-track="ui.5e3226263f.12">{t('common.cancel')}</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className={`messages-bubble ${isMe ? 'mine' : 'theirs'}${msg._failed ? ' failed' : ''}${msg._pending ? ' pending' : ''}`}>
+              {(() => {
+                const quoteParsed = parseQuoteMarker(msg.content);
+                const popParsed = parsePopMarker(msg.content);
+                const agreementParsed = parseAgreementMarker(msg.content);
+                const payReqParsed = parsePaymentRequestMarker(msg.content);
+                const bookingReqParsed = parseBookingRequestMarker(msg.content);
+                let displayText = parsed.text || msg.content || '';
+                if (quoteParsed) displayText = stripQuoteMarkers(displayText);
+                if (popParsed) displayText = stripPopMarkers(displayText);
+                if (agreementParsed) displayText = stripAgreementMarkers(displayText);
+                if (payReqParsed) displayText = stripPaymentRequestMarkers(displayText);
+                if (bookingReqParsed) displayText = stripBookingRequestMarkers(displayText);
+                return (
+                  <>
+                    {displayText ? (
+                      <AutoTranslatedMessage
+                        text={displayText}
+                        messageId={msg.id}
+                        enabled={translateEnabled}
+                        incomingOnly
+                        isOwnMessage={isMe}
+                      />
+                    ) : null}
+                    {quoteParsed ? (
+                      <QuoteCard
+                        markerText={msg.content}
+                        isProvider={canUseProviderTools}
+                        readOnly={isArchived}
+                        isAuthenticated
+                        guestVerified={false}
+                        conversationId={artifactConversationId}
+                        payeeBusinessId={businessId}
+                        payeeHelperId={helperId}
+                        onAccepted={(data) => {
+                          const q = data?.quote || data;
+                          if (q?.kind && q?.id) {
+                            setSchedulingQuote({ kind: q.kind, id: q.id, token: q.token });
+                            setShowQuoteSchedule(true);
+                          }
+                        }}
+                      />
+                    ) : null}
+                    {popParsed ? (
+                      <ProofOfPaymentCard
+                        markerText={msg.content}
+                        isProvider={canUseProviderTools}
+                        readOnly={isArchived}
+                        onRefundRequest={(target) => {
+                          setRefundTarget(target);
+                          setShowCreditRefund(true);
+                        }}
+                      />
+                    ) : null}
+                    {payReqParsed ? (
+                      <PaymentRequestCard
+                        markerText={msg.content}
+                        conversationId={artifactConversationId}
+                        isProvider={canUseProviderTools}
+                        readOnly={isArchived}
+                        isAuthenticated
+                        payeeBusinessId={businessId}
+                        payeeHelperId={helperId}
+                      />
+                    ) : null}
+                    {agreementParsed ? (
+                      <AgreementCard
+                        markerText={msg.content}
+                        isProvider={canUseProviderTools}
+                        readOnly={isArchived}
+                        isAuthenticated
+                      />
+                    ) : null}
+                    {bookingReqParsed ? (
+                      <BookingRequestCard
+                        markerText={msg.content}
+                        isProvider={canUseProviderTools}
+                        readOnly={isArchived}
+                        isAuthenticated
+                        conversationId={artifactConversationId}
+                        onProposeTime={({ booking }) => {
+                          setProposingBookingId(booking?.id || null);
+                          setSchedulingQuote(null);
+                          setShowQuoteSchedule(true);
+                        }}
+                      />
+                    ) : null}
+                  </>
+                );
+              })()}
+              <MessageAttachments attachments={attachments} />
+              {msg.updated_at && msg.updated_at > msg.created_at && (
+                <span className="messages-edited">{t('messages.edited')}</span>
+              )}
+            </div>
+            {!isBusinessConversation && !msg._pending && !msg._failed && (
+              <MessageReactions
+              conversationId={artifactConversationId}
+                messageId={msg.id}
+                reactions={msg.reactions || []}
+              />
+            )}
+            <div className="messages-bubble-meta">
+              {msg._queued && <span>{t('msgMobile.waitingForConnection')}</span>}
+              {!msg._queued && msg._pending && <span>{t('messages.sending')}</span>}
+              {msg._failed && (
+                <span className="failed">
+                  {t('messages.failed')}
+                  {!composerDisabled && (
+                    <button type="button" onClick={() => retryMessage(msg.id)} data-track="ui.5e3226263f.13">
+                      {t('messages.retry')}
+                    </button>
+                  )}
+                </span>
+              )}
+              {!msg._pending && !msg._failed && <span>{formatTime(msg.created_at)}</span>}
+              {isLastFromMe && !msg._pending && !msg._failed && (
+                <span className="seen">{t('messages.seen')}</span>
+              )}
+              <MessageBubbleActions
+                onCopy={() => navigator.clipboard.writeText(parsed.text || msg.content || '')}
+                onEdit={() => handleEditMessage(msg.id)}
+                onDelete={() => handleDeleteMessage(msg.id)}
+                onReport={() => setReportUserOpen(true)}
+                onBlock={handleBlockUser}
+                onUnblock={handleUnblockUser}
+                isBlockedByMe={blockedByMe}
+                canEdit={isMe && !isBusinessConversation}
+                canDelete={isMe && !isBusinessConversation}
+                canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
+
   const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked;
 
   return (
@@ -421,7 +603,7 @@ export default function ConversationThread({
             onClick={loadMoreMessages}
             disabled={olderLoading} data-track="ui.5e3226263f.10"
           >
-            {olderLoading ? t('messages.loadingMessages') : t('messages.loadMoreMessages')}
+            {olderLoading ? t('messages.loadingMessages') : t('msgMobile.loadEarlierMessages')}
           </button>
         )}
         {messages.length === 0 && (
@@ -429,178 +611,11 @@ export default function ConversationThread({
             {role === 'helper' ? t('messages.noMessagesReply') : t('messages.noMessagesStart')}
           </p>
         )}
-        {messages.map((msg) => {
-          const isMe = msg.sender_id === user?.id;
-          const isLastFromMe = showSeen && msg.id === lastSentByMe?.id;
-          const isEditing = editingId === msg.id;
-          const parsed = parseInlineAttachments(msg.content);
-          const attachments = [
-            ...(Array.isArray(msg.attachments) ? msg.attachments : []),
-            ...parsed.attachments,
-          ];
-          return (
-            <div key={msg.id} className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}`}>
-              {!isMe && msg.sender_name && (
-                <span className="messages-bubble-author">{msg.sender_name}</span>
-              )}
-              {isEditing ? (
-                <div className="messages-edit-box">
-                  <textarea
-                    value={editText}
-                    onChange={(event) => setEditText(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' && !event.shiftKey) {
-                        event.preventDefault();
-                        handleSaveEdit(msg.id);
-                      }
-                      if (event.key === 'Escape') setEditingId(null);
-                    }}
-                    rows={2}
-                    autoFocus
-                  />
-                  <div>
-                    <button type="button" onClick={() => handleSaveEdit(msg.id)} data-track="ui.5e3226263f.11">{t('common.save')}</button>
-                    <button type="button" onClick={() => setEditingId(null)} data-track="ui.5e3226263f.12">{t('common.cancel')}</button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className={`messages-bubble ${isMe ? 'mine' : 'theirs'}${msg._failed ? ' failed' : ''}${msg._pending ? ' pending' : ''}`}>
-                    {(() => {
-                      const quoteParsed = parseQuoteMarker(msg.content);
-                      const popParsed = parsePopMarker(msg.content);
-                      const agreementParsed = parseAgreementMarker(msg.content);
-                      const payReqParsed = parsePaymentRequestMarker(msg.content);
-                      const bookingReqParsed = parseBookingRequestMarker(msg.content);
-                      let displayText = parsed.text || msg.content || '';
-                      if (quoteParsed) displayText = stripQuoteMarkers(displayText);
-                      if (popParsed) displayText = stripPopMarkers(displayText);
-                      if (agreementParsed) displayText = stripAgreementMarkers(displayText);
-                      if (payReqParsed) displayText = stripPaymentRequestMarkers(displayText);
-                      if (bookingReqParsed) displayText = stripBookingRequestMarkers(displayText);
-                      return (
-                        <>
-                          {displayText ? (
-                            <AutoTranslatedMessage
-                              text={displayText}
-                              messageId={msg.id}
-                              enabled={translateEnabled}
-                              incomingOnly
-                              isOwnMessage={isMe}
-                            />
-                          ) : null}
-                          {quoteParsed ? (
-                            <QuoteCard
-                              markerText={msg.content}
-                              isProvider={canUseProviderTools}
-                              readOnly={isArchived}
-                              isAuthenticated
-                              guestVerified={false}
-                              conversationId={artifactConversationId}
-                              payeeBusinessId={businessId}
-                              payeeHelperId={helperId}
-                              onAccepted={(data) => {
-                                const q = data?.quote || data;
-                                if (q?.kind && q?.id) {
-                                  setSchedulingQuote({ kind: q.kind, id: q.id, token: q.token });
-                                  setShowQuoteSchedule(true);
-                                }
-                              }}
-                            />
-                          ) : null}
-                          {popParsed ? (
-                            <ProofOfPaymentCard
-                              markerText={msg.content}
-                              isProvider={canUseProviderTools}
-                              readOnly={isArchived}
-                              onRefundRequest={(target) => {
-                                setRefundTarget(target);
-                                setShowCreditRefund(true);
-                              }}
-                            />
-                          ) : null}
-                          {payReqParsed ? (
-                            <PaymentRequestCard
-                              markerText={msg.content}
-                              conversationId={artifactConversationId}
-                              isProvider={canUseProviderTools}
-                              readOnly={isArchived}
-                              isAuthenticated
-                              payeeBusinessId={businessId}
-                              payeeHelperId={helperId}
-                            />
-                          ) : null}
-                          {agreementParsed ? (
-                            <AgreementCard
-                              markerText={msg.content}
-                              isProvider={canUseProviderTools}
-                              readOnly={isArchived}
-                              isAuthenticated
-                            />
-                          ) : null}
-                          {bookingReqParsed ? (
-                            <BookingRequestCard
-                              markerText={msg.content}
-                              isProvider={canUseProviderTools}
-                              readOnly={isArchived}
-                              isAuthenticated
-                              conversationId={artifactConversationId}
-                              onProposeTime={({ booking }) => {
-                                setProposingBookingId(booking?.id || null);
-                                setSchedulingQuote(null);
-                                setShowQuoteSchedule(true);
-                              }}
-                            />
-                          ) : null}
-                        </>
-                      );
-                    })()}
-                    <MessageAttachments attachments={attachments} />
-                    {msg.updated_at && msg.updated_at > msg.created_at && (
-                      <span className="messages-edited">{t('messages.edited')}</span>
-                    )}
-                  </div>
-                  {!isBusinessConversation && !msg._pending && !msg._failed && (
-                    <MessageReactions
-                    conversationId={artifactConversationId}
-                      messageId={msg.id}
-                      reactions={msg.reactions || []}
-                    />
-                  )}
-                  <div className="messages-bubble-meta">
-                    {msg._pending && <span>{t('messages.sending')}</span>}
-                    {msg._failed && (
-                      <span className="failed">
-                        {t('messages.failed')}
-                        {!composerDisabled && (
-                          <button type="button" onClick={() => retryMessage(msg.id)} data-track="ui.5e3226263f.13">
-                            {t('messages.retry')}
-                          </button>
-                        )}
-                      </span>
-                    )}
-                    {!msg._pending && !msg._failed && <span>{formatTime(msg.created_at)}</span>}
-                    {isLastFromMe && !msg._pending && !msg._failed && (
-                      <span className="seen">{t('messages.seen')}</span>
-                    )}
-                    <MessageBubbleActions
-                      onCopy={() => navigator.clipboard.writeText(parsed.text || msg.content || '')}
-                      onEdit={() => handleEditMessage(msg.id)}
-                      onDelete={() => handleDeleteMessage(msg.id)}
-                      onReport={() => setReportUserOpen(true)}
-                      onBlock={handleBlockUser}
-                      onUnblock={handleUnblockUser}
-                      isBlockedByMe={blockedByMe}
-                      canEdit={isMe && !isBusinessConversation}
-                      canDelete={isMe && !isBusinessConversation}
-                      canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-          );
-        })}
+        <VirtualizedMessageList
+          messages={messages}
+          renderMessage={renderMessage}
+          scrollContainerRef={threadRef}
+        />
         {otherTyping && (
           <div className="messages-bubble-wrap theirs" aria-live="polite">
             <div className="messages-typing" aria-label={t('messages.typing')}>
@@ -846,23 +861,64 @@ export default function ConversationThread({
           ) : null}
         </div>
       ) : (
-        <ConversationComposer
-          conversationId={conversationId}
-          value={newMessage}
-          onChange={handleInputChange}
-          onBlur={handleBlur}
-          onSend={sendMessage}
-          sending={sending}
-          inputRef={inputRef}
-          starters={starters}
-          showStarters={messages.length === 0}
-          quickReplies={quickReplies}
-          placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
-          disabled={composerDisabled}
-          uploadAttachment={isBusinessConversation
-            ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
-            : undefined}
-        />
+        <>
+          {/* Slice J, item 93: visible "Waiting for connection" state. */}
+          {(outboxPending > 0 || !isOnline) && (
+            <div className="msg-offline-banner" role="status">
+              <WifiOff size={16} aria-hidden />
+              <span>{t('msgMobile.waitingForConnection')}</span>
+              {outboxPending > 0 && (
+                <span>
+                  {t('msgMobile.queuedMessages', { count: outboxPending })}
+                </span>
+              )}
+            </div>
+          )}
+          {/* Slice J, item 100: floating back button, mobile only (CSS). */}
+          {onBack && (
+            <button type="button" className="msg-back-fab" onClick={onBack} data-track="ui.5e3226263f.16">
+              <ArrowLeft size={16} aria-hidden />
+              {t('msgMobile.backToInbox')}
+            </button>
+          )}
+          <div className="msg-desktop-composer">
+            <ConversationComposer
+              conversationId={conversationId}
+              value={newMessage}
+              onChange={handleInputChange}
+              onBlur={handleBlur}
+              onSend={sendMessage}
+              sending={sending}
+              inputRef={inputRef}
+              starters={starters}
+              showStarters={messages.length === 0}
+              quickReplies={quickReplies}
+              placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+              disabled={composerDisabled}
+              uploadAttachment={isBusinessConversation
+                ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
+                : undefined}
+            />
+          </div>
+          {/* Slice J, item 91: bottom-sheet composer on mobile (CSS picks
+              one composer; both bind the same draft). */}
+          <MobileComposerSheet
+            conversationId={conversationId}
+            value={newMessage}
+            onChange={handleInputChange}
+            onBlur={handleBlur}
+            onSend={sendMessage}
+            sending={sending}
+            starters={starters}
+            showStarters={messages.length === 0}
+            quickReplies={quickReplies}
+            placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+            disabled={composerDisabled}
+            uploadAttachment={isBusinessConversation
+              ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
+              : undefined}
+          />
+        </>
       )}
 
       <FinancialAdvisorPanel isOpen={showAdvisor} onClose={() => setShowAdvisor(false)} />

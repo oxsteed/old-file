@@ -1,0 +1,362 @@
+/**
+ * Slice J (items 91-100): mobile and performance styles for the message
+ * page. Lives apart from SharedMessengerShell.css so slice J owns it
+ * outright. Theme tokens come from the messenger shell
+ * (--messenger-surface, --messenger-border, --messenger-text,
+ * --messenger-muted, --messenger-accent).
+ */
+
+.msg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Item 94: virtualization ─────────────────────────────── */
+.msg-virtual-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.msg-virtual-row {
+  flex: 0 0 auto;
+}
+
+.msg-virtual-spacer {
+  flex: 0 0 auto;
+  height: var(--msg-spacer-height, 0px);
+}
+
+/* ── Item 95: skeleton rows ──────────────────────────────── */
+.msg-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+}
+
+.msg-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.msg-skeleton-avatar {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--messenger-surface-raised);
+}
+
+.msg-skeleton-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.msg-skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--messenger-surface-raised);
+}
+
+.msg-skeleton-line-name {
+  width: 45%;
+}
+
+.msg-skeleton-line-preview {
+  width: 80%;
+}
+
+.msg-skeleton-time {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--messenger-surface-raised);
+}
+
+.msg-skeleton-avatar,
+.msg-skeleton-line,
+.msg-skeleton-time {
+  animation: msg-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes msg-skeleton-shimmer {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* ── Item 99: compact list mode ──────────────────────────── */
+.msg-compact .messages-row {
+  padding: 6px 12px;
+  gap: 8px;
+}
+
+.msg-compact .messages-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.8rem;
+}
+
+.msg-compact .messages-row-top {
+  font-size: 0.85rem;
+}
+
+.msg-compact .messages-preview,
+.msg-compact .messages-job,
+.msg-compact .messages-business {
+  display: none;
+}
+
+.msg-compact .messages-unread {
+  min-width: 18px;
+  height: 18px;
+  font-size: 0.65rem;
+}
+
+/* ── Item 92: pull-to-refresh ────────────────────────────── */
+.msg-pull-refresh {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.msg-pull-indicator {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  max-height: 0;
+  color: var(--messenger-muted);
+  font-size: 0.85rem;
+  transition: max-height 0.15s ease;
+}
+
+.msg-pull-indicator.msg-pull-pull,
+.msg-pull-indicator.msg-pull-release,
+.msg-pull-indicator.msg-pull-refreshing {
+  display: flex;
+  max-height: 40px;
+  padding: 8px 0;
+}
+
+.msg-pull-indicator.msg-pull-refreshing svg {
+  animation: msg-pull-spin 1s linear infinite;
+}
+
+@keyframes msg-pull-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Item 93: offline banner ─────────────────────────────── */
+.msg-offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fef3c7;
+  color: #92400e;
+  border-top: 1px solid #fcd34d;
+  font-size: 0.85rem;
+}
+
+.msg-offline-banner svg {
+  flex: 0 0 auto;
+}
+
+/* ── Item 91: bottom-sheet composer ──────────────────────── */
+/* Desktop first: the sheet is hidden, the standard composer shows. */
+.msg-mobile-sheet {
+  display: none;
+}
+
+.msg-mobile-sheet-handle {
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 4px;
+  border-radius: 2px;
+  background: var(--messenger-border);
+}
+
+.msg-mobile-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--messenger-border);
+}
+
+.msg-mobile-action-bar button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--messenger-text);
+  cursor: pointer;
+}
+
+.msg-mobile-action-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.msg-mobile-action-bar button.on {
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-accent);
+}
+
+.msg-mobile-action-hint {
+  flex: 1 1 auto;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--messenger-muted);
+}
+
+.msg-mobile-action-hint .over {
+  color: #dc2626;
+}
+
+.msg-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  padding: 8px;
+  border-top: 1px solid var(--messenger-border);
+  background: var(--messenger-surface-raised);
+}
+
+.msg-emoji-grid button {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.msg-emoji-grid button:active {
+  background: var(--messenger-surface);
+}
+
+.msg-voice-recording {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--messenger-border);
+  font-size: 0.9rem;
+}
+
+.msg-voice-dot {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #dc2626;
+  animation: msg-voice-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes msg-voice-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+
+.msg-voice-recording button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--messenger-text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.msg-voice-recording .msg-voice-stop {
+  margin-inline-start: auto;
+  border-color: var(--messenger-accent);
+  color: var(--messenger-accent);
+}
+
+/* ── Item 100: back-to-inbox floating button ─────────────── */
+.msg-back-fab {
+  display: none;
+}
+
+/* ── Mobile swap (matches the workspace 980px breakpoint) ── */
+@media (max-width: 980px) {
+  .msg-mobile-sheet {
+    display: block;
+    flex: 0 0 auto;
+    background: var(--messenger-surface);
+    border-top: 1px solid var(--messenger-border);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.12);
+  }
+
+  .msg-mobile-sheet .msg-mobile-sheet-row {
+    padding: 4px 8px;
+  }
+
+  .msg-desktop-composer {
+    display: none;
+  }
+
+  .msg-back-fab {
+    position: fixed;
+    left: 12px;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid var(--messenger-border);
+    border-radius: 999px;
+    background: var(--messenger-surface);
+    color: var(--messenger-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
+    cursor: pointer;
+  }
+
+  .msg-back-fab:active {
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-skeleton-avatar,
+  .msg-skeleton-line,
+  .msg-skeleton-time,
+  .msg-voice-dot,
+  .msg-pull-indicator.msg-pull-refreshing svg {
+    animation: none;
+  }
+}

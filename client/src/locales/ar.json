@@ -53168,5 +53168,31 @@
     "reconnecting": "جارٍ إعادة الاتصال…",
     "confirmReconnect": "انقر مرة أخرى للتأكيد",
     "reconnectFailed": "فشلت إعادة الاتصال."
+  },
+  "msgMobile": {
+    "backToInbox": "العودة إلى البريد الوارد",
+    "compactList": "قائمة مدمجة",
+    "comfortableList": "قائمة مريحة",
+    "loadEarlierMessages": "تحميل الرسائل الأقدم",
+    "pullToRefresh": "اسحب للأسفل للتحديث",
+    "releaseToRefresh": "أفلت للتحديث",
+    "refreshing": "جارٍ التحديث...",
+    "waitingForConnection": "بانتظار الاتصال",
+    "queuedMessages": "{{count}} رسالة بانتظار الإرسال",
+    "queuedMessages_plural": "{{count}} رسائل بانتظار الإرسال",
+    "emojiPicker": "رمز تعبيري",
+    "attachPhoto": "إرفاق صورة",
+    "attachFile": "إرفاق ملف",
+    "voiceNote": "رسالة صوتية",
+    "startRecording": "تسجيل رسالة صوتية",
+    "stopRecording": "إيقاف التسجيل",
+    "cancelRecording": "إلغاء التسجيل",
+    "recording": "جارٍ التسجيل",
+    "voiceNotSupported": "تسجيل الصوت غير مدعوم على هذا الجهاز.",
+    "voiceTooShort": "الرسالة الصوتية قصيرة جدًا للإرسال.",
+    "composerSheet": "محرر الرسائل",
+    "expandComposer": "توسيع المحرر",
+    "collapseComposer": "طي المحرر",
+    "sendVoiceNote": "إرسال الرسالة الصوتية"
   }
 }

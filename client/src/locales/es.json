@@ -53054,5 +53054,31 @@
     "reconnecting": "Reconectando…",
     "confirmReconnect": "Haz clic de nuevo para confirmar",
     "reconnectFailed": "No se pudo reconectar."
+  },
+  "msgMobile": {
+    "backToInbox": "Volver a la bandeja",
+    "compactList": "Lista compacta",
+    "comfortableList": "Lista cómoda",
+    "loadEarlierMessages": "Cargar mensajes anteriores",
+    "pullToRefresh": "Desliza hacia abajo para actualizar",
+    "releaseToRefresh": "Suelta para actualizar",
+    "refreshing": "Actualizando...",
+    "waitingForConnection": "Esperando conexión",
+    "queuedMessages": "{{count}} mensaje esperando para enviar",
+    "queuedMessages_plural": "{{count}} mensajes esperando para enviar",
+    "emojiPicker": "Emoji",
+    "attachPhoto": "Adjuntar una foto",
+    "attachFile": "Adjuntar un archivo",
+    "voiceNote": "Nota de voz",
+    "startRecording": "Grabar una nota de voz",
+    "stopRecording": "Detener la grabación",
+    "cancelRecording": "Cancelar la grabación",
+    "recording": "Grabando",
+    "voiceNotSupported": "La grabación de voz no es compatible con este dispositivo.",
+    "voiceTooShort": "La nota de voz es demasiado corta para enviar.",
+    "composerSheet": "Redactor de mensajes",
+    "expandComposer": "Ampliar el redactor",
+    "collapseComposer": "Contraer el redactor",
+    "sendVoiceNote": "Enviar nota de voz"
   }
 }

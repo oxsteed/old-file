@@ -53054,5 +53054,31 @@
     "reconnecting": "Ap rekonekte…",
     "confirmReconnect": "Klike ankò pou konfime",
     "reconnectFailed": "Rekoneksyon an echwe."
+  },
+  "msgMobile": {
+    "backToInbox": "Retounen nan bwat resepsyon an",
+    "compactList": "Lis kontra",
+    "comfortableList": "Lis konfòtab",
+    "loadEarlierMessages": "Chaje mesaj ki pi ansyen yo",
+    "pullToRefresh": "Rale anba pou mete ajou",
+    "releaseToRefresh": "Lage pou mete ajou",
+    "refreshing": "Mizajou an kou...",
+    "waitingForConnection": "Ap tann koneksyon",
+    "queuedMessages": "{{count}} mesaj ap tann pou voye",
+    "queuedMessages_plural": "{{count}} mesaj ap tann pou voye",
+    "emojiPicker": "Emoji",
+    "attachPhoto": "Tache yon foto",
+    "attachFile": "Tache yon fichye",
+    "voiceNote": "Nòt vokal",
+    "startRecording": "Anrejistre yon nòt vokal",
+    "stopRecording": "Sispann anrejistreman an",
+    "cancelRecording": "Anile anrejistreman an",
+    "recording": "Anrejistreman",
+    "voiceNotSupported": "Anrejistreman vokal pa sipòte sou aparèy sa a.",
+    "voiceTooShort": "Nòt vokal la twò kout pou voye.",
+    "composerSheet": "Redaktè mesaj",
+    "expandComposer": "Elaji redaktè a",
+    "collapseComposer": "Redui redaktè a",
+    "sendVoiceNote": "Voye nòt vokal la"
   }
 }

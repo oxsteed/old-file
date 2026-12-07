@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { MessageSquare, RotateCcw } from 'lucide-react';
 import { formatInboxTime } from '../../utils/inboxTimeFormat';
 import { conversationDisplayName, conversationPreview } from './messengerShellState';
+// Slice J, item 95: skeleton rows replace the full-page spinner.
+import SkeletonRows from './SkeletonRows';
 
 /**
  * Shared conversation list for /messages and Business Hub Deals.
@@ -24,12 +26,7 @@ export default function ConversationList({
   const { t } = useTranslation();
 
   if (loading) {
-    return (
-      <div className="messages-loading sms-list-loading">
-        <div className="messages-spinner" />
-        <p>{t('common.loading')}</p>
-      </div>
-    );
+    return <SkeletonRows count={6} />;
   }
 
   if (!items.length) {

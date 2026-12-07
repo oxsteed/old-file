@@ -9,6 +9,13 @@ import { toStoredAttachment } from '../utils/messageAttachments';
 import { createMessageRequestId } from '../lib/messageRequestId';
 import { sendBusinessMessage } from '../api/businessMessaging';
 import { resolveSendErrorState } from '../components/messaging/messengerShellState';
+import {
+  getBrowserOutboxQueue,
+  isOnline as isBrowserOnline,
+  subscribeConnection,
+} from '../components/messaging/OutboxQueue';
+import { triggerHaptic } from '../components/messaging/mobileHaptics';
+import { isOlderPage } from '../components/messaging/msgMobileUtils';
 
 const TYPING_EMIT_COOLDOWN = 2000;
 const TYPING_AUTO_CLEAR_MS = 5000; // clear indicator if no stop event received (e.g. disconnect)
@@ -69,6 +76,9 @@ export function useConversationChat(
   // Message history pagination (server limit/offset).
   const [olderLoading, setOlderLoading] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  // Slice J, item 93: offline outbox state (D-1544).
+  const [outboxPending, setOutboxPending] = useState(0);
+  const [online, setOnline] = useState(() => isBrowserOnline());
 
   const messagesEndRef = useRef(null);
   const threadRef = useRef(null);
@@ -82,10 +92,6 @@ export function useConversationChat(
   // socket echo of our own message arrives, we swap the oldest temp bubble out.
   const pendingTempRef = useRef(new Set());
   const pendingClientMessageRef = useRef(new Map());
-  // Server message ordering for pagination: 'asc' (oldest first) or 'desc'
-  // (newest first). Detected from the first page so load-more merges correctly
-  // whichever way the endpoint orders rows.
-  const serverOrderRef = useRef('asc');
 
   const { user } = useAuth();
   const draftKey = draftStorageKey(user?.id, conversationId, workspaceBusinessId);
@@ -120,7 +126,6 @@ export function useConversationChat(
     messageIdsRef.current = new Set();
     pendingTempRef.current = new Set();
     pendingClientMessageRef.current = new Map();
-    serverOrderRef.current = 'asc';
     setSendBlocked(false);
     setCounterpartInactive(false);
     setOlderLoading(false);
@@ -138,7 +143,9 @@ export function useConversationChat(
     try {
       setLoadError(false);
       const tabVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
-      const params = { limit: MESSAGE_PAGE_SIZE, offset: 0 };
+      // Slice J, item 97 (D-1546): newest page first so "Load earlier
+      // messages" loads genuinely earlier pages.
+      const params = { limit: MESSAGE_PAGE_SIZE, offset: 0, order: 'desc' };
       if (options.markRead ?? tabVisible) params.markRead = true;
       const res = workspaceBusinessId
         ? (await api.get(`/businesses/${workspaceBusinessId}/messages/${conversationId}`, { params })).data
@@ -147,12 +154,6 @@ export function useConversationChat(
         ? mapBusinessMessages(res?.messages)
         : (Array.isArray(res) ? res : []);
       messageIdsRef.current = new Set(data.map((m) => m.id));
-      // Detect the server's row ordering so load-more merges on the right end.
-      if (data.length > 1) {
-        const first = new Date(data[0]?.created_at).getTime();
-        const last = new Date(data[data.length - 1]?.created_at).getTime();
-        serverOrderRef.current = first > last ? 'desc' : 'asc';
-      }
       setHasMoreMessages(data.length >= MESSAGE_PAGE_SIZE);
       setMessages(data);
       const other = data.find(m => m.sender_id !== user?.id);
@@ -183,19 +184,22 @@ export function useConversationChat(
   useEffect(() => { fetchMessages(); }, [fetchMessages]);
 
   // ── History pagination: next page via the server's limit/offset params ──
-  // Prepends when the server orders newest-first, appends when oldest-first;
-  // the merged list is always chronological. Scroll position is preserved when
-  // older history is prepended above the viewport.
+  // Pages after the first hold older messages whichever way the endpoint
+  // orders rows; the merged list is always chronological. Scroll position
+  // is preserved when older history is prepended above the viewport
+  // (D-1547: content-based, so business threads whose controller reverses
+  // DESC rows to ASC are covered too).
   const loadMoreMessages = useCallback(async () => {
     if (!conversationId || olderLoading || !hasMoreMessages) return;
     const el = threadRef.current;
     const prevHeight = el ? el.scrollHeight : 0;
     const prevTop = el ? el.scrollTop : 0;
-    const prepend = serverOrderRef.current === 'desc';
     setOlderLoading(true);
     try {
       const offset = messages.filter((m) => !String(m.id).startsWith('temp_')).length;
-      const params = { limit: MESSAGE_PAGE_SIZE, offset };
+      // Newest-first paging (D-1546); the business endpoint ignores `order`
+      // and always returns its newest page first.
+      const params = { limit: MESSAGE_PAGE_SIZE, offset, order: 'desc' };
       // User-initiated and therefore foreground: read receipts follow the
       // same visibility rule as the initial load.
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
@@ -210,14 +214,21 @@ export function useConversationChat(
       const fresh = incoming.filter((m) => m && !messageIdsRef.current.has(m.id));
       fresh.forEach((m) => messageIdsRef.current.add(m.id));
       if (fresh.length > 0) {
+        const prepend = isOlderPage(fresh, messages);
         setMessages((prev) => {
-          const merged = prepend ? [...fresh, ...prev] : [...prev, ...fresh];
+          const merged = [...prev, ...fresh];
           merged.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
           return merged;
         });
         if (prepend && el) {
+          // Double rAF: the first frame lets React commit the prepended
+          // rows, the second measures the settled scroll height. With
+          // virtualization the restored position is approximate until the
+          // new batch is measured (D-1548).
           requestAnimationFrame(() => {
-            el.scrollTop = el.scrollHeight - prevHeight + prevTop;
+            requestAnimationFrame(() => {
+              el.scrollTop = el.scrollHeight - prevHeight + prevTop;
+            });
           });
         }
       }
@@ -358,6 +369,8 @@ export function useConversationChat(
       if (message.sender_id !== user?.id) {
         clearOtherTyping();
         markConversationRead();
+        // Slice J, item 98: haptic on new-message arrival.
+        triggerHaptic('receive');
       }
       if (message.sender_id !== user?.id && message.sender_name) {
         setOtherName((prev) => prev || message.sender_name);
@@ -375,6 +388,8 @@ export function useConversationChat(
       if (enriched.sender_id !== user?.id) {
         clearOtherTyping();
         markConversationRead();
+        // Slice J, item 98: haptic on new-message arrival.
+        triggerHaptic('receive');
       }
       if (enriched.sender_id !== user?.id && enriched.sender_name) {
         setOtherName((prev) => prev || enriched.sender_name);
@@ -524,7 +539,24 @@ export function useConversationChat(
   const handleBlur = () => stopTypingEmit();
 
   // ── Send ──────────────────────────────────────────────────────
-  const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId) => {
+  // Slice J, item 93: queued count for this thread only.
+  const refreshOutboxCount = useCallback(async () => {
+    const queue = getBrowserOutboxQueue();
+    if (!queue || !conversationId) {
+      setOutboxPending(0);
+      return;
+    }
+    try {
+      setOutboxPending(await queue.countFor(conversationId));
+    } catch {
+      // Outbox state is best effort; a failed count must not break sends.
+    }
+  }, [conversationId]);
+
+  // Returns true when the server accepted the message, false otherwise.
+  // `fromOutbox` skips re-enqueueing: a flushed entry is already queued
+  // and stays there until a flush attempt succeeds.
+  const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId, fromOutbox = false) => {
     try {
       const businessAttachments = attachments.map((attachment) => ({
         file_url: attachment.url,
@@ -556,6 +588,7 @@ export function useConversationChat(
       } else if (Array.isArray(warnings) && warnings.includes('off_platform_reminder')) {
         toast(t('paymentRail.chat.offPlatformReminder'), { icon: 'i', duration: 6000 });
       }
+      return true;
     } catch (err) {
       const terminalState = resolveSendErrorState(err);
       if (terminalState === 'blocked_by_user') {
@@ -567,7 +600,7 @@ export function useConversationChat(
           prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
         );
         toast.error(t('messages.blockedSendText'));
-        return;
+        return false;
       }
       if (terminalState === 'recipient_inactive') {
         setCounterpartInactive(true);
@@ -576,7 +609,7 @@ export function useConversationChat(
           prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
         );
         toast.error(t('messages.recipientInactiveText'));
-        return;
+        return false;
       }
       if (terminalState === 'conversation_blocked') {
         // Dec 1 audit batch (C2, D-1158): the conversation was blocked by
@@ -587,15 +620,34 @@ export function useConversationChat(
           prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
         );
         toast.error(t('messages.conversationBlockedText'));
-        return;
+        return false;
+      }
+      // Slice J, item 93: a send that fails while offline is queued, not
+      // failed. The bubble shows "Waiting for connection" until the flush.
+      if (!fromOutbox && !isBrowserOnline()) {
+        const queue = getBrowserOutboxQueue();
+        if (queue) {
+          try {
+            await queue.enqueue({ conversationId, content, attachments, clientMessageId, tempId });
+            pendingTempRef.current.delete(tempId);
+            setMessages((prev) =>
+              prev.map((m) => (m.id === tempId ? { ...m, _pending: true, _failed: false, _queued: true } : m))
+            );
+            await refreshOutboxCount();
+            return false;
+          } catch {
+            // Fall through to the failed state below.
+          }
+        }
       }
       console.error('[useConversationChat] send error:', err);
       pendingTempRef.current.delete(tempId);
       setMessages((prev) =>
         prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
       );
+      return false;
     }
-  }, [conversationId, replaceTempMessage, workspaceBusinessId, t]);
+  }, [conversationId, replaceTempMessage, workspaceBusinessId, t, refreshOutboxCount]);
 
   const sendMessage = useCallback(async ({ content, attachments } = {}) => {
     // Terminal states: the composer is disabled, so never attempt a send.
@@ -630,9 +682,75 @@ export function useConversationChat(
     setMessages((prev) => [...prev, optimisticMsg]);
     setSending(false);
     inputRef.current?.focus();
+    // Slice J, item 98: haptic on send.
+    triggerHaptic('send');
+    // Slice J, item 96: optimistic list re-sort. The workspace listens for
+    // this event and moves the conversation to the top immediately.
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('oxs:conversation-sent', {
+        detail: {
+          conversationId,
+          message: { content: text, created_at: optimisticMsg.created_at },
+        },
+      }));
+    }
+
+    // Slice J, item 93: offline sends queue in the outbox (D-1544) and
+    // flush when the connection returns; the bubble shows the waiting state.
+    if (!isBrowserOnline()) {
+      const queue = getBrowserOutboxQueue();
+      if (queue) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...m, _queued: true } : m))
+        );
+        try {
+          await queue.enqueue({
+            conversationId,
+            content: text,
+            attachments: storedAttachments,
+            clientMessageId,
+            tempId,
+          });
+          await refreshOutboxCount();
+        } catch {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
+          );
+        }
+        return;
+      }
+    }
 
     await sendContent(text, tempId, storedAttachments, clientMessageId);
-  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
+  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked, refreshOutboxCount]);
+
+  // Slice J, item 93: flush this thread's queued messages in FIFO order
+  // when the connection returns (or when the thread opens while online).
+  const flushOutbox = useCallback(async () => {
+    const queue = getBrowserOutboxQueue();
+    if (!queue || !conversationId) return;
+    const result = await queue.flushFor(conversationId, async (entry) => {
+      const ok = await sendContent(
+        entry.content,
+        entry.tempId || `temp_${entry.id}`,
+        entry.attachments || [],
+        entry.clientMessageId,
+        true,
+      );
+      if (!ok) throw new Error('Outbox send failed');
+    });
+    if (result.sent > 0) await refreshOutboxCount();
+  }, [conversationId, sendContent, refreshOutboxCount]);
+
+  useEffect(() => {
+    void refreshOutboxCount();
+    if (isBrowserOnline()) void flushOutbox();
+    const unsubscribe = subscribeConnection((isNowOnline) => {
+      setOnline(isNowOnline);
+      if (isNowOnline) void flushOutbox();
+    });
+    return unsubscribe;
+  }, [refreshOutboxCount, flushOutbox]);
 
   const handleSend = useCallback(async (e) => {
     e?.preventDefault?.();
@@ -706,6 +824,9 @@ export function useConversationChat(
     stickToBottom,
     isArchived,
     isBusinessConversation: Boolean(workspaceBusinessId),
+    // Slice J, item 93: offline outbox state for the waiting banner.
+    outboxPending,
+    isOnline: online,
     messagesEndRef,
     threadRef,
     inputRef,
