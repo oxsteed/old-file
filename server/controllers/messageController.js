@@ -352,6 +352,28 @@ const getConversations = async (req, res) => {
                 ELSE c.customer_id
               END AS other_user_id,
               j.title AS job_title,
+              j.status AS job_status,
+              j.scheduled_time AS job_scheduled_time,
+              -- Slice A (items 2, 5): booking status chip. Precedence:
+              -- Completed > Scheduled > Accepted > Quoted. business_quotes
+              -- rows carry no job_id, so only helper_quotes are consulted.
+              CASE
+                WHEN j.id IS NULL THEN NULL
+                WHEN j.status IN ('completed', 'closed') THEN 'completed'
+                WHEN j.status = 'in_progress' THEN 'scheduled'
+                WHEN j.status = 'accepted' AND j.scheduled_time IS NOT NULL THEN 'scheduled'
+                WHEN j.status = 'accepted' THEN 'accepted'
+                WHEN EXISTS (SELECT 1 FROM helper_quotes hq WHERE hq.job_id = j.id AND hq.status = 'accepted') THEN 'accepted'
+                WHEN EXISTS (SELECT 1 FROM helper_quotes hq WHERE hq.job_id = j.id AND hq.status = 'sent') THEN 'quoted'
+                WHEN j.status IN ('matched', 'published') THEN 'quoted'
+                ELSE NULL
+              END AS booking_status,
+              -- Slice A (item 1): needs-reply matches the header needsReply
+              -- count: last message is inbound and still unread.
+              (uc.cnt > 0 AND lm.sender_id IS NOT NULL AND lm.sender_id <> $1) AS needs_reply,
+              -- Slice A (items 3, 4): per-user pin/mute state for this row.
+              EXISTS (SELECT 1 FROM conversation_pins p WHERE p.user_id = $1 AND p.conversation_key = c.id::text) AS is_pinned,
+              EXISTS (SELECT 1 FROM conversation_mutes m WHERE m.user_id = $1 AND m.conversation_key = c.id::text) AS is_muted,
               lm.content AS last_message,
               lm.sender_id AS last_message_sender_id,
               -- helper's primary business name
