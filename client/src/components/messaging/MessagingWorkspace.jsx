@@ -17,7 +17,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../hooks/useSocket';
 import PageShell from '../PageShell';
 import PageMeta from '../PageMeta';
-import { formatInboxTime } from '../../utils/inboxTimeFormat';
 import { parseConversationStartParams, conversationStartRequestBody } from '../../utils/conversationStart';
 import {
   isGuestConversation,
@@ -30,7 +29,14 @@ import ConversationList from './ConversationList';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
-import { resolveShellChrome, applyIncomingConversationUpdate } from './messengerShellState';
+import {
+  resolveShellChrome,
+  applyIncomingConversationUpdate,
+  countNeedsReply,
+  countVisibleUnread,
+  matchesListFilter,
+  rowHasUnread,
+} from './messengerShellState';
 import {
   archiveBusinessConversation,
   getBusinessConversations,
@@ -101,6 +107,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [filter, setFilter] = useState('all');
   const [sideFilter, setSideFilter] = useState('all');
   const [newInbound, setNewInbound] = useState(new Set());
+  // Slice A (item 9): bulk select mode for triaging many leads.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(new Set());
   const [showQuoteHistory, setShowQuoteHistory] = useState(false);
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
@@ -269,26 +278,36 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // Targeted list update for an inbound socket message: refresh the
   // conversation's snippet/timestamp and re-sort. Falls back to a full
   // refetch only when the conversation is unknown (brand-new thread).
+  // Slice A (item 6, D-1458): an inbound message for a conversation that is
+  // not open bumps that row's unread_count by one so the badge shows the
+  // real number; muted rows stay silent.
   const applyInboundMessage = useCallback(({ conversationId: id, message }) => {
     if (!id) {
       void fetchConversations();
       return;
     }
     const targetId = String(id);
+    const target = conversationsRef.current.find((conv) => String(conv.id) === targetId);
+    const senderId = message?.sender_id ?? message?.senderId;
+    const isOwn = senderId != null
+      ? String(senderId) === String(userId)
+      : message?.sender_type === 'helper';
+    const isOpen = targetId === String(selectedId);
+    const muted = Boolean(target?.is_muted);
+    const inboundUnread = !isOwn && !isOpen && !muted;
     const updated = applyIncomingConversationUpdate(conversationsRef.current, targetId, {
       lastMessage: message?.content ?? message?.last_message ?? message?.message,
       lastMessageAt: message?.created_at,
+      lastMessageSenderId: senderId ?? null,
+      viewerId: userId,
+      unreadDelta: inboundUnread ? 1 : 0,
     });
     if (updated) {
       setConversations(updated);
     } else {
       void fetchConversations();
     }
-    const senderId = message?.sender_id ?? message?.senderId;
-    const isOwn = senderId != null
-      ? String(senderId) === String(userId)
-      : message?.sender_type === 'helper';
-    if (!isOwn && targetId !== String(selectedId)) {
+    if (inboundUnread) {
       setNewInbound((prev) => {
         const next = new Set(prev);
         next.add(targetId);
@@ -388,9 +407,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return () => { cancelled = true; };
   }, [location.search, basePath, businessId, navigate, t]);
 
+  // Slice A (item 4, D-1457): muted rows show no badge and count toward no
+  // unread total. Slice A (item 1): the needs-reply total drives the filter chip.
   const unreadCount = useMemo(
-    () => conversations.filter((conv) => Number(conv.unread_count) > 0 || newInbound.has(String(conv.id))).length,
+    () => countVisibleUnread(conversations, newInbound),
     [conversations, newInbound]
+  );
+
+  const needsReplyCount = useMemo(
+    () => countNeedsReply(conversations, userId, newInbound),
+    [conversations, newInbound, userId]
   );
 
   const guestCount = useMemo(
@@ -401,8 +427,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const filteredConversations = useMemo(() => {
     const q = query.trim().toLowerCase();
     return conversations.filter((conv) => {
-      const unread = parseInt(conv.unread_count, 10) > 0 || newInbound.has(String(conv.id));
-      if (filter === 'unread' && !unread) return false;
+      if (!matchesListFilter(conv, filter, { userId, newInbound })) return false;
       if (!conversationMatchesSide(userId, conv, sideFilter)) return false;
       if (!q) return true;
       return [
@@ -543,6 +568,125 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     }
   };
 
+  // ── Slice A: list triage actions (items 3, 4, 9) ─────────────────────────
+  // Pin/mute/read run against the personal inbox endpoints. Business
+  // workspace rows are business_conversations, not conversations, so the
+  // row actions are not offered there; bulk archive still works via the
+  // business archive call.
+  const patchConversation = (conversationId, patch) => {
+    setConversations((previous) => previous.map((item) => (
+      String(item.id) === String(conversationId) ? { ...item, ...patch } : item
+    )));
+  };
+
+  const togglePin = async (conv) => {
+    const id = String(conv.id);
+    const next = !conv.is_pinned;
+    patchConversation(id, { is_pinned: next });
+    try {
+      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/pin`);
+      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/pin`);
+      toast.success(t(next ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
+    } catch (err) {
+      patchConversation(id, { is_pinned: !next });
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const toggleMute = async (conv) => {
+    const id = String(conv.id);
+    const next = !conv.is_muted;
+    patchConversation(id, { is_muted: next });
+    try {
+      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/mute`);
+      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/mute`);
+      toast.success(t(next ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
+    } catch (err) {
+      patchConversation(id, { is_muted: !next });
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const markReadRow = async (conv) => {
+    const id = String(conv.id);
+    try {
+      await api.post(`/messages/conversations/${encodeURIComponent(id)}/read`);
+      patchConversation(id, { unread_count: 0 });
+      setNewInbound((previous) => {
+        if (!previous.has(id)) return previous;
+        const next = new Set(previous);
+        next.delete(id);
+        return next;
+      });
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const toggleSelect = (conv) => {
+    const id = String(conv.id);
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleSelectModeChange = (next) => {
+    setSelectMode(next);
+    if (!next) setSelectedIds(new Set());
+  };
+
+  // Bulk actions (D-1460) reuse the per-conversation endpoints. A partial
+  // failure leaves the rest applied and reports the count.
+  const runBulk = async (ids, action, toastKey) => {
+    const results = await Promise.allSettled(ids.map((id) => action(id)));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    const done = ids.length - failed;
+    if (done > 0) {
+      toast.success(t(toastKey, { count: done }));
+      setSelectedIds(new Set());
+      await fetchConversations();
+    }
+    if (failed > 0) toast.error(t('msgList.bulk.failed'));
+  };
+
+  const bulkMarkRead = (ids) => runBulk(
+    ids,
+    (id) => api.post(`/messages/conversations/${encodeURIComponent(id)}/read`),
+    'msgList.bulk.markedRead',
+  );
+
+  const bulkMute = (ids) => runBulk(
+    ids,
+    (id) => api.post(`/messages/conversations/${encodeURIComponent(id)}/mute`),
+    'msgList.bulk.muted',
+  );
+
+  const bulkArchive = (ids) => runBulk(
+    ids,
+    (id) => (businessId
+      ? archiveBusinessConversation(businessId, id)
+      : api.post(`/messages/conversations/${encodeURIComponent(id)}/archive`)),
+    'msgList.bulk.archived',
+  );
+
+  // Row archive: business workspace rows archive through the business API.
+  const archiveRow = async (conv) => {
+    if (businessId) {
+      try {
+        await archiveBusinessConversation(businessId, conv.id);
+        toast.success(t('messages.archived'));
+        await fetchConversations();
+      } catch (err) {
+        toast.error(err.response?.data?.error || t('messages.archiveFailed', { defaultValue: 'Failed to archive conversation' }));
+      }
+      return;
+    }
+    await archiveConversation(conv.id);
+  };
+
   const closeThread = () => {
     if (embedded) {
       setEmbeddedConversationId(null);
@@ -614,6 +758,33 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 {t('messages.unreadFilter')}
                 {unreadCount > 0 && <em>{unreadCount}</em>}
               </button>
+              {showHelperInbox && (
+                <>
+                  <button
+                    type="button"
+                    className={filter === 'needs-reply' ? 'active' : ''}
+                    onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.16"
+                  >
+                    {t('msgList.filterNeedsReply')}
+                    {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
+                  </button>
+                  <button
+                    type="button"
+                    className={filter === 'bookings' ? 'active' : ''}
+                    onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17"
+                  >
+                    {t('msgList.filterBookings')}
+                  </button>
+                  <button
+                    type="button"
+                    className={filter === 'guests' ? 'active' : ''}
+                    onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18"
+                  >
+                    {t('msgList.filterGuestLeads')}
+                    {guestCount > 0 && <em>{guestCount}</em>}
+                  </button>
+                </>
+              )}
               {(showHelperInbox || businessId) && (
                 <button
                   type="button"
@@ -763,6 +934,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     restorePendingId={archiveActionId}
                     restoreLabel={t('messages.restore')}
                     ariaLabel={t('messages.viewArchived')}
+                    userId={userId}
+                    dualRole={dualRole}
+                    newInbound={newInbound}
                   />
                   {archivedHasMore && (
                     <button
@@ -797,12 +971,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <h2>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.title')
-                    : t(showHelperInbox ? 'messages.helperFilteredEmpty.title' : 'messages.filteredEmpty.title')}
+                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                      ? t('msgList.filteredEmpty.title')
+                      : t(showHelperInbox ? 'messages.helperFilteredEmpty.title' : 'messages.filteredEmpty.title')}
                 </h2>
                 <p>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.text')
-                    : t(showHelperInbox ? 'messages.helperFilteredEmpty.text' : 'messages.filteredEmpty.text')}
+                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                      ? t('msgList.filteredEmpty.text')
+                      : t(showHelperInbox ? 'messages.helperFilteredEmpty.text' : 'messages.filteredEmpty.text')}
                 </p>
               </div>
             ) : (
@@ -811,54 +989,22 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   items={filteredConversations}
                   selectedId={selectedId}
                   onSelect={handleOpen}
-                  getUnread={(conv) => parseInt(conv.unread_count, 10) > 0 || newInbound.has(String(conv.id))}
-                renderItem={(conv, { isActive, unread }) => {
-                  const isNew = newInbound.has(String(conv.id));
-                  const badge = isNew && !parseInt(conv.unread_count, 10) ? t('messages.newBadge') : conv.unread_count;
-                  const isGuestRow = isGuestConversation(conv);
-                  const side = conversationSide(userId, conv);
-                  const helperSide = side === 'helper';
-                  return (
-                    <button
-                      key={conv.id}
-                      type="button"
-                      onClick={() => handleOpen(conv)}
-                      className={`messages-row sms-conversation-row${unread ? ' unread' : ''}${isActive ? ' active' : ''}`}
-                      aria-current={isActive ? 'page' : undefined} data-track="ui.ff5a46a66a.13"
-                    >
-                      <div className={`messages-avatar${helperSide ? ' helper' : ''}`}>
-                        {(conv.other_user_name || '?').charAt(0).toUpperCase()}
-                      </div>
-                      <div className="messages-row-main">
-                        <div className="messages-row-top">
-                          <strong>
-                            {conv.other_user_name || (helperSide ? t('messages.customer') : t('common.helper'))}
-                            {isGuestRow && <em className="messages-guest-badge">{t('messages.guestInquiryBadge')}</em>}
-                            {dualRole && !isGuestRow && (
-                              <em className="messages-guest-badge">
-                                {helperSide ? t('messages.youAreHelper') : t('messages.youAreCustomer')}
-                              </em>
-                            )}
-                          </strong>
-                          <span>{formatInboxTime(conv.last_message_at || conv.created_at)}</span>
-                        </div>
-                        {(conv.conversation_business_name || conv.helper_business_name) && (
-                          <p className="messages-business">
-                            {helperSide
-                              ? t('messages.via', { name: conv.conversation_business_name || conv.helper_business_name })
-                              : (conv.helper_business_name || conv.conversation_business_name)}
-                          </p>
-                        )}
-                        {conv.job_title && (
-                          <p className="messages-job">{t('messages.re', { title: conv.job_title })}</p>
-                        )}
-                        <p className="messages-preview">{conv.last_message || t('messages.noMessages')}</p>
-                      </div>
-                      {unread && <span className="messages-unread">{badge}</span>}
-                    </button>
-                  );
-                }}
-              />
+                  getUnread={(conv) => rowHasUnread(conv, newInbound)}
+                  userId={userId}
+                  dualRole={dualRole}
+                  newInbound={newInbound}
+                  onTogglePin={businessId ? null : togglePin}
+                  onToggleMute={businessId ? null : toggleMute}
+                  onMarkRead={businessId ? null : markReadRow}
+                  onArchive={archiveRow}
+                  selectMode={selectMode}
+                  onSelectModeChange={handleSelectModeChange}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
+                  onBulkMarkRead={businessId ? null : bulkMarkRead}
+                  onBulkArchive={bulkArchive}
+                  onBulkMute={businessId ? null : bulkMute}
+                />
               {convHasMore && (
                 <button
                   type="button"

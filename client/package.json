@@ -65,7 +65,7 @@
     "test:home-mode": "node --test scripts/homeModeRouting.test.mjs",
     "test:home-mode-browser": "node --test scripts/homeModeRouting.browser-check.cjs",
     "test:navbar-navigation-browser": "node --test scripts/navbarNavigation.browser-check.cjs",
-    "test:messenger-shell": "node --test scripts/messengerShell.test.mjs",
+    "test:messenger-shell": "node --test scripts/messengerShell.test.mjs scripts/msgListTriage.test.mjs",
     "test:messenger-client-fixes": "node --test scripts/messengerClientFixes.test.mjs",
     "test:theme-contrast": "node --test scripts/themeContrast.test.mjs",
     "test:passkeys-setup": "node --test scripts/passkeysSetup.test.mjs",

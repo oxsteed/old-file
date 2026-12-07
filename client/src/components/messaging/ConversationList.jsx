@@ -133,7 +133,7 @@ export default function ConversationList({
         {onTogglePin && (
           <button
             type="button"
-            className="msg-list-row-action"
+            className="msg-list-row-action" data-track="ui.dbc4186eb0.3"
             onClick={(event) => { event.stopPropagation(); onTogglePin(conv); }}
             aria-label={`${pinned ? t('msgList.unpin') : t('msgList.pin')} ${name}`}
             title={pinned ? t('msgList.unpin') : t('msgList.pin')}
@@ -144,7 +144,7 @@ export default function ConversationList({
         {onToggleMute && (
           <button
             type="button"
-            className="msg-list-row-action"
+            className="msg-list-row-action" data-track="ui.dbc4186eb0.4"
             onClick={(event) => { event.stopPropagation(); onToggleMute(conv); }}
             aria-label={`${muted ? t('msgList.unmute') : t('msgList.mute')} ${name}`}
             title={muted ? t('msgList.unmute') : t('msgList.mute')}
@@ -155,7 +155,7 @@ export default function ConversationList({
         {onMarkRead && unread && (
           <button
             type="button"
-            className="msg-list-row-action"
+            className="msg-list-row-action" data-track="ui.dbc4186eb0.5"
             onClick={(event) => { event.stopPropagation(); onMarkRead(conv); }}
             aria-label={`${t('msgList.markRead')} ${name}`}
             title={t('msgList.markRead')}
@@ -166,7 +166,7 @@ export default function ConversationList({
         {onArchive && (
           <button
             type="button"
-            className="msg-list-row-action"
+            className="msg-list-row-action" data-track="ui.dbc4186eb0.6"
             onClick={(event) => { event.stopPropagation(); onArchive(conv); }}
             aria-label={`${t('msgList.archive')} ${name}`}
             title={t('msgList.archive')}
@@ -215,7 +215,7 @@ export default function ConversationList({
         type="button"
         onClick={() => handleRowClick(conv)}
         className={`messages-row sms-conversation-row${unread && !muted ? ' unread' : ''}${isActive ? ' active' : ''}${muted ? ' msg-list-row--muted' : ''}`}
-        aria-current={isActive ? 'page' : undefined}
+        aria-current={isActive ? 'page' : undefined} data-track="ui.dbc4186eb0.1"
         aria-label={selectMode
           ? `${isSelected ? t('msgList.selected') : t('msgList.notSelected')} ${name}`
           : undefined}
@@ -281,7 +281,7 @@ export default function ConversationList({
               event.stopPropagation();
               onRestore(conv);
             }}
-            disabled={String(restorePendingId) === String(conv.id)}
+            disabled={String(restorePendingId) === String(conv.id)} data-track="ui.dbc4186eb0.2"
             aria-label={`${restoreLabel || t('messages.restore')} ${name}`}
             title={restoreLabel || t('messages.restore')}
           >
@@ -302,7 +302,7 @@ export default function ConversationList({
         {selectMode && (
           <input
             type="checkbox"
-            className="msg-list-select-checkbox"
+            className="msg-list-select-checkbox" data-track="ui.dbc4186eb0.7"
             checked={isSelected}
             onChange={() => onToggleSelect?.(conv)}
             aria-label={`${t('msgList.select')} ${name}`}
@@ -317,17 +317,17 @@ export default function ConversationList({
   const bulkButtons = selectMode && selectedCount > 0 && (
     <div className="msg-list-bulk-actions" role="group" aria-label={t('msgList.bulkActions')}>
       {onBulkMarkRead && (
-        <button type="button" onClick={() => onBulkMarkRead([...selectedSet])}>
+        <button type="button" onClick={() => onBulkMarkRead([...selectedSet])} data-track="ui.dbc4186eb0.8">
           {t('msgList.markRead')}
         </button>
       )}
       {onBulkArchive && (
-        <button type="button" onClick={() => onBulkArchive([...selectedSet])}>
+        <button type="button" onClick={() => onBulkArchive([...selectedSet])} data-track="ui.dbc4186eb0.9">
           {t('msgList.archive')}
         </button>
       )}
       {onBulkMute && (
-        <button type="button" onClick={() => onBulkMute([...selectedSet])}>
+        <button type="button" onClick={() => onBulkMute([...selectedSet])} data-track="ui.dbc4186eb0.10">
           {t('msgList.mute')}
         </button>
       )}
@@ -349,7 +349,7 @@ export default function ConversationList({
               {bulkButtons}
               <button
                 type="button"
-                className="msg-list-select-toggle"
+                className="msg-list-select-toggle" data-track="ui.dbc4186eb0.11"
                 onClick={() => onSelectModeChange(false)}
               >
                 {t('msgList.selectDone')}
@@ -358,7 +358,7 @@ export default function ConversationList({
           ) : (
             <button
               type="button"
-              className="msg-list-select-toggle"
+              className="msg-list-select-toggle" data-track="ui.dbc4186eb0.12"
               onClick={() => onSelectModeChange(true)}
             >
               {t('msgList.select')}
