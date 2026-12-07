@@ -282,6 +282,11 @@ async function ensureStripeIntent({ topup, amount, currency, countryCode = null,
         // A saved method (D-1570) is confirmed server-side for one-tap
         // reloads. D-1579: the method table is per (currency, country).
         ...(fundedBy ? {} : savedIntentParams({ currency, countryCode, savedMethod, returnUrl })),
+        // D-1585: the redirect return URL rides the intent on every
+        // path, so a 3-D Secure step or a redirect method (iDEAL,
+        // Bancontact) always lands back on the Credit page. The saved
+        // path sets the same value through savedIntentParams above.
+        ...(returnUrl ? { return_url: returnUrl } : {}),
       },
       { idempotencyKey: `${STRIPE_INTENT_IDEMPOTENCY_PREFIX}${topup.id}` }
     );
@@ -393,8 +398,8 @@ async function createTopup({ customerId, amountCents, currencyCode, countryCode 
       `INSERT INTO oxsteed_credit_topups
          (customer_id, amount_cents, currency_code, status, idempotency_key, expires_at,
           funded_by_user_id, funded_by_business_id, funding_reason, retried_from_topup_id,
-          business_payment_method_id, saved_payment_method_id, payment_method_type)
-       VALUES ($1, $2, $3, 'pending', $4, NOW() + INTERVAL '30 minutes', $5, $6, $7, $8, $9, $10, $11)
+          business_payment_method_id, saved_payment_method_id, payment_method_type, return_url)
+       VALUES ($1, $2, $3, 'pending', $4, NOW() + INTERVAL '30 minutes', $5, $6, $7, $8, $9, $10, $11, $12)
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING *`,
       [customerId, amount, currency, normalizedKey,
@@ -404,7 +409,10 @@ async function createTopup({ customerId, amountCents, currencyCode, countryCode 
         retriedFromTopupId || null,
         fundedBy ? businessPaymentMethodId : null,
         savedMethod ? savedMethod.id : null,
-        savedMethod ? savedMethod.method_type : null]
+        savedMethod ? savedMethod.method_type : null,
+        // D-1585: the server-computed redirect return URL, stored so the
+        // retry path and the record read carry the same value.
+        typeof returnUrl === 'string' && returnUrl.trim() ? returnUrl.trim().slice(0, 2048) : null]
     );
     if (rows[0]) {
       if (fundedBy) {
@@ -593,7 +601,7 @@ function stripBusinessKeyPrefix(storedKey, businessId) {
 // requires_attention) is returned as-is: a failed child is retried from
 // the child, not revived, and a requires_attention child must not move
 // money again.
-async function replayRetryChild({ child, fundedBy = null, getStripe }) {
+async function replayRetryChild({ child, fundedBy = null, countryCode = null, returnUrl = null, getStripe }) {
   if (!child) return null;
   if (child.status !== 'pending') {
     return { topup: child, clientSecret: null, replayed: true };
@@ -605,6 +613,10 @@ async function replayRetryChild({ child, fundedBy = null, getStripe }) {
     customerId: child.customer_id,
     amountCents: Number(child.amount_cents),
     currencyCode: child.currency_code,
+    // D-1590: a replayed retry names methods by the member's CURRENT
+    // verified country and carries the return URL, like a fresh create.
+    countryCode,
+    returnUrl: returnUrl || (typeof child.return_url === 'string' && child.return_url.trim() ? child.return_url.trim() : null),
     idempotencyKey,
     getStripe,
     fundedBy,
@@ -633,7 +645,7 @@ async function recordRetryAudit({ actorUserId, customerId, topup, original }) {
   );
 }
 
-async function retryTopup({ customerId, topupId, idempotencyKey, countryCode = null, getStripe = defaultGetStripe }) {
+async function retryTopup({ customerId, topupId, idempotencyKey, countryCode = null, returnUrl = null, getStripe = defaultGetStripe }) {
   const original = await getCustomerTopup({ customerId, topupId });
   if (!original) {
     fail('Credit top-up not found', 'credit_topup_not_found', 404);
@@ -649,7 +661,7 @@ async function retryTopup({ customerId, topupId, idempotencyKey, countryCode = n
   }
   const existingChild = await getTopupRetryChild({ topupId: original.id });
   if (existingChild) {
-    return replayRetryChild({ child: existingChild, getStripe });
+    return replayRetryChild({ child: existingChild, countryCode, returnUrl, getStripe });
   }
   try {
     const result = await createTopup({
@@ -657,6 +669,7 @@ async function retryTopup({ customerId, topupId, idempotencyKey, countryCode = n
       amountCents: Number(original.amount_cents),
       currencyCode: original.currency_code,
       countryCode,
+      returnUrl,
       idempotencyKey,
       getStripe,
       retriedFromTopupId: original.id,
@@ -674,13 +687,13 @@ async function retryTopup({ customerId, topupId, idempotencyKey, countryCode = n
     if (err && err.code === '23505'
       && err.constraint === 'idx_oxsteed_credit_topups_retried_from_unique') {
       const child = await getTopupRetryChild({ topupId: original.id });
-      if (child) return replayRetryChild({ child, getStripe });
+      if (child) return replayRetryChild({ child, countryCode, returnUrl, getStripe });
     }
     throw err;
   }
 }
 
-async function retryBusinessTopup({ businessId, funderId, topupId, idempotencyKey, getStripe = defaultGetStripe }) {
+async function retryBusinessTopup({ businessId, funderId, topupId, idempotencyKey, countryCode = null, returnUrl = null, getStripe = defaultGetStripe }) {
   const original = await getBusinessTopup({ businessId, topupId });
   if (!original) {
     fail('Credit top-up not found', 'credit_topup_not_found', 404);
@@ -700,13 +713,18 @@ async function retryBusinessTopup({ businessId, funderId, topupId, idempotencyKe
   };
   const existingChild = await getTopupRetryChild({ topupId: original.id });
   if (existingChild) {
-    return replayRetryChild({ child: existingChild, fundedBy, getStripe });
+    return replayRetryChild({ child: existingChild, fundedBy, countryCode, returnUrl, getStripe });
   }
   try {
     const result = await createTopup({
       customerId: original.customer_id,
       amountCents: Number(original.amount_cents),
       currencyCode: original.currency_code,
+      // D-1590: the retry names methods by the RECIPIENT's current
+      // verified country (the money lands in their wallet) and carries
+      // the return URL, like a fresh business-funded create.
+      countryCode,
+      returnUrl,
       idempotencyKey,
       getStripe,
       fundedBy,
@@ -725,7 +743,7 @@ async function retryBusinessTopup({ businessId, funderId, topupId, idempotencyKe
     if (err && err.code === '23505'
       && err.constraint === 'idx_oxsteed_credit_topups_retried_from_unique') {
       const child = await getTopupRetryChild({ topupId: original.id });
-      if (child) return replayRetryChild({ child, fundedBy, getStripe });
+      if (child) return replayRetryChild({ child, fundedBy, countryCode, returnUrl, getStripe });
     }
     throw err;
   }

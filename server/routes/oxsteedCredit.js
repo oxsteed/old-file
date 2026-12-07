@@ -90,6 +90,9 @@ router.post(
 // Stripe top-ups (fiat money IN): create a top-up intent and read its status.
 router.post('/topups', creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.createTopup);
 router.get('/topups', topupController.listMyTopups);
+// D-1587: the member's server-resolved top-up currency. Declared before
+// /topups/:id so 'currency' is never read as a top-up id.
+router.get('/topups/currency', topupController.getTopupCurrency);
 router.get('/topups/:id', topupController.getTopup);
 // Group 13, item 680 (D-376): retry a failed top-up from its own record —
 // same gates as creating a top-up, same existing creation path underneath.

@@ -83,6 +83,10 @@ function formatTopup(topup) {
     // this top-up. Null on self-service top-ups and on business-funded
     // rows created before the method was recorded.
     businessPaymentMethodId: topup.business_payment_method_id ? String(topup.business_payment_method_id) : null,
+    // D-1585: the server-computed Stripe redirect return URL stored on
+    // the row. The client confirms with this value; it is never built
+    // client-side.
+    returnUrl: topup.return_url || null,
     // Derived, not stored (D-760, 677 decided): there is no second-person
     // approval step for business-funded top-ups. The funding authorization
     // IS the funder's creation act — owner/manager gate, step-up auth,
@@ -243,6 +247,9 @@ async function retryTopup(req, res, next) {
       topupId: req.params.id,
       idempotencyKey,
       countryCode: retryCountry,
+      // D-1585/D-1590: the retry carries the same server-computed
+      // return URL as a fresh create.
+      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
     });
 
     res.status(replayed ? 200 : 201).json({
@@ -401,6 +408,9 @@ async function createBusinessTopup(req, res, next) {
       currencyCode,
       countryCode: resolved.country,
       idempotencyKey,
+      // D-1585: a business-funded top-up lands back on the Credit page
+      // after any redirect step, like a self-service one.
+      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
       fundedBy: { userId: funderId, businessId, reason, businessPaymentMethodId: businessPaymentMethodId.trim() },
     });
 
@@ -505,11 +515,17 @@ async function retryBusinessTopup(req, res, next) {
       correlationId,
     });
 
+    // D-1590: the retry names methods by the RECIPIENT's current
+    // verified country (the money lands in their wallet), not the
+    // funder's, and carries the server-computed return URL.
+    const { country: recipientCountry } = await featureRegistry.verifiedCountry(original.customer_id);
     const { topup, clientSecret, replayed } = await topupService.retryBusinessTopup({
       businessId,
       funderId,
       topupId: req.params.topupId,
       idempotencyKey,
+      countryCode: recipientCountry,
+      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
     });
 
     res.status(replayed ? 200 : 201).json({
@@ -621,11 +637,69 @@ async function removePaymentMethod(req, res, next) {
   }
 }
 
+// D-1587: the top-up currency the server will resolve for this member,
+// exposed read-only so the client tops up in the verified-country
+// currency instead of its wallet currency (which 400s on mismatch,
+// D-1581). No requested currency is accepted here: the answer is the
+// resolved one, and an unresolvable country fails closed with the same
+// code the create path returns.
+async function getTopupCurrency(req, res, next) {
+  try {
+    const resolved = await resolveTopupCurrencyFor(req.user.id);
+    res.json({
+      currencyCode: resolved.currencyCode,
+      country: resolved.country,
+      source: resolved.source,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// D-1588: the same resolved currency for a named member of a business,
+// for the funder-side panel. The funder is owner/manager-gated and the
+// member must be an active member of this business; the currency is the
+// RECIPIENT's verified-country currency, not the funder's wallet
+// currency, so a funder topping up a member abroad never hits the
+// mismatch 400 either.
+async function getBusinessMemberTopupCurrency(req, res, next) {
+  try {
+    const businessId = Number(req.params.businessId);
+    if (!Number.isSafeInteger(businessId)) {
+      throw new AppError('A valid business is required', 400, 'validation_failed');
+    }
+    const access = await canManageBusinessFinance(req.user?.id, businessId);
+    if (!access) {
+      throw new AppError('Only the business owner or a manager can fund member Credit.', 403, 'business_credit_fund_required');
+    }
+    const memberId = req.query?.memberId || req.query?.member_id;
+    if (!memberId) throw new AppError('A member to fund is required', 400, 'credit_topup_member_required');
+    const { rows: [member] } = await db.query(
+      `SELECT bm.member_id, u.id AS user_id
+         FROM business_members bm JOIN users u ON u.id = bm.member_id
+        WHERE bm.business_id = $1 AND bm.member_id = $2 AND bm.status = 'active'`,
+      [businessId, String(memberId)]);
+    if (!member) {
+      throw new AppError('Member not found for this business', 404, 'credit_topup_member_not_found');
+    }
+    const resolved = await resolveTopupCurrencyFor(member.user_id);
+    res.json({
+      currencyCode: resolved.currencyCode,
+      country: resolved.country,
+      source: resolved.source,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listPaymentMethods,
   createPaymentMethodSetup,
   confirmPaymentMethodSetup,
   removePaymentMethod,
+  getTopupCurrency,
+  getBusinessMemberTopupCurrency,
   createTopup,
   getTopup,
   retryTopup,
