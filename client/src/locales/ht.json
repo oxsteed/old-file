@@ -53450,6 +53450,74 @@
     "bulkActions": "Aksyon an gwo",
     "selected": "Chwazi",
     "notSelected": "Pa chwazi"
+  },
+  "msgMedia": {
+    "lightbox": {
+      "title": "Foto",
+      "open": "Louvri foto {{name}}",
+      "counter": "{{current}} sou {{total}}",
+      "zoomIn": "Agrandi",
+      "zoomOut": "Diminye",
+      "zoomReset": "Retabli zoom",
+      "download": "Telechaje foto",
+      "previous": "Foto anvan",
+      "next": "Foto apre"
+    },
+    "download": "Telechaje {{name}}",
+    "video": {
+      "unsupported": "Navigatè ou a pa ka jwe videyo sa a."
+    },
+    "caption": {
+      "placeholder": "Mete yon tit...",
+      "label": "Tit foto a"
+    },
+    "errors": {
+      "virusDetected": "Fichye sa a te bloke paske li pa t pase kontwòl sekirite a. Eseye yon lòt fichye.",
+      "blockedType": "Kalite fichye sa a pa otorize nan mesaj yo. Eseye yon imaj, yon videyo, yon PDF, oswa yon dokiman Word.",
+      "typeMismatch": "Fichye sa a pa koresponn ak kalite li deklare a. Eseye voye fichye orijinal la ankò.",
+      "typeUnknown": "Nou pa t ka detèmine kalite fichye sa a. Eseye yon lòt fichye.",
+      "scanUnavailable": "Kontwòl sekirite fichye a pa disponib pou kounye a. Tanpri eseye ankò nan yon ti moman.",
+      "tooLarge": "Fichye sa a depase limit 10 MB la. Eseye yon fichye ki pi piti.",
+      "quotaExceeded": "Limit chak jou pou voye fichye a rive. Tanpri eseye ankò demen.",
+      "conversationBlocked": "Konvèsasyon sa a bloke, kidonk ou pa ka voye fichye.",
+      "conversationArchived": "Konvèsasyon sa a achive, kidonk ou pa ka voye fichye.",
+      "uploadFailed": "Voye fichye a echwe. Tanpri eseye ankò.",
+      "uploadInProgress": "Gen yon fichye k ap voye deja.",
+      "uploadCancelled": "Voye fichye a anile.",
+      "onlyOnePending": "Voye oswa retire fichye ki tache a anvan. Plizyè fichye pa mesaj ap disponib byento.",
+      "captionTooLong": "Tit la twò long. Kenbe l anba 500 karaktè."
+    },
+    "sizeWarning": {
+      "largePhoto": "Foto sa a peze {{size}}, li depase limit 5 MB la. Li pa t ka konprese plis.",
+      "stillLarge": "Menm apre konpresyon, foto sa a peze {{size}}. Voye l konsa?",
+      "sendAnyway": "Voye kanmenm"
+    },
+    "upload": {
+      "uploading": "Y ap voye {{name}}...",
+      "cancel": "Anile"
+    },
+    "sharedFiles": {
+      "title": "Fichye yo pataje",
+      "searchPlaceholder": "Chèche fichye...",
+      "typeFilter": "Filtre pa kalite",
+      "filter": {
+        "all": "Tout",
+        "image": "Imaj",
+        "video": "Videyo",
+        "pdf": "PDF",
+        "document": "Dokiman",
+        "other": "Lòt"
+      },
+      "loading": "Y ap chaje fichye yo pataje...",
+      "loadFailed": "Yo pa t ka chaje fichye yo pataje.",
+      "empty": "Yo poko pataje okenn fichye nan konvèsasyon sa a.",
+      "unnamed": "Fichye san non",
+      "count": "{{count}} fichye",
+      "count_one": "{{count}} fichye",
+      "downloadAll": "Telechaje tout",
+      "downloading": "Y ap prepare telechajman an...",
+      "downloadAllFailed": "Telechaje tout la echwe. Eseye telechaje fichye yo youn pa youn."
+    }
   }
 ,
 

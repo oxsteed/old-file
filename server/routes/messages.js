@@ -37,6 +37,8 @@ const {
   listStarredMessages,
   getEditHistory,
   getThreadGallery,
+  listConversationAttachments,
+  downloadConversationAttachments,
 } = require('../controllers/messageController');
 // Slice C (msg 26/27/28): composer templates, scheduled messages, @mention
 // members, live-location updates.
@@ -177,6 +179,7 @@ router.post('/conversations/:conversationId/read', userChatLimiter, markConversa
 // Accepts a single file under the field name "file" (max 10 MB, images + docs)
 router.post('/conversations/:conversationId/attachments', userUploadLimiter, conversationMessageLimiter, upload.single('file'), validateFileUpload, uploadAttachment);
 
+
 // ── Slice C: composer (msg 26/27/28) ────────────────────────────────────────
 
 // Message templates: per-user saved replies, owned by the caller.
@@ -198,6 +201,11 @@ router.get('/conversations/:conversationId/members', messageComposer.listMembers
 
 // Live location updates on a message the caller sent.
 router.patch('/conversations/:conversationId/:messageId/location', userChatLimiter, conversationMessageLimiter, messageComposer.updateLocation);
+// Slice D (item 36): per-conversation shared files list + download-all zip.
+// Registered before any :messageId-style route so "attachments" is not
+// captured as a message id (the download-all path is a fixed segment).
+router.get('/conversations/:conversationId/attachments', listConversationAttachments);
+router.get('/conversations/:conversationId/attachments/download-all', downloadConversationAttachments);
 
 // ── User blocking (Guideline 1.2) ────────────────────────────────────────────
 

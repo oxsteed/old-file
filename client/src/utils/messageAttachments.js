@@ -8,11 +8,22 @@ export function toStoredAttachment(meta) {
   // Slice I (item 90): keep the author-supplied screen-reader alt text on
   // the stored attachment so it survives the send and renders as img alt.
   const altText = typeof meta.altText === 'string' ? meta.altText.trim().slice(0, 200) : '';
+  // Slice D (items 32, 39): keep the stored byte size and the sender's
+  // caption so the thread can show "PDF, 1.2 MB" and the caption without a
+  // second fetch. The server normalizer persists both on the message row.
+  const size = Number.isFinite(Number(meta.size)) && Number(meta.size) > 0
+    ? Math.trunc(Number(meta.size))
+    : null;
+  const caption = typeof meta.caption === 'string'
+    ? meta.caption.trim().slice(0, 500) || null
+    : null;
   return {
     url,
     type: meta.type || meta.mimeType || null,
     filename: meta.filename || meta.name || null,
     ...(altText ? { altText } : {}),
+    size,
+    caption,
   };
 }
 

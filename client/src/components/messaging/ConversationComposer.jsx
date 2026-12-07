@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   CalendarClock, Clock, Image, Loader2, MessageSquareText, Paperclip, Send, Smile, X,
 } from 'lucide-react';
@@ -27,7 +27,17 @@ import {
   toLocalInputValue,
   voiceNoteFileName,
 } from './msgComposerUtils';
-import './MsgComposer.css';
+import './MsgComposer.css';import {
+  MSG_MEDIA_IMAGE_WARN_BYTES,
+  MSG_MEDIA_UPLOAD_ERROR_KEYS,
+  clientAttachmentCheck,
+  formatFileSize,
+  isCompressibleImage,
+  needsSizeWarning,
+  uploadErrorLocaleKey,
+} from '../../utils/msgMedia';
+import { compressImageFile } from '../../utils/msgMediaImage';
+import './MsgMedia.css';
 
 const MAX_CHARS = 4000;
 const MAX_ALT_TEXT = 200;
@@ -38,7 +48,7 @@ const MAX_ALT_TEXT = 200;
  * paste-to-attach. The controlled draft value still lives in the parent
  * (useConversationChat), so drafts, typing emits, and send stay in sync.
  */
-export default function ConversationComposer({
+const ConversationComposer = forwardRef(function ConversationComposer({
   conversationId,
   value,
   onChange,
@@ -57,7 +67,7 @@ export default function ConversationComposer({
   // Slice I (item 88): instant scroll when reduced motion is on.
   reducedMotion = false,
   enableTemplates = false,
-}) {
+}, ref) {
   const { t } = useTranslation();
   // Slice C (msg 23): several pending attachments, each uploaded on pick,
   // with a thumbnail strip and per-item remove.
@@ -82,7 +92,18 @@ export default function ConversationComposer({
   const withAltText = (list) => list.map((att) => {
     const text = (altTexts[altTextKey(att)] || '').trim();
     return isImageAttachment(att) && text ? { ...att, altText: text.slice(0, MAX_ALT_TEXT) } : att;
+  });  const [uploadProgress, setUploadProgress] = useState(null);
+  const [uploadName, setUploadName] = useState('');
+  // Slice D (item 39): per-image captions, keyed like the alt-text map.
+  const [captions, setCaptions] = useState({});
+  const withCaptions = (list) => list.map((att) => {
+    const caption = (captions[altTextKey(att)] || '').trim();
+    return caption ? { ...att, caption: caption.slice(0, 500) } : att;
   });
+  // Slice D (item 37): a photo still over 5 MB after compression waits for
+  // an explicit send-anyway before its upload starts.
+  const [sizeWarning, setSizeWarning] = useState(null);
+  const uploadAbortRef = useRef(null);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
   const textareaRef = inputRef;
@@ -195,21 +216,77 @@ export default function ConversationComposer({
     }, 300);
   };
 
+  const runUpload = async (file) => {
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    setUploadingCount((count) => count + 1);
+    setUploadProgress(0);
+    setUploadName(file.name || '');
+    try {
+      const meta = await uploadAttachment(conversationId, file, {
+        onUploadProgress: (event) => {
+          if (event?.total) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+        },
+        signal: controller.signal,
+      });
+      const stored = toStoredAttachment(meta) || meta;
+      if (stored) setPendingAttachments((prev) => [...prev, stored]);
+    } catch (error) {
+      if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError') {
+        toast(t('msgMedia.errors.uploadCancelled'));
+      } else {
+        toast.error(t(uploadErrorLocaleKey(error)));
+      }
+    } finally {
+      setUploadingCount((count) => Math.max(0, count - 1));
+      setUploadProgress(null);
+      setUploadName('');
+      uploadAbortRef.current = null;
+    }
+  };
+
   const addPendingFile = async (file) => {
+    if (!file) return;
     if (!conversationId) {
       toast.error(t('messages.attachNeedsConversation'));
       return;
     }
-    setUploadingCount((count) => count + 1);
-    try {
-      const meta = await uploadAttachment(conversationId, file);
-      const stored = toStoredAttachment(meta) || meta;
-      if (stored) setPendingAttachments((prev) => [...prev, stored]);
-    } catch {
-      toast.error(t('messages.attachUploadFailed'));
-    } finally {
-      setUploadingCount((count) => Math.max(0, count - 1));
+    // Slice D (item 40): refuse blocked types and oversize files locally
+    // with a specific notice instead of a round trip and a generic failure.
+    const check = clientAttachmentCheck(file);
+    if (!check.ok) {
+      toast.error(t(MSG_MEDIA_UPLOAD_ERROR_KEYS[check.code] || 'msgMedia.errors.uploadFailed'));
+      return;
     }
+    // Slice D (item 37): compress large photos before upload.
+    let fileToUpload = file;
+    let compressed = false;
+    if (isCompressibleImage(file) && file.size > MSG_MEDIA_IMAGE_WARN_BYTES) {
+      const result = await compressImageFile(file);
+      if (result.compressed) {
+        fileToUpload = result.file;
+        compressed = true;
+      }
+    }
+    if (needsSizeWarning(fileToUpload)) {
+      setSizeWarning({ file: fileToUpload, originalSize: file.size, compressed });
+      return;
+    }
+    await runUpload(fileToUpload);
+  };
+
+  // Slice D (item 35): the thread calls this when files are dropped onto it.
+  useImperativeHandle(ref, () => ({
+    attachFiles: async (files) => {
+      const list = Array.from(files || []);
+      for (const file of list) {
+        await addPendingFile(file);
+      }
+    },
+  }));
+
+  const cancelUpload = () => {
+    uploadAbortRef.current?.abort();
   };
 
   const handleFileChange = async (event) => {
@@ -283,7 +360,7 @@ export default function ConversationComposer({
     // While the safety check is open the banner owns the decision; Enter
     // does not silently send the intercepted draft.
     if (safetyCheck) return;
-    const attachments = withAltText(pendingAttachments);
+    const attachments = withCaptions(withAltText(pendingAttachments));
     // Slice F (item 57): intercept a phone number or street address before
     // it leaves the platform and offer the keep-it-in-OxSteed alternative.
     const detected = detectContactDetails(trimmed);
@@ -306,6 +383,7 @@ export default function ConversationComposer({
     });
     setPendingAttachments([]);
     setAltTexts({});
+    setCaptions({});
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
   };
 
@@ -318,6 +396,7 @@ export default function ConversationComposer({
     setSafetyCheck(null);
     setPendingAttachments([]);
     setAltTexts({});
+    setCaptions({});
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
     if (!content && attachments.length === 0) return;
     onSend({
@@ -397,7 +476,7 @@ export default function ConversationComposer({
       } else {
         await api.post(`/messages/conversations/${conversationId}/scheduled`, {
           content: scheduleText.trim(),
-          attachments: withAltText(pendingAttachments),
+          attachments: withCaptions(withAltText(pendingAttachments)),
           metadata: buildSendMetadata({
             attachments: pendingAttachments,
             mentions: extractMentions(scheduleText, members || []),
@@ -406,6 +485,8 @@ export default function ConversationComposer({
         });
         onChange({ target: { value: '' } });
         setPendingAttachments([]);
+        setAltTexts({});
+        setCaptions({});
         toast.success(t('msgComposer.scheduleCreated'));
       }
       setPopover(null);
@@ -494,6 +575,52 @@ export default function ConversationComposer({
         </div>
       )}
 
+      {sizeWarning && (
+        <div className="msg-media-size-warning" role="alert">
+          <p>
+            {sizeWarning.compressed
+              ? t('msgMedia.sizeWarning.stillLarge', { size: formatFileSize(sizeWarning.file.size) })
+              : t('msgMedia.sizeWarning.largePhoto', { size: formatFileSize(sizeWarning.originalSize) })}
+          </p>
+          <div className="msg-media-size-warning-actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                const file = sizeWarning.file;
+                setSizeWarning(null);
+                runUpload(file);
+              }}
+            >
+              {t('msgMedia.sizeWarning.sendAnyway')}
+            </button>
+            <button type="button" onClick={() => setSizeWarning(null)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {uploading && (
+        <div className="msg-media-upload" role="status" aria-label={t('msgMedia.upload.uploading', { name: uploadName })}>
+          <div className="msg-media-upload-row">
+            <span>{uploadName}</span>
+            <progress max="100" value={uploadProgress ?? 0}>
+              {uploadProgress ?? 0}
+              %
+            </progress>
+            <span>
+              {uploadProgress ?? 0}
+              %
+            </span>
+            <button type="button" onClick={cancelUpload}>
+              <X size={14} aria-hidden />
+              {t('msgMedia.upload.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
+
       {pendingAttachments.length > 0 && (
         <div className="msg-pending-attachments" aria-label={t('msgComposer.pendingAttachments')}>
           {pendingAttachments.map((att, index) => (
@@ -504,6 +631,7 @@ export default function ConversationComposer({
                 <Paperclip size={16} aria-hidden />
               )}
               <span>{attachmentLabel(att)}</span>
+              {att.size ? <span>{formatFileSize(att.size)}</span> : null}
               <button
                 type="button"
                 onClick={() => setPendingAttachments((prev) => prev.filter((_, i) => i !== index))}
@@ -523,16 +651,29 @@ export default function ConversationComposer({
                   />
                 </label>
               ) : null}
+              {isImageAttachment(att) ? (
+                <label className="msg-media-caption-field">
+                  <span>{t('msgMedia.caption.label')}</span>
+                  <input
+                    type="text"
+                    className="msg-media-caption-input"
+                    value={captions[altTextKey(att)] || ''}
+                    maxLength={500}
+                    onChange={(event) => setCaptions((prev) => ({ ...prev, [altTextKey(att)]: event.target.value }))}
+                    placeholder={t('msgMedia.caption.placeholder')}
+                    aria-label={t('msgMedia.caption.label')}
+                  />
+                </label>
+              ) : null}
             </div>
           ))}
         </div>
       )}
 
-
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx"
+        accept=".pdf,.doc,.docx,.mp4,.webm,.mov,.m4v,.3gp,.3g2"
         multiple
         className="hidden"
         onChange={handleFileChange}
@@ -716,4 +857,6 @@ export default function ConversationComposer({
       </form>
     </div>
   );
-}
+});
+
+export default ConversationComposer;

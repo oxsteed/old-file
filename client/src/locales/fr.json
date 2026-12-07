@@ -53450,6 +53450,74 @@
     "bulkActions": "Actions groupées",
     "selected": "Sélectionnée",
     "notSelected": "Non sélectionnée"
+  },
+  "msgMedia": {
+    "lightbox": {
+      "title": "Photo",
+      "open": "Ouvrir la photo {{name}}",
+      "counter": "{{current}} sur {{total}}",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "zoomReset": "Réinitialiser le zoom",
+      "download": "Télécharger la photo",
+      "previous": "Photo précédente",
+      "next": "Photo suivante"
+    },
+    "download": "Télécharger {{name}}",
+    "video": {
+      "unsupported": "Votre navigateur ne peut pas lire cette vidéo."
+    },
+    "caption": {
+      "placeholder": "Ajouter une légende...",
+      "label": "Légende de la photo"
+    },
+    "errors": {
+      "virusDetected": "Ce fichier a été bloqué car il n'a pas passé le contrôle de sécurité. Essayez un autre fichier.",
+      "blockedType": "Ce type de fichier n'est pas autorisé dans les messages. Essayez une image, une vidéo, un PDF ou un document Word.",
+      "typeMismatch": "Ce fichier ne correspond pas à son type déclaré. Essayez de renvoyer le fichier d'origine.",
+      "typeUnknown": "Impossible de déterminer le type de ce fichier. Essayez un autre fichier.",
+      "scanUnavailable": "Le contrôle de sécurité des fichiers est temporairement indisponible. Veuillez réessayer dans un moment.",
+      "tooLarge": "Ce fichier dépasse la limite de 10 Mo. Essayez un fichier plus petit.",
+      "quotaExceeded": "Limite quotidienne d'envois atteinte. Veuillez réessayer demain.",
+      "conversationBlocked": "Cette conversation est bloquée, les fichiers ne peuvent pas être envoyés.",
+      "conversationArchived": "Cette conversation est archivée, les fichiers ne peuvent pas être envoyés.",
+      "uploadFailed": "L'envoi a échoué. Veuillez réessayer.",
+      "uploadInProgress": "Un envoi est déjà en cours.",
+      "uploadCancelled": "Envoi annulé.",
+      "onlyOnePending": "Envoyez ou retirez d'abord le fichier joint. Plusieurs pièces jointes par message seront bientôt possibles.",
+      "captionTooLong": "La légende est trop longue. Limitez-la à 500 caractères."
+    },
+    "sizeWarning": {
+      "largePhoto": "Cette photo pèse {{size}}, au-delà de la limite de 5 Mo. Elle n'a pas pu être compressée davantage.",
+      "stillLarge": "Même après compression, cette photo pèse {{size}}. L'envoyer à cette taille ?",
+      "sendAnyway": "Envoyer quand même"
+    },
+    "upload": {
+      "uploading": "Envoi de {{name}}...",
+      "cancel": "Annuler"
+    },
+    "sharedFiles": {
+      "title": "Fichiers partagés",
+      "searchPlaceholder": "Rechercher des fichiers...",
+      "typeFilter": "Filtrer par type",
+      "filter": {
+        "all": "Tous",
+        "image": "Images",
+        "video": "Vidéos",
+        "pdf": "PDF",
+        "document": "Documents",
+        "other": "Autres"
+      },
+      "loading": "Chargement des fichiers partagés...",
+      "loadFailed": "Impossible de charger les fichiers partagés.",
+      "empty": "Aucun fichier n'a encore été partagé dans cette conversation.",
+      "unnamed": "Fichier sans nom",
+      "count": "{{count}} fichiers",
+      "count_one": "{{count}} fichier",
+      "downloadAll": "Tout télécharger",
+      "downloading": "Préparation du téléchargement...",
+      "downloadAllFailed": "Le téléchargement groupé a échoué. Téléchargez les fichiers un par un."
+    }
   }
 ,
 

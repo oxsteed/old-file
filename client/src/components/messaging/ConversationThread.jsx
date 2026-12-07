@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Images, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star } from 'lucide-react';
+import { Archive, ArrowLeft, Calculator, ChevronDown, Files, Globe, Images, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
@@ -10,11 +10,9 @@ import ConversationComposer from './ConversationComposer';
 import ConversationSearch from './ConversationSearch';
 import { parseMessageHash } from './msgSearchUtils';
 import './MsgSearch.css';
-import VoiceNotePlayer from './VoiceNotePlayer';
 import LocationMessageCard from './LocationMessageCard';
 import MentionText from './MentionText';
 import useLiveLocationUpdater from './useLiveLocationUpdater';
-import { isVoiceAttachment } from './msgComposerUtils';
 import { parseInlineAttachments, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
 import MessageStarView from './MessageStarView';
 import ThreadGallery from './ThreadGallery';
@@ -27,7 +25,9 @@ import {
   quoteSnippet,
   resolveReplyQuote,
 } from './msgThreadHelpers';
-import './MsgThread.css';
+import './MsgThread.css';import MessageAttachments from './MessageAttachments';
+import SharedFilesPanel from './SharedFilesPanel';
+
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
 import PopSharePanel from '../helperProfile/chat/PopSharePanel';
@@ -38,7 +38,6 @@ import PaymentRequestCard from '../helperProfile/chat/PaymentRequestCard';
 import BookingRequestCard from '../helperProfile/chat/BookingRequestCard';
 import PaymentRequestSharePanel from '../helperProfile/chat/PaymentRequestSharePanel';
 import PartsListPanel from './PartsListPanel';
-import SharedCartCard from './SharedCartCard.jsx';
 import ProviderMessengerToolbar from './ProviderMessengerToolbar';
 import MessageBubbleActions from './MessageBubbleActions';
 import MessageSettingsPanel from './MessageSettingsPanel';
@@ -89,34 +88,6 @@ function formatTime(ts) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function MessageAttachments({ attachments, metadata }) {
-  if (!attachments?.length) return null;
-  return (
-    <div className="messages-bubble-files">
-      {attachments.map((att) => (
-        att?.type === 'shared_cart' ? (
-          <SharedCartCard key={att.share_token || att.url || 'shared-cart'} att={att} />
-        ) : isVoiceAttachment(att) ? (
-          <VoiceNotePlayer
-            key={att.url}
-            src={att.url}
-            durationSeconds={metadata?.kind === 'voice' ? metadata.durationSeconds : undefined}
-            label={attachmentLabel(att)}
-          />
-        ) : isImageAttachment(att) ? (
-          <a key={att.url} href={att.url} target="_blank" rel="noopener noreferrer" data-track="ui.5e3226263f.1">
-            <img src={att.url} alt={altTextForAttachment(att)} />
-          </a>
-        ) : (
-          <a key={att.url} href={att.url} target="_blank" rel="noopener noreferrer" data-track="ui.5e3226263f.2">
-            <Paperclip size={14} aria-hidden />
-            {attachmentLabel(att)}
-          </a>
-        )
-      ))}
-    </div>
-  );
-}
 
 export default function ConversationThread({
   conversationId,
@@ -142,6 +113,13 @@ export default function ConversationThread({
   const [showPaymentRequestShare, setShowPaymentRequestShare] = useState(false);
   const [showCreditRefund, setShowCreditRefund] = useState(false);
   const [refundTarget, setRefundTarget] = useState(null);
+  const [showContactDrawer, setShowContactDrawer] = useState(false);
+  const [showSharedFiles, setShowSharedFiles] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  // Slice D (item 35): drag depth counter so the drop highlight only clears
+  // when the pointer truly leaves the thread, not when crossing children.
+  const dragDepthRef = useRef(0);
+  const composerRef = useRef(null);
   const [showQuoteSchedule, setShowQuoteSchedule] = useState(false);
   const [schedulingQuote, setSchedulingQuote] = useState(null);
   // Slice E (item 49): booking being rescheduled via the prefilled picker.
@@ -832,7 +810,17 @@ export default function ConversationThread({
             <Settings size={16} aria-hidden />
             <span className="messages-thread-action-label">
               {t('msgA11y.settingsButton')}
-            </span>
+            </span>          </button>
+          <button
+            type="button"
+            className={`messages-thread-action-icon${showSharedFiles ? ' on' : ''}`}
+            onClick={() => setShowSharedFiles((value) => !value)}
+            aria-label={t('msgMedia.sharedFiles.title')}
+            title={t('msgMedia.sharedFiles.title')}
+            aria-pressed={showSharedFiles} data-track="ui.5e3226263f.20"
+          >
+            <Files size={16} aria-hidden />
+            <span className="messages-thread-action-label">{t('msgMedia.sharedFiles.title')}</span>
           </button>
           <button
             type="button"
@@ -998,8 +986,28 @@ export default function ConversationThread({
 
       <div
         ref={threadRef}
-        className="messages-thread-scroll"
+        className={`messages-thread-scroll${isDragging ? ' msg-media-drop-active' : ''}`}
         onScroll={handleThreadScroll}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          if (!event.dataTransfer?.types?.includes('Files')) return;
+          dragDepthRef.current += 1;
+          setIsDragging(true);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={() => {
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) setIsDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          dragDepthRef.current = 0;
+          setIsDragging(false);
+          composerRef.current?.attachFiles?.(event.dataTransfer?.files);
+        }}
       >
         {/* Slice E (item 47): shared job checklist card, visible to both sides. */}
         {jobId ? (
@@ -1580,27 +1588,37 @@ export default function ConversationThread({
               </button>
             </div>
           )}
-          <ConversationComposer
-            conversationId={conversationId}
-            value={newMessage}
-            onChange={handleInputChange}
-            onBlur={handleBlur}
-            onSend={handleComposerSend}
-            sending={sending}
-            inputRef={inputRef}
-            starters={starters}
-            showStarters={messages.length === 0}
-            quickReplies={quickReplies}
-            placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
-            disabled={composerDisabled}
-            dir={threadDir}
-            reducedMotion={reducedMotion}
-            enableTemplates={role === 'helper' || Boolean(workspaceBusinessId)}
-            uploadAttachment={isBusinessConversation
-              ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
-              : undefined}
-          />
+        <ConversationComposer
+          ref={composerRef}
+          conversationId={conversationId}
+          value={newMessage}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          onSend={handleComposerSend}
+          sending={sending}
+          inputRef={inputRef}
+          starters={starters}
+          showStarters={messages.length === 0}
+          quickReplies={quickReplies}
+          placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+          disabled={composerDisabled}
+          dir={threadDir}
+          reducedMotion={reducedMotion}
+          enableTemplates={role === 'helper' || Boolean(workspaceBusinessId)}
+          uploadAttachment={isBusinessConversation
+            ? (id, file, options) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file, options)
+            : undefined}
+        />
         </>
+      )}
+
+      {showSharedFiles && (
+        <SharedFilesPanel
+          conversationId={conversationId}
+          businessId={isBusinessConversation ? workspaceBusinessId : null}
+          open={showSharedFiles}
+          onClose={() => setShowSharedFiles(false)}
+        />
       )}
 
       <FinancialAdvisorPanel isOpen={showAdvisor} onClose={() => setShowAdvisor(false)} />
