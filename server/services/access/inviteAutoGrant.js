@@ -91,6 +91,8 @@ async function mintFeatureInviteGrants(client, { userId, email }) {
     });
     minted.push({ inviteId: invite.id, featureKey: invite.feature_key, grantId });
   }
+  // D-1468: country exceptions addressed to this email bind to the account.
+  if (minted.length) await require('./countryAccessService').bindEmailExceptions(client, { userId, email: normalized });
   return minted;
 }
 

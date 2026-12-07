@@ -3472,3 +3472,18 @@ input[type="color"].fd-settings-color {
 .fd-cashier-summary { display: flex; flex-wrap: wrap; gap: 1rem; }
 .fd-cashier-summary strong { display: block; font-size: 1.4rem; }
 .fd-cashier-summary span { color: #94a3b8; font-size: 0.82rem; }
+
+/* #18/#19 (D-1479, D-1480): Credit load policy and private receipts. */
+.fd-credit-load-policy { margin: 12px 0 16px; padding: 14px 16px; border: 1px solid var(--color-border, #e2e8f0); border-radius: 14px; background: var(--color-surface, #fff); }
+.fd-credit-load-policy fieldset { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.fd-credit-load-policy legend { margin-bottom: 4px; font-size: 15px; font-weight: 800; color: var(--color-text, #0f172a); }
+.fd-credit-load-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.fd-credit-load-option { display: flex; align-items: flex-start; gap: 10px; min-height: 48px; padding: 10px 12px; border: 1px solid var(--color-border, #e2e8f0); border-radius: 12px; cursor: pointer; color: var(--color-text, #0f172a); }
+.fd-credit-load-option:has(input:checked) { border-color: var(--color-primary, #f97316); box-shadow: 0 0 0 1px var(--color-primary, #f97316); }
+.fd-credit-load-option[data-disabled="true"] { cursor: not-allowed; opacity: .6; }
+.fd-credit-load-option input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--color-primary, #f97316); }
+.fd-credit-load-option span { display: grid; gap: 2px; }
+.fd-credit-load-option small { color: var(--color-text-muted, #64748b); font-size: 12px; line-height: 1.4; }
+.fd-credit-load-policy .fd-btn { justify-self: start; min-height: 44px; }
+.fd-credit-proof-open { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; background: transparent; color: var(--color-primary, #c2410c); font-weight: 700; cursor: pointer; }
+.fd-credit-proof-open:disabled { opacity: .6; cursor: wait; }

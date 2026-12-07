@@ -129,7 +129,8 @@
         "audit": "Audit log",
         "licenses": "Licenses",
         "sectors": "Sectors",
-        "starter": "Starter set"
+        "starter": "Starter set",
+        "countries": "Countries"
       },
       "search": "Search features",
       "filterLevel": "Filter by level",
@@ -577,6 +578,79 @@
         "reject": "Reject clear",
         "cancel": "Cancel request",
         "lockedTooltip": "Held for legal clearance"
+      },
+      "countries": {
+        "kicker": "Country access",
+        "intro": "Choose where each feature works. A person's country comes from their verified ID, then their confirmed service area, never their IP address. Outside its countries a feature is simply not shown.",
+        "summary": "{{restricted}} of {{total}} features limited to some countries",
+        "money": "Money",
+        "everywhere": "Available everywhere",
+        "onlyIn": "Only in {{countries}}",
+        "activeExceptions": "{{count}} active exceptions",
+        "edit": "Edit countries",
+        "cancel": "Cancel",
+        "countriesLabel": "Allowed countries (ISO codes)",
+        "countriesHint": "Two-letter codes separated by commas. Leave empty for everywhere.",
+        "badCodes": "Not valid codes: {{codes}}",
+        "reason": "Reason",
+        "saving": "Saving…",
+        "saveRule": "Save countries",
+        "ruleSaved": "Countries saved.",
+        "newException": "New exception for one person",
+        "feature": "Feature",
+        "chooseFeature": "Choose a feature",
+        "person": "Email or user ID",
+        "personPlaceholder": "name@example.com",
+        "expires": "Ends on (optional)",
+        "expiresHint": "Leave empty to keep it until revoked.",
+        "secondAdmin": "Money feature: a second admin must approve this exception before it applies.",
+        "createException": "Add exception",
+        "created": "Exception added.",
+        "createdPending": "Exception sent for a second admin's approval.",
+        "status": {
+          "pending": "Waiting for approval",
+          "active": "Active",
+          "expired": "Expired",
+          "rejected": "Rejected",
+          "revoked": "Revoked"
+        },
+        "verifiedCountry": "Verified country: {{country}}",
+        "noVerifiedCountry": "No verified country yet",
+        "expiresOn": "Ends {{date}}",
+        "noExpiry": "No end date",
+        "reasonLine": "Reason: {{reason}}",
+        "requestedBy": "Requested by {{name}} on {{date}}",
+        "approvedBy": "approved by {{name}}",
+        "waitingSecondAdmin": "Waiting for another admin",
+        "approve": "Approve",
+        "reject": "Reject",
+        "revoke": "Revoke",
+        "noteOptional": "Note (optional)",
+        "confirm": {
+          "approve": "Confirm approval",
+          "reject": "Confirm rejection",
+          "revoke": "Confirm revoke"
+        },
+        "done": {
+          "approve": "Exception approved.",
+          "reject": "Exception rejected.",
+          "revoke": "Exception revoked."
+        },
+        "view": {
+          "rules": "Feature countries",
+          "exceptions": "Exceptions"
+        },
+        "filter": "Show",
+        "filters": {
+          "open": "Open",
+          "pending": "Waiting",
+          "active": "Active",
+          "expired": "Expired",
+          "rejected": "Rejected",
+          "revoked": "Revoked",
+          "all": "All"
+        },
+        "noExceptions": "No exceptions here."
       }
     },
     "sectors": {
@@ -30850,7 +30924,25 @@
         "addCreditYes": "Yes, add credit",
         "approveCredit": "Approve credit",
         "decline": "Decline",
-        "refund": "Refund"
+        "refund": "Refund",
+        "receiptOpening": "Opening…",
+        "receiptFailed": "Couldn't open the receipt. Try again.",
+        "receiptLinkUnchecked": "Customer link (not checked)",
+        "loadPolicy": {
+          "title": "How customers add Credit",
+          "intro": "Choose whether customers send a request you approve, pay by card or bank in the app, or both.",
+          "manual": "Request and approve",
+          "manualDetail": "Customers pay you directly and send a receipt for you to approve.",
+          "card": "Card or bank in the app",
+          "cardDetail": "Customers pay in the app and the money is added automatically.",
+          "both": "Both",
+          "bothDetail": "Customers choose either way.",
+          "needsApproval": "Available once card top-ups are approved for your restaurant.",
+          "save": "Save",
+          "saving": "Saving…",
+          "saved": "Saved.",
+          "saveFailed": "Couldn't save. Try again."
+        }
       }
     },
     "hours": {
@@ -48235,7 +48327,11 @@
       "credit_erasure_no_balance": "You have no OxSteed Credit balance.",
       "credit_escheat_reserved_funds": "Wait for your pending payments to finish first.",
       "credit_rail_frozen": "OxSteed Credit is paused right now.",
-      "validation_failed": "Please check the details and try again."
+      "validation_failed": "Please check the details and try again.",
+      "credit_recent_load_cooling": "Money you just added can be sent or cashed out a little later. Try again in a few hours.",
+      "cashout_security_cooldown": "For your security, cash-outs to a new payout account open a short time after it's added. Try again later.",
+      "credit_money_in_paused": "Adding money is paused for a moment. Try again later.",
+      "credit_cash_out_paused": "Cash-outs are paused for a moment. Try again later."
     },
     "common": {
       "close": "Close"

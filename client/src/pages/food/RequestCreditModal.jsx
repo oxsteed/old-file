@@ -5,12 +5,17 @@ import { CheckCircle2, X } from 'lucide-react';
 import {
   getFoodWalletCreditCapacity,
   requestFoodWalletCredit,
-  uploadFoodAsset,
+  uploadFoodWalletLoadProof,
 } from '../../api/food';
+import { creditPayErrorMessage } from '../../lib/creditPayErrors';
 import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import './RestaurantCreditPage.css';
+
+// #19 (D-1480): same limits the server enforces on receipt uploads.
+const PROOF_MAX_BYTES = 10 * 1024 * 1024;
+const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 function Modal({ title, subtitle, onClose, children }) {
   const { t } = useTranslation('credit');
@@ -68,11 +73,17 @@ export default function RequestCreditModal({ restaurantId, restaurantName, curre
     if (!file) return;
     setUploading(true);
     try {
-      const uploaded = await uploadFoodAsset(file, 'food-wallet-credit-proof');
-      setProof({ url: uploaded?.url, name: file.name });
+      // #19 (D-1480): private receipt upload; the request names it by id.
+      if (file.size > PROOF_MAX_BYTES || !PROOF_TYPES.includes(file.type)) {
+        toast.error(t('creditPay.proofInvalid'));
+        return;
+      }
+      const uploaded = await uploadFoodWalletLoadProof(restaurantId, file);
+      if (!uploaded?.id) throw new Error('proof-upload-missing');
+      setProof({ id: uploaded.id, name: file.name });
       toast.success(t('restaurantWallet.uploaded'));
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('restaurantWallet.uploadFailed')));
+      toast.error(creditPayErrorMessage(t, error, t('restaurantWallet.uploadFailed')));
     } finally {
       setUploading(false);
     }
@@ -82,12 +93,12 @@ export default function RequestCreditModal({ restaurantId, restaurantName, curre
     event.preventDefault();
     const amountCents = parseAmountCents(amount, currency);
     if (!amountCents) return toast.error(t('restaurantWallet.validCreditAmount'));
-    if (!reference.trim() && !proof?.url) return toast.error(t('restaurantWallet.proofRequired'));
+    if (!reference.trim() && !proof?.id) return toast.error(t('restaurantWallet.proofRequired'));
     setSubmitting(true);
     const payload = {
       amountCents,
       paymentReference: reference.trim() || undefined,
-      proofAttachmentUrl: proof?.url || undefined,
+      proofUploadId: proof?.id || undefined,
       note: note.trim() || undefined,
       fundingMethod: 'direct_payment',
     };
@@ -106,7 +117,7 @@ export default function RequestCreditModal({ restaurantId, restaurantName, curre
       }
       onClose();
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('restaurantWallet.submitFailed')));
+      toast.error(creditPayErrorMessage(t, error, t('restaurantWallet.submitFailed')));
     } finally {
       setSubmitting(false);
     }
@@ -143,7 +154,7 @@ export default function RequestCreditModal({ restaurantId, restaurantName, curre
               <button type="button" onClick={() => setProof(null)} data-track-private>{t('restaurantWallet.remove')}</button>
             </div>
           ) : (
-            <label className="credit-proof-upload"><span>{uploading ? t('restaurantWallet.uploading') : t('restaurantWallet.chooseProof')}</span><input type="file" accept="image/*,application/pdf" onChange={uploadProof} disabled={uploading} /></label>
+            <label className="credit-proof-upload"><span>{uploading ? t('restaurantWallet.uploading') : t('restaurantWallet.chooseProof')}</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={uploadProof} disabled={uploading} /></label>
           )
         ) : (
           <label><span>{t('restaurantWallet.confirmation')}</span><input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={160} placeholder={t('restaurantWallet.confirmationPlaceholder')} /></label>

@@ -111,6 +111,8 @@ const OWNER_ACCESS = { rows: [{ id: RESTAURANT_ID, business_id: 9, effective_rol
 const STAFF_ACCESS = { rows: [{ id: RESTAURANT_ID, business_id: 9, effective_role: 'manager' }] };
 const NO_ACCESS = { rows: [] };
 
+const NO_DIRECTION_FREEZE = { rows: [] };
+const POLICY_BOTH = { rows: [{ credit_load_policy: 'both' }] };
 const ACTIVE_RESTAURANT = {
   rows: [{ id: RESTAURANT_ID, business_id: 9, status: 'active', currency_code: 'USD', display_name: 'Test Kitchen' }],
 };
@@ -370,15 +372,18 @@ describe('GET /api/restaurants/:restaurantId/topup-eligibility', () => {
     expect(res.status).toBe(200);
     expect(res.body.eligibility.status).toBe('suspended');
     expect(res.body.eligibility.decisionReason).toBe('chargeback spike');
-    // auth user + restaurant exists + eligibility: no owner-access query.
-    expect(mockQuery).toHaveBeenCalledTimes(3);
+    // auth user + restaurant exists + eligibility + load policy: no
+    // owner-access query.
+    expect(mockQuery).toHaveBeenCalledTimes(4);
   });
 });
 
 // ── Top-up intent creation ──────────────────────────────────────────────────
 describe('POST /api/restaurants/:restaurantId/topups', () => {
   function intentQueries({ restaurant = ACTIVE_RESTAURANT, eligibility = ELIGIBILITY_APPROVED, dailyCap = DAILY_CAP_ZERO, inserted = true, existingRow = null } = {}) {
-    const queries = [restaurant, restaurant, eligibility, dailyCap];
+    // restaurant (controller), restaurant (service), money-in pause
+    // (#76), load policy (#18), eligibility, daily cap.
+    const queries = [restaurant, restaurant, NO_DIRECTION_FREEZE, POLICY_BOTH, eligibility, dailyCap];
     if (inserted) {
       queries.push({ rows: [baseTopupRow()] }); // INSERT ... RETURNING *
     } else {
@@ -433,6 +438,46 @@ describe('POST /api/restaurants/:restaurantId/topups', () => {
     expect(res.body.code).toBe('restaurant_topup_not_eligible');
     expect(res.body.fields.eligibilityStatus).toBe('not_applied');
     expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
+  });
+
+  test('#18: a manual-only restaurant offers no card checkout', async () => {
+    mockAuthed({}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, { rows: [{ credit_load_policy: 'manual' }] });
+    const res = await request(buildMerchantApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/topups`)
+      .set('Authorization', `Bearer ${USER_TOKEN}`)
+      .set('Idempotency-Key', 'k-manual-only')
+      .send({ amountCents: 5000 });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('restaurant_topup_card_not_offered');
+    expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
+  });
+
+  test('#76: a paused money-in direction blocks new card top-ups', async () => {
+    mockAuthed({}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, { rows: [{ id: 1 }] });
+    const res = await request(buildMerchantApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/topups`)
+      .set('Authorization', `Bearer ${USER_TOKEN}`)
+      .set('Idempotency-Key', 'k-paused')
+      .send({ amountCents: 5000 });
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('credit_money_in_paused');
+    expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
+  });
+
+  test('#1: the intent names card and US bank explicitly for USD', async () => {
+    const inserted = baseTopupRow();
+    const withIntent = { ...inserted, stripe_payment_intent_id: 'pi_test_methods' };
+    mockAuthed({}, ...intentQueries({}), { rows: [] }, { rows: [withIntent] });
+    stripe.paymentIntents.create.mockResolvedValueOnce({ id: 'pi_test_methods', client_secret: 'pi_test_methods_secret' });
+    const res = await request(buildMerchantApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/topups`)
+      .set('Authorization', `Bearer ${USER_TOKEN}`)
+      .set('Idempotency-Key', 'k-methods')
+      .send({ amountCents: 5000 });
+    expect(res.status).toBe(201);
+    const params = stripe.paymentIntents.create.mock.calls[0][0];
+    expect(params.payment_method_types).toEqual(['card', 'us_bank_account']);
+    expect(params.payment_method_options.us_bank_account.verification_method).toBe('instant');
   });
 
   test('rejects when the restaurant is deactivated (S6)', async () => {
@@ -581,7 +626,7 @@ describe('POST /api/restaurants/:restaurantId/topups', () => {
     // Finding 39: the restaurant load and compliance check run BEFORE
     // step-up verification, so the step-up is only reached (and consumed)
     // once those pre-checks pass.
-    mockAuthed({}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO);
+    mockAuthed({}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, POLICY_BOTH, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO);
     const res = await request(buildMerchantApp())
       .post(`/api/restaurants/${RESTAURANT_ID}/topups`)
       .set('Authorization', `Bearer ${USER_TOKEN}`)
@@ -595,7 +640,7 @@ describe('POST /api/restaurants/:restaurantId/topups', () => {
   test('creates a large top-up once the step-up challenge verifies', async () => {
     const withIntent = { ...baseTopupRow({ amount_cents: 30000 }), stripe_payment_intent_id: 'pi_test_1' };
     mockAuthed(
-      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
+      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, POLICY_BOTH, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
       { rows: [baseTopupRow({ amount_cents: 30000 })] },
       { rows: [] },
       { rows: [withIntent] }
@@ -661,7 +706,7 @@ describe('GET /api/restaurants/:restaurantId/topups/:topupId', () => {
   test('S3: without a webhook the top-up stays pending and nothing is credited', async () => {
     const withIntent = { ...baseTopupRow(), stripe_payment_intent_id: 'pi_test_1' };
     mockAuthed(
-      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
+      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, POLICY_BOTH, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
       { rows: [baseTopupRow()] },
       { rows: [] },
       { rows: [withIntent] } // intent created; Stripe holds the money, no webhook yet

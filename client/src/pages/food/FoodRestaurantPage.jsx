@@ -56,6 +56,8 @@ import { notifyMoneyMoment } from '../../utils/pwaInstall';
 import { notifyPushMoment } from '../../utils/pushPrompt';
 import RestaurantMediaFeed from './components/RestaurantMediaFeed';
 import RequestCreditModal from './RequestCreditModal';
+import StripePaymentStep from '../../components/credit/StripePaymentStep';
+import { creditPayErrorMessage } from '../../lib/creditPayErrors';
 import MediaProfilePreview from '../../components/media/MediaProfilePreview';
 import { recordView } from '../../hooks/useRecentlyViewed';
 import Navbar from '../../components/Navbar';
@@ -269,6 +271,17 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const [highlightItemId, setHighlightItemId] = useState(null);
   // Request-credit modal (opens in place, no page navigation).
   const [creditModalOpen, setCreditModalOpen] = useState(false);
+  // #18 (D-1479): hide "Request credit" where the restaurant only takes
+  // card/bank loads in the app. Unknown (not signed in, older server) keeps it.
+  const [manualLoadAllowed, setManualLoadAllowed] = useState(true);
+  useEffect(() => {
+    if (customerSnapshot || !user || !restaurantId) return undefined;
+    let alive = true;
+    getRestaurantTopupEligibility(restaurantId)
+      .then((result) => { if (alive) setManualLoadAllowed(result?.loadOptions ? result.loadOptions.manual !== false : true); })
+      .catch(() => { if (alive) setManualLoadAllowed(true); });
+    return () => { alive = false; };
+  }, [customerSnapshot, user, restaurantId]);
   const pendingMediaDish = useRef(null);
 
   // Cart / checkout
@@ -2369,7 +2382,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   {saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}
                 </button>
                 <button onClick={onShare} aria-label={t('food.restaurant.share')} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }} data-track="ui.a612ceb6f0.4">{`↗ ${t('food.restaurant.share')}`}</button>
-                {user && (
+                {user && manualLoadAllowed && (
                   <button onClick={() => setCreditModalOpen(true)} aria-label={t('food.restaurant.requestCredit')} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#0f172a' }} data-track="ui.a612ceb6f0.5">{t('food.restaurant.requestCredit')}</button>
                 )}
               </div>
@@ -2439,7 +2452,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   <button onClick={handleSaveToggle} disabled={saveSaving} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.10">{saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}</button>
                   <button onClick={onShare} aria-label={t('food.restaurant.share')} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#64748b', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.11">{`↗ ${t('food.restaurant.share')}`}</button>
                 </div>
-                {user && (
+                {user && manualLoadAllowed && (
                   <button onClick={() => setCreditModalOpen(true)} aria-label={t('food.restaurant.requestCredit')} style={{ width: '100%', height: 40, marginTop: 8, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.12">{t('food.restaurant.requestCredit')}</button>
                 )}
               </div>
@@ -3794,11 +3807,9 @@ function CreditTopupSheet({ restaurantId, restaurantName, currency, wallet, onCl
   const [code, setCode] = useState('');
   const [intent, setIntent] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [sheetCardError, setSheetCardError] = useState('');
   const [terminal, setTerminal] = useState(null);
   const pollTimerRef = useRef(null);
   const pollCountRef = useRef(0);
-  const sheetCardFormRef = useRef(null);
 
   const availableCents = Number(
     wallet?.availableBalanceCents
@@ -3808,7 +3819,8 @@ function CreditTopupSheet({ restaurantId, restaurantName, currency, wallet, onCl
   useEffect(() => {
     let alive = true;
     getRestaurantTopupEligibility(restaurantId)
-      .then((data) => { if (alive) setEligible(data?.eligibility?.status === 'approved'); })
+      // #18 (D-1479): card/bank checkout only where the restaurant offers it.
+      .then((data) => { if (alive) setEligible(data?.loadOptions ? data.loadOptions.card === true : data?.eligibility?.status === 'approved'); })
       .catch(() => { if (alive) setEligible(false); });
     return () => { alive = false; };
   }, [restaurantId]);
@@ -3844,6 +3856,11 @@ function CreditTopupSheet({ restaurantId, restaurantName, currency, wallet, onCl
           // render shows the updated balance.
         }
         onClose();
+        return;
+      }
+      if (status === 'processing') {
+        stopPolling();
+        setTerminal({ tone: 'info', message: tCredit('creditPay.bankProcessing') });
         return;
       }
       if (status === 'failed' || status === 'canceled') {
@@ -3883,7 +3900,7 @@ function CreditTopupSheet({ restaurantId, restaurantName, currency, wallet, onCl
         setStep('card');
       }
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('food.restaurant.creditSheetTopupError')));
+      toast.error(creditPayErrorMessage(tCredit, error, t('food.restaurant.creditSheetTopupError')));
     } finally {
       setSubmitting(false);
     }
@@ -3927,27 +3944,6 @@ function CreditTopupSheet({ restaurantId, restaurantName, currency, wallet, onCl
       return;
     }
     await beginIntent(amountCents, { challengeId: challenge.id, code: code.trim() });
-  };
-
-  const confirmTopupCard = async (event) => {
-    event.preventDefault();
-    if (!sheetCardFormRef.current || !intent?.clientSecret) return;
-    setSubmitting(true);
-    setSheetCardError('');
-    try {
-      const { error, paymentIntent } = await sheetCardFormRef.current.confirmCardPayment(intent.clientSecret);
-      if (error) {
-        setSheetCardError(error.message || tCredit('restaurantTopups.cardFailed'));
-        return;
-      }
-      if (paymentIntent && ['succeeded', 'processing', 'requires_capture'].includes(paymentIntent.status)) {
-        startPolling(intent.topupId, amountCents);
-      } else {
-        setSheetCardError(tCredit('restaurantTopups.cardFailed'));
-      }
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   const close = () => {
@@ -4048,23 +4044,16 @@ function CreditTopupSheet({ restaurantId, restaurantName, currency, wallet, onCl
               </button>
             </form>
           ) : step === 'card' && intent?.clientSecret ? (
-            <form onSubmit={confirmTopupCard} data-track="ui.a612ceb6f0.70">
-              <p style={{ fontSize: 14, color: '#475569', lineHeight: 1.6, marginBottom: 12 }}>
-                {tCredit('restaurantTopups.cardCopy', { amount: formatFoodMoney(amountCents, currency) })}
-              </p>
-              <p style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>{tCredit('restaurantTopups.cardDetails')}</p>
-              <Elements stripe={stripePromise}>
-                <CheckoutCardForm ref={sheetCardFormRef} />
-              </Elements>
-              {sheetCardError && <p role="alert" style={{ fontSize: 13, fontWeight: 600, color: '#b91c1c', marginTop: 10 }}>{sheetCardError}</p>}
-              <button
-                type="submit"
-                disabled={submitting}
-                style={{ width: '100%', height: 50, background: '#ff8c00', color: '#fff', border: 'none', borderRadius: 12, fontSize: 15, fontWeight: 700, cursor: submitting ? 'wait' : 'pointer', opacity: submitting ? 0.6 : 1, marginTop: 12 }} data-track="ui.a612ceb6f0.71"
-              >
-                {submitting ? tCredit('restaurantTopups.processing') : tCredit('restaurantTopups.pay', { amount: formatFoodMoney(amountCents, currency) })}
-              </button>
-            </form>
+            <StripePaymentStep
+              stripePromise={getStripePromise()}
+              clientSecret={intent.clientSecret}
+              amountLabel={formatFoodMoney(amountCents, currency)}
+              intro={tCredit('restaurantTopups.cardCopy', { amount: formatFoodMoney(amountCents, currency) })}
+              returnFlag="restaurant_topup_return"
+              showBankNote={String(currency).toUpperCase() === 'USD'}
+          showBankNote={String(currency).toUpperCase() === 'USD'}
+              onResult={() => startPolling(intent.topupId, amountCents)}
+            />
           ) : (
             <div>
               <p role="status" style={{ fontSize: 14, color: '#475569', marginBottom: 12 }}>⏳ {tCredit('restaurantTopups.confirming')}</p>

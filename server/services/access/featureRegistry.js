@@ -40,6 +40,7 @@ const { envFlagEnabled } = require('../../middleware/featureFlags');
 const { hasProAccess } = require('../../utils/trial');
 const { FEATURES, LEVELS, getFeatureDefinition } = require('./featureCatalog');
 const { identityGateForContext } = require('./inviteIdentityGate');
+const { countryAllows, verifiedCountryOf } = require('./countryRules');
 const {
   SECTORS,
   RECOMMENDED_STARTER,
@@ -63,6 +64,7 @@ let seeded = false;
 let started = false;
 let sectorSnapshot = null; // Map sectorKey -> { level, updatedAt, updatedBy }
 let starterConfig = null; // { enabled, sectorKeys:string[], newUserDays, updatedAt, updatedBy }
+let countryRules = new Map(); // featureKey -> string[] (empty / missing = everywhere), D-1466
 const userCache = new Map(); // `${userId}` -> { at, grants:Set, sectorGrants:Set, pro, createdAt, role, bridges:Map }
 
 function defaultSectorSnapshot() {
@@ -178,9 +180,33 @@ async function loadSnapshot() {
     logger.warn?.('featureRegistry: load failed, using catalog defaults', { error: err.message });
     if (snapshot) return snapshot;
   }
+  await loadCountryRules();
   snapshot = next;
   snapshotAt = Date.now();
   return snapshot;
+}
+
+// D-1466: admin-set allowed countries per feature. Missing rows mean
+// everywhere. A failed read keeps the last good rules (never silently
+// widens a feature that was restricted on this instance).
+async function loadCountryRules() {
+  try {
+    const { rows } = await pool.query('SELECT feature_key, countries FROM platform_feature_countries');
+    const next = new Map();
+    for (const row of rows || []) {
+      if (!row || !row.feature_key || !getFeatureDefinition(row.feature_key)) continue;
+      const list = Array.isArray(row.countries) ? row.countries.filter((c) => /^[A-Z]{2}$/.test(String(c))) : [];
+      if (list.length) next.set(row.feature_key, list);
+    }
+    countryRules = next;
+  } catch (err) {
+    logger.warn?.('featureRegistry: country rules load failed', { error: err.message });
+  }
+}
+
+/** Current allowed-country rules (Map featureKey -> string[]). */
+function getCountryRulesSync() {
+  return countryRules;
 }
 
 async function getRegistry() {
@@ -205,6 +231,10 @@ function startRegistry() {
   if (started) return;
   started = true;
   getRegistry().catch(() => {});
+  // #71 (D-1471): env pilot lists become expiring grants (idempotent).
+  require('./pilotGrants').backfillPilotGrants().catch((err) => {
+    logger.warn('[access] pilot grant backfill failed', { error: err.message });
+  });
 }
 
 function invalidate() {
@@ -335,21 +365,44 @@ const BRIDGES = {
     );
   },
   async creditCustomer(userId) {
+    // #66: helpers who already cash out (payout destinations or cash-out
+    // history) keep cash-out when the gate covers /api/payment-layers/cashout.
     return exists(
       `SELECT 1 FROM oxsteed_credit_accounts WHERE account_type = 'customer_wallet' AND customer_id = $1
        UNION ALL
        SELECT 1 FROM oxsteed_credit_customer_entitlements WHERE customer_id = $1 AND status = 'active'
+       UNION ALL
+       SELECT 1 FROM credit_payout_destinations WHERE user_id = $1
+       UNION ALL
+       SELECT 1 FROM credit_cashout_requests WHERE user_id = $1
        LIMIT 1`,
       [userId],
     );
   },
   async restaurantCreditPartner(userId, params) {
+    // #66 (D-1470): a restaurant keeps Restaurant Credit when it applied
+    // for card top-ups, holds a credit approval, or already runs customer
+    // food wallets. Paths without a restaurant id (merchant credit
+    // approval, reserve) admit an owner of any such restaurant.
     const restaurantId = numericId(params?.id);
-    if (!restaurantId) return false;
+    if (!restaurantId) {
+      if (!userId) return false;
+      return exists(
+        `SELECT 1 FROM food_restaurants r
+          WHERE r.owner_user_id = $1
+            AND (EXISTS (SELECT 1 FROM restaurant_topup_eligibility e WHERE e.restaurant_id = r.id AND e.status <> 'not_applied')
+              OR EXISTS (SELECT 1 FROM restaurant_credit_approvals a WHERE a.restaurant_id = r.id)
+              OR EXISTS (SELECT 1 FROM food_customer_wallet_load_requests w WHERE w.restaurant_id = r.id))
+          LIMIT 1`,
+        [userId],
+      );
+    }
     return exists(
       `SELECT 1 FROM restaurant_topup_eligibility WHERE restaurant_id = $1 AND status <> 'not_applied'
        UNION ALL
        SELECT 1 FROM restaurant_credit_approvals WHERE restaurant_id = $1
+       UNION ALL
+       SELECT 1 FROM food_customer_wallet_load_requests WHERE restaurant_id = $1
        LIMIT 1`,
       [restaurantId],
     );
@@ -372,7 +425,7 @@ const BRIDGES = {
 
 // Restaurant-scoped features: a grant held by the restaurant's owner covers
 // the restaurant's team on that restaurant's paths.
-const RESTAURANT_SCOPED = new Set(['restaurantCredit', 'restaurantPayroll']);
+const RESTAURANT_SCOPED = new Set(['restaurantCredit', 'restaurantCreditCustomer', 'restaurantPayroll']);
 
 async function userContext(userId) {
   const cacheKey = String(userId);
@@ -384,15 +437,21 @@ async function userContext(userId) {
   let createdAt = null;
   let diditStatus = null;
   let diditVerifiedAt = null;
+  let documentCountry = null;
+  let profileCountry = null;
+  let profileCountryConfirmed = false;
+  let countryExceptions = new Map();
   try {
-    const [grantRes, userRes, sectorRes] = await Promise.all([
+    const [grantRes, userRes, sectorRes, exceptionRes] = await Promise.all([
+      // D-1471: grants may expire (pilot backfill, time-boxed invites).
       pool.query(
-        'SELECT feature_key FROM platform_feature_grants WHERE user_id = $1 AND revoked_at IS NULL',
+        `SELECT feature_key FROM platform_feature_grants WHERE user_id = $1 AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at > NOW())`,
         [userId],
       ),
       pool.query(
         `SELECT role, tier, membership_tier, subscription_status, trial_ends_at, created_at,
-                didit_status, didit_verified_at
+                didit_status, didit_verified_at, didit_document_country, country, country_confirmed
            FROM users WHERE id = $1`,
         [userId],
       ),
@@ -404,6 +463,17 @@ async function userContext(userId) {
         logger.warn?.('featureRegistry: sector grants failed', { error: err.message });
         return { rows: [] };
       }),
+      // D-1468: active country exceptions. Expired rows never load; a
+      // failed read loads none (fails closed for restricted features).
+      pool.query(
+        `SELECT feature_key, expires_at FROM platform_country_exceptions
+          WHERE user_id = $1 AND status = 'active'
+            AND (expires_at IS NULL OR expires_at > NOW())`,
+        [userId],
+      ).catch((err) => {
+        logger.warn?.('featureRegistry: country exceptions failed', { error: err.message });
+        return { rows: [] };
+      }),
     ]);
     grants = new Set((grantRes.rows || []).map((r) => r.feature_key));
     sectorGrants = new Set((sectorRes?.rows || []).map((r) => r.sector_key).filter(Boolean));
@@ -411,10 +481,19 @@ async function userContext(userId) {
     createdAt = userRes.rows?.[0]?.created_at || null;
     diditStatus = userRes.rows?.[0]?.didit_status || null;
     diditVerifiedAt = userRes.rows?.[0]?.didit_verified_at || null;
+    documentCountry = userRes.rows?.[0]?.didit_document_country || null;
+    profileCountry = userRes.rows?.[0]?.country || null;
+    profileCountryConfirmed = userRes.rows?.[0]?.country_confirmed === true;
+    countryExceptions = new Map((exceptionRes?.rows || [])
+      .filter((r) => r && r.feature_key)
+      .map((r) => [r.feature_key, { expiresAt: r.expires_at || null }]));
   } catch (err) {
     logger.warn?.('featureRegistry: user context failed', { error: err.message });
   }
-  const ctx = { at: Date.now(), grants, sectorGrants, pro, createdAt, diditStatus, diditVerifiedAt, bridges: new Map() };
+  const ctx = {
+    at: Date.now(), grants, sectorGrants, pro, createdAt, diditStatus, diditVerifiedAt,
+    documentCountry, profileCountry, profileCountryConfirmed, countryExceptions, bridges: new Map(),
+  };
   if (userCache.size >= USER_CACHE_MAX) userCache.delete(userCache.keys().next().value);
   userCache.set(cacheKey, ctx);
   return ctx;
@@ -437,18 +516,33 @@ async function restaurantOwnerHasGrant(key, params) {
     `SELECT 1 FROM food_restaurants r
        JOIN platform_feature_grants g ON g.user_id = r.owner_user_id
       WHERE r.id = $1 AND g.feature_key = $2 AND g.revoked_at IS NULL
+        AND (g.expires_at IS NULL OR g.expires_at > NOW())
       LIMIT 1`,
     [restaurantId, key],
   );
 }
 
-async function hasInvite(key, def, userId, params) {
+/**
+ * How this person is admitted to a non-public feature, or null.
+ *   'personal'   their own grant (or the parent's), or a bridge on their
+ *                own history
+ *   'restaurant' a restaurant-scoped customer feature admitted through the
+ *                restaurant (its partner bridge or its owner's grant)
+ */
+async function admissionKind(key, def, userId, params) {
   const ctx = await userContext(userId);
-  if (ctx.grants.has(key)) return true;
-  if (def.parent && ctx.grants.has(def.parent)) return true;
-  if (await bridgeAllows(def, userId, params)) return true;
-  if (RESTAURANT_SCOPED.has(key) && await restaurantOwnerHasGrant(key, params)) return true;
-  return false;
+  if (ctx.grants.has(key)) return 'personal';
+  if (def.parent && ctx.grants.has(def.parent)) return 'personal';
+  if (await bridgeAllows(def, userId, params)) return def.restaurantScopedCustomer ? 'restaurant' : 'personal';
+  if (RESTAURANT_SCOPED.has(key)) {
+    if (await restaurantOwnerHasGrant(key, params)) return def.restaurantScopedCustomer ? 'restaurant' : 'personal';
+    if (def.restaurantScopedCustomer && def.parent && await restaurantOwnerHasGrant(def.parent, params)) return 'restaurant';
+  }
+  return null;
+}
+
+async function hasInvite(key, def, userId, params) {
+  return (await admissionKind(key, def, userId, params)) !== null;
 }
 
 function normalizePreview(value) {
@@ -482,7 +576,7 @@ function gateInvited(ctx, decision) {
  * @returns {Promise<{key, level, sector, sectorLevel, allowed, reason, audience}>}
  *   reason: ok | off | pro_required | invite_only | sign_in
  */
-async function resolveAccess(key, user, opts = {}) {
+async function resolveLevelAccess(key, user, opts = {}) {
   const def = getFeatureDefinition(key);
   const registry = await getRegistry();
   const sector = def ? sectorKeyForFeature(key) : null;
@@ -524,20 +618,64 @@ async function resolveAccess(key, user, opts = {}) {
   if (isAdmin) return result(true, 'ok', 'admin');
 
   const ctx = await userContext(user.id);
-  const featureAdmitted = featureLevel === 'public' && sectorLevel === 'public'
-    ? true
-    : await hasInvite(key, def, user.id, opts.params);
+  const kind = featureLevel === 'public' && sectorLevel === 'public'
+    ? 'public'
+    : await admissionKind(key, def, user.id, opts.params);
+  const featureAdmitted = kind !== null;
   const sectorAdmitted = featureAdmitted || ctx.sectorGrants.has(sector);
   const featureOk = passes(featureLevel, featureAdmitted, ctx.pro);
   const sectorOk = passes(sectorLevel, sectorAdmitted, ctx.pro);
   if (featureOk && sectorOk) {
     const viaInvite = (featureLevel !== 'public' && !(featureLevel === 'pro' && ctx.pro))
       || (sectorLevel !== 'public' && !(sectorLevel === 'pro' && ctx.pro));
+    // D-1470: a customer admitted only through the restaurant (its partner
+    // status or its owner's grant) is the restaurant's customer, not an
+    // invitee: the restaurant already passed Didit and maker-checker, so
+    // the personal identity gate does not apply to buying its Credit.
+    if (viaInvite && kind === 'restaurant' && !ctx.sectorGrants.has(sector)) return result(true, 'ok', 'invited');
     if (viaInvite) return gateInvited(ctx, result(true, 'ok', 'invited'));
     return result(true, 'ok', ctx.pro ? 'pro' : 'free');
   }
   const failing = !featureOk ? featureLevel : sectorLevel;
   return result(false, denyReason(failing), ctx.pro ? 'pro' : 'free');
+}
+
+function parentChain(key) {
+  const keys = [];
+  const seen = new Set();
+  let cur = key;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    keys.push(cur);
+    cur = getFeatureDefinition(cur)?.parent || null;
+  }
+  return keys;
+}
+
+/**
+ * Decide access for one person: the level decision, then the country rule
+ * (D-1469). A person outside a feature's countries, without an active
+ * exception, gets exactly the "off" decision so every surface (route gate,
+ * nav, launch visibility, client payloads) treats the feature as absent.
+ * Admins operating the feature are not country-restricted; an admin
+ * preview shows the audience's level view.
+ */
+async function resolveAccess(key, user, opts = {}) {
+  const decision = await resolveLevelAccess(key, user, opts);
+  if (!decision.allowed) return decision;
+  const keys = parentChain(key);
+  if (!keys.some((k) => (countryRules.get(k) || []).length)) return decision;
+  const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
+  if (isAdmin) return decision;
+  const ctx = user?.id ? await userContext(user.id) : null;
+  if (countryAllows(countryRules, keys, ctx)) return decision;
+  return { ...decision, allowed: false, reason: 'off' };
+}
+
+/** The verified country for one user (D-1467), from the cached context. */
+async function verifiedCountry(userId) {
+  if (!userId) return { country: null, source: null };
+  return verifiedCountryOf(await userContext(userId));
 }
 
 /**
@@ -656,6 +794,7 @@ function _resetForTests() {
   started = false;
   sectorSnapshot = null;
   starterConfig = null;
+  countryRules = new Map();
   userCache.clear();
 }
 
@@ -672,7 +811,11 @@ module.exports = {
   effectiveLevel,
   effectiveLevelSync,
   resolveAccess,
+  resolveLevelAccess,
   resolveAll,
+  verifiedCountry,
+  getCountryRulesSync,
+  parentChain,
   resolveSectorAccess,
   resolveSectors,
   userContext,

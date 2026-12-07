@@ -93,7 +93,9 @@ router.get('/customer/wallets/:restaurantId/holds', scopeExempt('customer-self-s
 router.post('/customer/wallets/:restaurantId/holds/:holdId/release', restaurantCreditMutationLimiter, scopeExempt('customer-self-service'), walletCtrl.releaseMyWalletHold);
 router.post('/customer/wallets/:restaurantId/transfers', restaurantCreditMutationLimiter, scopeExempt('customer-self-service'), walletCtrl.createMyWalletTransfer);
 router.get('/customer/wallets/:restaurantId/transfers', scopeExempt('customer-self-service'), walletCtrl.listMyWalletTransfers);
-router.post('/customer/wallets/:restaurantId/load-requests', restaurantCreditMutationLimiter, scopeExempt('customer-self-service'), walletCtrl.createMyWalletLoadRequest);
+router.post('/customer/wallets/:restaurantId/load-requests', restaurantCreditMutationLimiter, rejectImpersonated, scopeExempt('customer-self-service'), walletCtrl.createMyWalletLoadRequest);
+// #19 (D-1480): private receipt upload for a manual load request.
+router.post('/customer/wallets/:restaurantId/load-proofs', restaurantCreditMutationLimiter, rejectImpersonated, require('../middleware/upload').single('file'), require('../middleware/validateFileUpload'), scopeExempt('customer-self-service'), walletCtrl.uploadMyWalletLoadProof);
 router.get('/customer/wallets/:restaurantId/load-requests', scopeExempt('customer-self-service'), walletCtrl.listMyWalletLoadRequests);
 // Phase 5: trial-tier credit-cap pre-check for the RequestCreditModal.
 // Enforcement is authoritative on the request path; this endpoint only
@@ -191,6 +193,7 @@ router.use('/merchant/wallets/:restaurantId/refunds', authenticate, noStoreCredi
 router.post('/restaurants/:restaurantId/customer-wallet-loads', restaurantCreditMutationLimiter, requireRestaurantAccess(), walletCtrl.loadCustomerWallet);
 router.post('/restaurants/:restaurantId/customer-wallet-load-requests', restaurantCreditMutationLimiter, requireRestaurantAccess(), walletCtrl.loadCustomerWallet);
 router.get('/restaurants/:restaurantId/customer-wallet-load-requests', requireRestaurantAccess(), walletCtrl.listCustomerWalletLoadRequests);
+router.get('/restaurants/:restaurantId/customer-wallet-load-requests/:requestId/proof', requireRestaurantAccess(), walletCtrl.getCustomerWalletLoadRequestProof);
 router.post('/restaurants/:restaurantId/customer-wallet-load-requests/:requestId/approve', restaurantCreditMutationLimiter, requireRestaurantAccess(), walletCtrl.approveCustomerWalletLoadRequest);
 router.post('/restaurants/:restaurantId/customer-wallet-load-requests/:requestId/cancel', restaurantCreditMutationLimiter, requireRestaurantAccess(), walletCtrl.cancelCustomerWalletLoadRequest);
 router.patch('/restaurants/:restaurantId/customer-wallet-status', restaurantCreditMutationLimiter, requireRestaurantAccess(), walletCtrl.updateCustomerWalletStatus);

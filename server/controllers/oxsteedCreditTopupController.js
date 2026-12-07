@@ -16,6 +16,11 @@ const { AppError } = require('../middleware/errorHandler');
 const { evaluateFundingCompliance } = require('../services/fiatComplianceService');
 const { verifyStepupChallenge, topupRequiresStepup, issueStepupChallenge } = require('../services/stepupChallengeService');
 const topupService = require('../services/oxsteedCreditTopupService');
+const paymentMethodService = require('../services/creditPaymentMethodService');
+
+function clientBaseUrl() {
+  return String(process.env.CLIENT_URL || process.env.APP_URL || 'https://oxsteed.com').replace(/\/+$/, '');
+}
 
 function getIdempotencyKey(req) {
   const raw = req.get('Idempotency-Key') || req.body?.idempotencyKey || req.body?.idempotency_key;
@@ -41,6 +46,11 @@ function formatTopup(topup) {
     currencyCode: topup.currency_code,
     status: topup.status,
     stripePaymentIntentId: topup.stripe_payment_intent_id || null,
+    // #2/#4 (D-1477): bank debits show 'processing' until they settle; a
+    // returned debit fails with failureCode 'bank_returned'.
+    paymentMethodType: topup.payment_method_type || null,
+    processingAt: topup.processing_at || null,
+    failureCode: topup.failure_code || null,
     expiresAt: topup.expires_at,
     createdAt: topup.created_at,
     updatedAt: topup.updated_at,
@@ -115,17 +125,27 @@ async function createTopup(req, res, next) {
       correlationId,
     });
 
-    const { topup, clientSecret, replayed } = await topupService.createTopup({
+    const rawSaved = req.body?.savedPaymentMethodId;
+    const savedPaymentMethodId = rawSaved === undefined || rawSaved === null || rawSaved === ''
+      ? null
+      : String(rawSaved);
+    if (savedPaymentMethodId && !/^\d{1,18}$/.test(savedPaymentMethodId)) {
+      throw new AppError('Payment method not found', 404, 'credit_saved_method_not_found');
+    }
+    const { topup, clientSecret, replayed, confirmedServerSide } = await topupService.createTopup({
       customerId,
       amountCents,
       currencyCode,
       idempotencyKey,
+      savedPaymentMethodId,
+      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
     });
 
     res.status(replayed ? 200 : 201).json({
       topup: formatTopup(topup),
       clientSecret,
       replayed,
+      confirmedServerSide: Boolean(confirmedServerSide),
     });
   } catch (err) {
     next(err);
@@ -524,7 +544,49 @@ async function issueTopupStepupChallenge(req, res, next) {
   }
 }
 
+// #5 (D-1476): saved payment methods for one-tap reloads.
+async function listPaymentMethods(req, res, next) {
+  try {
+    res.json({ methods: await paymentMethodService.listMethods(req.user.id) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function createPaymentMethodSetup(req, res, next) {
+  try {
+    const currency = typeof req.body?.currencyCode === 'string' ? req.body.currencyCode : 'USD';
+    res.status(201).json(await paymentMethodService.createSetupIntent(req.user.id, { currency }));
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function confirmPaymentMethodSetup(req, res, next) {
+  try {
+    const method = await paymentMethodService.confirmSetupIntent(req.user.id, req.body?.setupIntentId);
+    res.status(201).json({ method });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function removePaymentMethod(req, res, next) {
+  try {
+    if (!/^\d{1,18}$/.test(String(req.params.id || ''))) {
+      throw new AppError('Payment method not found', 404, 'credit_saved_method_not_found');
+    }
+    res.json(await paymentMethodService.removeMethod(req.user.id, req.params.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
+  listPaymentMethods,
+  createPaymentMethodSetup,
+  confirmPaymentMethodSetup,
+  removePaymentMethod,
   createTopup,
   getTopup,
   retryTopup,

@@ -33,6 +33,9 @@ const {
 } = require('./oxsteedCreditService');
 const { recordIncident } = require('./incidentStore');
 const { createLot } = require('./invest/creditLots');
+const { intentMethodParams, methodTypeFromIntent } = require('./stripePaymentMethodTypes');
+const { assertDirectionOpen } = require('./creditDirectionFreezeService');
+const { assertTopupWithinPersonalLimit } = require('./creditCompliance/starterLimits');
 
 const MIN_TOPUP_CENTS = 100;
 const STRIPE_INTENT_IDEMPOTENCY_PREFIX = 'stripe-topup-intent:';
@@ -231,11 +234,25 @@ async function expireCreditTopups({ limit = 500, getStripe = defaultGetStripe, a
   }, 'credit_expire_topups');
 }
 
+function savedIntentParams({ currency, savedMethod, returnUrl }) {
+  if (!savedMethod) return intentMethodParams(currency);
+  return {
+    customer: savedMethod.stripe_customer_id,
+    payment_method: savedMethod.stripe_payment_method_id,
+    payment_method_types: [savedMethod.method_type],
+    ...(savedMethod.method_type === 'us_bank_account' && savedMethod.stripe_mandate_id
+      ? { mandate: savedMethod.stripe_mandate_id }
+      : {}),
+    confirm: true,
+    ...(returnUrl ? { return_url: returnUrl } : {}),
+  };
+}
+
 // Ensure the Stripe PaymentIntent exists for a pending row. Safe to call from
 // concurrent retries: the deterministic Stripe idempotency key makes every
 // attempt converge on the same Stripe object, and the UPDATE only fills in a
 // missing intent id.
-async function ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy = null }) {
+async function ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy = null, savedMethod = null, returnUrl = null }) {
   const stripe = getStripe();
   if (topup.stripe_payment_intent_id) {
     const existing = await stripe.paymentIntents.retrieve(topup.stripe_payment_intent_id);
@@ -260,6 +277,10 @@ async function ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy
             funded_by_user_id: String(fundedBy.userId),
           }
           : { oxsteed_credit_topup_id: String(topup.id) },
+        // #1 (D-1475): self-service loads name their methods explicitly
+        // (card + wallets, plus US bank debit for USD). A saved method
+        // (#5, D-1476) is confirmed server-side for one-tap reloads.
+        ...(fundedBy ? {} : savedIntentParams({ currency, savedMethod, returnUrl })),
       },
       { idempotencyKey: `${STRIPE_INTENT_IDEMPOTENCY_PREFIX}${topup.id}` }
     );
@@ -285,7 +306,7 @@ async function ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy
   return intent.client_secret.trim();
 }
 
-async function createTopup({ customerId, amountCents, currencyCode, idempotencyKey, getStripe = defaultGetStripe, fundedBy = null, retriedFromTopupId = null }) {
+async function createTopup({ customerId, amountCents, currencyCode, idempotencyKey, getStripe = defaultGetStripe, fundedBy = null, retriedFromTopupId = null, savedPaymentMethodId = null, returnUrl = null }) {
   if (!customerId) fail('Customer is required for a credit top-up', 'credit_topup_customer_required');
   const amount = validateTopupAmount(amountCents);
   const currency = assertSupportedCreditCurrency(currencyCode);
@@ -320,8 +341,26 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
 
   // The controller runs the fiat compliance gate first; the service still
   // asserts the rail kill switch itself before any persistent side effect.
+  let savedMethod = null;
   const { row: insertedOrExisting, created } = await withTransaction(pool, async (client) => {
     await assertCreditRailEnabled(client);
+    // #76 (D-1474): the money-in direction can be paused on its own.
+    await assertDirectionOpen(client, 'money_in');
+    if (savedPaymentMethodId) {
+      if (fundedBy) fail('Saved methods are for your own wallet', 'credit_saved_method_not_found', 404);
+      savedMethod = await require('./creditPaymentMethodService')
+        .resolveForCharge(client, customerId, savedPaymentMethodId);
+    }
+    const { rows: priorRows } = await client.query(
+      'SELECT id FROM oxsteed_credit_topups WHERE idempotency_key = $1',
+      [normalizedKey]
+    );
+    // #73 (D-1473): a new self-service load must fit today's personal
+    // limit (tenure x verification tier). Replays of an existing key are
+    // not counted twice.
+    if (!fundedBy && !retriedFromTopupId && !priorRows[0]) {
+      await assertTopupWithinPersonalLimit(client, { customerId, amountCents: amount, currencyCode: currency });
+    }
     if (fundedBy) {
       const { rows: [method] } = await client.query(
         `SELECT id, business_id, payment_provider, is_enabled
@@ -343,8 +382,8 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
       `INSERT INTO oxsteed_credit_topups
          (customer_id, amount_cents, currency_code, status, idempotency_key, expires_at,
           funded_by_user_id, funded_by_business_id, funding_reason, retried_from_topup_id,
-          business_payment_method_id)
-       VALUES ($1, $2, $3, 'pending', $4, NOW() + INTERVAL '30 minutes', $5, $6, $7, $8, $9)
+          business_payment_method_id, saved_payment_method_id, payment_method_type)
+       VALUES ($1, $2, $3, 'pending', $4, NOW() + INTERVAL '30 minutes', $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING *`,
       [customerId, amount, currency, normalizedKey,
@@ -352,7 +391,9 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
         fundedBy ? fundedBy.businessId : null,
         fundedBy ? String(fundedBy.reason || '').slice(0, 500) : null,
         retriedFromTopupId || null,
-        fundedBy ? businessPaymentMethodId : null]
+        fundedBy ? businessPaymentMethodId : null,
+        savedMethod ? savedMethod.id : null,
+        savedMethod ? savedMethod.method_type : null]
     );
     if (rows[0]) {
       if (fundedBy) {
@@ -402,7 +443,11 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
     fail('Credit top-up idempotency key was already used with a different business payment method', 'credit_topup_idempotency_conflict', 409);
   }
 
-  if (topup.status === 'completed') {
+  if (String(topup.saved_payment_method_id || '') !== String(savedMethod ? savedMethod.id : '')) {
+    fail('Credit top-up idempotency key was already used with a different payment method', 'credit_topup_idempotency_conflict', 409);
+  }
+
+  if (topup.status === 'completed' || topup.status === 'processing') {
     return { topup, clientSecret: null, replayed: true };
   }
 
@@ -419,9 +464,9 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
     if (revivedRows[0]) topup = revivedRows[0];
   }
 
-  const clientSecret = await ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy });
+  const clientSecret = await ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy, savedMethod, returnUrl });
   const canonical = (await getTopupById(topup.id)) || topup;
-  return { topup: canonical, clientSecret, replayed: !created };
+  return { topup: canonical, clientSecret, replayed: !created, confirmedServerSide: Boolean(savedMethod) };
 }
 
 // Group 13 Slice 4j (699): the unified approval record. Both doors read
@@ -730,7 +775,9 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
     if (!topup) return { outcome: 'ignored' };
     topupId = topup.id;
     if (topup.status === 'completed') return { outcome: 'duplicate', topupId };
-    if (topup.status !== 'pending' && topup.status !== 'requires_attention') {
+    // #2 (D-1477): a bank debit sits in 'processing' for days; it completes
+    // from that state and is exempt from the 30-minute pending expiry.
+    if (topup.status !== 'pending' && topup.status !== 'processing' && topup.status !== 'requires_attention') {
       return { outcome: 'ignored', reason: `status_${topup.status}`, topupId };
     }
 
@@ -826,7 +873,9 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
       });
       await client.query(
         `UPDATE oxsteed_credit_topups
-            SET status = 'completed', account_id = $2, journal_transaction_id = $3, updated_at = NOW()
+            SET status = 'completed', account_id = $2, journal_transaction_id = $3, updated_at = NOW(),
+                payment_method_type = COALESCE(payment_method_type,
+                  CASE WHEN processing_at IS NOT NULL THEN 'us_bank_account' ELSE 'card' END)
           WHERE id = $1`,
         [topup.id, wallet.id, transaction.id]
       );
@@ -926,25 +975,60 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
 
 // Webhook: the PaymentIntent failed or was canceled. Only pending top-ups are
 // marked failed; completed/requires_attention rows keep their state.
-async function failCreditTopupFromWebhook({ paymentIntentId }) {
+async function failCreditTopupFromWebhook({ paymentIntentId, failureCode = null }) {
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
-      `SELECT id, status FROM oxsteed_credit_topups WHERE stripe_payment_intent_id = $1 FOR UPDATE`,
+      `SELECT id, status, customer_id, amount_cents, currency_code, processing_at
+         FROM oxsteed_credit_topups WHERE stripe_payment_intent_id = $1 FOR UPDATE`,
       [paymentIntentId]
     );
     const topup = rows[0];
     if (!topup) return { outcome: 'ignored' };
-    if (topup.status !== 'pending') {
+    if (topup.status !== 'pending' && topup.status !== 'processing') {
       return { outcome: 'ignored', reason: `status_${topup.status}` };
     }
+    // #4 (D-1477): a bank debit that fails after 'processing' is a bank
+    // return; no Credit was ever issued for it, so failing the row is the
+    // whole remedy. The member is told so they can pick another method.
+    const bankReturned = topup.status === 'processing';
+    const code = bankReturned ? (failureCode || 'bank_returned') : (failureCode || null);
     await client.query(
       `UPDATE oxsteed_credit_topups
-          SET status = 'failed', updated_at = NOW()
+          SET status = 'failed', failure_code = $2, updated_at = NOW()
         WHERE id = $1`,
-      [topup.id]
+      [topup.id, code ? String(code).slice(0, 80) : null]
     );
-    return { outcome: 'failed' };
+    if (bankReturned) {
+      await client.query(
+        `INSERT INTO oxsteed_credit_audit_events
+           (action_type, actor_user_id, customer_id, resource_type, resource_id, reason, after_state)
+         VALUES ('credit.topup.bank_returned', NULL, $1, 'credit_topup', $2, 'Bank debit returned', $3::jsonb)`,
+        [topup.customer_id, String(topup.id), JSON.stringify({ paymentIntentId, failureCode: code })]
+      );
+    }
+    return {
+      outcome: 'failed',
+      bankReturned,
+      topupId: topup.id,
+      customerId: topup.customer_id,
+      amountCents: Number(topup.amount_cents),
+      currencyCode: topup.currency_code,
+    };
   }, 'credit_topup_fail');
+}
+
+/** #2 (D-1477): Stripe accepted a bank debit; money arrives in days. */
+async function markCreditTopupProcessingFromWebhook({ paymentIntentId, methodType = null }) {
+  const { rows } = await pool.query(
+    `UPDATE oxsteed_credit_topups
+        SET status = 'processing', processing_at = COALESCE(processing_at, NOW()),
+            payment_method_type = COALESCE($2, payment_method_type, 'us_bank_account'),
+            updated_at = NOW()
+      WHERE stripe_payment_intent_id = $1 AND status = 'pending'
+      RETURNING id, customer_id`,
+    [paymentIntentId, methodType]
+  );
+  return rows[0] ? { outcome: 'processing', topupId: rows[0].id } : { outcome: 'ignored' };
 }
 
 // Central webhook entry point for OxSteed Credit Stripe events. Returns true
@@ -987,10 +1071,42 @@ async function applyCreditTopupWebhookEvent({ type, object }) {
       }
       return true;
     }
+    case 'payment_intent.processing': {
+      if (!metadata.oxsteed_credit_topup_id) return false;
+      await markCreditTopupProcessingFromWebhook({
+        paymentIntentId: object.id,
+        methodType: methodTypeFromIntent(object, { processing: true }),
+      });
+      return true;
+    }
     case 'payment_intent.payment_failed':
     case 'payment_intent.canceled': {
       if (!metadata.oxsteed_credit_topup_id) return false;
-      await failCreditTopupFromWebhook({ paymentIntentId: object.id });
+      const result = await failCreditTopupFromWebhook({
+        paymentIntentId: object.id,
+        failureCode: object.last_payment_error?.code || object.cancellation_reason || null,
+      });
+      if (result.bankReturned && result.customerId) {
+        try {
+          await sendNotification({
+            userId: result.customerId,
+            type: 'payment_failed',
+            data: {
+              credit_topup_id: String(result.topupId),
+              amount: (result.amountCents / 100).toFixed(2),
+              currency: result.currencyCode,
+              reason: 'bank_returned',
+            },
+            action_url: '/oxsteed-credit',
+            idempotencyKey: `credit-topup-bank-return:${result.topupId}`,
+          });
+        } catch (err) {
+          logger.warn('[oxsteed-credit] Failed to send bank return notification', {
+            topupId: String(result.topupId),
+            error: err.message,
+          });
+        }
+      }
       return true;
     }
     case 'transfer.created':
@@ -1070,6 +1186,7 @@ module.exports = {
   listCustomerTopups,
   completeCreditTopupFromWebhook,
   failCreditTopupFromWebhook,
+  markCreditTopupProcessingFromWebhook,
   applyCreditTopupWebhookEvent,
   expireCreditTopups,
 };

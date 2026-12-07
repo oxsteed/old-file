@@ -135,7 +135,13 @@ const LICENSED_FEATURES = [
     key: 'creditCashout',
     sector: 'money',
     defaultLevel: 'invite_only',
-    apiPrefixes: ['/api/oxsteed-credit/withdrawals', '/api/oxsteed-credit/money-out'],
+    // #66/#75: helper cash-out (payment layers) and the saved payout
+    // destinations it pays to are cash-out surfaces too.
+    apiPrefixes: [
+      '/api/oxsteed-credit/withdrawals',
+      '/api/oxsteed-credit/money-out',
+      '/api/payment-layers/cashout',
+    ],
     bridge: 'creditCustomer',
     parent: 'creditWallet',
   },
@@ -151,6 +157,10 @@ const LICENSED_FEATURES = [
     ],
     clientRoutes: ['/oxsteed-credit'],
     bridge: 'creditCustomer',
+    // #67 (D-1472): one Credit program invite. A creditWallet grant from an
+    // invite or an approved request also mints these children, so the
+    // invitee gets the wallet, cash-out and Restaurant Credit together.
+    bundle: ['creditCashout', 'restaurantCreditCustomer'],
   },
   {
     key: 'qrCredit',
@@ -172,9 +182,48 @@ const LICENSED_FEATURES = [
     key: 'restaurantCredit',
     sector: 'food',
     defaultLevel: 'invite_only',
-    apiPrefixes: ['/api/restaurants/:id/topup-eligibility', '/api/restaurants/:id/topups'],
+    // #66 (D-1470): every restaurant-side Restaurant Credit surface, not
+    // only card top-ups: customer wallet loads and approvals, wallet
+    // status/integrity/statements, holds, refunds, exposure, the credit
+    // approval and reserve funding, and partner settlements.
+    apiPrefixes: [
+      '/api/restaurants/:id/topup-eligibility',
+      '/api/restaurants/:id/credit-load-policy',
+      '/api/food/restaurants/:id/customer-wallet-loads',
+      '/api/food/restaurants/:id/customer-wallet-load-requests',
+      '/api/food/restaurants/:id/customer-wallet-status',
+      '/api/food/restaurants/:id/customer-wallet-integrity',
+      '/api/food/restaurants/:id/customer-wallet-reconciliation',
+      '/api/food/restaurants/:id/customer-wallet-statement',
+      '/api/food/restaurants/:id/customer-wallet-holds',
+      '/api/food/restaurants/:id/oxsteed-credit',
+      '/api/food/merchant/wallets/:id',
+      '/api/food/merchant/credit-approval',
+      '/api/food/merchant/credit-reserve',
+    ],
+    // Provider callbacks never ride these paths; the restaurant wallet
+    // dispute list stays reachable so open disputes can always be answered.
+    apiAllow: ['/api/food/merchant/wallets/:id/disputes'],
     clientRoutes: ['/restaurant-credit'],
     bridge: 'restaurantCreditPartner',
+  },
+  {
+    // #66 (D-1470): the customer side of Restaurant Credit (a customer's
+    // wallet at one restaurant, card/bank top-ups and manual load
+    // requests). Restaurant scoped: a customer is admitted at a restaurant
+    // the restaurant itself is admitted for (partner bridge or the owner's
+    // grant), without a personal invite. A personal grant (the Credit
+    // program bundle) opens it everywhere the restaurant offers it.
+    key: 'restaurantCreditCustomer',
+    sector: 'food',
+    defaultLevel: 'invite_only',
+    parent: 'restaurantCredit',
+    apiPrefixes: [
+      '/api/food/customer/wallets/:id',
+      '/api/restaurants/:id/topups',
+    ],
+    bridge: 'restaurantCreditPartner',
+    restaurantScopedCustomer: true,
   },
   {
     key: 'restaurantGiftCards',

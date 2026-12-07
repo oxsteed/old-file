@@ -64,6 +64,7 @@ import { listArchive, downloadArchiveDocument } from '../../api/creditStatements
 import { formatCreditMinorUnits, getCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
+import { creditPayErrorMessage } from '../../lib/creditPayErrors';
 import { localizeCreditOrderType, localizeCreditTransactionType } from '../../lib/creditStatus';
 import { canConfirmTransfer, canEnterTransferReview } from '../../lib/transferReviewGuards';
 import {
@@ -1175,7 +1176,7 @@ export default function OxsteedCreditPage() {
           toast.error(safeCreditErrorMessage(issueError, t('errorLoad')));
         }
       } else {
-        toast.error(safeCreditErrorMessage(error, t('errorLoad')));
+        toast.error(creditPayErrorMessage(t, error, t('errorLoad')));
       }
     } finally {
       setTransferSubmitting(false);

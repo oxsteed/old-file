@@ -84,7 +84,20 @@ async function ensureConnectExpressAccount(userId) {
 
 async function completeFinancialConnectionsLink({ userId, sessionId }) {
   const stripe = await ensureStripe();
+  if (typeof sessionId !== 'string' || !/^fcsess_[A-Za-z0-9_]+$/.test(sessionId)) {
+    throw new AppError('Bank link session not found.', 404, 'not_found');
+  }
   const session = await stripe.financialConnections.sessions.retrieve(sessionId, { expand: ['accounts'] });
+  // #95 (D-1487): the session must belong to this lender's own Stripe
+  // customer; another person's session id is simply not found.
+  const { rows: owner } = await pool.query(
+    'SELECT stripe_customer_id FROM lender_profiles WHERE user_id = $1',
+    [userId],
+  );
+  const ownCustomer = owner[0]?.stripe_customer_id || null;
+  if (!ownCustomer || session?.account_holder?.customer !== ownCustomer) {
+    throw new AppError('Bank link session not found.', 404, 'not_found');
+  }
   const accounts = session.accounts?.data || [];
   const account = accounts[0];
   if (!account) {

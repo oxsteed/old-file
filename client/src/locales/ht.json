@@ -129,7 +129,8 @@
         "audit": "Jounal odit",
         "licenses": "Lisans",
         "sectors": "Sektè",
-        "starter": "Seri depa"
+        "starter": "Seri depa",
+        "countries": "Peyi"
       },
       "search": "Chèche fonksyon",
       "filterLevel": "Filtre pa nivo",
@@ -577,6 +578,79 @@
         "reject": "Refize retire blokaj la",
         "cancel": "Anile demann lan",
         "lockedTooltip": "Bloke pou otorizasyon legal"
+      },
+      "countries": {
+        "kicker": "Aksè pa peyi",
+        "intro": "Chwazi ki kote chak fonksyon mache. Peyi yon moun soti nan pyès idantite li verifye a, apre sa nan zòn sèvis li konfime a, janm nan adrès IP li. Andeyò peyi li yo, fonksyon an pa parèt menm.",
+        "summary": "{{restricted}} sou {{total}} fonksyon limite a kèk peyi",
+        "money": "Lajan",
+        "everywhere": "Disponib toupatou",
+        "onlyIn": "Sèlman nan {{countries}}",
+        "activeExceptions": "{{count}} eksepsyon aktif",
+        "edit": "Modifye peyi yo",
+        "cancel": "Anile",
+        "countriesLabel": "Peyi ki otorize (kòd ISO)",
+        "countriesHint": "Kòd de lèt separe ak vigil. Kite l vid pou toupatou.",
+        "badCodes": "Kòd ki pa valab: {{codes}}",
+        "reason": "Rezon",
+        "saving": "N ap anrejistre…",
+        "saveRule": "Anrejistre peyi yo",
+        "ruleSaved": "Peyi yo anrejistre.",
+        "newException": "Nouvo eksepsyon pou yon moun",
+        "feature": "Fonksyon",
+        "chooseFeature": "Chwazi yon fonksyon",
+        "person": "Imèl oswa ID itilizatè",
+        "personPlaceholder": "non@egzanp.com",
+        "expires": "Fini le (opsyonèl)",
+        "expiresHint": "Kite l vid pou l rete jiskaske yo revoke l.",
+        "secondAdmin": "Fonksyon lajan: yon dezyèm administratè dwe apwouve eksepsyon sa a anvan li aplike.",
+        "createException": "Ajoute eksepsyon an",
+        "created": "Eksepsyon an ajoute.",
+        "createdPending": "Eksepsyon an voye pou yon dezyèm administratè apwouve l.",
+        "status": {
+          "pending": "Ap tann apwobasyon",
+          "active": "Aktif",
+          "expired": "Ekspire",
+          "rejected": "Refize",
+          "revoked": "Revoke"
+        },
+        "verifiedCountry": "Peyi verifye: {{country}}",
+        "noVerifiedCountry": "Poko gen peyi verifye",
+        "expiresOn": "Fini {{date}}",
+        "noExpiry": "Pa gen dat fen",
+        "reasonLine": "Rezon: {{reason}}",
+        "requestedBy": "{{name}} mande l {{date}}",
+        "approvedBy": "{{name}} apwouve l",
+        "waitingSecondAdmin": "Ap tann yon lòt administratè",
+        "approve": "Apwouve",
+        "reject": "Refize",
+        "revoke": "Revoke",
+        "noteOptional": "Nòt (opsyonèl)",
+        "confirm": {
+          "approve": "Konfime apwobasyon an",
+          "reject": "Konfime refi a",
+          "revoke": "Konfime revokasyon an"
+        },
+        "done": {
+          "approve": "Eksepsyon an apwouve.",
+          "reject": "Eksepsyon an refize.",
+          "revoke": "Eksepsyon an revoke."
+        },
+        "view": {
+          "rules": "Peyi pou chak fonksyon",
+          "exceptions": "Eksepsyon"
+        },
+        "filter": "Montre",
+        "filters": {
+          "open": "Louvri",
+          "pending": "Ap tann",
+          "active": "Aktif",
+          "expired": "Ekspire",
+          "rejected": "Refize",
+          "revoked": "Revoke",
+          "all": "Tout"
+        },
+        "noExceptions": "Pa gen eksepsyon la a."
       }
     },
     "sectors": {
@@ -30850,7 +30924,25 @@
         "addCreditYes": "Wi, ajoute kredi",
         "approveCredit": "Apwouve kredi",
         "decline": "Refize",
-        "refund": "Ranbouse"
+        "refund": "Ranbouse",
+        "receiptOpening": "N ap louvri…",
+        "receiptFailed": "Nou pa t ka louvri resi a. Eseye ankò.",
+        "receiptLinkUnchecked": "Lyen kliyan an (pa verifye)",
+        "loadPolicy": {
+          "title": "Kijan kliyan yo ajoute kredi",
+          "intro": "Chwazi si kliyan yo voye yon demann ou apwouve, peye pa kat oswa labank nan app la, oswa toude.",
+          "manual": "Demann ak apwobasyon",
+          "manualDetail": "Kliyan yo peye w dirèkteman epi voye yon resi pou w apwouve.",
+          "card": "Kat oswa labank nan app la",
+          "cardDetail": "Kliyan yo peye nan app la epi lajan an ajoute otomatikman.",
+          "both": "Toude",
+          "bothDetail": "Kliyan yo chwazi.",
+          "needsApproval": "Disponib lè yo apwouve rechaj pa kat pou restoran ou.",
+          "save": "Anrejistre",
+          "saving": "N ap anrejistre…",
+          "saved": "Anrejistre.",
+          "saveFailed": "Nou pa t ka anrejistre. Eseye ankò."
+        }
       }
     },
     "hours": {
@@ -48235,7 +48327,11 @@
       "credit_erasure_no_balance": "Ou pa gen balans OxSteed Credit.",
       "credit_escheat_reserved_funds": "Tann peman k ap tann yo fini anvan.",
       "credit_rail_frozen": "OxSteed Credit kanpe pou kounye a.",
-      "validation_failed": "Tanpri tcheke enfòmasyon yo epi eseye ankò."
+      "validation_failed": "Tanpri tcheke enfòmasyon yo epi eseye ankò.",
+      "credit_recent_load_cooling": "Lajan ou fèk ajoute a ka voye oswa retire yon ti kras pita. Eseye ankò nan kèk èdtan.",
+      "cashout_security_cooldown": "Pou sekirite w, retrè sou yon nouvo kont peman ouvè yon ti tan apre ou ajoute l. Eseye ankò pita.",
+      "credit_money_in_paused": "Ajoute lajan an pran yon ti poz. Eseye ankò pita.",
+      "credit_cash_out_paused": "Retrè yo pran yon ti poz. Eseye ankò pita."
     },
     "common": {
       "close": "Fèmen"

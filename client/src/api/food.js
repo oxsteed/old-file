@@ -836,3 +836,21 @@ export const upsertOxsteedFundingInstructions = (payload) =>
 export function formatFoodMoney(cents, currency = 'USD') {
   return formatCreditMinorUnits(cents, currency);
 }
+
+// #19 (D-1480): a load-request receipt is uploaded privately first, then
+// the request names it by id. Restaurant staff open it through a short
+// signed link.
+export const uploadFoodWalletLoadProof = (restaurantId, file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return api
+    .post(`/food/customer/wallets/${restaurantId}/load-proofs`, formData)
+    .then((r) => r.data?.proof || null);
+};
+
+export const getMerchantWalletLoadProof = (restaurantId, requestId) =>
+  api.get(`/food/restaurants/${restaurantId}/customer-wallet-load-requests/${requestId}/proof`).then((r) => r.data);
+
+// #18 (D-1479): how customers can add money at this restaurant.
+export const setRestaurantCreditLoadPolicy = (restaurantId, policy) =>
+  api.put(`/restaurants/${restaurantId}/credit-load-policy`, { policy }).then((r) => r.data);

@@ -2,22 +2,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { loadStripe } from '@stripe/stripe-js';
-import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
 import {
   createOxsteedCreditTopup,
   getOxsteedCreditTopup,
   issueOxsteedCreditTopupStepup,
+  listCreditPaymentMethods,
   retryOxsteedCreditTopup,
 } from '../../api/oxsteedCredit';
+import StripePaymentStep, { finishServerConfirmedPayment } from './StripePaymentStep';
+import SavedPaymentMethods from './SavedPaymentMethods';
+import { creditPayErrorMessage } from '../../lib/creditPayErrors';
 import { createBusinessCreditTopup, getBusinessCreditTopup, listBusinessPaymentMethods, retryBusinessCreditTopup } from '../../api/businesses';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import { formatCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
 
-// Review P2-549: add money to OxSteed Credit by card. Mirrors the restaurant
-// top-up flow: amount -> optional step-up code -> card -> poll until the
-// webhook credits the ledger (status 'completed').
+// Review P2-549: add money to OxSteed Credit. Mirrors the restaurant
+// top-up flow: amount -> optional step-up code -> payment -> poll until the
+// webhook credits the ledger (status 'completed'). #1/#2/#5 (D-1475..77):
+// payment is a PaymentElement (card, plus US bank account for USD) or a
+// saved method charged on the server; a bank payment shows 'processing'
+// until it clears.
 const QUICK_AMOUNTS = [25, 50, 100, 250];
 const POLL_INTERVAL_MS = 3000;
 const POLL_MAX_ATTEMPTS = 40;
@@ -34,50 +40,6 @@ const stripePromise = (() => {
 
 function errorCode(error) {
   return error?.response?.data?.code || null;
-}
-
-function CardStep({ clientSecret, amountCents, currency, onConfirmed }) {
-  const { t } = useTranslation('credit');
-  const stripe = useStripe();
-  const elements = useElements();
-  const [submitting, setSubmitting] = useState(false);
-  const [cardError, setCardError] = useState('');
-
-  const submit = async (event) => {
-    event.preventDefault();
-    if (!stripe || !elements || submitting) return;
-    setSubmitting(true);
-    setCardError('');
-    try {
-      const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: { card: elements.getElement(CardElement) },
-      });
-      if (error) {
-        setCardError(error.message || t('restaurantTopups.cardFailed'));
-      } else if (paymentIntent && ['succeeded', 'processing'].includes(paymentIntent.status)) {
-        onConfirmed();
-      } else {
-        setCardError(t('restaurantTopups.cardFailed'));
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <form className="credit-form" onSubmit={submit} data-track-private>
-      <label>
-        <span>{t('restaurantTopups.cardDetails')}</span>
-        <div className="ox-credit-card-element" style={{ direction: 'ltr' }}>
-          <CardElement options={{ style: { base: { fontSize: '16px' } } }} />
-        </div>
-      </label>
-      {cardError && <p role="alert" className="credit-field-error">{cardError}</p>}
-      <button type="submit" className="credit-primary" disabled={submitting || !stripe} data-track-private>
-        {submitting ? t('restaurantTopups.processing') : t('restaurantTopups.pay', { amount: formatCreditMinorUnits(amountCents, currency) })}
-      </button>
-    </form>
-  );
 }
 
 // Group 13 Slice 4b (657): when businessFunding ({ businessId, members }) is passed, the panel
@@ -109,6 +71,8 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [message, setMessage] = useState(null);
+  const [savedMethods, setSavedMethods] = useState([]);
+  const [savedMethodId, setSavedMethodId] = useState('');
   const keysRef = useRef(createStableIdempotencyKeyStore());
   const timerRef = useRef(null);
 
@@ -125,6 +89,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   function topupStatusLabel(status) {
     return {
       pending: t('walletTopup.status.pending'),
+      processing: t('creditPay.statusProcessing'),
       completed: t('walletTopup.status.completed'),
       failed: t('walletTopup.status.failed'),
       requires_attention: t('walletTopup.status.requires_attention'),
@@ -138,6 +103,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   function topupStatusExplanation(status) {
     return {
       pending: t('walletTopup.statusExplanation.pending'),
+      processing: t('creditPay.statusProcessingExplanation'),
       completed: t('walletTopup.statusExplanation.completed'),
       failed: t('walletTopup.statusExplanation.failed'),
       requires_attention: t('walletTopup.statusExplanation.requires_attention'),
@@ -197,6 +163,19 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     return () => { live = false; };
   }, [businessFunding]);
 
+  // #5 (D-1476): the customer's own saved methods (self-service only; a
+  // business-funded top-up uses the business's registered methods above).
+  const loadSavedMethods = useCallback(async () => {
+    if (businessFunding) return;
+    try {
+      const list = await listCreditPaymentMethods();
+      setSavedMethods(Array.isArray(list) ? list : []);
+    } catch {
+      setSavedMethods([]);
+    }
+  }, [businessFunding]);
+  useEffect(() => { loadSavedMethods(); }, [loadSavedMethods]);
+
   const clearViewing = () => {
     stopPolling();
     setViewedTopup(null);
@@ -237,6 +216,14 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
         onCredited?.();
         return;
       }
+      if (status === 'processing') {
+        // #2 (D-1477): a bank payment takes a few business days. The record
+        // stays visible in the pending list; nothing more to wait for here.
+        keysRef.current.clear(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency });
+        setMessage({ tone: 'info', text: t('creditPay.bankProcessing') });
+        reset();
+        return;
+      }
       if (status === 'failed' || status === 'expired') {
         setMessage({ tone: 'error', text: t('restaurantTopups.failed') });
         reset();
@@ -256,8 +243,9 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   const begin = async (cents, stepup) => {
     setSubmitting(true);
     try {
-      const key = keysRef.current.get(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency });
-      const payload = { amountCents: cents, currencyCode: currency, ...(stepup || {}) };
+      const useSaved = !businessFunding && savedMethodId ? savedMethodId : null;
+      const key = keysRef.current.get(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency, ...(useSaved ? { savedPaymentMethodId: useSaved } : {}) });
+      const payload = { amountCents: cents, currencyCode: currency, ...(useSaved ? { savedPaymentMethodId: useSaved } : {}), ...(stepup || {}) };
       // G-22: the business-funded create names the member, records the reason,
       // and names the business payment method that funds it.
       const result = businessFunding
@@ -266,7 +254,14 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
       const topupId = result?.topup?.id;
       if (!topupId) throw new Error('topup-missing');
       setIntent({ topupId, clientSecret: result.clientSecret || null });
-      if (result.replayed || !result.clientSecret) poll(topupId, cents);
+      if (result.confirmedServerSide && result.clientSecret && !result.replayed) {
+        const finished = await finishServerConfirmedPayment(stripePromise, result.clientSecret);
+        if (finished.status === 'failed') {
+          setMessage({ tone: 'error', text: finished.error?.message || t('creditPay.paymentFailed') });
+          return;
+        }
+        poll(topupId, cents);
+      } else if (result.replayed || !result.clientSecret) poll(topupId, cents);
       else setStep('card');
     } catch (error) {
       if (errorCode(error) === 'credit_stepup_challenge_required' && !stepup) {
@@ -279,7 +274,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
           toast.error(safeCreditErrorMessage(issueError, t('restaurantTopups.challengeFailed')));
         }
       } else {
-        toast.error(safeCreditErrorMessage(error, t('restaurantTopups.createFailed')));
+        toast.error(creditPayErrorMessage(t, error, t('restaurantTopups.createFailed')));
       }
     } finally {
       setSubmitting(false);
@@ -388,6 +383,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
             </article>
           </div>
           <p className="ox-credit-panel-copy">{topupStatusExplanation(viewingTopup.status)}</p>
+          {viewingTopup.failureCode && <p role="status" className="ox-credit-panel-copy">{t('creditPay.bankReturned')}</p>}
           {viewingTopup.fundedByBusinessId && (
             <>
               <p className="ox-credit-panel-copy">{t('walletTopup.fundedByBusiness', { business: viewingTopup.fundedByBusinessName || viewingTopup.fundedByBusinessId })}</p>
@@ -460,6 +456,17 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
             ))}
           </div>
           <p className="ox-credit-panel-copy">{t('walletTopup.pendingVsPosted')}</p>
+          {!businessFunding && (
+            <SavedPaymentMethods
+              stripePromise={stripePromise}
+              methods={savedMethods}
+              selectedId={savedMethodId}
+              onSelect={setSavedMethodId}
+              onChanged={loadSavedMethods}
+              currency={currency}
+              disabled={disabled || submitting}
+            />
+          )}
           <button type="submit" className="credit-primary" disabled={disabled || submitting} data-track-private>
             {submitting ? t('restaurantTopups.processing') : t('restaurantTopups.continue')}
           </button>
@@ -477,9 +484,14 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
         </form>
       )}
       {step === 'card' && intent?.clientSecret && (
-        <Elements stripe={stripePromise}>
-          <CardStep clientSecret={intent.clientSecret} amountCents={amountCents} currency={currency} onConfirmed={() => poll(intent.topupId, amountCents)} />
-        </Elements>
+        <StripePaymentStep
+          stripePromise={stripePromise}
+          clientSecret={intent.clientSecret}
+          amountLabel={formatCreditMinorUnits(amountCents, currency)}
+          returnFlag="topup_return"
+          showBankNote={String(currency).toUpperCase() === 'USD'}
+          onResult={() => poll(intent.topupId, amountCents)}
+        />
       )}
       {step === 'processing' && <p role="status" className="credit-modal-subtitle">{t('restaurantTopups.confirming')}</p>}
     </section>

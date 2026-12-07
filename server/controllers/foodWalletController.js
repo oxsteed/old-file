@@ -20,6 +20,8 @@ const revocationService = require('../services/restaurantCreditRevocationService
 const { requestMoneyMovementApproval, getLatestDecidedApprovalId } = require('../services/dualApprovalService');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
 const { logAdminAction } = require('../services/auditService');
+const foodWalletProofService = require('../services/foodWalletProofService');
+const { assertDirectionOpen } = require('../services/creditDirectionFreezeService');
 // Phase 5: trial-tier credit cap + FIFO derisking. Applies ONLY to
 // restaurants WITHOUT a Phase 4 reserve row (no double-enforcement: the
 // reserve system governs enrolled restaurants).
@@ -169,6 +171,8 @@ function formatWalletLoadRequest(row) {
     idempotencyKey: row.idempotency_key || null,
     correlationId: row.correlation_id || null,
     metadata: row.metadata || {},
+    proofUploadId: row.proof_upload_id || null,
+    hasProof: Boolean(row.proof_upload_id),
     approvedAt: row.approved_at || null,
     cancelledAt: row.cancelled_at || null,
     expiresAt: row.expires_at || null,
@@ -890,6 +894,13 @@ exports.createMyWalletLoadRequest = async (req, res, next) => {
     // Phase 6 revocation path: a revoked or suspended restaurant (or one that
     // was never approved) cannot take new credit requests. Fail closed.
     await revocationService.assertNewRestaurantCreditAllowed(pool, restaurantId);
+    // #76 (D-1474) money-in pause and #18 (D-1479) the restaurant's load
+    // policy: a card-only restaurant takes no counter (manual) requests.
+    await assertDirectionOpen(pool, 'money_in');
+    const loadPolicy = await require('../services/restaurantTopupService').getLoadPolicy(pool, restaurantId);
+    if (!require('../services/restaurantTopupService').policyAllowsManual(loadPolicy)) {
+      throw new AppError('This restaurant takes Credit loads by card in the app.', 409, 'restaurant_manual_load_not_offered', { loadPolicy });
+    }
     const amountCents = parsePositiveMoneyCents(req.body);
     const idempotencyKey = normalizeString(req.body?.idempotencyKey || req.body?.idempotency_key, 120);
     if (!idempotencyKey) {
@@ -898,9 +909,20 @@ exports.createMyWalletLoadRequest = async (req, res, next) => {
       });
     }
     const paymentReference = normalizeString(req.body?.paymentReference || req.body?.payment_reference, 160);
-    const proofAttachmentUrl = normalizeString(req.body?.proofAttachmentUrl || req.body?.proof_attachment_url, 2000);
+    // #19 (D-1480): proof is a private upload referenced by id. A legacy
+    // free-text link from an older app build is still accepted for now but
+    // recorded as unverified.
+    const proofUploadId = normalizeString(req.body?.proofUploadId || req.body?.proof_upload_id, 64);
+    const proofAttachmentUrl = proofUploadId
+      ? null
+      : normalizeString(req.body?.proofAttachmentUrl || req.body?.proof_attachment_url, 2000);
+    if (proofUploadId) {
+      await foodWalletProofService.assertClaimableProof(pool, {
+        proofId: proofUploadId, customerId: req.user.id, restaurantId,
+      });
+    }
     const note = normalizeString(req.body?.note, 255);
-    if (!paymentReference && !proofAttachmentUrl && !note) {
+    if (!paymentReference && !proofAttachmentUrl && !proofUploadId && !note) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
         paymentProof: 'Add a payment reference, proof attachment, or note for the restaurant',
       });
@@ -942,8 +964,8 @@ exports.createMyWalletLoadRequest = async (req, res, next) => {
         `INSERT INTO food_customer_wallet_load_requests
          (restaurant_id, business_id, customer_id, requested_by_user_id,
           amount_cents, currency_code, status, note, reference_id, idempotency_key,
-          correlation_id, request_ip, metadata, expires_at)
-       VALUES ($1,$2,$3,$3,$4,$5,'pending',$6,$7,$8,$8,$9,$10::jsonb,NOW() + INTERVAL '7 days')
+          correlation_id, request_ip, metadata, expires_at, proof_upload_id)
+       VALUES ($1,$2,$3,$3,$4,$5,'pending',$6,$7,$8,$8,$9,$10::jsonb,NOW() + INTERVAL '7 days',$11)
        ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
        DO NOTHING
        RETURNING *`,
@@ -962,8 +984,11 @@ exports.createMyWalletLoadRequest = async (req, res, next) => {
             restaurantName: restaurant.display_name,
             paymentReference,
             proofAttachmentUrl,
+            ...(proofAttachmentUrl ? { proofUnverifiedLink: true } : {}),
+            hasProofUpload: Boolean(proofUploadId),
             fundingMethod: normalizeString(req.body?.fundingMethod || req.body?.funding_method, 80),
           }),
+          proofUploadId || null,
         ]
       );
       requestRow = rows[0] || null;
@@ -986,6 +1011,9 @@ exports.createMyWalletLoadRequest = async (req, res, next) => {
         requestRow = concurrentResult.rows[0];
         replayed = true;
       }
+    }
+    if (!replayed && requestRow && proofUploadId) {
+      await foodWalletProofService.bindProofToRequest(pool, { proofId: proofUploadId, requestId: requestRow.id });
     }
     res.status(replayed ? 200 : 201).json({ loadRequest: formatWalletLoadRequest(requestRow), replayed });
     // Phase 3 anomaly detection: logs warn-only fraud signals for freshly
@@ -3238,6 +3266,35 @@ exports.getMyRestaurantCreditApproval = async (req, res, next) => {
         effectiveRole: row.effective_role,
       })),
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// #19 (D-1480): customer uploads a private receipt for a manual load.
+exports.uploadMyWalletLoadProof = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+    const proof = await foodWalletProofService.uploadProof({
+      restaurantId,
+      customerId: req.user.id,
+      file: req.file,
+    });
+    res.status(201).json({ proof });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// #19 (D-1480): restaurant staff open the receipt behind a load request.
+exports.getCustomerWalletLoadRequestProof = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const requestId = parsePositiveInt(req.params.requestId);
+    if (!restaurantId || !requestId) throw new AppError('Receipt not found', 404, 'proof_upload_not_found');
+    res.set('Cache-Control', 'no-store');
+    res.json(await foodWalletProofService.signedProofUrlForRequest({ restaurantId, requestId }));
   } catch (err) {
     next(err);
   }

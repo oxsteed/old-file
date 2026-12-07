@@ -6,15 +6,22 @@ import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import '../components/paymentLayers/CreditLicencePanels.css';
 import { CREDIT_TERMS_CURRENCIES, pendingLegalApproval } from '../lib/creditTerms';
+import { useAuth } from '../hooks/useAuth';
+
+const STAFF_ROLES = new Set(['admin', 'super_admin']);
 
 /**
  * Gap fill 13: OxSteed Credit terms readable before signing in, from the
  * public GET /payment-layers/credit/disclosures (no account, nothing
- * recorded). Text that legal has not approved yet is clearly marked and the
- * page is kept out of search engines until every item is approved.
+ * recorded). The page stays out of search engines until every item is
+ * approved. #70 (D-1490): approval state (the "pending" note and "Draft"
+ * badges) is staff information and is shown to admins only; members read
+ * the terms as they are.
  */
 export default function CreditTermsPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const isStaff = STAFF_ROLES.has(user?.role);
   const [currency, setCurrency] = useState('USD');
   const [state, setState] = useState({ status: 'loading', items: [] });
   const [retryNonce, setRetryNonce] = useState(0);
@@ -49,7 +56,7 @@ export default function CreditTermsPage() {
             <button type="button" className="ox-credit-refresh" onClick={() => setRetryNonce((n) => n + 1)}>{t('creditTermsPage.retry')}</button>
           </div>
         )}
-        {state.status === 'ready' && pending && (
+        {isStaff && state.status === 'ready' && pending && (
           <p role="note" data-pending-legal="true" className="ox-licence-terms mt-4">
             <strong>{t('creditTermsPage.pendingTitle')}</strong> {t('creditTermsPage.pendingBody')}
           </p>
@@ -61,7 +68,7 @@ export default function CreditTermsPage() {
               <section key={item.kind} className="ox-licence-terms" lang={item.language} data-kind={item.kind}>
                 <h2 className="text-base font-semibold">
                   {item.title}
-                  {(item.placeholder || !item.approved_reference) && <span className="ox-licence-status">{t('creditTermsPage.draftBadge')}</span>}
+                  {isStaff && (item.placeholder || !item.approved_reference) && <span className="ox-licence-status">{t('creditTermsPage.draftBadge')}</span>}
                 </h2>
                 <p>{item.body}</p>
                 {item.version > 0 && <small className="ox-licence-copy">{t('creditTermsPage.version', { version: item.version })}</small>}

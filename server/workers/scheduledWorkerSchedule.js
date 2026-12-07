@@ -132,16 +132,28 @@ function buildSchedule() {
       (options) => require('../services/logisticsTransitionGuards').sweepFundingDeadlines(require('../db'), options),
       15 * 60 * 1000, { limit: 200 }],
     ['lenderReservationExpiry',
-      (options) => require('../services/lender/workerJobs').expireStaleReservations(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-reservation-expiry', () => jobs.expireStaleReservations(options));
+      },
       60 * 60 * 1000, { limit: 200 }],
     ['lenderInviteExpiry',
-      (options) => require('../services/lender/workerJobs').expireInvitations(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-invite-expiry', () => jobs.expireInvitations(options));
+      },
       60 * 60 * 1000, { limit: 500 }],
     ['lenderDueInterestPayouts',
-      (options) => require('../services/lender/workerJobs').sweepDueInterestPayouts(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-due-interest-payouts', () => jobs.sweepDueInterestPayouts(options));
+      },
       24 * 60 * 60 * 1000, { limit: 100 }],
     ['lenderMaturitySweep',
-      (options) => require('../services/lender/workerJobs').matureCommitments(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-maturity-sweep', () => jobs.matureCommitments(options));
+      },
       24 * 60 * 60 * 1000, { limit: 200 }],
   ];
 }

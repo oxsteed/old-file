@@ -62,3 +62,13 @@ export const requestFeatureInvite = (key, note) => data(api.post(`/feature-acces
 export const fetchSectorStatus = (key) => data(api.get(`/feature-access/sectors/${encodeURIComponent(key)}`));
 export const fetchAccessAreas = () => data(api.get('/feature-access/areas'));
 export const redeemSectorInvite = (code) => data(api.post('/feature-access/sectors/redeem', { code }));
+
+// Country access (D-1466..D-1469): allowed countries per feature and
+// per-person exceptions (money features need a second admin).
+export const fetchCountryRules = () => data(api.get(`${A}/countries`));
+export const saveCountryRule = (key, countries, reason) => data(api.put(`${A}/features/${encodeURIComponent(key)}/countries`, { countries, reason }));
+export const fetchCountryExceptions = (params = {}) => data(api.get(`${A}/country-exceptions`, { params }));
+export const createCountryException = (body) => data(api.post(`${A}/country-exceptions`, body));
+export const approveCountryException = (id, note) => data(api.post(`${A}/country-exceptions/${encodeURIComponent(id)}/approve`, { note }));
+export const rejectCountryException = (id, reason) => data(api.post(`${A}/country-exceptions/${encodeURIComponent(id)}/reject`, { reason }));
+export const revokeCountryException = (id, reason) => data(api.post(`${A}/country-exceptions/${encodeURIComponent(id)}/revoke`, { reason }));

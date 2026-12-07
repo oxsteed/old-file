@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import useAccessProjection from '../../hooks/useAccessProjection';
 import PageShell from '../../components/PageShell';
 import { lenderAccessFromProjection } from '../../utils/lender';
+import NotFoundPage from '../NotFoundPage';
 import { fundLenderRaise, getLenderRaise } from '../../api/lender';
 import LenderReturnCalculator from './LenderReturnCalculator';
 import { formatUsdCents, LenderNotice, lenderButtonClassName } from './LenderShared';
@@ -30,7 +31,7 @@ export default function LenderRaisePage() {
   useEffect(() => {
     if (!access.lenderEnabled || !access.canParticipate) return;
     getLenderRaise(id).then((data) => setRaise(data.raise)).catch(() => setRaise(null));
-  }, [id, access]);
+  }, [id, access.lenderEnabled, access.canParticipate]);
 
   const fund = async () => {
     setBusy(true);
@@ -67,6 +68,9 @@ export default function LenderRaisePage() {
       </PageShell>
     );
   }
+
+  // #69 (D-1484): a closed Lender page is absent, not explained.
+  if (access.settled && !(access.lenderEnabled && access.canParticipate)) return <NotFoundPage />;
 
   return (
     <PageShell>

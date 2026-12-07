@@ -47,7 +47,9 @@ const LEVEL_CHIP = {
   invite_only: 'bg-orange-500/10 text-orange-800 dark:text-orange-300',
   off: 'bg-gray-500/15 text-gray-700 dark:text-gray-300',
 };
-const TABS = ['sectors', 'features', 'starter', 'invites', 'requests', 'audit', 'licenses'];
+const TABS = ['sectors', 'features', 'starter', 'invites', 'requests', 'countries', 'audit', 'licenses'];
+// Country access (D-1466..D-1469) loads on first open.
+const CountriesTab = React.lazy(() => import('../components/accessControl/CountriesTab'));
 const SECTOR_TABS = new Set(['sectors', 'starter', 'invites']);
 
 function errorText(t, err) {
@@ -383,6 +385,11 @@ export default function AccessControl() {
         </div>
       ) : null}
       {tab === 'requests' ? <RequestsTab t={t} name={name} language={i18n.language} run={run} currentAdminId={user?.id} /> : null}
+      {tab === 'countries' ? (
+        <React.Suspense fallback={<p className={`text-sm ${muted}`}>{t(`${K}.loading`)}</p>}>
+          <CountriesTab t={t} name={name} language={i18n.language} currentAdminId={user?.id} />
+        </React.Suspense>
+      ) : null}
       {tab === 'audit' ? <AuditTab t={t} name={name} language={i18n.language} /> : null}
       {tab === 'licenses' ? <LicensesTab t={t} name={name} language={i18n.language} onOpen={(key) => setSelected({ key })} /> : null}
 

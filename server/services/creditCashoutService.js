@@ -136,8 +136,11 @@ async function getEligibility(client, userId) {
     [userId]
   );
   const limitScope = { currency, country };
-  const perTransaction = resolveLimitMinor('cash_out_transaction', limitScope);
-  const dailyLimit = resolveLimitMinor('daily_cash_out', limitScope);
+  // #73 (D-1473): limits grow with tenure and verification.
+  const starter = require('./creditCompliance/starterLimits');
+  const limitTier = await starter.tierFor(client, userId);
+  const perTransaction = starter.scaleLimit(resolveLimitMinor('cash_out_transaction', limitScope), limitTier);
+  const dailyLimit = starter.scaleLimit(resolveLimitMinor('daily_cash_out', limitScope), limitTier);
   const balance = Number(ledger.balance_cents);
   const reserved = Number(ledger.reserved_cents || 0);
   // Reserved funds already cover every open request (they are reserved at
@@ -149,7 +152,7 @@ async function getEligibility(client, userId) {
   available = Math.max(0, available);
   return {
     ...base, kyc_tier: kyc.tier, available: available > 0, reason: available > 0 ? null : 'cashout_nothing_available', currency,
-    balance_minor: balance, reserved_minor: reserved, available_minor: available,
+    balance_minor: balance, reserved_minor: reserved, available_minor: available, limit_tier: limitTier,
     stepup_from_minor: resolveLimitMinor('stepup_threshold', limitScope),
     ledger: { ...ledger, currency_code: currency }, policy, partnerAdapter: partner,
   };
@@ -201,6 +204,11 @@ async function requestCashout({ user, amountMinor, destinationId, idempotencyKey
   // Replays return the original receipt before any step-up is demanded.
   const { rows: prior } = await pool.query('SELECT * FROM credit_cashout_requests WHERE idempotency_key = $1', [idempotencyKey]);
   if (prior[0]) return replay(prior[0], user, fingerprint);
+
+  // #76 (D-1474) cash-out direction pause; #13 (D-1482) security
+  // cool-down after a payout account is added.
+  await require('./creditDirectionFreezeService').assertDirectionOpen(pool, 'cash_out');
+  await require('./creditCompliance/starterLimits').assertPayoutSecurityCooldown(pool, { userId: user.id });
 
   // Step-up for large amounts, in the payout currency.
   const pre = await getEligibility(pool, user.id);

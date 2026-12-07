@@ -129,7 +129,8 @@
         "audit": "Registro de auditoría",
         "licenses": "Licencias",
         "sectors": "Sectores",
-        "starter": "Conjunto inicial"
+        "starter": "Conjunto inicial",
+        "countries": "Países"
       },
       "search": "Buscar funciones",
       "filterLevel": "Filtrar por nivel",
@@ -577,6 +578,79 @@
         "reject": "Rechazar liberación",
         "cancel": "Cancelar solicitud",
         "lockedTooltip": "Retenida por autorización legal"
+      },
+      "countries": {
+        "kicker": "Acceso por país",
+        "intro": "Elige dónde funciona cada función. El país de una persona sale de su identificación verificada y luego de su zona de servicio confirmada, nunca de su dirección IP. Fuera de sus países, la función simplemente no se muestra.",
+        "summary": "{{restricted}} de {{total}} funciones limitadas a algunos países",
+        "money": "Dinero",
+        "everywhere": "Disponible en todas partes",
+        "onlyIn": "Solo en {{countries}}",
+        "activeExceptions": "{{count}} excepciones activas",
+        "edit": "Editar países",
+        "cancel": "Cancelar",
+        "countriesLabel": "Países permitidos (códigos ISO)",
+        "countriesHint": "Códigos de dos letras separados por comas. Déjalo vacío para todas partes.",
+        "badCodes": "Códigos no válidos: {{codes}}",
+        "reason": "Motivo",
+        "saving": "Guardando…",
+        "saveRule": "Guardar países",
+        "ruleSaved": "Países guardados.",
+        "newException": "Nueva excepción para una persona",
+        "feature": "Función",
+        "chooseFeature": "Elige una función",
+        "person": "Correo o ID de usuario",
+        "personPlaceholder": "nombre@ejemplo.com",
+        "expires": "Termina el (opcional)",
+        "expiresHint": "Déjalo vacío para mantenerla hasta que se revoque.",
+        "secondAdmin": "Función de dinero: un segundo administrador debe aprobar esta excepción antes de que se aplique.",
+        "createException": "Agregar excepción",
+        "created": "Excepción agregada.",
+        "createdPending": "Excepción enviada para la aprobación de un segundo administrador.",
+        "status": {
+          "pending": "Esperando aprobación",
+          "active": "Activa",
+          "expired": "Vencida",
+          "rejected": "Rechazada",
+          "revoked": "Revocada"
+        },
+        "verifiedCountry": "País verificado: {{country}}",
+        "noVerifiedCountry": "Aún sin país verificado",
+        "expiresOn": "Termina el {{date}}",
+        "noExpiry": "Sin fecha de fin",
+        "reasonLine": "Motivo: {{reason}}",
+        "requestedBy": "Solicitada por {{name}} el {{date}}",
+        "approvedBy": "aprobada por {{name}}",
+        "waitingSecondAdmin": "Esperando a otro administrador",
+        "approve": "Aprobar",
+        "reject": "Rechazar",
+        "revoke": "Revocar",
+        "noteOptional": "Nota (opcional)",
+        "confirm": {
+          "approve": "Confirmar aprobación",
+          "reject": "Confirmar rechazo",
+          "revoke": "Confirmar revocación"
+        },
+        "done": {
+          "approve": "Excepción aprobada.",
+          "reject": "Excepción rechazada.",
+          "revoke": "Excepción revocada."
+        },
+        "view": {
+          "rules": "Países por función",
+          "exceptions": "Excepciones"
+        },
+        "filter": "Mostrar",
+        "filters": {
+          "open": "Abiertas",
+          "pending": "En espera",
+          "active": "Activas",
+          "expired": "Vencidas",
+          "rejected": "Rechazadas",
+          "revoked": "Revocadas",
+          "all": "Todas"
+        },
+        "noExceptions": "No hay excepciones aquí."
       }
     },
     "sectors": {
@@ -30850,7 +30924,25 @@
         "addCreditYes": "Sí, agregar crédito",
         "approveCredit": "Aprobar crédito",
         "decline": "Rechazar",
-        "refund": "Reembolsar"
+        "refund": "Reembolsar",
+        "receiptOpening": "Abriendo…",
+        "receiptFailed": "No se pudo abrir el recibo. Inténtalo de nuevo.",
+        "receiptLinkUnchecked": "Enlace del cliente (sin verificar)",
+        "loadPolicy": {
+          "title": "Cómo agregan crédito los clientes",
+          "intro": "Elige si los clientes envían una solicitud que tú apruebas, pagan con tarjeta o banco en la app, o ambas.",
+          "manual": "Solicitud y aprobación",
+          "manualDetail": "Los clientes te pagan directamente y envían un recibo para que lo apruebes.",
+          "card": "Tarjeta o banco en la app",
+          "cardDetail": "Los clientes pagan en la app y el dinero se agrega automáticamente.",
+          "both": "Ambas",
+          "bothDetail": "Los clientes eligen.",
+          "needsApproval": "Disponible cuando se aprueben las recargas con tarjeta para tu restaurante.",
+          "save": "Guardar",
+          "saving": "Guardando…",
+          "saved": "Guardado.",
+          "saveFailed": "No se pudo guardar. Inténtalo de nuevo."
+        }
       }
     },
     "hours": {
@@ -48235,7 +48327,11 @@
       "credit_erasure_no_balance": "No tienes saldo de OxSteed Credit.",
       "credit_escheat_reserved_funds": "Espera a que terminen tus pagos pendientes.",
       "credit_rail_frozen": "OxSteed Credit está en pausa en este momento.",
-      "validation_failed": "Revisa los datos e inténtalo de nuevo."
+      "validation_failed": "Revisa los datos e inténtalo de nuevo.",
+      "credit_recent_load_cooling": "El dinero que acabas de agregar se podrá enviar o retirar un poco más tarde. Inténtalo de nuevo en unas horas.",
+      "cashout_security_cooldown": "Por tu seguridad, los retiros a una cuenta de pago nueva se habilitan poco después de agregarla. Inténtalo más tarde.",
+      "credit_money_in_paused": "Agregar dinero está en pausa por un momento. Inténtalo más tarde.",
+      "credit_cash_out_paused": "Los retiros están en pausa por un momento. Inténtalo más tarde."
     },
     "common": {
       "close": "Cerrar"

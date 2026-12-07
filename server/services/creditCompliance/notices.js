@@ -111,6 +111,14 @@ const T = Object.freeze({
     ht: ['Balans ou ki pa aktif la voye pou yo kenbe l an sekirite', 'Balans Kredi OxSteed ou a ki se {amount} pa t gen aktivite epi ou pa t reponn avi nou yo, kidonk nou mete l nan byen ki pa reklame. Li toujou pou ou: kontakte sipò OxSteed pou jwenn li ankò. Si nou te deja voye l bay {authority}, ou ka reklame l la.'],
     ar: ['نُقل رصيدك غير النشط للحفظ', 'لم يشهد رصيدك في OxSteed البالغ {amount} أي نشاط ولم ترد على إشعاراتنا، لذا نقلناه إلى الأموال غير المطالب بها. ما زال ملكًا لك: تواصل مع دعم OxSteed لاسترداده. وإذا كان قد أُرسل بالفعل إلى {authority} فيمكنك المطالبة به لديها.'],
   },
+  // #13 (D-1482): security alert sent the moment a payout account is added.
+  payout_security_hold: {
+    en: ['A payout account was added', 'A payout account ending in {last4} was just added to your OxSteed account. For your safety, cash-outs are paused for the next {hours} hours. If you did not add this account, change your password and contact OxSteed support right away.'],
+    es: ['Se agregó una cuenta de pago', 'Se acaba de agregar a tu cuenta OxSteed una cuenta de pago terminada en {last4}. Por tu seguridad, los retiros quedan en pausa durante las próximas {hours} horas. Si no agregaste esta cuenta, cambia tu contraseña y contacta de inmediato al soporte de OxSteed.'],
+    fr: ['Un compte de versement a été ajouté', 'Un compte de versement se terminant par {last4} vient d’être ajouté à votre compte OxSteed. Pour votre sécurité, les retraits sont suspendus pendant les {hours} prochaines heures. Si vous n’avez pas ajouté ce compte, changez votre mot de passe et contactez immédiatement le support OxSteed.'],
+    ht: ['Yo ajoute yon kont peman', 'Yo fèk ajoute yon kont peman ki fini ak {last4} sou kont OxSteed ou. Pou sekirite ou, retrè yo kanpe pou {hours} pwochen èdtan yo. Si se pa ou ki te ajoute kont sa a, chanje modpas ou epi kontakte sipò OxSteed touswit.'],
+    ar: ['أُضيف حساب دفع', 'أُضيف للتو حساب دفع ينتهي بـ {last4} إلى حسابك في OxSteed. حفاظًا على أمانك، تتوقف عمليات السحب خلال الساعات الـ {hours} القادمة. إذا لم تضف هذا الحساب، فغيّر كلمة المرور وتواصل مع دعم OxSteed فورًا.'],
+  },
   wind_down_redemption_sent: {
     en: ['Your OxSteed Credit balance was paid out', 'We sent {amount} to your bank account ending in {last4}. This is the redemption of your OxSteed Credit balance because the service is closing.'],
     es: ['Pagamos tu saldo de Crédito OxSteed', 'Enviamos {amount} a tu cuenta bancaria terminada en {last4}. Es el reembolso de tu saldo de Crédito OxSteed porque el servicio va a cerrar.'],

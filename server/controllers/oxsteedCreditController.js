@@ -1582,6 +1582,49 @@ async function unfreezeAdminCreditRail(req, res, next) {
   }
 }
 
+// #76 (D-1474): partial kill switches, one direction at a time. Same
+// contract as the full freeze: freeze is unilateral, unfreeze needs a fresh
+// step-up challenge.
+async function getAdminCreditDirections(req, res, next) {
+  try {
+    const { getDirectionFreezes } = require('../services/creditDirectionFreezeService');
+    res.json({ directions: await getDirectionFreezes() });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function freezeAdminCreditDirection(req, res, next) {
+  try {
+    const { freezeDirection } = require('../services/creditDirectionFreezeService');
+    const result = await freezeDirection({
+      direction: req.params.direction,
+      reason: req.body?.reason,
+      actorUserId: req.user.id,
+      requestIp: req.ip || null,
+    });
+    res.status(result.replayed ? 200 : 201).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function unfreezeAdminCreditDirection(req, res, next) {
+  try {
+    await requireAdminStepup(req, 'credit_rail_unfreeze');
+    const { unfreezeDirection } = require('../services/creditDirectionFreezeService');
+    const result = await unfreezeDirection({
+      direction: req.params.direction,
+      reason: req.body?.reason,
+      actorUserId: req.user.id,
+      requestIp: req.ip || null,
+    });
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function listAdminCreditExternalReconciliationRuns(req, res, next) {
   try {
     const result = await listExternalReconciliationRuns({
@@ -3047,6 +3090,9 @@ async function downloadAdminCreditReconciliationRuns(req, res, next) {
 }
 
 module.exports = {
+  getAdminCreditDirections,
+  freezeAdminCreditDirection,
+  unfreezeAdminCreditDirection,
   formatCustomerCreditMutationResult,
   getMyAccount,
   convertMyCredit,

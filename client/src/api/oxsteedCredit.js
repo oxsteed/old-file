@@ -321,3 +321,17 @@ export const requestOxsteedCreditIdentityVerification = (payload = {}) =>
 
 export const appealOxsteedCreditIdentityVerification = (verificationId, payload = {}) =>
   api.post(`/oxsteed-credit/identity-verification/${encodeURIComponent(verificationId)}/appeal`, payload).then((response) => response.data);
+
+// #5 (D-1476): saved payment methods for Credit top-ups. Methods are
+// saved through a Stripe SetupIntent, then charged on the server.
+export const listCreditPaymentMethods = () =>
+  api.get('/oxsteed-credit/payment-methods').then((response) => response.data?.methods || []);
+
+export const createCreditPaymentMethodSetup = (currencyCode = 'USD') =>
+  api.post('/oxsteed-credit/payment-methods/setup-intent', { currencyCode }).then((response) => response.data);
+
+export const confirmCreditPaymentMethodSetup = (setupIntentId) =>
+  api.post('/oxsteed-credit/payment-methods/confirm', { setupIntentId }).then((response) => response.data?.method || null);
+
+export const removeCreditPaymentMethod = (methodId) =>
+  api.delete(`/oxsteed-credit/payment-methods/${encodeURIComponent(methodId)}`).then((response) => response.data);

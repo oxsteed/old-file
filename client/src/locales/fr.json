@@ -129,7 +129,8 @@
         "audit": "Journal d’audit",
         "licenses": "Licences",
         "sectors": "Secteurs",
-        "starter": "Ensemble de départ"
+        "starter": "Ensemble de départ",
+        "countries": "Pays"
       },
       "search": "Rechercher une fonctionnalité",
       "filterLevel": "Filtrer par niveau",
@@ -577,6 +578,79 @@
         "reject": "Refuser la levée",
         "cancel": "Annuler la demande",
         "lockedTooltip": "Bloquée pour autorisation légale"
+      },
+      "countries": {
+        "kicker": "Accès par pays",
+        "intro": "Choisissez où chaque fonctionnalité est disponible. Le pays d'une personne vient de sa pièce d'identité vérifiée, puis de sa zone de service confirmée, jamais de son adresse IP. Hors de ses pays, la fonctionnalité n'apparaît simplement pas.",
+        "summary": "{{restricted}} fonctionnalités sur {{total}} limitées à certains pays",
+        "money": "Argent",
+        "everywhere": "Disponible partout",
+        "onlyIn": "Uniquement : {{countries}}",
+        "activeExceptions": "{{count}} exceptions actives",
+        "edit": "Modifier les pays",
+        "cancel": "Annuler",
+        "countriesLabel": "Pays autorisés (codes ISO)",
+        "countriesHint": "Codes à deux lettres séparés par des virgules. Laissez vide pour partout.",
+        "badCodes": "Codes non valides : {{codes}}",
+        "reason": "Raison",
+        "saving": "Enregistrement…",
+        "saveRule": "Enregistrer les pays",
+        "ruleSaved": "Pays enregistrés.",
+        "newException": "Nouvelle exception pour une personne",
+        "feature": "Fonctionnalité",
+        "chooseFeature": "Choisissez une fonctionnalité",
+        "person": "E-mail ou identifiant",
+        "personPlaceholder": "nom@exemple.com",
+        "expires": "Se termine le (facultatif)",
+        "expiresHint": "Laissez vide pour la garder jusqu'à révocation.",
+        "secondAdmin": "Fonctionnalité financière : un second administrateur doit approuver cette exception avant qu'elle s'applique.",
+        "createException": "Ajouter l'exception",
+        "created": "Exception ajoutée.",
+        "createdPending": "Exception envoyée pour l'approbation d'un second administrateur.",
+        "status": {
+          "pending": "En attente d'approbation",
+          "active": "Active",
+          "expired": "Expirée",
+          "rejected": "Refusée",
+          "revoked": "Révoquée"
+        },
+        "verifiedCountry": "Pays vérifié : {{country}}",
+        "noVerifiedCountry": "Aucun pays vérifié pour le moment",
+        "expiresOn": "Se termine le {{date}}",
+        "noExpiry": "Sans date de fin",
+        "reasonLine": "Raison : {{reason}}",
+        "requestedBy": "Demandée par {{name}} le {{date}}",
+        "approvedBy": "approuvée par {{name}}",
+        "waitingSecondAdmin": "En attente d’un autre administrateur",
+        "approve": "Approuver",
+        "reject": "Refuser",
+        "revoke": "Révoquer",
+        "noteOptional": "Note (facultatif)",
+        "confirm": {
+          "approve": "Confirmer l'approbation",
+          "reject": "Confirmer le refus",
+          "revoke": "Confirmer la révocation"
+        },
+        "done": {
+          "approve": "Exception approuvée.",
+          "reject": "Exception refusée.",
+          "revoke": "Exception révoquée."
+        },
+        "view": {
+          "rules": "Pays par fonctionnalité",
+          "exceptions": "Exceptions"
+        },
+        "filter": "Afficher",
+        "filters": {
+          "open": "Ouvertes",
+          "pending": "En attente",
+          "active": "Actives",
+          "expired": "Expirées",
+          "rejected": "Refusées",
+          "revoked": "Révoquées",
+          "all": "Toutes"
+        },
+        "noExceptions": "Aucune exception ici."
       }
     },
     "sectors": {
@@ -30850,7 +30924,25 @@
         "addCreditYes": "Oui, ajouter le crédit",
         "approveCredit": "Approuver le crédit",
         "decline": "Refuser",
-        "refund": "Rembourser"
+        "refund": "Rembourser",
+        "receiptOpening": "Ouverture…",
+        "receiptFailed": "Impossible d'ouvrir le reçu. Réessayez.",
+        "receiptLinkUnchecked": "Lien du client (non vérifié)",
+        "loadPolicy": {
+          "title": "Comment les clients ajoutent du crédit",
+          "intro": "Choisissez si les clients envoient une demande que vous approuvez, paient par carte ou virement dans l'app, ou les deux.",
+          "manual": "Demande et approbation",
+          "manualDetail": "Les clients vous paient directement et envoient un reçu que vous approuvez.",
+          "card": "Carte ou virement dans l'app",
+          "cardDetail": "Les clients paient dans l'app et l'argent est ajouté automatiquement.",
+          "both": "Les deux",
+          "bothDetail": "Les clients choisissent.",
+          "needsApproval": "Disponible une fois les recharges par carte approuvées pour votre restaurant.",
+          "save": "Enregistrer",
+          "saving": "Enregistrement…",
+          "saved": "Enregistré.",
+          "saveFailed": "Impossible d'enregistrer. Réessayez."
+        }
       }
     },
     "hours": {
@@ -48235,7 +48327,11 @@
       "credit_erasure_no_balance": "Vous n'avez pas de solde OxSteed Credit.",
       "credit_escheat_reserved_funds": "Attendez d'abord la fin de vos paiements en cours.",
       "credit_rail_frozen": "OxSteed Credit est en pause pour le moment.",
-      "validation_failed": "Vérifiez les informations et réessayez."
+      "validation_failed": "Vérifiez les informations et réessayez.",
+      "credit_recent_load_cooling": "L'argent que vous venez d'ajouter pourra être envoyé ou retiré un peu plus tard. Réessayez dans quelques heures.",
+      "cashout_security_cooldown": "Pour votre sécurité, les retraits vers un nouveau compte de versement s'ouvrent peu après son ajout. Réessayez plus tard.",
+      "credit_money_in_paused": "L'ajout d'argent est suspendu pour un moment. Réessayez plus tard.",
+      "credit_cash_out_paused": "Les retraits sont suspendus pour un moment. Réessayez plus tard."
     },
     "common": {
       "close": "Fermer"

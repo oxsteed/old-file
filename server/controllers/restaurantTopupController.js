@@ -60,6 +60,9 @@ function formatTopup(topup) {
     amountCents: Number(topup.amount_cents),
     currency: topup.currency,
     status: topup.status,
+    paymentMethodType: topup.payment_method_type || null,
+    processingAt: topup.processing_at || null,
+    failureCode: topup.failure_code || null,
     stripePaymentIntentId: topup.stripe_payment_intent_id || null,
     expiresAt: topup.expires_at,
     createdAt: topup.created_at,
@@ -237,11 +240,19 @@ async function getEligibility(req, res, next) {
     if (eligibility && (req.isAdmin || (await isRestaurantOwner(req.user?.id, restaurantId)))) {
       decisionReason = eligibility.decision_reason || null;
     }
+    const loadPolicy = await topupService.getLoadPolicy(pool, restaurantId);
+    const approved = topupService.isEligibilityApproved(eligibility);
     res.json({
       eligibility: {
         restaurantId: String(restaurantId),
         status: eligibility ? eligibility.status : 'not_applied',
         ...(decisionReason ? { decisionReason } : {}),
+      },
+      // #18 (D-1479): which ways a customer can add money here.
+      loadOptions: {
+        policy: loadPolicy,
+        card: approved && topupService.policyAllowsCard(loadPolicy),
+        manual: topupService.policyAllowsManual(loadPolicy),
       },
     });
   } catch (err) {
@@ -249,7 +260,23 @@ async function getEligibility(req, res, next) {
   }
 }
 
+async function setLoadPolicy(req, res, next) {
+  try {
+    const result = await topupService.setLoadPolicy({
+      restaurantId: req.restaurantId || req.params.restaurantId,
+      actorUserId: req.user?.id,
+      policy: req.body?.policy,
+      requestIp: req.ip || null,
+      correlationId: req.correlationId || req.get('X-Request-ID') || null,
+    });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
+  setLoadPolicy,
   applyForEligibility,
   createTopup,
   getTopup,

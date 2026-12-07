@@ -94,6 +94,7 @@ exports.createInvites = wrap(async (req, res) => {
     emails: req.body?.emails || [],
     userIds: req.body?.userIds || [],
     expiresInDays: req.body?.expiresInDays,
+    countryException: req.body?.countryException || null,
     adminId: req.user.id,
     req,
   });
@@ -327,3 +328,34 @@ exports.requestInvite = wrap(async (req, res) => {
   const result = await service.requestInvite({ key: req.params.key, user: req.user, note: req.body?.note });
   return res.status(result.status === 'pending' ? 202 : 200).json(result);
 });
+
+// ── Country access (D-1466..D-1469) ─────────────────────────────────────
+const countries = require('../services/access/countryAccessService');
+
+exports.listCountryRules = wrap(async (req, res) => res.json({ features: await countries.listCountryRules() }));
+exports.setCountryRule = wrap(async (req, res) => res.json(await countries.setFeatureCountries({
+  key: req.params.key, countries: req.body?.countries, reason: req.body?.reason, adminId: req.user.id, req,
+})));
+exports.listCountryExceptions = wrap(async (req, res) => res.json({
+  exceptions: await countries.listExceptions({ status: req.query.status || null, featureKey: req.query.feature || null }),
+}));
+exports.createCountryException = wrap(async (req, res) => res.status(201).json(await countries.createException({
+  key: req.body?.featureKey,
+  userId: req.body?.userId || null,
+  email: req.body?.email || null,
+  reason: req.body?.reason,
+  expiresAt: req.body?.expiresAt || null,
+  source: req.body?.grantId ? 'grant' : (req.body?.inviteId ? 'invite' : 'admin'),
+  sourceId: req.body?.grantId || req.body?.inviteId || null,
+  adminId: req.user.id,
+  req,
+})));
+exports.approveCountryException = wrap(async (req, res) => res.json(await countries.approveException({
+  id: req.params.id, adminId: req.user.id, note: req.body?.note, req,
+})));
+exports.rejectCountryException = wrap(async (req, res) => res.json(await countries.rejectException({
+  id: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
+})));
+exports.revokeCountryException = wrap(async (req, res) => res.json(await countries.revokeException({
+  id: req.params.id, adminId: req.user.id, reason: req.body?.reason, req,
+})));
