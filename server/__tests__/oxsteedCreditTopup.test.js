@@ -28,6 +28,13 @@ jest.mock('../services/oxsteedCreditAdminService', () => ({
   confirmSettlementPayoutFromTransfer: jest.fn(),
   failSettlementPayoutFromTransfer: jest.fn(),
 }));
+// Slice A (D-1581): the top-up controller resolves the member's verified
+// country before creating anything. The mock suite's users are verified
+// US members, so the USD requests in these tests resolve cleanly.
+jest.mock('../services/access/featureRegistry', () => ({
+  ...jest.requireActual('../services/access/featureRegistry'),
+  verifiedCountry: jest.fn().mockResolvedValue({ country: 'US', source: 'identity_document' }),
+}));
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue({ success: true }),
 }));

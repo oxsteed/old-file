@@ -516,7 +516,18 @@ async function createTopupIntent({ userId, restaurantId, amountCents, idempotenc
   // OxSteed's eligibility decision must currently be 'approved'.
   const { row: insertedOrExisting, created } = await withTransaction(pool, async (client) => {
     const restaurant = await assertRestaurantActiveForTopups(client, parsedRestaurantId);
-    const currency = normalizeCurrency(restaurant.currency_code);
+    // D-1583: the restaurant's stored currency is the top-up currency.
+    // A restaurant with no currency on file fails closed instead of
+    // silently topping up in USD.
+    const rawCurrency = typeof restaurant.currency_code === 'string' ? restaurant.currency_code.trim() : '';
+    if (!rawCurrency) {
+      fail(
+        'This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again.',
+        'restaurant_topup_currency_unresolved',
+        400,
+      );
+    }
+    const currency = normalizeCurrency(rawCurrency);
     assertSupportedCreditCurrency(currency);
     // #76 (D-1566): the money-in direction can be paused on its own.
     await require('./creditDirectionFreezeService').assertDirectionOpen(client, 'money_in');
@@ -797,7 +808,7 @@ async function markRestaurantTopupProcessingFromWebhook({ paymentIntentId, metho
   const { rows } = await pool.query(
     `UPDATE restaurant_topups
         SET status = 'processing', processing_at = COALESCE(processing_at, NOW()),
-            payment_method_type = COALESCE($2, payment_method_type, 'us_bank_account'),
+            payment_method_type = COALESCE($2, payment_method_type),
             updated_at = NOW()
       WHERE stripe_payment_intent_id = $1 AND status = 'pending'
       RETURNING id`,
@@ -1235,13 +1246,28 @@ async function clawbackTopup({ topupId, adminId, reason, requestIp = null, corre
 
 async function getRestaurantCurrency(restaurantId) {
   const parsedId = parseRestaurantId(restaurantId);
-  if (!parsedId) return 'USD';
+  if (!parsedId) {
+    throw new AppError('Restaurant not found', 'restaurant_not_found', 404);
+  }
   const { rows } = await pool.query(
     `SELECT currency_code FROM food_restaurants WHERE id = $1`,
     [parsedId]
   );
-  const code = rows[0] ? String(rows[0].currency_code || 'USD').toUpperCase() : 'USD';
-  return /^[A-Z]{3}$/.test(code) ? code : 'USD';
+  // D-1583: a missing restaurant or a missing currency fails closed;
+  // the caller (step-up issuance for a top-up) must never label a
+  // challenge USD for a restaurant that has no currency on file.
+  if (!rows[0]) {
+    throw new AppError('Restaurant not found', 'restaurant_not_found', 404);
+  }
+  const code = String(rows[0].currency_code || '').trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) {
+    throw new AppError(
+      'This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again.',
+      'restaurant_topup_currency_unresolved',
+      400,
+    );
+  }
+  return code;
 }
 
 module.exports = {

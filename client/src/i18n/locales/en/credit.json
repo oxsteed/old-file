@@ -3017,7 +3017,10 @@
       "credit_setup_incomplete": "That payment method is not set up yet. Try saving it again.",
       "proof_upload_in_use": "That receipt is already attached to another request.",
       "proof_upload_not_found": "That receipt could not be found. Upload it again.",
-      "proof_upload_failed": "The receipt upload failed. Check the file and try again."
+      "proof_upload_failed": "The receipt upload failed. Check the file and try again.",
+  "credit_currency_unresolved": "We could not work out which currency to use. Check that your country is verified and try again.",
+  "credit_currency_mismatch": "This top-up's currency does not match your verified country. Refresh and try again.",
+  "restaurant_topup_currency_unresolved": "This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again."
     }
   },
   "walletTopup": {

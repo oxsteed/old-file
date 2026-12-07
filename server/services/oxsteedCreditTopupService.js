@@ -33,7 +33,7 @@ const {
 } = require('./oxsteedCreditService');
 const { recordIncident } = require('./incidentStore');
 const { createLot } = require('./invest/creditLots');
-const { intentMethodParams, methodTypeFromIntent } = require('./stripePaymentMethodTypes');
+const { BANK_DEBIT_TYPES, intentMethodParams, methodTypeFromIntent } = require('./stripePaymentMethodTypes');
 
 const MIN_TOPUP_CENTS = 100;
 const STRIPE_INTENT_IDEMPOTENCY_PREFIX = 'stripe-topup-intent:';
@@ -232,13 +232,15 @@ async function expireCreditTopups({ limit = 500, getStripe = defaultGetStripe, a
   }, 'credit_expire_topups');
 }
 
-function savedIntentParams({ currency, savedMethod, returnUrl }) {
-  if (!savedMethod) return intentMethodParams(currency);
+function savedIntentParams({ currency, countryCode, savedMethod, returnUrl }) {
+  if (!savedMethod) return intentMethodParams(currency, countryCode);
   return {
     customer: savedMethod.stripe_customer_id,
     payment_method: savedMethod.stripe_payment_method_id,
     payment_method_types: [savedMethod.method_type],
-    ...(savedMethod.method_type === 'us_bank_account' && savedMethod.stripe_mandate_id
+    // A saved bank debit is charged under its stored mandate, whatever
+    // the debit rail (ACH, SEPA, ACSS, Bacs, BECS). Cards carry none.
+    ...(BANK_DEBIT_TYPES.has(savedMethod.method_type) && savedMethod.stripe_mandate_id
       ? { mandate: savedMethod.stripe_mandate_id }
       : {}),
     confirm: true,
@@ -250,7 +252,7 @@ function savedIntentParams({ currency, savedMethod, returnUrl }) {
 // concurrent retries: the deterministic Stripe idempotency key makes every
 // attempt converge on the same Stripe object, and the UPDATE only fills in a
 // missing intent id.
-async function ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy = null, savedMethod = null, returnUrl = null }) {
+async function ensureStripeIntent({ topup, amount, currency, countryCode = null, getStripe, fundedBy = null, savedMethod = null, returnUrl = null }) {
   const stripe = getStripe();
   if (topup.stripe_payment_intent_id) {
     const existing = await stripe.paymentIntents.retrieve(topup.stripe_payment_intent_id);
@@ -276,9 +278,10 @@ async function ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy
           }
           : { oxsteed_credit_topup_id: String(topup.id) },
         // D-1567: self-service loads name their methods explicitly
-        // (card + wallets, plus US bank debit for USD). A saved method
-        // (D-1570) is confirmed server-side for one-tap reloads.
-        ...(fundedBy ? {} : savedIntentParams({ currency, savedMethod, returnUrl })),
+        // (card + wallets, plus the verified country's bank debit).
+        // A saved method (D-1570) is confirmed server-side for one-tap
+        // reloads. D-1579: the method table is per (currency, country).
+        ...(fundedBy ? {} : savedIntentParams({ currency, countryCode, savedMethod, returnUrl })),
       },
       { idempotencyKey: `${STRIPE_INTENT_IDEMPOTENCY_PREFIX}${topup.id}` }
     );
@@ -304,9 +307,19 @@ async function ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy
   return intent.client_secret.trim();
 }
 
-async function createTopup({ customerId, amountCents, currencyCode, idempotencyKey, getStripe = defaultGetStripe, fundedBy = null, retriedFromTopupId = null, savedPaymentMethodId = null, returnUrl = null }) {
+async function createTopup({ customerId, amountCents, currencyCode, countryCode = null, idempotencyKey, getStripe = defaultGetStripe, fundedBy = null, retriedFromTopupId = null, savedPaymentMethodId = null, returnUrl = null }) {
   if (!customerId) fail('Customer is required for a credit top-up', 'credit_topup_customer_required');
   const amount = validateTopupAmount(amountCents);
+  // D-1581: the currency is resolved by the caller from the member's
+  // verified country (creditCurrencyResolver); a missing currency must
+  // never silently become USD here.
+  if (currencyCode == null || String(currencyCode).trim() === '') {
+    fail(
+      'We could not determine the currency for this top-up. Check that your country is verified and try again.',
+      'credit_currency_unresolved',
+      400,
+    );
+  }
   const currency = assertSupportedCreditCurrency(currencyCode);
   // G-22: business-funded top-ups live in their own idempotency namespace
   // so a self-service key can never replay (or collide with) one, and the
@@ -462,7 +475,7 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
     if (revivedRows[0]) topup = revivedRows[0];
   }
 
-  const clientSecret = await ensureStripeIntent({ topup, amount, currency, getStripe, fundedBy, savedMethod, returnUrl });
+  const clientSecret = await ensureStripeIntent({ topup, amount, currency, countryCode, getStripe, fundedBy, savedMethod, returnUrl });
   const canonical = (await getTopupById(topup.id)) || topup;
   return { topup: canonical, clientSecret, replayed: !created, confirmedServerSide: Boolean(savedMethod) };
 }
@@ -620,7 +633,7 @@ async function recordRetryAudit({ actorUserId, customerId, topup, original }) {
   );
 }
 
-async function retryTopup({ customerId, topupId, idempotencyKey, getStripe = defaultGetStripe }) {
+async function retryTopup({ customerId, topupId, idempotencyKey, countryCode = null, getStripe = defaultGetStripe }) {
   const original = await getCustomerTopup({ customerId, topupId });
   if (!original) {
     fail('Credit top-up not found', 'credit_topup_not_found', 404);
@@ -643,6 +656,7 @@ async function retryTopup({ customerId, topupId, idempotencyKey, getStripe = def
       customerId,
       amountCents: Number(original.amount_cents),
       currencyCode: original.currency_code,
+      countryCode,
       idempotencyKey,
       getStripe,
       retriedFromTopupId: original.id,
@@ -1027,7 +1041,7 @@ async function markCreditTopupProcessingFromWebhook({ paymentIntentId, methodTyp
   const { rows } = await pool.query(
     `UPDATE oxsteed_credit_topups
         SET status = 'processing', processing_at = COALESCE(processing_at, NOW()),
-            payment_method_type = COALESCE($2, payment_method_type, 'us_bank_account'),
+            payment_method_type = COALESCE($2, payment_method_type),
             updated_at = NOW()
       WHERE stripe_payment_intent_id = $1 AND status = 'pending'
       RETURNING id, customer_id`,
