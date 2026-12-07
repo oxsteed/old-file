@@ -15,7 +15,7 @@ if (url) {
     throw new Error('Disposable database required');
   }
   target.searchParams.set('options', `-c search_path=${schema},public`);
-process.env.DATABASE_URL=<redacted>
+  process.env.DATABASE_URL = target.toString();
 }
 jest.unmock('pg');
 jest.unmock('../db');
