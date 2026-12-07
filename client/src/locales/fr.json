@@ -52363,6 +52363,13 @@
           "active": "Actifs",
           "pending_activation": "En attente",
           "suspended": "Suspendus"
+        },
+        "sweepFailures": {
+          "title": "Échecs du balayage des paiements",
+          "empty": "Aucun échec de balayage ouvert. Chaque paiement dû a été mis en file correctement.",
+          "notConfigured": "Aucun demandeur de paiement n’est configuré, donc les paiements d’intérêts dus ne sont pas mis en file. Définissez LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Dû le {{date}}",
+          "attempts": "{{count}} tentative(s)"
         }
       }
     },

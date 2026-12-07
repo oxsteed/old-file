@@ -52363,6 +52363,13 @@
           "active": "Activos",
           "pending_activation": "Pendientes",
           "suspended": "Suspendidos"
+        },
+        "sweepFailures": {
+          "title": "Fallos del barrido de pagos",
+          "empty": "No hay fallos abiertos del barrido. Cada pago vencido se puso en cola correctamente.",
+          "notConfigured": "No hay un solicitante de pagos configurado, por lo que los pagos de intereses vencidos no se están poniendo en cola. Configure LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Vence {{date}}",
+          "attempts": "{{count}} intento(s)"
         }
       }
     },

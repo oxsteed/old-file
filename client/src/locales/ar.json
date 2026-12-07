@@ -52477,6 +52477,13 @@
           "active": "نشط",
           "pending_activation": "معلّق",
           "suspended": "موقوف"
+        },
+        "sweepFailures": {
+          "title": "إخفاقات مسح المدفوعات",
+          "empty": "لا توجد إخفاقات مسح مفتوحة. تمت إضافة كل دفعة مستحقة إلى القائمة بنجاح.",
+          "notConfigured": "لم يتم تكوين طالب دفع، لذا لا تتم إضافة مدفوعات الفوائد المستحقة إلى القائمة. عيّن LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "مستحق {{date}}",
+          "attempts": "{{count}} محاولة"
         }
       }
     },
