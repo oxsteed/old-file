@@ -50,11 +50,17 @@ function normalizeMessageAttachments(value, { conversationId } = {}) {
         );
       }
     }
+    // Slice I (item 90): screen-reader alt text for an image attachment.
+    // Entered in the composer after upload, stored on the attachment object,
+    // capped at 200 characters, and rendered as the img alt in the thread.
+    const rawAltText = typeof item.altText === 'string' ? item.altText.trim() : null;
+    const altText = rawAltText ? rawAltText.slice(0, 200) : null;
     return [{
       url,
       key,
       type: type ? type.slice(0, 120) : null,
       filename: filename ? filename.slice(0, 255) : null,
+      ...(altText ? { altText } : {}),
     }];
   });
 }
@@ -1963,6 +1969,8 @@ module.exports = {
   restoreConversation,
   getArchivedConversations,
   uploadAttachment,
+  // Slice I (item 90): exported for unit tests of alt-text passthrough.
+  normalizeMessageAttachments,
 };
 
 /**
