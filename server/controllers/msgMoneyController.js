@@ -461,7 +461,9 @@ async function requestTip(req, res, next) {
       memo: payReq.memo,
       preface: 'Tip added',
     });
-    const clientMessageId = `tip-${String(payReq.id)}`;
+    // messages.client_message_id is UUID-typed: reuse the payment request
+    // id (unique per conversation, deterministic on replay).
+    const clientMessageId = String(payReq.id);
     const { rows: msgRows } = await pool.query(
       `INSERT INTO messages (conversation_id, sender_id, content, message_type, client_message_id)
        VALUES ($1, $2, $3, 'text', $4)
