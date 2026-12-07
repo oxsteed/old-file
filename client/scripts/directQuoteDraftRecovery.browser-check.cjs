@@ -40,7 +40,7 @@ test('Direct quote text and uploaded photos recover without crossing accounts or
     });
     await page.getByRole('button', { name: 'Remove attachment', exact: true }).waitFor();
     assert.equal(JSON.parse(await saved()).draft.draftId, uploadDraftId);
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await details.waitFor();
     assert.equal(await details.inputValue(), 'Keep this quote and its photo');
     assert.equal(await page.getByRole('checkbox', { name: /Synthetic service/ }).isChecked(), true);
@@ -50,11 +50,11 @@ test('Direct quote text and uploaded photos recover without crossing accounts or
     fixture.state.failures['/api/auth/me'] = 503;
     const failedVerification = page.waitForResponse(response =>
       new URL(response.url()).pathname === '/api/auth/me' && response.status() === 503);
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await failedVerification;
     assert.ok(await details.count() === 0 || await details.inputValue() !== 'Keep this quote and its photo');
     delete fixture.state.failures['/api/auth/me'];
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await details.waitFor();
     assert.equal(await details.inputValue(), 'Keep this quote and its photo');
     assert.equal(submits, 0);
@@ -81,7 +81,7 @@ test('Direct quote text and uploaded photos recover without crossing accounts or
     await submit.click();
     await page.getByText('Synthetic outage', { exact: true }).waitFor();
     assert.equal(submits, 1);
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await details.waitFor();
     assert.equal(await details.inputValue(), 'Keep this quote and its photo');
     assert.equal(submits, 1);
@@ -108,7 +108,7 @@ test('guest Direct quote edits survive immediate reload in the same tab', { time
     await page.goto(fixture.origin + '/direct/request-quote');
     const details = page.getByRole('textbox', { name: /What should we know/ });
     await details.fill('Guest unfinished work');
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await details.waitFor();
     assert.equal(await details.inputValue(), 'Guest unfinished work');
     assert.equal(fixture.state.writes.includes('/api/direct/requests'), false);
@@ -118,7 +118,7 @@ test('guest Direct quote edits survive immediate reload in the same tab', { time
       record.savedAt = Date.now() - 25 * 60 * 60 * 1000;
       sessionStorage.setItem(key, JSON.stringify(record));
     });
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await details.waitFor();
     assert.equal(await details.inputValue(), '');
   } finally {
