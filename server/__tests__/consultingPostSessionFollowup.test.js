@@ -107,3 +107,36 @@ test('a night with nothing due sends nothing', async () => {
   expect(result).toEqual({ total: 0, sent: 0, failed: 0 });
   expect(sendEmailOrThrow).not.toHaveBeenCalled();
 });
+
+
+test('a session with several scheduled rows gets one follow-up email', async () => {
+  const row = (scheduledId) => ({
+    session_id: 55, scheduled_id: scheduledId, scheduled_date: '2026-12-05', scheduled_time: '14:00',
+    timezone: 'America/New_York', scheduled_at: null, email: 'dup@example.invalid', first_name: 'Sara',
+    business_name: 'Sara Co', consultant_first_name: 'Carmen', consultant_last_name: 'Consult',
+  });
+  mockQuery.mockImplementation(async (sql, params) => {
+    const t = String(sql);
+    if (t.includes('cs.id AS session_id')) return { rows: [row(7), row(8)] };
+    if (t.includes('SELECT css.id AS scheduled_id')) return { rows: [{ scheduled_id: 7 }] };
+    return { rows: [] };
+  });
+  const result = await runConsultingPostSessionFollowup();
+  expect(result).toEqual({ total: 1, sent: 1, failed: 0 });
+  expect(sendEmailOrThrow).toHaveBeenCalledTimes(1);
+});
+
+test('a failed follow-up record after a delivered email is retried and still counts as sent', async () => {
+  routeCron();
+  const base = mockQuery.getMockImplementation();
+  let inserts = 0;
+  mockQuery.mockImplementation(async (sql, params) => {
+    if (String(sql).includes('INSERT INTO consulting_session_followups') && inserts++ === 0) {
+      throw new Error('db blip');
+    }
+    return base(sql, params);
+  });
+  const result = await runConsultingPostSessionFollowup();
+  expect(result).toEqual({ total: 2, sent: 2, failed: 0 });
+  expect(inserts).toBe(3);
+});

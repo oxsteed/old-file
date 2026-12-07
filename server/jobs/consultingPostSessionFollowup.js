@@ -61,7 +61,16 @@ async function runConsultingPostSessionFollowup() {
     let sent = 0;
     let failed = 0;
 
-    for (const session of completedSessions) {
+    // A session with several scheduled rows comes back once per row; one
+    // session gets one follow-up (the first row's key binds the email).
+    const seenSessions = new Set();
+    const uniqueSessions = completedSessions.filter((row) => {
+      if (seenSessions.has(row.session_id)) return false;
+      seenSessions.add(row.session_id);
+      return true;
+    });
+
+    for (const session of uniqueSessions) {
       try {
         const minted = await mintFeedbackToken(db, session.session_id);
         if (!minted) {
@@ -156,11 +165,26 @@ async function runConsultingPostSessionFollowup() {
         // when one exists and to the session otherwise. This is what
         // keeps the next night's run from re-sending — and what lets a
         // missed completion be retried until it lands.
-        await recordFollowup(db, {
-          scheduledId: session.scheduled_id || null,
-          sessionId: session.session_id,
-          followupType: 'post_session',
-        });
+        // The email is out, so a failed record must not look like a failed
+        // send (which would re-send tomorrow). Retry the record once, then
+        // log loudly with what is needed to reconcile.
+        let recorded = false;
+        for (let attempt = 0; attempt < 2 && !recorded; attempt++) {
+          try {
+            await recordFollowup(db, {
+              scheduledId: session.scheduled_id || null,
+              sessionId: session.session_id,
+              followupType: 'post_session',
+            });
+            recorded = true;
+          } catch (recordErr) {
+            logger.error('Post-session follow-up email sent but not recorded', {
+              session_id: session.session_id,
+              attempt: attempt + 1,
+              error: recordErr.message,
+            });
+          }
+        }
 
         sent++;
       } catch (sessionErr) {
@@ -172,14 +196,14 @@ async function runConsultingPostSessionFollowup() {
       }
     }
 
-    if (completedSessions.length > 0) {
+    if (uniqueSessions.length > 0) {
       logger.info('Consulting post-session follow-ups complete', {
-        total: completedSessions.length,
+        total: uniqueSessions.length,
         sent,
         failed,
       });
     }
-    return { total: completedSessions.length, sent, failed };
+    return { total: uniqueSessions.length, sent, failed };
   } catch (err) {
     logger.error('Consulting post-session follow-up job failed', { error: err.message });
     return { total: 0, sent: 0, failed: 0 };
