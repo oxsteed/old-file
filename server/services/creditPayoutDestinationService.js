@@ -222,6 +222,22 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
       await pool.query('UPDATE credit_payout_destinations SET verification_sent_at = NULL, updated_at = NOW() WHERE id = $1', [result.row.id]);
       logger.warn('credit_payout_destination.verification_notice_failed', { destinationId: String(result.row.id), userId: user.id, error: notice.error || 'send_failed' });
     }
+    // D-1574: separate security alert; cash-out pauses for the
+    // cool-down window (enforced as an availability delay on the first
+    // payout in loadPayableDestination).
+    const { config: coolingConfig } = require('./creditCompliance/creditCooling');
+    const hours = coolingConfig().securityCooldownHours;
+    if (hours > 0) {
+      const alert = await notices.sendUserNotice({
+        userId: user.id,
+        key: 'payout_security_hold',
+        params: { last4: result.row.account_last4, hours },
+        idempotencyKey: `credit-destination:${result.row.id}:security-hold`,
+      });
+      if (alert.sent !== true) {
+        logger.warn('credit_payout_destination.security_notice_failed', { destinationId: String(result.row.id), userId: user.id, error: alert.error || 'send_failed' });
+      }
+    }
   }
   return view(result.row);
 }
@@ -369,7 +385,21 @@ async function loadPayableDestination(client, { userId, destinationId, currency,
   if (currency && row.currency_code !== currency) throw new AppError('This account is in another currency', 409, 'cashout_destination_currency_mismatch');
   if (countryCode && row.country_code !== countryCode) throw new AppError('This account is in another country', 409, 'cashout_destination_country_mismatch');
   const coolingEnd = row.first_payout_at ? null : new Date(row.cooling_off_until);
-  const availableAt = coolingEnd && coolingEnd > new Date() ? coolingEnd : new Date();
+  // D-1574: the first payout to a new destination also waits out the
+  // security cool-down measured from when the destination was added.
+  // Enforced here as an availability delay (the worker only submits
+  // after availableAt), not as a rejection in requestCashout: a blanket
+  // rejection would mask cashout_destination_unverified for unverified
+  // destinations and freeze cash-outs to proven destinations whenever
+  // any new destination is added.
+  const { config: coolingConfig } = require('./creditCompliance/creditCooling');
+  const securityHours = coolingConfig().securityCooldownHours;
+  const securityEnd = row.first_payout_at || !securityHours ? null
+    : new Date(new Date(row.created_at).getTime() + securityHours * 3600e3);
+  const pendingEnds = [coolingEnd, securityEnd].filter((d) => d && d > new Date());
+  const availableAt = pendingEnds.length
+    ? new Date(Math.max(...pendingEnds.map((d) => d.getTime())))
+    : new Date();
   return { row, availableAt, firstPayout: !row.first_payout_at };
 }
 

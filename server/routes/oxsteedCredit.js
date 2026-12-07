@@ -95,6 +95,11 @@ router.get('/topups/:id', topupController.getTopup);
 // same gates as creating a top-up, same existing creation path underneath.
 router.post('/topups/:id/retry', creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.retryTopup);
 // Step-up challenge issuance for large top-ups (Phase 5 compliance).
+// D-1570: saved payment methods (owner-scoped; impersonation rejected).
+router.get('/payment-methods', topupController.listPaymentMethods);
+router.post('/payment-methods/setup-intent', creditMutationLimiter, rejectImpersonated, topupController.createPaymentMethodSetup);
+router.post('/payment-methods/confirm', creditMutationLimiter, rejectImpersonated, topupController.confirmPaymentMethodSetup);
+router.delete('/payment-methods/:id', creditMutationLimiter, rejectImpersonated, topupController.removePaymentMethod);
 router.post('/stepup-challenges', creditMutationLimiter, rejectImpersonated, topupController.issueTopupStepupChallenge);
 
 // Fiat money OUT: customer withdrawals to their connected bank account.

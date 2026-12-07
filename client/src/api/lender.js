@@ -28,8 +28,14 @@ export function requestLenderWithdrawal(body, idempotencyKey) {
   }).then((r) => r.data);
 }
 
-export function signLenderAgreement(agreementVersion) {
-  return api.post('/lender/agreement', { agreementVersion }).then((r) => r.data);
+// #41 (D-1575): the server pins the agreement; the client signs exactly
+// the version and document hash it was given.
+export function getLenderAgreement() {
+  return api.get('/lender/agreement').then((r) => r.data);
+}
+
+export function signLenderAgreement({ agreementVersion, documentHash }) {
+  return api.post('/lender/agreement', { agreementVersion, documentHash }).then((r) => r.data);
 }
 
 export function linkLenderBank(body) {

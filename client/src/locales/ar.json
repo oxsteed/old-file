@@ -31012,7 +31012,20 @@
         "addCreditYes": "نعم، أضف الائتمان",
         "approveCredit": "اعتماد الائتمان",
         "decline": "رفض",
-        "refund": "استرداد"
+        "refund": "استرداد",
+        "loadPolicyTitle": "كيف يضيف العملاء رصيدًا",
+        "loadPolicyIntro": "اختر كيف يمكن للعملاء إضافة الأموال إلى محفظتهم في هذا المطعم.",
+        "loadPolicyManual": "طلبات يدوية",
+        "loadPolicyManualDetail": "يدفع العملاء لك مباشرة ويرفعون إيصالًا للمراجعة.",
+        "loadPolicyCard": "بطاقة في التطبيق",
+        "loadPolicyCardDetail": "يدفع العملاء بالبطاقة في التطبيق. يتطلب أهلية معتمدة.",
+        "loadPolicyBoth": "كلاهما",
+        "loadPolicyBothDetail": "يختار العملاء أيًا من الطريقتين.",
+        "loadPolicySaved": "تم تحديث سياسة الشحن.",
+        "loadPolicySaveFailed": "تعذّر تحديث سياسة الشحن.",
+        "loadPolicyCardNeedsApproval": "تتطلب المدفوعات بالبطاقة أهلية معتمدة أولًا.",
+        "proofUnchecked": "الرابط غير موثَّق",
+        "proofOpenFailed": "تعذّر فتح هذا الإيصال."
       }
     },
     "hours": {
@@ -52477,6 +52490,13 @@
           "active": "نشط",
           "pending_activation": "معلّق",
           "suspended": "موقوف"
+        },
+        "sweepFailures": {
+          "title": "إخفاقات مسح المدفوعات",
+          "empty": "لا توجد إخفاقات مسح مفتوحة. تمت إضافة كل دفعة مستحقة إلى القائمة بنجاح.",
+          "notConfigured": "لم يتم تكوين طالب دفع، لذا لا تتم إضافة مدفوعات الفوائد المستحقة إلى القائمة. عيّن LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "مستحق {{date}}",
+          "attempts": "{{count}} محاولة"
         }
       }
     },

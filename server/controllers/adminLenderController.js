@@ -182,7 +182,20 @@ async function listAudit(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// #45 (D-1576): open payout sweep failures, so nothing due goes unseen.
+async function listPayoutSweepFailures(req, res, next) {
+  try {
+    const workerJobs = require('../services/lender/workerJobs');
+    const failures = await workerJobs.listSweepFailures({ limit: req.query?.limit });
+    res.json({
+      failures,
+      requesterConfigured: Boolean(String(process.env.LENDER_PAYOUT_WORKER_REQUESTER_ID || '').trim()),
+    });
+  } catch (err) { next(err); }
+}
+
 module.exports = {
+  listPayoutSweepFailures,
   proposeInvite,
   revokeInvite,
   approveInviteSend,

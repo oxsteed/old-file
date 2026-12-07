@@ -136,8 +136,11 @@ async function getEligibility(client, userId) {
     [userId]
   );
   const limitScope = { currency, country };
-  const perTransaction = resolveLimitMinor('cash_out_transaction', limitScope);
-  const dailyLimit = resolveLimitMinor('daily_cash_out', limitScope);
+  // #73 (D-1564): limits grow with tenure and verification.
+  const starter = require('./creditCompliance/starterLimits');
+  const limitTier = await starter.tierFor(client, userId);
+  const perTransaction = starter.scaleLimit(resolveLimitMinor('cash_out_transaction', limitScope), limitTier);
+  const dailyLimit = starter.scaleLimit(resolveLimitMinor('daily_cash_out', limitScope), limitTier);
   const balance = Number(ledger.balance_cents);
   const reserved = Number(ledger.reserved_cents || 0);
   // Reserved funds already cover every open request (they are reserved at
@@ -149,7 +152,7 @@ async function getEligibility(client, userId) {
   available = Math.max(0, available);
   return {
     ...base, kyc_tier: kyc.tier, available: available > 0, reason: available > 0 ? null : 'cashout_nothing_available', currency,
-    balance_minor: balance, reserved_minor: reserved, available_minor: available,
+    balance_minor: balance, reserved_minor: reserved, available_minor: available, limit_tier: limitTier,
     stepup_from_minor: resolveLimitMinor('stepup_threshold', limitScope),
     ledger: { ...ledger, currency_code: currency }, policy, partnerAdapter: partner,
   };
@@ -202,6 +205,14 @@ async function requestCashout({ user, amountMinor, destinationId, idempotencyKey
   const { rows: prior } = await pool.query('SELECT * FROM credit_cashout_requests WHERE idempotency_key = $1', [idempotencyKey]);
   if (prior[0]) return replay(prior[0], user, fingerprint);
 
+  // #76 (D-1566): the cash-out direction can be paused on its own.
+  await require('./creditDirectionFreezeService').assertDirectionOpen(pool, 'cash_out');
+  // D-1574: the 24 h security cool-down after a payout account is added
+  // is enforced as an availability delay on the first payout inside
+  // loadPayableDestination, not as a rejection here, so an unverified
+  // destination still reports cashout_destination_unverified and a
+  // newly added destination never freezes cash-outs to proven ones.
+
   // Step-up for large amounts, in the payout currency.
   const pre = await getEligibility(pool, user.id);
   if (pre.currency && amount >= Number(pre.stepup_from_minor)) {
@@ -217,6 +228,13 @@ async function requestCashout({ user, amountMinor, destinationId, idempotencyKey
     const e = await getEligibility(client, user.id);
     if (!e.available && e.reason !== 'cashout_nothing_available') throw new AppError('Cash-out is not available', 409, e.reason);
     if (amount > e.available_minor) throw new AppError('That is more than you can cash out right now', 409, 'cashout_exceeds_available', { available_minor: e.available_minor });
+
+    // D-1573: money added by card or bank cools before it can be cashed out.
+    await require('./creditCompliance/creditCooling').assertLoadCooled(client, {
+      customerId: user.id,
+      amountCents: amount,
+      currencyCode: e.currency,
+    });
 
     const { assertSanctionsClear } = require('./sanctionsScreeningService');
     await assertSanctionsClear(client, { subjectType: 'customer', subjectId: user.id });

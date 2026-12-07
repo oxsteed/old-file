@@ -321,3 +321,16 @@ export const requestOxsteedCreditIdentityVerification = (payload = {}) =>
 
 export const appealOxsteedCreditIdentityVerification = (verificationId, payload = {}) =>
   api.post(`/oxsteed-credit/identity-verification/${encodeURIComponent(verificationId)}/appeal`, payload).then((response) => response.data);
+
+// D-1570: saved payment methods for one-tap Credit reloads.
+export const listCreditPaymentMethods = () =>
+  api.get('/oxsteed-credit/payment-methods').then((response) => response.data?.methods || []);
+
+export const createCreditPaymentMethodSetup = (currency = 'USD') =>
+  api.post('/oxsteed-credit/payment-methods/setup-intent', { currencyCode: currency }).then((response) => response.data);
+
+export const confirmCreditPaymentMethodSetup = (setupIntentId) =>
+  api.post('/oxsteed-credit/payment-methods/confirm', { setupIntentId }).then((response) => response.data?.method || null);
+
+export const removeCreditPaymentMethod = (methodId) =>
+  api.delete(`/oxsteed-credit/payment-methods/${encodeURIComponent(methodId)}`).then((response) => response.data);

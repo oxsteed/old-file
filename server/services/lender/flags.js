@@ -19,17 +19,21 @@ const lenderEnabled = (userId) => {
   return isLevelOn('lender') && (envFlagEnabled('LENDER_ENABLED', true) || isLenderPilot(userId));
 };
 
+// #69 (D-1560): a closed Lender is absent, exactly like an unknown route:
+// 404 Not found, no "disabled" code and no pilot/enabled flags.
 function requireLenderEnabled(userId) {
   if (!lenderEnabled(userId)) {
-    throw new AppError('OxSteed Lender is not available.', 503, 'lender_disabled');
+    throw new AppError('Not found', 404, 'not_found');
   }
 }
 
-function clientFlags(userId) {
-  return {
-    lenderEnabled: lenderEnabled(userId),
-    lenderPilot: isLenderPilot(userId),
-  };
+/**
+ * Client projection: `{ enabled: true }` for someone who can use Lender,
+ * nothing at all otherwise (the caller omits the key). Pilot membership is
+ * never sent to the client.
+ */
+function clientFlags(userId, { canParticipate = true } = {}) {
+  return lenderEnabled(userId) && canParticipate ? { enabled: true } : null;
 }
 
 module.exports = {

@@ -5,8 +5,9 @@ import { useAuth } from '../../hooks/useAuth';
 import useAccessProjection from '../../hooks/useAccessProjection';
 import PageShell from '../../components/PageShell';
 import { lenderAccessFromProjection } from '../../utils/lender';
+import NotFoundPage from '../NotFoundPage';
 import { getLenderDashboard, getLenderTaxStatement } from '../../api/lender';
-import { formatUsdCents, LenderNotice, lenderButtonClassName } from './LenderShared';
+import { formatUsdCents, lenderButtonClassName } from './LenderShared';
 import LenderSetupPanel from '../../components/lender/LenderSetupPanel';
 
 export default function LenderDashboardPage() {
@@ -36,18 +37,16 @@ export default function LenderDashboardPage() {
   useEffect(() => {
     if (access.lenderEnabled && access.canParticipate) load();
     else setLoading(false);
-  }, [access, load]);
+  }, [access.lenderEnabled, access.canParticipate, load]);
+
+  // #69 (D-1560): a closed Lender page is absent, not explained.
+  if (access.settled && !(access.lenderEnabled && access.canParticipate)) return <NotFoundPage />;
 
   return (
     <PageShell>
       <div className="mx-auto max-w-6xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('lender.dashboard.title')}</h1>
         <p className="mt-2 text-sm text-gray-400">{t('lender.dashboard.intro')}</p>
-
-        {!access.lenderEnabled ? <div className="mt-6"><LenderNotice tone="warn">{t('lender.common.notAvailable')}</LenderNotice></div> : null}
-        {access.lenderEnabled && !access.canParticipate ? (
-          <div className="mt-6"><LenderNotice tone="warn">{t('lender.common.inviteRequired')}</LenderNotice></div>
-        ) : null}
 
         {error ? <p className="mt-4 text-sm text-red-300" role="alert">{error}</p> : null}
         {loading ? <p className="mt-4 text-sm text-gray-400">{t('lender.common.loading')}</p> : null}
