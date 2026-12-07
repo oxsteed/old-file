@@ -348,6 +348,33 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     expect((await getDashboard(consultant).expect(200)).body.pricingSummary.minimum_package_price_cents).toBe(5000);
   });
 
+  test('G10-10: an expired grant hides the public profile and matching even though the profile stays approved', async () => {
+    process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'enforce';
+    process.env.ACCESS_REQUESTS_ENABLED = 'true';
+    const consultant = await addUser();
+    const reviewer = await addUser('super_admin');
+    await putProfile(consultant, completeProfile).expect(200);
+    await approveConsultant(consultant, reviewer);
+    expect((await publicProfile(consultant).expect(200)).body.profile).toMatchObject({
+      headline: completeProfile.headline,
+    });
+    expect((await shortlist(reviewer).expect(200)).body.consultants.map(({ user_id }) => user_id))
+      .toContain(consultant);
+
+    // The grant expires: the profile 404s and matching drops the
+    // consultant, although the profile approval itself is untouched.
+    const { rows: [grant] } = await db.query(
+      `SELECT id FROM access_grants WHERE user_id = $1 AND capability = $2`,
+      [consultant, capability],
+    );
+    expect(grant).toBeTruthy();
+    await db.query(`UPDATE access_grants SET expires_at = NOW() - INTERVAL '1 day' WHERE id = $1`, [grant.id]);
+    await publicProfile(consultant).expect(404);
+    expect((await shortlist(reviewer).expect(200)).body.consultants.map(({ user_id }) => user_id))
+      .not.toContain(consultant);
+    expect((await getProfile(consultant).expect(200)).body.profile.approval_status).toBe('approved');
+  });
+
   test('509: portfolio CRUD enforces ownership and validation; visibility hides items from the public profile', async () => {
     process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'enforce';
     process.env.ACCESS_REQUESTS_ENABLED = 'true';

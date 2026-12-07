@@ -524,4 +524,77 @@ describeDb('Group 10 Slice C: schedule sessions', () => {
     );
     expect(completed.rows[0].status).toBe('completed');
   });
+
+  test('G10-17: slot endpoints hide consultants without an approved contractor profile', async () => {
+    process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'enforce';
+    process.env.ACCESS_REQUESTS_ENABLED = 'true';
+    const consultant = await addUser();
+    const reviewer = await addUser('super_admin');
+    const target = new Date(Date.now() + 7 * 864e5);
+    const date = target.toISOString().slice(0, 10);
+    await db.query(`UPDATE users SET default_mode = 'consultant' WHERE id = $1`, [consultant]);
+    await db.query(
+      `INSERT INTO consultant_availability (consultant_id, day_of_week, start_time, end_time, is_active)
+       VALUES ($1, $2, '09:00', '13:00', TRUE)`,
+      [consultant, target.getUTCDay()],
+    );
+    const slots = () => request(app)
+      .get(`/api/scheduling/consultants/${consultant}/available-slots`).query({ date });
+
+    // No contractor profile at all: no slots, even with availability set.
+    await slots().expect(404);
+
+    // Pending profile: still hidden.
+    await db.query(
+      `INSERT INTO consultant_contractor_profiles (user_id, approval_status, is_active, default_oxsteed_cut_bps, timezone)
+       VALUES ($1, 'pending', TRUE, 2000, 'America/New_York')`,
+      [consultant],
+    );
+    await slots().expect(404);
+
+    // Approved profile but no grant: hidden in enforce mode.
+    await request(app).post(`/api/consulting/contractor/admin/profiles/${consultant}/decision`)
+      .set('x-test-user', reviewer).send({ action: 'approve' }).expect(200);
+    await slots().expect(404);
+
+    // Approved profile plus the grant: slots appear.
+    await approveConsultant(consultant, reviewer);
+    const available = await slots().expect(200);
+    expect(available.body.map((slot) => slot.slot_start)).toEqual(
+      ['09:00:00', '10:00:00', '11:00:00', '12:00:00'],
+    );
+  });
+
+  test('G10-3: legacy admin assignment requires an approved profile and the grant', async () => {
+    process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'enforce';
+    process.env.ACCESS_REQUESTS_ENABLED = 'true';
+    const consultant = await addUser();
+    const reviewer = await addUser('super_admin');
+    const client = await addUser();
+    const { rows: [{ id: legacyId }] } = await db.query(
+      `INSERT INTO consultants (user_id, role, status) VALUES ($1, 'advisor', 'active') RETURNING id`,
+      [consultant],
+    );
+    const sessionId = await addSession(client, consultant);
+    const assign = () => request(app).post('/api/consulting/admin/assign')
+      .set('x-test-user', reviewer).send({ session_id: sessionId, consultant_id: legacyId });
+
+    // No contractor profile: refused.
+    const noProfile = await assign().expect(409);
+    expect(noProfile.body.code).toBe('consultant_profile_not_approved');
+
+    // Approved profile but no grant: refused.
+    await db.query(
+      `INSERT INTO consultant_contractor_profiles (user_id, approval_status, is_active, default_oxsteed_cut_bps, timezone)
+       VALUES ($1, 'approved', TRUE, 2000, 'America/New_York')`,
+      [consultant],
+    );
+    const noGrant = await assign().expect(409);
+    expect(noGrant.body.code).toBe('consultant_access_inactive');
+
+    // Approved profile plus the grant: assigns.
+    await approveConsultant(consultant, reviewer);
+    const assigned = await assign().expect(200);
+    expect(assigned.body).toMatchObject({ consultant_id: legacyId, status: 'scheduled' });
+  });
 });

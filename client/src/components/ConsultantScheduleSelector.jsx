@@ -41,6 +41,10 @@ export default function ConsultantScheduleSelector({
   // Zone metadata from the last slot response: the consultant's canonical
   // zone and the client's selected zone. Booking posts canonical times.
   const [slotsMeta, setSlotsMeta] = useState(null);
+  // G10-17 (Dec 6 slice A, D-1400/D-1401): the slot endpoints 404 when
+  // the consultant lost approval or the paying-client grant. Render that
+  // as an inline unavailable state instead of an empty picker.
+  const [consultantUnavailable, setConsultantUnavailable] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(120);
   const [loading, setLoading] = useState(false);
   const [meetingLink, setMeetingLink] = useState('');
@@ -63,7 +67,11 @@ export default function ConsultantScheduleSelector({
         const payload = response.data;
         if (!cancelled) setAvailableDates(Array.isArray(payload) ? payload : (payload.dates || []));
       } catch (err) {
-        toast.error(t('common.errorLoading'));
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
         logger.error('Failed to load available dates', { error: err.message });
       } finally {
         if (!cancelled) setLoading(false);
@@ -91,7 +99,11 @@ export default function ConsultantScheduleSelector({
         setSlotsMeta(Array.isArray(payload) ? null : { timezone: payload.timezone, client_timezone: payload.client_timezone });
         setAvailableSlots(slots);
       } catch (err) {
-        toast.error(t('common.errorLoading'));
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
         logger.error('Failed to load time slots', { error: err.message });
       } finally {
         if (!cancelled) setLoading(false);
@@ -230,7 +242,11 @@ export default function ConsultantScheduleSelector({
         {step === 'confirm' && t('scheduling.step3')}
       </p>
 
-      {step === 'selectDate' && (
+      {consultantUnavailable && (
+        <p className="css-unavailable">{t('scheduling.consultantUnavailable')}</p>
+      )}
+
+      {!consultantUnavailable && step === 'selectDate' && (
         <>
           {/* The zone picker comes before date and slot selection (517):
               every time shown after it is converted to the chosen zone. */}
@@ -266,7 +282,7 @@ export default function ConsultantScheduleSelector({
         </>
       )}
 
-      {step === 'selectTime' && (
+      {!consultantUnavailable && step === 'selectTime' && (
         <>
           <div style={slotGridStyle}>
             {availableSlots.map((slot) => {
@@ -314,7 +330,7 @@ export default function ConsultantScheduleSelector({
         </>
       )}
 
-      {step === 'confirm' && selectedDate && selectedSlot && (
+      {!consultantUnavailable && step === 'confirm' && selectedDate && selectedSlot && (
         <>
           <div style={{ background: 'var(--color-bg)', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem' }}>
             <h3 style={{ margin: '0 0 1rem 0', color: 'var(--color-text)' }}>{t('scheduling.reviewBooking')}</h3>
@@ -377,7 +393,7 @@ export default function ConsultantScheduleSelector({
         <button type="button" style={secondaryButtonStyle} onClick={handleBack} disabled={loading} data-track="ui.1e38907353.3">
           {step === 'selectDate' ? t('common.cancel') : t('common.back')}
         </button>
-        {step !== 'selectDate' && (
+        {!consultantUnavailable && step !== 'selectDate' && (
           <button
             type="button"
             style={primaryButtonStyle}

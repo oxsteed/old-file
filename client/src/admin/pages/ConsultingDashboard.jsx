@@ -483,8 +483,12 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
       await axios.post('/consulting/admin/assign', { session_id: request.id, consultant_id: assigningTo });
       toast.success(t('adminConsultingDashboard.detail.consultantAssigned'));
       onRefresh();
-    } catch {
-      toast.error(t('adminConsultingDashboard.detail.consultantAssignFailed'));
+    } catch (err) {
+      // G10-3 (Dec 6 slice A, D-1398/D-1401): the server refuses an
+      // ineligible consultant (unapproved profile or inactive grant);
+      // surface its reason so the admin knows what to fix instead of a
+      // bare generic failure.
+      toast.error(err.response?.data?.error || t('adminConsultingDashboard.detail.consultantAssignFailed'));
     } finally {
       setAssigning(false);
     }

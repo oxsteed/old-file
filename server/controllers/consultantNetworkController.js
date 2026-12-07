@@ -620,6 +620,12 @@ exports.deletePortfolioItem = async (req, res) => {
 // active profiles are visible; unapproved, declined, and inactive profiles
 // 404 exactly like a missing profile so approval state is not leaked.
 // Email and the OxSteed cut are never public.
+// G10-10 (Dec 6 slice A, D-1399): the paying-client grant is a second,
+// unconditional gate. A grant revoked or expired after profile approval
+// hides the profile in every enforcement mode, so the public page can
+// never advertise a consultant the platform no longer lets take paying
+// work. Legacy-approved consultants hold their grant from the 2026-11-30
+// backfill, so the unconditional check does not strand them.
 exports.getPublicConsultantProfile = async (req, res) => {
   try {
     if (!isUuid(req.params.userId)) return res.status(404).json({ error: 'Consultant not found.' });
@@ -648,7 +654,14 @@ exports.getPublicConsultantProfile = async (req, res) => {
          AND p.approval_status = 'approved'
          AND p.is_active = TRUE
          AND u.is_active = TRUE
-         AND u.deleted_at IS NULL`,
+         AND u.deleted_at IS NULL
+         AND EXISTS (
+           SELECT 1 FROM access_grants ag
+           WHERE ag.user_id = p.user_id
+             AND ag.capability = 'consultant.accept_paying_clients'
+             AND ag.subject_key = 'self' AND ag.status = 'active'
+             AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
+         )`,
       [req.params.userId]
     );
     const profile = rows[0];
